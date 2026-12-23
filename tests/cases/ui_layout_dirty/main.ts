@@ -125,6 +125,62 @@ const looked = (rt: Rt): void => {
   same('and the box is fixed again', tree.frame(), 'layout holder inner small, paint')
 }
 
+// A size alone does not make a box fixed: one that its padding is larger than, or that
+// starts from a `basis`, is its parent's to lay out too.
+const loose = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const words: UiNode[] = []
+  const wide = tree.as('wide', ui.row()).width(9).height(30).padding(5)
+  const high = tree.as('high', ui.row()).width(30).height(9).padding(5)
+  const based = tree.as('based', ui.row()).width(30).height(30).minWidth(0).basis(20)
+  const share = tree.as('share', ui.row()).width(30).height(30).minWidth(0).basisPct(20)
+  const fixed = tree.as('fixed', ui.row()).width(10).height(10).padding(5)
+  const page = tree.as('page', ui.row()).width(300).height(40)
+  for (const n of [wide, high, based, share, fixed]) {
+    const word = ui.text('a')
+    words.push(word)
+    page.child(n.child(word))
+  }
+  tree.frame()
+  const got: string[] = []
+  for (const word of words) {
+    word.text('b')
+    got.push(tree.marked())
+    ui.dirty.frame()
+  }
+  same('a loose box marks its parent', got.join(', '), 'wide:layout page:layout, high:layout page:layout, based:layout page:layout, share:layout page:layout, fixed:layout')
+}
+
+// A percentage in a box is of a height that is set or stretched, not of one that the
+// content made, so a box can keep its size and still have to be laid out again.
+const stretched = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const share = tree.as('share', ui.text('a')).heightPct(25)
+  const inner = tree.as('inner', ui.column()).child(share).child(ui.text('b'))
+  const page = tree.as('page', ui.row().itemsStart()).height(32).child(inner)
+  tree.frame()
+  same('a share of a height from the content is none', `${box(inner)}, ${box(share)}`, '0 0 12 32, 0 0 12 16')
+  page.itemsStretch()
+  tree.frame()
+  same('one of a stretched height is a share', `${box(inner)}, ${box(share)}`, '0 0 12 32, 0 0 12 8')
+}
+
+// Each of a property's sides counts, whichever of them is new.
+const sides = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const bare = tree.as('bare', ui.row())
+  same('a new node is laid out', tree.frame(), 'layout bare, paint')
+  bare.paddingTop(5).paddingRight(5).paddingBottom(5)
+  tree.frame()
+  bare.padding(5)
+  same('the first side alone is a change', tree.frame(), 'layout bare, paint')
+  bare.padding(5)
+  same('and none is not', tree.frame(), 'layout, paint')
+}
+
 // A tree that had frames of its own before it was put in another.
 const attached = (rt: Rt): void => {
   const ui = makeUi(rt)
@@ -189,6 +245,11 @@ const windows = (rt: Rt): void => {
   ui.viewport(-1, -1, 2)
   same('a new scale lays out and paints all', tree.frame(), 'layout other page, paint holder part a b')
   same('and rounds to the half', box(part), '9.5 0 1 1')
+  a.height(8)
+  same('which the frame after it does not repeat', tree.frame(), 'layout page a, paint')
+  ui.viewport(-1, -1, 1)
+  ui.viewport(50, -1, 1)
+  same('a window set again keeps the new scale', tree.frame(), 'layout page a b other, paint holder part')
 }
 
 const pictures = (rt: Rt): void => {
@@ -385,6 +446,9 @@ export const main = (): i32 => {
   boxes(new Rt())
   edges(new Rt())
   looked(new Rt())
+  loose(new Rt())
+  stretched(new Rt())
+  sides(new Rt())
   attached(new Rt())
   windows(new Rt())
   pictures(new Rt())

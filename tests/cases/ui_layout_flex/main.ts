@@ -160,6 +160,15 @@ export const main = (): i32 => {
   )
   show(
     ui,
+    'flex_grow_0_min_size',
+    ui.row().width(400).height(100).border(1)
+      .child(ui.text('one').shrink(0).basisPct(0))
+      .child(ui.text('two').shrink(0).basisPct(0))
+      .child(ui.text('three').shrink(0).basisPct(0))
+      .child(ui.text('four').shrink(0).basisPct(0))
+  )
+  show(
+    ui,
     'flex_grow_child',
     ui.row()
       .child(ui.row().grow(1).basis(0).height(100))

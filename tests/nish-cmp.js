@@ -34356,6 +34356,7 @@ const DECLARED = [
     "tests/cases/ui_layout_aspect/main.ts",
     "tests/cases/ui_layout_baseline/main.ts",
     "tests/cases/ui_layout_box/main.ts",
+    "tests/cases/ui_layout_chrome/main.ts",
     "tests/cases/ui_layout_content/main.ts",
     "tests/cases/ui_layout_dirty/main.ts",
     "tests/cases/ui_layout_flex/main.ts",

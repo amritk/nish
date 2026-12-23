@@ -18,6 +18,7 @@ flex_basis_smaller_then_content_with_flex_grow_very_large_size: 0 0 200 100, 0 0
 flex_basis_unconstraint_column: 0 0 100 50, 0 0 100 50
 flex_basis_unconstraint_row: 0 0 0 100, 0 0 0 100
 flex_basis_zero_undefined_main_size: 0 0 100 50, 0 0 100 50, 0 0 100 50
+flex_grow_0_min_size: 0 0 400 100, 1 1 30 98, 31 1 30 98, 61 1 50 98, 111 1 40 98
 flex_grow_child: 0 0 0 100, 0 0 0 100
 flex_grow_flex_basis_percent_min_max: 0 0 120 20, 0 0 100 20, 100 0 20 20
 flex_grow_flex_shrink_negative_margin_intrinsic_column: 0 0 300 76, 0 -24 100 100

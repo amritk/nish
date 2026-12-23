@@ -126,7 +126,15 @@ it can move:
 
 A **fixed box** has a width and a height in pixels, and neither `grow` nor
 `basis`. Nothing inside it can move
-what is around it, so give one to anything that changes often.
+what is around it, so give one to anything that changes often. Three things make
+such a box an ordinary one, and a change inside it then reaches its parent:
+
+- Its padding and border are larger than its size.
+- The parent lines its children up with `itemsBaseline`, or the box has
+  `selfBaseline`: where the text in the box stands moves the box.
+- The parent has too little room, so the box shrinks, and it has no least size: it
+  shrinks no further than its content. `shrink(0)`, or a `minWidth` in a row and a
+  `minHeight` in a column, keeps the box fixed.
 
 The first mark after a frame calls `requestRedraw`, and the ones after it do not,
 so any number of writes ask for one frame:
@@ -249,13 +257,22 @@ The setters have the names and the meanings of the CSS properties:
 
 What to expect that differs from a browser:
 
-- A wrapping column with no width is as wide as its widest child, not as the sum
-  of its columns. Give it a width.
+- A wrapping column with no width does not count a `maxHeightPct` of its own when it
+  works out how many columns it will have, so it can be too narrow for them. Give it
+  a width, or a `maxHeight` in pixels.
+- An `absolute` child with none of `left`, `top`, `right` and `bottom` can be as wide
+  as the inside of its parent. A browser takes off how far in the child starts.
+- `basisPct` in a parent whose size along the direction depends on its content is as
+  `basisAuto`, so it starts from a `width` or `height` you set, where a browser starts
+  from the content.
+- Every edge is on a whole device pixel, where a browser keeps parts of one.
 - Percentages are for sizes and `basis` only, not for padding, margin, gap or
   `left` and its siblings, which take pixels.
 - There is no right-to-left direction, no `display: none` and no scrolling box.
 - A text is measured with a built-in 5 by 7 pixel font. To measure it another way,
-  set `ui.layout.measure`.
+  set `ui.layout.measure`. The function you set is asked about every node without
+  children, images and empty rows too. Keep the one that was there in a field of an
+  object of yours, and call it for the nodes you do not measure yourself.
 
 ## Ending a binding
 

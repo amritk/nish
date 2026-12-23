@@ -204,5 +204,12 @@ export const main = (): i32 => {
     ui.row().flexWrapReverse().itemsBaseline().width(40).height(40)
       .child(ui.text('H').grow(1).height(22).marginTop(25))
   )
+  show(
+    ui,
+    'flex_align_items_baseline_text',
+    ui.row().width(100).itemsBaseline()
+      .child(ui.text('X').paddingTop(25))
+      .child(ui.text('X').paddingBottom(25))
+  )
   return 0
 }

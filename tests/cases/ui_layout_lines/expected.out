@@ -16,6 +16,7 @@ flex_root_ignored: 0 0 100 300, 0 0 100 200, 0 200 100 100
 flex_wrap_align_stretch_fits_one_row: 0 0 150 100, 0 0 50 100, 50 0 50 100
 flex_wrap_children_with_min_main_overriding_flex_basis: 0 0 100 100, 0 0 55 50, 0 50 55 50
 flex_wrap_wrap_to_child_height: 0 0 100 200, 0 0 100 100, 0 0 100 100, 0 0 100 100, 0 100 100 100
+multiline_column_max_height: 0 0 80 200, 0 0 40 20, 0 20 40 20, 0 40 40 20, 0 60 40 20, 0 80 40 20, 0 100 40 20, 0 120 40 20, 0 140 40 20, 0 160 40 20, 0 180 40 20, 40 0 40 20, 40 20 40 20, 40 40 40 20, 40 60 40 20, 40 80 40 20, 40 100 40 20, 40 120 40 20, 40 140 40 20, 40 160 40 20, 40 180 40 20
 wrap_child: 0 0 100 100, 0 0 100 100
 wrap_column: 0 0 100 100, 0 0 30 31, 0 31 30 32, 0 63 30 33, 50 0 30 34
 wrap_column_auto_height_does_not_wrap_against_available_space: 0 0 400 150, 0 0 60 200, 0 0 60 100, 0 100 60 100

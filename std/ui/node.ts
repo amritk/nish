@@ -566,7 +566,7 @@ export class UiNode {
   /**
    * Sets the size along the line that `grow` and `shrink` start from as a share of the parent's content.
    *
-   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. It is as `basisAuto` in a parent whose own size depends on its content.
+   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. In a parent whose own size depends on its content it is as `basisAuto`, until the width of a row is known, and then a share of it.
    * @returns the node.
    */
   basisPct(p: f64): UiNode {
@@ -596,7 +596,7 @@ export class UiNode {
   /**
    * Sets the width, with the padding and the border as a share of the parent's content.
    *
-   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. It is as `widthAuto` in a parent whose own size depends on its content.
+   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. In a parent whose own width depends on its content it is as `widthAuto` until that width is known, and then a share of it.
    * @returns the node.
    */
   widthPct(p: f64): UiNode {
@@ -659,7 +659,7 @@ export class UiNode {
   /**
    * Sets the least width as a share of the parent's content.
    *
-   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. It is as `minWidthAuto` in a parent whose own size depends on its content.
+   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. In a parent whose own width depends on its content it is as `minWidthAuto` until that width is known, and then a share of it.
    * @returns the node.
    */
   minWidthPct(p: f64): UiNode {
@@ -717,7 +717,7 @@ export class UiNode {
   /**
    * Sets the most width as a share of the parent's content.
    *
-   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. It is as `maxWidthNone` in a parent whose own size depends on its content.
+   * @param p - the percentage, where 100 is all of it. A negative value or NaN counts as 0. In a parent whose own width depends on its content it is as `maxWidthNone` until that width is known, and then a share of it.
    * @returns the node.
    */
   maxWidthPct(p: f64): UiNode {

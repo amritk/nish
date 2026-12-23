@@ -169,6 +169,31 @@ export const main = (): i32 => {
   )
   show(
     ui,
+    'multiline_column_max_height',
+    ui.column().flexWrap().maxHeight(200)
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+      .child(ui.row().width(40).height(20).shrink(0))
+  )
+  show(
+    ui,
     'wrap_child',
     ui.column()
       .child(ui.row().width(100).height(100))

@@ -19,3 +19,4 @@ align_baseline_nested_container: 0 0 100 100, 0 0 50 50, 50 35 50 40, 0 5 25 10
 align_baseline_wrap_reverse: 0 0 100 100, 0 80 60 20, 60 60 40 40, 0 15 60 30, 60 35 40 10
 align_baseline_wrap_reverse_overflow_margin_bottom: 0 0 40 40, 0 -7 40 22
 align_baseline_wrap_reverse_overflow_margin_top: 0 0 40 40, 0 18 40 22
+flex_align_items_baseline_text: 0 0 100 60, 0 0 10 35, 10 25 10 35

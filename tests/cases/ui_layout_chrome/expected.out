@@ -1,0 +1,45 @@
+negative_left: 0 0 200 100, -100 0 240 10, 0 0 60 10, 60 0 60 10, 120 0 60 10, 180 0 60 10
+negative_right: 0 0 200 100, 60 0 240 10, 0 0 60 10, 60 0 60 10, 120 0 60 10, 180 0 60 10
+negative_both: 0 0 200 100, -20 0 240 10
+negative_top: 0 0 200 100, 0 -20 10 150
+columns_max_height: 0 0 300 40, 0 0 80 40, 0 0 40 20, 0 20 40 20, 40 0 40 20, 40 20 40 20, 80 0 40 20
+columns_height: 0 0 300 40, 0 0 80 40, 0 0 40 20, 0 20 40 20, 40 0 40 20, 40 20 40 20, 80 0 40 20
+columns_differ: 0 0 300 40, 0 0 100 40, 0 0 40 20, 0 20 30 20, 40 0 60 20, 40 20 10 20, 100 0 5 20
+columns_text: 0 0 300 40, 0 0 80 40, 0 0 60 30, 60 0 20 20, 60 20 10 20, 80 0 5 20
+columns_gap: 0 0 300 40, 0 0 47 40, 3 0 10 20, 17 0 20 20, 17 24 30 10, 47 0 5 20
+columns_min_over_max: 0 0 300 60, 0 0 60 60, 0 0 10 20, 0 20 20 20, 0 40 30 20, 30 0 30 20, 60 0 5 20
+columns_padding: 0 0 300 30, 0 0 90 30, 0 10 10 20, 10 10 20 20, 30 10 30 20, 60 10 30 20, 90 0 5 20
+columns_reverse: 0 0 300 40, 0 0 100 40, 60 0 40 20, 70 20 30 20, 0 0 60 20, 50 20 10 20, 100 0 5 20
+columns_absolute: 0 0 300 200, 0 0 100 40, 0 0 40 20, 0 20 30 20, 40 0 60 20, 40 20 10 20
+columns_stretched: 0 0 300 40, 0 0 100 40, 0 0 40 20, 0 20 30 20, 40 0 60 20, 40 20 10 20, 100 0 5 20
+basis_zero_text: 0 0 300 30, 0 0 20 30, 0 0 20 30
+basis_text: 0 0 300 20, 0 0 50 20, 0 0 50 20
+basis_grows: 0 0 300 10, 0 0 60 10, 0 0 60 10
+basis_over_text: 0 0 300 10, 0 0 60 10, 0 0 60 10
+basis_kept: 0 0 300 10, 0 0 90 10, 0 0 90 10
+basis_mixed: 0 0 300 0, 0 0 100 0, 0 0 30 0, 30 0 0 0, 30 0 70 0
+basis_no_least: 0 0 300 0, 0 0 10 0, 0 0 10 0, 0 0 10 0
+basis_least: 0 0 300 0, 0 0 50 0, 0 0 50 0, 0 0 50 0
+basis_min_width: 0 0 300 0, 0 0 60 0, 0 0 60 0
+basis_empty: 0 0 300 10, 0 0 200 10, 0 0 200 10
+basis_over_width: 0 0 300 0, 0 0 0 0, 0 0 0 0
+around_row_reverse: 0 0 100 10, 0 0 150 10
+evenly_row_reverse: 0 0 100 10, 0 0 150 10
+between_row_reverse: 0 0 100 10, -50 0 150 10
+around_column_reverse: 0 0 15 100, 0 0 15 150
+around_wrap_reverse: 0 0 50 20, 0 0 50 50
+evenly_wrap_reverse: 0 0 50 20, 0 0 50 50
+between_wrap_reverse: 0 0 50 20, 0 -30 50 50
+around_row: 0 0 100 10, 0 0 150 10
+around_absolute: 0 0 100 20, -25 0 150 10
+evenly_absolute: 0 0 100 20, -25 0 150 10
+between_absolute: 0 0 100 20, -50 0 150 10
+around_absolute_row: 0 0 100 20, -25 0 150 10
+percent_of_nothing: 0 0 20 100, 0 0 20 30, 0 0 10 8, 0 0 4 8, 10 0 10 30
+percent_of_stretched: 0 0 20 100, 0 0 20 100, 0 0 10 50, 0 0 4 8, 10 0 10 30
+auto_margin_main: 0 0 50 20, 0 0 100 10
+auto_margin_cross: 0 0 50 20, 0 0 10 50
+auto_margin_absolute: 0 0 100 100, 40 40 20 20
+least_over_most: 0 0 10 10, 0 0 30 10, 0 0 80 10
+ratio_absolute: 0 0 100 100, 0 10 80 40
+ratio_absolute_insets: 0 0 100 100, 0 10 40 80

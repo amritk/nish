@@ -583,6 +583,12 @@ export class Layout {
     return v === AUTO ? NIL : v
   }
 
+  // One distance from the parent, where `auto` counts for nothing.
+  private inset(id: i32, side: i32): f64 {
+    const v = this.length(id, slot(INSET, side))
+    return v === AUTO ? NIL : v
+  }
+
   private margins(id: i32, axis: i32): f64 {
     return this.margin(id, axis) + this.margin(id, slot(axis, 2))
   }
@@ -623,11 +629,13 @@ export class Layout {
     return own === ALIGN_AUTO ? this.choice(n.id, ITEMS) : own
   }
 
+  // A percentage of a size that is not known gives no size, and does not stretch.
   private stretches(f: Frame, c: UiNode, axis: i32): boolean {
     return (
       this.alignOf(f.n, c) === ALIGN_STRETCH &&
       this.autoMargins(c.id, axis) === 0 &&
-      this.pixels(c.id, SIZE + axis, axis === 0 ? f.cross : f.high) === AUTO
+      this.length(c.id, SIZE + axis) === AUTO &&
+      this.length(c.id, slot(SIZE + axis, PCT)) === AUTO
     )
   }
 
@@ -839,8 +847,14 @@ export class Layout {
       return
     }
     f.high = f.h === AUTO ? AUTO : larger(f.h - this.edges(n.id, 1), 0)
+    f.main = isRow ? AUTO : f.high
     f.cross = isRow ? f.high : AUTO
+    if (f.step === 1) {
+      this.sumColumns(f)
+      return
+    }
     const inLine = isRow && (f.room > 0 || this.isOneLine(n.id))
+    const hasColumns = !isRow && f.room > 0 && this.lineLimit(f, false) !== AUTO
     for (let i = f.i; i >= 0 && i < toI32(kids.length); i++) {
       const c = kids[i]
       f.i = i
@@ -849,24 +863,65 @@ export class Layout {
         if (w === MISS) {
           return
         }
+        if (hasColumns) {
+          this.keep(c.id, CROSS, w)
+        }
         const outer = w + this.margins(c.id, 0)
         f.sum = inLine ? f.sum + outer : larger(f.sum, outer)
         f.count = next(f.count)
       }
     }
+    if (hasColumns) {
+      f.step = 1
+      f.i = 0
+      this.sumColumns(f)
+      return
+    }
     const gaps = inLine && f.count > 1 ? (toF64(f.count) - 1) * this.length(n.id, GAP) : NIL
     this.answerWidth(f, larger(f.sum, 0) + gaps)
   }
 
+  // A column that wraps is as wide as all its lines, and how high its items are says
+  // how many those are. `CROSS` holds the width each item would like.
+  private sumColumns(f: Frame): void {
+    const kids = f.n.children
+    for (let i = f.i; i >= 0 && i < toI32(kids.length); i++) {
+      const c = kids[i]
+      f.i = i
+      if (this.inFlow(c.id) && !this.sizeItem(f, c, false)) {
+        return
+      }
+    }
+    this.breakLines(f, false)
+    this.answerWidth(f, larger(this.sizeLines(f, false), 0))
+  }
+
   // What a child adds to the width of the content.
   private share(f: Frame, c: UiNode, isRow: boolean): f64 {
-    let w = this.pixels(c.id, SIZE, AUTO)
+    const id = c.id
+    let w = this.pixels(id, SIZE, AUTO)
     if (w === AUTO) {
       const h = this.givenHeight(f, c, isRow)
-      const ratio = this.length(c.id, RATIO)
+      const ratio = this.length(id, RATIO)
       w = ratio > 0 && h !== AUTO ? h * ratio : this.widthIn(c, f.room, h)
     }
-    return w === MISS ? MISS : this.clamp(c.id, 0, w, AUTO)
+    if (w === MISS) {
+      return MISS
+    }
+    const basis = isRow ? this.pixels(id, BASIS, AUTO) : AUTO
+    if (basis === AUTO) {
+      return this.clamp(id, 0, w, AUTO)
+    }
+    // An item that starts from a size of its own only leaves it the way it may flex,
+    // and never gets smaller than its minimum.
+    if (this.length(id, GROW) === 0 && basis < w) {
+      w = basis
+    }
+    if (this.length(id, SHRINK) === 0) {
+      w = larger(w, basis)
+    }
+    const least = this.pixels(id, MIN, AUTO) === AUTO ? this.leastOf(f, c, true) : NIL
+    return least === MISS ? MISS : larger(this.clamp(id, 0, w, AUTO), least)
   }
 
   // The height of a child when it is known without looking at the content.
@@ -1044,13 +1099,27 @@ export class Layout {
     return most !== AUTO && most < least ? most : least
   }
 
+  // How long a line may get before the next one starts, or `AUTO` for no end. A column
+  // without a height breaks at the most it may be.
+  private lineLimit(f: Frame, isRow: boolean): f64 {
+    const id = f.n.id
+    if (this.isOneLine(id)) {
+      return AUTO
+    }
+    if (isRow || f.main !== AUTO) {
+      return f.main
+    }
+    const most = this.pixels(id, MAX + 1, AUTO)
+    return most === AUTO ? AUTO : larger(this.clamp(id, 1, most, AUTO) - this.edges(id, 1), 0)
+  }
+
   // Each line's first child holds where the line ends.
   private breakLines(f: Frame, isRow: boolean): void {
     const kids = f.n.children
     const count = toI32(kids.length)
     const axis: i32 = isRow ? 0 : 1
     const gap = this.length(f.n.id, GAP + axis)
-    const breaks = !this.isOneLine(f.n.id) && f.main !== AUTO
+    const limit = this.lineLimit(f, isRow)
     let start: i32 = 0
     let used: f64 = 0
     let items: i32 = 0
@@ -1059,7 +1128,7 @@ export class Layout {
       const c = kids[i]
       if (this.inFlow(c.id)) {
         const outer = this.got(c.id, TARGET) + this.margins(c.id, axis)
-        if (breaks && items > 0 && used + gap + outer > f.main + SLACK) {
+        if (limit !== AUTO && items > 0 && used + gap + outer > limit + SLACK) {
           longest = larger(longest, used)
           this.endLine(kids, start, i)
           start = i
@@ -1315,8 +1384,10 @@ export class Layout {
     return isWhole ? f.cross : all
   }
 
-  // Shares out `free` among `count` things by one of the `PACK_` choices.
-  private spread(pack: i32, free: f64, count: i32): void {
+  // Shares out `free` among `count` things by one of the `PACK_` choices. Around and
+  // evenly never put the first one before the left or the top, which with `isBack` is
+  // where they end.
+  private spread(pack: i32, free: f64, count: i32, isBack: boolean): void {
     const n = toF64(count)
     this.lead = 0
     this.apart = 0
@@ -1334,6 +1405,8 @@ export class Layout {
         this.apart = free / (n + 1)
         this.lead = this.apart
       }
+    } else if (isBack && (pack === PACK_AROUND || pack === PACK_EVENLY)) {
+      this.lead = free
     }
   }
 
@@ -1349,7 +1422,7 @@ export class Layout {
     for (let i: i32 = 0; i < count; i = this.lineEnd(kids, i)) {
       lines = next(lines)
     }
-    this.spread(pack, free, lines)
+    this.spread(pack, free, lines, this.choice(n.id, WRAP) === WRAP_REVERSE)
     let at = this.lead
     const apart = this.apart + gap
     const more = pack === PACK_STRETCH && free > 0 && lines > 0 ? free / toF64(lines) : NIL
@@ -1382,8 +1455,8 @@ export class Layout {
       }
     }
     const each = autos > 0 && free > 0 ? free / autos : NIL
-    this.spread(this.choice(n.id, JUSTIFY), each > 0 ? NIL : free, items)
     const isBack = this.isBack(n.id)
+    this.spread(this.choice(n.id, JUSTIFY), each > 0 ? NIL : free, items, isBack)
     let at = this.lead
     for (let i = start; i >= 0 && i < end && i < count; i++) {
       const id = kids[i].id
@@ -1552,7 +1625,7 @@ export class Layout {
       w = h * ratio
     }
     if (w === AUTO) {
-      const taken = larger(this.length(id, INSET), 0) + larger(this.length(id, INSET + 2), 0)
+      const taken = this.inset(id, 0) + this.inset(id, 2)
       w = this.fit(c, wide - taken - this.margins(id, 0), h)
       if (w === MISS) {
         return false
@@ -1608,8 +1681,11 @@ export class Layout {
     let off: f64 = 0
     if (isMain) {
       const pack = this.choice(n.id, JUSTIFY)
-      this.spread(pack, free, 1)
-      off = this.isBack(n.id) ? free - this.lead : this.lead
+      const isMiddle = pack === PACK_AROUND || pack === PACK_EVENLY
+      const isBack = this.isBack(n.id)
+      // It stays in the middle where a box in the flow would not.
+      this.spread(isMiddle ? PACK_CENTER : pack, free, 1, isBack)
+      off = isBack ? free - this.lead : this.lead
     } else {
       off = this.offset(this.alignOf(n, c), free, this.choice(n.id, WRAP) === WRAP_REVERSE)
     }

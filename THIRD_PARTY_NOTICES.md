@@ -500,7 +500,7 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals). C
 
 [Taffy](https://github.com/DioxusLabs/taffy), Copyright (c) 2018 Visly Inc. and
 (c) 2026 Taffy Authors, under the MIT License. The licence text is upstream's
-`LICENSE`, verbatim. 511 of its flexbox fixtures at commit
+`LICENSE`, verbatim. 514 of its flexbox fixtures at commit
 `6552ae5054ca75803adb724dccb2df611c01de94` are ported to the
 `tests/cases/ui_layout_*` programs listed under [Files](#files), with the boxes
 upstream measured in Chrome. `std/ui/layout.ts` is written from the CSS
@@ -820,13 +820,13 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_absolute/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_align/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_aspect/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 20 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
-| `tests/cases/ui_layout_baseline/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 21 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_baseline/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 22 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_box/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_content/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 57 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
-| `tests/cases/ui_layout_flex/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 43 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_flex/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 44 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_gap/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 29 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_justify/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 40 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
-| `tests/cases/ui_layout_lines/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 43 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_lines/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 44 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_margin/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 36 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_measure/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
