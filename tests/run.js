@@ -55598,7 +55598,7 @@ if (SHARD > 1) {
 const dealProblems = (text) => {
   const ts = require("typescript")
   const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-  const problems = []
+  const late = []
   const early = []
   const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
   const conjuncts = (node) => {
@@ -55644,7 +55644,7 @@ const dealProblems = (text) => {
     const key = entry.name.getText(file)
     const name = entry.initializer.properties.find((p) => p.name.getText(file) === "name")?.initializer.getText(file)
     if (keys.has(key) || names.has(name)) {
-      problems.push(`${at(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
+      late.push(`${at(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
     }
     keys.set(key, 0)
     names.add(name)
@@ -55715,19 +55715,19 @@ const dealProblems = (text) => {
       const key = dealt[0].arguments[0]?.text
       allowed.add(dealt[0])
       if (!keys.has(key)) {
-        problems.push(`${at(statement)}: dealtHere names no key of DEALT_SECTIONS`)
+        late.push(`${at(statement)}: dealtHere names no key of DEALT_SECTIONS`)
       } else if (i > stop) {
-        problems.push(`${at(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
+        late.push(`${at(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
       } else {
         keys.set(key, keys.get(key) + 1)
       }
     } else if (i > from && i < stop && !isDelegation && !isDeclaration(statement)) {
-      problems.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
+      late.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
     }
     if (isDelegation || (i > from && i < stop && isDeclaration(statement))) {
       const report = (node) => {
         if (isCheck(node)) {
-          problems.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
+          late.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
         }
       }
       walk(statement, report, isNamedFunction)
@@ -55736,29 +55736,29 @@ const dealProblems = (text) => {
       const shardNames = i > stop ? ["SHARD"] : ["SHARD", "sectionShard"]
       walk(statement, (node) => {
         if (isRead(node, shardNames)) {
-          problems.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
+          late.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
         }
       })
     }
     if (i > from && ts.isIfStatement(statement)) {
       const body = statement.thenStatement.getText(file)
       if (bodies.has(body)) {
-        problems.push(`${at(statement)}: the same section as ${bodies.get(body)}`)
+        late.push(`${at(statement)}: the same section as ${bodies.get(body)}`)
       }
       bodies.set(body, at(statement))
     }
   }
   for (const [key, blocks] of keys) {
     if (blocks === 0) {
-      problems.push(`${key} is dealt and delegated, and no section before the stop runs it`)
+      late.push(`${key} is dealt and delegated, and no section before the stop runs it`)
     }
   }
   walk(file, (node) => {
     if (isDealt(node) && !allowed.has(node)) {
-      problems.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
+      late.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
     }
   })
-  return { early, late: problems }
+  return { early, late }
 }
 
 // Two of CI's checks run in a job other than the one that used to make them,
@@ -55834,8 +55834,7 @@ if (selects("ci-scope", "ci.yml")) {
       wrongLate.join("\n")
     )
 
-    const every = (entries) => `const EVERY_SHARD = { ${entries} }\n`
-    const cheap = every('c: { gate: "wants(c)", seconds: 0.5 }')
+    const cheap = 'const EVERY_SHARD = { c: { gate: "wants(c)", seconds: 0.5 } }\n'
     const blockC = 'if (wants(c)) { check("c", true) }\n'
     const listed = cheap + blockC + whole
     const undealt = 'if (wants(d)) { check("d", true) }\n'
