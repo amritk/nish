@@ -1089,6 +1089,10 @@ const STD_COUNTED = [
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
   { name: "std-net-static", what: "StaticFiles answering a cached file, as its .br and as itself" },
   {
+    name: "std-net-quic-streams",
+    what: "QUIC packets filled from 100 open streams with one of them sending",
+  },
+  {
     name: "pg-codec",
     what: "PgConnection Bind/Execute build and binary/text DataRow decode on canned bytes",
   },

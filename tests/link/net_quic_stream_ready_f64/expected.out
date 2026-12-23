@@ -1,0 +1,25 @@
+PASS  100 idle streams send nothing
+PASS  one stream written among 99 idle ones is the packet
+PASS  and leaves nothing for the next
+PASS  streams go in the order they became ready, each once, not in the order of their slots
+PASS  a stream with more than a packet fills the first one alone
+PASS  the next packet starts with the stream that waited
+PASS  the long stream was ready before the late one, so it goes first
+PASS  a stream with all of it in flight is not looked for
+PASS  a lost chunk makes its stream ready again, once
+PASS  and then it is idle
+PASS  a chunk acknowledged and then declared lost sends nothing
+PASS  a stream sends up to its credit
+PASS  and nothing past it
+PASS  a MAX_STREAM_DATA resumes it
+PASS  streams share the connection's credit
+PASS  and wait when it is spent
+PASS  a MAX_DATA resumes them
+PASS  a reset stream's slot goes to the next one
+PASS  whose first packet has nothing of the old one
+PASS  and which sends what it is given
+PASS  a stream reset while it waits sends no STREAM frame
+PASS  100 streams ready at once each send once a round
+PASS  a table put back for another peer has nothing to send
+PASS  and the same slot sends for the new one
+quic streams ready to send: 24 passed, 0 failed, 0 skipped

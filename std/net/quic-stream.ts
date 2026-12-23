@@ -854,6 +854,12 @@ export class QuicStream {
    * @internal Read in quic-stream.ts outside the class.
    */
   queued: boolean = false
+  /**
+   * Whether the slot is in the table's ring of streams to send. It belongs to
+   * the slot, not the stream, so `open` leaves it as it is.
+   * @internal Read in quic-stream.ts outside the class.
+   */
+  sendQueued: boolean = false
 
   /**
    * A slot for buffers of `bufferSize` bytes, holding none: each side starts as `none`, the table's
@@ -1024,6 +1030,14 @@ export class QuicStreams {
    */
   private free: i32[]
   /**
+   * The streams that have something to send, `readyCount` slots from
+   * `readyHead`, in turn: a packet looks only at these, however many streams
+   * are open and idle. A slot joins at the back when it is written or loses
+   * a chunk. Its turn over, it leaves, or goes to the back again while it has
+   * more; a turn the packet had no room for is not over.
+   */
+  private ready: i32[]
+  /**
    * Where the streams borrow their buffers: the table's own pools, or the
    * set a server shares across its connections (`share`). `null` when the
    * streams have no buffers at all (`bufferSize` 0, or no slots).
@@ -1099,9 +1113,10 @@ export class QuicStreams {
   private eventCount: i32 = 0
   /** How many slots `free` holds. */
   freeCount: i32 = 0
-  /** Where the next packet's search for a stream to send starts, and how many it has looked at. */
-  private cursor: i32 = 0
-  private scanned: i32 = 0
+  private readyHead: i32 = 0
+  private readyCount: i32 = 0
+  /** How many streams of `ready` this packet has not looked at yet. */
+  private readyLeft: i32 = 0
   /** Whether the last `putNextChunk` carried the FIN, for the packet's record. */
   lastFin: boolean = false
   /** Whether some stream may owe a control frame, so `putNextControl` looks at the slots at all. */
@@ -1143,6 +1158,7 @@ export class QuicStreams {
     this.index = quicStreamZeros(size)
     this.events = quicStreamZeros(count > 0 ? count : QUIC_STREAM_ONE)
     this.free = quicStreamZeros(count > 0 ? count : QUIC_STREAM_ONE)
+    this.ready = quicStreamZeros(count > 0 ? count : QUIC_STREAM_ONE)
     this.bufferSize = bufferSize
     this.maxBidi = maxBidi
     this.maxUni = maxUni
@@ -1328,6 +1344,7 @@ export class QuicStreams {
     for (const stream of this.slots) {
       stream.id = -1
       stream.queued = false
+      stream.sendQueued = false
     }
     // Slot 0 on top, so a fresh connection fills the table in order.
     const count: i32 = toI32(this.slots.length)
@@ -1361,8 +1378,9 @@ export class QuicStreams {
     this.dataBlockedAt = -1
     this.streamsBlockedBidiAt = -1
     this.streamsBlockedUniAt = -1
-    this.cursor = 0
-    this.scanned = 0
+    this.readyHead = 0
+    this.readyCount = 0
+    this.readyLeft = 0
     this.streamOwes = false
     this.maxDataOwed = false
     this.dataBlockedOwed = false
@@ -1588,6 +1606,66 @@ export class QuicStreams {
       }
     }
     return -1
+  }
+
+  /**
+   * Puts slot `k` at the back of the ring of streams to send, unless it is
+   * there already: a slot is in the ring at most once, so it never overflows.
+   */
+  private queueSend(k: i32): void {
+    const size: i32 = toI32(this.ready.length)
+    if (k < 0 || k >= toI32(this.slots.length) || this.slots[k].sendQueued) {
+      return
+    }
+    const { readyHead: head, readyCount: count } = this
+    // The head lies in `0..size` and the count in `0..size`, so neither bound is ever what returns.
+    if (head < 0 || count < 0 || size <= 0 || count >= size) {
+      return
+    }
+    const at: i32 = quicStreamAdd(head, count) % size
+    if (at >= 0 && at < size) {
+      this.ready[at] = k
+      this.readyCount = count + 1
+      this.slots[k].sendQueued = true
+    }
+  }
+
+  /** The slot at the front of the ring of streams to send, or -1 when this packet has looked at each. */
+  private frontReady(): i32 {
+    const at: i32 = this.readyHead
+    // The head lies in `0..size`, so neither of its bounds is ever what answers -1.
+    if (this.readyLeft <= 0 || this.readyCount <= 0 || at < 0 || at >= toI32(this.ready.length)) {
+      return -1
+    }
+    return this.ready[at]
+  }
+
+  /** Takes slot `k`, the front one, out of the ring of streams to send, and puts it at the back if it has more. */
+  private turnReady(k: i32): void {
+    const size: i32 = toI32(this.ready.length)
+    const { readyHead: at, readyCount: count, readyLeft: left } = this
+    // `frontReady` answered `k`, so the ring is not empty: never taken.
+    if (at < 0 || at >= size || count <= 0 || left <= 0 || k < 0 || k >= toI32(this.slots.length)) {
+      return
+    }
+    this.readyHead = (at + 1) % size
+    this.readyCount = count - 1
+    this.readyLeft = left - 1
+    const stream: QuicStream = this.slots[k]
+    stream.sendQueued = false
+    if (stream.id >= 0 && stream.wantsToSend()) {
+      this.queueSend(k)
+    }
+  }
+
+  /** Whether all `stream` has to send waits for credit: new bytes, with nothing lost to send again. */
+  private waitsForCredit(stream: QuicStream): boolean {
+    return (
+      stream.resendLow < 0 &&
+      !stream.resendFin &&
+      stream.sendNext < stream.sendEnd &&
+      (stream.sendNext >= stream.sendLimit || this.sendTotal >= this.sendMaxData)
+    )
   }
 
   /** Puts slot `k` on the free stack. */
@@ -2102,6 +2180,7 @@ export class QuicStreams {
     }
     if (n > 0 || stream.finQueued) {
       stream.sendState = QUIC_SEND_SEND
+      this.queueSend(k)
     }
     return n
   }
@@ -2268,7 +2347,7 @@ export class QuicStreams {
 
   /** Starts a packet: the next `putNextChunk` calls look at each stream at most once. */
   beginPacket(): void {
-    this.scanned = 0
+    this.readyLeft = this.readyCount
   }
 
   /**
@@ -2276,8 +2355,8 @@ export class QuicStreams {
    * turn, that has one to send: its lost bytes first, else as many new ones
    * as fit and both credits allow, with the FIN when the rest fits. Answers
    * the offset past it, with `lastId`, `lastOffset`, `lastLength` and
-   * `lastFin` describing it for the packet's record; or `at` when no stream
-   * has a frame that fits.
+   * `lastFin` describing it for the packet's record; or `at` when the next
+   * stream's frame does not fit, or none has one.
    *
    * @param buf The packet being built.
    * @param at The index in `buf` where the frame starts.
@@ -2285,35 +2364,35 @@ export class QuicStreams {
    * @returns The index past the frame written, or `at` when none was.
    */
   putNextChunk(buf: u8[], at: i32, end: i32): i32 {
-    const count: i32 = toI32(this.slots.length)
-    while (count > 0) {
-      const scanned: i32 = this.scanned
-      if (scanned >= count) {
+    while (true) {
+      const k: i32 = this.frontReady()
+      if (k < 0 || k >= toI32(this.slots.length)) {
         break
       }
-      const k: i32 = this.cursor % count
-      this.scanned = scanned + 1
-      // The cursor is only ever set to `0..count`, so `k` is in range and the reset is never taken.
-      if (k < 0 || k >= count) {
-        this.cursor = 0
-      } else {
-        this.cursor = (k + 1) % count
-        const stream: QuicStream = this.slots[k]
-        if (stream.id >= 0 && stream.wantsToSend()) {
-          let next: i32 = at
-          if (stream.resendLow >= 0 || stream.resendFin) {
-            next = this.putResend(stream, buf, at, end)
-          }
-          // A resend range acknowledged in full since it was queued is
-          // cleared with nothing written: the new bytes go in its place
-          // (H3-7), rather than a packet with none while they wait.
-          if (next === at && stream.resendLow < 0 && !stream.resendFin) {
-            next = this.putNew(stream, k, buf, at, end)
-          }
-          if (next > at) {
-            return next
-          }
+      const stream: QuicStream = this.slots[k]
+      let next: i32 = at
+      // A stream done, reset or closed since it was queued only leaves the ring.
+      if (stream.id >= 0 && stream.wantsToSend()) {
+        if (stream.resendLow >= 0 || stream.resendFin) {
+          next = this.putResend(stream, buf, at, end)
         }
+        // A resend range acknowledged in full since it was queued is
+        // cleared with nothing written: the new bytes go in its place
+        // (H3-7), rather than a packet with none while they wait.
+        if (next === at && stream.resendLow < 0 && !stream.resendFin) {
+          next = this.putNew(stream, k, buf, at, end)
+        }
+        // The packet is full. The stream keeps the front, so it starts the
+        // next packet: sent to the back, it could wait behind a long stream
+        // that fills every packet.
+        if (next === at && stream.wantsToSend() && !this.waitsForCredit(stream)) {
+          this.readyLeft = 0
+          break
+        }
+      }
+      this.turnReady(k)
+      if (next > at) {
+        return next
       }
     }
     return at
@@ -2698,9 +2777,13 @@ export class QuicStreams {
    * @param fin Whether the chunk carried the FIN.
    */
   chunkLost(id: i64, offset: i64, length: i32, fin: boolean): void {
-    const stream: QuicStream | null = this.find(id)
-    if (stream !== null) {
+    const k: i32 = this.slotOf(id)
+    if (k >= 0 && k < toI32(this.slots.length)) {
+      const stream: QuicStream = this.slots[k]
       stream.resend(offset, length, fin)
+      if (stream.wantsToSend()) {
+        this.queueSend(k)
+      }
     }
   }
 

@@ -1,0 +1,161 @@
+// The ring of streams with something to send in `nish/net/quic-stream`: turns
+// go to the streams that were written, in the order they became ready, however
+// many others are open and idle. Driven on `QuicStreams` directly, as
+// `nish/net/quic` drives it: `beginPacket`, then `putNextChunk` until nothing
+// fits. The ring is a fixed array with one entry per slot, so the cases also
+// cover what would lose an entry or leave a stale one: a reset, a slot used
+// again, a stream waiting for credit, and the table put back for a new peer.
+import { Suite } from "nish/testing";
+import { QuicStreams } from "nish/net/quic-stream";
+import { n32, n64 } from "../net_quic_frame/typed";
+
+/** The peer's limits in every case but the credit ones: more than any of them sends. */
+const WIDE: i64 = 65536;
+
+/** A table of 100 client streams, every one of them open and idle. */
+const openTable = (streamCredit: i64, connectionCredit: i64): QuicStreams => {
+  const s = new QuicStreams(n64(100), n64(0), n64(0), n32(4096), n64(65536));
+  openAll(s, streamCredit, connectionCredit);
+  return s;
+};
+
+/** Opens all 100 streams: a frame for the last one opens every lower one (RFC 9000 §3.2). */
+const openAll = (s: QuicStreams, streamCredit: i64, connectionCredit: i64): void => {
+  const none: u8[] = [];
+  s.setPeerLimits(connectionCredit, streamCredit, streamCredit, streamCredit, n64(100), n64(0));
+  s.prime(n32(1200));
+  s.onStream(n64(396), n64(0), none, n32(0), n32(0), false);
+};
+
+/** The streams of one packet of `room` bytes, as `id:length`, with `+` after a FIN. */
+const packet = (s: QuicStreams, room: i32): string => {
+  const buf: u8[] = new Array<u8>(4096);
+  const said: string[] = [];
+  let at: i32 = 0;
+  s.beginPacket();
+  while (true) {
+    const next: i32 = s.putNextChunk(buf, at, room);
+    if (next <= at) {
+      break;
+    }
+    said.push(`${s.lastId}:${s.lastLength}${s.lastFin ? "+" : ""}`);
+    at = next;
+  }
+  return said.join(" ");
+};
+
+/** How many frames `packet` listed. */
+const frames = (said: string): i32 => {
+  let count: i32 = 0;
+  for (let k: i32 = 0; k < toI32(said.length); k += 1) {
+    if (said.charCodeAt(k) === 58) {
+      count += 1;
+    }
+  }
+  return count;
+};
+
+const write = (s: QuicStreams, id: i64, length: i32, fin: boolean): void => {
+  const bytes: u8[] = new Array<u8>(length);
+  s.write(id, bytes, n32(0), length, fin);
+};
+
+/** Every check of this directory. */
+export const quicStreamReadyChecks = (): i32 => {
+  const t = new Suite("quic streams ready to send");
+
+  const one: QuicStreams = openTable(WIDE, WIDE);
+  t.eqStr("100 idle streams send nothing", packet(one, n32(1200)), "");
+  write(one, n64(200), n32(10), false);
+  t.eqStr("one stream written among 99 idle ones is the packet", packet(one, n32(1200)), "200:10");
+  t.eqStr("and leaves nothing for the next", packet(one, n32(1200)), "");
+
+  const turns: QuicStreams = openTable(WIDE, WIDE);
+  write(turns, n64(240), n32(10), false);
+  write(turns, n64(8), n32(10), false);
+  write(turns, n64(120), n32(10), true);
+  write(turns, n64(240), n32(5), false);
+  t.eqStr(
+    "streams go in the order they became ready, each once, not in the order of their slots",
+    packet(turns, n32(1200)),
+    "240:15 8:10 120:10+"
+  );
+
+  // Two long streams and one short one: the first may not keep every packet.
+  const fair: QuicStreams = openTable(WIDE, WIDE);
+  write(fair, n64(40), n32(1500), false);
+  write(fair, n64(4), n32(1500), false);
+  const first: string = packet(fair, n32(1000));
+  write(fair, n64(396), n32(10), false);
+  t.ok("a stream with more than a packet fills the first one alone", first.startsWith("40:") && frames(first) === 1);
+  t.ok("the next packet starts with the stream that waited", packet(fair, n32(1000)).startsWith("4:"));
+  t.ok("the long stream was ready before the late one, so it goes first", packet(fair, n32(1000)).startsWith("40:"));
+
+  const lost: QuicStreams = openTable(WIDE, WIDE);
+  write(lost, n64(80), n32(100), true);
+  packet(lost, n32(1200));
+  t.eqStr("a stream with all of it in flight is not looked for", packet(lost, n32(1200)), "");
+  lost.chunkLost(n64(80), n64(0), n32(100), true);
+  lost.chunkLost(n64(80), n64(0), n32(100), true);
+  t.eqStr("a lost chunk makes its stream ready again, once", packet(lost, n32(1200)), "80:100+");
+  t.eqStr("and then it is idle", packet(lost, n32(1200)), "");
+  lost.chunkAcked(n64(80), n64(0), n32(100), true);
+  lost.chunkLost(n64(80), n64(0), n32(100), true);
+  t.eqStr("a chunk acknowledged and then declared lost sends nothing", packet(lost, n32(1200)), "");
+
+  // A credit in the way must not lose the stream's turn: nothing else would put it back.
+  const credit: QuicStreams = openTable(n64(20), WIDE);
+  write(credit, n64(12), n32(50), true);
+  t.eqStr("a stream sends up to its credit", packet(credit, n32(1200)), "12:20");
+  t.eqStr("and nothing past it", packet(credit, n32(1200)), "");
+  credit.onMaxStreamData(n64(12), n64(200));
+  t.eqStr("a MAX_STREAM_DATA resumes it", packet(credit, n32(1200)), "12:30+");
+  const shared: QuicStreams = openTable(WIDE, n64(30));
+  write(shared, n64(16), n32(30), false);
+  write(shared, n64(0), n32(10), false);
+  t.eqStr("streams share the connection's credit", packet(shared, n32(1200)), "16:30");
+  t.eqStr("and wait when it is spent", packet(shared, n32(1200)), "");
+  shared.onMaxData(n64(100));
+  t.eqStr("a MAX_DATA resumes them", packet(shared, n32(1200)), "0:10");
+
+  // A reset leaves a stale entry behind: it says nothing, and the slot's next stream still sends.
+  const reused = new QuicStreams(n64(0), n64(0), n64(1), n32(4096), n64(65536));
+  reused.setPeerLimits(WIDE, WIDE, WIDE, WIDE, n64(0), n64(8));
+  reused.prime(n32(1200));
+  const before: i64 = reused.open(false);
+  write(reused, before, n32(10), false);
+  reused.resetStream(before, n64(7));
+  const buf: u8[] = new Array<u8>(64);
+  const control: i32 = reused.putNextControl(buf, n32(0), n32(64));
+  reused.controlAcked(reused.lastKind, reused.lastValue);
+  const after: i64 = reused.open(false);
+  t.ok("a reset stream's slot goes to the next one", control > 0 && before === n64(3) && after === n64(7));
+  t.eqStr("whose first packet has nothing of the old one", packet(reused, n32(1200)), "");
+  write(reused, after, n32(9), false);
+  t.eqStr("and which sends what it is given", packet(reused, n32(1200)), "7:9");
+  write(reused, after, n32(1), false);
+  reused.resetStream(after, n64(7));
+  t.eqStr("a stream reset while it waits sends no STREAM frame", packet(reused, n32(1200)), "");
+
+  // Every slot ready at once fills the ring, and it goes round as it empties.
+  const full: QuicStreams = openTable(WIDE, WIDE);
+  let sent: i32 = 0;
+  for (let round: i32 = 0; round < 3; round += 1) {
+    for (let id: i64 = 396; id >= 0; id -= 4) {
+      write(full, id, n32(1), false);
+    }
+    for (let k: i32 = 0; k < 10; k += 1) {
+      sent += frames(packet(full, n32(100)));
+    }
+  }
+  t.eqI32("100 streams ready at once each send once a round", sent, n32(300));
+
+  write(full, n64(4), n32(10), false);
+  full.reset();
+  openAll(full, WIDE, WIDE);
+  t.eqStr("a table put back for another peer has nothing to send", packet(full, n32(1200)), "");
+  write(full, n64(4), n32(3), false);
+  t.eqStr("and the same slot sends for the new one", packet(full, n32(1200)), "4:3");
+
+  return t.done();
+};

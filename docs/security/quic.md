@@ -638,7 +638,7 @@ ML-KEM-768 gives for the entropy's bytes 64 to 96, not for an all-zero m
 the entropy's bytes 64 to 96", "not with all-zero randomness"); both fail
 with the `exposeWith` copy in `establish` removed.
 Each HTTP/3 slot grows by those 32 bytes
-([http3.md](http3.md), H3-1: 111,528 bytes a slot).
+([http3.md](http3.md), H3-1: 111,696 bytes a slot).
 
 A hybrid ClientHello carries a 1216-byte key share and does not fit one
 1,200-byte Initial, so a client sends it in two. The server buffers the
