@@ -5,6 +5,8 @@
 // trip through ZlibCompressor and ZlibDecompressor, and a streamed one that
 // writes the text to a GzipWriter in pieces of 1000 bytes with a flush
 // halfway and reads it back through a GzipReader fed 1500 bytes at a time.
+// Each round also makes a gzip round trip of every 4 KiB of the text through
+// GzipCompressor.compressSmall, the encoder a server uses for a small body.
 // It reaches the headers, trailers, windows and buffers of both formats whose
 // panic sites the std/ ratchet counts, so a fix to one of them shows here as
 // a count that holds or falls. It prints a sum over the lengths and bytes.
@@ -100,6 +102,9 @@ const corpus = (n: i32): u8[] => {
 const WRITE_PIECE: i32 = 1000
 const FEED_PIECE: i32 = 1500
 
+/** The bytes each `compressSmall` member holds. */
+const SMALL_BODY: i32 = 4096
+
 export const main = (): i32 => {
   const n: i32 = 3 // bench:n
   const src: u8[] = corpus(CORPUS_BYTES)
@@ -128,6 +133,15 @@ export const main = (): i32 => {
       return 1
     }
     sum += toI64(end) + toI64(back[round * 4111])
+    for (let p: i32 = 0; p < CORPUS_BYTES; p += SMALL_BODY) {
+      end = gzc.compressSmall(src, p, SMALL_BODY, packed, 0, packed.length)
+      got = end > 0 ? gzd.decompress(packed, 0, end, back, 0, SMALL_BODY) : end
+      if (got !== SMALL_BODY) {
+        console.log(`small gzip round trip failed: ${end} ${got}`)
+        return 1
+      }
+      sum += toI64(end) + toI64(back[round * 257])
+    }
     // Streamed: each piece's output is appended to `packed`.
     writer.start()
     let w: i32 = 0

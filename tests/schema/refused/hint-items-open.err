@@ -1,0 +1,1 @@
+schema: refused/hint-items-open.json: #/properties/a/items/x-nish/coerce: a `coerce` hint marks a class, and this schema makes none

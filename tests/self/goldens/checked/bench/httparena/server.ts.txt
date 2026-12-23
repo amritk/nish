@@ -323,21 +323,21 @@ function ArenaServer.constructor(this: ArenaServer, fd1: i32, fd2: i32, slots: i
   callee +22:7 HttpServer.listenH2c -> @nish.HttpServer.listenH2c
   callee +26:7 HttpServer.listenHttp1Tls -> @nish.HttpServer.listenHttp1Tls
   callee +31:16 new HttpCompressor -> @nish.HttpCompressor.constructor
-  callee +32:16 new JsonWriter -> @nish.JsonWriter.constructor
-  callee +35:21 arenaBytes -> @arenaBytes
-  callee +36:21 arenaBytes -> @arenaBytes
-  callee +37:23 arenaBytes -> @arenaBytes
-  callee +38:23 arenaBytes -> @arenaBytes
-  callee +39:24 arenaBytes -> @arenaBytes
-  callee +40:28 arenaBytes -> @arenaBytes
-  callee +41:29 arenaBytes -> @arenaBytes
-  callee +42:19 arenaBytes -> @arenaBytes
-  callee +44:17 new GrpcServer -> @nish.GrpcServer.constructor
-  callee +45:18 new ProtoReader -> @nish.ProtoReader.constructor
-  callee +46:19 new ProtoWriter -> @nish.ProtoWriter.constructor
-  callee +47:5 ArenaDb.attach -> @ArenaDb.attach
-  local +50:11 staticLimits: StaticLimits (const)
-  callee +53:18 new StaticFiles -> @nish.StaticFiles.constructor
+  callee +37:16 new JsonWriter -> @nish.JsonWriter.constructor
+  callee +40:21 arenaBytes -> @arenaBytes
+  callee +41:21 arenaBytes -> @arenaBytes
+  callee +42:23 arenaBytes -> @arenaBytes
+  callee +43:23 arenaBytes -> @arenaBytes
+  callee +44:24 arenaBytes -> @arenaBytes
+  callee +45:28 arenaBytes -> @arenaBytes
+  callee +46:29 arenaBytes -> @arenaBytes
+  callee +47:19 arenaBytes -> @arenaBytes
+  callee +49:17 new GrpcServer -> @nish.GrpcServer.constructor
+  callee +50:18 new ProtoReader -> @nish.ProtoReader.constructor
+  callee +51:19 new ProtoWriter -> @nish.ProtoWriter.constructor
+  callee +52:5 ArenaDb.attach -> @ArenaDb.attach
+  local +55:11 staticLimits: StaticLimits (const)
+  callee +58:18 new StaticFiles -> @nish.StaticFiles.constructor
 function ArenaServer.listenH2Tls(this: ArenaServer, fd: i32, tls: TlsServerConfig, slots: i32): void -> @ArenaServer.listenH2Tls [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
