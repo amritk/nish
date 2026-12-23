@@ -365,7 +365,7 @@ export const g = (xs: Int32Array, i: i32): i32 => {
 
 ## WP111 S15 — page files loaded only when a program uses them
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, `runtime/page-parts*`, `runtime/page-game*`, `docs/security/host-socket.md`, `tests/break-web/**`
+**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, `runtime/page-parts*`, `runtime/page-game*`, `docs/security/host-socket.md`, `tests/break-web/**`, `docs/guide/using-nish/browser-games.md`, and the existing `page-sizes` lines of `tests/run.js` that name what `page-gfx.mjs` always loads
 
 This comes before the drawing stages, so they and the sound, input and network stages each change a file of their own. It can be written before S2 merges, and merges after it: `scripts/page-sizes.mjs` and its ceilings are S2's, so merge `main` once S2 is in and set the new files' ceilings then.
 
