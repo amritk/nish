@@ -4456,6 +4456,8 @@ class GfxPassRun {
   readonly deep: boolean
   /** The mesh whose vertices are set, or -1 before the pass's first mesh draw. */
   mesh: i32
+  /** The shader whose pipeline is set, or -1 before the pass's first draw. */
+  shader: i32
 
   /**
    * Begins the pass command `at` of `GFX_PASS_COMMANDS` records.
@@ -4548,6 +4550,7 @@ class GfxPassRun {
     this.pass = e !== null && v !== null ? nishgfx_pass_begin(e, v, keep, r, g, b, a) : null
     this.deep = gfxPassTargetDeep(t)
     this.mesh = -1
+    this.shader = -1
     // The draws cover the part of the target the frame's scale draws, so
     // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
     const w: f64 = gfxPassActiveSide(t, activeWidth, false)
@@ -4608,16 +4611,9 @@ class GfxPassMeshes {
     const count: f64 = GFX_PASS_STATE[GFX_PASS_MESHES_AT]
     const floats: i32 = toI32(GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT])
     const words: i32 = toI32(GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT])
-    const any: boolean =
-      on &&
-      d !== null &&
-      count > 0.0 &&
-      floats > 0 &&
-      floats <= GFX_MAX_MESH_FLOATS &&
-      words > 0 &&
-      words <= 16384
-    const vertexFloats: i32 = any && floats > 0 && floats <= GFX_MAX_MESH_FLOATS ? floats : toI32(0)
-    const indexWords: i32 = any && words > 0 && words <= 16384 ? words : toI32(0)
+    const vertexFloats: i32 = floats > 0 && floats <= GFX_MAX_MESH_FLOATS ? floats : toI32(0)
+    const indexWords: i32 = words > 0 && words <= 16384 ? words : toI32(0)
+    const any: boolean = on && d !== null && count > 0.0 && vertexFloats > 0 && indexWords > 0
     this.vertices =
       any && d !== null
         ? nishgfx_buffer_new(
@@ -4980,13 +4976,15 @@ const gfxReplayDraw = (
   const vertices: f64 = GFX_PASS_COMMANDS[at + 2]
   const instances: f64 = GFX_PASS_COMMANDS[at + 7]
   const slot: i32 = toI32(GFX_PASS_COMMANDS[at + 3])
+  const shader: i32 = toI32(GFX_PASS_COMMANDS[at + 1])
   if (
     k >= 0 &&
     slot >= 0 &&
     slot < GFX_MAX_DRAWS &&
-    shaders.setOn(toI32(GFX_PASS_COMMANDS[at + 1]), run) &&
+    (run.shader === shader || shaders.setOn(shader, run)) &&
     groups.setOn(k, run, slot)
   ) {
+    run.shader = shader
     if (GFX_PASS_COMMANDS[at] === toF64(GFX_OP_MESH)) {
       meshes.drawOn(run, toI32(vertices), GFX_PASS_COMMANDS[at + 9], instances)
     } else {

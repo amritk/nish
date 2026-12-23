@@ -521,10 +521,11 @@ struct GfxPassEncoder (class) size=8 align=8
 struct GfxComputeRun (class) size=8 align=8
   field pass: NishGfxComputePass | null index=0 offset=0 readonly
   constructor -> @nish.GfxComputeRun.constructor
-struct GfxPassRun (class) size=16 align=8
+struct GfxPassRun (class) size=24 align=8
   field pass: NishGfxPass | null index=0 offset=0 readonly
   field deep: boolean index=1 offset=8 readonly
   field mesh: i32 index=2 offset=12
+  field shader: i32 index=3 offset=16
   constructor -> @nish.GfxPassRun.constructor
   method draw -> @nish.GfxPassRun.draw
 struct GfxPassMeshes (class) size=40 align=8
@@ -1490,7 +1491,7 @@ function GfxPassBuilt.setOn(this: GfxPassBuilt, run: GfxPassRun): boolean -> @ni
   sharedWrite: +0:5
   calls: nishgfx_pass_set_pipeline
   pointer this: size=8 writesThrough=false captured=false
-  pointer run: size=16 writesThrough=false captured=false
+  pointer run: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 pass: NishGfxPass | null (const)
   local -4:11 p: NishGfxPipeline | null (const)
@@ -1532,7 +1533,7 @@ function GfxPassPipeline.setOn(this: GfxPassPipeline, run: GfxPassRun): boolean 
   sharedWrite: via nish.GfxPassBuilt.setOn
   calls: nish.GfxPassBuilt.setOn
   pointer this: size=24 writesThrough=false captured=false
-  pointer run: size=16 writesThrough=false captured=false passedTo=nish.GfxPassBuilt.setOn#1 nish.GfxPassBuilt.setOn#1
+  pointer run: size=24 writesThrough=false captured=false passedTo=nish.GfxPassBuilt.setOn#1 nish.GfxPassBuilt.setOn#1
   stackSites=0 stackLocals=0
   callee +0:23 GfxPassBuilt.setOn -> @nish.GfxPassBuilt.setOn
   callee +0:46 GfxPassBuilt.setOn -> @nish.GfxPassBuilt.setOn
@@ -1587,7 +1588,7 @@ function GfxPassShaders.setOn(this: GfxPassShaders, i: i32, run: GfxPassRun): bo
   sharedWrite: via nish.GfxPassPipeline.setOn
   calls: nish.GfxPassPipeline.setOn
   pointer this: size=256 writesThrough=false captured=false
-  pointer run: size=16 writesThrough=false captured=false passedTo=nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1
+  pointer run: size=24 writesThrough=false captured=false passedTo=nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1 nish.GfxPassPipeline.setOn#1
   stackSites=0 stackLocals=0
   callee +0:14 GfxPassPipeline.setOn -> @nish.GfxPassPipeline.setOn
   callee +3:14 GfxPassPipeline.setOn -> @nish.GfxPassPipeline.setOn
@@ -2077,7 +2078,7 @@ function GfxPassGroup.setOn(this: GfxPassGroup, run: GfxPassRun, slot: i32): boo
   sharedWrite: +0:5
   calls: nishgfx_pass_set_bind_group_offset
   pointer this: size=8 writesThrough=false captured=false
-  pointer run: size=16 writesThrough=false captured=false
+  pointer run: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 g: NishGfxBindGroup | null (const)
   local -4:11 p: NishGfxPass | null (const)
@@ -2185,7 +2186,7 @@ function GfxPassGroups.setOn(this: GfxPassGroups, k: i32, run: GfxPassRun, slot:
   escaping: slot
   calls: nish.GfxPassGroup.setOn
   pointer this: size=128 writesThrough=false captured=false
-  pointer run: size=16 writesThrough=false captured=false passedTo=nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1
+  pointer run: size=24 writesThrough=false captured=false passedTo=nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1 nish.GfxPassGroup.setOn#1
   stackSites=0 stackLocals=0
   callee +0:14 GfxPassGroup.setOn -> @nish.GfxPassGroup.setOn
   callee +3:14 GfxPassGroup.setOn -> @nish.GfxPassGroup.setOn
@@ -2234,7 +2235,7 @@ function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: 
   sharedWrite: +0:13
   escaping: activeHeight activeWidth
   calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx$.gfxPassTargetDeep nish.gfxPassActiveSide nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_set_viewport
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   pointer enc: size=8 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false
   pointer scene: size=16 writesThrough=false captured=false
@@ -2267,17 +2268,17 @@ function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: 
   callee +48:13 nishgfx_offscreen_view -> @nishgfx_offscreen_view
   callee +51:44 nishgfx_pass_begin -> @nishgfx_pass_begin
   callee +52:17 gfxPassTargetDeep -> @nish.______std_gfx$.gfxPassTargetDeep
-  local +56:11 w: f64 (const)
-  callee +56:20 gfxPassActiveSide -> @nish.gfxPassActiveSide
-  local +57:11 h: f64 (const)
+  local +57:11 w: f64 (const)
   callee +57:20 gfxPassActiveSide -> @nish.gfxPassActiveSide
-  local +58:11 p: NishGfxPass | null (const)
-  callee +60:7 nishgfx_pass_set_viewport -> @nishgfx_pass_set_viewport
+  local +58:11 h: f64 (const)
+  callee +58:20 gfxPassActiveSide -> @nish.gfxPassActiveSide
+  local +59:11 p: NishGfxPass | null (const)
+  callee +61:7 nishgfx_pass_set_viewport -> @nishgfx_pass_set_viewport
 function GfxPassRun.draw(this: GfxPassRun, vertices: f64, instances: f64): void -> @nish.GfxPassRun.draw [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: llvm.fptoui.sat.i32.f64 nishgfx_pass_draw
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 p: NishGfxPass | null (const)
   callee +0:7 nishgfx_pass_draw -> @nishgfx_pass_draw
@@ -2288,13 +2289,13 @@ function GfxPassMeshes.constructor(this: GfxPassMeshes, gpu: GpuContext, on: boo
   pointer this: size=40 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   stackSites=1 stackLocals=1
-  local -16:11 d: NishGfxDevice | null (const)
-  local -15:11 count: f64 (const)
-  local -14:11 floats: i32 (const)
-  local -13:11 words: i32 (const)
-  local -12:11 any: boolean (const)
-  local -4:11 vertexFloats: i32 (const)
-  local -3:11 indexWords: i32 (const)
+  local -9:11 d: NishGfxDevice | null (const)
+  local -8:11 count: f64 (const)
+  local -7:11 floats: i32 (const)
+  local -6:11 words: i32 (const)
+  local -5:11 vertexFloats: i32 (const)
+  local -4:11 indexWords: i32 (const)
+  local -3:11 any: boolean (const)
   callee +0:11 nishgfx_buffer_new -> @nishgfx_buffer_new
   callee +10:11 nishgfx_buffer_new -> @nishgfx_buffer_new
   callee +20:11 nishgfx_buffer_new -> @nishgfx_buffer_new
@@ -2350,7 +2351,7 @@ function GfxPassMeshes.drawOn(this: GfxPassMeshes, run: GfxPassRun, mesh: i32, f
   escaping: mesh
   calls: llvm.fptoui.sat.i32.f64 nishgfx_pass_draw_indexed nishgfx_pass_set_index_buffer nishgfx_pass_set_vertex_buffer
   pointer this: size=40 writesThrough=false captured=false
-  pointer run: size=16 writesThrough=true captured=false
+  pointer run: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -18:11 p: NishGfxPass | null (const)
   local -17:11 v: NishGfxBuffer | null (const)
@@ -2424,10 +2425,10 @@ function gfxReplayWrites(gpu: GpuContext, count: i32, storages: GfxPassStorages,
   callee +3:7 GfxPassStorages.writeAt -> @nish.GfxPassStorages.writeAt
 function gfxReplayDraw(run: GfxPassRun, at: i32, shaders: GfxPassShaders, targets: GfxPassTargets, groups: GfxPassGroups, scene: GfxScene, storages: GfxPassStorages, meshes: GfxPassMeshes, kit: GfxPassKit): void -> @nish.gfxReplayDraw
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GfxPassGroups.groupFor
+  sharedWrite: +0:5
   escaping: at
   calls: llvm.fptosi.sat.i32.f64 nish.GfxPassGroups.groupFor nish.GfxPassGroups.setOn nish.GfxPassMeshes.drawOn nish.GfxPassRun.draw nish.GfxPassShaders.setOn
-  pointer run: size=16 writesThrough=true captured=false passedTo=nish.GfxPassShaders.setOn#2 nish.GfxPassGroups.setOn#2 nish.GfxPassMeshes.drawOn#1 nish.GfxPassRun.draw#0
+  pointer run: size=24 writesThrough=true captured=false passedTo=nish.GfxPassShaders.setOn#2 nish.GfxPassGroups.setOn#2 nish.GfxPassMeshes.drawOn#1 nish.GfxPassRun.draw#0
   pointer shaders: size=256 writesThrough=false captured=false passedTo=nish.GfxPassShaders.setOn#0
   pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#5
   pointer groups: size=128 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#0 nish.GfxPassGroups.setOn#0
@@ -2436,15 +2437,16 @@ function gfxReplayDraw(run: GfxPassRun, at: i32, shaders: GfxPassShaders, target
   pointer meshes: size=40 writesThrough=false captured=false passedTo=nish.GfxPassMeshes.drawOn#0
   pointer kit: size=40 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#8
   stackSites=0 stackLocals=0
-  local +0:9 k: i32 (const)
-  callee +0:13 GfxPassGroups.groupFor -> @nish.GfxPassGroups.groupFor
-  local +10:9 vertices: f64 (const)
-  local +11:9 instances: f64 (const)
-  local +12:9 slot: i32 (const)
-  callee +17:5 GfxPassShaders.setOn -> @nish.GfxPassShaders.setOn
-  callee +18:5 GfxPassGroups.setOn -> @nish.GfxPassGroups.setOn
-  callee +21:7 GfxPassMeshes.drawOn -> @nish.GfxPassMeshes.drawOn
-  callee +23:7 GfxPassRun.draw -> @nish.GfxPassRun.draw
+  local -21:9 k: i32 (const)
+  callee -21:13 GfxPassGroups.groupFor -> @nish.GfxPassGroups.groupFor
+  local -11:9 vertices: f64 (const)
+  local -10:9 instances: f64 (const)
+  local -9:9 slot: i32 (const)
+  local -8:9 shader: i32 (const)
+  callee -3:31 GfxPassShaders.setOn -> @nish.GfxPassShaders.setOn
+  callee -2:5 GfxPassGroups.setOn -> @nish.GfxPassGroups.setOn
+  callee +2:7 GfxPassMeshes.drawOn -> @nish.GfxPassMeshes.drawOn
+  callee +4:7 GfxPassRun.draw -> @nish.GfxPassRun.draw
 function gfxReplayDispatches(gpu: GpuContext, count: i32, computes: GfxPassComputes): void -> @nish.gfxReplayDispatches
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxPassEncoder.constructor
