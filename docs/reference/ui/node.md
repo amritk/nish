@@ -121,10 +121,13 @@ class Ui
 | Member | |
 | --- | --- |
 | `readonly dirty: Dirty` | What the next frame redoes, and the hook that asks for one. |
+| `readonly layout: Layout` | Where each node is, and what measures a node without children. |
 | `readonly rt: Rt` | The graph its bindings are on. |
 | `column(): UiNode` | Makes a node whose children are one below the other. |
+| `image(w: i32, h: i32): UiNode` | Makes a node that shows an image. Unless its size is set, it is as large as the image. With only one of the two set, or limited, the other follows, so it keeps its shape. |
 | `row(): UiNode` | Makes a node whose children are side by side. |
 | `text(s: string): UiNode` | Makes a node that shows a text. |
+| `viewport(w: i32, h: i32, scale: f64): void` | Sets the size of the window, which the top of each tree fills, and lays out each tree again. Until it is called, a tree is as large as its content. |
 
 ### UiNode
 
@@ -144,44 +147,171 @@ class UiNode
 | `click: Handler \| null` | The handler `onClick` set. |
 | `error: UiError` | Why the first setter that was refused was. |
 | `fill: i32` | The colour behind the content. |
-| `flexShare: i32` | The share of the parent's spare room the node takes, or 0 for none. |
 | `fontPx: i32` | The font size. |
-| `gapPx: i32` | The space between two children. |
-| `heightPx: i32` | The height, or -1 for as high as the content. |
+| `gapPx: i32` | What `gap` was last given. |
+| `heightPx: i32` | The height that was set, or -1 when it is a percentage or as high as the content. |
 | `ink: i32` | The colour of the text. |
 | `isChecked: boolean` | Whether the node looks checked. |
 | `isPressed: boolean` | Whether the node looks pressed. |
-| `readonly isRow: boolean` | Whether the children are side by side. Otherwise they are one below the other. |
+| `isRow: boolean` | Whether the children are side by side. Otherwise they are one below the other. |
 | `mark: Mark` | What the node waits for. A frame clears it. |
-| `paddingPx: i32` | The space around the children. |
+| `paddingPx: i32` | What `padding` was last given. |
 | `parent: UiNode \| null` | The node that holds this one. |
 | `readonly ui: Ui` | The tree's state. |
-| `widthPx: i32` | The width, or -1 for as wide as the content. |
+| `widthPx: i32` | The width that was set, or -1 when it is a percentage or as wide as the content. |
+| `absolute(): UiNode` | Takes the node out of its line. Its siblings do as if it were not there, and `left`, `top`, `right` and `bottom` place it from the edges of the parent. |
+| `aspectRatio(v: f64): UiNode` | Sets the width for each pixel of height, for when only one of the two is known. |
 | `background(v: i32): UiNode` | Sets the colour behind the content. |
+| `basis(v: i32): UiNode` | Sets the size along the line that `grow` and `shrink` start from. |
+| `basisAuto(): UiNode` | Starts from the width, or from the height in a column. This is how a node starts. |
+| `basisPct(p: f64): UiNode` | Sets the size along the line that `grow` and `shrink` start from as a share of the parent's content. |
+| `bindAbsolute(r: Ref<boolean>): UiNode` | As `absolute` for `true` and `relative` for `false`, from a signal or a computed. |
+| `bindAspectRatio(r: Ref<f64>): UiNode` | As `aspectRatio`, from a signal or a computed. |
 | `bindBackground(r: Ref<i32>): UiNode` | As `background`, from a signal or a computed. |
+| `bindBasis(r: Ref<i32>): UiNode` | As `basis`, from a signal or a computed. |
+| `bindBasisPct(r: Ref<f64>): UiNode` | As `basisPct`, from a signal or a computed. |
+| `bindBorder(r: Ref<i32>): UiNode` | As `border`, from a signal or a computed. |
+| `bindBorderBottom(r: Ref<i32>): UiNode` | As `borderBottom`, from a signal or a computed. |
+| `bindBorderLeft(r: Ref<i32>): UiNode` | As `borderLeft`, from a signal or a computed. |
+| `bindBorderRight(r: Ref<i32>): UiNode` | As `borderRight`, from a signal or a computed. |
+| `bindBorderTop(r: Ref<i32>): UiNode` | As `borderTop`, from a signal or a computed. |
+| `bindBottom(r: Ref<i32>): UiNode` | As `bottom`, from a signal or a computed. |
 | `bindChecked(r: Ref<boolean>): UiNode` | As `checked`, from a signal or a computed. |
 | `bindColor(r: Ref<i32>): UiNode` | As `color`, from a signal or a computed. |
-| `bindFlex(r: Ref<i32>): UiNode` | As `flex`, from a signal or a computed. |
+| `bindContent(r: Ref<i32>): UiNode` | As `contentStretch` and the ones like it, from a signal or a computed that holds one of the `PACK_` numbers of `nish/ui/layout`. Another number is refused as `UiError.BadChoice` and changes nothing. |
+| `bindFlow(r: Ref<i32>): UiNode` | As `flexRow` and the ones like it, from a signal or a computed that holds one of the `FLOW_` numbers of `nish/ui/layout`. Another number is refused as `UiError.BadChoice` and changes nothing. |
 | `bindFontSize(r: Ref<i32>): UiNode` | As `fontSize`, from a signal or a computed. |
 | `bindGap(r: Ref<i32>): UiNode` | As `gap`, from a signal or a computed. |
+| `bindGapX(r: Ref<i32>): UiNode` | As `gapX`, from a signal or a computed. |
+| `bindGapY(r: Ref<i32>): UiNode` | As `gapY`, from a signal or a computed. |
+| `bindGrow(r: Ref<f64>): UiNode` | As `grow`, from a signal or a computed. |
 | `bindHeight(r: Ref<i32>): UiNode` | As `height`, from a signal or a computed. |
+| `bindHeightPct(r: Ref<f64>): UiNode` | As `heightPct`, from a signal or a computed. |
+| `bindItems(r: Ref<i32>): UiNode` | As `itemsStretch` and the ones like it, from a signal or a computed that holds one of the `ALIGN_` numbers of `nish/ui/layout`. Another number is refused as `UiError.BadChoice` and changes nothing. |
+| `bindJustify(r: Ref<i32>): UiNode` | As `justifyStart` and the ones like it, from a signal or a computed that holds one of the `PACK_` numbers of `nish/ui/layout`. Another number is refused as `UiError.BadChoice` and changes nothing. |
+| `bindLeft(r: Ref<i32>): UiNode` | As `left`, from a signal or a computed. |
+| `bindMargin(r: Ref<i32>): UiNode` | As `margin`, from a signal or a computed. |
+| `bindMarginBottom(r: Ref<i32>): UiNode` | As `marginBottom`, from a signal or a computed. |
+| `bindMarginLeft(r: Ref<i32>): UiNode` | As `marginLeft`, from a signal or a computed. |
+| `bindMarginRight(r: Ref<i32>): UiNode` | As `marginRight`, from a signal or a computed. |
+| `bindMarginTop(r: Ref<i32>): UiNode` | As `marginTop`, from a signal or a computed. |
+| `bindMaxHeight(r: Ref<i32>): UiNode` | As `maxHeight`, from a signal or a computed. |
+| `bindMaxHeightPct(r: Ref<f64>): UiNode` | As `maxHeightPct`, from a signal or a computed. |
+| `bindMaxWidth(r: Ref<i32>): UiNode` | As `maxWidth`, from a signal or a computed. |
+| `bindMaxWidthPct(r: Ref<f64>): UiNode` | As `maxWidthPct`, from a signal or a computed. |
+| `bindMinHeight(r: Ref<i32>): UiNode` | As `minHeight`, from a signal or a computed. |
+| `bindMinHeightPct(r: Ref<f64>): UiNode` | As `minHeightPct`, from a signal or a computed. |
+| `bindMinWidth(r: Ref<i32>): UiNode` | As `minWidth`, from a signal or a computed. |
+| `bindMinWidthPct(r: Ref<f64>): UiNode` | As `minWidthPct`, from a signal or a computed. |
 | `bindOpacity(r: Ref<f64>): UiNode` | As `opacity`, from a signal or a computed. |
 | `bindPadding(r: Ref<i32>): UiNode` | As `padding`, from a signal or a computed. |
+| `bindPaddingBottom(r: Ref<i32>): UiNode` | As `paddingBottom`, from a signal or a computed. |
+| `bindPaddingLeft(r: Ref<i32>): UiNode` | As `paddingLeft`, from a signal or a computed. |
+| `bindPaddingRight(r: Ref<i32>): UiNode` | As `paddingRight`, from a signal or a computed. |
+| `bindPaddingTop(r: Ref<i32>): UiNode` | As `paddingTop`, from a signal or a computed. |
 | `bindPressed(r: Ref<boolean>): UiNode` | As `pressed`, from a signal or a computed. |
+| `bindRight(r: Ref<i32>): UiNode` | As `right`, from a signal or a computed. |
+| `bindSelf(r: Ref<i32>): UiNode` | As `selfAuto` and the ones like it, from a signal or a computed that holds one of the `ALIGN_` numbers of `nish/ui/layout`. Another number is refused as `UiError.BadChoice` and changes nothing. |
+| `bindShrink(r: Ref<f64>): UiNode` | As `shrink`, from a signal or a computed. |
 | `bindText(r: Ref<TextBuf>): UiNode` | As `text`, from a `Text` or a `computedStr`. The node copies the bytes, so it still shows them after the text is disposed. It does not compare them: each edit of a `Text` marks the node, and so does a batch whose edits undo each other. |
+| `bindTop(r: Ref<i32>): UiNode` | As `top`, from a signal or a computed. |
 | `bindWidth(r: Ref<i32>): UiNode` | As `width`, from a signal or a computed. |
+| `bindWidthPct(r: Ref<f64>): UiNode` | As `widthPct`, from a signal or a computed. |
+| `bindWrap(r: Ref<i32>): UiNode` | As `flexWrap` and the ones like it, from a signal or a computed that holds one of the `WRAP_` numbers of `nish/ui/layout`. Another number is refused as `UiError.BadChoice` and changes nothing. |
+| `border(v: i32): UiNode` | Sets the width of the border, on each side. It is around the padding. |
+| `borderBottom(v: i32): UiNode` | Sets the width of the bottom border. |
+| `borderLeft(v: i32): UiNode` | Sets the width of the left border. |
+| `borderRight(v: i32): UiNode` | Sets the width of the right border. |
+| `borderTop(v: i32): UiNode` | Sets the width of the top border. |
+| `bottom(v: i32): UiNode` | Sets how far an `absolute` node is from the bottom edge of its parent, inside the border. A node in the flow ignores it. |
+| `bottomAuto(): UiNode` | Leaves the bottom edge of an `absolute` node to its size and the other edges. This is how a node starts. |
 | `checked(v: boolean): UiNode` | Sets whether the node looks checked. |
 | `child(n: UiNode): UiNode` | Adds a node after the children there are. |
 | `color(v: i32): UiNode` | Sets the colour of the text. |
-| `flex(v: i32): UiNode` | Sets the share of the parent's spare room the node takes. |
+| `contentAround(): UiNode` | Shares the spare room around the lines, with half as much at the ends. |
+| `contentBetween(): UiNode` | Shares the spare room between the lines, with none at the ends. |
+| `contentCenter(): UiNode` | Puts the lines in the middle. |
+| `contentEnd(): UiNode` | Puts the lines at the end. |
+| `contentEvenly(): UiNode` | Shares the spare room between the lines and the ends alike. |
+| `contentStart(): UiNode` | Puts the lines at the start. |
+| `contentStretch(): UiNode` | Shares the spare room among the lines of a node that wraps. This is how a node starts. |
+| `flexCol(): UiNode` | Puts the children one below the other, from the top down. |
+| `flexColReverse(): UiNode` | Puts the children one above the other, from the bottom up. |
+| `flexNowrap(): UiNode` | Keeps the children on one line. This is how a node starts. |
+| `flexRow(): UiNode` | Puts the children side by side, from left to right. |
+| `flexRowReverse(): UiNode` | Puts the children side by side, from right to left. |
+| `flexWrap(): UiNode` | Starts a new line of children where the next one does not fit. |
+| `flexWrapReverse(): UiNode` | As `flexWrap`, with each new line before the last one. |
 | `fontSize(v: i32): UiNode` | Sets the font size. |
-| `gap(v: i32): UiNode` | Sets the space between two children. |
-| `height(v: i32): UiNode` | Sets the height. |
-| `isFixed(): boolean` | Whether the node is a fixed box: a width and a height, and no flex. |
+| `gap(v: i32): UiNode` | Sets the space between two children, along the line and across it. |
+| `gapX(v: i32): UiNode` | Sets the space between two children that are side by side. |
+| `gapY(v: i32): UiNode` | Sets the space between two children that are one below the other. |
+| `grow(v: f64): UiNode` | Sets the share of the spare room of its line that the node takes. |
+| `h(): f64` | How high the node is, with its padding and border. |
+| `height(v: i32): UiNode` | Sets the height, with the padding and the border. |
+| `heightAuto(): UiNode` | Makes the node as high as its content. This is how a node starts. |
+| `heightPct(p: f64): UiNode` | Sets the height, with the padding and the border as a share of the parent's content. |
+| `isFixed(): boolean` | Whether the node is a fixed box: a width and a height in pixels that hold its padding and border, no `grow` and no `basis`. It is not one while the layout of its parent also looks at what is inside, for how small it can shrink or for its baseline. |
+| `itemsBaseline(): UiNode` | Lines up the first text of each child. In a column it is as `itemsStart`. |
+| `itemsCenter(): UiNode` | Puts the children in the middle of the line, across it. |
+| `itemsEnd(): UiNode` | Puts the children at the end of the line, across it. |
+| `itemsStart(): UiNode` | Puts the children at the start of the line, across it. |
+| `itemsStretch(): UiNode` | Makes the children as high as their line, or as wide in a column. This is how a node starts. |
+| `justifyAround(): UiNode` | Shares the spare room of a line around its children, with half as much at the ends. |
+| `justifyBetween(): UiNode` | Shares the spare room of a line between its children, with none at the ends. |
+| `justifyCenter(): UiNode` | Puts the children in the middle of their line. |
+| `justifyEnd(): UiNode` | Puts the children at the end of their line. |
+| `justifyEvenly(): UiNode` | Shares the spare room of a line between its children and the ends alike. |
+| `justifyStart(): UiNode` | Puts the children at the start of their line. This is how a node starts. |
+| `left(v: i32): UiNode` | Sets how far an `absolute` node is from the left edge of its parent, inside the border. A node in the flow ignores it. |
+| `leftAuto(): UiNode` | Leaves the left edge of an `absolute` node to its size and the other edges. This is how a node starts. |
+| `margin(v: i32): UiNode` | Sets the space the node keeps around itself, on each side. |
+| `marginAuto(): UiNode` | Shares the spare room of the parent between the four sides. |
+| `marginBottom(v: i32): UiNode` | Sets the space the node keeps below itself. |
+| `marginBottomAuto(): UiNode` | Gives the bottom margin the spare room of the parent, shared with the other `auto` margins. |
+| `marginLeft(v: i32): UiNode` | Sets the space the node keeps on its left. |
+| `marginLeftAuto(): UiNode` | Gives the left margin the spare room of the parent, shared with the other `auto` margins. |
+| `marginRight(v: i32): UiNode` | Sets the space the node keeps on its right. |
+| `marginRightAuto(): UiNode` | Gives the right margin the spare room of the parent, shared with the other `auto` margins. |
+| `marginTop(v: i32): UiNode` | Sets the space the node keeps above itself. |
+| `marginTopAuto(): UiNode` | Gives the top margin the spare room of the parent, shared with the other `auto` margins. |
+| `maxHeight(v: i32): UiNode` | Sets the most height. |
+| `maxHeightNone(): UiNode` | Sets no limit to the height. This is how a node starts. |
+| `maxHeightPct(p: f64): UiNode` | Sets the most height as a share of the parent's content. |
+| `maxWidth(v: i32): UiNode` | Sets the most width. |
+| `maxWidthNone(): UiNode` | Sets no limit to the width. This is how a node starts. |
+| `maxWidthPct(p: f64): UiNode` | Sets the most width as a share of the parent's content. |
+| `minHeight(v: i32): UiNode` | Sets the least height. |
+| `minHeightAuto(): UiNode` | Lets the node shrink to the height of its content, and no more. This is how a node starts. |
+| `minHeightPct(p: f64): UiNode` | Sets the least height as a share of the parent's content. |
+| `minWidth(v: i32): UiNode` | Sets the least width. |
+| `minWidthAuto(): UiNode` | Lets the node shrink to the narrowest its content can be, and no more. This is how a node starts. |
+| `minWidthPct(p: f64): UiNode` | Sets the least width as a share of the parent's content. |
 | `onClick(h: Handler): UiNode` | Keeps the handler a click on the node fires, in place of any before. It marks nothing. |
 | `opacity(v: f64): UiNode` | Sets the opacity. |
-| `padding(v: i32): UiNode` | Sets the space around the children. |
+| `padding(v: i32): UiNode` | Sets the space around the children, on each side. |
+| `paddingBottom(v: i32): UiNode` | Sets the space between the bottom edge and the children. |
+| `paddingLeft(v: i32): UiNode` | Sets the space between the left edge and the children. |
+| `paddingRight(v: i32): UiNode` | Sets the space between the right edge and the children. |
+| `paddingTop(v: i32): UiNode` | Sets the space between the top edge and the children. |
 | `pressed(v: boolean): UiNode` | Sets whether the node looks pressed. |
+| `relative(): UiNode` | Puts the node back in its line. This is how a node starts. |
+| `right(v: i32): UiNode` | Sets how far an `absolute` node is from the right edge of its parent, inside the border. A node in the flow ignores it. |
+| `rightAuto(): UiNode` | Leaves the right edge of an `absolute` node to its size and the other edges. This is how a node starts. |
+| `selfAuto(): UiNode` | Places the node as its parent's `items` setter says. This is how a node starts. |
+| `selfBaseline(): UiNode` | As the parent's `itemsBaseline`, for this node alone. |
+| `selfCenter(): UiNode` | As the parent's `itemsCenter`, for this node alone. |
+| `selfEnd(): UiNode` | As the parent's `itemsEnd`, for this node alone. |
+| `selfStart(): UiNode` | As the parent's `itemsStart`, for this node alone. |
+| `selfStretch(): UiNode` | As the parent's `itemsStretch`, for this node alone. |
 | `shown(): string` | The text the node shows. |
+| `shrink(v: f64): UiNode` | Sets how much of what a line lacks the node gives up. A node starts with 1. |
 | `text(s: string): UiNode` | Sets the text. |
-| `width(v: i32): UiNode` | Sets the width. |
+| `top(v: i32): UiNode` | Sets how far an `absolute` node is from the top edge of its parent, inside the border. A node in the flow ignores it. |
+| `topAuto(): UiNode` | Leaves the top edge of an `absolute` node to its size and the other edges. This is how a node starts. |
+| `w(): f64` | How wide the node is, with its padding and border. |
+| `width(v: i32): UiNode` | Sets the width, with the padding and the border. |
+| `widthAuto(): UiNode` | Makes the node as wide as its content. This is how a node starts. |
+| `widthPct(p: f64): UiNode` | Sets the width, with the padding and the border as a share of the parent's content. |
+| `x(): f64` | Where the node is, from the left edge of the window. |
+| `y(): f64` | Where the node is, from the top edge of the window. |

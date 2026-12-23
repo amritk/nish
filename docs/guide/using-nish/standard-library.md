@@ -3726,6 +3726,13 @@ value (`gap(8)`) or bound to a signal (`bindGap(gap.ref)`), and a change marks
 only what the next frame has to lay out or paint. It has no window yet. It has a
 page of its own, [Native UI](ui.md).
 
+## `nish/ui/layout`
+
+Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
+`basis`, wrapping, alignment, margins and limits. `ui.dirty.frame()` runs it, and
+a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
+[Native UI](ui.md#where-each-box-goes).
+
 ## `nish/credential`
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with
