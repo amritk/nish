@@ -243,3 +243,24 @@ was chosen, and why, is in
 | Memory, x86-64-v3 | each further 16 | 3.084 MB | 3.083 (3.073 to 3.108) | 3.085 (3.058 to 3.13) | 0.001953 | 4 MB |  |
 | Memory, profile-guided | 16 clients | 5.947 MB | 5.949 (5.938 to 5.996) | 5.934 (5.902 to 6.004) | 0.01563 | 12 MB |  |
 | Memory, profile-guided | each further 16 | 3.083 MB | 3.08 (3.062 to 3.088) | 3.086 (3.061 to 3.121) | 0.005859 | 4 MB |  |
+
+### The latency rows, S9
+
+`node bench/realtime/run.mjs --only latency`, 5 rounds of A and A′, on an
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node v22.24.0, at
+`47111bda`, a commit of S9's pull request. Chromium was headless and drew in
+software at 640x360.
+
+The budgets were set from an earlier run of the same rows on the same kind of
+machine, before the pull request's review fixes. Its medians were 42.77 ms,
+12.99 ms and 37.38 ms, so two runs differ by up to 1.6 ms, more than the band
+inside one of them on two of the three lines. The budgets stay above both.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Frame interval under page work | p99 | 41.55 ms | 41.56 (40.8 to 43.81) | 41.54 (40.55 to 43.28) | 0.02026 | 44 ms |  |
+| Input to draw | p50 | 11.85 ms | 10.7 (9.965 to 12.75) | 12.04 (10.65 to 12.86) | 1.35 | 14 ms |  |
+| Input to draw | p99 | 35.74 ms | 35.38 (34.24 to 36.69) | 36.08 (34.52 to 36.79) | 0.71 | 38 ms |  |
+
+Each timing of the first row covers 999 or 1000 intervals, and each of the
+second about 600 mouse events with a stand-in for the pointer lock.
