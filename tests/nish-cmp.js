@@ -1477,6 +1477,12 @@ const udpBatchEcn = () => [
     changelog: UDP_BATCH_ECN,
     why: "std/net/http3-server.ts queues every slot's datagrams into one marked `udpSendBatch` and sends them one at a time where the platform refuses the batch, so the module every importer writes gains `queue`, `drain` and `http3ServerSendBatch`; no other corpus module has this file name",
   },
+  ...["net_http3_server", "net_http3_server_f64"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "batch.ll",
+    changelog: UDP_BATCH_ECN,
+    why: "batch.ts is new and drives `Http3Server`, whose fields and stream types the library's `Http3Server`, `QuicStream` and `QuicStreams` changed since the reference was released, so the module lays those types out differently",
+  })),
 ]
 
 /** The changelog words of WP89 S2, typed arrays a declared C function borrows. */
