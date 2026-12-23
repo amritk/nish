@@ -145,7 +145,6 @@ class Http2TlsServer
 | `rest(slot: i32): void` | Gives back the buffers `slot`'s connection holds and has emptied, so an idle slot holds none. |
 | `signP256(slot: i32, key: Secret<u8[]>): i32` | Signs `slot`'s CertificateVerify with `key`, as `TlsTcpServer.signP256` does. |
 | `size(): i32` | How many slots the pool has, made or not. |
-| `tick(now: i64): void` | Sets the instant, in `monotonicNanos`, that the server stamps an accept and a connection's activity with until the next `tick`: a loop that calls it once a pass spares the clock reads that reading and writing each connection would make, and a timeout runs out no later for it, sooner by the pass's length at most. 0 goes back to reading the clock at each stamp, which is what a server that is never ticked does. An instant earlier than the last one given, or than the last `expire`, can make `expire` close a slot late. |
 | `writable(slot: i32): i32` | The socket of `slot` is writable: what TLS and HTTP/2 hold goes out. |
 
 ## Constants
