@@ -1008,7 +1008,7 @@ own (above).
 
 **The lowering** (anchors at `7890aee`). The compiler asks `nish_aes_hw` again
 in front of each of the four seam calls (`src/codegen/emit.ts:1443`,
-`emitKernelArm` at `:2583` today; the seams are recognised by `isAesSeam`,
+`emitKernelArm` at `:2582` today; the seams are recognised by `isAesSeam`,
 `src/features/simd/kernels.ts:89`), and branches on its answer: the kernel on one arm, the
 bitsliced walker's own call on the other. The branch is the dispatch above,
 asked once per call rather than once per process, and its answer is the
