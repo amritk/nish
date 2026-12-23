@@ -13903,6 +13903,33 @@ if (dealtHere("nishRunner")) {
   }
 }
 
+// ---- Paths only one runner creates ---------------------------------------------------
+// tests/run.js builds a link program in `build/test/link/<name>/`, and
+// tests/nish/run.ts builds it elsewhere and creates only `build/test/`. A
+// program that opens a file under the first directory passes here and fails in
+// CI's `runner` job, which runs on the Release PR alone.
+if (dealtHere("nishRunner")) {
+  const sources = ["cases", "link"].flatMap((dir) =>
+    fs
+      .readdirSync(path.join(root, "tests", dir), { recursive: true })
+      .filter((file) => file.endsWith(".ts"))
+      .map((file) => path.join("tests", dir, file))
+  )
+  const named = sources.flatMap((file) =>
+    fs
+      .readFileSync(path.join(root, file), "utf8")
+      .split("\n")
+      .flatMap((line, i) =>
+        line.includes("build/test/link") && !/^\s*(?:\/\/|\/?\*)/.test(line) ? [`${file}:${i + 1}: ${line.trim()}`] : []
+      )
+  )
+  check(
+    "nish-runner: no test program names `build/test/link`, a directory only tests/run.js creates",
+    sources.length > 0 && named.length === 0,
+    `write under \`build/test/\` itself instead:\n${named.join("\n")}`
+  )
+}
+
 // ---- The Nish runner's deal ----------------------------------------------------------
 // The section above built `build/nish-runner` in this shard; these read the deal it makes from `tests/runner-costs.json`
 // through `--list`, which runs nothing, and the `TIME` lines that table is
