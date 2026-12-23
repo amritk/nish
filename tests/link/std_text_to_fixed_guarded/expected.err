@@ -1,0 +1,1 @@
+main.ts:13:52: error: This call to `toFixed` may panic: it reaches the `panic` site at
