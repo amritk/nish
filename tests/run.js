@@ -48055,6 +48055,59 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
       shown(untargeted)
     )
 
+    // `--no-strict-exports` puts a function the module does not export in the
+    // loader as well, so its values cross like an export's. It is unnamed on
+    // the memory count: this is the default build.
+    const looseEnv = { ...process.env }
+    delete looseEnv.NISH_WASM_MEMORIES
+    fs.writeFileSync(
+      at("2", "loose.ts"),
+      [
+        "const first = (xs: Float64Array): f64 => (xs.length > 0 ? xs[0] : 0.0)",
+        "const label = (n: i32): string => `n=${n}`",
+        "export const both = (n: i32): i32 => label(n & 7).length + (first(new Float64Array(1)) > 0.0 ? 1 : 0)",
+        "",
+      ].join("\n")
+    )
+    fs.writeFileSync(
+      at("2", "loose-drive.mjs"),
+      [
+        'import { readFileSync } from "node:fs"',
+        'import { loadSync } from "./loose.mjs"',
+        'const m = loadSync(readFileSync("loose.wasm"))',
+        "console.log(m.label(5), m.first(new Float64Array([42])), m.both(3))",
+        "",
+      ].join("\n")
+    )
+    const looseCompiled = spawnNish(
+      [
+        at("2", "loose.ts"),
+        "--allow-panics",
+        "--target",
+        "wasm32",
+        "--no-strict-exports",
+        "--emit-dts",
+        at("2", "loose.d.ts"),
+        "-o",
+        at("2", "loose.ll"),
+      ],
+      { cwd: root, encoding: "utf8", timeout: 120000, env: looseEnv }
+    )
+    const looseLinked =
+      looseCompiled.status === 0
+        ? spawnSync(
+            "bash",
+            ["scripts/build.sh", at("2", "loose.ll"), runtimeWasm, "-o", at("2", "loose.wasm"), "--profile", "wasm-host"],
+            { cwd: root, encoding: "utf8", timeout: 300000, env: looseEnv }
+          )
+        : looseCompiled
+    const loose = looseLinked.status === 0 ? node("2", ["loose-drive.mjs"]) : looseLinked
+    check(
+      "wasm-memories crossings: under --no-strict-exports a string and an array of a function the module does not export cross too",
+      loose.status === 0 && loose.stdout.trim() === "n=5 42 3",
+      shown(loose)
+    )
+
     // tests/module-storage/main.ts has storage, so its loader is the guarded one
     // and its statics cross through the mirror: copied in before each export
     // call, and out after it, where the page's views read and write them.
@@ -48247,6 +48300,61 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         "wasm-memories hosted: a call after the panic is refused with the panic's text over one memory and two",
         lines[0][11] === "after dead true" && lines[1][11] === "after dead true",
         shownBoth
+      )
+      // The same program compiled with --emit-dts and no --target. Its panics
+      // carry no site, so it is compared up to the line before the panic's.
+      const hostOut = at("2", "untargeted")
+      fs.mkdirSync(hostOut)
+      for (const name of ["main.ts", "host.ts", "drive.mjs"]) {
+        fs.copyFileSync(at("2", name), path.join(hostOut, name))
+      }
+      const hostCompiled = spawnNish(
+        [
+          path.join(hostOut, "main.ts"),
+          "--host",
+          path.join(hostOut, "host.ts"),
+          "--emit-dts",
+          path.join(hostOut, "main.d.ts"),
+          "-o",
+          path.join(hostOut, "out") + "/",
+        ],
+        { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv("2") }
+      )
+      const hostLls =
+        hostCompiled.status === 0
+          ? fs
+              .readdirSync(path.join(hostOut, "out"))
+              .filter((name) => name.endsWith(".ll"))
+              .map((name) => path.join(hostOut, "out", name))
+          : []
+      const hostLinked =
+        hostCompiled.status === 0
+          ? spawnSync(
+              "bash",
+              ["scripts/build.sh", ...hostLls, runtimeWasm, "-o", path.join(hostOut, "main.wasm"), "--profile", "wasm-host"],
+              { cwd: root, encoding: "utf8", timeout: 300000, env: sideEnv("2") }
+            )
+          : hostCompiled
+      const hostRun =
+        hostLinked.status === 0
+          ? spawnSync(
+              process.execPath,
+              [
+                "--import",
+                TS_TRANSFORM,
+                "--no-warnings",
+                path.join(hostOut, "drive.mjs"),
+                path.join(hostOut, "main.mjs"),
+                path.join(hostOut, "main.wasm"),
+              ],
+              { cwd: hostOut, encoding: "utf8", timeout: 120000 }
+            )
+          : hostLinked
+      check(
+        "wasm-memories hosted: compiled for two memories with --emit-dts and no target, the same values reach the page",
+        hostRun.stdout.split("\n").slice(0, 9).join("\n") === lines[1].slice(0, 9).join("\n") &&
+          lines[1][8] === "exchange stable true",
+        shown(hostRun)
       )
       // Under --memory 4 memory 1 is fixed: the exchange area ends at its 4 KiB
       // panic reserve, so an array that fills the area to the byte crosses and
@@ -51374,7 +51482,7 @@ if (!only || "persist".includes(only)) {
           : oneLinked
       if (stem === "forge") {
         check(
-          "persist: forge under --memories 1 refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)",
+          "persist: forge refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)",
           oneRan.status === 0 && oneRan.stdout.startsWith("persist forge: 1 steps, 4 forgeries"),
           shown(oneRan)
         )
@@ -52010,6 +52118,42 @@ if (!only || "wasm-arena".includes(only)) {
         page !== null && page.steady === true && page.arenaBytes === 4 * 1024 * 1024 && page.overflow === 0 && page.ticks > frames,
         page === null ? shown(ran) : JSON.stringify({ ...page, runs: page.runs.length })
       )
+      // The Safari fallback: the same page built whole over one memory, where the
+      // memory it exports is the program's own.
+      const oneOut = path.join(out, "one")
+      const oneBuilt = spawnSync("node", ["examples/wasm-arena/build.mjs", "--nish", NISH, "--out", oneOut], {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, NISH_WASM_MEMORIES: "1" },
+        timeout: 600000,
+      })
+      const oneRan =
+        oneBuilt.status === 0
+          ? spawnSync("node", ["examples/wasm-arena/node-run.mjs", path.join(oneOut, "web"), String(frames)], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 600000,
+            })
+          : oneBuilt
+      let onePage = null
+      try {
+        onePage = oneRan.status === 0 ? JSON.parse(oneRan.stdout) : null
+      } catch {
+        onePage = null
+      }
+      check(
+        `wasm-arena: built over one memory, the page runs the same ${frames} frames to the default build's hash, steady, in the memory it exports`,
+        page !== null &&
+          page.byteLength !== page.arenaBytes &&
+          onePage !== null &&
+          onePage.steady === true &&
+          onePage.overflow === 0 &&
+          onePage.arenaBytes === onePage.byteLength &&
+          onePage.arenaBytes === page.arenaBytes &&
+          onePage.ticks === page.ticks &&
+          onePage.hash === page.hash,
+        onePage === null ? shown(oneRan) : JSON.stringify({ ...onePage, runs: onePage.runs.length })
+      )
       if (page !== null) {
         const args = ["1", String(page.ticks), ...page.runs]
         const want = `ticks ${page.ticks} hash ${page.hash}\n`
@@ -52247,24 +52391,28 @@ if (!only || "wasm-size".includes(only)) {
             ? `exports nish_memory_bytes: ${twoMemories}; shrink it to fit ${ceilingName}, which the owner set on #1953 (tests/runtime-budgets.js)`
             : shown(twoLinked)
         )
-        // The mutant: the same module with a custom section that takes it just past
-        // the ceiling must fail the check above, so the ceiling is what it holds.
-        if (twoLinked.status === 0) {
-          const pad = Math.max(0, one + overhead + 1 - two)
-          // A custom section: id 0, its LEB128 size, a one-byte name length, the name "pad".
-          const body = Buffer.concat([Buffer.from([3]), Buffer.from("pad"), Buffer.alloc(pad)])
-          const leb = []
-          for (let n = body.length; ; ) {
-            const b = n & 0x7f
-            n >>>= 7
-            leb.push(n === 0 ? b : b | 0x80)
-            if (n === 0) break
+        // The limits the owner set on #1953, written out here so that raising the
+        // constant fails: the same module padded one byte past its limit must be
+        // refused, and padded to exactly the limit accepted.
+        if (twoLinked.status === 0 && withinOverhead(two)) {
+          const limit = twoExports.includes("nish_exchange") ? 2200 : 1024
+          // `total` bytes of custom section: id 0, its size as a three-byte LEB128,
+          // a one-byte name length, the name "pad", then zeros.
+          const padded = (total) => {
+            const n = total - 4
+            const head = Buffer.from([0, (n & 0x7f) | 0x80, ((n >>> 7) & 0x7f) | 0x80, n >>> 14, 3, ...Buffer.from("pad")])
+            return Buffer.concat([fs.readFileSync(twoWasm), head, Buffer.alloc(Math.max(0, total - head.length))])
           }
-          const mutant = Buffer.concat([fs.readFileSync(twoWasm), Buffer.from([0, ...leb]), body])
+          const [atLimit, past] = [padded(one + limit - two), padded(one + limit + 1 - two)]
           check(
-            `wasm-size: ${src} padded to ${mutant.length - one} bytes over its one-memory build fails the ${ceilingName} ceiling`,
-            WebAssembly.validate(mutant) && mutant.length - one > overhead && !withinOverhead(mutant.length),
-            `mutant ${mutant.length} bytes, one-memory ${one}, ceiling ${overhead}`
+            `wasm-size: ${src} padded to ${atLimit.length - one} bytes over its one-memory build passes the ${ceilingName} ceiling, and to ${past.length - one} fails it`,
+            WebAssembly.validate(atLimit) &&
+              WebAssembly.validate(past) &&
+              atLimit.length - one === limit &&
+              past.length - one === limit + 1 &&
+              withinOverhead(atLimit.length) &&
+              !withinOverhead(past.length),
+            `one-memory ${one}, limit ${limit}, ${ceilingName} ${overhead}`
           )
         }
         // The default build is what a page ships, so its three files have ceilings of

@@ -1497,7 +1497,7 @@ case "$profile" in
         *.ll)
           if grep -q '^; nish\.memories 2$' "$i"; then
             if [ "$wasm_memories" != 2 ]; then
-              echo "error: $i was compiled for two memories (the default for --target wasm32, --memories 2 or NISH_WASM_MEMORIES=2) but is linked with one: compile it with --memories 1, or link it with --profile wasm-host and the same setting" >&2
+              echo "error: $i was compiled for two memories (the default for --target wasm32, --memories 2 or NISH_WASM_MEMORIES=2) but is linked with one: compile it with --memories 1, or link it with --profile wasm-host and the same setting (for a --threads page, compile it with --threads)" >&2
               exit 2
             fi
           elif [ "$wasm_memories" = 2 ] && grep -q '^define ' "$i"; then

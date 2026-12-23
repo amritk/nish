@@ -931,9 +931,11 @@ What S3 measured (§5.8): the graph drive runs at 0.985×, inside its
 value grows by +545 bytes, inside the +1 KiB budget; one that crosses values
 grows by up to +2,127 (the wasm-arena client), so the size budget is missed
 for those and recorded open. With two memories the default, the
-`wasm-host` and `wasm-arena` sections of `tests/run.js` run their drivers
-over two memories, and `NISH_WASM_MEMORIES=2` reaches only `wasm-host` links,
-never `--profile wasm`. The one difference those runs state against the
+`wasm-memories` and `wasm-arena` sections of `tests/run.js` run their drivers
+over two memories. The `wasm-host` section pins `--memories 1` for the checks
+of a one-memory module's bytes, exports and fixed memory.
+`NISH_WASM_MEMORIES=2` reaches only `wasm-host` links, never
+`--profile wasm`. The one difference those runs state against the
 single-memory build is a panic's text past 4 KiB, which two memories cut at a
 character boundary to memory 1's reserve. The
 fallback chosen is `--memories 1`, with `--exchange <MiB>` sizing the

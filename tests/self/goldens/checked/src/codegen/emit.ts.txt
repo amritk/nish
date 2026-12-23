@@ -4157,6 +4157,14 @@ function crossesMemories(opts: Options): boolean -> @crossesMemories [exported]
   stackSites=0 stackLocals=0
   local +0:9 flag: string | null (const)
   callee +4:10 isFreestandingWasmBuild -> @isFreestandingWasmBuild
+function crossesPage(opts: Options): boolean -> @crossesPage [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via crossesMemories
+  calls: buildsPageModule crossesMemories
+  pointer opts: size=264 writesThrough=false captured=false passedTo=buildsPageModule#0 crossesMemories#0
+  stackSites=0 stackLocals=0
+  callee +0:56 buildsPageModule -> @buildsPageModule
+  callee +0:82 crossesMemories -> @crossesMemories
 function lentElemSize(table: TypeTable, t: i32): i32 -> @lentElemSize
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
@@ -4205,15 +4213,14 @@ function Emitter.constructor(this: Emitter, unit: AnalysisUnit, table: TypeTable
 function Emitter.emitModule(this: Emitter): string -> @Emitter.emitModule [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via crossesMemories
-  calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance Emitter.crossingHelpers Emitter.declareGlobal Emitter.emitEntryWrapper Emitter.emitFunction Emitter.emitImportDeclarations Emitter.emitRuntimePrelude Emitter.foreignDeclarationFor FunctionSig.definedIn FunctionSig.foreign IRModule.addDeclaration IRModule.addFunction IRModule.addMetadata IRModule.addModuleFlag IRModule.addNamedMetadata IRModule.addTypeDecl IRModule.toText PanicSiteTable.toText RootTraces.constructor buildsPageModule compatMetadata crossesMemories emitJsonParts emitLibraryCopies hardeningModuleFlags isWasmBuild jsonRouteOf libraryReach nish_str_concat storageGlobals structTypeDeclarations tableGlobals
+  calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance Emitter.crossingHelpers Emitter.declareGlobal Emitter.emitEntryWrapper Emitter.emitFunction Emitter.emitImportDeclarations Emitter.emitRuntimePrelude Emitter.foreignDeclarationFor FunctionSig.definedIn FunctionSig.foreign IRModule.addDeclaration IRModule.addFunction IRModule.addMetadata IRModule.addModuleFlag IRModule.addNamedMetadata IRModule.addTypeDecl IRModule.toText PanicSiteTable.toText RootTraces.constructor buildsPageModule compatMetadata crossesMemories crossesPage emitJsonParts emitLibraryCopies hardeningModuleFlags isWasmBuild jsonRouteOf libraryReach nish_str_concat storageGlobals structTypeDeclarations tableGlobals
   pointer this: size=480 writesThrough=true captured=true passedTo=Emitter.declareGlobal#0 Emitter.crossingHelpers#0 Emitter.declareGlobal#0 structTypeDeclarations#0 storageGlobals#0 tableGlobals#0 Emitter.foreignDeclarationFor#0 Emitter.emitFunction#0 Emitter.emitEntryWrapper#0 emitLibraryCopies#0 libraryReach#0 emitJsonParts#0 Emitter.emitImportDeclarations#0 Emitter.emitRuntimePrelude#0
   stackSites=1 stackLocals=1
   callee +0:9 crossesMemories -> @crossesMemories
   callee +0:40 isWasmBuild -> @isWasmBuild
   callee +0:66 buildsPageModule -> @buildsPageModule
   callee +1:7 Emitter.declareGlobal -> @Emitter.declareGlobal
-  callee +3:9 crossesMemories -> @crossesMemories
-  callee +3:39 buildsPageModule -> @buildsPageModule
+  callee +3:9 crossesPage -> @crossesPage
   local +4:18 name: string (const)
   callee +4:26 Emitter.crossingHelpers -> @Emitter.crossingHelpers
   callee +5:9 Emitter.declareGlobal -> @Emitter.declareGlobal
@@ -4603,7 +4610,7 @@ function Emitter.declareAll(this: Emitter, sigs: FunctionSig[], seen: StringSet)
 function Emitter.foreignDeclarationFor(this: Emitter, sig: FunctionSig): string -> @Emitter.foreignDeclarationFor [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvmAbi
-  calls: Emitter.crossWrapperFor Emitter.hostDeclarationFor Emitter.llvmAbi Emitter.pageDefaultFor TypeTable.isFnRef buildsPageModule crossesMemories foreignExtended isForeignBuffer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
+  calls: Emitter.crossWrapperFor Emitter.hostDeclarationFor Emitter.llvmAbi Emitter.pageDefaultFor TypeTable.isFnRef buildsPageModule crossesPage foreignExtended isForeignBuffer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
   pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.pageDefaultFor#0 Emitter.hostDeclarationFor#0 Emitter.crossWrapperFor#0 Emitter.hostDeclarationFor#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=Emitter.pageDefaultFor#1 Emitter.hostDeclarationFor#1 Emitter.crossWrapperFor#1 Emitter.hostDeclarationFor#1
   stackSites=1 stackLocals=1
@@ -4621,7 +4628,7 @@ function Emitter.foreignDeclarationFor(this: Emitter, sig: FunctionSig): string 
   local +15:11 origin: SourceFile | null (const)
   callee +20:8 buildsPageModule -> @buildsPageModule
   callee +22:14 Emitter.pageDefaultFor -> @Emitter.pageDefaultFor
-  callee +24:71 crossesMemories -> @crossesMemories
+  callee +24:43 crossesPage -> @crossesPage
   callee +25:17 Emitter.hostDeclarationFor -> @Emitter.hostDeclarationFor
   callee +25:71 Emitter.crossWrapperFor -> @Emitter.crossWrapperFor
   callee +27:45 Emitter.hostDeclarationFor -> @Emitter.hostDeclarationFor
@@ -5056,29 +5063,30 @@ function Emitter.emitReturnValue(this: Emitter, value: Node): void -> @Emitter.e
   callee +46:27 Emitter.llvm -> @Emitter.llvm
 function Emitter.crossingHelpers(this: Emitter): string[] -> @Emitter.crossingHelpers [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: FunctionSig.definedIn FunctionSig.foreign lentElemSize nish_array_grow
+  calls: FunctionSig.definedIn FunctionSig.foreign lentElemSize nish_array_grow privateAbi
   pointer this: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 argIn: boolean (let)
   local +1:9 arrayOut: boolean (let)
   local +2:9 stringOut: boolean (let)
   local +3:16 sig: FunctionSig (const)
-  callee +4:29 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +4:67 FunctionSig.foreign -> @FunctionSig.foreign
-  local +7:18 type: i32 (const)
-  callee +8:13 lentElemSize -> @lentElemSize
-  callee +14:18 lentElemSize -> @lentElemSize
-  local +18:11 names: string[] (const)
+  callee +5:9 privateAbi -> @privateAbi
+  callee +6:10 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +7:9 FunctionSig.foreign -> @FunctionSig.foreign
+  local +11:18 type: i32 (const)
+  callee +12:13 lentElemSize -> @lentElemSize
+  callee +18:18 lentElemSize -> @lentElemSize
+  local +22:11 names: string[] (const)
 function Emitter.lendResult(this: Emitter, sig: FunctionSig, type: i32, result: string): void -> @Emitter.lendResult [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via crossesMemories
+  sharedWrite: via crossesPage
   escaping: result type
-  calls: Emitter.declare Emitter.llvm IRFunction.emit IRFunction.emitValue buildsPageModule crossesMemories lentElemSize nish_str_concat nish_str_eq nish_str_from_i32
+  calls: Emitter.declare Emitter.llvm IRFunction.emit IRFunction.emitValue crossesPage lentElemSize nish_str_concat nish_str_eq nish_str_from_i32 privateAbi
   pointer this: size=480 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.declare#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:27 buildsPageModule -> @buildsPageModule
-  callee +0:59 crossesMemories -> @crossesMemories
+  callee +0:9 privateAbi -> @privateAbi
+  callee +0:49 crossesPage -> @crossesPage
   local +3:9 elem: i32 (let)
   callee +5:14 lentElemSize -> @lentElemSize
   local +10:11 ty: string (const)

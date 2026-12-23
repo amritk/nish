@@ -8340,9 +8340,9 @@ design note has the figures.
 ## WP59 S3: two memories against one
 
 What the wasm-host profile's new default, two memories, costs against the
-`--memories 1` fallback: `node bench/wasm-memories/run.mjs`. Each side is
-built by the same compiler from the same source, so the run compares links,
-not compilers. Design and the reading of these figures are in
+`--memories 1` fallback: `node bench/wasm-memories/run.mjs`. Every side but
+`base` is built by the same compiler from the same source, so those compare
+links, not compilers. Design and the reading of these figures are in
 [`docs/wp59-wasm-arena-memory.md`](https://github.com/amritk/nish/blob/main/docs/wp59-wasm-arena-memory.md#58-what-the-copies-cost-measured-s3).
 
 The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 5 --base

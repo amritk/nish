@@ -1903,7 +1903,7 @@ export const WASM_THREADS_CODE_FLAGS = [
  * measured 2026-12-21 at the bytes each ceiling states. The `.wasm` grows by the
  * runtime's crossing entry points (WASM_TWO_MEMORY_OVERHEAD below), the loader by
  * the copies through memory 1 (raw, over the row's one-memory ceiling: add 0,
- * results -7, arrays +704, label +750, the wasm-arena client +456), and the inline
+ * results -7, arrays +704, label +750, the wasm-arena client +381), and the inline
  * module by the larger `.wasm` it carries.
  */
 export const WASM_HOST_SIZE_BUDGETS = [

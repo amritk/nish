@@ -8,9 +8,10 @@
 //                   section drives it)
 //     --ms N        the least each sweep timing runs for, in ms (default 200)
 //     --base <nish> also build the graph drive with this compiler (`main`'s,
-//                   say) and time it as a side of its own: it compiles with no
-//                   `--memories`, and links over one memory with this
-//                   checkout's build.sh and runtime
+//                   say) and time it as a side of its own: it compiles under
+//                   NISH_WASM_MEMORIES=1, which a release without
+//                   `--memories` ignores, and links over one memory with
+//                   this checkout's build.sh and runtime
 //
 // Three tables:
 //
@@ -26,8 +27,8 @@
 //   times each in a fresh `node`.
 //
 // Each figure is the median over the rounds, with the spread (min to max).
-// Every side is built by the same compiler from the same source, so a ratio
-// outside the A-vs-A band is what the second memory costs.
+// `one` and `two` are built by the same compiler from the same source, so a
+// ratio between them outside the A-vs-A band is what the second memory costs.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -79,8 +80,8 @@ fs.rmSync(outDir, { recursive: true, force: true })
 fs.mkdirSync(outDir, { recursive: true })
 
 /** `cmd` over `args` in this checkout, failing the bench on a non-zero exit. */
-const run = (cmd, args, what) => {
-  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: 600000 })
+const run = (cmd, args, what, env = process.env) => {
+  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: 600000, env })
   if (r.status !== 0) {
     fail(`${what} exited ${r.status}\n${r.stdout}${r.stderr}`)
   }
@@ -88,18 +89,19 @@ const run = (cmd, args, what) => {
 }
 
 /**
- * Compile `source` (with `host` as its `--host` when given) for wasm32 with
- * `flags` into `dir`, and link it under `--profile wasm-host` with this
- * checkout's build.sh and runtime, over the memories `flags` names or else
- * `linkFlags`: `{ loader, wasm }`.
+ * Compile `source` (with `host` as its `--host` when given) for wasm32
+ * into `dir`, and link it under `--profile wasm-host` with this
+ * checkout's build.sh and runtime, over `memories` (1 or 2): `{ loader, wasm }`.
+ * `named` false names the memories to the compiler by NISH_WASM_MEMORIES
+ * instead of `--memories`, for a compiler that may not know the flag.
  */
-const build = (compiler, source, host, flags, dir, stem, linkFlags = []) => {
+const build = (compiler, source, host, memories, dir, stem, named = true) => {
   fs.mkdirSync(dir, { recursive: true })
   const args = [
     source,
     "--target",
     "wasm32",
-    ...flags,
+    ...(named ? ["--memories", memories] : []),
     "--emit-dts",
     path.join(dir, `${stem}.d.ts`),
     "-o",
@@ -108,16 +110,14 @@ const build = (compiler, source, host, flags, dir, stem, linkFlags = []) => {
   run(
     compiler.cmd,
     compileArgv(compiler, host === null ? args : [...args, "--host", host]),
-    `compiling ${source} (${flags.join(" ")})`
+    `compiling ${source} (--memories ${memories})`,
+    { ...process.env, NISH_WASM_MEMORIES: memories }
   )
   const lls = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".ll"))
     .map((f) => path.join(dir, f))
   const wasm = path.join(dir, `${stem}.wasm`)
-  const memories = flags.includes("--memories")
-    ? ["--memories", flags[flags.indexOf("--memories") + 1]]
-    : linkFlags
   run(
     "bash",
     [
@@ -128,9 +128,10 @@ const build = (compiler, source, host, flags, dir, stem, linkFlags = []) => {
       wasm,
       "--profile",
       "wasm-host",
-      ...memories,
+      "--memories",
+      memories,
     ],
-    `linking ${stem} (${flags.join(" ")})`
+    `linking ${stem} (--memories ${memories})`
   )
   return { loader: path.join(dir, `${stem}.mjs`), wasm }
 }
@@ -167,21 +168,20 @@ const graphSource = path.join(root, "tests", "module-storage", "persist", "graph
 const graphSides = [
   {
     name: "one",
-    ...build(nishc, graphSource, null, ["--memories", "1"], path.join(outDir, "graph-one"), "graph"),
+    ...build(nishc, graphSource, null, "1", path.join(outDir, "graph-one"), "graph"),
   },
   {
     name: "two",
-    ...build(nishc, graphSource, null, ["--memories", "2"], path.join(outDir, "graph-two"), "graph"),
+    ...build(nishc, graphSource, null, "2", path.join(outDir, "graph-two"), "graph"),
   },
 ]
 graphSides.push({ name: "two'", ...copySide(graphSides[1], path.join(outDir, "graph-two-copy")) })
 if (base !== null) {
-  // The base compiler's IR carries no memories marker, so it links over one
-  // memory with this checkout's build.sh and runtime: the side times the
-  // base's codegen, not its runtime.
+  // The base links over one memory with this checkout's build.sh and runtime:
+  // the side times the base's codegen, not its runtime.
   graphSides.push({
     name: "base",
-    ...build(base, graphSource, null, [], path.join(outDir, "graph-base"), "graph", ["--memories", "1"]),
+    ...build(base, graphSource, null, "1", path.join(outDir, "graph-base"), "graph", false),
   })
 }
 const graphMs = interleave(graphSides, (side) => {
@@ -218,7 +218,7 @@ for (const [label, n] of counts) {
       nishc,
       path.join(dir, "sweep.ts"),
       path.join(dir, "host.ts"),
-      ["--memories", memories],
+      memories,
       path.join(dir, "out"),
       "sweep"
     )

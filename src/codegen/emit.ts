@@ -373,6 +373,14 @@ export const crossesMemories = (opts: Options): boolean => {
 }
 
 /**
+ * Whether the build writes a page module that crosses two memories, a
+ * no-target `--emit-dts` compile included: the one condition every marker,
+ * wrapper and lend of a crossing is emitted under, so a build has all of them
+ * or none.
+ */
+export const crossesPage = (opts: Options): boolean => buildsPageModule(opts) && crossesMemories(opts)
+
+/**
  * The element size in bytes of an exported array the page reads as a typed
  * array, 0 for any other type: the same element types `typedView` maps in
  * `src/interop/abi.ts`, spelled here so the emitter does not import the
@@ -655,7 +663,7 @@ export class Emitter {
     if (crossesMemories(this.opts) && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
       this.declareGlobal("; nish.memories 2")
     }
-    if (crossesMemories(this.opts) && buildsPageModule(this.opts)) {
+    if (crossesPage(this.opts)) {
       for (const name of this.crossingHelpers()) {
         this.declareGlobal(`; nish.crossing ${name}`)
       }
@@ -1396,7 +1404,7 @@ export class Emitter {
     ) {
       return this.pageDefaultFor(sig)
     }
-    if (origin !== null && origin.host && this.panicSites !== null && crossesMemories(this.opts)) {
+    if (origin !== null && origin.host && crossesPage(this.opts)) {
       return `${this.hostDeclarationFor(sig, origin.importModule)}\n${this.crossWrapperFor(sig)}`
     }
     return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
@@ -1407,7 +1415,7 @@ export class Emitter {
    * `__wrap_<name>` copies each string into the exchange area and lends each
    * window there, calls the import through `__real_<name>`, then syncs the
    * storage mirror and the windows back. It is emitted only for a two-memory
-   * build (`crossesMemories`), whose link names it by `-Wl,--wrap=<name>`
+   * build (`crossesPage`), whose link names it by `-Wl,--wrap=<name>`
    * from the `; nish.cross` line (`scripts/build.sh`). It is weak because
    * every module that calls the import defines it.
    */
@@ -2002,7 +2010,8 @@ export class Emitter {
    * array argument is copied in (`nish_alloc_array_from`) and back
    * (`nish_export_out`), a typed array result copied out (`nish_export_out`)
    * and a string result too (`nish_string_out`). The same signatures the
-   * loader reads (`wasmReturned`, `arrayIn` in `src/interop/wasm.ts`); a
+   * loader reads (every function under `--no-strict-exports`: `privateAbi`;
+   * `wasmReturned`, `arrayIn` in `src/interop/wasm.ts`); a
    * signature the loader skips only costs its helper's bytes.
    */
   crossingHelpers(): string[] {
@@ -2010,7 +2019,11 @@ export class Emitter {
     let arrayOut = false
     let stringOut = false
     for (const sig of this.program.functions) {
-      if (!sig.exported || !sig.definedIn(this.program.source) || sig.foreign()) {
+      if (
+        privateAbi(this.opts, sig.exported) ||
+        !sig.definedIn(this.program.source) ||
+        sig.foreign()
+      ) {
         continue
       }
       for (const type of sig.paramTypes) {
@@ -2044,15 +2057,15 @@ export class Emitter {
 
   /**
    * WP59 S2: an export that hands the page a string or a typed array names
-   * the value to the runtime as it returns, so `nish_string_out` and
+   * the value to the runtime as it returns (as does any function the loader
+   * describes, `privateAbi`), so `nish_string_out` and
    * `nish_export_out` copy out that value and refuse any other pointer the
-   * page passes them. Only under two memories (`crossesMemories`), and only in
-   * a page module (`buildsPageModule`, a no-target `--emit-dts` compile too),
+   * page passes them. Only in a page module over two memories (`crossesPage`),
    * whose runtime is `runtime-wasm.c`. It comes after a `tail`
    * call, which only hints the call may be the last.
    */
   lendResult(sig: FunctionSig, type: i32, result: string): void {
-    if (!sig.exported || !buildsPageModule(this.opts) || !crossesMemories(this.opts)) {
+    if (privateAbi(this.opts, sig.exported) || !crossesPage(this.opts)) {
       return
     }
     let elem = 0

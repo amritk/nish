@@ -182,8 +182,10 @@ module. Any other profile refuses either flag with exit 2.
 
 A `wasm-host` module has two memories. The arena, storage and stack live
 in memory 0, which the module does not export, so the page cannot read or
-overwrite them; the module exports a second memory as `memory`, and every
-string, array and result crosses through an exchange area there. That is
+overwrite the arena or the stack. The module exports a second memory as
+`memory`: every string, array and result crosses through an exchange area
+there, and it holds the copy of [module storage](#sharing-memory-with-the-page)
+that the page reads and writes. That is
 the default for a `--target wasm32` compile and for a `wasm-host` link
 without `--threads`: compile for wasm32, as
 [Writing a browser game](browser-games.md) does, and link with no flag.
@@ -503,9 +505,14 @@ freestanding wasm module.
 ### Sharing memory with the page
 
 A module keeps its state in [module storage](../language/arrays-and-strings.md#module-storage),
-and under `--profile wasm-host` that storage is memory the page can read and
-write directly, with no call into the module
+and under `--profile wasm-host` the page reads and writes that storage as
+plain memory, with no call into the module
 ([Host modules](../../reference/language/declarations.md#host-modules-the-functions-a-page-supplies)).
+With two memories, what it reads and writes is a copy the loader keeps in
+step at each crossing. The module's writes reach the page when an export
+returns or the module calls a host function; the page's writes reach the
+module when the page next calls an export, or when the host function that
+made them returns. With `--memories 1` both sides share the storage itself.
 The loaded module carries two things for it, and `--emit-dts` types both:
 
 - **`layout`** has one entry per storage, under its name:
