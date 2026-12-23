@@ -65536,15 +65536,26 @@ export const main = (): i32 => {
       const zlibLine = zlibText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
       const zlibArgs = zlibLine.slice("// Regenerate: nish ".length).split(" ")
       const zlibRun = spawnNish(zlibArgs, { cwd: zlibDir, encoding: "utf8", timeout: 120_000 })
-      // zlib.h's own version is the host's, not the importer's.
-      const versionless = (text) => text.replace(/^(export const ZLIB_VER\w*: \w+ = ).*$/gm, "$1")
+      // zlib.h is the host's, and each release adds constants, structs and
+      // functions the case does not bind. Its constants, opaque classes and list
+      // of what is not bound are left out; what the overrides select is compared.
+      const selected = (text) =>
+        text
+          .replace(/^\/\* Not bound:[^]*?\*\/\n/gm, "")
+          .replace(/^(?:\/\*\*(?:(?!\*\/)[^])*\*\/\n)?export const Z(?:LIB)?_\w+: .*\n/gm, "")
+          .replace(/^(?:\/\*\*(?:(?!\*\/)[^])*\*\/\n)?(?:export )?declare class [^]*?\}\n/gm, "")
+          .replace(/\n{2,}/g, "\n")
+      const differing = ["stream.ts", "stream.c"].flatMap((name) => {
+        const file = path.join(zlibDir, name)
+        const want = selected(fs.readFileSync(path.join(zlibCase, name), "utf8")).split("\n")
+        const got = fs.existsSync(file) ? selected(fs.readFileSync(file, "utf8")).split("\n") : []
+        const at = Array.from({ length: Math.max(want.length, got.length) }, (_, i) => i).find((i) => want[i] !== got[i])
+        return at === undefined ? [] : [`${name}: expected ${JSON.stringify(want[at])}, got ${JSON.stringify(got[at])}`]
+      })
       check(
         "c-import: the zlib case's module and companion are what its Regenerate line writes",
-        zlibRun.status === 0 &&
-          versionless(fs.readFileSync(path.join(zlibDir, "stream.ts"), "utf8")) === versionless(zlibText) &&
-          fs.readFileSync(path.join(zlibDir, "stream.c"), "utf8") ===
-            fs.readFileSync(path.join(zlibCase, "stream.c"), "utf8"),
-        shown(zlibRun)
+        zlibRun.status === 0 && differing.length === 0,
+        `${differing.join("\n")}\n${shown(zlibRun)}`
       )
     }
 
@@ -65713,7 +65724,7 @@ export const main = (): i32 => {
       guide.slice(guide.lastIndexOf("```ts main.ts\n", storeMainAt) + "```ts main.ts\n".length, guide.indexOf("```", storeMainAt))
     )
     fs.copyFileSync(path.join(fixtures, "store.ts.expected"), path.join(storeDir, "store.ts"))
-    const storeRun = spawnSync(NISH, [path.join(storeDir, "main.ts"), "-o", path.join(storeDir, "out") + path.sep], {
+    const storeRun = spawnNish([path.join(storeDir, "main.ts"), "-o", path.join(storeDir, "out") + path.sep], {
       encoding: "utf8",
       timeout: 120_000,
     })

@@ -77,8 +77,11 @@ export const wrapperText = (
   const params = new StringBuilder()
   const args = new StringBuilder()
   for (let i = 0; i < types.length; i++) {
+    const type = types[i]
     const comma = i > 0 ? ", " : ""
-    params.add(`${comma}${beforeName(types[i])} nish_arg${i}`)
+    params.add(comma)
+    params.add(beforeName(type))
+    params.add(` nish_arg${i}`)
     args.add(`${comma}nish_arg${i}`)
   }
   const callee = isMacro ? name : `(${name})`
@@ -103,7 +106,7 @@ export const companionHead = (header: string, defines: string[]): string => {
 export const closingParen = (spelling: string, open: i32): i32 => {
   let depth = 0
   for (let i = open; i < spelling.length; i++) {
-    const c = spelling.charCodeAt(i)
+    const c = i >= 0 ? spelling.charCodeAt(i) : 0
     if (c === 40) {
       depth++
     } else if (c === 41) {

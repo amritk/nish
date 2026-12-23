@@ -119,12 +119,23 @@ export const indented = (doc: string): string => {
   return out.toText()
 }
 
+/** `base` with `count` `_` after it: how a generated name steps aside for one already taken. */
+export const underscored = (base: string, count: i32): string => {
+  const out = new StringBuilder()
+  out.add(base)
+  for (let i = 0; i < count; i++) {
+    out.add("_")
+  }
+  return out.toText()
+}
+
 /** `base`, with as many `_` after it as it takes to be a name `taken` does not hold; claims it. */
 const unusedLocal = (base: string, taken: StringSet): string => {
-  let name = base
-  while (taken.has(name)) {
-    name = `${name}_`
+  let count = 0
+  while (taken.has(underscored(base, count))) {
+    count += 1
   }
+  const name = underscored(base, count)
   taken.add(name)
   return name
 }
@@ -140,9 +151,10 @@ const methodParams = (call: HandleCall, names: string[]): string => {
   const out = new StringBuilder()
   for (let i = 0; i < call.params.length && i < names.length; i++) {
     const param = call.params[i]
+    const name = names[i]
     if (param.kind !== HANDLE_COUNT && param.kind !== HANDLE_SELF) {
       out.add(out.isEmpty() ? "" : ", ")
-      out.add(`${names[i]}: ${param.type}`)
+      out.add(`${name}: ${param.type}`)
     }
   }
   return out.toText()
@@ -153,13 +165,14 @@ const argList = (call: HandleCall, names: string[], pointers: string[], nulled: 
   const out = new StringBuilder()
   for (let i = 0; i < call.params.length && i < names.length && i < pointers.length; i++) {
     const param = call.params[i]
+    const passed = pointers[i].length > 0 ? pointers[i] : names[i]
     out.add(i > 0 ? ", " : "")
     if (i === nulled) {
       out.add("null")
     } else if (param.kind === HANDLE_COUNT && param.buffer >= 0 && param.buffer < names.length) {
       out.add(`${param.type === "u32" ? "toU32" : "toU64"}(${names[param.buffer]}.length)`)
     } else {
-      out.add(pointers[i].length > 0 ? pointers[i] : names[i])
+      out.add(passed)
     }
   }
   return out.toText()
@@ -185,9 +198,10 @@ const callBody = (
   const empty = new StringBuilder()
   for (let i = 0; i < call.params.length && i < names.length; i++) {
     const param = call.params[i]
+    const name = names[i]
     if (param.kind === HANDLE_SELF || param.kind === HANDLE_LENT) {
       const local = unusedLocal("p", taken)
-      out.add(`    const ${local} = ${param.kind === HANDLE_SELF ? "this" : names[i]}.ptr\n`)
+      out.add(`    const ${local} = ${param.kind === HANDLE_SELF ? "this" : name}.ptr\n`)
       if (param.nullable) {
         empty.add(`${empty.isEmpty() ? "" : " || "}${local} === null`)
       }

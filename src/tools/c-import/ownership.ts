@@ -135,18 +135,19 @@ export const ownershipMarks = (dump: string): OwnershipMark[] | null => {
   // JSON dump is read for functions alone, and a typedef can hold a mark too.
   let inFunction = false
   let start = 0
-  while (start < dump.length) {
+  while (start >= 0 && start < dump.length) {
     const nl = dump.indexOf("\n", start)
     const end = nl < 0 ? dump.length : nl
     // A top-level declaration is one level deep, two bytes in.
-    const kind = start + 2 < end ? dump.charCodeAt(start + 2) : 0
+    const kind = start + 2 < end && start + 2 < dump.length ? dump.charCodeAt(start + 2) : 0
     if (kind >= 65 && kind <= 90) {
       inFunction = dump.slice(start + 2, end).startsWith("FunctionDecl 0x")
     }
     // An attribute of a top-level declaration is two levels deep, four bytes
     // in. A deeper one is on a declaration inside a function's body, which the
     // module does not bind.
-    const line = inFunction && start + 4 < end && dump.charCodeAt(start + 4) === 79 ? dump.slice(start, end) : ""
+    const initial = start + 4 < end && start + 4 < dump.length ? dump.charCodeAt(start + 4) : 0
+    const line = inFunction && initial === 79 ? dump.slice(start, end) : ""
     if (line.indexOf("OwnershipAttr 0x") === 4) {
       const mark = markOf(line)
       if (mark === null) {

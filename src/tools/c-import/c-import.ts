@@ -66,6 +66,7 @@ import {
   isHandleMember,
   isHandleScalar,
   needsMisuse,
+  underscored,
 } from "./handles"
 import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
 import { Ownership, ownershipMarks } from "./ownership"
@@ -892,10 +893,18 @@ class CFunc {
   paramNames: string[]
   paramTypes: string[]
   line: i64 = 0
-  variadic: boolean = false
-  noSymbol: boolean = false
   /** The symbol the module declares: `name`, or that of a companion's wrapper. */
   symbol: string = ""
+  /** The header's doc comment on it, as `docText` gives it, or empty. */
+  doc: string = ""
+  /** What the header says of who frees its result and its parameters. */
+  own: Ownership
+  /** Why ownership keeps it from being bound, or empty. */
+  handleWhy: string = ""
+  /** For an owned result with no handle class, what the module says of freeing it. */
+  ownedNote: string = ""
+  variadic: boolean = false
+  noSymbol: boolean = false
   isStatic: boolean = false
   /** Whether it is `static` with its body in the header, so a companion can call it. */
   isStaticBody: boolean = false
@@ -905,16 +914,8 @@ class CFunc {
   wrapped: boolean = false
   inHeader: boolean = false
   returnsNonNull: boolean = false
-  /** The header's doc comment on it, as `docText` gives it, or empty. */
-  doc: string = ""
-  /** What the header says of who frees its result and its parameters. */
-  own: Ownership
-  /** Why ownership keeps it from being bound, or empty. */
-  handleWhy: string = ""
   /** Whether a handle class makes the calls of it, so the module keeps it to itself. */
   handled: boolean = false
-  /** For an owned result with no handle class, what the module says of freeing it. */
-  ownedNote: string = ""
 
   constructor() {
     this.own = new Ownership()
@@ -3296,7 +3297,8 @@ class Importer {
     const typed: i32[] = []
     const probe = new StringBuilder()
     probe.add(`#include "${this.headerAbs}"\n`)
-    for (let i = 0; i < this.doc.length(value); i++) {
+    const count = this.doc.length(value)
+    for (let i = 0; i < count; i++) {
       const name = this.doc.keyAt(value, i)
       const at = this.macroIndex.get(name, -1)
       if (at < 0 || at >= this.macros.length || !this.macros[at].functionLike) {
@@ -3323,7 +3325,8 @@ class Importer {
         this.fail(`overrides: the signature of the macro \`${name}\` ${CLAIMS_MEMORY}`, 1)
         return
       }
-      probe.add(`${prototype}\n`)
+      probe.add(prototype)
+      probe.add("\n")
       typed.push(at)
     }
     // The dump of the signatures is read into the document the overrides are in.
@@ -3361,26 +3364,28 @@ class Importer {
       return
     }
     let answer = ast.next()
+    let claiming = -1
     while (answer === AST_ITEM) {
       if (ast.startsNear("FunctionDecl")) {
         const node = this.parseItem(ast, what)
         if (node < 0) {
           break
         }
-        const name = this.text(node, "name")
-        if (name.startsWith(MACRO_PROTOTYPE)) {
+        if (this.isMacroPrototype(node)) {
           if (!this.isBarePrototype(node)) {
-            // A macro of the header can stand for an attribute, which the signature's own text does not show.
-            this.fail(
-              `overrides: the signature of the macro \`${name.slice(MACRO_PROTOTYPE.length)}\` ${CLAIMS_MEMORY}`,
-              1
-            )
-            return
+            claiming = node
+            break
           }
           this.readFunction(node, false)
         }
       }
       answer = ast.next()
+    }
+    if (claiming >= 0) {
+      // A macro of the header can stand for an attribute, which the signature's own text does not show.
+      const name = this.text(claiming, "name").slice(MACRO_PROTOTYPE.length)
+      this.fail(`overrides: the signature of the macro \`${name}\` ${CLAIMS_MEMORY}`, 1)
+      return
     }
     this.endDump(ast, answer, what)
     for (let i = 0; i < typed.length && this.failure.length === 0; i++) {
@@ -3389,6 +3394,11 @@ class Importer {
         this.takeMacro(this.macros[at])
       }
     }
+  }
+
+  /** Whether the function `node` is one of the signature probe's own. */
+  isMacroPrototype(node: i32): boolean {
+    return this.text(node, "name").startsWith(MACRO_PROTOTYPE)
   }
 
   /** Whether the function `node` is its parameters and nothing more: no attribute on it or on one of them. */
@@ -3492,16 +3502,22 @@ class Importer {
     f.wrapped = true
     // A macro's own name can be a libc function's (`#define write(x) ...`),
     // whose symbol a wrapper of that name would take over in the whole program.
-    let symbol = `${f.name}${f.isMacro ? "_macro" : "_inline"}`
-    while (
+    const base = `${f.name}${f.isMacro ? "_macro" : "_inline"}`
+    let count = 0
+    while (this.isWrapperTaken(underscored(base, count), taken)) {
+      count += 1
+    }
+    f.symbol = underscored(base, count)
+  }
+
+  /** Whether the header or `taken` holds the wrapper name `symbol` already. */
+  isWrapperTaken(symbol: string, taken: StringSet): boolean {
+    return (
       this.funcIndex.has(symbol) ||
       this.macroIndex.has(symbol) ||
       this.typedefs.has(symbol) ||
       taken.has(symbol)
-    ) {
-      symbol = `${symbol}_`
-    }
-    f.symbol = symbol
+    )
   }
 
   /** The wrapper of `f` as the companion's text needs it. */
@@ -3516,8 +3532,8 @@ class Importer {
   refusedWrappers(wrapped: i32[], from: i32, to: i32): u8[] | null {
     const text = new StringBuilder()
     text.add(companionHead(this.headerAbs, this.defines))
-    for (let i = from; i < to && i < wrapped.length; i++) {
-      const at = wrapped[i]
+    for (let i = from; i < to; i++) {
+      const at = i >= 0 && i < wrapped.length ? wrapped[i] : -1
       if (at >= 0 && at < this.funcs.length) {
         text.add(this.wrapperOf(this.funcs[at]))
       }
@@ -4703,12 +4719,18 @@ class Importer {
     return call
   }
 
+  /** Whether a function or a class of the module is called `name`. */
+  isNameBound(name: string): boolean {
+    return this.fnNames.has(name) || this.classNames.has(name)
+  }
+
   /** Writes the handle classes to `out`, with the import their guards need, and claims their names. */
   emitHandles(out: StringBuilder, names: StringMap, owners: string[]): void {
-    let misuse = "misuse"
-    while (this.fnNames.has(misuse) || this.classNames.has(misuse)) {
-      misuse = `${misuse}_`
+    let count = 0
+    while (this.isNameBound(underscored("misuse", count))) {
+      count += 1
     }
+    const misuse = underscored("misuse", count)
     const classes = new StringBuilder()
     let guarded = false
     for (const handle of this.handles) {
