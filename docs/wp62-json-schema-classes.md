@@ -313,13 +313,19 @@ client.
     one that would accept what the schema refuses: `f64` on an `integer`, or
     `JsonNumber` beside an `enum` or `const`, whose values WP61 does not check
     there.
-  - `name`: the name of a class, a union or a property's field, as `--name`
-    gives it: on a property that writes its union in place it names both the
-    field and the union (`tests/schema/hint-union`), and on one that writes its
-    class in place, nullable or merged by `allOf` or not, the class alone
-    (`tests/schema/hint-name-class`). `--name` wins over it, and `--root` does
-    at the root. Whichever gives it, a class or a union may not be called by a
-    reserved word, a built-in type or a name that starts with `nish_`.
+  - `name`: the name of a class, a union or a property's field. On a property
+    that writes its union in place it names both the field and the union, as
+    `--name` does (`tests/schema/hint-union`). On one that writes its class in
+    place it names the class alone (`tests/schema/hint-name-class`). `--name`
+    does that for a plain object schema only: where its `type` is a list, such
+    as `["object", "null"]`, or `allOf` merges it, the flag names the field too
+    (`tests/schema/name-field-class`), as it has since before the hint, so it
+    can settle two such properties whose fields collide
+    (`tests/schema/name-field-collision`). `--name` wins over the hint, and
+    `--root` does at the root. Whichever gives it, a class or a union may not
+    be called by a reserved word, a built-in type or a name that starts with
+    `nish_`; `constructor` and `__proto__` are kept from fields, not classes
+    (`tests/schema/name-class-constructor`).
   - `coerce`: `true` makes the class a WP61 coerce class (§5.5). `false` says
     what is the case without it, and is refused under `--coerce`.
 

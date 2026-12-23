@@ -295,9 +295,14 @@ const NOT_CLASS_NAMES = (): string[] => [
   "unknown",
 ]
 
+/** The `RESERVED` names that only a field cannot take: a class may have them. */
+const CLASS_NAMES = (): string[] => ["__proto__", "constructor"]
+
 /** Whether Nish or TypeScript keeps `name` from being a class's: `nish_` is the runtime's prefix. */
 const isReservedClassName = (name: string): boolean =>
-  listHas(RESERVED(), name) || listHas(NOT_CLASS_NAMES(), name) || name.startsWith("nish_")
+  (listHas(RESERVED(), name) && !listHas(CLASS_NAMES(), name)) ||
+  listHas(NOT_CLASS_NAMES(), name) ||
+  name.startsWith("nish_")
 
 /** Words a field or a `constraints` key may not be named; such a name gets a trailing `_`. */
 const RESERVED = (): string[] => [
@@ -2740,10 +2745,12 @@ export class SchemaGen {
     if (t === null) {
       return false
     }
-    // A name on the schema of a class written in place is the class's, which classType read.
+    // A hint on the schema of a class written in place names the class alone, which classType
+    // read. `--name` names the field too, unless the schema is a plain object one.
     const written = t.cls
     const ownClass = t.kind === "class" && written !== null && written.pointer === pointer
-    const given = ownClass ? "" : this.nameOf(v, pointer)
+    const flagged = ownClass && !this.isObjectSchema(v) ? this.nameFor(pointer) : ""
+    const given = ownClass ? flagged : this.nameOf(v, pointer)
     let name = given.length > 0 ? given : identifierOf(key, this.options.camel)
     if (listHas(RESERVED(), name)) {
       if (given.length > 0) {

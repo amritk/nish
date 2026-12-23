@@ -995,10 +995,12 @@ of up to three hints:
   cannot hold a bound or an `enum` value of the schema, such as `i32` under
   `"maximum": 2147483648`, is refused. A side the schema leaves unbounded is
   free: `i32` there makes a larger integer a `RANGE` error.
-- `name` names the class, the union or the field, as `--name` does; `--name`
-  and `--root` win over it. On a property that writes an object in place it
-  names the class. A class cannot be called by a reserved word, a built-in
-  type such as `number`, or a name that starts with `nish_`.
+- `name` names the class, the union or the field; `--name` and `--root` win
+  over it. On a property that writes an object in place it names the class
+  alone. `--name` differs there when the object's `type` is a list, such as
+  `["object", "null"]`, or `allOf` merges it: it names the field as well, and
+  keeps the JSON name with a `rename`. A class cannot be called by a reserved
+  word, a built-in type such as `number`, or a name that starts with `nish_`.
 - `coerce` marks one class, as `--coerce` marks them all.
 
 A hint that has nothing to apply to is refused, and so is any other key.
