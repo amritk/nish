@@ -1,6 +1,6 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: S1, S2, S3 and S4 built.** S1 is the two typed JSON options
+**Status: S1, S2, S3, S4 and S4b built.** S1 is the two typed JSON options
 (§5.0); S2 is `nish schema` for plain objects (`src/tools/schema/emit.ts`,
 `src/tools/schema/cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
 follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
@@ -10,7 +10,8 @@ OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`)
 S4 writes the validation keywords into WP61's `constraints`, checks `format`
 unless `--formats-as-tags` is given, and gives every field an initial value
 that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
-S4b, the coerce switch, and S5 are design only. The stages are in
+S4b reads `x-nish` and `--coerce` (`tests/link/schema_coerce`). S5 is design
+only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
 answered §10's `format` question (checked by default, #1962) and the reverse
 generator question (build `--emit-schema` in S5, #1971) on 2026-11-22. The plan that tracks the stages is
@@ -233,7 +234,7 @@ the stage that lands the row (§12).
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error; its field gets `multipleOf: 1` when the schema gives no `multipleOf`, so `1.5` still fails. A `multipleOf` of its own is written as the integer step it leaves (`1.5` becomes `3`), or refused when that has too many digits to work out. An integer array element or map value has no constraint to carry the step and is refused under the flag. **A machine integer reads integer spellings only:** `1.0` and `1e2` are integers to JSON Schema, and `nish/json-typed` answers `JSON_DECODE_RANGE` for them on an `i32`, `i64`, `u32` or `u64`; a `JsonNumber` takes them. S2, the narrowing S4 |
+| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick any integer type that holds every bound and value the schema gives, or `JsonNumber` (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error; its field gets `multipleOf: 1` when the schema gives no `multipleOf`, so `1.5` still fails. A `multipleOf` of its own is written as the integer step it leaves (`1.5` becomes `3`), or refused when that has too many digits to work out. An integer array element or map value has no constraint to carry the step and is refused under the flag. **A machine integer reads integer spellings only:** `1.0` and `1e2` are integers to JSON Schema, and `nish/json-typed` answers `JSON_DECODE_RANGE` for them on an `i32`, `i64`, `u32` or `u64`; a `JsonNumber` takes them. S2, the narrowing S4 |
 | `type: "number"` | typed | `f64`; `JsonNumber` under `--exact-numbers`, or when a `multipleOf` or bound is not exactly an `f64`. WP61 refuses such a bound on an `f64` field and checks it exactly on a `JsonNumber` one (its "What a keyword means here"). An `f64` field loses what a double cannot hold (§8.1). S2 |
 | `type: "string"` | typed | `string`. S2 |
 | `type: "boolean"` | typed | `boolean`. S2 |
@@ -303,11 +304,24 @@ client.
   all, recorded in the header.
 - **`x-nish`**, this generator's own keyword, as `x-mjst` is mjst's:
   **typed**, and not kept as a tag. It carries hints for the Nish type where
-  the schema leaves a choice: `{"x-nish": {"type": "i32"}}` on an integer the
-  schema does not bound, `"JsonNumber"` on one number, a class `name`. A hint
-  that would accept what the schema refuses — `i32` under a `maximum` past
-  2^31 − 1 — is refused. `{"x-nish": {"coerce": true}}` on a `$defs` entry
-  or the root makes that class a WP61 coerce class (§5.5). The type hints land in S3, `coerce` in S4b.
+  the schema leaves a choice, and it takes three:
+  - `type`: `i32`, `u32`, `i64`, `u64` or `JsonNumber` on an `integer`, `f64`
+    or `JsonNumber` on a `number`. The type must hold every bound, `enum` value
+    and `const` the schema gives; a side it does not bound is free, so `i32` on
+    an unbounded integer stands and answers `RANGE` past 2^31 − 1. A type that
+    does not — `i32` under a `maximum` past 2^31 − 1 — is refused, and so is
+    one that would accept what the schema refuses: `f64` on an `integer`, or
+    `JsonNumber` beside an `enum` or `const`, whose values WP61 does not check
+    there.
+  - `name`: the name of a class, a union or a property's field, as `--name`
+    gives it. `--name` wins over it, and `--root` does at the root.
+  - `coerce`: `true` makes the class a WP61 coerce class (§5.5). `false` says
+    what is the case without it, and is refused under `--coerce`.
+
+  Any other key of `x-nish` is refused, and so is a hint with nothing to apply
+  to: a `type` on a string, a `name` on an array's scalar `items`, a `coerce`
+  on a schema that makes no class, and any hint on a union's tag or beside a
+  `$ref` the `allOf` merge copies.
 - **Any other unknown keyword** — `minLenght`, a keyword of a draft the
   dialect does not have: **refused**, naming it and its pointer. Draft 2020-12
   calls an unknown keyword an annotation, but here a misspelt constraint would
@@ -613,8 +627,7 @@ WP61's `coerce: true` is per class. The generator writes it into a class's
 literal in either of two ways:
 
 - `--coerce` marks every class in the module;
-- `{"x-nish": {"coerce": true}}` on a `$defs` entry or the root marks that
-  class.
+- `{"x-nish": {"coerce": true}}` on an object schema marks that class.
 
 **It respects transitivity.** WP61's "The mode, and the guarantee" requires
 each of these, reached from a coerce class, to be a coerce class too:
@@ -630,6 +643,12 @@ to mark that class too. The generator does not mark it silently: the reached
 class may also serve strict classes, which would then repair a bad nested
 value instead of failing.
 
+**The other direction is refused too.** A strict class that reaches a coerce
+class would have part of its value repaired by a decode that promises to
+repair nothing, and the compiler refuses the pair (NL2903). The generator
+refuses it first, with the same two pointers and path. So a module's classes
+that reach one another are all coerce or all strict.
+
 WP61's other coerce rules hold too:
 
 - **A union field** of a coerce class must be `U | null`. A non-nullable union
@@ -644,8 +663,6 @@ WP61's other coerce rules hold too:
   placeholder (§5.1) is refused as any coerce field's class.
 - **`unknown` is not written** on a coerce class: coercion ignores unknown
   keys (§5.0).
-
-Coerce lands in S4b, after WP61's stage "S2: coercion".
 
 ## 6. Names
 
@@ -1190,17 +1207,23 @@ upstream schema with no `type`, an instance of another JSON type such as
 
 ### S4b: the coerce switch
 
-**Goal:** a schema can ask for a class that coerces. It waits for WP61's "S2:
+**Goal:** a schema can ask for a class that coerces. Built, on WP61's "S2:
 coercion".
 
-**What lands:** §5.5's coerce switch, `--coerce` and `x-nish` `coerce`, with
-the transitivity check.
+**What landed:** §4.7's `x-nish` with its three hints, and §5.5's coerce
+switch, `--coerce` and `x-nish` `coerce`, with the transitivity check in both
+directions.
 
 **Tests:**
 
-- a coerce class reaching an unmarked class, refused with the path;
+- a coerce class reaching an unmarked class, through a field, an array, a map,
+  a nullable and a union variant, refused with the path, and a strict class
+  reaching a coerce one;
 - a coerce class with a non-nullable union, refused;
-- a non-empty array default in a coerce class, kept only as `@default`.
+- a non-empty array default in a coerce class, kept only as `@default`;
+- every refusal of `x-nish` (`tests/schema/refused/hint-*.json`);
+- each corpus instance decoded by a coerce class, encoded again, and accepted
+  by the strict class (`tests/schema-corpus/`).
 
 **Exit:** a coerce schema decodes every corpus instance to an instance the
 schema accepts.

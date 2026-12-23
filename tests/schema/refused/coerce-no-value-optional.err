@@ -1,0 +1,1 @@
+schema: refused/coerce-no-value-optional.json: #/properties/a: no initial value is valid (format "date"), and coerce class `CoerceNoValueOptional` repairs a bad value to it; give it a valid `default`, allow `null`, or leave the class strict

@@ -66146,6 +66146,7 @@ if (!only || "schema".includes(only)) {
   const keywordTable = {
     read: {
       type: string,
+      "x-nish": { type: "string", "x-nish": { name: "b" } },
       properties: { type: "object", properties: { b: string } },
       required: { type: "object", properties: { b: string }, required: ["b"] },
       additionalProperties: record,
@@ -66196,14 +66197,12 @@ if (!only || "schema".includes(only)) {
       "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
       "additionalItems", "contains", "contentSchema", "minContains", "maxContains",
     ],
-    xNish: ["x-nish"],
     unknown: ["flavour"],
   }
   const keywordReasons = (key) => ({
     root: `\`${key}\` is read only at the root`,
     ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
     noForm: `\`${key}\` has no typed-JSON form`,
-    xNish: "`x-nish` is not read yet",
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
   const keywordMisses = []
@@ -66254,7 +66253,8 @@ if (!only || "schema".includes(only)) {
   // nullables and one `$ref` named twice. schema_unions decodes the tagged
   // unions unions.json writes. schema_discriminator decodes the OpenAPI
   // discriminator discriminator.json writes and the flat class all-of.json
-  // writes.
+  // writes. schema_coerce repairs what the classes `--coerce` writes from
+  // coerce.json read.
   for (const [linkCase, input, module] of [
     ["schema_decode", "basic", "user"],
     ["schema_field_type", "basic", "user"],
@@ -66262,9 +66262,12 @@ if (!only || "schema".includes(only)) {
     ["schema_unions", "unions", "zoo"],
     ["schema_discriminator", "discriminator", "pets"],
     ["schema_discriminator", "all-of", "doc"],
+    ["schema_coerce", "coerce", "order"],
   ]) {
+    const flagsFile = path.join(fixtures, `${input}.args`)
+    const flags = fs.existsSync(flagsFile) ? fs.readFileSync(flagsFile, "utf8").trim().split(/\s+/) : []
     const linked = schema(
-      [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],
+      [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check", ...flags],
       path.join(root, "tests", "link", linkCase)
     )
     check(
@@ -66408,7 +66411,7 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
     [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
-    [["in.json", "-o", "new.ts", "--coerce"], "--coerce lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--defs-only"], "--defs-only lands in a later stage of nish schema"],
     [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],

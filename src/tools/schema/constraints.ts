@@ -472,8 +472,32 @@ const exactIntegerStep = (c: SchemaConstraints, step: string): string => {
   return divisor
 }
 
-/** Narrows an `integer` schema and reads its bounds. */
-const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): void => {
+/** Refuses the `x-nish` `type` of `c`, which `why` says does not fit its schema. */
+const refuseHint = (c: SchemaConstraints, hint: string, why: string): void => {
+  c.refuse(`${c.pointer}/x-nish/type`, `\`${hint}\` ${why}`)
+}
+
+/**
+ * Whether the integer type `hint` holds every value the schema of `c` allows,
+ * as far as `low`, `high` and its `enum` say; refuses it when it does not. A
+ * side the schema leaves open is the hint's to choose.
+ */
+const hintHolds = (c: SchemaConstraints, hint: string, low: string, high: string): boolean => {
+  const ends = [low, high]
+  let missed = ""
+  for (const value of c.values.length > 0 ? c.values : ends) {
+    if (missed.length === 0 && value.length > 0 && !integerHolds(hint, value)) {
+      missed = value
+    }
+  }
+  if (missed.length > 0) {
+    refuseHint(c, hint, `does not hold ${missed}, which the schema allows`)
+  }
+  return missed.length === 0
+}
+
+/** Narrows an `integer` schema, or takes its `hint`, and reads its bounds. */
+const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean, hint: string): void => {
   const b = readBounds(c, doc)
   const step = readStep(c, doc)
   checkBounds(c, b)
@@ -493,7 +517,12 @@ const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): v
     c.refuse(lowAt, "no integer is between the bounds, so no value is valid")
     return
   }
-  if (c.values.length > 0) {
+  if (isIntegerType(hint)) {
+    if (!hintHolds(c, hint, low, high)) {
+      return
+    }
+    c.holds = hint
+  } else if (c.values.length > 0) {
     c.holds = "i32"
     for (const value of c.values) {
       if (!integerHolds("i32", value)) {
@@ -537,8 +566,8 @@ const readInteger = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): v
   }
 }
 
-/** Reads a `number` schema: an `f64` when it holds every bound exactly. */
-const readNumber = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): void => {
+/** Reads a `number` schema: an `f64` when it holds every bound exactly, unless `hint` asks for the text. */
+const readNumber = (c: SchemaConstraints, doc: JsonDocument, exact: boolean, hint: string): void => {
   const b = readBounds(c, doc)
   const step = readStep(c, doc)
   checkBounds(c, b)
@@ -547,6 +576,10 @@ const readNumber = (c: SchemaConstraints, doc: JsonDocument, exact: boolean): vo
     if (text.length > 0 && !exactDouble(text)) {
       whole = false
     }
+  }
+  if (hint === "f64" && !whole) {
+    refuseHint(c, hint, "does not hold every bound of the schema exactly")
+    return
   }
   c.holds = whole ? "f64" : "JsonNumber"
   addRawBounds(c, b, step)
@@ -693,9 +726,29 @@ const readValues = (c: SchemaConstraints, doc: JsonDocument, nullable: boolean):
 }
 
 /**
+ * Whether the `x-nish` `type` `hint` may type the schema of `c` at all; refuses
+ * one that would accept a value the schema refuses.
+ */
+const hintFits = (c: SchemaConstraints, hint: string, nullable: boolean): boolean => {
+  if (hint === "JsonNumber") {
+    if (c.values.length > 0) {
+      refuseHint(c, hint, "takes no `enum` or `const`, so the values would go unchecked")
+    }
+  } else if (nullable) {
+    refuseHint(c, hint, "has no nullable form: typed JSON holds a nullable number only as a `JsonNumber`")
+  } else if (c.base === "integer" && hint === "f64") {
+    refuseHint(c, hint, "holds a fraction, which an `integer` schema refuses; use an integer type")
+  } else if (c.base === "number" && hint !== "f64") {
+    refuseHint(c, hint, "holds no fraction, which a `number` schema allows; use `f64` or `JsonNumber`")
+  }
+  return c.problem.length === 0
+}
+
+/**
  * The constraints of the schema at `v`, whose type is `base`. `element` is an
- * array's element type as text, `exact` whether a number keeps its text, and
- * `tags` whether `format` is only a tag.
+ * array's element type as text, `exact` whether a number keeps its text,
+ * `tags` whether `format` is only a tag, and `hint` the `x-nish` `type` of an
+ * `integer` or `number` schema, or "".
  */
 export const readConstraints = (
   doc: JsonDocument,
@@ -705,7 +758,8 @@ export const readConstraints = (
   element: string,
   nullable: boolean,
   exact: boolean,
-  tags: boolean
+  tags: boolean,
+  hint: string
 ): SchemaConstraints => {
   const c = new SchemaConstraints()
   c.source = v
@@ -727,19 +781,24 @@ export const readConstraints = (
   const unfit = firstUnfit(doc, v, base, tags)
   if (unfit.length > 0) {
     const why = unfit.endsWith("Properties") && base === "object" ? " with named properties" : ""
-    const hint =
+    const advice =
       unfit === "format" && base !== "object" ? "; --formats-as-tags keeps a field's `format` as a tag" : ""
     c.refuse(
       pointerTo(pointer, unfit),
-      `\`${unfit}\` on ${nounWithArticle(base)} schema${why} has no typed-JSON form${hint}`
+      `\`${unfit}\` on ${nounWithArticle(base)} schema${why} has no typed-JSON form${advice}`
     )
     return c
   }
   readValues(c, doc, nullable)
+  if (hint.length > 0 && !hintFits(c, hint, nullable)) {
+    return c
+  }
+  // A hint says which type a number has, so it overrides `--exact-numbers`.
+  const asText = nullable || (hint.length > 0 ? hint === "JsonNumber" : exact)
   if (base === "integer") {
-    readInteger(c, doc, exact || nullable)
+    readInteger(c, doc, asText, hint)
   } else if (base === "number") {
-    readNumber(c, doc, exact || nullable)
+    readNumber(c, doc, asText, hint)
   } else if (base === "string") {
     readText(c, doc)
   } else if (base === "array") {

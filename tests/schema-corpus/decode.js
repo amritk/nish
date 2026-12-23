@@ -49,13 +49,16 @@ export const asciiJson = (text) =>
   text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
 
 /** The driver: per class, one function that decodes a text and one that encodes a new instance. */
-const programText = (classes, documents) => {
+const programText = (modules, documents) => {
+  const classes = modules.filter((m) => m.strict === undefined).map((m) => m.name)
+  const coerced = modules.filter((m) => m.strict !== undefined)
+  const also = coerced.length > 0 ? ["JsonCoerceDecoder", "jsonDecodeCoerce"] : []
   const lines = [
     'import { JsonLimits } from "nish/json-tokenizer"',
-    'import { JsonDecoder, jsonDecode, jsonEncode } from "nish/json-typed"',
+    `import { ${["JsonDecoder", "jsonDecode", "jsonEncode", ...also].join(", ")} } from "nish/json-typed"`,
     'import { JsonWriter } from "nish/json"',
   ]
-  for (const name of classes) {
+  for (const { name } of modules) {
     lines.push(`import { ${name} } from "./${name}"`)
   }
   lines.push(
@@ -90,6 +93,19 @@ const programText = (classes, documents) => {
       "}"
     )
   }
+  for (const { name, strict } of coerced) {
+    lines.push(
+      `const text${name} = (text: string): void => {`,
+      "  const src = bytes(text)",
+      "  const c = new JsonCoerceDecoder(src, 0, toI32(src.length), new JsonLimits())",
+      `  const out = new ${name}()`,
+      "  jsonDecodeCoerce(c, out)",
+      `  const w = new JsonWriter(new Array<u8>(${ENCODED_BYTES}), 0)`,
+      "  jsonEncode(w, out)",
+      `  decode${strict}(w.buf, w.end)`,
+      "}"
+    )
+  }
   lines.push("export const main = (): i32 => {")
   for (const { name, text } of documents) {
     lines.push(text === null ? `  initial${name}()` : `  text${name}(${JSON.stringify(text)})`)
@@ -102,7 +118,10 @@ const programText = (classes, documents) => {
  * Decode each document with its class, in one program.
  *
  * `modules` is `[{ name, text }]`: a root class and the module that exports
- * it. `documents` is `[{ name, text }]`, where a `text` of null stands for
+ * it. A module with a `strict`, the name of another module's class, holds a
+ * coerce class: its document is decoded with `jsonDecodeCoerce` and encoded
+ * again, and the answer is what the strict class makes of that encoding.
+ * `documents` is `[{ name, text }]`, where a `text` of null stands for
  * what a new instance of the class encodes to. Returns `{ error, results }`,
  * one `{ failed, at, keyword, encoded }` per document, `encoded` being null
  * for one the writer had no room for; `error` is null, or
@@ -120,13 +139,7 @@ export const decodeDocuments = (nish, dir, modules, documents, flags = []) => {
   }
   const main = path.join(dir, "main.ts")
   const program = path.join(dir, "main")
-  fs.writeFileSync(
-    main,
-    programText(
-      modules.map((m) => m.name),
-      documents
-    )
-  )
+  fs.writeFileSync(main, programText(modules, documents))
   const built = spawnSync(
     nish,
     [...flags, main, "--link", program, "--profile", "debug", "-o", `${path.join(dir, "ir")}${path.sep}`],

@@ -34,6 +34,17 @@ const FAMILIES = [
   "pattern",
 ]
 
+/**
+ * The families no coerce class can be written for, and the property that stops
+ * each: a list or a map that may not be empty, or a `JsonNumber` that may not be
+ * `0`, has no initial value to repair to, and no `default` can give it one.
+ */
+const NO_COERCE = {
+  "array-items": "tags",
+  "exact-bounds": "tenth",
+  "map-properties": "labels",
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
 const update = argv.includes("--update")
@@ -64,6 +75,34 @@ const instance = (family, line) => {
     throw new Error(`${family}/instances.txt: cannot read ${line}`)
   }
   return { text: invalid[3], keyword: invalid[1], at: Number(invalid[2]), encoded: null }
+}
+
+/**
+ * The module `--coerce` writes for the schema in `dir`, with its root class
+ * named `name`, or the property that refuses it. A property with no initial
+ * value of its own gets a `default`, its value in `sample`: a `default`
+ * changes nothing about what the schema accepts. The schema's own text is used
+ * until then, since `JSON.parse` rounds a bound no double holds.
+ */
+const coerceModule = (dir, name, flags, sample) => {
+  let source = fs.readFileSync(path.join(dir, "schema.json"), "utf8")
+  const schema = JSON.parse(source)
+  const input = path.join(work, "coerce.json")
+  const out = path.join(work, "coerce.ts")
+  for (;;) {
+    fs.writeFileSync(input, source)
+    const args = ["schema", input, "-o", out, ...flags, "--coerce", "--root", name]
+    const run = spawnSync(nish, args, { encoding: "utf8", timeout: 60_000 })
+    if (run.status === 0) {
+      return { text: fs.readFileSync(out, "utf8"), refused: null }
+    }
+    const refused = /: #\/properties\/([^/:]+): no initial value is valid /.exec(run.stderr)?.[1]
+    if (refused === undefined || schema.properties[refused].default !== undefined) {
+      return { text: null, refused: refused ?? run.stderr }
+    }
+    schema.properties[refused].default = sample[refused]
+    source = JSON.stringify(schema)
+  }
 }
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-schema-corpus-"))
@@ -125,6 +164,19 @@ for (const family of families) {
   for (const row of rows) {
     documents.push({ name, family, ...row })
   }
+  // Whatever the instance, what a coerce class makes of it is one the strict
+  // class accepts, and a valid one comes back as it was.
+  const sample = JSON.parse(rows.find((row) => row.keyword === null)?.text ?? "{}")
+  const coerce = coerceModule(dir, `${name}Coerce`, flags, sample)
+  if (coerce.refused !== (NO_COERCE[family] ?? null)) {
+    fail(`${family}: --coerce is refused at ${coerce.refused}, not ${NO_COERCE[family] ?? null}`)
+  }
+  if (coerce.text !== null) {
+    modules.push({ name: `${name}Coerce`, text: coerce.text, strict: name })
+    for (const row of [...rows, { text: "{}", keyword: "missing" }]) {
+      documents.push({ ...row, name: `${name}Coerce`, family, coerce: true })
+    }
+  }
   // A required field with no value to start from says so in the module, and
   // only such a class may start out breaking its own checks.
   documents.push({
@@ -148,6 +200,10 @@ for (const [i, got] of results.entries()) {
     if (got.failed !== code) {
       fail(`${want.family}: a new instance decodes to ${got.failed}, not ${code}`)
     }
+  } else if (want.coerce && want.keyword !== null) {
+    if (got.failed !== 0) {
+      fail(`${want.family}: ${want.text}: coerces to a document that fails with ${got.failed} at ${got.at}`)
+    }
   } else if (want.keyword !== null) {
     const id = KEYWORD_IDS[want.keyword]
     if (got.failed !== DECODE_CONSTRAINT || got.at !== want.at || got.keyword !== id) {
@@ -165,11 +221,14 @@ for (const [i, got] of results.entries()) {
   }
 }
 for (const keyword of Object.keys(KEYWORD_IDS)) {
-  if (!documents.some((row) => row.keyword === keyword)) {
+  if (!documents.some((row) => row.keyword === keyword && !row.coerce)) {
     fail(`${keyword}: no family has an instance it refuses`)
   }
 }
-const invalid = documents.filter((row) => row.text !== null && row.keyword !== null).length
-const valid = documents.filter((row) => row.text !== null && row.keyword === null).length
-console.log(`${families.length} families, ${valid} valid and ${invalid} invalid instances, ${failed} failed`)
+const coerced = documents.filter((row) => row.coerce).length
+const invalid = documents.filter((row) => !row.coerce && row.text !== null && row.keyword !== null).length
+const valid = documents.filter((row) => !row.coerce && row.text !== null && row.keyword === null).length
+console.log(
+  `${families.length} families, ${valid} valid and ${invalid} invalid instances, ${coerced} coerced, ${failed} failed`
+)
 process.exit(failed === 0 ? 0 : 1)

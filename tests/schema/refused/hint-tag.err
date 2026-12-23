@@ -1,0 +1,1 @@
+schema: refused/hint-tag.json: #/$defs/Cat/properties/kind/x-nish: `x-nish` on a union's tag, which is the field `kind`, has nothing to apply to

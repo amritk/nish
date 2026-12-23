@@ -953,9 +953,9 @@ What it maps today:
 - One schema writes at most 1000 classes; a schema that needs more is
   refused.
 - `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
-  `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
-  `$comment` becomes a `//` line above it. One of the wrong kind (a
-  `title` that is not a string, a `deprecated` that is not a boolean,
+  `externalDocs` and every `x-*` keyword but `x-nish` become the class's or
+  field's JSDoc; `$comment` becomes a `//` line above it. One of the wrong
+  kind (a `title` that is not a string, a `deprecated` that is not a boolean,
   `examples` that is not an array) is refused rather than dropped.
 
 Any other keyword (`not`, an untagged `oneOf`, `patternProperties`,
@@ -973,7 +973,45 @@ give the class another name with `--root`, or `--name` for a nested one.
 
 A property whose name is not an identifier is renamed (`first-name` becomes
 `firstName`, `class` becomes `class_`) and the class's `rename` keeps its JSON
-key. The flags:
+key.
+
+A schema says what the module needs beyond JSON Schema in `x-nish`, an object
+of up to three hints:
+
+```json
+{
+  "title": "Order",
+  "type": "object",
+  "x-nish": { "coerce": true },
+  "properties": {
+    "id": { "type": "integer", "x-nish": { "type": "i32" } },
+    "first-name": { "type": "string", "x-nish": { "name": "given" } }
+  }
+}
+```
+
+- `type` is the field's number type. An `integer` takes `i32`, `u32`, `i64`,
+  `u64` or `JsonNumber`; a `number` takes `f64` or `JsonNumber`. One that
+  cannot hold a bound or an `enum` value of the schema, such as `i32` under
+  `"maximum": 2147483648`, is refused. A side the schema leaves unbounded is
+  free: `i32` there makes a larger integer a `RANGE` error.
+- `name` names the class, the union or the field, as `--name` does; `--name`
+  and `--root` win over it.
+- `coerce` marks one class, as `--coerce` marks them all.
+
+A hint that has nothing to apply to is refused, and so is any other key.
+
+A coerce class repairs a bad value to its field's default, so each of its
+fields needs a valid one: a field with none is refused, and so is a union
+that does not allow `null`. A coerce class holds only coerce classes and a
+strict class only strict ones, through arrays, maps and unions too; a mix is
+refused with both classes and the path between them:
+
+```
+schema: order.schema.json: #: coerce class `Order` reaches strict class `Address` (#/$defs/Address) through `ship`; mark it `"x-nish": { "coerce": true }` too, or mark every class with --coerce
+```
+
+The flags:
 
 | Flag | What it does |
 | --- | --- |
@@ -983,6 +1021,7 @@ key. The flags:
 | `--omit <#pointer>` | leave out the property at a pointer, such as `--omit '#/properties/avatar'`; one in a class with `additionalProperties: false`, or that names no property, is refused |
 | `--exact-numbers` | `JsonNumber` for every number and integer |
 | `--camel` | `snake_case` properties as `camelCase` fields |
+| `--coerce` | mark every class `coerce: true`, so [`jsonDecodeCoerce`](standard-library.md#taking-what-can-be-read-coerce) repairs a bad value instead of failing |
 | `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |
 | `--drop-vendor` | leave `x-*` keywords out of the JSDoc |
 | `--formats-as-tags` | keep `format` as a `@format` tag in the JSDoc instead of checking it |
