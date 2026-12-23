@@ -34469,6 +34469,14 @@ const DECLARED = [
     changelog: "for-of in place of index loops that only read the element",
     why: "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
   })),
+  // WP68 S4 (#1963): the zlib.ll that change moved, in the same two programs.
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "tests/link/net_http_server_flush/main.ts": ["zlib.ll"],
+      "tests/link/net_websocket_batch/main.ts": ["zlib.ll"],
+    }
+  ),
 ]
 
 /**
