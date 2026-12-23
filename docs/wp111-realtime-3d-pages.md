@@ -29,7 +29,7 @@ do little of that today:
 | Distance in sound | `nish/gfx/audio` has volume and pan, for 16 voices | S10 |
 | Datagrams from a page | `nish/host/socket` is one WebSocket | S11 |
 | A request before connecting | Nothing a page's module can call | S12 |
-| Text and menus over the scene | Neither `std/ui` painter can draw into a `nish/gfx` frame | S17 |
+| Text and menus over the scene | `std/ui` has no painter yet. WP92 is building two, and neither will draw into a `nish/gfx` frame: its GPU one draws on a `nish/gpu` device of its own | S17, after WP92's S14 ([#2436](https://github.com/amritk/nish/issues/2436)) |
 
 The server side exists: [`examples/relay`](../examples/relay/README.md) already
 serves WebTransport. Nothing shows that it is set up as fast as it could be, so
@@ -56,7 +56,7 @@ timed and which stage fills it are in
 | Frame interval under page work, p99 | set from S10's commit | S7 has to lower it |
 | Garbage a frame | 64 B | S6 removes what the runtime's own code makes in a frame; this leaves room for what the engine does |
 | GPU time a frame | none, only recorded | It depends on the GPU, which the result names |
-| First-paint download | 100 kB | `page-gfx.mjs` and its imports are 28,246 bytes of it at `ba5197cb`, comments stripped and gzipped, which leaves about 72 kB for the program |
+| First-paint download | 100 kB | Bytes as served, gzipped. `page-gfx.mjs` and its imports are 45,879 of them at `ba5197cb`, which leaves about 54 kB for the program. The same files are 28,246 with their comments stripped, so 17,633 bytes of it explain the code; a build that strips them would win those back |
 | Time to first frame | set from S5's commit | S6 has to lower it |
 
 Three rules go with the table:
@@ -98,14 +98,19 @@ inside the band.
 
 The page finds a feature by looking up a storage name in the module's `layout`.
 A clash does not fail to compile: when two modules export one name, `layout`
-keys both by their symbols, so `layout.SOCKET_CTRL` would answer `undefined`
-and the page would behave as if the program had no socket. The names are
-therefore chosen here, before any stage uses one.
+gives the bare name to the one that comes first in module order, and keys the
+others by their symbols. `layout.SOCKET_CTRL` can then answer another module's
+storage, and the page reads and writes memory that is not the socket's. The
+names are therefore chosen here, before any stage uses one.
+
+Storage takes a key whether or not its module exports it, and a program's own
+top-level arrays take keys too. A program that names an array of its own
+`SOCKET_CTRL` clashes in the same way.
 
 ### Keys in use
 
-These are all the exported module storage in `std/`, 37 names. A twin exports
-the same names as the file it stands in for, so each is listed once.
+These are the 37 names of exported module storage in `std/`. A twin exports the
+same names as the file it stands in for, so each is listed once.
 
 | Module | Keys |
 | --- | --- |
@@ -119,16 +124,29 @@ the same names as the file it stands in for, so each is listed once.
 | `nish/host/socket` | `SOCKET_CTRL`, `SOCKET_URL`, `SOCKET_OUT`, `SOCKET_IN` |
 | `nish/host/game` | `GAME_FRAME`, `GAME_INFO`, `GAME_INPUT`, `GAME_SOUNDS`, `GAME_SAMPLES` |
 
-This prints them from the source:
+Another 19 names are private to their module. A key exists for each all the same,
+and `page-gfx.mjs` reads two of them (`GFX_PASS_PENDING` and `GFX_PASS_BINDS`), so
+a new key may not repeat one:
+
+| Module | Private storage |
+| --- | --- |
+| `nish/gfx` | `GFX_CPU`, `GFX_FRAME_TIME`, `GFX_STOP`, `GFX_STATUS`, `GFX_ADAPTER`, `GFX_ADAPTER_LENGTH`, `GFX_SEEN`, `GFX_PASS_GROUP_KEYS` |
+| `nish/gfx/sprite` | `GFX_STAGE`, `GFX_STAGE_TEXTURES` |
+| `nish/gfx/input` | `GFX_PAD_RAW`, `GFX_UNRELEASED`, `GFX_NATIVE_MOUSE`, `GFX_NATIVE_TOUCH` |
+| `nish/gfx/pass` | `GFX_PASS_PENDING`, `GFX_PASS_BINDS` |
+| `nish/compress/gzip` | `GZIP_INTO_WORK`, `GZIP_INTO_CRC` |
+| `std/ui/node` | `LAST` |
+
+This prints all 56 from the source:
 
 ```bash
-grep -rhoE '^export const [A-Z][A-Z0-9_]* = new [A-Za-z0-9]*Array\b' std --include=*.ts |
-  cut -d' ' -f3 | sort -u
+grep -rhoE '^(export )?const [A-Z][A-Z0-9_]*(: [^=]+)? = new [A-Za-z0-9]*Array\b' std --include=*.ts |
+  sed -E 's/^(export )?const ([A-Z0-9_]+).*/\2/' | sort -u
 ```
 
 ### Keys this package adds
 
-None of these is a key in the table above, and none is the name of any
+None of these is a key in the tables above, and none is the name of any
 declaration in `std/` today. "Plan" marks a name the plan gives. The others are
 named here, because the plan describes the storage without naming it.
 
@@ -155,11 +173,10 @@ named here, because the plan describes the storage without naming it.
 A stage that finds it needs another key adds a row here in the same PR, after
 running the command above. It may drop a key this note named and did not need.
 
-Two families of existing names come close without clashing. `std/net` has
-constants that start with `DATAGRAM_` (`DATAGRAM_MAX`, `DATAGRAM_QUEUE` and
-others, for QUIC) and one that starts with `FETCH_` (`FETCH_POOL_SLOTS`). They
-are not storage, so the page never sees them. A program that talks to both a
-page and `std/net` can import both.
+`std/net` has names that read like these without clashing: QUIC's own datagram
+constants all start with `QUIC_` (`QUIC_CONN_DATAGRAM_MAX`, `QUIC_DATAGRAM_OK`
+and others), and one constant starts with `FETCH_` (`FETCH_POOL_SLOTS`). They are
+not storage, so the page never sees them, and a program can import both.
 
 Existing keys also grow:
 
@@ -203,20 +220,23 @@ can ask, read the answer, and choose another way to connect.
 
 A page downloads the ones it uses before its first frame, so
 [`scripts/page-sizes.mjs`](../scripts/page-sizes.mjs) holds a ceiling for each
-file, at its size when the ceiling was set plus 3 percent. Sizes are with
-comments stripped, then gzipped, at `ba5197cb`:
+file, at its size when the ceiling was set plus 3 percent. The ceiling is on the
+file with its comments stripped, then gzipped, so that explaining a line never
+uses it up. A visitor downloads the comments too, because the builds here copy
+these files as they are. The last column is that download, which the first-paint
+budget in [section 2](#2-the-budgets) is on. All are gzipped bytes at `ba5197cb`:
 
-| File | Bytes | With what it always imports | Ceiling |
-| --- | --- | --- | --- |
-| `page.mjs` | 1,530 | 1,530 | 1,575 |
-| `page-frame.mjs` | 5,323 | 5,323 | 5,482 |
-| `page-game.mjs` | 5,727 | 14,857 | 5,898 |
-| `page-gfx.mjs` | 24,439 | 28,246 | 25,172 |
-| `page-gpu.mjs` | 5,896 | 7,426 | 6,072 |
-| `page-socket.mjs` | 2,277 | 3,807 | 2,345 |
+| File | Stripped | With what it always imports | Ceiling | As served, with imports |
+| --- | --- | --- | --- | --- |
+| `page.mjs` | 1,530 | 1,530 | 1,575 | 3,194 |
+| `page-frame.mjs` | 5,323 | 5,323 | 5,482 | 8,796 |
+| `page-game.mjs` | 5,727 | 14,857 | 5,898 | 24,192 |
+| `page-gfx.mjs` | 24,439 | 28,246 | 25,172 | 45,879 |
+| `page-gpu.mjs` | 5,896 | 7,426 | 6,072 | 11,913 |
+| `page-socket.mjs` | 2,277 | 3,807 | 2,345 | 7,310 |
 
-`node tests/run.js page-sizes` fails when a file passes its ceiling, and when a
-page file has no ceiling. A change that needs more raises the ceiling in the
+`node tests/run.js page-sizes` fails when a file passes its ceiling, when a page
+file has no ceiling, and when one loads a script that has none. A change that needs more raises the ceiling in the
 same PR and gives the new size.
 
 New page code goes in a file of its own, imported only when the module's

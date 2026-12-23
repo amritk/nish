@@ -23,8 +23,9 @@ node bench/realtime/run.mjs --gpu              # the GPU rows, on a real GPU
 
 A row over its budget is marked `OVER` and listed again under the table, and the
 command still exits 0: a shared machine's timing is a reading, not a gate. It
-exits 1 when a row is malformed, throws, or runs past its deadline, and 2 when
-the command line is wrong. CI runs the harness for correctness only
+exits 1 when a row is malformed, throws, or runs past its deadline, or when its
+page throws or asks for a file that is not there, and 2 when the command line is
+wrong. CI runs the harness for correctness only
 (`node tests/run.js realtime-bench`).
 
 ## The rows
@@ -41,7 +42,7 @@ Until then the harness lists it under "No code to run yet".
 | Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S5 |
 | Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
 | Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
-| First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, each script with its comments stripped as `scripts/page-sizes.mjs` does, then gzipped | 100 kB | S5 |
+| First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S5 |
 | Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | set from S5's commit; S6 has to lower it | S5 |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of start time against schedule, 60 seconds | 1 ms | S14 |
@@ -58,10 +59,12 @@ averaged away or reworded.
 ## Reading a result
 
 Each round times every row twice, as side A and side A′. The two sides run the
-same code, so whatever separates them is noise.
+same code, so whatever separates them is noise. Every other round runs the rows
+backwards, so that no row always follows the same neighbour.
 
 - **Median** is over both sides of every round.
-- **Range** is the lowest and highest single timing.
+- **A** and **A′** are each side's own median, with its lowest and highest timing
+  in brackets.
 - **Band** is the gap between A's median and A′'s. A change smaller than the
   band is one the same code shows against itself, so it is no change.
 - **Budget** is a ceiling, or a floor where it says "at least".
@@ -91,7 +94,8 @@ figure therefore needs a machine with a GPU.
 figure in nanoseconds for each submit that has a pass, and how many submits it
 left out because the GPU reset its clock inside one. The row fails, rather than
 leave a pass out of a sum, when a pass writes timestamps of its own and when a
-command encoder has more than 32 passes.
+command encoder has more than 32 passes. It also fails when the device refuses a
+submit, whose timestamps would otherwise read as a frame that cost nothing.
 
 The harness reaches a worker by adding the timer to the script it serves, so a
 worker started from a blob URL is not timed.
@@ -135,13 +139,15 @@ export const rows = [
 | `round`, `quick` | Which round this is, and whether the row may shorten itself |
 | `signal` | Aborted when the row runs past its `deadline` (120 seconds unless the row sets one). A measure that holds the thread cannot be stopped: its answer is refused when it comes |
 
-Two things to know before timing in a page:
+Three things to know before timing in a page:
 
 - Every page is served cross-origin isolated, which gives `performance.now()`
   steps of 5 µs rather than 100 µs. That is still coarse beside a 40 µs row, so
   a short row times a block of frames and divides.
 - Each page has its own server and its own browser context, so its cache is
   cold.
+- An error the page or one of its workers does not catch, or a file it asks for
+  that is not there, fails the row whatever `measure` answers.
 
 A metric with no budget yet is `budget: null` with a `budgetFrom` that says where
 it will come from. When the stage that sets it lands, the number replaces both,
