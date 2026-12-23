@@ -23,6 +23,7 @@ import path from "node:path"
 import { promisify } from "node:util"
 
 import { compileArgv, compilerFrom } from "../compiler.mjs"
+import { medianOf } from "../par-reading.mjs"
 
 const run = promisify(execFile)
 const root = path.resolve(import.meta.dirname, "..", "..")
@@ -58,8 +59,8 @@ const replaceOnce = (text, from, to, what) => {
   return text.replace(from, () => to)
 }
 
-/** A package the compiler reads its own `std/` from, with the log's lines deleted when `remove`. */
-const packageOf = (side, remove) => {
+/** A package the compiler reads its own `std/` from, with the log's lines deleted unless `side` is kept. */
+const packageOf = (side) => {
   const at = path.join(outDir, side)
   fs.mkdirSync(path.join(at, "bin"), { recursive: true })
   for (const dir of ["std", "runtime", "scripts"]) {
@@ -67,7 +68,7 @@ const packageOf = (side, remove) => {
   }
   const nish = path.join(at, "bin", "nish")
   fs.copyFileSync(compiler.cmd, nish)
-  if (remove) {
+  if (side !== "kept") {
     const file = path.join(at, "std", "json-typed.ts")
     fs.writeFileSync(
       file,
@@ -78,8 +79,8 @@ const packageOf = (side, remove) => {
 }
 
 /** Compiles `side` to IR, puts `nops` bytes of padding in `repair`, and links it with its symbols and without. */
-const build = async (side, remove, nops) => {
-  const { at, nish } = packageOf(side, remove)
+const build = async (side, nops) => {
+  const { at, nish } = packageOf(side)
   const ir = path.join(at, "ir")
   fs.mkdirSync(ir)
   await run(nish, compileArgv({ cmd: nish, prefix: [] }, [program, "-o", `${ir}/`]), { cwd: at })
@@ -121,12 +122,10 @@ const build = async (side, remove, nops) => {
   return app
 }
 
-const builds = { kept: build("kept", false, 0), removed: build("removed", true, 0) }
-if (pad > 0) {
-  builds.padded = build("padded", true, pad)
-}
-const sides = Object.keys(builds)
-const apps = Object.fromEntries(await Promise.all(sides.map(async (s) => [s, await builds[s]])))
+const sides = pad > 0 ? ["kept", "removed", "padded"] : ["kept", "removed"]
+const apps = Object.fromEntries(
+  await Promise.all(sides.map(async (s) => [s, await build(s, s === "padded" ? pad : 0)]))
+)
 const say = (line) => process.stdout.write(`${line}\n`)
 
 /** The bytes of a binary's `.text`, to check that `-g` moved none of them. */
@@ -168,6 +167,16 @@ for (const name of new Set(sides.flatMap((s) => [...maps[s].keys()]))) {
   if (new Set(cells).size > 1) {
     say(`  ${name}: ${cells.join("  ")}`)
   }
+}
+
+if (pad > 0) {
+  // `--pad` is found by hand for one compiler and one std/, so say when it no longer fits.
+  const moved = ["nish.JsonCoerceDecoder.string", "nish.JsonCoerceDecoder.integer", "nish_main"].filter(
+    (name) => maps.padded.get(name)?.at !== maps.kept.get(name)?.at
+  )
+  say(
+    `\npadded: ${moved.length === 0 ? "string, integer and nish_main start where kept has them" : `--pad ${pad} DOES NOT line up ${moved.join(", ")}`}`
+  )
 }
 
 const rows = [
@@ -231,10 +240,6 @@ if (!compiler.rest.includes("--no-callgrind")) {
   }
 }
 
-const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b)
-  return s.length % 2 === 1 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2
-}
 if (!compiler.rest.includes("--no-clock")) {
   const exes = sides.flatMap((s) => [
     [s, apps[s]],
@@ -261,14 +266,15 @@ if (!compiler.rest.includes("--no-clock")) {
     if (answers.size !== 1) {
       process.exitCode = 1
     }
-    const mid = Object.fromEntries(exes.map(([name]) => [name, median(times[name])]))
+    const mid = Object.fromEntries(exes.map(([name]) => [name, medianOf(times[name])]))
     for (const [name] of exes) {
       say(
         `  ${name}: median ${mid[name].toFixed(1)} ms (${Math.min(...times[name]).toFixed(1)}-${Math.max(...times[name]).toFixed(1)})`
       )
     }
-    const gap = (s) => (Math.abs(mid[s] - mid[`${s} copy`]) / Math.min(mid[s], mid[`${s} copy`])) * 100
-    const mean = (s) => (mid[s] + mid[`${s} copy`]) / 2
+    const pair = (s) => [mid[s], mid[`${s} copy`]]
+    const gap = (s) => (Math.max(...pair(s)) / Math.min(...pair(s)) - 1) * 100
+    const mean = (s) => (pair(s)[0] + pair(s)[1]) / 2
     for (const side of sides.slice(1)) {
       const band = Math.max(gap("kept"), gap(side))
       const cost = (mean("kept") / mean(side) - 1) * 100

@@ -806,9 +806,9 @@ with `nish_arena_mark` and `nish_arena_keep` when the callee leaks nothing else
 into the arena (`reclaimsReturnedString` in `src/analysis/escape.ts`).
 `JsonCoerceDecoder.string` reaches `repair`, and with the log `repair` reaches
 the `push` that grows it, so its string reads are not bracketed. Delete the log
-and every one of them is. So the log costs a clean body no
-instructions. What it gives up is any arena bytes the bracket would reclaim
-after a string read, which these figures do not count.
+and every one of them is. So the log costs a clean body no instructions.
+What it gives up is any arena bytes the bracket would reclaim after a string
+read, which these figures do not count.
 
 **Wall clock.** Each run is one process of 500 decodes, timed in ms, in 11
 interleaved rounds whose order rotates and alternates, pinned with
