@@ -103,7 +103,15 @@ M1 adds the primitive. M2 and M3 each use it in one consumer, need only M1, and 
 - **Accepting is not protection.** A client that also trusts one RSA or ECDSA root can still be shown a chain forged under that root, whatever ML-DSA chains it accepts. So M2 protects the chain only when every root the caller trusts, and every CA under them, signs with ML-DSA. **Even then it does not protect a TLS connection:** the TLS client accepts only P-256, P-384 and RSA leaf keys, so whoever breaks the leaf's key can present the real chain and sign the handshake as the server. That lasts until the note's M5. A JWT key names its one algorithm, so M3 protects a caller whose issuer's keys are all ML-DSA. The guide and the records say all of this, the TLS limit first, and none of them calls Nish's TLS quantum-safe.
 - **No secrets.** A verifier holds none, so no stage needs `Secret`, `wipe` or a `ct_asm_*` case. Each security record says so. The outside signers' private keys are thrown away, and no fixture commits one.
 
+## Files more than one stage touches
+
+**Shared (append-only):** `tests/nish-cmp.js` (a new `DECLARED` entry) · `tests/run.js` · `docs/security/README.md` · `std/README.md` · `docs/guide/using-nish/standard-library.md` · `bench/instructions.json` · `bench/instructions-exempt.txt` · `THIRD_PARTY_NOTICES.md` · `.refcache/**` · `rfcs/**` · `scripts/rfc-unspecified.txt` · `scripts/old-idioms.txt` · `scripts/no-regress.mjs` · `tests/std-panics.json` · `tests/speed-link.txt` · `tests/runner-costs.json` · `tests/shard-costs.json` · `docs/wp48-layout-survey.txt` · `docs/wp68-shared-libraries.md` · `docs/wp95-adoption.md`
+
+A stage adds its own entries to these. It also edits the entries that already belong to a module it owns, and no others: M2 the `x509` and `pki` rows and line pins, M3 the `jwt` ones. A conflict in a generated file is settled by regenerating it.
+
 ## PQ signatures M1 — ML-DSA-65 verify in std/crypto/mldsa
+
+**Owns:** `std/crypto/mldsa.ts` · `std/crypto/sha3.ts` · `specs/fips204-mldsa.*` · `contracts/fips204-mldsa*` · `test/spec/fips204-mldsa.ts` · `tests/link/crypto_mldsa/**` · `tests/link/crypto_mldsa_f64/**` · `tests/link/crypto_mldsa_proven/**` · `tests/link/crypto_sha3/**` · `tests/link/crypto_sha3_f64/**` · `tests/link/crypto_sha3_proven/**` · `docs/security/crypto-mldsa.md` · `docs/security/crypto-sha3.md` · `bench/crypto/mldsa/**` · `bench/crypto/README.md` · `bench/run.mjs` · `src/checker/std-modules.ts`
 
 A new module, `std/crypto/mldsa.ts`, with these exports and no others:
 
@@ -139,6 +147,10 @@ Both files' notices go in [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.m
 **Record.** `docs/security/crypto-mldsa.md` names each refusal with the case that fails without it, and says that verify handles no secret. It gives the instruction count of one verify, which M2 uses for its budget.
 
 ## PQ signatures M2 — ML-DSA-65 certificate chains in x509 and pki
+
+**Owns:** `std/crypto/x509.ts` · `std/crypto/pki.ts` · `specs/rfc9881-mldsa-x509.*` · `contracts/rfc9881-mldsa-x509*` · `test/spec/rfc9881-mldsa-x509.ts` · `tests/link/crypto_pki/**` · `tests/link/crypto_pki_f64/**` · `tests/link/crypto_pki_limbo/**` · `tests/link/crypto_pki_malformed/**` · `tests/link/crypto_x509/**` · `tests/link/crypto_x509_f64/**` · `tests/link/crypto_x509_malformed/**` · `tests/link/net_tls_client_tcp/**` · `docs/security/crypto-x509.md` · `docs/security/crypto-pki.md` · `docs/security/tls.md` · `docs/guide/using-nish/tls-certificates.md`
+
+**Merge order:** after M1, and after any other run that holds `x509.ts` or `pki.ts` in an unmerged stage.
 
 Needs M1. The profile is RFC 9881, the algorithm identifiers for ML-DSA in X.509 certificates.
 
@@ -183,6 +195,10 @@ A contract for `nish/crypto/pki` could not build a certificate, since that modul
 
 ## PQ signatures M3 — verify ML-DSA-65 JWTs
 
+**Owns:** `std/crypto/jwt.ts` · `specs/rfc9964-mldsa-jose.*` · `contracts/rfc9964-mldsa-jose*` · `test/spec/rfc9964-mldsa-jose.ts` · `tests/link/crypto_jwt/**` · `tests/link/crypto_jwt_f64/**` · `tests/link/crypto_jwt_refusals/**` · `docs/security/crypto-jwt.md` · `docs/guide/using-nish/auth.md`
+
+**Merge order:** after M1, and after any other run that holds `jwt.ts` in an unmerged stage. It does not wait for M2.
+
 Needs M1. The profile is RFC 9964, "ML-DSA for JOSE and COSE".
 
 **In [`std/crypto/jwt.ts`](../../std/crypto/jwt.ts):**
@@ -214,6 +230,19 @@ A vector case fails when the function it projects through answers `null`, so the
 **Limits to record.** The default `JWT_MAX_TOKEN` (8,192) leaves 3,780 characters for the header, the claims and the two dots. The guide says so. `crypto-jwt.md` also gives the cost of refusing one well-formed token with a forged signature, beside the same figure for ES256 and EdDSA, because anyone can send one.
 
 **What moves.** Line pins on `jwt.ts`, the checked goldens, and the `crypto-jwt-verify` row of `bench/instructions.json` (a rise is recorded with `--update --raise crypto-jwt-verify --why`).
+
+## Acceptance criteria
+
+Derived from this plan's goals. Each is settled on `main` once the last stage has merged.
+
+1. A program outside the repository that imports `mldsa65Verify` from `nish/crypto/mldsa` prints `true` for a published ML-DSA-65 test vector, and `false` after one byte of the message, the context, the key or the signature is changed.
+2. `node tests/run.js crypto_mldsa` exits 0, and its output shows every ACVP `sigVer` ML-DSA-65 case the signature can reach and all 210 Wycheproof `mldsa_65_verify` cases ran.
+3. A program that calls `mldsa65Verify` compiles with `--deny-panics`, and answers `false` without a panic for an empty, a short and an over-long key and signature and for a context longer than 255 bytes.
+4. `pkiVerifyServer` accepts a certificate chain signed with ML-DSA-65 by a tool that is not Nish, and refuses the same chain after one signature byte is changed.
+5. A TLS client written in Nish completes a handshake with a server whose P-256 leaf was issued by an ML-DSA-65 authority it trusts, and refuses a server that presents an ML-DSA-65 leaf.
+6. `JwtVerifier` accepts an `ML-DSA-65` token under a key made from the raw 1,952-byte public key, and refuses it under a key of any other algorithm, and refuses a token of another algorithm under that key.
+7. A reader finds the new module on its guide page and reference page, copies the guide's example, and it compiles and prints what the page says. The TLS certificate page says that a connection is still not protected from a quantum attacker.
+8. `docs/security/` has a record for the module that states the cost of one verify, and the `pki` record states the cost of the most expensive ML-DSA-65 chain. `node scripts/security-scope.mjs` exits 0.
 
 ## Out of scope
 
