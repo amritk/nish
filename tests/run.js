@@ -64762,7 +64762,7 @@ ${uses}
 }
 `
       )
-      const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8" })
+      const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8", timeout: 120_000 })
       return compiled.status === 0 ? runWithC(dir, [path.join(fixtures, "owned-impl.c")]) : compiled
     }
     const ownedOk = ownedRun(
@@ -64792,6 +64792,21 @@ ${uses}
       ownedEmpty.status === 1 && ownedEmpty.stderr.includes("file_copy: an empty handle"),
       shown(ownedEmpty)
     )
+
+    // The classes and names those headers clash over compile too. Each module
+    // is imported: a handle class cannot leave an entry.
+    for (const [name, use, call] of [
+      ["owned-names", "misuse", "misuse()"],
+      ["owned-pick", "PAIR_WIDTH_macro", "PAIR_WIDTH_macro(1)"],
+    ]) {
+      const dir = path.join(cImportDir, `${name}-out`)
+      fs.mkdirSync(dir, { recursive: true })
+      fs.copyFileSync(path.join(fixtures, `${name}.ts.expected`), path.join(cImportDir, `${name}.ts`))
+      const entry = path.join(cImportDir, `${name}-main.ts`)
+      fs.writeFileSync(entry, `import { ${use} } from "./${name}"\n\nexport const main = (): i32 => ${call}\n`)
+      const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8", timeout: 120_000 })
+      check(`c-import: the ${name}.h module compiles`, compiled.status === 0, shown(compiled))
+    }
 
     // WP99 S9: `wrappers.h`'s static functions and macros, reached through the
     // companion C file c-import writes beside the module. The companion finds
@@ -64835,7 +64850,8 @@ export const main = (): i32 => {
     )
     const wrapDir = path.join(cImportDir, "wrappers-out")
     fs.mkdirSync(wrapDir, { recursive: true })
-    const wrapCompiled = wrapGen.status === 0 ? spawnNish([wrapEntry, "-o", `${wrapDir}/`], { encoding: "utf8" }) : wrapGen
+    const wrapCompiled =
+      wrapGen.status === 0 ? spawnNish([wrapEntry, "-o", `${wrapDir}/`], { encoding: "utf8", timeout: 120_000 }) : wrapGen
     const wrapRan = wrapCompiled.status === 0 ? runWithC(wrapDir, [wrapC, wrapVar]) : wrapCompiled
     check(
       "c-import: a static function and a typed macro are called through the companion C file",
@@ -64848,8 +64864,25 @@ export const main = (): i32 => {
     fs.rmSync(wrapTs, { force: true })
     const wrapAgain = cImport(wrapArgs)
     check("c-import: an import replaces the companion it wrote before", wrapAgain.status === 0, shown(wrapAgain))
-    fs.rmSync(wrapTs, { force: true })
+    // A module that needs no companion any more names the one left beside it,
+    // and says nothing of a C file c-import did not write.
+    const plainH = path.join(cImportDir, "plain.h")
+    fs.writeFileSync(plainH, "int plain(int x);\n")
+    const leftNote = `the module needs no companion now, and ${wrapC} is left from an earlier import`
+    const wrapLeft = cImport([plainH, "-o", wrapTs])
+    check(
+      "c-import: a companion left from an earlier import is named and kept",
+      wrapLeft.status === 0 && wrapLeft.stderr.includes(leftNote) && fs.existsSync(wrapC),
+      shown(wrapLeft)
+    )
     fs.writeFileSync(wrapC, "int mine;\n")
+    const wrapOther = cImport([plainH, "-o", wrapTs])
+    check(
+      "c-import: a C file c-import did not write is not named as a companion",
+      wrapOther.status === 0 && !wrapOther.stderr.includes("companion"),
+      shown(wrapOther)
+    )
+    fs.rmSync(wrapTs, { force: true })
     const wrapTaken = cImport(wrapArgs)
     check(
       "c-import: a C file c-import did not write is kept, and the import refused",
@@ -64914,12 +64947,14 @@ export const main = (): i32 => {
       )
     }
     const textDump = '*" -ast-dump "*'
-    const badMark = (words) => `clang "$@"; printf '| |-OwnershipAttr 0x1 <a> ${words}\\n'`
+    // Each edits the first mark clang wrote, so no other line is at fault.
+    const badMark = (edit) => `clang "$@" | sed -E '0,/OwnershipAttr/{/OwnershipAttr/${edit}}'`
+    const unread = "cannot read the ownership attributes"
     spoiled("the ownership dump", textDump, "echo no >&2; exit 1", "owned", "clang refused ")
-    spoiled("an ownership word", textDump, badMark("ownership_lends s 1"), "owned", "cannot read the ownership attributes")
-    spoiled("an ownership index", textDump, badMark("ownership_takes s one"), "owned", "cannot read the ownership attributes")
-    spoiled("an ownership count", textDump, badMark("ownership_takes s 1"), "owned", "cannot read the ownership attributes")
-    spoiled("an ownership line", textDump, badMark("Inherited"), "owned", "cannot read the ownership attributes")
+    spoiled("an ownership word", textDump, badMark("s/ownership_[a-z]+/ownership_lends/"), "owned", unread)
+    spoiled("an ownership index", textDump, badMark("s/$/ one/"), "owned", unread)
+    spoiled("an ownership count", textDump, badMark("d"), "owned", unread)
+    spoiled("an ownership line", textDump, badMark("s/ownership_.*/Inherited/"), "owned", unread)
     spoiled("the wrappers", '*" -emit-llvm "*', "echo no >&2; exit 1", "wrappers", "clang refused the C wrappers")
     // The constants are probed through the same file: only the signatures' text spells `nish_macro_`.
     spoiled(
@@ -64940,10 +64975,12 @@ export const main = (): i32 => {
       const zlibLine = zlibText.split("\n").find((line) => line.startsWith("// Regenerate: nish ")) ?? ""
       const zlibArgs = zlibLine.slice("// Regenerate: nish ".length).split(" ")
       const zlibRun = spawnNish(zlibArgs, { cwd: zlibDir, encoding: "utf8", timeout: 120_000 })
+      // zlib.h's own version is the host's, not the importer's.
+      const versionless = (text) => text.replace(/^(export const ZLIB_VER\w*: \w+ = ).*$/gm, "$1")
       check(
         "c-import: the zlib case's module and companion are what its Regenerate line writes",
         zlibRun.status === 0 &&
-          fs.readFileSync(path.join(zlibDir, "stream.ts"), "utf8") === zlibText &&
+          versionless(fs.readFileSync(path.join(zlibDir, "stream.ts"), "utf8")) === versionless(zlibText) &&
           fs.readFileSync(path.join(zlibDir, "stream.c"), "utf8") ===
             fs.readFileSync(path.join(zlibCase, "stream.c"), "utf8"),
         shown(zlibRun)
@@ -65117,6 +65154,7 @@ export const main = (): i32 => {
     fs.copyFileSync(path.join(fixtures, "store.ts.expected"), path.join(storeDir, "store.ts"))
     const storeRun = spawnSync(NISH, [path.join(storeDir, "main.ts"), "-o", path.join(storeDir, "out") + path.sep], {
       encoding: "utf8",
+      timeout: 120_000,
     })
     check(
       "c-import: the guide's program over store.h compiles",

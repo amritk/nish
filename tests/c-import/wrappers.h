@@ -33,6 +33,8 @@ extern int arg0;
 typedef struct pool *_Nonnull pool_ref;
 /* Left out: no override gives it a signature. */
 #define POOL_PEEK(p) ((p)->used)
+/* Left out too. A signature may not turn one pointer into another. */
+#define POOL_SELF(p) (p)
 
 /* The companion defines WRAP_SCALE as this import does. */
 static inline int scaled(int x) { return x * WRAP_SCALE; }

@@ -436,7 +436,8 @@ S10 adds only the lifetime of the user-data entry: it is freed by a
   say it. That is shape, not a
   memory fact: clang compiles the companion with
   `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a
-  signature the macro does not fit is refused. The package links the
+  signature with the wrong kind of pointer, or an integer for a pointer, is
+  refused; an arithmetic conversion passes, as in C. The package links the
   companion through `nish.link.sources`, which is how bindgen's
   `--wrap-static-fns` works.
 ### 6.6a The build generates the bindings, and only it may

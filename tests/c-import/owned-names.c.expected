@@ -18,6 +18,9 @@ int three_inline_(int nish_arg0) {
 int four_inline_(int nish_arg0) {
   return (four)(nish_arg0);
 }
+void raw_free_inline(void * nish_arg0) {
+  (raw_free)(nish_arg0);
+}
 int FIVE_macro_(int nish_arg0) {
   return FIVE(nish_arg0);
 }

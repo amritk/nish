@@ -187,5 +187,37 @@
       }
     },
     "message": "the signature of the macro `POOL_TAKE` says more than C types"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_PEEK": "pool_ref(int)"
+      }
+    },
+    "message": "the signature of the macro `POOL_PEEK` says more than C types"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_SELF": "long *(const char *)"
+      }
+    },
+    "message": "the macro `POOL_SELF` does not fit its signature: incompatible pointer types returning 'const char *'"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_SELF": "char *(struct pool *)"
+      }
+    },
+    "message": "the macro `POOL_SELF` does not fit its signature: incompatible pointer types returning 'struct pool *'"
+  },
+  {
+    "overrides": {
+      "macros": {
+        "POOL_SELF": "long(struct pool *)"
+      }
+    },
+    "message": "the macro `POOL_SELF` does not fit its signature: incompatible pointer to integer conversion"
   }
 ]

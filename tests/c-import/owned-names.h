@@ -61,3 +61,18 @@ static inline int four(int x) { return x; }
 
 /* A macro whose text names the function that frees a box is not bound. */
 #define box_destroy(b) p(b)
+
+/* A mark on a typedef or a variable is about no function the module binds. */
+typedef struct box *(*box_maker)(void) OWNED(box);
+extern void (*box_ender)(struct box *b) TAKES(box, 1);
+struct box *box_copy(struct box *b, box_maker with) OWNED(box);
+
+/* What an override says is owned names the wrapper that frees it. */
+void *raw_new(void);
+static inline void raw_free(void *r) { (void)r; }
+
+/* A free that takes a string or an out class cannot take the `CPtr`. */
+char *text_new(void) OWNED(text);
+void text_free(const char *t) TAKES(text, 1);
+int *count_new(void) OWNED(count);
+void count_free(int *c) TAKES(count, 1);

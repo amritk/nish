@@ -9,3 +9,7 @@ void pair_free_now(struct pair *p) TAKES(pair, 1);
 /* Neither null nor checked, so the module imports no `misuse`. */
 int pair_sum(struct pair *p);
 #define PAIR_WIDTH(n) ((n) * 2)
+/* Frees a pair too, or keeps one, where the class calls another function. */
+void pair_keep(struct pair *p, int how) __attribute__((ownership_holds(pair, 1)));
+#define PAIR_KILL(p) pair_free_now(p)
+#define PAIR_KEEP(p) pair_keep((p), 0)

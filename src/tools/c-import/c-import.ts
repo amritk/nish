@@ -1767,7 +1767,11 @@ class Importer {
       this.readEnum(node, inHeader)
       return
     } else if (this.kindIs(node, "FunctionDecl")) {
-      this.readFunction(node, inHeader)
+      // clang declares a builtin where the header first calls it. The header
+      // does not, and `__builtin_…` has no symbol to link.
+      if (!this.flag(node, "isImplicit")) {
+        this.readFunction(node, inHeader)
+      }
     } else if (this.kindIs(node, "VarDecl") && inHeader && !this.listedVar(node)) {
       // `extern int x; int x = 3;` is one variable, listed once.
       this.varNames.push(this.text(node, "name"))
@@ -3505,26 +3509,21 @@ class Importer {
     return wrapperText(f.symbol, f.name, this.returnSpelling(f), f.paramTypes, f.isMacro)
   }
 
-  /** Compiles every wrapper, and gives whether clang refused some, which it drops. */
-  dropsWrapper(): boolean {
+  /**
+   * Compiles the companion with the wrappers of the functions `wrapped` holds
+   * from `from` to `to`, and gives clang's errors, or null when it takes them.
+   */
+  refusedWrappers(wrapped: i32[], from: i32, to: i32): u8[] | null {
     const text = new StringBuilder()
     text.add(companionHead(this.headerAbs, this.defines))
-    const starts: i32[] = []
-    const wrapped: i32[] = []
-    let line = splitByte(text.toText(), 10).length
-    for (let i = 0; i < this.funcs.length; i++) {
-      const f = this.funcs[i]
-      if (f.wrapped) {
-        text.add(this.wrapperOf(f))
-        starts.push(line)
-        wrapped.push(i)
-        line += WRAPPER_LINES
+    for (let i = from; i < to && i < wrapped.length; i++) {
+      const at = wrapped[i]
+      if (at >= 0 && at < this.funcs.length) {
+        text.add(this.wrapperOf(this.funcs[at]))
       }
     }
-    if (wrapped.length === 0) {
-      return false
-    }
-    // Through code generation: clang checks a callee's target features only there.
+    // Through code generation: clang checks a callee's target features only
+    // there. Without `-w`, which would silence the companion's own pragmas.
     const argv = this.plainArgs()
     argv.push("-S")
     argv.push("-emit-llvm")
@@ -3532,33 +3531,89 @@ class Importer {
     argv.push("/dev/null")
     argv.push("-fno-caret-diagnostics")
     argv.push("-ferror-limit=0")
-    argv.push("-w")
     this.addSource(argv, this.probePath())
     const run = this.clang(argv, text.toText(), false)
-    if (this.failure.length > 0 || run.status === 0) {
+    return this.failure.length > 0 || run.status === 0 ? null : run.err
+  }
+
+  /** Drops the wrapper of `f`, which clang refused with `why`. For a macro the overrides file is at fault. */
+  dropWrapper(f: CFunc, why: string): void {
+    if (f.isMacro) {
+      this.fail(`overrides: the macro \`${f.name}\` does not fit its signature: ${why}`, 1)
+      return
+    }
+    f.wrapped = false
+    f.why = "a static function whose C wrapper clang does not compile"
+  }
+
+  /**
+   * Drops the wrappers from `from` to `to` that clang refuses compiled alone,
+   * and gives whether there were any. For an error clang reports at another
+   * line, such as one in the body of the header's own function.
+   */
+  dropsApart(wrapped: i32[], from: i32, to: i32): boolean {
+    const err: u8[] | null = from < to ? this.refusedWrappers(wrapped, from, to) : null
+    if (err === null) {
       return false
     }
+    if (to - from > 1) {
+      const middle = from + ((to - from) >> 1)
+      const before = this.dropsApart(wrapped, from, middle)
+      return this.dropsApart(wrapped, middle, to) || before
+    }
+    const at = from >= 0 && from < wrapped.length ? wrapped[from] : -1
+    if (at < 0 || at >= this.funcs.length) {
+      return false
+    }
+    let why = clangText(err)
+    const error = why.indexOf(": error: ")
+    if (error >= 0) {
+      why = why.slice(error + 9)
+    }
+    const nl = why.indexOf("\n")
+    this.dropWrapper(this.funcs[at], nl < 0 ? why : why.slice(0, nl))
+    return true
+  }
+
+  /** Compiles every wrapper, and gives whether clang refused some, which it drops. */
+  dropsWrapper(): boolean {
+    const wrapped: i32[] = []
+    for (let i = 0; i < this.funcs.length; i++) {
+      if (this.funcs[i].wrapped) {
+        wrapped.push(i)
+      }
+    }
+    const err: u8[] | null = wrapped.length === 0 ? null : this.refusedWrappers(wrapped, 0, wrapped.length)
+    if (err === null) {
+      return false
+    }
+    const first = splitByte(companionHead(this.headerAbs, this.defines), 10).length
     let dropped = false
-    for (const error of this.probeErrors(run.err)) {
+    for (const error of this.probeErrors(err)) {
       let owner = -1
-      for (let i = 0; i < starts.length && i < wrapped.length && starts[i] <= error.line; i++) {
-        owner = wrapped[i]
+      let start = first
+      for (const at of wrapped) {
+        if (start <= error.line) {
+          owner = at
+        }
+        start += WRAPPER_LINES
       }
       if (owner >= 0 && owner < this.funcs.length) {
-        const f = this.funcs[owner]
-        if (f.isMacro) {
-          this.fail(`overrides: the macro \`${f.name}\` does not fit its signature: ${error.text}`, 1)
+        this.dropWrapper(this.funcs[owner], error.text)
+        if (this.failure.length > 0) {
           return false
         }
-        f.wrapped = false
-        f.why = "a static function whose C wrapper clang does not compile"
         dropped = true
       }
     }
-    if (!dropped) {
-      this.fail(`clang refused the C wrappers:\n${clangText(run.err)}`, 1)
+    // What clang refuses without a wrapper is not a wrapper's fault.
+    if (!dropped && this.refusedWrappers(wrapped, 0, 0) === null) {
+      dropped = this.dropsApart(wrapped, 0, wrapped.length)
     }
-    return dropped
+    if (!dropped && this.failure.length === 0) {
+      this.fail(`clang refused the C wrappers:\n${clangText(err)}`, 1)
+    }
+    return dropped && this.failure.length === 0
   }
 
   /** Refuses an object that holds one key twice, which JSON readers settle differently. */
@@ -4388,15 +4443,26 @@ class Importer {
   noteOwned(f: CFunc): void {
     const free = new StringBuilder()
     let kept = ""
+    let misfit = ""
     for (const freer of this.freersOf(f.own.returns, -1)) {
       if (this.isKept(freer)) {
         kept = this.keepsFreer(freer)
+        continue
+      }
+      // The result is a `CPtr`, which a `string` or an out class does not take.
+      const taken = freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false, false) : "CPtr"
+      if (taken !== "CPtr" && taken !== "CPtr | null") {
+        misfit = this.word(freer.symbol, AS_IDENT)
         continue
       }
       free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.symbol, AS_IDENT)}`)
     }
     if (free.isEmpty() && kept.length > 0) {
       f.handleWhy = kept
+      return
+    }
+    if (free.isEmpty() && misfit.length > 0) {
+      f.ownedNote = `// The result is owned: ${misfit} frees it and does not take a \`CPtr\`, so declare it again by hand.\n`
       return
     }
     f.ownedNote = free.isEmpty()
@@ -4483,17 +4549,33 @@ class Importer {
   }
 
   /**
+   * Why the macro `f` is not bound: its text names a function that takes a
+   * handle's pointer, whichever one the class calls. Empty when it names none.
+   */
+  macroFreer(f: CFunc): string {
+    const m = f.isMacro ? this.macroIndex.get(f.name, -1) : -1
+    if (m < 0 || m >= this.macros.length) {
+      return ""
+    }
+    const body = this.macros[m].body
+    for (const handle of this.handles) {
+      for (const taker of this.funcs) {
+        if (taker.own.takesA(handle.resource) && holdsWord(body, taker.name)) {
+          return `its text names \`${taker.name}\`, which takes the pointer the handle class \`${handle.name}\` frees`
+        }
+      }
+    }
+    return ""
+  }
+
+  /**
    * Gives `f` to the handle class of the first handle it takes, as a method,
    * or says why it is not bound. Empty too for a function that takes none.
    */
   handleUse(f: CFunc): string {
-    const m = f.isMacro ? this.macroIndex.get(f.name, -1) : -1
-    if (m >= 0 && m < this.macros.length) {
-      for (const handle of this.handles) {
-        if (holdsWord(this.macros[m].body, handle.freeName)) {
-          return `its text names \`${handle.freeName}\`, which only the handle class \`${handle.name}\` calls`
-        }
-      }
+    const named = this.macroFreer(f)
+    if (named.length > 0) {
+      return named
     }
     const o = this.overrideOf(f)
     if (o !== null && o.returnMode === RETURN_OWNED) {
@@ -4956,5 +5038,13 @@ export const cImport = (argv: string[]): i32 => {
     }
   }
   writeTextFile(args.out, text)
+  if (importer.wrappers.isEmpty()) {
+    // A package can still list the companion of an earlier import, so it is
+    // named and not removed.
+    const old = companionPath(args.out)
+    if (readFileSync(old).unwrapOr("").startsWith(COMPANION_MARKER)) {
+      console.error(`c-import: note: the module needs no companion now, and ${old} is left from an earlier import`)
+    }
+  }
   return 0
 }

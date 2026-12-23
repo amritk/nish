@@ -31,4 +31,7 @@ export declare function PAIR_WIDTH_macro(arg0: i32): i32
  *   OWNED: a function-like macro
  *   TAKES: a function-like macro
  *   pair_free_now: "allow" does not name it
+ *   pair_keep: "allow" does not name it
+ *   PAIR_KILL: its text names `pair_free_now`, which takes the pointer the handle class `pair` frees
+ *   PAIR_KEEP: its text names `pair_keep`, which takes the pointer the handle class `pair` frees
  */

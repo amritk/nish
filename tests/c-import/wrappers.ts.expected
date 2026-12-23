@@ -74,6 +74,7 @@ export declare function puts_macro(arg0: i32): i32
  *   NOT_NULL: not an integer constant
  *   NN: not an integer constant
  *   POOL_PEEK: a function-like macro
+ *   POOL_SELF: a function-like macro
  *   shadowed: a function-like macro
  *   promised: has no symbol to link (static or inline)
  *   no_symbol: has no symbol to link (static or inline)

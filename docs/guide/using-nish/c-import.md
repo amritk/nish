@@ -502,10 +502,11 @@ export const main = (): i32 => {
   constructor, and each function that takes the object is a method, which
   borrows it. One that takes two handles is a method of the first.
 - Only `[Symbol.dispose]` calls the function that frees the object, and the
-  module does not export that function. A macro in `macros` whose text names it
-  is not bound either. A C function that frees the object with no
-  `ownership_takes` mark, or a macro that reaches the free through another
-  macro, is not seen: keep it out of what `allow` matches.
+  module does not export that function. A macro in `macros` whose text names any
+  function marked as taking or holding such an object is not bound either. A C
+  function that frees the object with no `ownership_takes` mark, or a macro that
+  reaches the free through another macro, is not seen: keep it out of what
+  `allow` matches.
   `using` calls it when the block ends. The rules are in
   [A handle class](../../reference/language/declarations.md#a-handle-class-a-class-that-owns-a-cptr).
 - `opened()` says whether C gave an object. A method called on a handle C gave
@@ -521,17 +522,20 @@ export const main = (): i32 => {
 A marked result that is not a pointer to a struct, such as a `void *` or a
 `char *`, has no name to give a class. It is bound as a pointer, with a comment
 that says which function frees it, and that function is exported: call it once.
+When the pointer you hold does not fit that function's parameter, the comment
+says so instead, and you declare the function by hand.
 It is not bound when a handle class keeps that function to itself.
 
 A struct that cannot have a handle class has the functions that make its object
 left out, and listed at the end of the module with the reason. A function that
 cannot be a method of one that has is left out and listed too. For example: an
-owned result no bound function frees, or two do (`allow` picks one); a second
-function that makes the same object; one whose parameters include another
-handle, a `CPtr` or a string that may be null; a method that gives back or
-takes a `CPtr` or an out class; one with a parameter marked `ownership_holds`,
-or marked as taken when it is not the freeing function; and a function called
-`ptr` or `opened`, which the class has already.
+owned result no bound function frees, or two do (`allow` picks one); and a
+second function that makes the same object. The function that makes the object
+cannot take another handle or a string that may be null, which a method can.
+Neither can take a `CPtr` or an out class, a parameter marked
+`ownership_holds`, or one marked as taken when it is not the freeing function.
+A method cannot give back a `CPtr` or an out class, or be called `ptr` or
+`opened`, which the class has already.
 
 ## Macros and static inline functions: the companion C file
 
@@ -572,8 +576,14 @@ List it with the library's own sources in the package's `package.json`, and
   gives it a C signature: a return type and the parameter types, with no `...`
   and nothing about memory (`_Nonnull` or an attribute is refused, also when a
   typedef of the header carries it).
-  clang compiles the wrapper with incompatible pointers and integer conversions
-  as errors, so a signature the macro does not fit is refused.
+  clang compiles the wrapper, and a signature that passes the macro an
+  incompatible pointer, or an integer where a pointer belongs or the reverse,
+  is refused. Any other conversion is the one C makes: a `long` given to an
+  `int`, or a `double` result returned as an `int`, is cut down with no error,
+  so copy the types from the library's documentation.
+- clang checks the wrappers as far as LLVM IR. An error only the assembler or
+  the code generator reports, such as a bad inline `asm` line, appears when the
+  package compiles the companion.
 - The macro has to be in the header itself or in one `--include` covers:
   zlib's `deflateInit`, reached through a header of your own, needs
   `--include /usr/include/zlib.h`. A macro whose name the header also declares
@@ -583,10 +593,16 @@ List it with the library's own sources in the package's `package.json`, and
   found from the companion's own directory or the system's.
 - Name the header by a relative path. An absolute one is written into the
   companion as it is, which breaks on another machine.
+- The companion goes beside the file `-o` names, so do not give `-o /dev/null`
+  for a header that needs one.
 - Regenerating overwrites a companion `nish c-import` wrote, and refuses when
-  the file there is one it did not.
-- Two packages that wrap the same inline function define the same symbol, and
-  a program that uses both does not link.
+  the file there is one it did not. When the new import needs no companion, it
+  says on stderr that the old one is still there: delete it and its entry in
+  `nish.link.sources`.
+- Two modules that wrap the same inline function define the same symbol, and a
+  program that links both companions does not link. That is two packages, two
+  imports in one package that reach one header through `--include`, or two
+  headers that each have a `static` function of that name.
 
 The companion is C that runs in your program with the header's own macros and
 inline functions in it, so trust it as you do the library.
