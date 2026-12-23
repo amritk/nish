@@ -11230,7 +11230,7 @@ import ZlibDecompressor from "nish/compress/zlib" -> struct ZlibDecompressor
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 96:10 wrappingAdd from "nish:unsafe"
 unsafe call 732:26 wrappingAdd (node 2503)
-unsafe call 830:24 wrappingAdd (node 2919)
+unsafe call 837:24 wrappingAdd (node 2919)
 const HTTP_CODING_IDENTITY: i32 = 0 [exported]
 const HTTP_CODING_GZIP: i32 = 1 [exported]
 const HTTP_CODING_DEFLATE: i32 = 2 [exported]
@@ -11472,7 +11472,7 @@ function HttpCompressor.tryCompress(this: HttpCompressor, coding: i32, body: u8[
   callee +40:13 GzipCompressor.compressSmall -> @nish.GzipCompressor.compressSmall
   callee +42:13 GzipCompressor.compress -> @nish.GzipCompressor.compress
   callee +45:13 httpGzipToZlib -> @nish.httpGzipToZlib
-  callee +56:5 HttpCompressor.sent -> @nish.HttpCompressor.sent
+  callee +63:5 HttpCompressor.sent -> @nish.HttpCompressor.sent
 function HttpCompressor.pickEncoder(this: HttpCompressor, len: i32): i32 -> @nish.HttpCompressor.pickEncoder [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=136 writesThrough=false captured=false
