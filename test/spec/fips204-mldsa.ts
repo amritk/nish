@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 44578bf1b89fb066db9c9743ffb022a1f74cf445a2b51210aa9a407db8c54907
+// vector-contract-sha256: f3b80a33f8c21c04f33bdcd3d8ea75564929b2fc62a9af6902c19f84f7447f15
 
 import { Suite } from "nish/testing";
 import { mldsa65Verify } from "nish/crypto/mldsa";

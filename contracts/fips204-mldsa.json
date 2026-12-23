@@ -1195,5 +1195,187 @@
       "name": "MLDSA65_SIGNATURE_SIZE",
       "reason": "an i32 constant a vector or property cannot call; the rows WP-6 and WP-7 hold the 3309-octet signature"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 48,
+      "reason": "Equivalent: the sixth column starts at 1280, past the end of z, so its NTT and its sum do nothing."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 89,
+      "reason": "Equivalent: the first entry of the table is never read: ntt reads from 1 up and invNtt from 255 down to 1."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 132,
+      "reason": "Equivalent: a ninth layer does nothing: i is 256 by then, past the end of the table."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 134,
+      "reason": "Equivalent: start is even and at most 254, and i is below 256 whenever a layer starts a block."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 140,
+      "reason": "Equivalent: the length test always passes: hi and lo stay inside the 256 coefficients at o, so its edges and its join decide nothing."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 157,
+      "reason": "Equivalent: a ninth layer has len 256, so every hi is past the end of f and nothing is written."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 159,
+      "reason": "Equivalent: start is even and at most 254, and i is below 256 whenever a layer starts a block."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 164,
+      "reason": "Equivalent: the length test always passes: hi and lo stay below 256, so its edges and its join decide nothing."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 190,
+      "reason": "Equivalent: p is a multiple of 3 and at most 165 inside a 168-byte block, so an edge of 166 or 167 stops at the same candidate."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 209,
+      "reason": "Equivalent: the only caller passes a new Shake256, on which reset changes nothing."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 223,
+      "reason": "Equivalent: j is a byte, at most 255, so comparing it with 256 by < or <= is the same."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 245,
+      "reason": "Equivalent: the length test always passes: at is at most 3308 in a signature of 3309 bytes, so the edge and the value for a shorter one are never used."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 249,
+      "reason": "Equivalent: any negative start is below every position."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 250,
+      "reason": "Equivalent: index is never negative and 3248 + index is always inside the signature, so both tests always pass."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 257,
+      "reason": "Equivalent: the length test always passes: flag is at most 1535 of 1536."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 258,
+      "reason": "Equivalent: useHint asks only whether the flag is zero, so 2 is the same as 1."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 263,
+      "reason": "Equivalent: index is never negative and 3248 + index is always inside the signature, so both tests always pass."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 279,
+      "reason": "Equivalent: i is even, so an edge one further is the same, and p is at most 3243 of 3309, far from its own edge."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 302,
+      "reason": "Equivalent: i is a multiple of 4, so an edge up to 254 is the same, and p is between 32 and 1947, inside its own edges."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 346,
+      "reason": "Equivalent: one flag more than the 1536 coefficients is never set or read."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 347,
+      "reason": "Equivalent: one entry more than the 1280 coefficients is never written or read."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 352,
+      "reason": "Equivalent: the length test always passes: i stops at the 48 bytes of cTilde."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 359,
+      "reason": "Equivalent: a pass at s = -1 or s = 5 is wholly outside z, so it does nothing."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 379,
+      "reason": "Equivalent: a byte more than the 168 squeezed is never read: p is at most 165 either way."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 381,
+      "reason": "Equivalent: the length test always passes: i stops at the 32 bytes of rho."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 384,
+      "reason": "Equivalent: the entry past 256 is filled and never read: the sums stop at 256."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 385,
+      "reason": "Equivalent: the entry past 256 is never packed: the packing stops at 128 bytes."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 387,
+      "reason": "Equivalent: the sum past 256 is never written or read: c and w stop at 256."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 393,
+      "reason": "Equivalent: sums, c and w are all 256 long, so any one of the three tests stops the loop where all of them do."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 396,
+      "reason": "Equivalent: a pass at s = -1 or s = 5 has at past the end of z, so it adds nothing."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 399,
+      "reason": "Equivalent: sums and a are both 256 long and at stays inside z, so any one of the tests stops the loop where all of them do."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 404,
+      "reason": "Equivalent: sums and w are both 256 long, so either test stops the loop where both do."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 409,
+      "reason": "Equivalent: the length test always passes: at is at most 1535 of 1536 while j is below 256."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 414,
+      "reason": "Equivalent: 128 packed bytes and 256 coefficients taken two at a time end together, so either test stops the loop, and j is even."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 420,
+      "reason": "Equivalent: squeezeInto fills 48 bytes and the comparison stops at the 48 of cTilde, so a 49th is never read."
+    },
+    {
+      "file": "std/crypto/mldsa.ts",
+      "line": 422,
+      "reason": "Equivalent: expected and cTilde are both 48 long, so either test stops the loop where both do."
+    }
   ]
 }
