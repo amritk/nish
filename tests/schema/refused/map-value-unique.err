@@ -1,0 +1,1 @@
+schema: refused/map-value-unique.json: #/properties/a/additionalProperties/uniqueItems: `uniqueItems` on a map's value has no typed-JSON form

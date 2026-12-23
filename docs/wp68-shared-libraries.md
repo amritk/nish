@@ -896,3 +896,227 @@ checksums agree. One result bears on S3. In two runs with the 0.74.0 seed,
 `http1PutDecimal`: by 17–18% on non-negative values, and by 3–4% on status
 codes, where the noise band is as wide. Two runs in a shared container are a
 warning, not a baseline, so S3 times the two before it moves that caller.
+
+## 13. Result: S3, the decimal writer
+
+The last three decimal writers are gone. `http1PutDecimal`,
+`http1ClientPutDecimal` and `pgPutDecimal` are now `nish/bytes`
+`putDecimalI32` and `putDecimalI64`, which write two digits a step from one
+table. No writer was added and no public API changed.
+
+The callers map the writer's -1 (the number does not fit, nothing written) to
+their own answer. The two HTTP heads return `HTTP1_NO_ROOM`; they count the
+head's size before they write it, so no input reaches that return. Postgres's
+`putDecimal` grows its output buffer and writes again.
+
+The digit counts stay where they are. `http1DecimalDigits`, `http1ClientDigits`
+and `httpDecimalDigits` (`std/net/http-compress.ts`) size a buffer before
+anything is written, and `pgDecimalLength` sizes the growth. `nish/bytes`
+exports no count, and exporting one would be a new public function.
+
+The shared writer changed too: its last one or two digits no longer go through
+a `% 100` that was there only to prove a table index.
+
+### The writer alone
+
+`bench/wp68-decimal.ts`, 11 interleaved rounds under `taskset -c 2` on an
+Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), median ns a value with the
+min-max spread. The removed copies, and the shared writer as it was, are the
+bench's own transcriptions from `9f95a1da`; `putDecimalI32` and
+`putDecimalI64` are the shipped functions, at the commit that adds this
+section. Each band is a byte-identical twin's distance from the row's old copy.
+
+```
+build/nish bench/wp68-decimal.ts --link build/wp68-decimal --profile speed --allow-panics
+taskset -c 2 build/wp68-decimal
+```
+
+| Input | Old copy | Shared writer before | Shared writer now | Now against the old copy | Band |
+| --- | --- | --- | --- | ---: | ---: |
+| `i32`, 1 to 10 digits | `http1PutDecimal` 17.6 (16.74-19.76) | 21.48 (20.8-22.33) | 21.18 (20.09-22.6) | **1.203x, slower** | 2.0% |
+| `i32`, 100 to 599 | `http1PutDecimal` 5.09 (4.71-6.43) | 6.33 (5.97-7.31) | 4.93 (4.46-5.94) | 0.967x | 0.1% |
+| `i64`, signed, 1 to 19 digits | `pgPutDecimal` 40.14 (38.77-44.68) | 39.79 (38.58-42.42) | 32.48 (31.56-34.68) | 0.809x | 4.2% |
+| `i64`, not negative, 1 to 19 digits | `http1ClientPutDecimal` 34.18 (33.55-38.84) | not timed | 27.95 (27.62-31.24) | 0.818x | 0.5% |
+
+The first row is slower than the copy it replaces, by about 3.6 ns a number,
+and why is not established. Under callgrind (`--branch-sim=yes`) that input
+costs `http1PutDecimal` 118.63 instructions, 11.96 conditional branches and
+2.084 simulated mispredicts a value, and `putDecimalI32` 97.26, 17.74 and
+1.847: more branches, but fewer instructions and mispredicts. The input draws
+each length at random. `http1PutDecimal`'s one caller writes one
+`Content-Length` a response, so the gate is that caller's bench.
+
+### The callers
+
+Each caller's bench, against `std/` at `9f95a1da` with the same compiler, on
+the same machine and CPU. A positive percentage means the base is slower.
+
+**Postgres** (`bench/pg-decode`, `params`, 12 rounds) is faster:
+1.8% on 1 key, 5.6% on 20 and 5.4% on 100, with bands of 0.3% to 0.8%. The
+tables are in [its README](../bench/pg-decode/README.md#result-putdecimal-on-nishbytes).
+
+**HTTP/1 server** (`bench/http1-request/run.mjs --base 9f95a1da`, 16 rounds)
+does the same work, and no gain is claimed. Instructions an iteration
+(`--instructions`) are equal within 0.25% in all 14 cases, while the times
+scatter both ways:
+
+| Case | nish ns (spread) | base ns (spread) | base vs nish | Bands, nish / base | nish instr | base instr |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| browser | 536.3 (521.3-648.2) | 538.7 (526.7-597.9) | +0.4% | ±0.3% / ±0.2% | 8,188 | 8,184 |
+| api | 517.7 (476.4-838.3) | 532.5 (489.4-802.8) | +2.9% | ±0.9% / ±4.1% | 6,833 | 6,830 |
+| short | 398.1 (195.0-469.0) | 333.9 (193.7-463.1) | -16.1% | ±2.5% / ±10.9% | 2,994 | 3,001 |
+| get | 399.4 (351.8-565.5) | 415.9 (361.5-555.1) | +4.1% | ±4.4% / ±4.2% | 5,241 | 5,240 |
+| fields0 | 214.7 (194.6-357.3) | 210.0 (193.9-463.7) | -2.2% | ±0.6% / ±2.3% | 3,013 | 3,020 |
+| fields4 | 364.5 (308.9-643.8) | 370.1 (312.4-643.1) | +1.5% | ±0.3% / ±5.6% | 4,562 | 4,565 |
+| fields10 | 498.8 (485.6-697.1) | 499.7 (486.5-624.2) | +0.2% | ±1.0% / ±2.3% | 6,966 | 6,963 |
+| pipelined | 1023.1 (968.2-1257.6) | 989.0 (953.0-1313.5) | -3.3% | ±2.6% / ±2.4% | 14,521 | 14,522 |
+| split | 568.5 (547.5-709.7) | 574.4 (550.7-883.5) | +1.0% | ±1.1% / ±1.4% | 8,530 | 8,522 |
+| json1k | 1415.8 (1347.3-2101.9) | 1394.4 (1341.2-1893.1) | -1.5% | ±0.9% / ±0.7% | 19,938 | 19,942 |
+| json4k | 4176.2 (3939.7-5228.6) | 4135.5 (4029.6-4635.0) | -1.0% | ±1.8% / ±0.5% | 67,677 | 67,678 |
+| json16k | 15841.6 (15183.9-18459.5) | 16647.6 (15098.5-28934.4) | +5.1% | ±3.0% / ±3.7% | 266,602 | 266,610 |
+| json40k | 39042.6 (36763.4-44202.8) | 39643.0 (37138.8-42926.7) | +1.5% | ±0.2% / ±3.0% | 664,207 | 664,073 |
+| varied | 966.1 (886.5-1256.2) | 901.2 (850.5-1106.9) | -6.7% | ±0.5% / ±2.4% | 11,738 | 11,725 |
+
+Six medians are slower than the base's: `short`, `fields0`, `pipelined`,
+`json1k`, `json4k` and `varied`. Four of them were run again, 32 rounds:
+
+| Case | nish ns (spread) | base ns (spread) | base vs nish | Bands, nish / base |
+| --- | --- | --- | ---: | --- |
+| short | 206.1 (193.0-353.3) | 203.9 (191.3-428.8) | -1.0% | ±0.6% / ±0.2% |
+| fields0 | 224.1 (195.2-497.0) | 220.0 (193.2-353.2) | -1.9% | ±2.9% / ±1.7% |
+| json1k | 1466.7 (1346.8-2826.2) | 1515.5 (1305.8-2695.0) | +3.3% | ±13.9% / ±6.3% |
+| varied | 1066.4 (877.3-1997.4) | 1098.2 (861.5-2068.1) | +3.0% | ±0.4% / ±1.4% |
+
+`varied` turned round, `fields0` and `json1k` stay inside a band, and `short`
+fell from 16.1% to 1.0%, still past its bands of 0.6% and 0.2%. The counts show
+no more work in it: 2,994 instructions against 3,001, and 21.96 simulated
+mispredicts against 24.04. `varied` has 105.3 simulated mispredicts against
+96.6. `json4k` is inside its nish band. `pipelined`, 3.3% against bands of 2.6%
+and 2.4%, was not run again: 14,521 instructions against 14,522.
+
+**HTTP/1 client.** No bench runs `http1WriteRequestHead`, so its caller's cost
+is not measured; the fourth row of the first table is its writer alone.
+
+## 14. Result: S4, the big-endian load
+
+`nish/bytes` `getU32BE` is now the shift form: its top byte is shifted in
+instead of multiplied in. No new function was added, and no public API
+changed. One inline copy, zlib's, now calls it. Three more were tried and kept
+their own load.
+
+It answers the same under Node for a value with bit 31 set, because it ends in
+`>>> 0`. `tests/link/wp68_be_load` prints the same twelve values natively and
+under Node, and the Node side fails without the `>>> 0`.
+
+The survey (`node bench/wp68-survey.mjs be-load`) goes from 31 sites and 181
+lines at `7b5228dc` to 31 sites and 187 lines: zlib's one-line copy is gone,
+and `getU32BE` itself, seven lines, now matches the pattern the survey looks
+for. That is one copy fewer.
+
+### Why `getU32BE` was slower
+
+§4.2 left this open. In `bench/wp68-be-load.ts`'s loop, LLVM turns each shift
+side (`shifts`, `wide`) into one 4-byte load and a `bswap`. Each multiply side
+(`bytesA`, `bytesB`) stays four byte loads, the top one shifted by 24, with the
+last OR done in 64 bits. That is what the linked binary shows; which LLVM pass
+misses it was not traced.
+
+### The Postgres callers
+
+They gain nothing. `getI32BE` is `getU32BE` and a conversion, and
+`std/net/postgres.ts` calls it for the array's header words and element
+lengths, which the `rows` cases read. In that program the old and the new
+build have 50 `bswap`s each, and their instruction counts are within one of
+each other.
+
+Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved
+rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same
+compiler; `nish` is the commit that adds this section. The band is the median
+of a byte-identical copy against `nish`'s, and a change inside it is noise.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --base 7b5228dc --case rows --rounds 12
+node bench/pg-decode/run.mjs --base 7b5228dc --case rows --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
+| --- | --- | --- | --- | --- |
+| rows 1 | 171.0 (152.6-258.3) | 174.6 (151.7-232.5) | +2.1% | ±7.7% |
+| rows 20 | 964.8 (907.0-1505.2) | 997.6 (917.4-1694.3) | +3.4% | ±7.6% |
+| rows 100 | 7328.8 (6104.2-7385.2) | 7334.2 (6734.5-7539.6) | +0.1% | ±0.1% |
+
+Instructions an operation:
+
+| case | nish | base |
+| --- | --- | --- |
+| rows 1 | 2,900 | 2,900 |
+| rows 20 | 21,879 | 21,879 |
+| rows 100 | 100,551 | 100,550 |
+
+### The moved caller
+
+The same machine and columns, 30 interleaved rounds under `taskset -c 2`.
+`ws` and `h2` run the same code on both sides here, so their rows show what
+the binary's layout alone does.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --loads --base 7b5228dc --rounds 30
+node bench/pg-decode/run.mjs --loads --base 7b5228dc --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band | instructions, nish / base |
+| --- | --- | --- | --- | --- | --- |
+| zlib (60 B) | 114.4 (112.7-162.4) | 114.9 (113.2-164.7) | +0.5% | ±0.1% | 1,855 / 1,871 |
+| ws (60 B), unchanged | 56.5 (55.2-85.5) | 55.2 (54.1-77.4) | -2.3% | ±0.4% | 1,020 / 1,020 |
+| h2 (13 B), unchanged | 7.8 (7.2-13.8) | 7.8 (7.2-13.9) | +0.5% | ±1.4% | 174 / 174 |
+
+`zlib` is not slower, which is what the move needed. No gain is claimed for
+it: `ws` moves further than that on layout alone.
+
+### Tried and kept local
+
+The rule for this stage was that a caller slower than its band does not move.
+These runs were made on the branch with the named loads calling `getU32BE`, so
+`main` reruns them only after making that edit again; `--loads` keeps the `ws`
+and `h2` kernels for it.
+
+| Loads moved | Rounds | case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band | instructions, nish / base |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| sha1, zlib, ws, h2 | 18 | sha1 (60 B) | 695.7 (650.3-897.3) | 732.0 (625.6-877.8) | +5.2% | ±9.1% | 6,499 / 6,369 |
+| | | ws (60 B) | 57.6 (54.8-76.7) | 59.2 (55.0-81.1) | +2.9% | ±2.2% | 1,020 / 1,010 |
+| | | h2 (13 B) | 8.3 (6.9-11.6) | 8.4 (7.0-12.0) | +0.8% | ±1.9% | 160 / 160 |
+| zlib, ws, h2 | 18 | ws (60 B) | 55.0 (54.4-63.7) | 54.7 (54.0-62.0) | -0.6% | ±0.6% | 1,026 / 1,020 |
+| | | h2 (13 B) | 7.3 (7.3-7.9) | 7.2 (7.2-7.8) | -1.3% | ±0.0% | 176 / 174 |
+| zlib, ws | 30 | ws (60 B) | 57.5 (55.8-81.0) | 56.7 (54.1-80.5) | -1.4% | ±0.9% | not counted |
+
+`h2` and `ws` were each slower than their band in one run and not in another,
+and `ws`'s times are no larger than what layout does to it. The instruction
+counts decided it: moving `ws` added work in both builds counted, and moving
+`h2` added it in one and saved none in the other. `--profile speed` leaves
+`getU32BE` a function of its own there, so the caller pays a call where its own
+load is one `bswap`, and Nish has no way to ask for the inlining. SHA-1 ran
+2.0% more instructions, because its schedule loop then tests `getU32BE`'s
+window once a word.
+
+### What moved, and why its input is public
+
+No load of secret input moved, so no `tests/ct-asm.js` spec changes.
+
+| Load | What it reads |
+| --- | --- |
+| `std/compress/zlib.ts` `ZlibDecompressor.decompress` | The stream's Adler-32 trailer |
+
+### What kept its own form
+
+| Load | Why |
+| --- | --- |
+| `std/crypto/sha1.ts` `sha1Compress`, the message schedule | Its input is public: the key a WebSocket client sends in its handshake, then RFC 6455's fixed GUID ([`docs/security/README.md`](security/README.md)). It stays because no `std/crypto` module may link `nish/bytes`' scan kernels (BYTES-2 in [`docs/security/bytes.md`](security/bytes.md)), and it ran more instructions when moved |
+| `std/net/http2-frame.ts` `http2FrameU32`, `std/net/websocket.ts` `websocketUnmaskInto` (the mask key) | Public input. Kept for speed; see "Tried and kept local" |
+| `std/crypto/aes.ts` `aesLoad32`, `bcrypt.ts` `bcryptSaltWords`, `p256.ts` (8 loads), `chacha20poly1305.ts` `poly1305Le64`, `sha3.ts`, `sha512.ts` | Not S4's to move: they read key material or a hash's message, which may be secret. The last three are also 64-bit loads |
+| `std/crypto/sha256.ts` `sha256Compress` (16 loads) | Not S4's to move, for the same reason: HMAC and HKDF hash keys through it. Each word is also written low byte first, because the other order keeps LLVM from making it one load and a byte swap (the comment above the loads) |
+| `std/crypto/p256.ts` `p256Word` | Not S4's to move: `p256ShaCompress` calls it on the RFC 6979 nonce's hash input, which holds the private key. It also takes four bytes, not an array and an offset |
+| `std/temporal-tzif.ts` `tzifBe32` | Public input, a time zone file. It reads a byte past the end of the file as 0, where `getU32BE` panics, and the module is outside S4's files |
+| `std/net/tls.ts` (`ageAdd`) | The ticket's `ticket_age_add`, which a server sends only encrypted; treated as secret |
+| `std/net/grpc.ts` (the message prefix), `std/net/dns-message.ts` (the TTL), `std/net/websocket.ts` (the 64-bit length) | They read at `at + 1`, `fixed + 4` and `at + 6`. The guard above each does not prove `getU32BE`'s window at a derived offset, so a move needs a second test whose failing return no input reaches |
+| `std/net/http1-server.ts` | Its buffer is a `readonly u8[]`, and `getU32BE` takes a `u8[]` |
+| `std/net/postgres.ts` (4), `std/net/postgres-async.ts` (5) | Inline on purpose, already in the shift form. The rule was to move them only if `bench/pg-decode` accepted it, and it shows nothing to gain |

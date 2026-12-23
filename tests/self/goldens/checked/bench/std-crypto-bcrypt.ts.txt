@@ -1130,7 +1130,7 @@ function bcryptVerify4(p0: Secret<u8[]>, p1: Secret<u8[]> | null, p2: Secret<u8[
   pointer hashes: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 six: string[] (const)
-  local +1:12 k: i32 (let)
+  local +1:14 hash: string (const)
   local +6:9 said: Result<boolean[], string> (const)
   callee +6:43 bcryptVerifyN -> @nish.bcryptVerifyN
   local +10:9 all: boolean[] (const)
@@ -1254,17 +1254,29 @@ function bcryptCalibrate(): i32 -> @nish.bcryptCalibrate [exported]
   callee +3:23 bcryptCalibrateTime -> @nish.bcryptCalibrateTime
   callee +4:9 bcryptCalibrateFaster -> @nish.bcryptCalibrateFaster
 module std/crypto/ct.ts [package nish]
+function ditEnter(): boolean -> @nish.ditEnter [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function ditLeave(_entered: boolean): void -> @nish.ditLeave [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function timingSafeEqual(a: u8[], b: u8[]): boolean -> @nish.timingSafeEqual [exported]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.ditEnter nish.ditLeave
   pointer a: size=0 writesThrough=false captured=false
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
-  local +1:7 diff: i32 (let)
-  local +4:12 i: i32 (let)
+  local +1:9 entered: boolean (const)
+  callee +1:28 ditEnter -> @nish.ditEnter
+  local +2:7 diff: i32 (let)
+  local +5:12 i: i32 (let)
+  local +8:9 same: boolean (const)
+  callee +9:3 ditLeave -> @nish.ditLeave
 function timingSafeEqualAt(a: u8[], aOff: i32, b: u8[], bOff: i32, len: i32): boolean -> @nish.timingSafeEqualAt [exported]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: aOff bOff
+  calls: nish.ditEnter nish.ditLeave
   pointer a: size=0 writesThrough=false captured=false
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1272,8 +1284,12 @@ function timingSafeEqualAt(a: u8[], aOff: i32, b: u8[], bOff: i32, len: i32): bo
   local +1:9 bLen: i32 (const)
   local +10:7 p: i32 (let)
   local +11:7 q: i32 (let)
-  local +12:7 diff: i32 (let)
-  local +13:12 k: i32 (let)
+  local +12:9 entered: boolean (const)
+  callee +12:28 ditEnter -> @nish.ditEnter
+  local +13:7 diff: i32 (let)
+  local +14:12 k: i32 (let)
+  local +19:9 same: boolean (const)
+  callee +20:3 ditLeave -> @nish.ditLeave
 module std/secret.ts [package nish]
 struct Secret<u8[]> (class) size=8 align=8 exported
   field value: u8[] index=0 offset=0

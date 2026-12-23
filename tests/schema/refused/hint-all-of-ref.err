@@ -1,0 +1,1 @@
+schema: refused/hint-all-of-ref.json: #/allOf/0/x-nish: `x-nish` beside a `$ref` the flat merge copies has nothing to apply to

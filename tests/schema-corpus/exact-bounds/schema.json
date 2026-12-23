@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExactBounds",
+  "description": "A bound no double holds makes the field a JsonNumber, compared digit by digit.",
+  "type": "object",
+  "required": ["cents", "tenth"],
+  "properties": {
+    "cents": {"type": "number", "multipleOf": 0.01},
+    "tenth": {"type": "number", "minimum": 0.1, "maximum": 0.3}
+  }
+}

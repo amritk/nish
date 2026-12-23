@@ -1,0 +1,1 @@
+schema: refused/int-no-type.json: #/properties/a/minimum: no integer type holds every value the bounds allow; --exact-numbers reads the field as a JsonNumber

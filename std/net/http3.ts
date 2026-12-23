@@ -1,9 +1,9 @@
 /**
  * `nish/net/http3` — the server side of an HTTP/3 connection (RFC 9114) on
  * the streams of a `QuicConnection` (`nish/net/quic`): the control stream
- * and SETTINGS both ways, the QPACK encoder and decoder streams (opened, at
- * dynamic table capacity 0), requests and responses on bidirectional streams
- * with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes.
+ * and SETTINGS both ways, the QPACK encoder and decoder streams, requests and
+ * responses on bidirectional streams with their bodies streamed both ways,
+ * GOAWAY, and RFC 9114's error codes.
  * Field sections are encoded and decoded by `nish/net/qpack` and checked by
  * `nish/net/http-fields`.
  *
@@ -71,8 +71,10 @@
  * **Streams** (§6). The connection opens its control stream, sends SETTINGS
  * first on it (SETTINGS_QPACK_MAX_TABLE_CAPACITY 0, SETTINGS_QPACK_BLOCKED_STREAMS
  * 0 and SETTINGS_MAX_FIELD_SECTION_SIZE), and opens its QPACK encoder and
- * decoder streams, on which it sends nothing but their types. The client's
- * encoder and decoder streams go to `nish/net/qpack`'s capacity-0 handling.
+ * decoder streams with their types. The decoder stream carries nothing more;
+ * the encoder stream carries the `date` of a second with two responses or
+ * more, once, to a client whose SETTINGS allow a table. The client's encoder
+ * and decoder streams go to `nish/net/qpack`.
  * A unidirectional stream of a type it does not know is asked to stop
  * (H3_STREAM_CREATION_ERROR) and read to its end (§6.2).
  *
@@ -155,7 +157,9 @@
  * own; trailers carry none. It counts against the peer's
  * SETTINGS_MAX_FIELD_SECTION_SIZE. A bare connection has no clock, so `date`
  * starts empty and nothing is sent; `Http3Server` fills it from its
- * `HttpDate` (RFC 9110 §6.6.1).
+ * `HttpDate` (RFC 9110 §6.6.1). When the client's SETTINGS allow a QPACK
+ * table, the second response of a second puts the date in it, and each later
+ * one names it in a byte once the client has acknowledged it.
  *
  * Written from RFC 9114 and RFC 9204, not ported from another implementation.
  */
@@ -339,9 +343,13 @@ const H3_SKIP_TYPE: i64 = -1
 /** A reserved frame type (0x1f * 0 + 0x21) the connection pads a stream's send buffer with to be told when it drains. */
 const H3_FILLER_TYPE: i32 = 0x21
 
+/** The room a date's QPACK instructions are given on the encoder stream; `QpackEncoder.insertDate` writes at most 34 bytes. */
+const H3_DATE_ROOM: i64 = 64
+
 /** Typed constants, since a bare literal is an `f64` under `--number-mode f64`. */
 const H3_ZERO: i32 = 0
 const H3_ONE: i32 = 1
+
 const H3_NONE: i64 = -1
 const H3_NONE32: i32 = -1
 const H3_STATUS_TOO_LARGE: i32 = 431
@@ -862,12 +870,7 @@ export class Http3Connection {
     this.decoder.failed = QPACK_OK
     this.decoder.reason = 0
     this.decoder.capacityInstructions = 0
-    this.encoder.failed = QPACK_OK
-    this.encoder.reason = 0
-    this.encoder.cancellations = 0
-    this.encoder.lastCancelled = -1
-    this.encoder.pendingId = 0
-    this.encoder.pendingShift = -1
+    this.encoder.reset()
     this.fields.clear()
     this.peer.reset()
     this.ownControl = -1
@@ -1014,8 +1017,8 @@ export class Http3Connection {
     return false
   }
 
-  /** Writes `buf[0 .. n)` to this side's new stream `id` whole, as its first bytes; answers whether it took them. */
-  private writeNew(id: i64, buf: u8[], n: i32): boolean {
+  /** Writes `buf[0 .. n)` to this side's stream `id` whole; answers whether it took all of them. */
+  private writeWhole(id: i64, buf: u8[], n: i32): boolean {
     return n > 0 && this.quic.streamWrite(id, buf, H3_ZERO, n, false) === n
   }
 
@@ -1035,7 +1038,7 @@ export class Http3Connection {
       this.ownControl = id
       const p: i32 = h3PutVarint(this.scratch, H3_ZERO, end, H3_STREAM_CONTROL)
       const q: i32 = h3PutSettings(this.scratch, p, end, this.settingIds, this.settingValues)
-      if (!this.writeNew(id, this.scratch, q)) {
+      if (!this.writeWhole(id, this.scratch, q)) {
         this.fail(H3_INTERNAL_ERROR)
         return
       }
@@ -1047,7 +1050,7 @@ export class Http3Connection {
       }
       this.ownEncoder = id
       if (
-        !this.writeNew(id, this.scratch, h3PutVarint(this.scratch, H3_ZERO, end, H3_STREAM_QPACK_ENCODER))
+        !this.writeWhole(id, this.scratch, h3PutVarint(this.scratch, H3_ZERO, end, H3_STREAM_QPACK_ENCODER))
       ) {
         this.fail(H3_INTERNAL_ERROR)
         return
@@ -1060,7 +1063,7 @@ export class Http3Connection {
       }
       this.ownDecoder = id
       if (
-        !this.writeNew(id, this.scratch, h3PutVarint(this.scratch, H3_ZERO, end, H3_STREAM_QPACK_DECODER))
+        !this.writeWhole(id, this.scratch, h3PutVarint(this.scratch, H3_ZERO, end, H3_STREAM_QPACK_DECODER))
       ) {
         this.fail(H3_INTERNAL_ERROR)
         return
@@ -1679,6 +1682,7 @@ export class Http3Connection {
         return this.fail(H3_SETTINGS_ERROR)
       }
       this.settingsSeen = true
+      this.encoder.allowCapacity(this.peer.maxTableCapacity)
       // The requests that waited for these SETTINGS are stepped again.
       for (let j: i32 = 0; j < this.waitCount && j < toI32(this.waiting.length); j++) {
         const id: i64 = this.waiting[j]
@@ -2793,6 +2797,38 @@ export class Http3Connection {
   }
 
   /**
+   * Puts this second's `date` into the client's QPACK table once a second
+   * response needs it, on this side's encoder stream. The instructions go
+   * whole or not at all: a stream without room for them keeps the date a
+   * literal, and a later response tries again.
+   */
+  private offerDate(): void {
+    if (this.ownEncoder < 0 || !this.encoder.wantsDate(this.date)) {
+      return
+    }
+    const k: i32 = this.quic.streams.slotOf(this.ownEncoder)
+    const slots: QuicStream[] = this.quic.streams.slots
+    // A connection that is closing takes no bytes, nor does a stream the
+    // client stopped: `ownStream` closes the connection for that once its
+    // event is read.
+    if (
+      this.quic.state !== QUIC_STATE_CONNECTED ||
+      k < 0 ||
+      k >= toI32(slots.length) ||
+      slots[k].stopCode >= 0 ||
+      slots[k].room() < H3_DATE_ROOM
+    ) {
+      return
+    }
+    const out: u8[] = this.encoded
+    http3Empty(out)
+    this.encoder.insertDate(out)
+    if (!this.writeWhole(this.ownEncoder, out, toI32(out.length))) {
+      this.fail(H3_INTERNAL_ERROR) // never: the connection is up, and the stream has the room and was not stopped
+    }
+  }
+
+  /**
    * Encodes `:status` (unless it is 0, for trailers), the server's `date`
    * for a final status when `dated` unless `names` holds one, and
    * `names`/`values` into a HEADERS frame and writes it whole to stream `id`,
@@ -2810,8 +2846,18 @@ export class Http3Connection {
     dated: boolean
   ): i32 {
     const out: u8[] = this.encoded
+    const own: boolean = dated && status >= 200 && toI32(this.date.length) > 0 && !http3NamesHoldDate(names)
+    if (own) {
+      this.offerDate()
+    }
+    // One byte for a date the client already holds, in place of a literal's 24.
+    const named: boolean = own && this.encoder.holdsDate(this.date, id)
     http3Empty(out)
-    this.encoder.beginSection(out)
+    if (named) {
+      this.encoder.beginDatedSection(out)
+    } else {
+      this.encoder.beginSection(out)
+    }
     let size: i64 = 0
     const digits: u8[] = this.statusValue
     // Every caller passes 0 for trailers or a status of three digits.
@@ -2824,10 +2870,14 @@ export class Http3Connection {
       this.encoder.encodeWholeField(out, this.statusName, digits, false, true)
       size = toI64(nameLength) + toI64(valueLength) + toI64(QPACK_FIELD_OVERHEAD)
     }
-    if (dated && status >= 200 && toI32(this.date.length) > 0 && !http3NamesHoldDate(names)) {
+    if (own) {
       const nl: i32 = toI32(this.dateName.length)
       const vl: i32 = toI32(this.date.length)
-      this.encoder.encodeWholeField(out, this.dateName, this.date, false, true)
+      if (named) {
+        this.encoder.encodeHeldDate(out)
+      } else {
+        this.encoder.encodeWholeField(out, this.dateName, this.date, false, true)
+      }
       if (size >= 0 && size < 1073741824) {
         size = size + toI64(nl) + toI64(vl) + toI64(QPACK_FIELD_OVERHEAD)
       }
@@ -2874,7 +2924,12 @@ export class Http3Connection {
       toI64(encoded)
     )
     this.quic.streamWrite(id, this.scratch, H3_ZERO, hp, false)
-    this.quic.streamWrite(id, out, H3_ZERO, encoded, fin)
+    const taken: i32 = this.quic.streamWrite(id, out, H3_ZERO, encoded, fin)
+    // A section the client stopped the stream of never reaches it, so no
+    // acknowledgment would come to free the date it names.
+    if (named && taken === encoded) {
+      this.encoder.sentDatedSection(id)
+    }
     this.mark(k, H3_FLAG_HEADERS_SENT)
     if (fin) {
       this.answered(k)

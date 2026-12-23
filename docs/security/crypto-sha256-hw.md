@@ -12,6 +12,10 @@ Scope are at that change.
 
 ## Scope
 
+| File | What |
+| --- | --- |
+| `runtime/runtime-sha256.c` | the kernel `nish_sha256_compress`, its three block bodies, its constants and the CPU questions |
+
 - `runtime/runtime-sha256.c`: `nish_sha256_compress` (`:299`), its guard
   (`:301`), the inlined block for x86-64 (SHA-NI with SSSE3 and SSE4.1) and
   for AArch64 (the ARMv8 Cryptography Extension's `sha256h`, `sha256h2`,
@@ -61,7 +65,7 @@ array in other code) is in the model, which is what a wipe is for.
 
 1. Read the kernel against FIPS 180-4 §6.2.2 and the instruction descriptions
    it cites (Intel's "Intel SHA Extensions", 2013; the Arm ARM, DDI 0487), and
-   the guard against `sha256Compress`'s own (`std/crypto/sha256.ts:220`).
+   the guard against `sha256Compress`'s own (`std/crypto/sha256.ts:106`).
 2. Ran `tests/simd/sha256.c`, which includes the unit and holds the kernel to
    a portable FIPS 180-4 block on 20,000 seeded blocks and states, the
    specification's vectors, and each refused shape (short `h` or `w`, a
@@ -103,7 +107,8 @@ array in other code) is in the model, which is what a wipe is for.
    Unset, each path called the kernel on this x86-64 with
    SHA-NI (17319, 2732, 974 and 8774 calls); under `soft`, none did. The
    measurements are below; `bench/sha256-block/README.md` has them in full and
-   records why `sha256Compress` was left as it is.
+   records each rewrite of `sha256Compress` that was timed and the one that
+   shipped.
 
 ## Measured
 
@@ -129,15 +134,15 @@ in parentheses; the cycle cells are medians:
 974 for `hs256` and 8774 for `pbkdf2`, and every mode printed Node's lines;
 under `NISH_SHA256=soft` it ran 0 times in each, with the same lines.
 
-On a CPU without SHA-NI (target B, Cascade Lake), with clang, GNU `objdump`
-2.32 or later, `taskset`, the libcrypto headers, the `openssl` CLI and a seed of 0.33.0 or later:
+On a CPU without SHA-NI (target B, Cascade Lake), with clang, GNU `objdump` 2.32
+or later, `taskset`, the libcrypto headers and `libcrypto.a`, the `openssl` CLI
+and the seed that builds the compiler:
 
 ```bash
 set -o pipefail
-git checkout main && npm ci && bash scripts/fetch-seed.sh --force
-taskset -c 3 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --rounds 15 \
-  --variant locals --variant maj --variant nested --variant locals+maj+nested \
-  --variant locals+maj+nested+snested --variant v3 --variant v3+locals+maj+nested \
+git checkout main && npm ci && bash scripts/fetch-seed.sh --force && npm run build
+taskset -c 3 node bench/sha256-block/run.mjs --compiler build/nish --rounds 15 \
+  --avx2 --multibuffer --variant oldmaj+oldsigma --variant v3 \
   | tee build/sha256-block-B.txt
 node tests/run.js "sha256 kernel"
 ```
@@ -147,6 +152,16 @@ and BMI2, and the "sha256 kernel" checks expect a kernel call by default and
 none under `NISH_SHA256=soft`. A CPU with neither SHA-NI nor AVX2 and BMI2
 runs the Nish body by default, and those checks expect no kernel call under
 either setting.
+
+The Nish rows above and in the next table are from before that body's Maj and Σ
+were rewritten. On the same CPU model, the new body takes a median 182.7 ns a
+block against the old one's 197.9 and OpenSSL's scalar 172.2 (26 interleaved
+rounds, spreads 24% to 29%, band ±0.7%): 6.1% behind OpenSSL where it was 14.9%.
+The rewrite adds no branch and no memory index: on x86-64 the compiled body
+branches four times, on the lengths and offsets it checks before the rounds. No
+`ct_asm` fixture reads it, before or after
+([ct-verification.md](ct-verification.md#functions-still-held-by-discipline-only)).
+The kernels are unchanged.
 
 ### The AVX2 body, measured
 
@@ -169,6 +184,21 @@ and the AVX2 body 2140. The short-message, HMAC, HS256 and PBKDF2 rows are in
 [bench/sha256-block/README.md](https://github.com/amritk/nish/blob/main/bench/sha256-block/README.md#the-numbers),
 and the JWT rows in
 [bench/jwt-verify/README.md](https://github.com/amritk/nish/blob/main/bench/jwt-verify/README.md#the-avx2-body).
+
+### Multibuffer
+
+No multibuffer body ships, and nothing in this record's scope runs one. What one
+would need was measured with OpenSSL's 8-lane AVX2 body (`sha256_multi_block`)
+beside the bodies here, forced with `NISH_SHA256` because the CPU (Intel(R)
+Xeon(R) Processor @ 2.10GHz) has SHA-NI. A step of 8 lanes takes a median 362.8
+ns on 16 KiB messages (minimum 289.4, spread 30.1%, 26 interleaved rounds), which
+is 2.21 blocks of the AVX2 body and 1.99 of the Nish one, each the median of the
+rounds' own ratios. On a CPU without
+SHA-NI, 3 messages of equal length must therefore be ready to beat the AVX2 body
+(2 to 3 over the rounds), and 2 to 3 to beat the Nish body, before the cost of
+gathering them. Against the SHA-NI kernel the median is all 8 (7 to 10 over the
+rounds). The table and its limits are in
+[bench/sha256-block/README.md](https://github.com/amritk/nish/blob/main/bench/sha256-block/README.md#multibuffer).
 
 ## Findings
 

@@ -102,7 +102,17 @@ const checking = process.argv.includes("--check")
 const MANIFEST = "manifest.json"
 
 /** The runtime files the page needs, as they ship in the package. */
-const PAGE = ["page-gfx.mjs", "page-socket.mjs", "page.mjs"]
+const PAGE = [
+  "page-gfx.mjs",
+  "page-gfx-advice.mjs",
+  "page-gfx-audio.mjs",
+  "page-gfx-mesh.mjs",
+  "page-gfx-sprite.mjs",
+  "page-datagram.mjs",
+  "page-parts.mjs",
+  "page-socket.mjs",
+  "page.mjs",
+]
 
 /** The files a build copies as they are: each served name, relative to --out, and its source. */
 const COPIED = [

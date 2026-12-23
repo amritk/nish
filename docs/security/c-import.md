@@ -12,9 +12,12 @@ It names functions rather than lines, so it holds at any commit that has them.
 **Result.** clang is started from an argument vector, never through a shell,
 and only to preprocess (`-E -dD`) or to check and dump the AST
 (`-fsyntax-only`), so nothing in the header is compiled to an object or run,
-and neither is the module: the command writes it and exits. clang's output is read up to
-16 MiB per run, and its JSON up to 64 levels deep and 4,194,304 values; past
-either the import is refused with exit 1 and nothing is written. Every path the
+and neither is the module: the command writes it and exits. What the command keeps of clang's
+output is capped (16 MiB unless `--max-ast-bytes` says otherwise, at most
+1 GiB), the header's whole AST dump at 16 times that, each macro probe's at 16
+times that or 256 MiB, whichever is more, and each declaration's JSON at 64
+levels deep and 4,194,304 values; past any of them the import is refused with
+exit 1 and nothing is written. Every path the
 command is given is refused when it holds a double or single quote, a
 backslash, `/*`, `*/` or a byte that is not printable ASCII, since the probe
 names the header in an `#include "..."` line and the module names every path
@@ -31,7 +34,8 @@ binding wrong (CI-A4). A module written for one data model is refused by a
 build for the other (NL3062).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
-Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); one is open, accepted (CI-4, Low). Four more
+Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
+and CI-10, both Low). Four more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4) and are not counted in
 the index row, and three of a C callback (CI-A5 to CI-A7) under
@@ -46,8 +50,9 @@ it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `unsafePath`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `parse`, `dumpAst`, `readHeader`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
-| `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits |
+| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
+| `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
+| `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
 | `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882) |
@@ -63,7 +68,8 @@ The attacker may control:
 - **The header**, and every header it includes: a library's header pulled
   from a package or a vendored tree, imported without being read first.
 - **The overrides file**, which ships beside the header.
-- **A path on the command line**: the header, the overrides file, or `-o`,
+- **A path or value on the command line**: the header, the overrides file,
+  `-o`, or what `-I`, `--include`, `-D`, `--std` and `--max-ast-bytes` take,
   as a build script in someone else's repository spells them.
 
 Out of scope: a header that declares a function with another prototype than
@@ -76,9 +82,18 @@ wrong; the C library itself, which the module only names; and a user who sets
 ### Nothing in the header runs
 
 `runClang` starts clang through `spawnSyncTo` with an argument vector:
-`$CC` (else `clang`), then fixed flags, `--target=<triple>`, `-x c`, and the
+`$CC` (else `clang`), `--target=<triple>`, the caller's `-I`, `-D` and `--std`
+(`clangArgs`), fixed flags, `-x c`, and the
 header's absolute path or the probe's. No shell reads it, so no path or flag
-can add a command. The probe and clang's two output streams are files in a
+can add a command. A caller's value cannot become a clang flag of its own
+either. `-I` and `-D` are each followed by their value as the next argument,
+which clang takes as that flag's value whatever it holds: `-I`'s is the real,
+absolute path of a file or directory that exists (`takeSource`), and `-D`'s
+starts with a C identifier that ends the value or is followed by `=`
+(`takeFlag`). `--std`'s is joined to its flag (`-std=<value>`) and holds only
+digits, lower-case letters and `:` (`isStdName`); a name of that shape that
+clang does not know is refused by clang, with exit 1 (`c-import: "--std zzz"
+is refused`). The probe and clang's two output streams are files in a
 directory `scratchBeside` makes beside the module with mode 0700; `mkdir`
 refuses a name already taken, so a symbolic link planted there is never
 followed, and the directory is removed before the command exits. clang runs
@@ -99,13 +114,31 @@ clang's errors; neither writes the module.
 Tests: `c-import: a CC that cannot run exits 3, the toolchain status`,
 `c-import: a header clang refuses exits 1 with clang's errors`,
 `c-import: the scratch directory beside the module is removed after a written and a refused import`,
-``c-import: `basic.h -o no-such-dir/out.ts` exits 1 with "c-import: cannot create a scratch directory beside"``.
+``c-import: `basic.h -o no-such-dir/out.ts` exits 1 with "c-import: cannot create a scratch directory beside"``,
+`c-import: every clang run takes -D, -I and --std`, and
+`c-import: ${JSON.stringify(flags.join(" "))} is refused` (the bad values).
 
 ### A header too large or too deep to read
 
-`clang` refuses a run either of whose streams passes 16 MiB, which
-`readCapped` checks from the file's size before it reads the file, and `parse` refuses JSON more than 64 levels deep or of more than
-4,194,304 values (`CJson.parse`, `CJ_MAX_DEPTH` and `CJ_MAX_VALUES`). For scale, under clang 18.1.3 the AST of the
+The cap is 16 MiB, or what `--max-ast-bytes` says, from 1 byte to 1 GiB
+(`byteLimit`). The preprocessed text, clang's errors and the
+text of the bound headers together (`bindFile`) are refused past it, or past
+16 MiB when it is less (`textCap`), which `readCapped` checks from the file's
+size before it reads the file. An AST is not read whole: `AstStream`
+reads it 64 KiB at a time and holds one top-level declaration, bound or not,
+which is refused past the cap;
+the declarations of the bound files are refused once they add up to more than
+the cap (`readHeader`); and a dump of more than 16 times the cap is refused
+from its size, before any of it is read (`openDump`, `AST_DUMP_FACTOR`), so an
+included header cannot make the command read without end. Each macro probe's
+AST (`readProbe`) is read the same way with `textCap` in the cap's place: a
+declaration of it is refused past the cap or 16 MiB, whichever is more, and
+the whole dump past 16 times that, so 256 MiB unless the flag raises it.
+`parseItem` refuses
+a declaration whose JSON is more than 64 levels deep or of more than
+4,194,304 values (`CJson.parsePart`, `CJ_MAX_DEPTH` and `CJ_MAX_VALUES`), and
+`AstStream` a dump that is not one object whose last member is the list of
+declarations, so a dump cut short is never read as a shorter header. For scale, under clang 18.1.3 the AST of the
 vendored `sqlite3.h` is 1,014,247 bytes, 22 levels and 32,176 values, and
 zlib's `zlib.h` is 1.9 MB and 45 levels; the probe's AST is about 37 KB per
 macro, so macros are asked 64 at a time (`PROBE_BATCH`). Following a typedef
@@ -115,27 +148,58 @@ before it (CI-1).
 
 Tests: `c-import: a header whose AST is more than 16 MiB is refused` (sixty
 thousand enumerators), `c-import: a header whose AST is deeper than 64 levels is refused`
-(forty nested parentheses), and `c-import: every tests/c-import header writes its golden module`
+(forty nested parentheses), `c-import: a large header that is included and not bound does not count against --max-ast-bytes`,
+`c-import: the declarations --include binds are held to --max-ast-bytes together`,
+`c-import: clang's whole answer is held to 16 times --max-ast-bytes`,
+`c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound`,
+`c-import: a macro probe's AST of more than 16 MiB is read when no declaration of it is`,
+`c-import: a macro probe's AST is held to 256 MiB under a small --max-ast-bytes`,
+`c-import: one declaration of a macro probe's AST is held to 16 MiB under a small --max-ast-bytes`,
+`c-import: a small --max-ast-bytes loses no warning, macro or comment`,
+`c-import: a bound header of more than 16 MiB of text is refused, not bound without its comments`,
+`c-import: the text of the bound headers is held to 16 MiB together`,
+`c-import: declarations beside skipped system ones, and a brace, a bracket and a backslash in a string, are all read`,
+``c-import: an AST dump of ${JSON.stringify(text)} is refused`` (ten malformed
+dumps), `c-import: a bracket or a quote inside a string of the AST dump does not end a declaration`,
+and `c-import: every tests/c-import header writes its golden module`
 (`basic.h`'s `typedef i64t i64t;` binds `f6` as `i64`).
 
 ### A path that escapes its line
 
 `cImport` refuses, before clang runs, a header (as given and as resolved),
-overrides or output path that holds `"`, `'`, `\`, `/*`, `*/` or a byte
+overrides, `-I`, `--include` or output path that holds `"`, `'`, `\`, `/*`, `*/` or a byte
 outside 0x20 to 0x7e, which takes in U+2028, U+2029 and every other
 non-ASCII character (`unsafePath`): the header's path sits inside the probe's
-`#include "..."`, and all three are named in the module's first `//` lines,
+`#include "..."`, and all of them are named in the module's first `//` lines,
 which a line break would end (CI-2). The `Regenerate:` line is a command a
 reader may paste into a shell, so `shellWord` puts a path holding anything
 outside `[0-9A-Za-z+,-./:=@_]` (a space, `$`, `;`) in single quotes, which the
-refusal of `'` keeps closed. An output path that resolves to the header itself
-is refused, so the command cannot overwrite the header it reads.
+refusal of `'` keeps closed. The line repeats `-I`, `-D`, `--std`, `--include`
+and `--max-ast-bytes` through the same `shellWord`, and `-D` is held to the
+same bytes as a path. An output path that resolves to the header itself is
+refused, and so is one that resolves to a file that is there and that an
+`--include` path is or holds, read by clang or not, unless it begins with the
+line `nish c-import` starts a module with (`losesHeader`): a module kept among
+the headers is written again. A header that is included and no `--include`
+covers is not looked for. Each of these compares resolved paths, not files. A
+hard link kept under an `--include` path is refused as any other file there
+is, but an `-o` outside every `--include` path that is a hard link to the
+header, the overrides or a covered header passes, and the file both names
+share is overwritten (CI-10, open).
 
 Tests: `c-import: a header whose path holds a quote is refused before clang runs`,
 `c-import: ${what} is refused before clang runs, and nothing is written` (an
 output name with a newline, an output name with U+2028, an overrides path with
 a newline), `c-import: a header path with a space is quoted in the Regenerate line`,
-`c-import: -o naming the header itself is refused, and the header is kept`.
+`c-import: -o naming the header itself is refused, and the header is kept`,
+`c-import: -o naming ${what} is refused, and the header is left as it was` (a
+header `--include` binds, and one it covers that clang never reads, each by its
+absolute path, a relative one, one with `..`, a symbolic link to it, a path
+through a linked directory and a hard link to it in the `--include` directory),
+`c-import: a module in an --include directory is written again`,
+`c-import: ${JSON.stringify(flags.join(" "))} is refused` (an `-I` and an
+`--include` path and a `-D` value with those bytes) and
+`c-import: the Regenerate line repeats every flag that says how the header is read`.
 
 ### What the header can write into the module
 
@@ -175,8 +239,11 @@ spelling of a type, which carries an attribute's string argument verbatim
 (CI-5), and `reportLine` writes any report line holding `*/`, `/*` or a byte
 that is not printable ASCII as its name and a fixed reason. A function from a header the
 first one includes is bound only when the overrides file's `allow` names it
-(`selected`). `allow` selects functions only: structs, enums and macros come
-from the header itself whether or not `allow` is given.
+(`selected`) or `--include` covers that header (`boundFile`, by the file's
+real path, so a symbolic link out of the directory does not bring its target
+in). `allow` selects functions only: structs, enums and macros come
+from the header itself and the headers `--include` covers whether or not
+`allow` is given.
 
 Three spellings carry more of the header into the module, each through the
 same `word` check. A struct the header only names becomes `declare class X {}`
@@ -219,6 +286,8 @@ are written; `attrs.h`'s `WIDE_ONE` is listed; `enums.h`'s `HIGH_A` is `u32`),
 the goldens `names.h` (reserved names and collisions), `nullability.h`
 (outer pointer only), `complex.h` and `layout.h` (types and layouts that are
 listed, not bound), `c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind`,
+`c-import: an umbrella header binds only its own function without --include`,
+`c-import: a symbolic link out of an --include directory does not bring its target in`,
 and `c-import: each of the 300 functions clang finds in sqlite3.h is bound or listed as not bound`.
 
 ### An override the header does not support
@@ -335,7 +404,8 @@ Accepted limits:
   so this is read from the code (`callbackEntry`'s depth global), untested.
 - **CI-A6 (Low). C's arguments are trusted.** A `CPtr` the callback is
   given is as trusted as one any `declare function` returns: reading it with
-  `readCString` or `readStruct` is `nish:unsafe`, and a wrong pointer reads
+  `readCString`, `readStruct` or `readCBytes`, or writing through it with
+  `writeCBytes`, is `nish:unsafe`, and a wrong pointer reads or overwrites
   the wrong bytes.
 
 ## Accepted limits
@@ -345,14 +415,20 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 
 - **CI-A1 (Low). An `#include` reads any file the user can.** The header can include any
   path (`#include "/home/user/.ssh/id_ed25519"`). Nothing of it reaches the
-  module: only declarations clang parsed are written, by name. It can reach
+  module: only declarations clang parsed are written, by name. `-I` widens
+  which files a relative `#include` finds, to the directories the caller
+  names, and `--include` which of the files read are bound; an absolute
+  `#include` needed neither. It can reach
   the terminal, in clang's errors when the file is not C (CI-4).
 - **CI-A2 (Low). clang runs with no timeout.** A header can make the preprocessor work for
   a long time (deep macro expansion, many includes). The command waits for
   clang as `nish build` waits for its toolchain; the user stops it.
-- **CI-A3 (Low). The 16 MiB cap applies after clang has written.** `readCapped` checks the
-  size of each stream's file before reading it, so the command never reads
-  more than 16 MiB, but clang has already written the whole stream to the
+- **CI-A3 (Low). The cap applies after clang has written.** `readCapped` and
+  `openDump` check the size of each stream's file before reading it, so the
+  command never reads more than the cap (or 16 MiB when that is more) of a
+  stream it reads whole, 16 times the cap of the header's AST, or 16 times the
+  cap (or 256 MiB when that is more) of a macro probe's,
+  but clang has already written the whole stream to the
   scratch directory, which `scratchBeside` removes afterwards. A header that
   expands to gigabytes fills the disk beside `-o` for the length of the run.
 - **CI-A4 (Low). A hostile overrides file can make a binding wrong.** The overrides
@@ -378,3 +454,4 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-8 | Low | `src/tools/c-import/c-import.ts` (`readFunction`, `attrWhy`, `readDefine`) | Only a function's first declaration was read, so `int f(int); int f(int) __asm__("g");` bound `f` though the linker resolves it as `g`, and the same held for `alias` and `overloadable`; and a macro's name was cut at the first byte that is not an identifier byte, so `#define INT_MAX$X 0` in a header that includes `<limits.h>` was read as `INT_MAX` and exported a constant the header itself never defines. | **Fixed** in review: every redeclaration's attributes and type are read and refuse the function as the first's would, and a macro's name runs to a space, tab, `(` or the line's end and is listed when it is not an ASCII identifier. Before, `attrs.h` wrote `declare function late_label(x: i32): i32`, `late_alias` and `over`, and `hostile.h` wrote `export const INT_MAX: i32 = 2147483647`; after, `c-import: every tests/c-import header writes its golden module` lists each as not bound (`declared with an asm label or alias, so its symbol is not its name`, `declared overloadable, so clang mangles its symbol`, `INT_MAX$X: its name is not an ASCII identifier`). |
 | CI-9 | Low | `src/tools/c-import/c-import.ts` (`readTypedef`, `readEnum`, `readFunction`) | A typedef or function declared again kept only what its first declaration said, though clang puts an attribute on the declaration that spells it, and an enum declared again was read as a new one: `typedef T T __attribute__((aligned(16)));` after `typedef long long T;` left `T` unmarked, so a struct with a `T` field was bound as a `declare class` whose layout is not the C one; and `enum high;` after the definition replaced the enum with an empty one, so every parameter of type `enum high`, those declared before it included, was bound as `i32` though the enum is unsigned. | **Fixed** in review: an `aligned` on any declaration of a typedef marks it, an enum declaration with no enumerators names the enum already read, and a later `returns_nonnull` marks the function. Before, `layout.h` wrote `declare class la` and `declare function use_la(v: la): i32`, and `enums.h` wrote `take_high(h: i32)` and `take_high_again(h: i32)`; after, `c-import: every tests/c-import header writes its golden module` pins `struct la: field \`a\` is a typedef with its own \`aligned\` attribute`, `use_la(v: CPtr)` and both functions taking `u32`. The mark is not ordered: a struct declared before the `aligned` redeclaration, which clang lays out with the typedef's natural alignment, is listed as not bound too. That over-refusal is accepted, since it fails closed (the struct stays a `CPtr`). |
 | CI-4 | Low | `src/tools/c-import/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, so a header that puts escape bytes into an `#error` line writes them to the terminal. | **Open, accepted.** The same text running clang on the header prints; the module is not written. The text can include lines of any file the header `#include`s (see [Accepted limits](#accepted-limits)). |
+| CI-10 | Low | `src/tools/c-import/c-import.ts` (`cImport`, `losesHeader`) | `-o` is compared with the header, the overrides file and the `--include` paths by resolved path, not by file, so an `-o` that is a hard link to the header, the overrides file, an `--include` file or a header inside an `--include` directory, kept where no `--include` path covers it, passes, and the file both names share is overwritten. | **Open.** The command line has to name the link, and the same `-o` can already name any file no guard covers. Untested: no check runs `nish c-import` on such a link. |

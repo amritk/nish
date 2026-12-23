@@ -20,9 +20,9 @@ Release PR's merge (its `chore(release):` subject, or a push adding
 `changelog/`) and a re-run. The Release PR's merge then skips its lanes and
 the suite when the Release PR's own run tested its tree
 ([below](#the-release-reuses-the-release-prs-run)). Release CI is otherwise untouched: `release.yml`'s
-call runs at the tag's ref. The Release PR's runs that `release-pr.yml`
-dispatches at `release/next` share the group `refs/heads/release/next`, and a
-newer push to that branch cancels the older commit's run, as on a pull request.
+call runs at the tag's ref. The Release PR's runs that `release-lock.yml`
+dispatches at `release/next` share the group `refs/heads/release/next`, so
+approving a rebuilt Release PR cancels the older commit's run, as on a pull request.
 `interop.yml` follows the same rule. (Before the queue, `main`'s runs
 queued instead, after the runs of #396 and #397 ended cancelled with nothing to
 say which merge broke `main`.)
@@ -54,7 +54,7 @@ them for review.
 | `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — the only check of WP19's rolling freeze — then `tests/nish/cli.ts` against the stage2 it built. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-pr.yml` dispatches at `release/next`, since its `GITHUB_TOKEN` push raises `pull_request` runs that wait as `action_required`), and otherwise first at the tag |
+| `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3 --delegate-ir-checks` ([shards](#shards-and-time-limits)), which links and runs each program and delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
 | `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which [scoped lanes](#scoped-lanes) this run needs and writes one `<lane>=true\|false` output per lane |
 | `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless each one succeeded or was skipped by its own `if:` ([below](#scoped-lanes)) |
@@ -71,7 +71,7 @@ line of releases from the `ddc-0.6.0` tag
 
 The other workflows: `rebuild.yml`, which builds the latest release again
 from its tag every week and compares it with what was published (SC-28);
-`release.yml` and `release-pr.yml`
+`release.yml`, `release-pr.yml` and `release-lock.yml`
 ([wp12-release.md](wp12-release.md#release-procedure)); `pr-title.yml`, which
 checks a pull request title with `changelog-gen.mjs --check-subject`; and
 `ct-timing.yml`, a weekly dudect-style timing test of the constant-time crypto
@@ -134,13 +134,14 @@ seconds, whatever runner its rows would otherwise take.
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
 
 **Deferred lanes.** Six of those lanes run code no other job runs:
-`simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths,
+`simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
+and of `std/crypto` under Valgrind on aarch64 (`tests/ct-memcheck.js`),
 `sha256_macos` of runtime-sha256.c's Apple detection, `gfx_macos` of the
 Cocoa and Metal link, `gfx_windows` of the mingw-w64 link and DX12,
 `ref32_macos` of the based ref32 decode in a debugger, and `postgres` of a live server, which a recorded
 exchange can disagree with. Each is `pullRequests: false` in
 `scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
-their lowerings, the gfx runtime, the postgres client and its tests, the
+their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
 debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
 It also defers the other platforms' rows of `bootstrap` and
@@ -158,9 +159,10 @@ row; `ci:full`, NISH_CI_SCOPE=full, a change to `.github/**`, `package.json`,
 `scripts/ci-scope.mjs` or `scripts/ci-verdict.mjs`, and a file list the
 script cannot read run them on the pull request too. The cost is where a failure in deferred code shows,
 and when: a newer merge cancels a push to main's run (the concurrency group
-above), and a newer merge force-pushes `release/next`, which cancels the
-Release PR's, so on a busy day the first of these to finish can be the
-release's own `ci` job at the tag, and a failure there blocks the release.
+above), so on a busy day the first of these to finish can be the Release PR's,
+which its lock keeps from being cancelled
+([wp12](wp12-release.md#release-procedure)), and a failure there blocks the
+release.
 A change to the code a deferred lane exists for is what its
 `pullRequestPaths` keep on the pull request. `byReadSet` is the read-set
 rule alone, before the deferral; the command list below is checked against
@@ -266,7 +268,7 @@ cancels a labelled run in flight. A re-run reads the labels its event
 carried, so adding the label, not re-running an older run, is what starts it. Its fourteen jobs took
 16 to 20 minutes, longer than `ci.yml` (run 46080094444: 16.4 minutes; its
 `arena` soak is ten minutes by design), on every pull request that touched
-one of those paths. The push to main runs it unfiltered, `release-pr.yml`
+one of those paths. The push to main runs it unfiltered, `release-lock.yml`
 dispatches it at `release/next` beside `ci.yml`, and the release's tag runs
 it with the compiler just published. The paths are the labelled run's scope,
 and GitHub's, not this script's. Those paths are its
@@ -285,6 +287,14 @@ merge (a `chore(release)` subject), which changes only the release notes and
 the version, and whose tag `release.yml` runs this workflow on anyway, with
 the compiler just published. The skip is the `build` job's `if:`; every other
 job needs `build` and skips with it.
+
+`playground.yml` is scoped by its `pull_request.paths` too, with no label: a
+pull request that changes a file the site's build opens builds the site, and
+no other does. The build links the whole compiler and copies `std/`, so `src/`,
+`std/`, `runtime/`, `web/` and `playground/` are listed whole, and
+`node tests/run.js ci-scope` fails when a file its steps or `build.mjs` open is
+not on the list. It runs on no push to `main`: a release runs it at the tag and
+deploys what it built ([wp12-release.md](wp12-release.md)).
 
 Each `quic-interop-runner` client deals its cases into rows that run side
 by side: ten tests, the two rebindings, goodput and crosstraffic. In one
@@ -426,7 +436,10 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   reads a case's IR takes the path from `caseLl`, which compiles a case this
   shard does not own on demand, so a section reads the same `.ll` whichever
   shard runs it; a check fails on any reader that names a case's `.ll` by
-  hand instead. The two linked specimens, with and without `--threads`, stay
+  hand instead. Those sections skip a case with no `.ll`, so `caseLl` compiles
+  a selected case again when its file has gone and fails by name when it still
+  has none; the windows section, which clears a case's state before its Wine
+  run, leaves the `.ll`. The two linked specimens, with and without `--threads`, stay
   on shard 1. Shard 1 runs every section after them
   that is not dealt, together with the link programs whose output a later
   check reads (`LINK_READ_LATER`). The dealt sections (`DEALT_SECTIONS` in
@@ -435,8 +448,9 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   `file_` wasi builds, fnref, diagnostics, performance, `mem_awfy` and
   `tests/fix`), WP14 self-hosting, crypto-bench, the
   sanitizer and fuzz replays, the Nish runner's `pop` run, WP9 bench, the
-  runtime cache, SQLite linking, the WP13 differential, and eleven `tail`
-  groups of the sections after the link programs) and the remaining link
+  runtime cache, the SQLite objects, `cross_link`, the windows section, the
+  WP13 differential, and the `tail` groups of the sections after the link
+  programs) and the remaining link
   programs are dealt by cost: `tests/shard-costs.json` holds the seconds
   each took in a CI shard, and `linkShard` in `tests/run.js` gives each,
   largest first, to the shard with the least so far, shard 1 starting from its
@@ -667,8 +681,82 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
 
   A refit evens the shards and shortens none of the work: 7,006 s nine ways is
   778 s a shard before setup, 13 minutes, so nine shards cannot reach 11. Nor
-  can shards alone go far below it, because `sqliteLink` is one pinned piece
-  of 587 s.
+  could shards alone go far below it then, because `sqliteLink` was one pinned
+  piece of 587 s.
+
+  Two pieces of fixed work were then split. `sqliteLink` held three sections
+  and only the windows one needs its shard, which installs Wine for it, so
+  that section keeps the key and the pin (191 s), and the SQLite objects
+  (`sqliteObjects`, 357 s) and `cross_link` (`crossLink`, 40 s) are dealt.
+  Five sections only shard 1 ran are `tail` groups: `faultEval` (145 s),
+  `hostSocket` (48 s, `host-socket` with `game-net-chat`), `gfx` (46 s),
+  `netReadSplit` (34 s) and `sqliteWalFull` (22 s). What is left to shard 1
+  is 382 s, the median in the same five logs. Its largest parts are the
+  playground (110 s), whose toolchain and Chromium the job installs in shard 1
+  only, `sandbox` (43 s) and `cpu-level` (27 s), whose
+  `PASS` lines the job's later steps grep, and the runtime objects (31 s),
+  which read the linked specimens.
+
+  The costs are the medians of runs 50941826168, 50901874405, 50892948655,
+  50860116681 and 50852382949. Each shard's projected seconds, before setup
+  and the sections every shard runs, with both deals priced from those
+  medians:
+
+  | Shard | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Before | 1,001 | 831 | 830 | 838 | 803 | 835 | 838 | 709 | 830 |
+  | After | 835 | 835 | 835 | 835 | 835 | 835 | 835 | 835 | 835 |
+
+  The old table priced its own deal at an even 831 s, mostly because it charged
+  `fault-eval`, which shard 1 ran, to `sanitizers`, another shard's group:
+  shard 1 was 170 s longer than the deal knew. The work is the same 7,514 s
+  either way, so 835 s, 14 minutes before setup, is as short as nine shards
+  get, and they are still expected to miss 11 minutes.
+
+  Two `wasm-memories` blocks and the runner's deal asked `dealtHere` after the
+  point where every shard but 1 stops, so they ran in no shard unless the deal
+  gave them to shard 1, and the even split of a grain-capped region asked
+  nothing before it, so it ran in all nine. Every shard was green throughout.
+  `dealProblems` in `tests/run.js` now reads the file's own top-level blocks
+  and fails `ci-scope` on a section that would run in no shard or in two. It
+  does not see a check a named helper makes between the split and the stop, nor
+  a shard condition read through another name for `SHARD`.
+
+  `json-coerce-corpus` was another: pinned to shard 3 after that point, it ran
+  in no shard of a sharded run. It is dealt now (`jsonCoerceCorpus`). None of
+  the five runs above has it, so the table they made had no entry for it and
+  the deal charged it the default 1 s. The refit below prices it at 16 s.
+
+  The refit for #3831 came after shard 1 was cancelled at its 25 minutes on
+  slow runners with no check failed (`0ddf8bd1`, `fbdbc8bf`, `b799229c`). The
+  costs are the medians of the main-push runs 51272892610 (`53bdd76f`),
+  51252458331 (`00fd8c6f`) and 51206893146 (`87923f3d`), whose shard 1 `Test`
+  steps took 917, 1,370 and 1,070 s. A pull request's run passes
+  `--delegate-bench-timing`, so none is among them. Each shard's projected
+  seconds, with both deals priced from those medians:
+
+  | Shard | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Before | 1,059 | 786 | 1,189 | 850 | 1,071 | 815 | 773 | 926 | 788 |
+  | After | 918 | 917 | 918 | 917 | 917 | 917 | 917 | 917 | 918 |
+
+  The work is 8,255 s, where the old table counted 7,524 s for the same tree,
+  so nine even shards are 15.3 minutes each before setup. Most of the change
+  to shard 1 is fixed work: `shardOne` went from 382 to 594 s, nearly all of it
+  in the last stretch, from the `json_tok_lanes` checks to the summary. There,
+  the constant-time readings of the `std/crypto` modules
+  (`ct_asm: std/crypto/...`, 68 to 121 s), which run 50901874405 of the last
+  refit did not have, run in shard 1 only, as do a third playground build and
+  the `net_relay` and `realtime-bench` checks. Other large moves are
+  `cryptoChecks` (58 to 174 s, new constant-time checks), `sqliteLink` (191 to
+  299 s, mostly its Windows spawn check under Wine, which took 189 to 274 s),
+  `selfHosting` (315 to 393 s) and `stdPanics` (167 to 221 s).
+
+  Shard 1's 918 s is 594 s of `shardOne`, 45 s of the link programs
+  `LINK_READ_LATER` holds there and 279 s of dealt work, so a refit can move
+  at most that 279 s off it. The projection is also a median: priced from each
+  run's own log instead, shard 1 goes from 929 to 857 s, 1,356 to 1,114 s and
+  1,060 to 979 s, and on the second of those runners it is still the longest.
 
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
@@ -825,19 +913,18 @@ the offsets.
 
 ### The release reuses the Release PR's run
 
-`release-pr.yml` dispatches `ci.yml` at `release/next`, and that run selects
+`release-lock.yml` dispatches `ci.yml` at `release/next`, and that run selects
 the same jobs a tag's run does: every lane (it is not a `pull_request`), the
 `runner` job, and the gate's expectations, which read only whether the ref
-is the tag or `release/next`. Merging the Release PR then cuts the tag, and
-`release.yml` used to run the whole of `ci.yml` again on it before building
+is the tag or `release/next`. Merging the Release PR then tags the commit that run
+tested, and `release.yml` used to run the whole of `ci.yml` again on it before building
 anything. Its `verdict` job now runs `scripts/ci-verdict.mjs` first, with a
 token that adds `actions: read` to `contents: read`. The script takes the newest
 twenty green runs of `ci.yml` dispatched on `release/next` and names the
-newest one whose commit has the tag commit's git tree. A squash merge makes
-a new commit, but its tree is the Release PR head's tree whenever
-`release/next` was up to date with `main`, so the bytes tested are the bytes
-released. When `main` moved after the last dispatch, no tree matches and
-the `ci` job runs as before. The rule fails closed: a run of any other
+newest one whose commit has the tag commit's git tree. The tag is on the
+Release PR's head ([wp12](wp12-release.md#release-procedure)), so the bytes
+tested are the bytes released, whatever merged to `main` meanwhile. When no
+tree matches, for a tag a person pushed elsewhere, the `ci` job runs as before. The rule fails closed: a run of any other
 event, branch, repository or workflow, or not completed with `success`, is
 passed over, and any API error names no run, so `ci` runs.
 
@@ -851,7 +938,7 @@ contents only, that `ci` grants what `ci.yml` asks for, and each job's
 `needs` and `if`.
 
 The push to `main` that merging the Release PR makes tested the same tree a
-third time: pinned, never cancelled, about 25 minutes and 236 runner-minutes
+third time when nothing had merged since: pinned, never cancelled, about 25 minutes and 236 runner-minutes
 for 0.63.0 (run 48607778495), with every lane and every seed row. It now asks
 the same question. `scripts/ci-scope.mjs` (`reuseRelease`) calls
 `ci-verdict.mjs`'s `findTestedRun` with the pushed commit when the run is a

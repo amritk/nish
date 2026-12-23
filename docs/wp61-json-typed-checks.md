@@ -39,13 +39,13 @@ The owner has decided the following, and this note does not reopen it:
    - what went wrong stays readable after the `OK`.
 
    Strict stays the default.
-4. **The repair log is decided by measurement** (§5.6): always on, unless
-   keeping it costs more than the stated threshold.
+4. **The repair log is decided by measurement** (§5.6): always on, because
+   keeping it costs a clean decode less than the stated threshold.
 
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:3605`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:3683`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -73,7 +73,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:1755`), which calls `wrongType` (`:1177`), which
+`integer` (`std/json-typed.ts:1796`), which calls `wrongType` (`:1177`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -134,11 +134,12 @@ fails at `this.tok.tokStart`. That stays the default.
   The generated code "has no error path of its own".
 - `emitJsonDecodeBody` (`:1056`) writes that body. After the loop, a missing
   optional field is stored its initializer (`:1169`), through
-  `initializerConstant` (`src/codegen/classes.ts:128`). The checker admits only
-  literals and enum members as initializers (LANGUAGE.md, "Classes": "An
-  initializer must be a literal"), so an initializer is always a constant. An
-  array, map or nested-class field is set in the constructor
-  (`examples/merge-patch.ts`, `Profile`).
+  `initializerConstant` (`src/codegen/classes.ts:128`). Only
+  an initializer that is a constant (a literal or an enum member) is that
+  stored default. One that is evaluated is a constructor assignment
+  (LANGUAGE.md, "Classes": the constructor runs it before its body), so typed
+  JSON treats its field as one the constructor sets, as it does an array, map
+  or nested-class field (`examples/merge-patch.ts`, `Profile`).
 - `emitJsonDecodeValue` (`:1545`) writes one field's read. An enum field is
   read with `d.i32()` and checked by a `switch` on its members
   (`emitJsonEnumCheck`, `:1196`), whose other arm calls `wrongType`
@@ -157,10 +158,10 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | Module | What it gives | Where |
 | --- | --- | --- |
 | `nish/json-format` | draft 2020-12 §7.3 formats. `jsonFormatId(name)` resolves a name once; `jsonFormatCheck(id, s)` checks each instance. | `std/json-format.ts:1046`, `:1151` |
-| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
+| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:443`; `jsonNumberMultipleOf`, `:714` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
-`JsonNumber` (`std/json-typed.ts:770`) already keeps a number's text exactly.
+`JsonNumber` (`std/json-typed.ts:775`) already keeps a number's text exactly.
 
 ## 3. The decision
 
@@ -238,9 +239,9 @@ Why the class literal:
 | | `f64` | `fcmp` against the bound, when the bound's literal is exactly an `f64`; otherwise refused unless the field is `JsonNumber`. Each bound is emitted as the negation of an ordered pass test (`!(x >= min)` fails), so `NaN` fails every bound |
 | | `JsonNumber` | `jsonNumberCompare(text, bound)` on the number's text, exact |
 | `multipleOf` | integers | `srem` against a constant |
-| | `JsonNumber`, `f64` | `jsonNumberMultipleOf` on the token's text, exact |
+| | `JsonNumber`, `f64` | `jsonCheckMultipleOf` on the number's bytes in the input, exact, within `JsonLimits.maxMultipleOfSteps` (#3558) |
 | `minLength`, `maxLength` | `string` | the length in code points, as JSON Schema counts it: the bytes that are not UTF-8 continuation bytes |
-| `pattern` | `string` | the module's compiled `Regex`, `test` |
+| `pattern` | `string` | `test` of the `Regex` the decoder compiled at its first check of that pattern (#3558) |
 | `format` | `string` | `jsonFormatCheck(id, s)`, with `id` folded to a constant at build time |
 | `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/features/json/emit.ts:1003`); on value for integers |
 | `minItems`, `maxItems` | arrays | the decoded array's length |
@@ -276,7 +277,7 @@ check branches to one block. In strict mode that block calls a new
 constraintFailed(keyword: i32): void
 ```
 
-This is the twin of `wrongType` (`std/json-typed.ts:1177`). It records
+This is the twin of `wrongType` (`std/json-typed.ts:1157`). It records
 `JSON_DECODE_CONSTRAINT = -27` at `tok.tokStart` through the same sticky
 `fail`, so a program that checks `d.failed` needs no change.
 
@@ -318,8 +319,13 @@ integer bound on an integer field is two `icmp`s. A bound or `multipleOf` that
 
 A `pattern` is a string literal. The compiler checks it with the same
 `regexCompile` the program would call, refusing any pattern the module
-refuses. The module that decodes the class gets one module-scoped `Regex` per
-distinct pattern, compiled on the first decode that needs it and then kept.
+refuses. Each decoder compiles a pattern the first time it checks it and keeps
+it, over `reset` too, so a pattern is compiled at most once per decoder
+however many values it reads (#3558). The compiled patterns hang off the
+decoder rather than the module: a `Regex` holds the buffers its searches
+write, so one shared by two threads decoding the same class would race, and a
+module-scoped one compiled inside an arena scope would not outlive it. A
+decoder has neither problem, being one thread's and as old as what it holds.
 §8 bounds its cost.
 
 ## 5. Coercion: the decode always yields a correct instance
@@ -367,7 +373,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:3626`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:3704`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -509,10 +515,13 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:1497`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:1517`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
-   range: `RANGE` in strict mode.
+   range: `RANGE` in strict mode. For an `f64` field that is a number past
+   the double range, such as `1e999`: strict reads it as an infinity, which
+   `jsonEncode` cannot write back as a number, so coercion logs `RANGE`,
+   `DEFAULTED` (#3512).
 3. **A constraint fails** (§4).
 4. **`null` arrives** for a field that is not `| null`.
 5. **A key is missing.** For an `optional` field this is not a problem and is
@@ -617,7 +626,7 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1163`);
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1143`);
 - `take` returns at once once `failed` is not `OK` (`:1762`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
@@ -686,11 +695,12 @@ entry is four `i32`s:
 - `keyword`: the `JSON_KEYWORD_*` constant for a constraint, otherwise 0.
 - `action`: `JSON_REPAIR_CONVERTED = 1` or `JSON_REPAIR_DEFAULTED = 2`.
 
-**Allocation-free.** The log is a fixed array of the first `maxRepairs`
-entries, 16 unless set, plus a count of every repair, including those past
-the cap. The decoder allocates the array once, when it is made, not per
-decode. `reset` sets the count to 0. A repair past the cap only increments
-the count, so a hostile body cannot grow the log.
+**Bounded.** The log holds the first `maxRepairs` entries, 16 unless set, plus
+a count of every repair, including those past the cap. It starts empty and
+grows by `push` the first time an entry is reached. `reset` sets the count to
+0 and keeps the array, so a reused decoder grows it once, not per decode. A
+repair past the cap only increments the count, so a hostile body cannot grow
+the log.
 
 The program reads it with:
 
@@ -712,17 +722,19 @@ that needs no repair writes nothing to the log.
 
 **Always on, or opt-in.** The log's cost is on the repair path: a compare
 against the cap and four stores per repair, plus whatever that branch does to
-the code around it. S2 builds the log behind a compiler switch and measures
-decode with the log kept against decode without it:
+the code around it. The rule was set before S2 measured decode with the log
+kept against decode without it:
 
 - **Workloads:** a citm-shaped one (many small objects, mostly integers) and
   a json-api-shaped one (nested resources, strings, arrays), each declared
   `coerce: true`. Each is measured twice:
   - **clean**, where the log should cost nothing and the measurement checks
     that it does;
-  - **dirty**, with a fixed 5% of values needing a conversion or a default.
+  - **dirty**, with a fixed share of values needing a conversion or a default.
+    The rule asked for 5%, which the citm document has; the json-api one has
+    1 in 50, 2%.
 - **Measures:** `Ir/doc` under callgrind, and interleaved wall clock, 7 rounds
-  or more, reported as minimums. The noise band comes from timing two
+  or more, compared by their medians. The noise band comes from timing two
   byte-identical copies of the same binary under the same interleaving.
 - **Rule.** The owner's rule is that a log which is "reasonably slower" to
   keep becomes an option. This note reads "reasonably slower" concretely:
@@ -732,9 +744,10 @@ decode with the log kept against decode without it:
     byte-identical-copy band. The 1% is the proxy for a noise band, since
     callgrind's `Ir` has none.
 
-  If it does, the log is opt-in: `repairs: true` in the class's literal
-  compiles the log's stores into that class's parts. Otherwise it is always
-  on for every coerce class, and `repairs` is not an option.
+  If it does, the log is opt-in, by `repairs: true` in the class's literal.
+  Otherwise it is always on for every coerce class, and `repairs` is not an
+  option. The stores sit in one shared method, `JsonCoerceDecoder.repair`, not
+  in each class's parts.
 - **The dirty workloads are reported, not gated.** Their extra stores are the
   log doing its job: a repair that is recorded costs the stores that record
   it. The figures are written down beside the clean ones.
@@ -742,10 +755,31 @@ decode with the log kept against decode without it:
 This rule is part of S2's exit criteria (§11). The measured figures and the
 outcome are written into this note.
 
-**Measured (S2).** The program has no compiler switch. Instead, the "log
-removed" side is the same `std/json-typed.ts` with the five lines in
-`repair` that write the log (the `logged` compare and its four `logPut`
-calls) deleted. Both sides are linked with `--profile speed`.
+**What S2 measured, and why it was measured again.** S2 found the log cheaper
+in `Ir/doc` on every row, but both clean wall-clock medians outside the
+byte-identical-copy band: 1.9% (citm) and 1.5% (json-api) slower with the log
+kept, against bands of 1.1% and 0.5%. It put that down to code layout without
+testing it, and shipped the log always on.
+[#3515](https://github.com/amritk/nish/issues/3515) asked for the cause to be
+measured first. #3511 had since moved the log into `JsonCoerceDecoder`, so both
+sides were measured again and S2's figures decide nothing here.
+
+**The measurement (#3515).** `node bench/json-typed/repair-log.mjs --pad 459`,
+one run, on `std/` as of `ef16a7cb`, linked with `--profile speed`. It builds
+three sides:
+
+- **kept:** the shipped `std/json-typed.ts`.
+- **removed:** the same file with the lines of `repair` that write the log
+  deleted (the `logged` compare and its four `logPut` calls).
+- **padded:** the layout check. It is `removed` with `repair` kept out of line,
+  as it is in `kept`, and 459 bytes in it that it jumps over. The decoder's
+  functions then start where `kept` has them (`integer` at `0x7230`, `string`
+  at `0x7490`, `nish_main`, which holds the inlined decode loop, at `0x7ef0`),
+  except `integerMiss`, 16 bytes off. In `removed` they start 0x190 to 0x200
+  bytes earlier. The code inside `nish_main` still differs, because the removed
+  sides run more there (below), so nothing after it lines up: the runtime's
+  functions sit 0x1b0 bytes lower in `padded` than in `kept`. The script exits
+  non-zero when `integer`, `string` or `nish_main` does not line up.
 
 The workloads are each a single document:
 
@@ -758,60 +792,74 @@ The workloads are each a single document:
 **`Ir/doc` under callgrind.** This is the difference between 11 decodes and
 1, divided by 10, so document building drops out.
 
-| Workload | Log kept | Log removed | Kept vs removed |
-| --- | ---: | ---: | ---: |
-| citm, clean | 5,862,495 | 5,906,493 | −0.74% |
-| json-api, clean | 3,656,433 | 3,684,432 | −0.76% |
-| citm, dirty | 5,965,484 | 5,996,611 | −0.52% |
-| json-api, dirty | 3,680,557 | 3,704,250 | −0.64% |
-
-**Wall clock.** Each run is one process of 2,000 decodes, timed in ms. There
-are 11 interleaved rounds, alternating the order each round, pinned with
-`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.30GHz` (4 vCPUs, a
-cloud container). Each side ran from two byte-identical copies, so every
-row has its own A-vs-A band. Each cell is the median, with the min–max
-spread in brackets.
-
-| Workload | Kept | Kept, copy | Removed | Removed, copy |
+| Workload | Log kept | Log removed | Padded | Kept vs removed |
 | --- | ---: | ---: | ---: | ---: |
-| citm, clean | 583.9 (577.5–757.7) | 583.2 (577.3–794.2) | 569.4 (567.0–635.5) | 575.7 (564.0–734.1) |
-| json-api, clean | 433.1 (424.0–438.3) | 433.2 (423.1–473.2) | 427.9 (416.0–467.7) | 425.7 (414.8–493.6) |
-| citm, dirty | 604.9 (587.8–825.6) | 599.0 (593.1–676.6) | 598.8 (581.9–645.5) | 597.8 (582.5–706.7) |
-| json-api, dirty | 443.6 (433.2–462.3) | 442.4 (433.6–599.9) | 434.5 (422.6–530.0) | 431.8 (418.9–623.8) |
+| citm, clean | 5,894,309 | 5,918,365 | 5,918,365 | −0.41% |
+| json-api, clean | 3,377,844 | 3,417,391 | 3,417,892 | −1.16% |
+| citm, dirty | 6,441,129 | 6,461,908 | 6,456,309 | −0.32% |
+| json-api, dirty | 3,462,610 | 3,499,359 | 3,500,073 | −1.05% |
 
-The A-vs-A bands on the clean rows:
+**Where the difference is.** On clean input `repair` never runs: the repair
+count is 0 on every side. The removed side runs more, in two functions, and
+these are the per-document counts:
 
-- citm: 0.1% between the kept copies and 1.1% between the removed copies.
-- json-api: 0.0% between the kept copies and 0.5% between the removed copies.
+| Clean workload | Function | Kept | Removed |
+| --- | --- | ---: | ---: |
+| citm | `nish_main` | 552,243 | 568,242 |
+| citm | `nish_arena_keep` | 8,055 | 16,110 |
+| json-api | `nish_main` | 364,986 | 396,486 |
+| json-api | `nish_arena_keep` | 8,045 | 16,090 |
 
-Keeping the log puts the clean medians 1.9% (citm) and 1.5% (json-api)
-above the removed side's mean, outside both bands.
+The cause is in the emitted IR. A caller brackets a call that returns a string
+with `nish_arena_mark` and `nish_arena_keep` when the callee leaks nothing else
+into the arena (`reclaimsReturnedString` in `src/analysis/escape.ts`).
+`JsonCoerceDecoder.string` brackets each read inside itself on both sides. It
+also reaches `repair`, and with the log `repair` reaches the `push` that grows
+it, so the call of `string` is not bracketed again by its caller. Delete the log
+and it is: a second bracket around the first, which reclaims nothing on a clean
+read, and `Arena.used()` reads the same on both sides. So the log costs a clean
+body no instructions and no arena bytes.
 
-**What the wall-clock gap is.** On clean input `repair` never runs: the
-repair count is 0 on both sides. Per function, callgrind gives the hot
-decode functions the same counts on both sides:
+**Wall clock.** Each run is one process of 500 decodes, timed in ms, in 11
+interleaved rounds whose order rotates and alternates, pinned with
+`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.10GHz` (4 vCPUs, a cloud
+container). A local `git commit` on another CPU overlapped part of the run. Each
+side runs from two byte-identical copies. Each cell is the
+median, with the min–max spread in brackets.
 
-- the decode loop: 37,273,258 `Ir` for 11 citm decodes;
-- the next one: 11,199,386;
-- the next three: 4,884,000, 3,301,543 and 2,134,360.
+| Workload | Kept | Kept, copy | Removed | Removed, copy | Padded | Padded, copy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| citm, clean | 175.0 (150.1–206.1) | 183.0 (163.4–285.6) | 183.6 (147.6–318.7) | 174.1 (161.9–304.4) | 175.8 (157.4–201.5) | 185.3 (163.4–247.7) |
+| json-api, clean | 130.6 (104.5–142.7) | 107.3 (100.4–144.7) | 128.3 (96.8–168.4) | 126.9 (114.6–167.1) | 127.4 (101.7–144.2) | 122.1 (102.6–179.6) |
+| citm, dirty | 201.3 (158.7–269.1) | 206.7 (167.1–254.4) | 208.9 (184.0–220.8) | 211.1 (169.9–329.1) | 205.2 (172.9–220.6) | 212.7 (194.5–284.7) |
+| json-api, dirty | 136.2 (99.4–165.0) | 144.0 (110.6–206.6) | 127.9 (104.5–149.4) | 141.4 (115.6–161.0) | 135.9 (125.4–188.9) | 136.5 (102.1–200.6) |
 
-Those functions sit 0x230 bytes later in the removed side's binary (the
-decode loop at `0xabc0` against `0xa990`). The only function whose count
-differs is at `0x4ba0`, outside the decode, and it is the removed side
-that runs more there.
+Each comparison is between the means of a side's two medians. Its band is the
+larger of the two sides' own copy-against-copy gaps.
 
-The removed side runs the same decode instructions from other addresses,
-so the gap is the binary's code layout, not work the log does. On `Ir`,
-keeping the log is below the 1% gate on both clean workloads, and below the
-removed side.
+| Workload | Kept vs removed | Band | Kept vs padded | Band |
+| --- | ---: | ---: | ---: | ---: |
+| citm, clean | +0.12% | 5.45% | −0.85% | 5.36% |
+| json-api, clean | −6.75% | 21.72% | −4.66% | 21.72% |
+| citm, dirty | −2.85% | 2.65% | −2.36% | 3.68% |
+| json-api, dirty | +4.04% | 10.60% | +2.86% | 5.70% |
 
-**Outcome: the log ships always on, and `repairs` is not an option.** The
-reading of the rule above is departed from here: the clean wall-clock
-medians fall outside the byte-identical-copy band. That failure is
-recorded here and not hidden. Making the log opt-in would leave the same
-`repair` method in the same binary, and the clean path, which never calls
-it, would not change. On the dirty workloads, keeping the log also costs
-no `Ir`: the kept side runs 0.5% to 0.6% fewer.
+Both clean rows are inside their band, against the removed side and against the
+padded one. The one row outside its band is citm, dirty, where keeping the log
+is the faster side.
+
+**What this run cannot show.** Its bands are several times S2's: 5.4% and 21.7%
+on the clean rows, where S2 saw gaps of 1.9% and 1.5%. A gap that small would
+not show here, so this run neither reproduces S2's gap nor proves that layout
+caused it. What it does settle is that the log adds no work to a clean decode:
+the two functions above account for the whole difference in `Ir/doc`, and the
+IR says why.
+
+**Outcome: the log stays always on, and `repairs` is not an option.** Both
+halves of the rule hold on both clean workloads: keeping the log costs no
+`Ir/doc`, against a limit of 1%, and both clean medians are inside their band.
+The clock half holds within wide bands, so the instruction counts carry the
+decision.
 
 ### 5.7 Prior art: mjst
 
@@ -938,9 +986,18 @@ backtracks would be a denial of service on every body. `nish/regex`:
 A pattern runs on a decoded string, which the caller's `JsonLimits` bounds. A
 pattern's cost per body is therefore at most 100,000 × the body's string
 bytes: linear in the input for a fixed class. The pattern is fixed at build
-time, so a peer cannot supply one. The S1 record states that bound and pins
+time, so a peer cannot supply one, and it is compiled once per decoder, not
+once per value (§4.4). The S1 record states that bound and pins
 it with a test: the classic catastrophic patterns run over a long input in
 time linear in it.
+
+**`multipleOf`.** On an `f64` or a `JsonNumber` the check is a decimal long
+division, one step per digit of the dividend, and an exponent writes digits
+the body never sent: `1e1000000` is nine bytes and a million steps.
+`JSON_NUMBER_MAX_STEPS` bounds one value; `JsonLimits.maxMultipleOfSteps`
+(16,777,216) bounds one input (#3558). A value that would pass what is left
+fails its `multipleOf` before a digit is divided. The budget is the
+decoder's, and `reset` fills it again.
 
 **"Never fails" does not mean "reads without bound."** This is S2's central
 security property, and the record states it as one:
@@ -1005,7 +1062,8 @@ the array's, which the caller's limits bound.
    refuse unions in coerce classes for this WP and leave them to a later
    one.
 
-The repair log's default (§5.6) is not a question: the measurement decides it.
+The repair log's default (§5.6) is not a question: the measurement decided it.
+The log is always on.
 
 ## 10. Docs gaps to close
 
@@ -1019,7 +1077,7 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:3721`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:3799`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options
@@ -1073,14 +1131,17 @@ offset, and unconstrained IR is unmoved.
 above, each the smaller change:
 
 - **The checks are a module of their own, `std/json-constraints.ts`, and a
-  pattern has no cache** (§4.4). The checker imports the module's functions
+  pattern had no cache at S1** (§4.4; #3558 has since added one, below). The checker imports the module's functions
   (`importJsonConstraints`) only into a module whose class gives
   `constraints`, and the decoder calls them with itself as the first
   argument, so a program with none links neither them nor the `nish/regex`,
   `nish/json-format` and `nish/json-number` they reach. `std/` has no module
   globals, and a cache on the decoder would pull `Regex` into every
-  typed-JSON program, so a `pattern` is compiled on each check;
-  `docs/security/json.md` JSON-25 records the cost.
+  typed-JSON program, so at S1 a `pattern` was compiled on each check;
+  `docs/security/json.md` JSON-25 recorded the cost. #3558 has since put the
+  cache on the decoder without that pull: `std/json-tokenizer.ts` declares an
+  opaque `JsonHeldPatterns`, which the code written for a `pattern` field
+  converts to the cache `std/json-constraints.ts` defines.
 - **The decoder's layout grows** by `failedKeyword` (one `i32`, owner
   decision 2), and `nish/json-typed` gains `constraintFailed`, `valueAt`,
   `tokenAt` and `tokenText`, so every typed-JSON program's IR moves in its
@@ -1200,9 +1261,10 @@ above, each the smaller change:
   slot per field of the first `maxRepairs` repairs. A reset keeps it, so a
   decoder allocates at most `maxRepairs` × 4 slots over its life, capped at
   `JSON_REPAIR_LOG_CAP` entries.
-- **The log is always on** (§5.6). The measurement deleted the log's lines
-  by hand instead of using a compiler switch. It departs from the
-  wall-clock reading of the rule, for the reason §5.6 gives.
+- **The log is always on** (§5.6). S2's clean wall-clock medians missed the
+  rule. #3515 measured both sides again, and both halves of the rule held.
+  The side without the log is the same source with its lines deleted, not a
+  compiler switch.
 - **Tests built.** `tests/link/json_coerce` (170 checks) covers:
   - the conversions, and the refusals that default;
   - a failed constraint, a missing key and a duplicate key;
@@ -1218,6 +1280,59 @@ above, each the smaller change:
   - one stop test per limit;
   - the tokenizer read-offset check after a stop;
   - the top-level union cases.
+
+  The coerce-conversions stage built all of these except the union cases,
+  which this version refuses:
+  - `tests/link/json_coerce_differential` decodes 3,000 seeded bodies, clean,
+    messy and mutated, with a strict class and its coerce twin. Every body
+    strict accepts decodes to the same `jsonEncode` text under coerce, with
+    `reason`, `stopped` and `repairCount` all clear. The one exception is an
+    infinite `f64`, which strict accepts and coerce defaults with one
+    `RANGE` repair (§5.3). Every body answers `OK`, and its re-encoding
+    decodes strictly. An infinite `f` still has every other field compared,
+    with strict's `f` set to the default. No tokenizer step bound is counted.
+  - `tests/json-coerce-corpus.js` runs the differential over every strict
+    test body. For each `tests/link` case under `json_*`, `std_json*` and
+    `par_json*` that calls `jsonDecode`, it builds two copies. In the strict
+    copy each call prints the body it accepted and the value it decoded. In
+    the coerce copy every class gets `coerce: true` and each call goes
+    through `jsonDecodeCoerce`, printing the value, `reason` and
+    `repairCount`. Each body strict accepts must decode to the same
+    `jsonEncode` text under coerce with `reason` and `repairCount` both 0.
+    The one exception is again an infinite `f64`: a `RANGE` reason, no more
+    repairs than the body has infinite numbers, and the same text with only
+    strict's `null`s turned into numbers. On this branch that is 11,595
+    bodies over 14 cases, plus one infinite `f64` in `std_json_typed`.
+    The run fails on a case it finds and does not list. It also names what it
+    does not twin, with the reason:
+    - The classes a coerce header refuses stay strict, and their bodies are
+      counted as kept, not matched. These are the unions and their variants
+      in `json_enum_string`, `json_kind_union`, `json_tagged_union` and
+      `json_rest`. Their sites decode 16 bodies, all in the first three.
+    - The coerce twins of `json_optional_default` drop the `unknown` option
+      (coerce already skips an unknown key, as `"ignore"` does).
+    - The twins of `std_json_typed` give their enum fields the initializer
+      the constructor already sets.
+    - `json_coerce_differential` is skipped: its own twins already decode
+      every body it writes both ways.
+
+    `tests/run.js` runs it with two negatives, `--drop` (one site prints
+    nothing) and `--corrupt` (coerce prints the starting value), and expects
+    each to fail.
+  - `tests/link/json_coerce_stops` has one stop per limit (depth, string,
+    number, total window, map keys) and a syntax error. Each body goes on
+    past its stop, and the case checks the read offset after it and the log
+    cap at `JSON_REPAIR_LOG_CAP`.
+- **Integer conversion reads the text whole (#3512).** An integer field
+  read from a fraction or an exponent goes through `whole()`, which decides
+  on the token's text, so `1e999` into an `i64` is `RANGE`, never a
+  saturated `f64` cast.
+- **Booleans read only `true`, `false`, `1` and `0` (#3514).** A number or
+  numeric string converts only when its text is exactly `1` or `0`.
+  `1.0`, `1e0`, `"1.0"` and `-0` take the default. That is narrower than
+  §5.2's "exact value is 0 or 1" row, and it is §9, question 5's list.
+  `"01"` and `" 1"` already defaulted before this stage, because the
+  numeric-string shape check refuses them.
 - **The coerce state left `JsonDecoder` (#3511).** S2 first put `reason`,
   `stopped`, the conversion tokenizer and the repair log on `JsonDecoder`,
   which grew it from 32 to 72 bytes and moved every strict class's

@@ -24,6 +24,7 @@ struct CJson (class) size=72 align=8 exported
   method clear -> @CJson.clear
   method parseText -> @CJson.parseText
   method parse -> @CJson.parse
+  method parsePart -> @CJson.parsePart
   method blank -> @CJson.blank
   method add -> @CJson.add
   method word -> @CJson.word
@@ -56,6 +57,17 @@ function jsonByteAt(src: u8[], p: i32): i32 -> @jsonByteAt
   escaping: p
   pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function isJsonBlank(c: i32): boolean -> @isJsonBlank [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function isBlankAt(src: u8[], pos: i32): boolean -> @isBlankAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: pos
+  calls: isJsonBlank jsonByteAt
+  pointer src: size=0 writesThrough=false captured=false passedTo=jsonByteAt#0
+  stackSites=0 stackLocals=0
+  callee +0:53 isJsonBlank -> @isJsonBlank
+  callee +0:65 jsonByteAt -> @jsonByteAt
 function jsonHexValue(c: i32): i32 -> @jsonHexValue
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -79,27 +91,33 @@ function CJson.parseText(this: CJson, s: string): i32 -> @CJson.parseText [expor
   callee +2:12 CJson.parse -> @CJson.parse
 function CJson.parse(this: CJson, src: u8[]): i32 -> @CJson.parse [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CJson.parsePart
+  calls: CJson.parsePart
+  pointer this: size=72 writesThrough=true captured=false passedTo=CJson.parsePart#0
+  pointer src: size=0 writesThrough=true captured=true passedTo=CJson.parsePart#1
+  stackSites=0 stackLocals=0
+  callee +0:12 CJson.parsePart -> @CJson.parsePart
+function CJson.parsePart(this: CJson, src: u8[], end: i32): i32 -> @CJson.parsePart [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: src
-  calls: CJson.blank CJson.clear CJson.value
-  pointer this: size=72 writesThrough=true captured=false passedTo=CJson.clear#0 CJson.blank#0 CJson.value#0 CJson.blank#0
-  pointer src: size=0 writesThrough=true captured=true
+  calls: CJson.blank CJson.clear CJson.value isBlankAt nish_panic_overflow
+  pointer this: size=72 writesThrough=true captured=false passedTo=CJson.clear#0 CJson.blank#0 CJson.value#0
+  pointer src: size=0 writesThrough=true captured=true passedTo=isBlankAt#0
   stackSites=0 stackLocals=0
   callee -1:5 CJson.clear -> @CJson.clear
   callee +4:5 CJson.blank -> @CJson.blank
   local +5:11 root: i32 (const)
   callee +5:18 CJson.value -> @CJson.value
-  callee +6:5 CJson.blank -> @CJson.blank
-  local +7:11 ok: boolean (const)
+  callee +7:30 isBlankAt -> @isBlankAt
+  local +10:11 ok: boolean (const)
 function CJson.blank(this: CJson): void -> @CJson.blank [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: jsonByteAt nish_panic_overflow
+  calls: isBlankAt nish_panic_overflow
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -2:9 c: i32 (let)
-  callee -2:13 jsonByteAt -> @jsonByteAt
-  callee +1:11 jsonByteAt -> @jsonByteAt
+  callee -1:12 isBlankAt -> @isBlankAt
 function CJson.add(this: CJson, kind: i32, off: i32, len: i32): i32 -> @CJson.add [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

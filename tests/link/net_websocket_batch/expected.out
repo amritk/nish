@@ -1,0 +1,16 @@
+PASS  batch: the WebSocket opens
+PASS  batch: 16 messages go in one write
+PASS  batch: 15 are echoed
+PASS  batch: and nothing has left
+PASS  batch: the 16th echo sends them all, with no turn between
+PASS  alone: the WebSocket opens
+PASS  alone: one message is held
+PASS  alone: its echo leaves with no turn
+PASS  push: a frame no message asked for waits
+PASS  push: and leaves with the next wait
+PASS  full: the WebSocket opens
+PASS  full: a frame under half the output waits
+PASS  full: one that does not fit behind it is taken
+PASS  full: and both leave with no turn
+PASS  close: the frame held before a close leaves with it
+net_websocket_batch: 15 passed, 0 failed, 0 skipped

@@ -1,8 +1,8 @@
 // `nish:region`'s rules (docs/LANGUAGE.md, "Regions"): what the function a
-// `region`, `regionWith`, `enter` or `enterWith` runs may do while the region
-// is the thread's arena, and where a `Region` handle may travel. They ask the
-// whole-program facts, so `Compilation.checkRegions` runs them once those
-// exist, as it does `nish:secret`'s.
+// `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` runs may
+// do while the region is the thread's arena, and where a `Region` handle may
+// travel. They ask the whole-program facts, so `Compilation.checkRegions` runs
+// them once those exist, as it does `nish:secret`'s.
 //
 // Inside `f` there are two kinds of memory. Region memory is the root `enter`
 // hands `f` and whatever `f` allocates; outer memory is what `arg` reaches.

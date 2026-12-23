@@ -5,11 +5,12 @@
 // The generated goldens -- `tests/self/goldens/` (stage1's `--emit-checked`
 // dump and its siblings) and `tests/differential/goldens/` (the frozen
 // rewrites and their register) -- are written by their generators, never by
-// hand, and CLAUDE.md says so twice: a conflict in one is resolved by
-// regenerating, and a merge that reports no conflict regenerates too, because
-// two changes to different modules can still move the same golden without a
-// textual conflict (#549 after #547). Done by hand that is five commands and a
-// `git rm` per modify/delete conflict; this is all of them.
+// hand (CLAUDE.md, "Generated files"): a conflict in one is resolved by
+// regenerating. A merge that reports no conflict regenerates too
+// (.claude/selfhost.md, "The goldens"), because two changes to different modules
+// can still move the same golden without a textual conflict (#549 after #547).
+// Done by hand that is five commands and a `git rm` per modify/delete conflict;
+// this is all of them.
 //
 //   npm run sync-main                 fetch, merge, regenerate, stage
 //   npm run sync-main -- --continue   after resolving the other conflicts by hand

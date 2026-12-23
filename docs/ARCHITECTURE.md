@@ -921,4 +921,4 @@ frozen, and a third rename stops at `LANGUAGE` and `CLI`.
 | `examples/` | `add.ts`, `hello.ts`, `math.ts`, `strings.ts`, `arrays.ts` (typed arrays across the boundary), `nbody.ts`, `multi/`, `main.c`, `node-host.mjs`, `node-addon.mjs` |
 | `bench/` | `run.mjs`, `README.md`, `{fib,nbody,spectral,sieve,strbuild,vec3}.{ts,c,rs}`, `strbuild-naive.c`, `rss.c`; `sum.ts` and `ffi.mjs` (the WP8 FFI benchmark) |
 | `docs/` | this documentation; `docs/README.md` is the index |
-| `.github/workflows/` | `ci.yml` (Ubuntu, LLVM 18; the `bootstrap` job builds stage1 from the released seed, which is what enforces the rolling freeze), `release.yml` (tag-driven tarball), `release-pr.yml`, `pr-title.yml` |
+| `.github/workflows/` | `ci.yml` (Ubuntu, LLVM 18; the `bootstrap` job builds stage1 from the released seed, which is what enforces the rolling freeze), `release.yml` (tag-driven tarball), `release-pr.yml`, `release-lock.yml` (the Release PR's approval and lock), `pr-title.yml` |

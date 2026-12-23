@@ -210,13 +210,15 @@ and a hand-written loop over `charCodeAt` reads bytes natively but UTF-16
 units under Node (`docs/LANGUAGE.md:12674`), so its order differs between the
 two outside ASCII.
 
-**Build** `std/collate.ts`:
+**Built** in `std/collate.ts`:
 
 - **`collateCompare(a, b)`**: the Unicode Collation Algorithm with CLDR's root
   collation (English adds no tailoring to it), tertiary strength and
   non-ignorable variable weighting, which is what Node with full ICU answers
   for `a.localeCompare(b, "en")`. The locale is pinned, so the linter's
   output does not depend on the machine it runs on, which Spectral's does.
+  vacuum's `OpenLintV1Draft` order is matched up to the difference between two
+  CLDR releases: the one in Go's `x/text` and the one in Node's ICU.
 
 Code point order, vacuum's default, is not built: the linter follows
 Spectral, and a program that wants a byte order already has one in the
@@ -229,16 +231,27 @@ hash, and the CLDR release is the one in the ICU of the Node that
 `.github/workflows/ci.yml` pins, so the differential below is exact. The
 differential's answers are generated fixtures, made under that Node by a
 generator that refuses when `process.versions.cldr` differs from the pinned
-release, so no test reads the test machine's ICU. A
-program that never calls `collateCompare` carries none of them; the stage
-states how much one that does carries. Strings that are all ASCII take a fast
-path. A comparison on the ASCII and common paths allocates nothing; only a
-string that needs canonical reordering or a contraction buffer may (the
-plan's open decision on this). The data's licence is handled per
-`.claude/licensing.md`.
+release, so no test reads the test machine's ICU.
 
-**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE.txt` passes; a
-differential against Node's `localeCompare(b, "en")` over generated strings
+A program that never calls `collateCompare` carries none of the tables. One
+that does carries about 274 KB, 259 KB of it tables, and a `tests/run.js`
+check holds the difference to 280,000 bytes. The comparison has three paths. A
+loop over ASCII and a walk over other text allocate nothing, which a check
+reads from their `.ll`; only a string with combining marks out of canonical
+order, or with a contraction, takes the third path, which copies both strings
+into arrays. Sort keys, built once per side, would allocate on every
+comparison and were rejected. The data's licence is in the module, above the
+tables, and in `THIRD_PARTY_NOTICES.md`.
+
+One answer differs from Node's under the same release. The Gurung Khema vowel
+signs U+1611E and U+16121 to U+16128 decompose canonically, and ICU orders two
+canonically equivalent spellings of them apart (U+16121 U+1611E after
+U+1611E U+16121); the module answers that they are equal, as UTS #10 requires,
+and the fixtures leave those sequences out.
+
+**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE_SHORT.txt` passes on
+206,268 of its 206,298 lines, all but the 30 that hold a lone surrogate, which
+the module reads as U+FFFD; the differential against Node's `localeCompare(b, "en")`
 agrees, and fails on a fast path that compares ASCII bytes (`"a"` against
 `"B"`); invalid UTF-8 neither panics nor recurses.
 

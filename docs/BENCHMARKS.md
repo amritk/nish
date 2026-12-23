@@ -6434,6 +6434,357 @@ Not measured by `bench/run.mjs`, which carries this section over unchanged. `ben
 h2c against h2c-copy in the same round differs by at most 124 kB idle and 3,824 kB holding. At the medians h2c idles 23,620 kB above none, about 23 bytes a slot, and holds 24,796 kB above it; before idled 887,688 kB above none. The 22 bytes a slot that remain are the six arrays the HTTP/2 side indexes by slot (`h2Grow` in `std/net/http-server.ts`), which every slot gets whether or not it sees a preface. `wrk`'s request rates on this box were noise and are not recorded.
 <!-- httparena-held-rss:end -->
 
+<!-- httparena-placement-reading:begin -->
+## HttpArena entry: where Nish places against four board entries on one small machine (WP71 S4)
+
+Not measured by `bench/run.mjs`, which carries this section and the tables after it over unchanged. HttpArena's own `benchmark.sh` ran each of the 21 profiles that `bench/httparena/meta.json` lists on a 4-CPU cloud container, for `nish`, a second run of `nish` as the A-vs-A side, and four entries of HttpArena's board: `rama`, `libuvcpp` and `genhttp-ioxide`, which are standard entries as `nish` is, and `proa`, which is a tuned one. `genhttp-ioxide` does not list the two gRPC profiles, so those have three peers.
+
+- **Sample commits:** the entry at `b61341c3be9647d1f73aaf5cbb0dfae1724deea2`, HttpArena at `3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9`, Nish 0.74.0. The tables are the picture before the performance work that follows them.
+- **Rounds:** five for every side of every profile, with the order of the sides rotated each round, taken on 2026-12-22: 620 samples, none failed. The plain group and the TLS group ran in two containers with the same CPU model, and all sides of a profile ran in one of them. The samples are in [`bench/httparena/placement/results/`](https://github.com/amritk/nish/tree/main/bench/httparena/placement/results), and [the README](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#placement-against-the-board) says how to take them again.
+- **Band:** the largest gap between the two Nish sides in one round, the larger score over the smaller, less 1. A side inside the band of Nish's median is tied with it.
+- **Not HttpArena's figures:** the server and the load generator shared the same four CPUs (the harness pins neither; the Nish entry pins each of its workers to a CPU, as it always does), and 11 profiles ran at a smaller load than the board's ([every value the host file scales](https://github.com/amritk/nish/blob/main/bench/httparena/README.md#what-the-host-file-scales)). No rate below is an HttpArena rate, and none predicts one. Read the places and ratios only.
+- **Peers as patched:** `setup.sh` changed one file of each standard peer so that it builds and starts in the container. Where the kernel has no TLS module, `genhttp-ioxide` encrypts in OpenSSL instead of the kernel, so its TLS rows are not its board configuration. The samples do not record which of the two ran.
+- **Reconnects:** `libuvcpp` reconnected 477 to 544 times in each round of `echo-ws` and `echo-ws-pipeline`, at 512 connections. No other side reconnected on those two. The cause is not known.
+
+### What the places say
+
+- **First alone (1):** `async-db`.
+- **Tied for first, ahead of at least one peer (4):** `baseline` and `limited-conn` with `libuvcpp`, `genhttp-ioxide` and `proa`; `latency-1m` with `genhttp-ioxide` and `proa`; `async` with `libuvcpp`, `genhttp-ioxide` and `proa`.
+- **Cannot be ranked (4):** every peer is inside the band on `latency-10k`, `echo-ws`, `json-h2c` and `unary-grpc`. The table prints "1 of 5" or "1 of 4" for them, which says only that no peer is ahead by more than the band.
+- **Behind at least one peer, not last (7):** `json-comp` (2 of 5), `echo-ws-limited` (2, tied with the three standard peers), `static-h2` (2, tied with `libuvcpp`), `baseline-h3` (2, tied with `libuvcpp`), `static-h3` (2, tied with `libuvcpp` and `genhttp-ioxide`), `json-tls` (3) and `8gbit` (3, tied with `rama` and `genhttp-ioxide`).
+- **Last (5):** every peer is ahead by more than the band on `echo-ws-pipeline`, `connections-1m`, `baseline-h2`, `baseline-h2c` and `unary-grpc-tls`.
+
+The best side is ahead of Nish by more than the band on 12 profiles. Each is a follow-up, not explained here:
+
+| Profile | Nish / best | Best side | A standard peer is ahead too |
+| --- | ---: | --- | --- |
+| `echo-ws-pipeline` | 0.09 | `proa` | yes |
+| `baseline-h2` | 0.27 | `proa` | yes |
+| `unary-grpc-tls` | 0.34 | `proa` | yes |
+| `baseline-h2c` | 0.34 | `rama` | yes |
+| `json-comp` | 0.63 | `proa` | no |
+| `static-h3` | 0.65 | `proa` | no |
+| `connections-1m` | 0.69 | `proa` | yes |
+| `json-tls` | 0.70 | `proa` | yes |
+| `static-h2` | 0.70 | `proa` | no |
+| `8gbit` | 0.71 | `proa` | yes |
+| `baseline-h3` | 0.72 | `proa` | no |
+| `echo-ws-limited` | 0.80 | `proa` | no |
+
+**Three bands are wide because Nish's own rounds split into two rates.** On `baseline-h2c`, `json-h2c` and `unary-grpc`, 8 of the 30 Nish rounds ran at 62,894 to 101,136 requests/s on 188% to 195% of a CPU, and the other 22 at 139,594 or more on 238% to 280%. The bands are 153.2%, 122.0% and 157.7%, so a peer at twice Nish's rate still counts as tied. `baseline-h2c` comes out last even so. The other two get no usable place. The cause is not known ([#3716](https://github.com/amritk/nish/issues/3716)).
+
+### How far to trust each place
+
+The four peers have published results at the same HttpArena commit (`site/data/results/<framework>.json`), so their order here can be checked against their order there. The table compares it at every connection count the board publishes for the profile, scoring both with the formulas of the tables below. "Pairs" counts the pairs of peers that stand in the same order in both. A place is **weak** evidence when the orders differ or when no published count is the one used here (**scaled**). "Beyond the band" means that at least one pair stands the other way round here by more than the A-vs-A band. `genhttp` is `genhttp-ioxide`.
+
+| Profile | Connections here | On the board | Peers' order here | Peers' published order | Pairs in the same order | Evidence |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| `baseline` | 512 | 4,096 | proa, genhttp, libuvcpp, rama | genhttp, proa, libuvcpp, rama | 5 of 6 | **weak**: scaled; order differs, inside the band |
+| `limited-conn` | 512 | 4,096 | proa, libuvcpp, genhttp, rama | genhttp, proa, libuvcpp, rama | 4 of 6 | **weak**: scaled; order differs, beyond the band |
+| `json-comp` | 512 | 4,096; 16,384 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `latency-1m` | 128 | 1,024 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `latency-10k` | 128 | 1,024 | proa, genhttp, rama, libuvcpp | genhttp, rama, proa, libuvcpp | 4 of 6 | **weak**: scaled; order differs, inside the band |
+| `async-db` | 512 | 1,024 | genhttp, proa, rama, libuvcpp | proa, genhttp, rama, libuvcpp | 5 of 6 | **weak**: scaled; order differs, beyond the band |
+| `echo-ws` | 512 | 512; 4,096; 16,384 | proa, rama, libuvcpp, genhttp | proa, genhttp, libuvcpp, rama | 3 of 6 | **weak**: order differs, inside the band |
+| `echo-ws-pipeline` | 512 | 512; 4,096; 16,384 | proa, genhttp, rama, libuvcpp | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `echo-ws-limited` | 512 | 512; 4,096 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `async` | 4,096 | 32,000 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | **weak**: scaled |
+| `connections-1m` | 16,000 | 1,000,000 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: scaled; order differs, inside the band |
+| `json-tls` | 512 | 4,096 | proa, rama, libuvcpp, genhttp | proa, genhttp, rama, libuvcpp | 4 of 6 | **weak**: scaled; order differs, beyond the band |
+| `8gbit` | 32 | 512 | proa, libuvcpp, rama, genhttp | proa, genhttp, rama, libuvcpp | 3 of 6 | **weak**: scaled; order differs, beyond the band |
+| `baseline-h2` | 256 | 256; 1,024 | proa, rama, libuvcpp, genhttp | proa, genhttp, rama, libuvcpp (256); genhttp, proa, rama, libuvcpp (1,024) | 4 of 6 (256), 3 of 6 (1,024) | **weak**: order differs, beyond the band |
+| `static-h2` | 256 | 256; 1,024 | proa, libuvcpp, genhttp, rama | libuvcpp, proa, genhttp, rama (256); proa, libuvcpp, genhttp, rama (1,024) | 5 of 6 (256), 6 of 6 (1,024) | **weak**: order differs, beyond the band |
+| `baseline-h2c` | 256 | 256; 1,024; 4,096 | rama, libuvcpp, proa, genhttp | proa, genhttp, libuvcpp, rama (256); proa, genhttp, rama, libuvcpp (1,024); genhttp, proa, rama, libuvcpp (4,096) | 1 of 6 (256), 2 of 6 (1,024), 1 of 6 (4,096) | **weak**: order differs, inside the band |
+| `json-h2c` | 256 | 1,024; 4,096 | rama, proa, genhttp, libuvcpp | proa, genhttp, rama, libuvcpp | 4 of 6 | **weak**: scaled; order differs, inside the band |
+| `baseline-h3` | 64 | 64 | proa, libuvcpp, genhttp, rama | proa, genhttp, libuvcpp, rama | 5 of 6 | **weak**: order differs, inside the band |
+| `static-h3` | 64 | 64 | proa, genhttp, libuvcpp, rama | proa, genhttp, libuvcpp, rama | 6 of 6 | same order at the same load |
+| `unary-grpc` | 256 | 256; 1,024 | proa, rama, libuvcpp | proa, libuvcpp, rama | 2 of 3 | **weak**: order differs, inside the band |
+| `unary-grpc-tls` | 256 | 256; 1,024 | proa, rama, libuvcpp | proa, libuvcpp, rama | 2 of 3 | **weak**: order differs, beyond the band |
+
+- The orders agree at every compared count on 4 of the 21 profiles: `json-comp`, `latency-1m`, `async` and `static-h3`. The first three are scaled, which leaves `static-h3` as the only place that is not weak evidence by this rule. Even there the gaps differ: `genhttp-ioxide` published twice `libuvcpp`'s rate and leads it by 3% here.
+- On 7 profiles a pair of peers is reversed by more than the band: `limited-conn`, `async-db`, `json-tls`, `8gbit`, `baseline-h2`, `static-h2` and `unary-grpc-tls`. That includes `async-db`, the one profile Nish leads alone.
+- On the other 10 the reversed pairs are inside the band. The band is Nish's own spread, so it says nothing about how steady the peers are. On `json-h2c` it hides a clear reversal: `rama` is 1.81 times `genhttp-ioxide` here and their rounds do not overlap, while the board has `genhttp-ioxide` ahead at both counts it publishes.
+- Over all the compared counts, 137 of 192 pairs stand in the same order.
+
+These places compare the sides on this machine. They do not show what rank Nish would take on HttpArena's.
+<!-- httparena-placement-reading:end -->
+
+<!-- httparena-placement:begin -->
+### Profiles of the plain group
+
+- `baseline`, `limited-conn`, `json-comp`, `latency-1m`, `latency-10k`, `async-db`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `async`, `connections-1m`: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 16 GiB, HttpArena `3433ebf3eb09`, Nish 0.74.0 with the entry of `b61341c3be96`, harness `22fdb4e9`, machine `73405306`.
+- rama: not as the board runs it, because setup.sh changed `frameworks/rama/src/server.rs`.
+- libuvcpp: not as the board runs it, because setup.sh changed `frameworks/libuvcpp/Dockerfile`.
+- genhttp-ioxide: not as the board runs it, because setup.sh changed `frameworks/genhttp-ioxide/Program.cs`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 313,111 | 334,332 (proa, tuned) | 0.94 | 27.9% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `limited-conn` | requests/s | 202,542 | 229,708 (proa, tuned) | 0.88 | 20.2% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `json-comp` | requests/s x (smallest body / own body)^2 | 49,657 | 78,828 (proa, tuned) | 0.63 | 22.3% | 2 of 5 |
+| `latency-1m` | latency score of 100 | 91.1 | 94.1 (proa, tuned) | 0.97 | 12.6% | 1 of 5, tied with genhttp-ioxide, proa |
+| `latency-10k` | latency score of 100 | 88.8 | 95.4 (proa, tuned) | 0.93 | 25.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `async-db` | requests/s | 43,685 | 43,685 (nish) | 1.00 | 7.2% | 1 of 5 |
+| `echo-ws` | requests/s | 377,845 | 412,861 (proa, tuned) | 0.92 | 13.1% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `echo-ws-pipeline` | requests/s | 618,089 | 6,647,600 (proa, tuned) | 0.09 | 8.5% | 5 of 5 |
+| `echo-ws-limited` | requests/s | 226,162 | 284,399 (proa, tuned) | 0.80 | 23.3% | 2 of 5, tied with rama, libuvcpp, genhttp-ioxide |
+| `async` | requests/s | 246,202 | 263,845 (proa, tuned) | 0.93 | 37.3% | 1 of 5, tied with libuvcpp, genhttp-ioxide, proa |
+| `connections-1m` | held-connection score of 100 | 67.9 | 98.7 (proa, tuned) | 0.69 | 10.5% | 5 of 5 |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 334,332 | 241,060 to 347,944 |
+| nish-again | standard | 5 | 318,535 | 268,043 to 368,793 |
+| nish | standard | 5 | 313,111 | 286,019 to 370,385 |
+| genhttp-ioxide | standard | 5 | 305,156 | 264,861 to 316,127 |
+| libuvcpp | standard | 5 | 271,909 | 259,888 to 308,433 |
+| rama | standard | 5 | 221,784 | 189,930 to 238,736 |
+
+**`limited-conn`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 229,708 | 177,202 to 250,529 |
+| libuvcpp | standard | 5 | 204,560 | 173,043 to 213,709 |
+| nish | standard | 5 | 202,542 | 177,243 to 215,237 |
+| nish-again | standard | 5 | 187,909 | 172,805 to 212,988 |
+| genhttp-ioxide | standard | 5 | 181,213 | 156,441 to 199,583 |
+| rama | standard | 5 | 161,868 | 143,724 to 164,961 |
+
+**`json-comp`** (requests/s x (smallest body / own body)^2)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | bytes a response |
+| --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 78,828 | 77,337 to 84,007 | 97,803 (95,843 to 104,169) | 1,444 (1,443 to 1,444) |
+| nish | standard | 5 | 49,657 | 44,614 to 51,802 | 104,542 (93,940 to 109,127) | 1,881 (1,881 to 1,883) |
+| nish-again | standard | 5 | 47,533 | 42,365 to 51,921 | 100,064 (89,162 to 109,512) | 1,881 (1,881 to 1,883) |
+| genhttp-ioxide | standard | 5 | 32,540 | 31,634 to 34,135 | 56,904 (55,256 to 59,688) | 1,714 (1,713 to 1,715) |
+| libuvcpp | standard | 5 | 23,921 | 21,590 to 26,856 | 29,141 (26,247 to 32,667) | 1,430 (1,429 to 1,431) |
+| rama | standard | 5 | 21,974 | 20,955 to 23,741 | 21,959 (20,956 to 23,736) | 1,296 (1,296 to 1,297) |
+
+**`latency-1m`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 94.1 | 92.3 to 96.4 | 39,948 (39,940 to 39,976) | 11.72 us (11.59 us to 12.71 us) | 574 us (448 us to 645 us) | 120 us (108 us to 179 us) |
+| nish | standard | 5 | 91.1 | 77.9 to 94.2 | 39,968 (39,938 to 39,973) | 10.89 us (10.12 us to 13.50 us) | 2.73 ms (1.86 ms to 2.87 ms) | 160 us (137 us to 225 us) |
+| genhttp-ioxide | standard | 5 | 86.4 | 77.8 to 89.7 | 39,955 (39,940 to 39,959) | 14.32 us (13.59 us to 16.70 us) | 793 us (637 us to 1.29 ms) | 136 us (104 us to 144 us) |
+| nish-again | standard | 5 | 82.9 | 72.0 to 92.4 | 39,952 (39,910 to 39,965) | 12.81 us (10.69 us to 14.76 us) | 2.68 ms (2.12 ms to 2.99 ms) | 174 us (150 us to 276 us) |
+| libuvcpp | standard | 5 | 76.1 | 74.9 to 82.0 | 39,957 (39,946 to 39,971) | 18.12 us (15.70 us to 18.29 us) | 1.06 ms (649 us to 1.28 ms) | 144 us (128 us to 165 us) |
+| rama | standard | 5 | 74.5 | 73.6 to 75.5 | 39,952 (39,949 to 39,957) | 19.61 us (18.71 us to 19.83 us) | 859 us (815 us to 992 us) | 139 us (134 us to 152 us) |
+
+**`latency-10k`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 95.4 | 85.7 to 99.3 | 9,992 (9,984 to 9,992) | 16.44 us (15.11 us to 20.87 us) | 248 us (218 us to 289 us) | 126 us (107 us to 144 us) |
+| nish-again | standard | 5 | 88.8 | 70.9 to 89.2 | 9,991 (9,988 to 9,992) | 16.30 us (15.33 us to 22.90 us) | 1.67 ms (1.42 ms to 2.12 ms) | 149 us (142 us to 179 us) |
+| nish | standard | 5 | 88.8 | 83.0 to 89.8 | 9,988 (9,982 to 9,992) | 16.09 us (14.82 us to 18.43 us) | 1.47 ms (1.12 ms to 1.70 ms) | 145 us (135 us to 150 us) |
+| genhttp-ioxide | standard | 5 | 86.0 | 73.1 to 90.7 | 9,991 (9,984 to 9,993) | 20.95 us (19.59 us to 26.02 us) | 259 us (224 us to 333 us) | 121 us (104 us to 184 us) |
+| rama | standard | 5 | 85.3 | 84.6 to 87.6 | 9,990 (9,990 to 9,993) | 22.78 us (20.95 us to 23.26 us) | 233 us (221 us to 281 us) | 100 us (97 us to 114 us) |
+| libuvcpp | standard | 5 | 79.7 | 74.3 to 85.1 | 9,992 (9,987 to 9,994) | 24.99 us (22.64 us to 28.49 us) | 273 us (215 us to 277 us) | 112 us (104 us to 137 us) |
+
+**`async-db`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| nish | standard | 5 | 43,685 | 42,819 to 44,840 |
+| nish-again | standard | 5 | 42,811 | 41,817 to 43,511 |
+| genhttp-ioxide | standard | 5 | 34,477 | 34,099 to 35,918 |
+| proa | tuned | 5 | 22,949 | 20,244 to 25,149 |
+| rama | standard | 5 | 21,827 | 20,932 to 23,028 |
+| libuvcpp | standard | 5 | 17,143 | 16,778 to 18,171 |
+
+**`echo-ws`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 412,861 | 401,920 to 453,396 |
+| nish-again | standard | 5 | 388,175 | 344,999 to 424,264 |
+| nish | standard | 5 | 377,845 | 371,622 to 423,376 |
+| rama | standard | 5 | 364,264 | 331,145 to 411,000 |
+| libuvcpp | standard | 5 | 356,787 | 326,356 to 375,532 |
+| genhttp-ioxide | standard | 5 | 352,217 | 336,967 to 369,315 |
+
+**`echo-ws-pipeline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 6,647,600 | 6,224,096 to 7,116,611 |
+| genhttp-ioxide | standard | 5 | 4,428,864 | 4,229,795 to 4,933,926 |
+| rama | standard | 5 | 4,374,972 | 4,126,563 to 4,456,902 |
+| libuvcpp | standard | 5 | 4,367,142 | 4,104,236 to 4,526,825 |
+| nish-again | standard | 5 | 622,190 | 562,578 to 646,207 |
+| nish | standard | 5 | 618,089 | 565,127 to 675,108 |
+
+**`echo-ws-limited`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 284,399 | 214,142 to 329,566 |
+| libuvcpp | standard | 5 | 230,655 | 212,867 to 248,222 |
+| nish | standard | 5 | 226,162 | 182,323 to 258,046 |
+| nish-again | standard | 5 | 224,853 | 201,904 to 229,084 |
+| genhttp-ioxide | standard | 5 | 222,840 | 197,997 to 236,053 |
+| rama | standard | 5 | 212,644 | 180,814 to 219,782 |
+
+**`async`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 263,845 | 224,240 to 269,541 |
+| nish-again | standard | 5 | 246,645 | 177,225 to 259,384 |
+| nish | standard | 5 | 246,202 | 222,076 to 269,578 |
+| genhttp-ioxide | standard | 5 | 191,649 | 172,673 to 237,145 |
+| libuvcpp | standard | 5 | 184,914 | 131,791 to 200,086 |
+| rama | standard | 5 | 121,037 | 116,048 to 132,335 |
+
+**`connections-1m`** (held-connection score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | held | CPU a request | memory a connection | p50 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 98.7 | 96.8 to 99.9 | 16,000 (16,000 to 16,000) | 44.95 us (42.22 us to 46.80 us) | 4.9 KiB (4.9 KiB to 5.0 KiB) | 119 us (116 us to 126 us) | 324 us (301 us to 597 us) |
+| libuvcpp | standard | 5 | 79.7 | 78.0 to 81.2 | 16,000 (16,000 to 16,000) | 69.83 us (66.13 us to 73.24 us) | 7.8 KiB (7.8 KiB to 7.8 KiB) | 139 us (135 us to 146 us) | 382 us (350 us to 783 us) |
+| genhttp-ioxide | standard | 5 | 76.7 | 74.8 to 78.0 | 16,000 (16,000 to 16,000) | 48.92 us (44.16 us to 53.24 us) | 26.0 KiB (25.8 KiB to 26.1 KiB) | 125 us (118 us to 128 us) | 394 us (381 us to 508 us) |
+| rama | standard | 5 | 76.3 | 74.3 to 79.5 | 16,000 (16,000 to 16,000) | 49.96 us (46.06 us to 51.36 us) | 24.5 KiB (24.4 KiB to 24.5 KiB) | 116 us (111 us to 120 us) | 434 us (295 us to 644 us) |
+| nish-again | standard | 5 | 69.1 | 65.5 to 71.4 | 16,000 (16,000 to 16,000) | 51.73 us (43.79 us to 59.20 us) | 50.3 KiB (50.2 KiB to 50.4 KiB) | 114 us (103 us to 124 us) | 1.55 ms (1.06 ms to 1.73 ms) |
+| nish | standard | 5 | 67.9 | 64.6 to 71.1 | 16,000 (16,000 to 16,000) | 52.27 us (46.06 us to 58.24 us) | 50.3 KiB (50.3 KiB to 50.4 KiB) | 115 us (104 us to 125 us) | 1.73 ms (1.35 ms to 2.12 ms) |
+
+### Profiles of the tls group
+
+- `json-tls`, `8gbit`, `baseline-h2`, `static-h2`, `baseline-h2c`, `json-h2c`, `baseline-h3`, `static-h3`, `unary-grpc`, `unary-grpc-tls`: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 16 GiB, HttpArena `3433ebf3eb09`, Nish 0.74.0 with the entry of `b61341c3be96`, harness `22fdb4e9`, machine `37d7bd39`.
+- rama: not as the board runs it, because setup.sh changed `frameworks/rama/src/server.rs`.
+- libuvcpp: not as the board runs it, because setup.sh changed `frameworks/libuvcpp/Dockerfile`.
+- genhttp-ioxide: not as the board runs it, because setup.sh changed `frameworks/genhttp-ioxide/Program.cs`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `json-tls` | requests/s | 89,855 | 128,709 (proa, tuned) | 0.70 | 13.0% | 3 of 5 |
+| `8gbit` | latency score of 100 | 63.7 | 90.2 (proa, tuned) | 0.71 | 23.0% | 3 of 5, tied with rama, genhttp-ioxide |
+| `baseline-h2` | requests/s | 220,763 | 813,607 (proa, tuned) | 0.27 | 6.0% | 5 of 5 |
+| `static-h2` | requests/s | 80,430 | 114,554 (proa, tuned) | 0.70 | 18.6% | 2 of 5, tied with libuvcpp |
+| `baseline-h2c` | requests/s | 247,657 | 721,122 (rama) | 0.34 | 153.2% | 5 of 5 |
+| `json-h2c` | requests/s | 139,594 | 296,188 (rama) | 0.47 | 122.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+| `baseline-h3` | requests/s | 278,412 | 384,879 (proa, tuned) | 0.72 | 20.0% | 2 of 5, tied with libuvcpp |
+| `static-h3` | requests/s | 39,929 | 61,682 (proa, tuned) | 0.65 | 28.1% | 2 of 5, tied with libuvcpp, genhttp-ioxide |
+| `unary-grpc` | requests/s | 242,351 | 581,854 (proa, tuned) | 0.42 | 157.7% | 1 of 4, tied with rama, libuvcpp, proa |
+| `unary-grpc-tls` | requests/s | 178,727 | 520,451 (proa, tuned) | 0.34 | 8.9% | 4 of 4 |
+
+**`json-tls`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 128,709 | 119,713 to 163,079 |
+| rama | standard | 5 | 106,839 | 88,575 to 119,594 |
+| nish-again | standard | 5 | 94,394 | 77,981 to 101,578 |
+| nish | standard | 5 | 89,855 | 81,720 to 103,934 |
+| libuvcpp | standard | 5 | 75,789 | 63,351 to 80,359 |
+| genhttp-ioxide | standard | 5 | 70,604 | 46,392 to 83,675 |
+
+**`8gbit`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 90.2 | 87.9 to 91.8 | 4,985 (4,981 to 4,988) | 54.65 us (46.65 us to 56.10 us) | 1.71 ms (1.07 ms to 1.94 ms) | 364 us (360 us to 382 us) |
+| libuvcpp | standard | 5 | 85.1 | 80.4 to 87.4 | 4,988 (4,985 to 4,990) | 75.49 us (73.03 us to 87.51 us) | 595 us (457 us to 768 us) | 207 us (194 us to 223 us) |
+| rama | standard | 5 | 74.2 | 69.5 to 82.0 | 4,992 (4,988 to 4,993) | 77.71 us (64.28 us to 98.06 us) | 1.88 ms (835 us to 2.20 ms) | 389 us (367 us to 409 us) |
+| nish | standard | 5 | 63.7 | 60.6 to 73.5 | 4,966 (4,963 to 4,972) | 85.86 us (68.52 us to 93.95 us) | 6.67 ms (5.51 ms to 7.40 ms) | 466 us (434 us to 501 us) |
+| nish-again | standard | 5 | 62.1 | 55.9 to 63.8 | 4,966 (4,961 to 4,971) | 89.94 us (86.15 us to 103.30 us) | 7.55 ms (6.71 ms to 9.35 ms) | 492 us (449 us to 552 us) |
+| genhttp-ioxide | standard | 5 | 60.5 | 58.5 to 66.8 | 4,987 (4,984 to 4,991) | 102.65 us (90.21 us to 118.46 us) | 3.86 ms (3.00 ms to 6.50 ms) | 444 us (420 us to 497 us) |
+
+**`baseline-h2`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 813,607 | 695,415 to 889,686 |
+| rama | standard | 5 | 734,268 | 614,378 to 771,597 |
+| libuvcpp | standard | 5 | 676,126 | 606,365 to 785,956 |
+| genhttp-ioxide | standard | 5 | 635,803 | 569,685 to 689,430 |
+| nish-again | standard | 5 | 223,372 | 216,641 to 226,503 |
+| nish | standard | 5 | 220,763 | 210,806 to 225,295 |
+
+**`static-h2`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 114,554 | 103,764 to 132,818 |
+| libuvcpp | standard | 5 | 83,505 | 76,345 to 96,487 |
+| nish | standard | 5 | 80,430 | 66,753 to 87,974 |
+| nish-again | standard | 5 | 74,176 | 69,179 to 84,628 |
+| genhttp-ioxide | standard | 5 | 50,079 | 46,649 to 52,181 |
+| rama | standard | 5 | 36,040 | 30,409 to 38,675 |
+
+**`baseline-h2c`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| rama | standard | 5 | 721,122 | 617,224 to 757,964 |
+| libuvcpp | standard | 5 | 680,413 | 643,683 to 717,391 |
+| proa | tuned | 5 | 629,763 | 577,549 to 877,159 |
+| genhttp-ioxide | standard | 5 | 627,667 | 491,775 to 730,118 |
+| nish | standard | 5 | 247,657 | 98,073 to 299,907 |
+| nish-again | standard | 5 | 223,661 | 97,824 to 433,082 |
+
+**`json-h2c`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| rama | standard | 5 | 296,188 | 245,044 to 310,085 |
+| proa | tuned | 5 | 292,955 | 267,221 to 332,922 |
+| genhttp-ioxide | standard | 5 | 163,990 | 138,524 to 180,033 |
+| nish-again | standard | 5 | 148,732 | 62,894 to 184,498 |
+| libuvcpp | standard | 5 | 145,099 | 132,201 to 150,964 |
+| nish | standard | 5 | 139,594 | 81,415 to 164,338 |
+
+**`baseline-h3`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 384,879 | 372,317 to 457,135 |
+| nish | standard | 5 | 278,412 | 270,100 to 310,924 |
+| nish-again | standard | 5 | 259,012 | 230,009 to 315,201 |
+| libuvcpp | standard | 5 | 240,797 | 216,345 to 260,529 |
+| genhttp-ioxide | standard | 5 | 227,014 | 208,987 to 245,735 |
+| rama | standard | 5 | 188,965 | 158,179 to 196,882 |
+
+**`static-h3`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 61,682 | 48,816 to 62,863 |
+| nish | standard | 5 | 39,929 | 37,969 to 42,591 |
+| nish-again | standard | 5 | 37,170 | 33,242 to 42,073 |
+| genhttp-ioxide | standard | 5 | 32,272 | 31,146 to 40,431 |
+| libuvcpp | standard | 5 | 31,353 | 26,084 to 35,201 |
+| rama | standard | 5 | 22,561 | 21,234 to 25,336 |
+
+**`unary-grpc`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 581,854 | 517,021 to 590,137 |
+| rama | standard | 5 | 381,952 | 354,795 to 404,589 |
+| libuvcpp | standard | 5 | 314,743 | 312,143 to 361,952 |
+| nish | standard | 5 | 242,351 | 215,080 to 259,027 |
+| nish-again | standard | 5 | 220,540 | 85,310 to 308,568 |
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+
+**`unary-grpc-tls`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| proa | tuned | 5 | 520,451 | 513,208 to 559,487 |
+| rama | standard | 5 | 334,353 | 283,526 to 365,170 |
+| libuvcpp | standard | 5 | 295,201 | 257,295 to 317,377 |
+| nish | standard | 5 | 178,727 | 154,418 to 179,316 |
+| nish-again | standard | 5 | 168,135 | 163,944 to 176,866 |
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+<!-- httparena-placement:end -->
+
 <!-- http-lazy-slots:begin -->
 ## Http1Server lazy slots: start-up RSS and throughput (WP39 H1, #744)
 
@@ -8188,3 +8539,214 @@ that and its other causes of failure with stand-ins for the servers.
 So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
 20 ids. For 500 the evidence is the plan alone, and a hash join that built its
 hash from `v`, or needed more than one batch, would not keep the order.
+
+## WP56 S2: a file generator with a string builder
+
+The generator of
+[WP56 S0](#wp56-s0-a-file-generators-peak-memory-by-file-count), run again with
+`builder.ts` beside `naive.ts` and `today.ts`:
+`bash bench/wp56-generator/run.sh`. `builder.ts` is `today.ts` with a
+`builder()` from `nish:string` where `today.ts` pushes into `parts`, and it
+writes the same files, which the script checks. "Over the 0-file run" is what
+generation added on top of the spec and the model.
+
+The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads, `taskset -c 1`, 5
+interleaved rounds. Each figure is a median with its spread, MB is 1,000,000
+bytes, and a `band` is the largest gap in any one round between a program and
+a byte-identical copy of itself. The bench code is the squash commit on `main`
+that adds this section; both runs below were at a pre-squash branch commit
+whose bench code the squash carries unchanged.
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive.ts` | 0 files | 0.00 | 85.13 | 85.13 to 85.13 | 0.13 | 0.00 | 104 | 90 to 121 | 14 |
+| `naive.ts` | 1,000 files | 2.56 | 164.04 | 164.04 to 164.04 | 0.00 | 78.91 | 135 | 130 to 149 | 26 |
+| `naive.ts` | 2,000 files | 5.12 | 276.76 | 276.76 to 276.76 | 0.00 | 191.63 | 202 | 194 to 210 | 13 |
+| `naive.ts` | 4,000 files | 10.25 | 593.95 | 593.95 to 593.95 | 0.00 | 508.82 | 395 | 374 to 463 | 48 |
+| `naive.ts` | 8,000 files | 20.50 | 1608.32 | 1608.31 to 1608.32 | 0.00 | 1523.19 | 938 | 900 to 1100 | 260 |
+| `today.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 94 | 90 to 129 | 16 |
+| `today.ts` | 1,000 files | 2.56 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 96 to 110 | 13 |
+| `today.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 116 | 110 to 121 | 10 |
+| `today.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 134 | 130 to 189 | 53 |
+| `today.ts` | 8,000 files | 20.50 | 85.92 | 85.92 to 85.92 | 0.00 | 0.79 | 210 | 168 to 248 | 82 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.39 | 155.39 to 155.39 | 0.00 | 70.25 | 134 | 125 to 151 | 9 |
+| `builder.ts` | 0 files | 0.00 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 98 | 91 to 109 | 13 |
+| `builder.ts` | 1,000 files | 2.56 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 105 | 96 to 162 | 48 |
+| `builder.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 111 | 108 to 121 | 23 |
+| `builder.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 145 | 133 to 166 | 31 |
+| `builder.ts` | 8,000 files | 20.50 | 85.79 | 85.79 to 85.79 | 0.00 | 0.66 | 180 | 168 to 248 | 40 |
+| `builder.ts` | one file, 3,951 schemas | 10.00 | 105.19 | 105.19 to 105.19 | 0.00 | 20.05 | 126 | 107 to 148 | 21 |
+
+| gate | `naive.ts` | `today.ts` | `builder.ts` |
+| --- | --- | --- | --- |
+| G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 | missed: 0.66 MB over, band 0.00 |
+| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.39 MB, limit 110.14 MB | met: 105.19 MB, limit 110.14 MB |
+
+`builder.ts` meets G2. Its one 10.00 MB file costs 20.05 MB over the 0-file
+run, against 70.25 MB for `today.ts`: the text once in the builder, and once
+more in the string `toString` makes for the write.
+
+It misses G1, as `today.ts` does, because `index.ts` has one line per file and
+the program holds the whole of it before writing it.
+`bash bench/wp56-generator/run.sh --no-index` measures copies of the three
+programs that write no index. It was run straight after the run above, on the
+same CPU, with 5 interleaved rounds:
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive-no-index.ts` | 0 files | 0.00 | 85.00 | 85.00 to 85.13 | 0.13 | 0.00 | 96 | 88 to 203 | 93 |
+| `naive-no-index.ts` | 1,000 files | 2.53 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 106 | 95 to 129 | 29 |
+| `naive-no-index.ts` | 2,000 files | 5.06 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 120 | 113 to 122 | 27 |
+| `naive-no-index.ts` | 4,000 files | 10.12 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 153 | 135 to 167 | 20 |
+| `naive-no-index.ts` | 8,000 files | 20.25 | 85.26 | 85.26 to 85.26 | 0.00 | 0.26 | 182 | 166 to 198 | 64 |
+| `today-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 93 | 87 to 104 | 17 |
+| `today-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 97 to 128 | 26 |
+| `today-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 124 | 104 to 131 | 14 |
+| `today-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 136 | 129 to 147 | 17 |
+| `today-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.12 to 85.14 | 0.01 | 0.00 | 179 | 176 to 202 | 33 |
+| `builder-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 90 | 81 to 111 | 26 |
+| `builder-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 104 | 93 to 119 | 10 |
+| `builder-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 120 | 118 to 122 | 15 |
+| `builder-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 132 | 130 to 151 | 50 |
+| `builder-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 176 | 165 to 194 | 22 |
+
+Without the index, `builder.ts` and `today.ts` meet G1: neither peak differs
+between 1,000 and 8,000 files. `naive.ts` still misses it, by 0.13 MB with a
+band of 0.00. Wall time is listed for scale and no gate reads it.
+
+## WP109 S10: how much of a TLS response is AES-GCM
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+WP109 S10 planned wider AES-GCM kernels (VAES and VPCLMULQDQ) in
+`runtime/runtime-aes.c`, and first asked whether a faster cipher could move
+`static-h2` past its band. By arithmetic from the shares below, with the
+encodings the profile asks for, a cipher twice as fast, which is what the plan
+assumed, does not. A free one does not either, so the kernels were not written.
+
+The question is one of share. The placement run above gives `static-h2` a band
+of 18.6% and `json-tls` one of 13.0%. By Amdahl's law a cipher twice as fast
+passes 18.6% only if AES-GCM is at least 31.4% of the time, and a cipher that
+costs nothing only from 15.7%. For `json-tls` the two are 23.0% and 11.5%.
+
+**The run:** 2026-12-23, `main` at `c01db586`, Intel(R) Xeon(R) Processor @
+2.30GHz, 4 CPUs, with VAES and VPCLMULQDQ present and unused. The server is
+`bench/httparena/main.ts` built with
+`nish -g --allow-panics --profile speed --link`, against a byte-identical copy
+of itself. There were 5 interleaved rounds with the order of the two swapped
+each round, and every counted response was a 2xx. The client is h2load (nghttp2
+1.59.0), `-D 4 --warm-up-time=2`. `perf record -a -e cpu-clock -F 999` sampled
+the whole machine for 3.2 s after the warm-up. The connections were open by
+then, and no sample fell in the RSA code of a handshake. "AES-GCM" is the
+samples in the kernels of `runtime/runtime-aes.c`. The `json-tls` rows were
+taken after the others, in 5 rounds of their own.
+
+- **One worker:** the server on CPU 0 and h2load on CPUs 1 to 3,
+  `-c 32 -m 32 -t 2`. The share is of the server's CPU time.
+- **Four workers:** the server and h2load share CPUs 0 to 3, as the placement
+  run's did, `-c 256 -m 32 -t 4`, or `--h1 -c 512 -t 4` for `json-tls`. The
+  share is of the server's and h2load's CPU time together, because a cycle
+  saved in one is only a part of what the two compete for.
+- **Encodings:** `static-h2` sends `accept-encoding: br;q=1, gzip;q=0.8`
+  ([WP73](https://github.com/amritk/nish/blob/main/docs/wp73-brotli.md)), so the "br, gzip" rows are the profile's load and
+  the decision rests on them. They carry 17.4 KB per response. The placement
+  run at HttpArena `3433ebf3eb09` recorded 16.8 KB
+  (`bench/httparena/placement/results/tls/static-h2.jsonl`, bandwidth over
+  rate). The "none" rows send no such header, so each file goes out whole at
+  41 KB. **That is not the profile's load**; they show how the share grows
+  with the bytes.
+- **`json-tls` bodies:** the 8 items of
+  `tests/link/httparena_entry/dataset.json` repeated to 50. The row asks for
+  10, 20 and 30 of them, 3.6 KB per response, chosen to match the 3.7 KB the
+  placement run recorded. The "larger" row asks for 25, 40 and 50, the counts
+  `json-comp` uses, at 6.6 KB. Neither sends an `accept-encoding`.
+
+The driver, the seal bench, the two variants and the commands that ran them
+are not in the repository. They are given in full in the "Reproducing" section
+of [PR #3867](https://github.com/amritk/nish/pull/3867).
+
+Each cell is a median and its spread. The band is the largest gap in one round
+between the two copies, the larger rate over the smaller, less 1.
+
+| shape | encodings | side | requests/s | band | AES-GCM, % |
+| --- | --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | server | 18,566 (16,998 to 22,531) | 66.6% | 10.94 (9.16 to 12.66) |
+| | | its copy | 16,783 (12,108 to 23,218) | | 11.53 (10.43 to 13.33) |
+| `static-h2`, four workers | br, gzip | server | 71,852 (63,460 to 75,810) | 34.2% | 10.23 (9.43 to 10.41) |
+| | | its copy | 68,135 (53,607 to 76,987) | | 10.20 (9.96 to 11.04) |
+| not the profile's load: `static-h2`, one worker | none | server | 15,142 (13,435 to 17,563) | 36.7% | 20.47 (19.22 to 20.58) |
+| | | its copy | 14,351 (9,826 to 15,046) | | 19.63 (17.59 to 20.74) |
+| not the profile's load: `static-h2`, four workers | none | server | 48,221 (45,246 to 53,423) | 11.0% | 16.88 (15.01 to 18.09) |
+| | | its copy | 47,938 (44,064 to 51,714) | | 15.68 (14.97 to 17.60) |
+| `json-tls`, four workers | none | server | 140,475 (139,122 to 165,030) | 18.4% | 5.02 (4.89 to 5.40) |
+| | | its copy | 151,753 (141,353 to 166,086) | | 5.01 (4.71 to 5.32) |
+| `json-tls`, four workers, larger | none | server | 104,638 (95,176 to 117,865) | 7.3% | 6.27 (5.64 to 6.36) |
+| | | its copy | 105,622 (99,721 to 112,300) | | 6.18 (5.61 to 6.60) |
+
+What the largest share seen in each shape would allow, which is arithmetic from
+the share and not a measurement:
+
+| shape | encodings | largest share | cipher twice as fast | cipher free |
+| --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | 13.33% | 1.07x | 1.15x |
+| `static-h2`, four workers | br, gzip | 11.04% | 1.06x | 1.12x |
+| not the profile's load: `static-h2`, one worker | none | 20.74% | 1.12x | 1.26x |
+| not the profile's load: `static-h2`, four workers | none | 18.09% | 1.10x | 1.22x |
+| `json-tls`, four workers | none | 5.40% | 1.03x | 1.06x |
+| `json-tls`, four workers, larger | none | 6.60% | 1.03x | 1.07x |
+
+With the load `static-h2` sends, a cipher twice as fast gives at most 1.07x and
+a free one at most 1.15x, both inside the 18.6% band. `json-tls` stays inside
+its 13.0% the same way at both body sizes. Every one of those is also inside
+this run's own band for its row. Only the load the profile does not send would
+let a free cipher past 18.6%, and there a real one would have to be more than
+four times as fast.
+
+What this run does not show:
+
+- "AES-GCM" leaves out the part of GCM written in Nish, such as the length
+  block's GHASH in `std/crypto/aes.ts`, which wider kernels would not replace.
+- With four workers, h2load takes part of the same CPUs. Of the server's time
+  alone, AES-GCM on `static-h2` with br, gzip is 15.56% (14.43 to 16.76). If
+  the server had the machine to itself, a cipher twice as fast would give 1.09x
+  at the largest of those, inside 18.6%. A free one would give 1.20x, just past
+  it, and a real one would have to be about 16 times as fast to pass. The
+  placement run shares its CPUs, so this is not its case.
+- The files are stand-ins, random bytes at sizes chosen for this run and not
+  HttpArena's: 14 with a `.br` of 3 to 20 KB and 6 `.woff2` of 22 to 45 KB,
+  which matches the recorded bytes per response but not each file. Larger files
+  raise the AES-GCM share.
+- The plan put AES-GCM at about 32% of `static-h2`, 11% of `static-h3` and 8%
+  of `json-tls`. No `static-h2` row here reaches 32%, and how the plan's figure
+  was taken was not checked. At 32%, a cipher twice as fast would give 1.19x,
+  just past the 18.6% band.
+- `static-h3` was not run. At the plan's 11% share a cipher twice as fast gives
+  1.06x, and its band in the placement run is 28.1%.
+- One machine was measured, with h2load run directly and not through
+  HttpArena's `benchmark.sh`.
+
+### The two array clears in a record's seal
+
+`seal` in `std/net/tls/record.ts` and `aesGcmSeal` in `std/crypto/aes.ts` each
+clear a new array and then fill it. S10 also asked whether either clear could
+go. Both stay, because neither replacement gained time past the band.
+
+Median ns per `TlsRecordProtection.seal` with AES-128-GCM, 9 rounds in shuffled
+order on the same CPU model, `taskset -c 1`, `--profile speed`. `main` is
+`c01db586`, and the other sides are that commit with one change. Every side
+produced the same checksum:
+
+| side | 64 B | 1,400 B | 16,384 B |
+| --- | ---: | ---: | ---: |
+| `main` | 186 (154 to 226) | 623 (567 to 819) | 5,969 (5,267 to 7,670) |
+| its copy | 164 (154 to 233) | 599 (568 to 862) | 5,612 (5,239 to 8,123) |
+| `plaintext` made by `data.slice` when the record has no padding | 160 (153 to 204) | 592 (556 to 706) | 5,518 (5,336 to 6,057) |
+| `out` made by `withCapacity(plaintext, sealed)` and encrypted in place | 174 (166 to 207) | 625 (575 to 845) | 5,815 (5,337 to 8,117) |
+
+The largest gap in one round between `main` and its copy was 49.4%, 38.4% and
+36.7% at the three sizes. By cachegrind, the `slice` side ran 3.5% fewer
+instructions over the whole program and the `withCapacity` side 0.2% more. The
+`slice` side also needs a second path: a padded record relies on the zeroes,
+and `slice` can only be used when `data` holds a byte past the window, as this
+bench's did. It copies one byte past the caller's window before writing the
+content type over it. The `withCapacity` side would leave plaintext, not
+zeroes, in the output if the cipher ever returned without writing.
