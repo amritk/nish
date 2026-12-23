@@ -91,6 +91,21 @@ PASS  the slot's address follows the client to it
 PASS  and the server validates the new port with a PATH_CHALLENGE sent there (§8.2)
 PASS  answered, the new port carries the next request and its response
 PASS  and nothing after the rebinding went to the first port
+PASS  three clients connected to one server
+PASS  each asks before the server flushes
+PASS  one flush: each client reads its own response, whole, from the server's port
+PASS  every datagram of it with its ECT(0) mark, where the platform marks
+PASS  and an ACK that counts the mark its own request came with
+PASS  a client the kernel refuses to send to costs the one in the slot below it nothing
+PASS  nor the one in the slot above: both responses still go in that flush
+PASS  and its own datagrams reach nobody
+PASS  eight clients, more bytes than one batch holds, and none waits for the next flush
+PASS  a slot that closes in the same flush sends its CONNECTION_CLOSE to its own client
+PASS  while the other reads its response, and no close
+PASS  the closed slot is free, the other busy
+PASS  a client that opens a stream past the one it may have is closed with STREAM_LIMIT_ERROR
+PASS  while the other client's request is answered
+PASS  and only the slot of the first is free again
 PASS  three clients, each in a slot of its own
 PASS  the steps took the clock past the idle timeout
 PASS  under 250 ms in, inside both timeouts, all three hold their slots
@@ -102,4 +117,4 @@ PASS  a client that chose hq-interop connects
 PASS  past idleTimeout, the clock of a connection never asked for an event neither closes it nor asks for a look
 PASS  two clients allowing two unidirectional streams, each in a slot of its own
 PASS  past both timeouts, the starved trickler is closed with H3_EXCESSIVE_LOAD and the starved idle client with H3_NO_ERROR
-http3 server: 104 passed, 0 failed, 0 skipped
+http3 server: 119 passed, 0 failed, 0 skipped

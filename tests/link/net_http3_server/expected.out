@@ -103,6 +103,9 @@ PASS  eight clients, more bytes than one batch holds, and none waits for the nex
 PASS  a slot that closes in the same flush sends its CONNECTION_CLOSE to its own client
 PASS  while the other reads its response, and no close
 PASS  the closed slot is free, the other busy
+PASS  a client that opens a stream past the one it may have is closed with STREAM_LIMIT_ERROR
+PASS  while the other client's request is answered
+PASS  and only the slot of the first is free again
 PASS  three clients, each in a slot of its own
 PASS  the steps took the clock past the idle timeout
 PASS  under 250 ms in, inside both timeouts, all three hold their slots
@@ -114,4 +117,4 @@ PASS  a client that chose hq-interop connects
 PASS  past idleTimeout, the clock of a connection never asked for an event neither closes it nor asks for a look
 PASS  two clients allowing two unidirectional streams, each in a slot of its own
 PASS  past both timeouts, the starved trickler is closed with H3_EXCESSIVE_LOAD and the starved idle client with H3_NO_ERROR
-http3 server: 116 passed, 0 failed, 0 skipped
+http3 server: 119 passed, 0 failed, 0 skipped
