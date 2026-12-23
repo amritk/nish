@@ -221,7 +221,8 @@ The limit is on what waits at one time, not on the process's memory. A server
 reuses its requests, and each keeps the largest buffer it has needed, so after
 sending large files through many of them a server can keep up to
 `HttpServerLimits.requests` (or the `slots` of an `HttpHandler`) times the
-largest file. Lower that number for a server of large files.
+largest file, and up to twice that where a buffer had to grow. Lower that
+number for a server of large files.
 
 ## Under the sandbox
 

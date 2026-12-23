@@ -3074,12 +3074,6 @@ export class HttpServer {
     }
   }
 
-  /** Takes what `holdBody` counted for `r` off the total. */
-  private unhold(r: HttpServerRequest): void {
-    this.heldTotal = this.heldTotal - toU64(r.held)
-    r.held = 0
-  }
-
   /** Hands `r` back to the pool, and frees its HTTP/2 or HTTP/3 stream entry. */
   private release(r: HttpServerRequest): void {
     if (r.state === HTTP_SERVER_FREE) {
@@ -3099,7 +3093,8 @@ export class HttpServer {
     this.unlink(r)
     r.stalledSince = 0
     if (r.held > 0) {
-      this.unhold(r)
+      this.heldTotal = this.heldTotal - toU64(r.held)
+      r.held = 0
     }
     r.state = HTTP_SERVER_FREE
     this.free.push(r)
@@ -5196,8 +5191,14 @@ export class HttpServer {
     }
     // Input read but not parsed yet may hold a WINDOW_UPDATE; `h2Stalled` ends
     // the wait if it never does.
-    const drained: boolean = conn !== null && conn.inputEnded && conn.inputEnd === conn.inputStart
-    if (!moved && conn !== null && drained && !conn.wantsWrite() && this.h2CutStuck(slot, conn)) {
+    if (
+      !moved &&
+      conn !== null &&
+      conn.inputEnded &&
+      conn.inputEnd === conn.inputStart &&
+      !conn.wantsWrite() &&
+      this.h2CutStuck(slot, conn)
+    ) {
       wants = this.h2Flush(slot)
     }
     if (!this.h2Holds(slot)) {
@@ -5695,19 +5696,20 @@ export class HttpServer {
     const end: i32 = this.h2End(s)
     for (let e: i32 = this.h2Base(s); e >= 0 && e < end && e < toI32(reqs.length); e++) {
       const r: HttpServerRequest | null = this.requestAt(reqs[e])
-      if (r !== null && this.late(r, now) && e < toI32(streams.length)) {
-        const sent: i32 = conn.reset(streams[e], H2_CANCEL)
+      if (r === null || e >= toI32(streams.length)) {
+        continue
+      }
+      let room: boolean = true
+      if (this.late(r, now)) {
+        room = conn.reset(streams[e], H2_CANCEL) !== H2_AGAIN
         this.release(r)
-        if (sent === H2_AGAIN) {
-          // No room to send the reset: end the connection, as `abort` does.
-          this.h2Close(s)
-          return
-        }
-      } else if (r !== null && e < toI32(streams.length) && this.h2Stalled(r, conn, now)) {
-        if (!this.h2CutOff(r, conn)) {
-          this.h2Close(s)
-          return
-        }
+      } else if (this.h2Stalled(r, conn, now)) {
+        room = this.h2CutOff(r, conn)
+      }
+      if (!room) {
+        // No room to send the reset: end the connection, as `abort` does.
+        this.h2Close(s)
+        return
       }
     }
     const idleSince: i64[] = this.h2IdleSince
