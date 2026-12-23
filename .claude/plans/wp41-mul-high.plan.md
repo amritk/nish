@@ -88,7 +88,7 @@ stages:
         content: Regenerate ct_asm_p256.ll and the goldens, confirm tests/ct-asm.js still holds every remaining ct-check function on x86-64 and aarch64 with the mul, mulx or umulh inline, and that ct_asm_p256.out is unchanged — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
         status: pending
       - id: ct-p256-docs
-        content: Update the P-256 fixture's description in docs/security/ct-verification.md and docs/security/crypto-ecc.md where they name the helper — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
+        content: Update the P-256 fixture's description in docs/security/crypto-ecc.md to say it multiplies through mulHigh — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
         status: pending
 ---
 
@@ -117,6 +117,18 @@ The settled decisions are the spec's "Decisions" table. The ones the open stages
 | Bars | each std stage has a pre-registered bar; a stage that misses it lands its measurement and no std change, and is marked "measured, not built" |
 | Rolling freeze | `src/` may not call `mulHigh` until the next release; std may |
 
+## Files more than one stage touches
+
+**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `tests/runner-costs.json`, `docs/BENCHMARKS.md`, `docs/security/README.md`, `.claude/plans/wp41-mul-high.plan.md`
+
+- In `tests/run.js` and `tests/nish-cmp.js` a stage adds its own checks and `DECLARED` entries. An edit to a line already there needs the file in the stage's own Owns line.
+- In `docs/BENCHMARKS.md` a stage adds its own section. In `docs/security/README.md` it updates only the rows of the records it owns.
+- In this plan's own file a stage sets only its own `status` lines, in the PR that lands it.
+
+**Generated:** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` with its routes in `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/wp48-layout-survey.txt`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/manifest.json`. Regenerated with their scripts, never merged by hand.
+
+**Order.** S5 can start now and edits only the P-256 fixture and its description in `docs/security/crypto-ecc.md`. S2 needs `docs/security/ct-verification.md` and `tests/ct-timing.js`, which the credential-store run ([issue 3912](https://github.com/amritk/nish/issues/3912), stage s2-macos-keychain) holds, so S2 starts when that stage merges. If S5 is still open then, S5 merges first and S2 takes in `main`. S3 starts after S2 merges. S4 starts once no other work holds `src/codegen/builtins.ts`, and never edits a file S2 or S3 has open except the shared ones and `docs/wp41-mul-high.md`, where it edits only its own row.
+
 ## WP41 S1 — the mulHigh and mulHighIsNative builtins, with P-256 and the JSON tokenizer on mulHigh
 
 Built in [PR 1808](https://github.com/amritk/nish/pull/1808) (`feat(checker): a mulHigh builtin for the 64×64→128 high product`), which is part of [issue 1804](https://github.com/amritk/nish/issues/1804). This stage has no issue of its own: the PR carries it.
@@ -127,9 +139,11 @@ S2 and S3 call `mulHigh`, so neither starts until PR 1808 is on `main`.
 
 ## WP41 S2 — X25519 on five 51-bit limbs where the wide multiply is native
 
-Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" (bar 2) and "Decisions". Starts after [PR 1808](https://github.com/amritk/nish/pull/1808) merges: it calls `mulHigh` and `mulHighIsNative`.
+Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" (bar 2) and "Decisions". [PR 1808](https://github.com/amritk/nish/pull/1808) is merged. Held until stage s2-macos-keychain of [issue 3912](https://github.com/amritk/nish/issues/3912) merges, because both edit `docs/security/ct-verification.md` and `tests/ct-timing.js`. Merges after S5, which edits `docs/security/crypto-ecc.md` too.
 
-**Owns:** `std/crypto/x25519.ts`, `tests/run.js`, `tests/cases/x25519_*`, `tests/cases/ct_asm_x25519*`, `tests/ct-asm.js`, `tests/ct-asm-runtime.js`, `tests/link/**`, `tests/wordings/**`, `tests/self/goldens/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/reference/**`, `docs/security/crypto-ecc.md`, `docs/security/ct-verification.md`, `docs/security/README.md`, `docs/BENCHMARKS.md`, `docs/crypto-performance.md`, `docs/wp41-mul-high.md`, `bench/**`
+**Owns:** `std/crypto/x25519.ts`, `tests/run.js`, `tests/cases/x25519_*`, `tests/cases/ct_asm_x25519*`, `tests/ct-asm.js`, `tests/ct-asm-runtime.js`, `tests/link/**`, `tests/wordings/**`, `tests/self/goldens/**`, `tests/differential/goldens/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/reference/**`, `docs/security/crypto-ecc.md`, `docs/security/ct-verification.md`, `docs/security/README.md`, `docs/BENCHMARKS.md`, `docs/crypto-performance.md`, `docs/wp41-mul-high.md`, `bench/crypto/curves/**`, `bench/crypto/handshake/**`, `contracts/rfc7748-x25519.json`, `test/spec/rfc7748-x25519.ts`, `docs/security/secret.md`, `docs/wp38-simd.md`, `docs/wp34-network-stack.md`, `std/README.md`, `tests/ct-memcheck/main.ts`, `tests/ct-timing.js`, `tests/wipes/**`, `tests/speed-link.txt`, `scripts/old-idioms.txt`, `.claude/plans/wp41-mul-high.plan.md`
+
+Lowering the `crypto-x25519` count in `bench/instructions.json` is a baseline reduction, named on the PR's `Registered in:` line; that file, `bench/crypto/README.md` and `bench/run.mjs` belong to other live runs and are not otherwise edited.
 
 ### The field
 
@@ -138,9 +152,15 @@ Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" (bar 2) a
 - The private scalar stays a `Secret`, computed inside `expose`, and every new intermediate is wiped before return (CLAUDE.md → Security).
 - **No allocation per field operation.** Today's ten-limb `f25519Mul` (`std/crypto/x25519.ts:324`) allocates three arrays a call (`new Array<i64>(10)`, `(19)`, `(10)`), thousands of times a ladder. The 51-bit `mul` and `square` write into an out-parameter and keep their column pairs in locals (five limbs fit), so the ladder allocates its limb arrays once, before the loop, and none inside it. The PR shows the 51-bit `mul`'s `.ll` with no `nish_alloc_struct`, `nish_arena_grow` or `nish_array_grow` call, and a `tests/run.js` check pins that, failing when an allocation comes back.
 
+- **Ed25519 keeps the ten-limb field.** `std/crypto/ed25519.ts` imports the exported `f25519*` functions, and Ed25519 is out of scope, so those exports keep their names, signatures and behaviour.
+- **The public entry points stay inside `ditEnter` / `ditLeave`** (`nish/crypto/ct`), on both fields.
+- `std/crypto/rsa-sign.ts` already multiplies on `mulHigh` with carries that never branch. Follow its shape before inventing one. A deliberate wrap is `wrappingAdd` or `wrappingMul`, or `u64` all the way through, never a cast.
+
 ### Constant time
 
 The x25519 disassembly fixture `tests/run.js` reads (`tests/cases/ct_asm_x25519.ts`) must cover the 51-bit field. A `mul`, `mulx` or `umulh` on secret data must be read as constant time (CT-5 already models `mulx`). Limb carries are a shift and a mask. A 128-bit column sum's low-half carry, which Nish has no add-with-carry builtin for, comes from a branch-free compare (`lo < addend`); the fixture must show it lowers to `setb`/`adc` or `cset`, never a branch. No branch on a limb anywhere.
+
+`tests/run.js` holds the fixture to the module: "ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts" compares a fixed list of function names. The new field's functions join that list, so a fixture copy that drifts from std fails.
 
 ### Bar
 
@@ -156,6 +176,8 @@ Missed → no std change lands. The PR records the measurement in `docs/BENCHMAR
 
 RFC 7748 §5.2 vectors and the 1,000-iteration check on both fields, natively, on wasm32 and under Node. A test that calls the ten-limb field directly in a native build, so it stays checked where it is not selected. Existing x25519, TLS and `secret` tests pass unchanged.
 
+The module implements an RFC, so vector's `check` and `mutate` rerun on `contracts/rfc7748-x25519.json` (`.claude/architecture.md` → "A `std/` module that implements an RFC"). The `x25519.ts:N` line pins in `docs/security/crypto-ecc.md`, `docs/security/ct-verification.md` and `tests/run.js` move with the code.
+
 ### Docs
 
 `docs/BENCHMARKS.md` rows naming their commit; `docs/crypto-performance.md`'s X25519 section; `docs/security/crypto-ecc.md` scope and findings (and its row in `docs/security/README.md` if counts change); the S2 state in `docs/wp41-mul-high.md`. The PR's `Measured:` trailer states the figures and band.
@@ -164,7 +186,9 @@ RFC 7748 §5.2 vectors and the 1,000-iteration check on both fields, natively, o
 
 Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" (bar 3) and "Decisions". Starts after S2 merges: it shares `tests/nish-cmp.js`, `docs/BENCHMARKS.md`, `tests/ct-asm.js` and the WP41 design note, and repeats S2's arrangement.
 
-**Owns:** `std/crypto/chacha20poly1305.ts`, `tests/run.js`, `tests/cases/chacha*`, `tests/cases/poly1305*`, `tests/cases/ct_asm_chacha20poly1305*`, `tests/ct-asm.js`, `tests/link/**`, `tests/wordings/**`, `tests/self/goldens/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/reference/**`, `docs/security/crypto-aead.md`, `docs/security/crypto-chacha20-hw.md`, `docs/security/ct-verification.md`, `docs/security/README.md`, `docs/BENCHMARKS.md`, `docs/crypto-performance.md`, `docs/wp38-simd.md`, `docs/wp41-mul-high.md`, `bench/**`
+**Owns:** `std/crypto/chacha20poly1305.ts`, `tests/run.js`, `tests/cases/chacha*`, `tests/cases/poly1305*`, `tests/cases/ct_asm_chacha20poly1305*`, `tests/ct-asm.js`, `tests/link/**`, `tests/wordings/**`, `tests/self/goldens/**`, `tests/differential/goldens/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/reference/**`, `docs/security/crypto-aead.md`, `docs/security/crypto-chacha20-hw.md`, `docs/security/ct-verification.md`, `docs/security/README.md`, `docs/BENCHMARKS.md`, `docs/crypto-performance.md`, `docs/wp38-simd.md`, `docs/wp41-mul-high.md`, `bench/crypto/aead/**`, `contracts/rfc8439-chacha20-poly1305.json`, `contracts/rfc9001-quic-chacha20.json`, `contracts/rfc9001-quic-chacha20.survivors.json`, `test/spec/rfc8439-chacha20-poly1305.ts`, `test/spec/rfc9001-quic-chacha20.ts`, `docs/security/tls.md`, `docs/wp68-shared-libraries.md`, `docs/wp34-network-stack.md`, `std/README.md`, `tests/ct-memcheck/main.ts`, `tests/ct-timing.js`, `tests/wipes/**`, `scripts/old-idioms.txt`, `.claude/plans/wp83-std-panics-crypto.plan.md`, `.claude/plans/wp41-mul-high.plan.md`
+
+Lowering the `crypto-chacha20poly1305-seal` count in `bench/instructions.json` is a baseline reduction, named on the PR's `Registered in:` line; that file, `bench/crypto/README.md` and `bench/run.mjs` belong to other live runs and are not otherwise edited.
 
 ### The block function
 
@@ -194,7 +218,9 @@ Missed → no std change lands. The PR records the measurement in `docs/BENCHMAR
 
 ### Tests
 
-RFC 8439 §2.5.2 and §2.8.2 vectors and the existing AEAD tests on both block functions, natively, on wasm32 and under Node. The `ct_asm_chacha20poly1305` fixture covers the new block function.
+RFC 8439 §2.5.2 and §2.8.2 vectors and the existing AEAD tests on both block functions, natively, on wasm32 and under Node. The `ct_asm_chacha20poly1305` fixture covers the new block function, and the `tests/run.js` check that holds the fixture's copies to the module lists it.
+
+vector's `check` and `mutate` rerun on `contracts/rfc8439-chacha20-poly1305.json` and `contracts/rfc9001-quic-chacha20.json`. The `chacha20poly1305.ts:N` line pins in the two security records, `docs/wp68-shared-libraries.md` and `.claude/plans/wp83-std-panics-crypto.plan.md` (line numbers only) move with the code.
 
 ### Docs
 
@@ -202,9 +228,9 @@ RFC 8439 §2.5.2 and §2.8.2 vectors and the existing AEAD tests on both block f
 
 ## WP41 S4 — a cheaper wasm32 lowering for mulHigh, with one middle-column product left unmasked
 
-Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "Decisions" (the wasm32 lowering row). A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. Starts after PR 1808 merges: it changes the IR that PR's `emitMulHigh` emits. It touches `src/`, not `std/`, so it can run alongside S2 and S3; it shares `tests/nish-cmp.js` and the goldens with them, so whichever merges second takes in `main` and regenerates.
+Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "Decisions" (the wasm32 lowering row). A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. PR 1808 is merged. Held while the WP57 run ([issue 3905](https://github.com/amritk/nish/issues/3905)) or [PR 3822](https://github.com/amritk/nish/pull/3822) holds `src/codegen/builtins.ts`. It touches `src/`, not `std/`, so it can run alongside S2 and S3; it shares `tests/nish-cmp.js` and the goldens with them, so whichever merges second takes in `main` and regenerates.
 
-**Owns:** `src/codegen/builtins.ts`, `tests/run.js`, `tests/cases/mul_high_*`, `tests/self/goldens/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/cookbook/builtin-mul-high-wasm32.*`, `docs/IR_COOKBOOK.md`, `docs/wp41-mul-high.md`
+**Owns:** `src/codegen/builtins.ts`, `tests/run.js`, `tests/cases/mul_high_*`, `tests/self/goldens/**`, `tests/differential/goldens/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/cookbook/builtin-mul-high-wasm32.*`, `docs/IR_COOKBOOK.md`, `docs/wp41-mul-high.md`, `.claude/plans/wp41-mul-high.plan.md`
 
 ### The lowering
 
@@ -246,9 +272,9 @@ The wasm32 lowering row and S4's state in `docs/wp41-mul-high.md`; the wasm32 `m
 
 ## WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
 
-A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. Starts after PR 1808 merges: the fixture calls `mulHigh`. Test-only, so it can run alongside S2, S3 and S4.
+A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. PR 1808 is merged, so it can start. Test-only. It merges before S2, which edits `docs/security/crypto-ecc.md` too.
 
-**Owns:** `tests/cases/ct_asm_p256.*`, `tests/self/goldens/**`, `tests/differential/**`, `docs/security/ct-verification.md`, `docs/security/crypto-ecc.md`
+**Owns:** `tests/cases/ct_asm_p256.*`, `tests/self/goldens/**`, `tests/differential/goldens/**`, `docs/security/crypto-ecc.md`, `.claude/plans/wp41-mul-high.plan.md`
 
 ### The fixture
 
@@ -260,7 +286,7 @@ A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body.
 
 ### Constant time
 
-Every remaining `ct-check` function passes on x86-64 and aarch64 with the native `mul`/`mulx` or `umulh` inline. CT-5 already models `mulx`. A function that stops passing is a finding, recorded in `docs/security/ct-verification.md`, not a check to relax.
+Every remaining `ct-check` function passes on x86-64 and aarch64 with the native `mul`/`mulx` or `umulh` inline. CT-5 already models `mulx`. A function that stops passing is a finding, recorded in `docs/security/crypto-ecc.md`, not a check to relax.
 
 ### Tests
 
@@ -268,7 +294,20 @@ Every remaining `ct-check` function passes on x86-64 and aarch64 with the native
 
 ### Docs
 
-Where `docs/security/ct-verification.md` or `docs/security/crypto-ecc.md` names the fixture's helper, they name `mulHigh` instead.
+`docs/security/crypto-ecc.md` ("Constant-time fixtures" and "What ct_asm reads") says that the P-256 fixture now multiplies through `mulHigh`, as std does. Sentences that record what the module did before PR 1808 are history and stay. `docs/security/ct-verification.md` never names the helper, so it does not change. `docs/BENCHMARKS.md` and `docs/wp41-mul-high.md` name the helper only as history too, so they do not change.
+
+## Acceptance criteria
+
+Derived from the goals and bars above. A stage that misses its bar meets its criterion by the recorded verdict.
+
+1. On a 64-bit native build X25519 agrees with the RFC 7748 §5.2 vectors and the 1,000-iteration value, and so does the ten-limb field when a native program calls it directly.
+2. Either `bench/crypto` shows native x25519 at least 1.4x the base at the minimum in two runs, or `docs/wp41-mul-high.md` marks S2 "measured, not built" with the figures and `std/crypto/x25519.ts` is unchanged.
+3. ChaCha20-Poly1305 seal and open agree with the RFC 8439 §2.8.2 vector natively, on wasm32 and under Node.
+4. Either `bench/crypto` shows native seal at 16 KiB and 1 MiB at least 10% faster than the base at the minimum in two runs, or `docs/wp41-mul-high.md` marks S3 "measured, not built" with the figures and `std/crypto/chacha20poly1305.ts` is unchanged.
+5. The wasm32 module of an x25519 caller and of a seal caller is no larger than the same program built at the base commit.
+6. A wasm32 program calling `mulHigh` prints the exact high half for `2^64 - 1` against itself, `2^32 - 1` against `2^64 - 1`, and operands whose low halves are all ones.
+7. Either `jsonTokEiselLemire` has no more wasm32 instructions than at the commit before PR 1808, or `docs/wp41-mul-high.md` marks S4 "measured, not built" with the counts.
+8. `node tests/run.js ct_asm` passes with the P-256, X25519 and ChaCha20-Poly1305 fixtures reading the field code std ships, and no four-product helper is left in the P-256 fixture.
 
 ## Out of scope
 
