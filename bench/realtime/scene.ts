@@ -1,0 +1,497 @@
+// The scene WP111's rows are measured on: 450 boxes that stand still, in 13
+// groups of one colour each, and 100 walking figures of 7 parts, drawn as 20
+// instanced meshes in one pass, back faces culled and depth tested, at
+// 1920x1080. It is budgeted as it stands and is not to be shrunk: a later stage
+// adds its shadow map, its pre-pass and its samples to this file.
+//
+// A page runs it through nish/page/gfx (bench/realtime/scene.mjs builds it).
+// `drawData` is the row "Building a frame's draw data" by itself: the camera,
+// the culling and the instances of a frame, with nothing recorded or drawn.
+import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
+import {
+  GFX_CULL_BACK,
+  GFX_MESH_INSTANCES,
+  GFX_VERTEX_F32X3,
+  GFX_VERTEX_F32X4,
+  GfxShaderDesc,
+  gfxDrawMesh,
+  gfxFrameUniform,
+  gfxMesh,
+  gfxShaderFrom,
+} from "nish/gfx/mesh"
+import {
+  GFX_DEPTH_TEST_WRITE,
+  GFX_FORMAT_SCENE,
+  GFX_LOAD_CLEAR,
+  gfxPass,
+  gfxPassPresent,
+  gfxPassesReady,
+  gfxTargetScaledDepth,
+  gfxUniform,
+} from "nish/gfx/pass"
+
+const WIDTH: i32 = 1920
+const HEIGHT: i32 = 1080
+const BOXES: i32 = 450
+const GROUPS: i32 = 13
+const FIGURES: i32 = 100
+const PARTS: i32 = 7
+// `GROUPS + PARTS`: a draw a group, and one a part.
+const DRAWS: i32 = 20
+// The floats an instance is: place and shade; half size and the joint's
+// distance from the box's middle; the sine and cosine of its yaw and pitch.
+const INSTANCE_FLOATS: i32 = 12
+// The last instance the scene can fill: every box and every part in view.
+const LAST_INSTANCE: i32 = 1149
+// Half the side of the square field, in metres.
+const FIELD: f64 = 40.0
+const NEAR: f64 = 0.1
+const FAR: f64 = 160.0
+// The tangents of half the view's angles, 60 degrees upright and 16:9 wide.
+const TAN_Y: f64 = 0.5773502691896257
+const TAN_X: f64 = 1.0264004785593347
+const SECONDS_A_FRAME: f64 = 0.016666666666666666
+// The sphere round a figure, by which it is culled as one.
+const FIGURE_RADIUS: f64 = 1.1
+
+const SCENE_WGSL: string = `
+struct Frame {
+  clip: mat4x4<f32>,
+  sun: vec4<f32>,
+};
+@group(0) @binding(4) var<uniform> colour: vec4<f32>;
+@group(0) @binding(7) var<uniform> frame: Frame;
+struct Out {
+  @builtin(position) at: vec4<f32>,
+  @location(0) normal: vec3<f32>,
+  @location(1) shade: f32,
+};
+fn turn(v: vec3<f32>, angles: vec4<f32>) -> vec3<f32> {
+  let y = v.y * angles.w - v.z * angles.z;
+  let z = v.y * angles.z + v.z * angles.w;
+  return vec3<f32>(v.x * angles.y + z * angles.x, y, z * angles.y - v.x * angles.x);
+}
+@vertex fn vs(@location(0) corner: vec3<f32>, @location(1) normal: vec3<f32>,
+              @location(2) place: vec4<f32>, @location(3) size: vec4<f32>,
+              @location(4) angles: vec4<f32>) -> Out {
+  let local = corner * size.xyz - vec3<f32>(0.0, size.w, 0.0);
+  let world = place.xyz + turn(local, angles);
+  return Out(frame.clip * vec4<f32>(world, 1.0), turn(normal, angles), place.w);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  let light = max(dot(normalize(in.normal), frame.sun.xyz), 0.0);
+  return vec4<f32>(colour.rgb * in.shade * (frame.sun.w + light), 1.0);
+}
+`
+
+// Each group's first box, and after the last group the count.
+const GROUP_FIRST: readonly i32[] = [0, 1, 39, 77, 115, 153, 191, 228, 265, 302, 339, 376, 413, 450]
+// Each group's half size in metres, then its colour. The first is the ground.
+const GROUP_LOOK: readonly f64[] = [
+  40.0, 0.1, 40.0, 0.35, 0.42, 0.3, 1.5, 2.5, 1.5, 0.62, 0.56, 0.5, 2.0, 1.2, 1.0, 0.55, 0.3, 0.25, 0.5, 0.5,
+  0.5, 0.6, 0.45, 0.25, 0.3, 3.0, 0.3, 0.4, 0.4, 0.42, 3.0, 0.4, 0.3, 0.5, 0.5, 0.45, 0.8, 0.8, 0.8, 0.3, 0.4,
+  0.55, 1.0, 1.8, 1.0, 0.65, 0.6, 0.35, 0.4, 0.6, 0.4, 0.7, 0.25, 0.2, 1.2, 0.3, 1.2, 0.35, 0.3, 0.25, 0.25,
+  1.2, 0.25, 0.25, 0.45, 0.3, 0.6, 1.5, 2.0, 0.5, 0.55, 0.6, 1.0, 0.5, 0.5, 0.6, 0.6, 0.2,
+]
+// Each part's half size, its joint from the figure's feet, how far the joint is
+// above the part's middle, how it swings, how its top tapers, then its colour:
+// torso, head, hips, left arm, right arm, left leg, right leg.
+const PART_FLOATS: i32 = 12
+const PART_LOOK: readonly f64[] = [
+  0.24, 0.3, 0.13, 0.0, 1.2, 0.0, 0.0, 0.0, 1.15, 0.2, 0.35, 0.6, 0.12, 0.14, 0.13, 0.0, 1.66, 0.0, 0.0, 0.0,
+  0.85, 0.8, 0.6, 0.5, 0.19, 0.1, 0.12, 0.0, 0.88, 0.0, 0.0, 0.0, 1.05, 0.2, 0.2, 0.25, 0.06, 0.32, 0.06,
+  0.31, 1.46, 0.0, 0.32, 1.0, 1.2, 0.25, 0.4, 0.65, 0.06, 0.32, 0.06, -0.31, 1.46, 0.0, 0.32, -1.0, 1.2, 0.25,
+  0.4, 0.65, 0.08, 0.42, 0.09, 0.11, 0.84, 0.0, 0.42, -1.0, 1.25, 0.2, 0.22, 0.3, 0.08, 0.42, 0.09, -0.11,
+  0.84, 0.0, 0.42, 1.0, 1.25, 0.2, 0.22, 0.3,
+]
+// A box's six faces: the way each looks, then the two edges that go round it
+// counter-clockwise seen from outside.
+const FACES: readonly f64[] = [
+  1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+  1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0,
+  0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0,
+]
+
+// [0] the target, [1] the shader, [2] the instances of the last frame built.
+const IDS = new Int32Array(3)
+// The box, then the parts.
+const MESHES = new Int32Array(8)
+// Each draw's first instance and its count, the groups and then the parts.
+const DRAW_FIRST = new Int32Array(20)
+const DRAW_COUNT = new Int32Array(20)
+// [0] the seconds the scene has run, [1] the frames drawn, [2] the frames
+// whose passes were not ready.
+const STATE = new Float64Array(3)
+// The camera: [0..2] its place, [3..5] to its right, [6..8] up, [9..11] ahead.
+const CAMERA = new Float64Array(12)
+
+const BOX_X = new Float64Array(450)
+const BOX_Y = new Float64Array(450)
+const BOX_Z = new Float64Array(450)
+const BOX_SCALE = new Float64Array(450)
+const BOX_SIN = new Float64Array(450)
+const BOX_COS = new Float64Array(450)
+const BOX_RADIUS = new Float64Array(450)
+
+// What each figure walks: a circle round a place, from its own start.
+const WALK_X = new Float64Array(100)
+const WALK_Z = new Float64Array(100)
+const WALK_RADIUS = new Float64Array(100)
+const WALK_START = new Float64Array(100)
+// The figures in view this frame, packed.
+const SEEN_X = new Float64Array(100)
+const SEEN_Z = new Float64Array(100)
+const SEEN_SIN = new Float64Array(100)
+const SEEN_COS = new Float64Array(100)
+const SEEN_SWING = new Float64Array(100)
+
+/** The part of `value` after the point, for a `value` that is not negative. */
+const fraction = (value: f64): f64 => value - Math.floor(value)
+
+/** Entry `at` of a table, or 0 past its end. */
+const look = (table: readonly f64[], at: i32): f64 => {
+  if (at < 0 || at >= toI32(table.length)) {
+    return 0.0
+  }
+  return table[at]
+}
+
+/**
+ * Declares a box from -1 to 1 whose top is `taper` times as wide as its foot,
+ * six floats a vertex: its place and the way its face looks.
+ */
+const taperedBox = (taper: f64): i32 => {
+  const vertices = new Float32Array(144)
+  for (let face: i32 = 0; face < 6; face++) {
+    const from: i32 = face * 9
+    for (let corner: i32 = 0; corner < 4; corner++) {
+      const u: f64 = corner === 1 || corner === 2 ? 1.0 : -1.0
+      const v: f64 = corner >= 2 ? 1.0 : -1.0
+      for (let axis: i32 = 0; axis < 3; axis++) {
+        const normal = look(FACES, from + axis)
+        const place = normal + u * look(FACES, from + 3 + axis) + v * look(FACES, from + 6 + axis)
+        const high = look(FACES, from + 1) + u * look(FACES, from + 4) + v * look(FACES, from + 7)
+        const at: i32 = face * 24 + corner * 6 + axis
+        vertices[at] = toF32(axis !== 1 && high > 0.0 ? place * taper : place)
+        vertices[at + 3] = toF32(normal)
+      }
+    }
+  }
+  return gfxMesh(
+    vertices,
+    [
+      0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19,
+      20, 21, 22, 20, 22, 23,
+    ]
+  )
+}
+
+/** Puts the boxes and the figures on the field, evenly, the same on every machine. */
+const scatter = (): void => {
+  for (let group: i32 = 0; group < GROUPS; group++) {
+    const from: i32 = group * 6
+    const hx = look(GROUP_LOOK, from)
+    const hy = look(GROUP_LOOK, from + 1)
+    const hz = look(GROUP_LOOK, from + 2)
+    for (let i: i32 = 0; i < BOXES; i++) {
+      if (i >= GROUP_FIRST[group] && i < GROUP_FIRST[group + 1]) {
+        const ground = group === 0
+        const scale: f64 = ground ? 1.0 : 0.7 + 0.6 * fraction(toF64(i) * 0.6180339887498949)
+        const yaw: f64 = ground ? 0.0 : fraction(toF64(i) * 0.41421356237309515) * Math.PI
+        BOX_X[i] = ground ? 0.0 : (fraction(toF64(i) * 0.7548776662466927) * 2.0 - 1.0) * FIELD
+        BOX_Y[i] = ground ? -hy : hy * scale
+        BOX_Z[i] = ground ? 0.0 : (fraction(toF64(i) * 0.5698402909980532) * 2.0 - 1.0) * FIELD
+        BOX_SCALE[i] = scale
+        BOX_SIN[i] = Math.sin(yaw)
+        BOX_COS[i] = Math.cos(yaw)
+        BOX_RADIUS[i] = Math.sqrt(hx * hx + hy * hy + hz * hz) * scale
+      }
+    }
+  }
+  for (let i: i32 = 0; i < FIGURES; i++) {
+    WALK_X[i] = (fraction(toF64(i) * 0.7548776662466927 + 0.5) * 2.0 - 1.0) * FIELD * 0.8
+    WALK_Z[i] = (fraction(toF64(i) * 0.5698402909980532 + 0.5) * 2.0 - 1.0) * FIELD * 0.8
+    WALK_RADIUS[i] = 2.0 + 4.0 * fraction(toF64(i) * 0.6180339887498949)
+    WALK_START[i] = Math.PI * 2.0 * fraction(toF64(i) * 0.41421356237309515)
+  }
+}
+
+/** Declares the target, the meshes and the shader, and places everything. */
+export const setup = (): void => {
+  IDS[0] = gfxTargetScaledDepth(1, GFX_FORMAT_SCENE)
+  MESHES[0] = taperedBox(1.0)
+  for (let part: i32 = 0; part < PARTS; part++) {
+    MESHES[part + 1] = taperedBox(look(PART_LOOK, part * PART_FLOATS + 8))
+  }
+  const desc = new GfxShaderDesc(SCENE_WGSL)
+  desc.vertexStride = 24
+  desc.attribute(GFX_VERTEX_F32X3, 0, 0)
+  desc.attribute(GFX_VERTEX_F32X3, 12, 1)
+  desc.instanceStride = INSTANCE_FLOATS * 4
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 0, 2)
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 16, 3)
+  desc.instanceAttribute(GFX_VERTEX_F32X4, 32, 4)
+  desc.cull = GFX_CULL_BACK
+  desc.depth = GFX_DEPTH_TEST_WRITE
+  IDS[1] = gfxShaderFrom(desc)
+  scatter()
+}
+
+/** Moves the camera on by a frame: it circles inside the field, looking ahead and in. */
+const moveCamera = (): void => {
+  STATE[0] = STATE[0] + SECONDS_A_FRAME
+  const angle: f64 = STATE[0] * 0.2
+  const s: f64 = Math.sin(angle)
+  const c: f64 = Math.cos(angle)
+  // Ahead of the camera: along its circle, in towards the middle, and down.
+  const ax: f64 = c * 0.35 - s * 0.9
+  const ay: f64 = -0.25
+  const az: f64 = -s * 0.35 - c * 0.9
+  const flat: f64 = Math.sqrt(ax * ax + az * az)
+  const length: f64 = Math.sqrt(ax * ax + ay * ay + az * az)
+  CAMERA[0] = s * 30.0
+  CAMERA[1] = 9.0
+  CAMERA[2] = c * 30.0
+  CAMERA[3] = -az / flat
+  CAMERA[4] = 0.0
+  CAMERA[5] = ax / flat
+  CAMERA[6] = (-ax * ay) / (flat * length)
+  CAMERA[7] = flat / length
+  CAMERA[8] = (-az * ay) / (flat * length)
+  CAMERA[9] = ax / length
+  CAMERA[10] = ay / length
+  CAMERA[11] = az / length
+}
+
+/** Whether the sphere of `radius` at `x`, `y`, `z` touches the camera's view. */
+const inView = (x: f64, y: f64, z: f64, radius: f64): boolean => {
+  const dx: f64 = x - CAMERA[0]
+  const dy: f64 = y - CAMERA[1]
+  const dz: f64 = z - CAMERA[2]
+  const depth: f64 = dx * CAMERA[9] + dy * CAMERA[10] + dz * CAMERA[11]
+  if (depth < NEAR - radius || depth > FAR + radius) {
+    return false
+  }
+  // `radius` over the cosine of half the angle is how far past an edge of the
+  // view, measured across it, a sphere still touches it.
+  const right: f64 = Math.abs(dx * CAMERA[3] + dz * CAMERA[5])
+  if (right > depth * TAN_X + radius * 1.4330127018922194) {
+    return false
+  }
+  const up: f64 = Math.abs(dx * CAMERA[6] + dy * CAMERA[7] + dz * CAMERA[8])
+  return up <= depth * TAN_Y + radius * 1.1547005383792515
+}
+
+/** Keeps the instances from `first` up to `end` as draw `slot`'s. */
+const keepDraw = (slot: i32, first: i32, end: i32): void => {
+  if (slot < 0 || slot >= DRAWS || first < 0 || end < first) {
+    return
+  }
+  DRAW_FIRST[slot] = first
+  DRAW_COUNT[slot] = end - first
+}
+
+/** Writes the boxes in view, group by group, and answers how many there are. */
+const writeBoxes = (): i32 => {
+  let count: i32 = 0
+  for (let group: i32 = 0; group < GROUPS; group++) {
+    const from: i32 = group * 6
+    const hx = look(GROUP_LOOK, from)
+    const hy = look(GROUP_LOOK, from + 1)
+    const hz = look(GROUP_LOOK, from + 2)
+    const first = GROUP_FIRST[group]
+    const end = GROUP_FIRST[group + 1]
+    const opens: i32 = count
+    for (let i: i32 = first; i < end; i++) {
+      if (i < 0 || i >= BOXES || count < 0 || count > LAST_INSTANCE) {
+        break
+      }
+      const x: f64 = BOX_X[i]
+      const y: f64 = BOX_Y[i]
+      const z: f64 = BOX_Z[i]
+      if (inView(x, y, z, BOX_RADIUS[i])) {
+        const scale: f64 = BOX_SCALE[i]
+        const at: i32 = count * INSTANCE_FLOATS
+        GFX_MESH_INSTANCES[at] = toF32(x)
+        GFX_MESH_INSTANCES[at + 1] = toF32(y)
+        GFX_MESH_INSTANCES[at + 2] = toF32(z)
+        GFX_MESH_INSTANCES[at + 3] = toF32(scale)
+        GFX_MESH_INSTANCES[at + 4] = toF32(hx * scale)
+        GFX_MESH_INSTANCES[at + 5] = toF32(hy * scale)
+        GFX_MESH_INSTANCES[at + 6] = toF32(hz * scale)
+        GFX_MESH_INSTANCES[at + 7] = toF32(0.0)
+        GFX_MESH_INSTANCES[at + 8] = toF32(BOX_SIN[i])
+        GFX_MESH_INSTANCES[at + 9] = toF32(BOX_COS[i])
+        GFX_MESH_INSTANCES[at + 10] = toF32(0.0)
+        GFX_MESH_INSTANCES[at + 11] = toF32(1.0)
+        count = count + 1
+      }
+    }
+    keepDraw(group, opens, count)
+  }
+  return count
+}
+
+/** Walks the figures on, packs the ones in view, and answers how many there are. */
+const walkFigures = (): i32 => {
+  let seen: i32 = 0
+  const time: f64 = STATE[0]
+  for (let i: i32 = 0; i < FIGURES; i++) {
+    const radius: f64 = WALK_RADIUS[i]
+    const angle: f64 = WALK_START[i] + (time * 1.4) / radius
+    const s: f64 = Math.sin(angle)
+    const c: f64 = Math.cos(angle)
+    const x: f64 = WALK_X[i] + radius * s
+    const z: f64 = WALK_Z[i] + radius * c
+    if (inView(x, 0.9, z, FIGURE_RADIUS) && seen >= 0 && seen < FIGURES) {
+      SEEN_X[seen] = x
+      SEEN_Z[seen] = z
+      // It looks along its circle, which is a quarter turn from its place on it.
+      SEEN_SIN[seen] = c
+      SEEN_COS[seen] = -s
+      SEEN_SWING[seen] = 0.55 * Math.sin(time * 7.0 + WALK_START[i])
+      seen = seen + 1
+    }
+  }
+  return seen
+}
+
+/** Writes the parts of the `seen` figures from instance `from` on, part by part. */
+const writeFigures = (from: i32, seen: i32): i32 => {
+  let count: i32 = from
+  for (let part: i32 = 0; part < PARTS; part++) {
+    const row: i32 = part * PART_FLOATS
+    const hx: f32 = toF32(look(PART_LOOK, row))
+    const hy: f32 = toF32(look(PART_LOOK, row + 1))
+    const hz: f32 = toF32(look(PART_LOOK, row + 2))
+    const side = look(PART_LOOK, row + 3)
+    const height: f32 = toF32(look(PART_LOOK, row + 4))
+    const hang: f32 = toF32(look(PART_LOOK, row + 6))
+    const swing = look(PART_LOOK, row + 7)
+    const opens: i32 = count
+    for (let i: i32 = 0; i < seen; i++) {
+      if (i >= FIGURES || count < 0 || count > LAST_INSTANCE) {
+        break
+      }
+      const s: f64 = SEEN_SIN[i]
+      const c: f64 = SEEN_COS[i]
+      const pitch: f64 = SEEN_SWING[i] * swing
+      const at: i32 = count * INSTANCE_FLOATS
+      GFX_MESH_INSTANCES[at] = toF32(SEEN_X[i] + side * c)
+      GFX_MESH_INSTANCES[at + 1] = height
+      GFX_MESH_INSTANCES[at + 2] = toF32(SEEN_Z[i] - side * s)
+      GFX_MESH_INSTANCES[at + 3] = toF32(1.0)
+      GFX_MESH_INSTANCES[at + 4] = hx
+      GFX_MESH_INSTANCES[at + 5] = hy
+      GFX_MESH_INSTANCES[at + 6] = hz
+      GFX_MESH_INSTANCES[at + 7] = hang
+      GFX_MESH_INSTANCES[at + 8] = toF32(s)
+      GFX_MESH_INSTANCES[at + 9] = toF32(c)
+      GFX_MESH_INSTANCES[at + 10] = toF32(pitch)
+      GFX_MESH_INSTANCES[at + 11] = toF32(Math.sqrt(1.0 - pitch * pitch))
+      count = count + 1
+    }
+    keepDraw(GROUPS + part, opens, count)
+  }
+  return count
+}
+
+/** A frame's draw data: the camera, what it sees, and the instances of that. */
+const build = (): void => {
+  moveCamera()
+  IDS[2] = writeFigures(writeBoxes(), walkFigures())
+}
+
+/**
+ * Builds the draw data of `frames` frames, each a frame on from the last.
+ *
+ * @param frames how many to build
+ * @returns the instances the last of them holds
+ */
+export const drawData = (frames: i32): i32 => {
+  for (let frame: i32 = 0; frame < frames; frame++) {
+    build()
+  }
+  return IDS[2]
+}
+
+/** Row `row` of the matrix from world to clip space, from the camera's `axis` times `scale`. */
+const clipRow = (row: i32, axis: i32, scale: f64, add: f64): void => {
+  if (axis < 0 || axis > 9) {
+    return
+  }
+  const x: f64 = CAMERA[axis]
+  const y: f64 = CAMERA[axis + 1]
+  const z: f64 = CAMERA[axis + 2]
+  const away: f64 = x * CAMERA[0] + y * CAMERA[1] + z * CAMERA[2]
+  gfxFrameUniform(row, x * scale)
+  gfxFrameUniform(row + 4, y * scale)
+  gfxFrameUniform(row + 8, z * scale)
+  gfxFrameUniform(row + 12, add - away * scale)
+}
+
+/** Counts the frame, and the last one when its passes were not ready. */
+export const draw = (alpha: f64): void => {
+  if (STATE[1] >= 1.0 && !gfxPassesReady()) {
+    STATE[2] = STATE[2] + 1.0
+  }
+  STATE[1] = STATE[1] + 1.0
+}
+
+/** Records draw `slot`, if anything of it is in view, in the colour at `at` of `table`. */
+const drawSlot = (slot: i32, mesh: i32, table: readonly f64[], at: i32): void => {
+  if (slot < 0 || slot >= DRAWS || at < 0 || at > 100 || DRAW_COUNT[slot] === 0) {
+    return
+  }
+  gfxUniform(0, look(table, at))
+  gfxUniform(1, look(table, at + 1))
+  gfxUniform(2, look(table, at + 2))
+  gfxDrawMesh(IDS[1], mesh, DRAW_FIRST[slot], DRAW_COUNT[slot])
+}
+
+/** Builds and draws a frame into the target with depth, and presents it. */
+export const post = (alpha: f64): void => {
+  build()
+  clipRow(0, 3, 1.0 / TAN_X, 0.0)
+  clipRow(1, 6, 1.0 / TAN_Y, 0.0)
+  clipRow(2, 9, FAR / (FAR - NEAR), (-NEAR * FAR) / (FAR - NEAR))
+  clipRow(3, 9, 1.0, 0.0)
+  gfxFrameUniform(16, 0.48)
+  gfxFrameUniform(17, 0.8)
+  gfxFrameUniform(18, 0.36)
+  gfxFrameUniform(19, 0.35)
+  gfxPass(IDS[0], GFX_LOAD_CLEAR, 0.55, 0.7, 0.85, 1.0)
+  for (let group: i32 = 0; group < GROUPS; group++) {
+    drawSlot(group, MESHES[0], GROUP_LOOK, group * 6 + 3)
+  }
+  for (let part: i32 = 0; part < PARTS; part++) {
+    drawSlot(GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9)
+  }
+  gfxPassPresent(IDS[0])
+}
+
+/**
+ * Starts the app: in a page, which draws the frames itself.
+ *
+ * @returns what `runApp` answers
+ */
+export const start = (): i32 => {
+  const app = new App(draw)
+  app.width = WIDTH
+  app.height = HEIGHT
+  app.presentMode = GFX_PRESENT_FIFO
+  app.setup = setup
+  app.post = post
+  return runApp(app)
+}
+
+/** The frames drawn, those not ready, and the last one's draws and instances. */
+export const counts = (): string => {
+  let draws: i32 = 0
+  for (let i: i32 = 0; i < DRAWS; i++) {
+    if (DRAW_COUNT[i] > 0) {
+      draws = draws + 1
+    }
+  }
+  return `frames ${STATE[1]} unready ${STATE[2]} draws ${draws} instances ${IDS[2]}`
+}

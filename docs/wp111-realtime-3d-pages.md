@@ -155,9 +155,11 @@ named here, because the plan describes the storage without naming it.
 | --- | --- | --- | --- |
 | `GFX_SPRITES_USED` | `nish/gfx/sprite`, S15 | One word, set by the first `SpriteBatch`, that tells the page to load the sprite file | here |
 | `GFX_MESH_INSTANCES` | `nish/gfx/mesh`, S3 | 65,536 floats the program fills in place, uploaded with one write | plan |
-| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 256 KiB of vertices and 16-bit indices | here |
+| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 192 KiB of vertices, 49,152 floats | here |
+| `GFX_MESH_INDICES` | `nish/gfx/mesh`, S3 | 64 KiB of 16-bit indices, two an int | here |
 | `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Where each mesh sits in the pool | here |
-| `GFX_PASS_FRAME_UNIFORMS` | `nish/gfx/pass`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
+| `GFX_MESH_ATTRIBUTES` | `nish/gfx/mesh`, S3 | 2,048 ints: each shader's vertex attributes | here |
+| `GFX_MESH_FRAME` | `nish/gfx/mesh`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
 | `GFX_POINTER_LOCK` | `nish/gfx/input`, S9 | One word: whether the program asks for the pointer lock | here |
 | `DATAGRAM_CTRL` | `nish/host/datagram`, S11 | Request, state, close code, largest datagram, and the counts dropped each way | plan |
 | `DATAGRAM_URL` | `nish/host/datagram`, S11 | The `https:` URL, in UTF-8 | plan |
@@ -236,6 +238,12 @@ budget in [section 2](#2-the-budgets) is on. All are gzipped bytes at `ba5197cb`
 | `page-gpu.mjs` | 5,896 | 7,426 | 6,072 | 11,913 |
 | `page-socket.mjs` | 2,277 | 3,807 | 2,345 | 7,310 |
 
+S11 adds a file, measured when it landed:
+
+| File | Stripped | With what it always imports | Ceiling | As served, with imports |
+| --- | --- | --- | --- | --- |
+| `page-datagram.mjs` | 2,768 | 4,298 | 2,851 | 8,301 |
+
 `node tests/run.js page-sizes` fails when a file passes its ceiling, when a page
 file has no ceiling, and when one loads a script that has none. A change that needs more raises the ceiling in the
 same PR and gives the new size.
@@ -247,6 +255,7 @@ New page code goes in a file of its own, imported only when the module's
 | --- | --- | --- |
 | `page-gfx-sprite.mjs` | The program uses sprites | S15 |
 | `page-gfx-audio.mjs` | The program has sound | S15 |
+| `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |

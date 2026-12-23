@@ -4,6 +4,7 @@
  * sounds played through Web Audio, its framebuffer presented by
  * `nish/page/frame` at a fixed step rate (docs/guide/using-nish/browser-games.md).
  */
+import type { DatagramOptions } from "./page-datagram.js";
 import type { Backend, Presenter } from "./page-frame.js";
 import type { SocketOptions } from "./page-socket.js";
 
@@ -93,6 +94,12 @@ export interface GameOptions {
    * connection goes to, and the bound on messages waiting for the game.
    */
   readonly socket?: SocketOptions;
+  /**
+   * The datagram session of a game that imports `nish/host/datagram`: a URL
+   * and a certificate hash every session uses, and how long a server has to
+   * answer.
+   */
+  readonly datagram?: DatagramOptions;
 }
 
 /** A game started by `startGame`. */

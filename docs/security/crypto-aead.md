@@ -6,6 +6,12 @@ found, and which test now pins each property.
 
 ## Scope
 
+| File | What |
+| --- | --- |
+| `std/crypto/chacha20poly1305.ts` | ChaCha20, Poly1305, the AEAD built from them and its header mask: every function in the first list item below |
+| `std/crypto/aes.ts` | AES's key schedule and block, GHASH, AES-GCM and its header mask: every function in the second |
+| `runtime/runtime-aes.c` | the C kernels for AES-NI with PCLMULQDQ and for the ARMv8 AES and PMULL instructions |
+
 - `std/crypto/chacha20poly1305.ts`: `chacha20Poly1305Seal`,
   `chacha20Poly1305Open`, `chacha20`, `chacha20Block`, `chacha20QuarterRound`,
   `poly1305`, `poly1305KeyGen`, `chacha20HeaderMask`, and the private

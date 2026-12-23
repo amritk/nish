@@ -20629,17 +20629,153 @@ function rsaSignReduce(out: u32[], t: u32[], top: u32, n: u32[], count: i32): vo
   local +4:9 keep: u32 (const)
   local +5:9 take: u32 (const)
   local +6:12 i: i32 (let)
-function rsaSignMontMul(out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void -> @nish.rsaSignMontMul
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: count
-  calls: nish.rsaSignReduce
+function montInverse64(n0: u64, n0inv: u32): u64 -> @nish.montInverse64
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 x: u64 (const)
+function columnCarry(sum: u64, highs: u64): u64 -> @nish.columnCarry
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 high: u64 (const)
+function montMul64(out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void -> @nish.montMul64
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: count n0inv
+  calls: nish.columnCarry nish.montInverse64 nish.rsaSignReduce
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.rsaSignReduce#0
   pointer a: size=0 writesThrough=false captured=false
   pointer b: size=0 writesThrough=false captured=false
   pointer n: size=0 writesThrough=false captured=false passedTo=nish.rsaSignReduce#3
   pointer t: size=0 writesThrough=true captured=false passedTo=nish.rsaSignReduce#1
   stackSites=0 stackLocals=0
+  local -31:9 digits: i64 (const)
+  local -30:9 n0: u64 (const)
+  local -29:9 inv: u64 (const)
+  callee -29:20 montInverse64 -> @nish.montInverse64
+  local -28:7 lo: u64 (let)
+  local -27:7 loTop: u64 (let)
+  local -26:12 k: i64 (let)
+  local -25:9 hi: u64 (let)
+  local -24:9 hiTop: u64 (let)
+  local -23:14 i: i64 (let)
+  local -22:13 j: i64 (const)
+  local -21:13 x: u64 (const)
+  local -20:13 y: u64 (const)
+  local -19:13 p: u64 (const)
+  local -18:13 high: u64 (const)
+  local -12:14 i: i64 (let)
+  local -11:13 j: i64 (const)
+  local -10:13 x: u64 (const)
+  local -9:13 y: u64 (const)
+  local -8:13 p: u64 (const)
+  local -7:13 high: u64 (const)
+  local -1:11 m: u64 (const)
+  local +2:11 q: u64 (const)
+  local +3:11 high: u64 (const)
+  local +8:11 carry: u64 (const)
+  callee +8:24 columnCarry -> @nish.columnCarry
+  local +12:12 k: i64 (let)
+  local +13:9 hi: u64 (let)
+  local +14:9 hiTop: u64 (let)
+  local +15:14 i: i64 (let)
+  local +16:13 j: i64 (const)
+  local +17:13 x: u64 (const)
+  local +18:13 y: u64 (const)
+  local +19:13 p: u64 (const)
+  local +20:13 high: u64 (const)
+  local +26:14 i: i64 (let)
+  local +27:13 j: i64 (const)
+  local +28:13 x: u64 (const)
+  local +29:13 y: u64 (const)
+  local +30:13 p: u64 (const)
+  local +31:13 high: u64 (const)
+  local +39:11 carry: u64 (const)
+  callee +39:24 columnCarry -> @nish.columnCarry
+  callee +43:3 rsaSignReduce -> @nish.rsaSignReduce
+function montSqr64(out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void -> @nish.montSqr64
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: count n0inv
+  calls: nish.columnCarry nish.montInverse64 nish.rsaSignReduce
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.rsaSignReduce#0
+  pointer a: size=0 writesThrough=false captured=false
+  pointer n: size=0 writesThrough=false captured=false passedTo=nish.rsaSignReduce#3
+  pointer t: size=0 writesThrough=true captured=false passedTo=nish.rsaSignReduce#1
+  stackSites=0 stackLocals=0
+  local -50:9 digits: i64 (const)
+  local -49:9 n0: u64 (const)
+  local -48:9 inv: u64 (const)
+  callee -48:20 montInverse64 -> @nish.montInverse64
+  local -47:7 lo: u64 (let)
+  local -46:7 loTop: u64 (let)
+  local -45:12 k: i64 (let)
+  local -44:9 hi: u64 (let)
+  local -43:9 hiTop: u64 (let)
+  local -42:9 crossLo: u64 (let)
+  local -41:9 crossLoTop: u64 (let)
+  local -40:9 crossHi: u64 (let)
+  local -39:9 crossHiTop: u64 (let)
+  local -38:11 pairs: i64 (const)
+  local -37:14 i: i64 (let)
+  local -36:13 j: i64 (const)
+  local -35:13 x: u64 (const)
+  local -34:13 y: u64 (const)
+  local -33:13 p: u64 (const)
+  local -32:13 high: u64 (const)
+  local -21:13 i: i64 (const)
+  local -20:13 x: u64 (const)
+  local -19:13 p: u64 (const)
+  local -18:13 high: u64 (const)
+  local -12:14 i: i64 (let)
+  local -11:13 j: i64 (const)
+  local -10:13 x: u64 (const)
+  local -9:13 y: u64 (const)
+  local -8:13 p: u64 (const)
+  local -7:13 high: u64 (const)
+  local -1:11 m: u64 (const)
+  local +2:11 q: u64 (const)
+  local +3:11 high: u64 (const)
+  local +8:11 carry: u64 (const)
+  callee +8:24 columnCarry -> @nish.columnCarry
+  local +12:12 k: i64 (let)
+  local +13:9 hi: u64 (let)
+  local +14:9 hiTop: u64 (let)
+  local +15:9 crossLo: u64 (let)
+  local +16:9 crossLoTop: u64 (let)
+  local +17:9 crossHi: u64 (let)
+  local +18:9 crossHiTop: u64 (let)
+  local +19:11 pairs: i64 (const)
+  local +20:14 i: i64 (let)
+  local +21:13 j: i64 (const)
+  local +22:13 x: u64 (const)
+  local +23:13 y: u64 (const)
+  local +24:13 p: u64 (const)
+  local +25:13 high: u64 (const)
+  local +36:13 i: i64 (const)
+  local +37:13 x: u64 (const)
+  local +38:13 p: u64 (const)
+  local +39:13 high: u64 (const)
+  local +45:14 i: i64 (let)
+  local +46:13 j: i64 (const)
+  local +47:13 x: u64 (const)
+  local +48:13 y: u64 (const)
+  local +49:13 p: u64 (const)
+  local +50:13 high: u64 (const)
+  local +58:11 carry: u64 (const)
+  callee +58:24 columnCarry -> @nish.columnCarry
+  callee +62:3 rsaSignReduce -> @nish.rsaSignReduce
+function rsaSignMontMul(out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void -> @nish.rsaSignMontMul
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: count n0inv
+  calls: nish.montMul64 nish.rsaSignReduce
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.montMul64#0 nish.rsaSignReduce#0
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.montMul64#1
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.montMul64#2
+  pointer n: size=0 writesThrough=false captured=false passedTo=nish.montMul64#3 nish.rsaSignReduce#3
+  pointer t: size=0 writesThrough=true captured=false passedTo=nish.montMul64#5 nish.rsaSignReduce#1
+  stackSites=0 stackLocals=0
+  callee -11:5 montMul64 -> @nish.montMul64
   local -8:12 i: i32 (let)
   local -5:11 live: u64 (const)
   local -4:11 bi: u64 (const)
@@ -20653,19 +20789,31 @@ function rsaSignMontMul(out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t:
   local +9:13 s: u64 (const)
   local +13:11 last: u64 (const)
   callee +17:3 rsaSignReduce -> @nish.rsaSignReduce
+function montSqr(out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void -> @nish.montSqr
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.montSqr64
+  escaping: count n0inv
+  calls: nish.montSqr64 nish.rsaSignMontMul
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.montSqr64#0 nish.rsaSignMontMul#0
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.montSqr64#1 nish.rsaSignMontMul#1 nish.rsaSignMontMul#2
+  pointer n: size=0 writesThrough=false captured=false passedTo=nish.montSqr64#2 nish.rsaSignMontMul#3
+  pointer t: size=0 writesThrough=true captured=false passedTo=nish.montSqr64#4 nish.rsaSignMontMul#5
+  stackSites=0 stackLocals=0
+  callee +0:5 montSqr64 -> @nish.montSqr64
+  callee +3:3 rsaSignMontMul -> @nish.rsaSignMontMul
 function rsaSignWindowStep(acc: u32[], table: u32[], sel: u32[], nibble: u32, n: u32[], n0inv: u32, t: u32[], count: i32): void -> @nish.rsaSignWindowStep
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: count n0inv
-  calls: nish.rsaSignMontMul
-  pointer acc: size=0 writesThrough=true captured=false passedTo=nish.rsaSignMontMul#0 nish.rsaSignMontMul#1 nish.rsaSignMontMul#2 nish.rsaSignMontMul#0 nish.rsaSignMontMul#1
+  calls: nish.montSqr nish.rsaSignMontMul
+  pointer acc: size=0 writesThrough=true captured=false passedTo=nish.montSqr#0 nish.montSqr#1 nish.rsaSignMontMul#0 nish.rsaSignMontMul#1
   pointer table: size=0 writesThrough=false captured=false
   pointer sel: size=0 writesThrough=true captured=false passedTo=nish.rsaSignMontMul#2
-  pointer n: size=0 writesThrough=false captured=false passedTo=nish.rsaSignMontMul#3 nish.rsaSignMontMul#3
-  pointer t: size=0 writesThrough=true captured=false passedTo=nish.rsaSignMontMul#5 nish.rsaSignMontMul#5
+  pointer n: size=0 writesThrough=false captured=false passedTo=nish.montSqr#2 nish.rsaSignMontMul#3
+  pointer t: size=0 writesThrough=true captured=false passedTo=nish.montSqr#4 nish.rsaSignMontMul#5
   stackSites=0 stackLocals=0
   local -4:12 s: i32 (let)
-  callee -3:5 rsaSignMontMul -> @nish.rsaSignMontMul
+  callee -3:5 montSqr -> @nish.montSqr
   local -1:12 l: i32 (let)
   local +2:12 j: i32 (let)
   local +3:11 mask: u32 (const)
@@ -20750,7 +20898,7 @@ function rsaSignStore(out: u8[], at: i32, len: i32, a: u32[]): void -> @nish.rsa
 function rsaSignPrecompute(key: u8[]): void -> @nish.rsaSignPrecompute
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.rsaSignStore
-  calls: nish.rsaSignHalfWidth nish.rsaSignKeySize nish.rsaSignLimbs nish.rsaSignMontInverse nish.rsaSignMontMul nish.rsaSignR2 nish.rsaSignStore nish.wipe$arr.u32
+  calls: nish.montSqr nish.rsaSignHalfWidth nish.rsaSignKeySize nish.rsaSignLimbs nish.rsaSignMontInverse nish.rsaSignR2 nish.rsaSignStore nish.wipe$arr.u32
   pointer key: size=0 writesThrough=true captured=false passedTo=nish.rsaSignKeySize#0 nish.rsaSignLimbs#1 nish.rsaSignStore#0 nish.rsaSignStore#0 nish.rsaSignLimbs#1 nish.rsaSignStore#0
   stackSites=4 stackLocals=4
   local +0:9 k: i32 (const)
@@ -20766,8 +20914,8 @@ function rsaSignPrecompute(key: u8[]): void -> @nish.rsaSignPrecompute
   local +11:12 half: i32 (let)
   callee +12:5 rsaSignLimbs -> @nish.rsaSignLimbs
   callee +13:5 rsaSignR2 -> @nish.rsaSignR2
-  callee +14:5 rsaSignMontMul -> @nish.rsaSignMontMul
-  callee +14:35 rsaSignMontInverse -> @nish.rsaSignMontInverse
+  callee +14:5 montSqr -> @nish.montSqr
+  callee +14:24 rsaSignMontInverse -> @nish.rsaSignMontInverse
   callee +15:5 rsaSignStore -> @nish.rsaSignStore
   callee +16:5 rsaSignStore -> @nish.rsaSignStore
   callee +18:3 rsaSignLimbs -> @nish.rsaSignLimbs
@@ -20825,7 +20973,7 @@ function rsaSignCrtSound(key: u8[], k: i32): u32 -> @nish.rsaSignCrtSound
   callee +43:3 wipe<u32[]> -> @nish.wipe$arr.u32
   callee +44:3 wipe<u32[]> -> @nish.wipe$arr.u32
 function rsaSignPow(acc: u32[], mm: u32[], x: u32[], n: u32[], n0inv: u32, r2: u32[], one: u32[], table: u32[], entry: u32[], sel: u32[], t: u32[], count: i32): void -> @nish.rsaSignPow
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: count n0inv
   calls: nish.rsaSignMontMul nish.rsaSignWindowStep
@@ -20850,7 +20998,7 @@ function rsaSignPow(acc: u32[], mm: u32[], x: u32[], n: u32[], n0inv: u32, r2: u
   local +9:11 nibble: u32 (const)
   callee +10:5 rsaSignWindowStep -> @nish.rsaSignWindowStep
 function rsaSignHalf(acc: u32[], m: u32[], x: u32[], r2: u32[], r3: u32[], dx: u32[], one: u32[], table: u32[], entry: u32[], mm: u32[], sel: u32[], t: u32[], count: i32, c: i32): void -> @nish.rsaSignHalf
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: c
   calls: nish.rsaSignModAdd nish.rsaSignMontInverse nish.rsaSignMontMul nish.rsaSignPow
@@ -20876,26 +21024,26 @@ function rsaSignHalf(acc: u32[], m: u32[], x: u32[], r2: u32[], r3: u32[], dx: u
   callee +6:3 rsaSignModAdd -> @nish.rsaSignModAdd
   callee +7:3 rsaSignPow -> @nish.rsaSignPow
 function rsaSignOpens(s: u32[], m: u32[], el: u32[], n: u32[], n0inv: u32, r2: u32[], one: u32[], entry: u32[], mm: u32[], t: u32[], count: i32): u32 -> @nish.rsaSignOpens
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: count n0inv
-  calls: nish.rsaSignMontMul
+  calls: nish.montSqr nish.rsaSignMontMul
   pointer s: size=0 writesThrough=false captured=false passedTo=nish.rsaSignMontMul#1
   pointer m: size=0 writesThrough=false captured=false
   pointer el: size=0 writesThrough=false captured=false
-  pointer n: size=0 writesThrough=false captured=false passedTo=nish.rsaSignMontMul#3 nish.rsaSignMontMul#3 nish.rsaSignMontMul#3 nish.rsaSignMontMul#3
+  pointer n: size=0 writesThrough=false captured=false passedTo=nish.rsaSignMontMul#3 nish.montSqr#2 nish.rsaSignMontMul#3 nish.rsaSignMontMul#3
   pointer r2: size=0 writesThrough=false captured=false passedTo=nish.rsaSignMontMul#2
   pointer one: size=0 writesThrough=false captured=false passedTo=nish.rsaSignMontMul#2
-  pointer entry: size=0 writesThrough=true captured=false passedTo=nish.rsaSignMontMul#0 nish.rsaSignMontMul#1 nish.rsaSignMontMul#2 nish.rsaSignMontMul#0 nish.rsaSignMontMul#1 nish.rsaSignMontMul#0 nish.rsaSignMontMul#1
+  pointer entry: size=0 writesThrough=true captured=false passedTo=nish.montSqr#0 nish.montSqr#1 nish.rsaSignMontMul#0 nish.rsaSignMontMul#1 nish.rsaSignMontMul#0 nish.rsaSignMontMul#1
   pointer mm: size=0 writesThrough=true captured=false passedTo=nish.rsaSignMontMul#0 nish.rsaSignMontMul#2
-  pointer t: size=0 writesThrough=true captured=false passedTo=nish.rsaSignMontMul#5 nish.rsaSignMontMul#5 nish.rsaSignMontMul#5 nish.rsaSignMontMul#5
+  pointer t: size=0 writesThrough=true captured=false passedTo=nish.rsaSignMontMul#5 nish.montSqr#4 nish.rsaSignMontMul#5 nish.rsaSignMontMul#5
   stackSites=0 stackLocals=0
   callee -2:3 rsaSignMontMul -> @nish.rsaSignMontMul
   local -1:12 l: i32 (let)
   local +2:7 started: boolean (let)
   local +3:12 bit: i32 (let)
   local +4:11 set: u32 (const)
-  callee +6:7 rsaSignMontMul -> @nish.rsaSignMontMul
+  callee +6:7 montSqr -> @nish.montSqr
   callee +8:9 rsaSignMontMul -> @nish.rsaSignMontMul
   callee +14:3 rsaSignMontMul -> @nish.rsaSignMontMul
   local +15:7 differ: u32 (let)
