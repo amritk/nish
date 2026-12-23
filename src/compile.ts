@@ -2392,9 +2392,7 @@ const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
     const nish = manifestNish(root.text, PACKAGE_CONDITION)
     if (nish.problem.length === 0) {
       granted = manifestLink(root.text, nish.linkAt, nish.linkEnd, true)
-      for (const grantee of granted.grantees) {
-        granted.granteeDirs.push(compilation.rootPackageDirFor(grantee))
-      }
+      granted.granteeDirs = granted.grantees.map((grantee) => compilation.rootPackageDirFor(grantee))
       reportLinkProblems(compilation, root, granted)
       addLinkRequest(compilation, root, rootDir, realRoot, granted.own, granted.own, links)
     }

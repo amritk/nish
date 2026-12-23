@@ -3861,6 +3861,7 @@ import packageConditionFor from "./branding" -> function @packageConditionFor
 import WASM_PACKAGE_CONDITION from "./branding" -> const WASM_PACKAGE_CONDITION
 import STD_PREFIX from "./branding" -> const STD_PREFIX
 import VERSION from "./branding" -> const VERSION
+import grantPlace from "./manifest" -> function @grantPlace
 import ENGINE_TOO_OLD from "./manifest" -> const ENGINE_TOO_OLD
 import ENGINE_UNREADABLE from "./manifest" -> const ENGINE_UNREADABLE
 import MANIFEST_FOUND from "./manifest" -> const MANIFEST_FOUND
@@ -5383,14 +5384,13 @@ function Compilation.reportRefusal(this: Compilation, source: SourceFile, site: 
   callee +23:42 capabilityName -> @capabilityName
   callee +23:110 Compilation.refusedBy -> @Compilation.refusedBy
 function Compilation.grantOf(this: Compilation, reach: DependencyReach, p: i32): i32 -> @Compilation.grantOf [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: p
-  calls: nish_str_eq
+  calls: grantPlace
   pointer this: size=336 writesThrough=false captured=false
   pointer reach: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 found: i32 (let)
-  local +1:9 g: i32 (let)
+  callee +0:12 grantPlace -> @grantPlace
 function Compilation.refuseDependencyCapabilities(this: Compilation): void -> @Compilation.refuseDependencyCapabilities [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze

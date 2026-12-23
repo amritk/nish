@@ -4110,7 +4110,7 @@ function writeCapabilityReport(compilation: Compilation, file: string, cpu: stri
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   escaping: cpu file
-  calls: Compilation.analyze Compilation.entry FactsTable.get capabilityName dependencyPackages dirname functionIndex isDeterministic isLibrary jsonQuote listedExport modulePath nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_new programCapabilities pushNames pushPanics sortTogether witnessChain writeTextFile
+  calls: Compilation.analyze Compilation.entry FactsTable.get capabilityName dependencyPackages dirname functionIndex isDeterministic isLibrary jsonQuote listedExport modulePath nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq programCapabilities pushNames pushPanics sortTogether witnessChain writeTextFile
   pointer compilation: size=336 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.entry#0 functionIndex#0 dependencyPackages#0 isLibrary#0 programCapabilities#0 modulePath#0 Compilation.entry#0
   stackSites=17 stackLocals=17
   local +0:9 facts: FactsTable (const)
@@ -4123,87 +4123,81 @@ function writeCapabilityReport(compilation: Compilation, file: string, cpu: stri
   callee +4:17 functionIndex -> @functionIndex
   local +5:9 paths: string[] (const)
   local +6:9 moduleMasks: i32[] (const)
-  local +13:9 reach: DependencyReach (const)
-  callee +13:17 dependencyPackages -> @dependencyPackages
-  local +14:9 unitGroups: string[] (const)
-  local +15:9 unitDirs: string[] (const)
+  local +14:9 reach: DependencyReach (const)
+  callee +14:17 dependencyPackages -> @dependencyPackages
+  local +15:9 unitGroups: i32[] (const)
   local +16:7 m: i32 (let)
-  local +18:11 p: i32 (const)
-  callee +23:23 isLibrary -> @isLibrary
-  local +28:9 packageKeys: string[] (const)
-  local +29:9 packageTies: string[] (const)
-  local +30:9 packageNames: string[] (const)
-  local +31:9 packageOrder: i32[] (const)
-  local +32:7 u: i32 (let)
-  local +34:11 group: string (const)
-  local +35:11 dir: string (const)
-  local +36:9 label: string (let)
-  local +42:9 known: boolean (let)
-  local +43:9 g: i32 (let)
-  callee +56:3 sortTogether -> @sortTogether
-  local +58:9 program: i32 (const)
-  callee +58:19 programCapabilities -> @programCapabilities
-  local +59:9 out: string[] (const)
-  callee +63:12 jsonQuote -> @jsonQuote
-  callee +63:22 modulePath -> @modulePath
-  callee +63:52 Compilation.entry -> @Compilation.entry
-  callee +67:14 jsonQuote -> @jsonQuote
-  callee +70:34 isDeterministic -> @isDeterministic
-  callee +72:3 pushNames -> @pushNames
-  local +75:7 p: i32 (let)
-  local +77:11 at: i32 (const)
-  local +78:11 name: string (const)
-  local +79:11 key: string (const)
-  local +80:11 dir: string (const)
-  local +82:11 inPackage: i32[] (const)
-  local +83:11 modulePaths: string[] (const)
-  local +84:11 pathTies: string[] (const)
-  local +85:9 packageMask: i32 (let)
-  local +86:9 k: i32 (let)
-  local +89:13 inThis: boolean (const)
-  local +90:13 path: string (const)
-  local +91:13 mask: i32 (const)
-  callee +100:5 sortTogether -> @sortTogether
-  callee +103:14 jsonQuote -> @jsonQuote
-  callee +106:5 pushNames -> @pushNames
-  local +109:11 units: ModuleUnit[] (const)
-  local +110:11 unitMasks: i32[] (const)
-  local +111:16 mi: i32 (const)
-  local +113:15 mask: i32 (const)
-  local +118:9 q: i32 (let)
-  local +120:13 unitProgram: CheckedProgram (const)
-  local +121:13 unitPath: string (const)
-  local +122:13 unitMask: i32 (const)
-  local +124:13 listed: FunctionSig[] (const)
-  local +125:13 names: string[] (const)
-  local +126:13 symbols: string[] (const)
-  local +127:13 order: i32[] (const)
-  local +128:18 sig: FunctionSig (const)
-  callee +129:13 listedExport -> @listedExport
-  callee +136:7 sortTogether -> @sortTogether
-  local +137:13 sorted: FunctionSig[] (const)
-  local +138:18 si: i32 (const)
-  callee +145:16 jsonQuote -> @jsonQuote
-  callee +148:7 pushNames -> @pushNames
-  local +151:11 s: i32 (let)
-  local +153:15 sig: FunctionSig (const)
-  local +154:15 f: FunctionFacts | null (const)
-  callee +154:19 FactsTable.get -> @FactsTable.get
-  local +155:15 mask: i32 (const)
-  callee +158:18 jsonQuote -> @jsonQuote
-  callee +162:9 pushNames -> @pushNames
-  local +168:15 first: boolean (let)
-  local +169:15 c: i32 (let)
-  callee +173:28 capabilityName -> @capabilityName
-  local +175:21 chain: WitnessHop[] (const)
-  callee +175:29 witnessChain -> @witnessChain
-  local +176:19 h: i32 (let)
-  local +177:26 hop: WitnessHop (const)
-  callee +179:26 jsonQuote -> @jsonQuote
-  callee +181:26 jsonQuote -> @jsonQuote
-  callee +183:26 jsonQuote -> @jsonQuote
-  callee +193:9 pushPanics -> @pushPanics
-  callee +209:3 writeTextFile -> @writeTextFile
+  local +18:11 own: i32 (const)
+  callee +18:17 isLibrary -> @isLibrary
+  local +22:9 groups: i32[] (const)
+  local +23:9 packageKeys: string[] (const)
+  local +24:9 packageTies: string[] (const)
+  local +25:9 packageNames: string[] (const)
+  local +26:9 packageOrder: i32[] (const)
+  local +27:14 group: i32 (const)
+  callee +42:3 sortTogether -> @sortTogether
+  local +44:9 program: i32 (const)
+  callee +44:19 programCapabilities -> @programCapabilities
+  local +45:9 out: string[] (const)
+  callee +49:12 jsonQuote -> @jsonQuote
+  callee +49:22 modulePath -> @modulePath
+  callee +49:52 Compilation.entry -> @Compilation.entry
+  callee +53:14 jsonQuote -> @jsonQuote
+  callee +56:34 isDeterministic -> @isDeterministic
+  callee +58:3 pushNames -> @pushNames
+  local +61:7 p: i32 (let)
+  local +63:11 at: i32 (const)
+  local +64:11 name: string (const)
+  local +65:11 group: i32 (const)
+  local +67:11 inPackage: i32[] (const)
+  local +68:11 modulePaths: string[] (const)
+  local +69:11 pathTies: string[] (const)
+  local +70:9 packageMask: i32 (let)
+  local +71:9 k: i32 (let)
+  local +74:13 inThis: boolean (const)
+  local +75:13 path: string (const)
+  local +76:13 mask: i32 (const)
+  callee +85:5 sortTogether -> @sortTogether
+  callee +88:14 jsonQuote -> @jsonQuote
+  callee +91:5 pushNames -> @pushNames
+  local +94:11 units: ModuleUnit[] (const)
+  local +95:11 unitMasks: i32[] (const)
+  local +96:16 mi: i32 (const)
+  local +98:15 mask: i32 (const)
+  local +103:9 q: i32 (let)
+  local +105:13 unitProgram: CheckedProgram (const)
+  local +106:13 unitPath: string (const)
+  local +107:13 unitMask: i32 (const)
+  local +109:13 listed: FunctionSig[] (const)
+  local +110:13 names: string[] (const)
+  local +111:13 symbols: string[] (const)
+  local +112:13 order: i32[] (const)
+  local +113:18 sig: FunctionSig (const)
+  callee +114:13 listedExport -> @listedExport
+  callee +121:7 sortTogether -> @sortTogether
+  local +122:13 sorted: FunctionSig[] (const)
+  local +123:18 si: i32 (const)
+  callee +130:16 jsonQuote -> @jsonQuote
+  callee +133:7 pushNames -> @pushNames
+  local +136:11 s: i32 (let)
+  local +138:15 sig: FunctionSig (const)
+  local +139:15 f: FunctionFacts | null (const)
+  callee +139:19 FactsTable.get -> @FactsTable.get
+  local +140:15 mask: i32 (const)
+  callee +143:18 jsonQuote -> @jsonQuote
+  callee +147:9 pushNames -> @pushNames
+  local +153:15 first: boolean (let)
+  local +154:15 c: i32 (let)
+  callee +158:28 capabilityName -> @capabilityName
+  local +160:21 chain: WitnessHop[] (const)
+  callee +160:29 witnessChain -> @witnessChain
+  local +161:19 h: i32 (let)
+  local +162:26 hop: WitnessHop (const)
+  callee +164:26 jsonQuote -> @jsonQuote
+  callee +166:26 jsonQuote -> @jsonQuote
+  callee +168:26 jsonQuote -> @jsonQuote
+  callee +178:9 pushPanics -> @pushPanics
+  callee +194:3 writeTextFile -> @writeTextFile
 function pushPanics(out: string[], program: CheckedProgram, sig: FunctionSig, path: string, facts: FactsTable): void -> @pushPanics
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
