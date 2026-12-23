@@ -485,10 +485,10 @@ checklist in
   an arrow bound to a module-level `const`, an arrow reads no `let` of the
   function around it (it copies each `const` and parameter it names), there is
   no `try` / `catch`, and there are no optional parameters (`x?: T`; a default
-  is a constant, an earlier parameter or `null` only). A top-level function
-  that is neither generic nor `async`, and has no rest parameter and no
-  default, is a value
-  ([Function references](../docs/reference/language/declarations.md#function-references)).
+  is a constant, an earlier parameter or `null` only). A top-level
+  function is a value, apart from the kinds "What a reference can hold" lists
+  in [Function references](../docs/reference/language/declarations.md#function-references),
+  a generic one among them.
   Those constraints shape an API here more than any style preference — see the
   header of `testing.ts` for what they did to that one, which has one
   assertion per type. A new module can use

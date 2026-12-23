@@ -116,7 +116,8 @@ spelling; the two compile to identical IR, instruction for instruction
   each of which the block form has always had.
 - **A capture-free top-level function is a value** in either spelling: a
   name bound to a non-generic, non-async function this program defines, with
-  no rest parameter and no default, is a value of its function type, so
+  no rest parameter, no default, no function parameter and no `MutexGuard`
+  parameter, is a value of its function type, so
   `const alias = double` is a [function reference](#function-references). It
   can be held in a local, a field, an array element, a return value or a type
   alias, passed, called and compared with `===` and `!==`, and nothing else
@@ -2415,7 +2416,9 @@ export const main = (): i32 => {
     (NL2501, `reject_fnarg_capture_nested`).
 
   An arrow given to `expose` or `exposeWith` still captures nothing (NL2335,
-  NL2589; `reject_secret_expose_capture`, `_forwarded`), an arrow handed on to
+  NL2589; `reject_secret_expose_capture`, `_forwarded`), nor does one given
+  to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith`, an
+  arrow handed on to
   a parallel form or `spawn` meets their rules where it runs
   (`reject_fnarg_capture_parallel_write`, `_spawn_write`,
   `tests/link/fnarg_capture_forward`), and a recursive function that passes
@@ -2471,8 +2474,9 @@ export const main = (): i32 => {
   other value is refused and named by its type,
   `` `n` is `i32`, which is not a function `` (`reject_fnarg_not_name`). The
   builtins that check the body they are handed — `parallelMap`,
-  `parallelMapInto`, `parallelReduce`, a scope's `spawn`, `expose`,
-  `exposeWith`, `region` and `enterWith` — take only a function or an arrow
+  `parallelMapInto`, `parallelReduce`, `parallelFrom`, a scope's `spawn`,
+  `expose`, `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`,
+  `child` and `childWith` — take only a function or an arrow
   named at the call, so a reference there is
   `` `h` is a function reference: `parallelMap` takes a top-level function or an arrow named at the call ``
   (NL2734, `tests/wordings/nl2734_fnref_to_function_parameter`). A generic function names no one function
@@ -2662,8 +2666,8 @@ export const main = (): void => {
   (`<callee>$fn.ref.<n>`), and every call whose argument holds the same set
   shares that instance, which calls through the set's dispatcher
   (`fnref_arg_set_shared`). A reference forwarded through such a parameter
-  into `parallelMap`, `parallelMapInto`, `parallelReduce`, a scope's `spawn`,
-  `expose`, `exposeWith`, `region` or `enterWith` is refused as one passed to
+  into one of the builtins that check the body they are handed, listed under
+  [Function parameters](#function-parameters), is refused as one passed to
   it directly is (`reject_fnarg_ref_parallel_forwarded`). A `Map`
   may hold an array of references or a nullable of either as its value
   (`fnref_map_array`, `fnref_map_nullable`); `??` on a nullable reference
