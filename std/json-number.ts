@@ -657,7 +657,9 @@ export const jsonNumberDivideSteps = <S extends JsonNumberSource>(
 
 /**
  * `jsonNumberMultipleOf` on two numbers already read, for a caller that asks
- * `jsonNumberDivideSteps` first and reads each text once.
+ * `jsonNumberDivideSteps` first and reads each text once. `v` must have been read
+ * from `value`, and `d` from `by`: with parts of another text the answer means
+ * nothing, and the call may not return.
  *
  * @param value - the text of the number to test.
  * @param v - `value`, read.

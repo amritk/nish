@@ -239,9 +239,9 @@ Why the class literal:
 | | `f64` | `fcmp` against the bound, when the bound's literal is exactly an `f64`; otherwise refused unless the field is `JsonNumber`. Each bound is emitted as the negation of an ordered pass test (`!(x >= min)` fails), so `NaN` fails every bound |
 | | `JsonNumber` | `jsonNumberCompare(text, bound)` on the number's text, exact |
 | `multipleOf` | integers | `srem` against a constant |
-| | `JsonNumber`, `f64` | `jsonNumberMultipleOf` on the token's text, exact |
+| | `JsonNumber`, `f64` | `jsonCheckMultipleOf` on the number's bytes in the input, exact, within `JsonLimits.maxMultipleOfSteps` (#3558) |
 | `minLength`, `maxLength` | `string` | the length in code points, as JSON Schema counts it: the bytes that are not UTF-8 continuation bytes |
-| `pattern` | `string` | the module's compiled `Regex`, `test` |
+| `pattern` | `string` | `test` of the `Regex` the decoder compiled at its first check of that pattern (#3558) |
 | `format` | `string` | `jsonFormatCheck(id, s)`, with `id` folded to a constant at build time |
 | `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/features/json/emit.ts:1003`); on value for integers |
 | `minItems`, `maxItems` | arrays | the decoded array's length |
@@ -1131,13 +1131,13 @@ offset, and unconstrained IR is unmoved.
 above, each the smaller change:
 
 - **The checks are a module of their own, `std/json-constraints.ts`, and a
-  pattern has no cache** (§4.4). The checker imports the module's functions
+  pattern had no cache at S1** (§4.4; #3558 has since added one, below). The checker imports the module's functions
   (`importJsonConstraints`) only into a module whose class gives
   `constraints`, and the decoder calls them with itself as the first
   argument, so a program with none links neither them nor the `nish/regex`,
   `nish/json-format` and `nish/json-number` they reach. `std/` has no module
   globals, and a cache on the decoder would pull `Regex` into every
-  typed-JSON program, so a `pattern` is compiled on each check;
+  typed-JSON program, so at S1 a `pattern` was compiled on each check;
   `docs/security/json.md` JSON-25 recorded the cost. #3558 has since put the
   cache on the decoder without that pull: `std/json-tokenizer.ts` declares an
   opaque `JsonHeldPatterns`, which the code written for a `pattern` field

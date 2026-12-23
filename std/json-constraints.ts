@@ -43,6 +43,7 @@ import {
   jsonNumberDivide,
   jsonNumberDivideSteps,
 } from "nish/json-number"
+import { JSON_TOK_STRING } from "nish/json-tokenizer"
 import {
   JSON_KEYWORD_EXCLUSIVE_MINIMUM,
   JSON_KEYWORD_FORMAT,
@@ -211,8 +212,12 @@ export const jsonCheckNumber = (d: JsonDecoder, n: JsonNumber, bound: string, ke
  * @param divisor The `multipleOf`'s JSON number text.
  */
 export const jsonCheckMultipleOf = (d: JsonDecoder, divisor: string): void => {
-  const { src, tokStart, tokEnd } = d.tok
-  const value = new JsonNumberBytes(src, tokStart, tokEnd)
+  const { src, kind, tokStart, tokEnd } = d.tok
+  // `coerce` reads a number out of a string: its text is between the quotes.
+  const quoted: boolean = kind === JSON_TOK_STRING && tokStart >= 0 && tokStart < tokEnd
+  const from: i32 = quoted ? tokStart + 1 : tokStart
+  const to: i32 = quoted ? tokEnd - 1 : tokEnd
+  const value = new JsonNumberBytes(src, from, to)
   const valueParts = new JsonNumberParts<JsonNumberBytes>(value)
   const by = new JsonNumberString(divisor)
   const byParts = new JsonNumberParts<JsonNumberString>(by)

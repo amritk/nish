@@ -94,13 +94,13 @@ const patterns = (): void => {
   console.log(`coerced: ${codes.join(" ")}`);
 };
 
-/** Decodes one row inside a scope of its own, and answers whether it failed. */
+/** Decodes one row into an object of its own, and answers whether it failed. */
 const decodeOnce = (d: JsonDecoder, src: u8[]): i32 => {
   decode(d, src, new Coded());
   return d.failed;
 };
 
-/** Arena memory for whatever a scope released too early to be overwritten in. */
+/** Arena memory, written over whatever a pass gave back too early. */
 const churn = (n: i32): i32 => {
   const xs: i32[] = [];
   for (let i: i32 = 0; i < n; i += 1) {
@@ -110,21 +110,40 @@ const churn = (n: i32): i32 => {
 };
 
 /**
- * The first check, and so the compile, is in a function the decoder outlives:
- * the compiled pattern has to outlive it too.
+ * The first pass compiles the pattern and the decoder is older than the loop,
+ * so no pass may give its memory back. Nothing else here outlives a pass: only
+ * the decode keeps the compiler from reclaiming each one.
  */
-const outlives = (): void => {
+const passes = (): void => {
   const good = bytes(`{"code":"AB12"}`);
   const bad = bytes(`{"code":"ab12"}`);
   const d = new JsonDecoder(good, 0, toI32(good.length), new JsonLimits());
-  const seen: string[] = [];
+  let taken: i32 = 0;
+  let refused: i32 = 0;
+  let filled: i32 = 0;
   for (let i: i32 = 0; i < 3; i += 1) {
-    const ok = decodeOnce(d, good);
-    const filled = churn(4000);
-    const no = decodeOnce(d, bad);
-    seen.push(`${ok} ${filled} ${no}`);
+    if (decodeOnce(d, good) === 0) {
+      taken += 1;
+    }
+    filled += churn(4000);
+    if (decodeOnce(d, bad) !== 0) {
+      refused += 1;
+    }
   }
-  console.log(`outlives the first decode: ${seen.join(" ")}`);
+  console.log(`a loop's passes share the pattern: ${taken} ${refused} ${filled}`);
+};
+
+/** The numbers a coercing decode of `rows` leaves, under `limits`. */
+const coerced = (limits: JsonLimits, rows: string): string => {
+  const src = bytes(`{"rows":[${rows}]}`);
+  const d = new JsonCoerceDecoder(src, 0, toI32(src.length), limits);
+  const out = new CoercedFloatRows();
+  jsonDecodeCoerce(d, out);
+  const ns: string[] = [];
+  for (const row of out.rows) {
+    ns.push(`${row.n}`);
+  }
+  return ns.join(" ");
 };
 
 const budget = (): void => {
@@ -155,15 +174,13 @@ const budget = (): void => {
   decode(small, zeros, new FloatRows());
   console.log(`50 zeros: ${state(small)}`);
 
-  const coerced = new JsonCoerceDecoder(none, 0, 0, limits);
-  coerced.reset(tens, 0, toI32(tens.length));
-  const out = new CoercedFloatRows();
-  jsonDecodeCoerce(coerced, out);
-  const ns: string[] = [];
-  for (const row of out.rows) {
-    ns.push(`${row.n}`);
-  }
-  console.log(`coerced past the budget: ${ns.join(" ")}`);
+  // Under `coerce` a value past the budget takes the default, 7, and the next
+  // one is read: a billion is eleven steps of a half, and refusing it leaves
+  // the seven for the ten.
+  console.log(`coerced past the budget: ${coerced(limits, `{"n":10},{"n":10},{"n":10}`)}`);
+  console.log(`a refused value spends nothing: ${coerced(limits, `{"n":1000000000},{"n":10}`)}`);
+  // A number in quotes is checked as the number it is.
+  console.log(`coerced from strings: ${coerced(limits, `{"n":"2.5"},{"n":"2.4"},{"n":"-3"}`)}`);
 
   // A check reads the number where it stands, and keeps nothing of it.
   const warm = new JsonDecoder(none, 0, 0, new JsonLimits());
@@ -175,7 +192,7 @@ const budget = (): void => {
 
 export const main = (): i32 => {
   patterns();
-  outlives();
+  passes();
   budget();
   return 0;
 };

@@ -74,6 +74,12 @@ PASS  bytes: a range that takes in the comma
 PASS  bytes: an empty range
 PASS  bytes: a range before the array
 PASS  bytes: a range past its end
+PASS  bytes: the size is the range's
+PASS  bytes: a range before the array is empty
+PASS  bytes: a range past its end is empty
+PASS  bytes: a range that ends before it starts is empty
+PASS  bytes: a long divisor divides itself
+PASS  bytes: and not one less
 PASS  multipleOf: every test agrees with upstream
 PASS  multipleOf: the suite holds 11 tests
 PASS  minimum: every test agrees with upstream
@@ -88,4 +94,4 @@ PASS  optional/bignum: every test agrees with upstream
 PASS  optional/bignum: the suite holds 9 tests
 PASS  optional/float-overflow: every test agrees with upstream
 PASS  optional/float-overflow: the suite holds 1 tests
-std/json-number: 90 passed, 0 failed, 0 skipped
+std/json-number: 96 passed, 0 failed, 0 skipped

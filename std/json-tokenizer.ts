@@ -91,7 +91,9 @@
  * in one number and bytes in the whole window. Each has its own error code and
  * a default sized for a request body, and each is checked before the work it
  * bounds, so a depth bomb costs one byte of stack per level allowed and an
- * over-long string is refused at the first byte past the limit.
+ * over-long string is refused at the first byte past the limit. A fifth,
+ * `maxMultipleOfSteps`, is not the tokenizer's to check: `nish/json-constraints`
+ * spends it, and a value past it fails with `JSON_DECODE_CONSTRAINT`.
  *
  * Every name here is `json`-prefixed, because a `std/` module is compiled into
  * the program that imports it and the symbol namespace is flat
@@ -225,6 +227,11 @@ export class JsonLimits {
  * `nish/regex` into every program that reads JSON. Only a pointer to one
  * exists; the decoder the compiler writes converts it to and from the type
  * `jsonCheckPattern` takes.
+ *
+ * Having no fields, it tells wasm32's trace of a root nothing of what it holds,
+ * so a decoder kept at a root there would lose its patterns when the memory is
+ * moved. No program with a `pattern` links for wasm32 yet (`nish/regex` needs
+ * the native runtime); one that does needs this traced first.
  *
  * @internal Named by std/json-typed.ts and src/features/json/emit.ts.
  */

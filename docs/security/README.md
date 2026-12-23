@@ -291,7 +291,8 @@ the record that found it. The notes below the table name each such finding.
     counted as fixed Lows; JSON-21, a decided property, is not counted.
     JSON-25 (Low), a `constraints` pattern compiled per value, and JSON-28
     (Low), the `multipleOf` steps one body can ask for, were closed by #3558
-    and are counted as fixed Lows.
+    and are counted as fixed Lows; the accepted half of JSON-25, a body's
+    pattern compiled for `format: "regex"`, is not counted again.
 
     JSON-3, duplicate keys
     reported as tokens, was left open by the tokenizer stage and is fixed for

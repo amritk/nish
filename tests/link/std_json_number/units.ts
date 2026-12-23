@@ -168,6 +168,13 @@ const jnByteRange = (t: Suite): void => {
   t.eqI32("bytes: an empty range", jnMultipleInside(src, 1, 1, "1"), JSON_NUMBER_ERR_SYNTAX);
   t.eqI32("bytes: a range before the array", jnMultipleInside(src, -1, 3, "1"), JSON_NUMBER_ERR_SYNTAX);
   t.eqI32("bytes: a range past its end", jnMultipleInside(src, 7, 10, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: the size is the range's", new JsonNumberBytes(src, 1, 6).size(), 5);
+  t.eqI32("bytes: a range before the array is empty", new JsonNumberBytes(src, -1, 3).size(), 0);
+  t.eqI32("bytes: a range past its end is empty", new JsonNumberBytes(src, 7, 10).size(), 0);
+  t.eqI32("bytes: a range that ends before it starts is empty", new JsonNumberBytes(src, 6, 1).size(), 0);
+  const long = jnBytes("[1234567890123456789,1234567890123456788]");
+  t.eqI32("bytes: a long divisor divides itself", jnMultipleInside(long, 1, 20, "1234567890123456789"), 1);
+  t.eqI32("bytes: and not one less", jnMultipleInside(long, 21, 40, "1234567890123456789"), 0);
 };
 
 export const jnUnits = (t: Suite): void => {

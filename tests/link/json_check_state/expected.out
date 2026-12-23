@@ -2,7 +2,7 @@ the first row compiles: true
 500 rows after it: 0
 the second pattern: -27 30 8
 coerced: AB1 ZZ0 CD2
-outlives the first decode: 0 4000 -27 0 4000 -27 0 4000 -27
+a loop's passes share the pattern: 3 3 12000
 default budget: 16777216
 16 of 1e1000000: ok
 1000 of 1e1000000: -27 270 5
@@ -10,4 +10,6 @@ default budget: 16777216
 3 tens in 7 steps: -27 32 5
 50 zeros: ok
 coerced past the budget: 10 10 7
+a refused value spends nothing: 7 10
+coerced from strings: 2.5 7 -3
 kept by 500 divisions: 0

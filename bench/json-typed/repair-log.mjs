@@ -15,8 +15,9 @@
 // It prints where each side's decode functions sit, `Ir/doc` under callgrind
 // ((11 decodes - 1 decode) / 10) with the count of each function, and
 // interleaved wall clock with every side run from two byte-identical copies,
-// whose gap is that side's band. It exits non-zero when the sides answer
-// differently, `-g` moved a side's code or the padding does not line up.
+// whose gap is that side's band. It exits non-zero when `-g` moved a side's
+// code, the padding does not line up or the clock runs answer differently: with
+// `--no-clock` the answers are not compared.
 //
 //   node bench/json-typed/repair-log.mjs [--rounds 11] [--decodes 500] [--cpu 3] [--pad <bytes>]
 //     [--only citm,clean] [--no-callgrind] [--no-clock] [--compiler build/nish]
