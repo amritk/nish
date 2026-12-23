@@ -88,12 +88,13 @@ interim one and the final head follows),
 that stays valid until the next `feed`),
 - `H2_CLIENT_TRAILERS`, which ends the response,
 - `H2_CLIENT_RESET` (the stream is gone: `errorCode` says why, and
-`notProcessed` whether the server promised it never acted on the request),
+`notProcessed` whether the server promised it never acted on the request,
+which it cannot once a response head, interim or final, has arrived),
 - `H2_CLIENT_WINDOW` (what held `writeData` or `request` back has opened:
 `stream`, or 0 for the whole connection),
 - `H2_CLIENT_GOAWAY` (the server is going away: `lastStreamId`; every open
-stream above it is answered next as an `H2_CLIENT_RESET` with
-`notProcessed`),
+stream above it is answered next as an `H2_CLIENT_RESET`, with
+`notProcessed` unless the server had answered it),
 - and `H2_CLIENT_ERROR`, final: the connection broke a rule, a GOAWAY with
 `errorCode` is queued, every stream still open is lost, and every later
 call answers it again.
@@ -170,7 +171,7 @@ class Http2ClientConnection
 | `errorCode: i64` | The error code of an `H2_CLIENT_RESET`, `H2_CLIENT_GOAWAY` or `H2_CLIENT_ERROR`; a peer may send any 32 bits. |
 | `fields: HttpFields` | The last response head or trailers, until the next header block on any stream is read. |
 | `lastStreamId: i32` | The highest stream the server says it may have acted on, from the last `H2_CLIENT_GOAWAY`. |
-| `notProcessed: boolean` | Whether the stream of the last `H2_CLIENT_RESET` was never acted on: the server refused it with REFUSED_STREAM, or its GOAWAY left it out. Such a request may be sent again on another connection, whatever its method (§8.7). |
+| `notProcessed: boolean` | Whether the stream of the last `H2_CLIENT_RESET` was never acted on: the server refused it with REFUSED_STREAM, or its GOAWAY left it out, and no response head, not even an interim one, had come. Such a request may be sent again on another connection, whatever its method (§8.7). Go by this and not by `errorCode`, which is REFUSED_STREAM for an answered request too. |
 | `output: u8[]` | What waits to be sent is `output[outputStart .. outputEnd)`; `consume` says how much went. |
 | `outputEnd: i32` | Where what waits to be sent ends in `output`. |
 | `outputStart: i32` | Where what waits to be sent starts in `output`. |

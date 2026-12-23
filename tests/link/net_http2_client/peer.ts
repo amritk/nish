@@ -70,14 +70,14 @@ export class Scripted {
   run(): void {
     let event: i32 = this.conn.next();
     while (event !== H2_CLIENT_NEED_MORE) {
-      if (event === H2_CLIENT_ERROR) {
-        if (!this.failed) {
-          this.events.push(renderEvent(this.conn, event));
-        }
+      const error: boolean = event === H2_CLIENT_ERROR;
+      if (!error || !this.failed) {
+        this.events.push(renderEvent(this.conn, event));
+      }
+      if (error) {
         this.failed = true;
         return;
       }
-      this.events.push(renderEvent(this.conn, event));
       event = this.conn.next();
     }
   }

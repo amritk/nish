@@ -66,7 +66,7 @@ the stream error.
 | any other frame inside a header block, a CONTINUATION of another stream, or one of no block | connection, PROTOCOL_ERROR | "another frame inside a header block", "a CONTINUATION of another stream", "a CONTINUATION of nothing" |
 | a frame on a stream the client never opened, or on an even one | connection, PROTOCOL_ERROR | "a response to a stream not opened", "a response on an even stream", "DATA on a stream not opened", "a WINDOW_UPDATE of a stream not opened", "a RST_STREAM of a stream not opened" |
 | a header block that does not decode | connection, COMPRESSION_ERROR | "a header block that does not decode" |
-| HEADERS or DATA after the response ended | HEADERS: connection, STREAM_CLOSED; stream, STREAM_CLOSED while the request is still going. DATA: stream, STREAM_CLOSED | "HEADERS after the response ended", "and while its request is still going", "DATA after the response ended", "and once the whole exchange has" |
+| HEADERS or DATA after the response ended, or after the server's own RST_STREAM | HEADERS: connection, STREAM_CLOSED; stream, STREAM_CLOSED while the request is still going. DATA: stream, STREAM_CLOSED | "HEADERS after the response ended", "and while its request is still going", "DATA after the response ended", "and once the whole exchange has", "DATA after the server's own RST_STREAM", "and HEADERS after it", "a stream that closed sixteen closes ago is still known" |
 | a SETTINGS value out of range, or SETTINGS_ENABLE_PUSH other than 0 | connection, that setting's error | "an ENABLE_PUSH of 2", "an ENABLE_PUSH of 1, which no server may send", "an initial window past 2^31 - 1", "a frame size under 16384" |
 | a GOAWAY naming a higher last stream than an earlier one | connection, PROTOCOL_ERROR | "a GOAWAY that raises the last stream" |
 | a frame of the wrong length, on the wrong stream, or with padding past its end | connection, the frame's error; stream for a PRIORITY | "a PING of seven bytes", "a PING on a stream", "SETTINGS of five bytes", "padding past the end of its frame", "a RST_STREAM of three bytes", "a PRIORITY of four bytes" |
@@ -75,7 +75,8 @@ the stream error.
 | a 101, or an interim response that ends the stream | stream, PROTOCOL_ERROR | "a 101", "an interim response that ends the stream" |
 | DATA before a final response head | stream, PROTOCOL_ERROR | "DATA before the response", "DATA after an interim response alone" |
 | a body longer or shorter than its `content-length`, or one to a HEAD or with a 204 | stream, PROTOCOL_ERROR | "DATA past the content-length", "DATA that ends short of it", "a length with no body", "trailers before the body's length is reached", "a body to a HEAD", "a body to a 204" |
-| trailers that do not end the stream, or that hold a pseudo-header | stream, PROTOCOL_ERROR | "trailers that do not end the stream", "a pseudo-header in trailers" |
+| trailers that do not end the stream, that hold a pseudo-header, or on a tunnel a CONNECT opened | stream, PROTOCOL_ERROR | "trailers that do not end the stream", "a pseudo-header in trailers", "nor does a tunnel carry the server's" ("but a refused CONNECT may end in trailers") |
+| a `te` field, which only a request may carry | stream, PROTOCOL_ERROR | "a te field, which only a request may carry", "a te field in trailers" |
 | a WINDOW_UPDATE of 0 | stream, PROTOCOL_ERROR; connection when it is for the connection | "a WINDOW_UPDATE of nothing", "and of nothing for the connection" |
 
 ## Bounds
@@ -95,29 +96,30 @@ run again under `--number-mode f64`, in `net_http2_client_errors_f64` and
 | A header list, decoded | `maxHeaderListSize`, 16,384 bytes | stream, ENHANCE_YOUR_CALM; the table stays in step | errors: "a header list past maxHeaderListSize" |
 | Octets one header block copies out of the HPACK table | `HpackDecoder`'s copy budget | connection, ENHANCE_YOUR_CALM | errors: "a header block that copies its table over and over" |
 | The table a server can make the client's encoder keep | 4,096 bytes, whatever it advertises | the table is no larger | client: "a smaller header table is honoured"; errors: "a header table of 0 is a size update of 0" (the cap itself is under "What it does not bound") |
-| Body in flight on a stream | `initialWindow`, 65,535 bytes; at least that until the server acknowledges it | stream, FLOW_CONTROL_ERROR | errors: "DATA past the stream's window", "a window not yet acknowledged is not held against the server" |
+| Body in flight on a stream | `initialWindow`, 65,535 bytes; at least that until the server acknowledges it | stream, FLOW_CONTROL_ERROR | errors: "DATA past the stream's window", "a window not yet acknowledged is not held against the server", "and is from its acknowledgement, on a stream already open" |
 | Body in flight on the connection | `connectionWindowSize`, 1,048,576 bytes | connection, FLOW_CONTROL_ERROR | errors: "DATA past the connection's window" |
 | The windows the client sends into | 2^31 − 1 | connection or stream, FLOW_CONTROL_ERROR; for a SETTINGS, at the largest value in the frame | errors: "a connection window past 2^31 - 1", "a stream window past it", "an initial window that takes an open stream past 2^31 - 1", "even when a smaller one follows it in the frame" |
-| Bytes sent | both windows, and the server's frame size | `writeData` takes only what fits | client: "a body stops at the stream's window", "nor does another stream, the connection's window being spent", "in frames of the server's size, none ending the stream" |
+| Bytes sent | both windows, and the server's frame size | `writeData` takes only what fits | client: "a body stops at the stream's window", "nor does another stream, the connection's window being spent", "in frames of the server's size, none ending the stream", "a window below zero takes nothing" |
 | Open streams | the lower of `maxConcurrentStreams`, 100, and the server's limit | `request` answers `H2_CLIENT_AGAIN` | client: "the configured stream limit", "the server's stream limit" |
 | Answers owed to a server that does not read them | the output buffer, `outputSize`, 65,536 bytes | `next` reads no further frame until it drains | errors: "a PING flood nobody reads the answers of stops being read", "within the output buffer" |
-| Resets, by the server or for its errors, net of the responses it completes | `resetBudget`, 100 | connection, ENHANCE_YOUR_CALM | errors: "resets within the budget", "a reset past the budget", "a response that completes gives one back", "DATA on a closed stream spends it too" |
+| Resets, by the server or for its errors, net of the responses it completes | `resetBudget`, 100 | connection, ENHANCE_YOUR_CALM | errors: "resets within the budget", "a reset past the budget", "a response that completes gives one back", "DATA on a closed stream spends it too", "nor does a NO_ERROR after a whole response" |
 | Waiting for the SETTINGS acknowledgement | `settingsTimeout`, 10 s | `expired`; `timeOut` sends SETTINGS_TIMEOUT | errors: "SETTINGS not acknowledged in time", "are SETTINGS_TIMEOUT"; client: "and is just after" |
-| A connection on which nothing moves | `idleTimeout`, 60 s | `expired`; `timeOut` sends NO_ERROR | client: "an idle connection does" |
+| A connection on which nothing moves | `idleTimeout`, 60 s | `expired`; `timeOut` sends NO_ERROR | client: "an idle connection does", "bytes that move put it off" |
 | Allocation as events are read | none | — | client: "two hundred rounds of events", "allocate nothing" |
 
 ## Properties verified
 
 | Property | How | Case |
 | --- | --- | --- |
-| A request is said to be unprocessed only on the server's word: a RST_STREAM with REFUSED_STREAM, or a GOAWAY whose last stream is below it | `notProcessed` is set by `handleRstStream` for that code and by `drain` for those streams | client: "a reset by the server, and one that says it was not processed", "GOAWAY, then each stream above it" |
+| A request is said to be unprocessed only on the server's word: a RST_STREAM with REFUSED_STREAM, or a GOAWAY whose last stream is below it, and never once a response head, interim or final, has come | `resetEvent` sets `notProcessed` for that code, which `drain` uses for those streams, only while the stream has had no response head | client: "a reset by the server, and one that says it was not processed", "GOAWAY, then each stream above it", "a request the server answered is never said to be unprocessed", "nor one it sent an interim response for", "which an answer to an earlier request does not change" |
 | After a GOAWAY no request goes out on the connection, and the streams it covers finish | `request` answers `H2_CLIENT_CLOSED` once a GOAWAY went either way | client: "no request after it", "whose response still comes", "closes the connection to requests" |
-| A response reaches the stream it was sent on: identifiers are odd, only rise, and are not used again | `request` counts `nextId` up by two and answers `H2_CLIENT_CLOSED` past 2^31 − 1 | client: "the second is stream 3", "the last stream id", "has none after it" |
-| Frames that crossed the client's own reset are dropped, and leave the header table and the connection's window in step | `endBlock` decodes before it looks for the stream; `handleData` credits the connection | client: "frames that crossed the reset are dropped", "and the header table stayed in step" |
-| A field that would split a request, or that HTTP/2 does not carry, is refused before a byte is written | `httpFieldsCheckOutgoing` in `request` and `writeTrailers` | client: "a line break in a value", "a name in upper case", "a connection field", "no pseudo-headers", "none of them wrote a frame", "or used up a stream id" |
+| A response reaches the stream it was sent on: identifiers are odd, only rise, and are not used again | `request` counts `lastOpened` up by two and answers `H2_CLIENT_CLOSED` past 2^31 − 1 | client: "the second is stream 3", "the last stream id", "has none after it" |
+| Frames that crossed the client's own reset are dropped, and leave the header table and the connection's window in step | `endBlock` decodes before it looks for the stream; `handleData` credits the connection | client: "frames that crossed the reset are dropped", "and the header table stayed in step"; errors: "DATA on a stream the program reset is credited to the connection", "and so is DATA that is a stream error", "frames that crossed the RST_STREAM of a stream error are dropped" |
+| A field that would split a request, or that HTTP/2 does not carry, is refused before a byte is written | `readRequest` checks a request's fields and `httpFieldsCheckOutgoing` what it leaves, a second `date`; `writeTrailers` asks the second | client: "a line break in a value", "a second date", "a name in upper case", "a connection field", "no pseudo-headers", "none of them wrote a frame", "or used up a stream id" |
 | `authorization`, `cookie` and the other fields `httpFieldSensitive` names are sent as never indexed, and no field of a request enters the compression table | `sendHead` picks `HPACK_INDEX_NEVER` or `HPACK_INDEX_WITHOUT` | client: "a credential is never indexed" |
-| A failed connection stays failed: it opens nothing, sends nothing more than its GOAWAY, and answers the same error | the state is checked first by `next`, `request`, `writeData`, `writeTrailers`, `reset` and `timeOut` | errors: "a failed connection answers its error again", "and opens nothing", "no body goes on an open stream", "nor a trailer", "nor a reset", "a deadline adds no second GOAWAY" |
+| A failed connection stays failed: it opens nothing, sends nothing more than its GOAWAY, and answers the same error, not the streams a GOAWAY left out before it | the state is checked first by `next`, `request`, `writeData`, `writeTrailers`, `reset` and `timeOut` | errors: "a failed connection answers its error again", "and opens nothing", "no body goes on an open stream", "nor a trailer", "nor a reset", "a deadline adds no second GOAWAY", "has only the error to answer" |
 | A configuration out of range is not used | the constructor falls back to the defaults and fails the connection with INTERNAL_ERROR | errors: "… out of range is named" and "and its connection has failed, with nothing to send", for each of the eleven settings |
+| The program is told a window opened only once both that hold a write back are open | `writeData` records which window a write waits for, the stream's own when both are shut; `growSend` turns to the connection's when that is still shut as the stream's opens | client: "an update that leaves it shut is no event", "and the one that opens it is", "a stream's window opening while the connection's is shut is no event", "the connection's own opening is", "the connection's opening while the stream's is shut is no event", "and the stream's then is", "a larger initial window is none while the connection's is shut", "and the update that opens it is" |
 | No byte of the server's, however it is split, changes what is answered | `feed` and `next` keep a frame until it is whole | client: "the same events a byte at a time" |
 | The module has no panic site the compiler has not proven unreachable | guards and unsigned counts | `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows (…)` |
 
@@ -133,9 +135,9 @@ the connection is done").
   it has had enough by calling `reset`.
 - One stream apart from the others. The windows are credited as `next`
   answers the data, so a program that stops reading holds back every stream.
-- What the program sends. A request whose body differs from the
-  `content-length` it declared is sent as it is, and so is a head past the
-  server's SETTINGS_MAX_HEADER_LIST_SIZE; the server refuses them.
+- What the program sends. `request` and `writeData` do not hold a body to the
+  `content-length` the program declared for it, and a head past the server's
+  SETTINGS_MAX_HEADER_LIST_SIZE is sent as it is; the server refuses them.
 - The cap of 4,096 bytes on the encoder's table is read from the code, and no
   test fails without it: nothing `sendHead` writes is indexed, so the table is
   empty whatever its size.

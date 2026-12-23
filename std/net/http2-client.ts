@@ -44,12 +44,13 @@
  *    that stays valid until the next `feed`),
  *  - `H2_CLIENT_TRAILERS`, which ends the response,
  *  - `H2_CLIENT_RESET` (the stream is gone: `errorCode` says why, and
- *    `notProcessed` whether the server promised it never acted on the request),
+ *    `notProcessed` whether the server promised it never acted on the request,
+ *    which it cannot once a response head, interim or final, has arrived),
  *  - `H2_CLIENT_WINDOW` (what held `writeData` or `request` back has opened:
  *    `stream`, or 0 for the whole connection),
  *  - `H2_CLIENT_GOAWAY` (the server is going away: `lastStreamId`; every open
- *    stream above it is answered next as an `H2_CLIENT_RESET` with
- *    `notProcessed`),
+ *    stream above it is answered next as an `H2_CLIENT_RESET`, with
+ *    `notProcessed` unless the server had answered it),
  *  - and `H2_CLIENT_ERROR`, final: the connection broke a rule, a GOAWAY with
  *    `errorCode` is queued, every stream still open is lost, and every later
  *    call answers it again.
@@ -303,6 +304,10 @@ class Http2ClientStream {
   head: boolean = false
   /** Whether the request was a CONNECT, whose 2xx response is a tunnel without a length. */
   connect: boolean = false
+  /** Whether a 2xx made a CONNECT a tunnel, which carries DATA and no trailers (§8.5). */
+  tunnel: boolean = false
+  /** Whether any response head has arrived, an interim one included: the server acted on the request. */
+  answered: boolean = false
   /** Whether the final response head has arrived. */
   responded: boolean = false
   /** Whether the server has ended its side. */
@@ -369,6 +374,9 @@ const spanInside = (buf: readonly u8[], off: i32, len: i32): boolean =>
  * monotonic clock are under 2^63 apart, so `subtractHeld` gives the exact difference.
  */
 const nanosSince = (now: i64, since: i64): i64 => subtractHeld(now, since)
+
+/** Whether more than `ms` milliseconds went by between `since` and `now`, both `monotonicNanos` readings. */
+const passed = (now: i64, since: i64, ms: i32): boolean => nanosSince(now, since) > toI64(ms) * 1000000
 
 /**
  * The `monotonicNanos` instant `ms` milliseconds after `since`. The product is under 2^52 in size for an
@@ -479,7 +487,6 @@ export class Http2ClientConnection {
    */
   lastActive: i64 = 0
   private settingsSince: i64 = 0
-  private failure: i64 = 0
   private sendWindow: i64
   private recvWindow: i64
   private recvUnacked: i64 = 0
@@ -523,8 +530,9 @@ export class Http2ClientConnection {
   resetByPeer: boolean = false
   /**
    * Whether the stream of the last `H2_CLIENT_RESET` was never acted on: the server refused it with
-   * REFUSED_STREAM, or its GOAWAY left it out. Such a request may be sent again on another connection,
-   * whatever its method (§8.7).
+   * REFUSED_STREAM, or its GOAWAY left it out, and no response head, not even an interim one, had come.
+   * Such a request may be sent again on another connection, whatever its method (§8.7). Go by this and
+   * not by `errorCode`, which is REFUSED_STREAM for an answered request too.
    */
   notProcessed: boolean = false
   private started: boolean = false
@@ -576,7 +584,7 @@ export class Http2ClientConnection {
     this.peerMaxFrameSize = H2_DEFAULT_MAX_FRAME
     this.resetCredit = config.resetBudget
     if (refused) {
-      this.failure = toI64(H2_INTERNAL_ERROR)
+      this.errorCode = toI64(H2_INTERNAL_ERROR)
       this.state = H2_CLIENT_STATE_FAILED
     }
   }
@@ -682,8 +690,12 @@ export class Http2ClientConnection {
     if (this.wantsWrite()) {
       return false
     }
-    const leaving: boolean = this.goawaySent || this.goawayReceived
-    return this.state === H2_CLIENT_STATE_FAILED || (leaving && this.active === 0)
+    return this.state === H2_CLIENT_STATE_FAILED || (this.leaving() && this.active === 0)
+  }
+
+  /** Whether a GOAWAY went either way, so the connection opens no more streams. */
+  private leaving(): boolean {
+    return this.goawaySent || this.goawayReceived
   }
 
   // ---- The clock ----------------------------------------------------------------
@@ -703,10 +715,7 @@ export class Http2ClientConnection {
 
   /** Whether the client's SETTINGS have waited longer than `settingsTimeout` at `now` (`monotonicNanos`). */
   private settingsLate(now: i64): boolean {
-    return (
-      !this.settingsAcked &&
-      nanosSince(now, this.settingsSince) > toI64(this.config.settingsTimeout) * toI64(1000000)
-    )
+    return !this.settingsAcked && passed(now, this.settingsSince, this.config.settingsTimeout)
   }
 
   /**
@@ -718,10 +727,7 @@ export class Http2ClientConnection {
    * @returns true when the carrier should end the connection, after `timeOut` has written its GOAWAY
    */
   expired(now: i64): boolean {
-    return (
-      this.settingsLate(now) ||
-      nanosSince(now, this.lastActive) > toI64(this.config.idleTimeout) * toI64(1000000)
-    )
+    return this.settingsLate(now) || passed(now, this.lastActive, this.config.idleTimeout)
   }
 
   /**
@@ -817,6 +823,8 @@ export class Http2ClientConnection {
     s.recvUnacked = 0
     s.head = httpFieldIs(this.outgoing.method, "HEAD")
     s.connect = this.outgoing.isConnect()
+    s.tunnel = false
+    s.answered = false
     s.responded = false
     s.remoteEnded = false
     s.localEnded = endStream
@@ -880,8 +888,7 @@ export class Http2ClientConnection {
   /** Ends the connection for good with GOAWAY `code` (§5.4.1), and answers `H2_CLIENT_ERROR`. */
   private fail(code: i32): i32 {
     this.state = H2_CLIENT_STATE_FAILED
-    this.failure = toI64(code)
-    this.errorCode = this.failure
+    this.errorCode = toI64(code)
     this.stream = 0
     this.sendGoaway(code)
     this.inputStart = 0
@@ -899,13 +906,21 @@ export class Http2ClientConnection {
     return H2_CLIENT_NEED_MORE
   }
 
-  /** Fills in an `H2_CLIENT_RESET` for stream `id`. */
-  private resetEvent(id: i32, code: i64, byPeer: boolean, notProcessed: boolean): i32 {
+  /**
+   * Fills in an `H2_CLIENT_RESET` for stream `id`, whose slot `s` was. REFUSED_STREAM is the promise that
+   * the server did nothing with the request (§8.7), which a response head has already shown to be false.
+   */
+  private resetEvent(s: Http2ClientStream, id: i32, code: i64, byPeer: boolean): i32 {
     this.stream = id
     this.errorCode = code
     this.resetByPeer = byPeer
-    this.notProcessed = notProcessed
+    this.notProcessed = !s.answered && code === toI64(H2_REFUSED_STREAM)
     return H2_CLIENT_RESET
+  }
+
+  /** A frame on stream `id`, which has no slot: a connection error when it was never opened (§5.1), else dropped. */
+  private unknownStream(id: i32): i32 {
+    return this.isIdle(id) ? this.fail(H2_PROTOCOL_ERROR) : H2_CLIENT_NEED_MORE
   }
 
   /** Resets `s` for a rule the server broke on it (§5.4.2), at the cost of one reset. */
@@ -915,16 +930,16 @@ export class Http2ClientConnection {
     // Not remembered as closed: frames the server sent before the RST_STREAM reached it are dropped.
     this.release(s)
     const charged: i32 = this.chargeReset()
-    return charged === H2_CLIENT_NEED_MORE ? this.resetEvent(id, toI64(code), false, false) : charged
+    return charged === H2_CLIENT_NEED_MORE ? this.resetEvent(s, id, toI64(code), false) : charged
   }
 
-  /** The next stream the server's GOAWAY left out, as an `H2_CLIENT_RESET` that was not processed. */
+  /** The next stream the server's GOAWAY left out, as an `H2_CLIENT_RESET`: not processed, unless it was answered. */
   private drain(): i32 {
     for (const s of this.streams) {
       const id: i32 = s.id
       if (id > this.lastStreamId) {
         this.release(s)
-        return this.resetEvent(id, toI64(H2_REFUSED_STREAM), false, true)
+        return this.resetEvent(s, id, toI64(H2_REFUSED_STREAM), false)
       }
     }
     this.draining = false
@@ -942,6 +957,10 @@ export class Http2ClientConnection {
    *   every call once the connection has failed
    */
   next(): i32 {
+    if (this.state === H2_CLIENT_STATE_FAILED) {
+      // `fail` left its code in `errorCode`, and every open stream is lost, those a GOAWAY left out among them.
+      return H2_CLIENT_ERROR
+    }
     if (this.draining) {
       const left: i32 = this.drain()
       if (left !== H2_CLIENT_NEED_MORE) {
@@ -949,11 +968,6 @@ export class Http2ClientConnection {
       }
     }
     while (true) {
-      if (this.state === H2_CLIENT_STATE_FAILED) {
-        this.stream = 0
-        this.errorCode = this.failure
-        return H2_CLIENT_ERROR
-      }
       if (this.room() < H2_CLIENT_CONTROL_RESERVE) {
         return H2_CLIENT_NEED_MORE
       }
@@ -1027,12 +1041,8 @@ export class Http2ClientConnection {
     }
   }
 
-  /**
-   * Hands `n` received bytes back to the connection's window, and to `s`'s
-   * when it is still open for receiving, with a WINDOW_UPDATE once half a
-   * window is owed.
-   */
-  private credit(s: Http2ClientStream | null, n: i32): void {
+  /** Hands `n` received bytes back to the connection's window, with a WINDOW_UPDATE once half a window is owed. */
+  private credit(n: i32): void {
     this.recvUnacked = addHeld(this.recvUnacked, toI64(n))
     const half: i64 = toI64(this.config.connectionWindowSize / 2)
     if (this.recvUnacked > toI64(0) && this.recvUnacked >= half) {
@@ -1041,15 +1051,9 @@ export class Http2ClientConnection {
       this.recvWindow = addHeld(this.recvWindow, this.recvUnacked)
       this.recvUnacked = 0
     }
-    if (s !== null) {
-      this.creditStream(s, n)
-    }
   }
 
-  /**
-   * Hands `n` bytes back to the window of `s` when it is still open for
-   * receiving, with a WINDOW_UPDATE once half a window is owed.
-   */
+  /** Hands `n` received bytes back to the window of `s`, with a WINDOW_UPDATE once half a window is owed. */
   private creditStream(s: Http2ClientStream, n: i32): void {
     // Below half a window owed plus one frame's bytes: the i64 sum fits back in an i32.
     s.recvUnacked = toI32(toI64(s.recvUnacked) + toI64(n))
@@ -1071,8 +1075,8 @@ export class Http2ClientConnection {
       return this.fail(H2_FLOW_CONTROL_ERROR)
     }
     this.recvWindow = subtractHeld(this.recvWindow, toI64(size))
+    this.credit(size)
     if (s === null) {
-      this.credit(null, size)
       if (!this.wasClosed(id)) {
         return H2_CLIENT_NEED_MORE
       }
@@ -1084,22 +1088,20 @@ export class Http2ClientConnection {
     const received: i64 = addHeld(s.received, toI64(f.contentLength))
     const error: i32 = this.dataError(s, size, received, end)
     if (error !== H2_NO_ERROR) {
-      this.credit(null, size)
       return this.streamError(s, error)
     }
     s.recvWindow = subtractHeld(s.recvWindow, toI64(size))
     s.received = received
-    this.credit(end ? null : s, size)
     this.stream = id
     this.endStream = end
     this.dataStart = f.contentStart
     this.dataLength = f.contentLength
     if (end) {
       this.remoteEnd(s)
-    } else if (f.contentLength === 0) {
-      return H2_CLIENT_NEED_MORE
+      return H2_CLIENT_DATA
     }
-    return H2_CLIENT_DATA
+    this.creditStream(s, size)
+    return f.contentLength === 0 ? H2_CLIENT_NEED_MORE : H2_CLIENT_DATA
   }
 
   /** The stream error a DATA of `size` bytes makes on `s`, once `received` body bytes are in, or `H2_NO_ERROR`. */
@@ -1132,8 +1134,7 @@ export class Http2ClientConnection {
       return false
     }
     // The copy fitted, so `start + n` is at most the buffer's length and stays an i32.
-    const to: i32 = toI32(toI64(start) + toI64(n))
-    this.blockLength = to
+    this.blockLength = toI32(toI64(start) + toI64(n))
     return true
   }
 
@@ -1196,11 +1197,20 @@ export class Http2ClientConnection {
     return s.responded ? this.trailers(s) : this.response(s)
   }
 
+  /** Whether the fields just read have a `te`, which only a request may carry (§8.2.2). */
+  private hasTe(): boolean {
+    return this.fields.get("te") !== null
+  }
+
   /** A response head (§8.3.2): interim ones pass through, and the final one says how long the body may be. */
   private response(s: Http2ClientStream): i32 {
-    if (this.fields.readResponse(this.decoder.names, this.decoder.values) !== HTTP_FIELDS_OK) {
+    if (
+      this.fields.readResponse(this.decoder.names, this.decoder.values) !== HTTP_FIELDS_OK ||
+      this.hasTe()
+    ) {
       return this.streamError(s, H2_PROTOCOL_ERROR)
     }
+    s.answered = true
     const status: i32 = this.fields.status
     this.status = status
     if (status < 200) {
@@ -1212,6 +1222,7 @@ export class Http2ClientConnection {
     s.contentLength = this.fields.contentLength
     if (s.connect && status < 300) {
       // Any 2xx makes the stream a tunnel, whose bytes no content-length counts (RFC 9110 §9.3.6).
+      s.tunnel = true
       s.contentLength = -1
     } else if (s.head || status === 204 || status === 304) {
       // These have no body, and a content-length is about the one a GET would have had (§8.1.1).
@@ -1226,12 +1237,14 @@ export class Http2ClientConnection {
     return H2_CLIENT_RESPONSE
   }
 
-  /** A trailer section (§8.1), which ends the response and so has to carry END_STREAM. */
+  /** A trailer section (§8.1), which ends the response and so has to carry END_STREAM, and which no tunnel has. */
   private trailers(s: Http2ClientStream): i32 {
     const declared: i64 = s.contentLength
     if (
+      s.tunnel ||
       !this.endStream ||
       this.fields.readTrailers(this.decoder.names, this.decoder.values) !== HTTP_FIELDS_OK ||
+      this.hasTe() ||
       (declared >= toI64(0) && s.received !== declared)
     ) {
       return this.streamError(s, H2_PROTOCOL_ERROR)
@@ -1251,7 +1264,7 @@ export class Http2ClientConnection {
     const id: i32 = f.streamId
     const s: Http2ClientStream | null = this.find(id)
     if (s === null) {
-      return this.isIdle(id) ? this.fail(H2_PROTOCOL_ERROR) : H2_CLIENT_NEED_MORE
+      return this.unknownStream(id)
     }
     // A server that has answered in full may ask for the rest of the request to stop (§8.1).
     const enough: boolean = s.remoteEnded && f.errorCode === toI64(H2_NO_ERROR)
@@ -1260,7 +1273,7 @@ export class Http2ClientConnection {
     if (charged !== H2_CLIENT_NEED_MORE) {
       return charged
     }
-    return this.resetEvent(id, f.errorCode, true, f.errorCode === toI64(H2_REFUSED_STREAM))
+    return this.resetEvent(s, id, f.errorCode, true)
   }
 
   /** SETTINGS (§6.5): the server's take effect in order and are acknowledged; its acknowledgement puts the client's in force. */
@@ -1326,18 +1339,31 @@ export class Http2ClientConnection {
     }
   }
 
-  /** Moves every open stream's send window to the server's new initial one; answers whether a blocked one opened. */
+  /**
+   * Moves the send window of `s` by `delta`, and answers whether a write it held back may go on. When the
+   * connection's own window is spent the write waits for that one instead, whose opening is then the event.
+   */
+  private growSend(s: Http2ClientStream, delta: i64): boolean {
+    s.sendWindow = addHeld(s.sendWindow, delta)
+    if (!s.blocked || s.sendWindow <= toI64(0)) {
+      return false
+    }
+    s.blocked = false
+    if (this.sendWindow <= toI64(0)) {
+      this.sendBlocked = true
+      return false
+    }
+    return true
+  }
+
+  /** Moves every open stream's send window to the server's new initial one; answers whether a write one held back may go on. */
   private applyWindow(window: i64): boolean {
     const delta: i64 = subtractHeld(window, this.peerInitialWindow)
     this.peerInitialWindow = window
     let opened: boolean = false
     for (const s of this.streams) {
       if (s.id !== 0) {
-        s.sendWindow = addHeld(s.sendWindow, delta)
-        if (s.blocked && s.sendWindow > toI64(0)) {
-          s.blocked = false
-          opened = true
-        }
+        opened = this.growSend(s, delta) || opened
       }
     }
     return opened
@@ -1383,21 +1409,19 @@ export class Http2ClientConnection {
     }
     const s: Http2ClientStream | null = this.find(f.streamId)
     if (s === null) {
-      return this.isIdle(f.streamId) ? this.fail(H2_PROTOCOL_ERROR) : H2_CLIENT_NEED_MORE
+      return this.unknownStream(f.streamId)
     }
     if (f.streamError !== 0) {
       return this.streamError(s, f.streamError)
     }
-    s.sendWindow = addHeld(s.sendWindow, inc)
-    if (s.sendWindow > toI64(H2_MAX_WINDOW)) {
+    if (addHeld(s.sendWindow, inc) > toI64(H2_MAX_WINDOW)) {
       return this.streamError(s, H2_FLOW_CONTROL_ERROR)
     }
-    if (s.blocked) {
-      s.blocked = false
-      this.stream = s.id
-      return H2_CLIENT_WINDOW
+    if (!this.growSend(s, inc)) {
+      return H2_CLIENT_NEED_MORE
     }
-    return H2_CLIENT_NEED_MORE
+    this.stream = s.id
+    return H2_CLIENT_WINDOW
   }
 
   // ---- Writing ------------------------------------------------------------------
@@ -1496,7 +1520,8 @@ export class Http2ClientConnection {
    * @param names the field names, lowercase, the pseudo-header fields first: `:method`, `:scheme`,
    *   `:path` and, where there is one, `:authority`; a CONNECT has `:method` and `:authority` alone
    * @param values the value for each name, at the same index
-   * @param endStream whether the request has no body; otherwise `writeData` or `writeTrailers` ends it
+   * @param endStream whether the request has no body; otherwise `writeData` ends it, or
+   *   `writeTrailers` unless it is a CONNECT
    * @returns the new stream's identifier, odd and higher than every earlier one; `H2_CLIENT_INVALID` for
    *   fields a request may not carry (names and values of different lengths among them) or a head too
    *   large for the output buffer even when empty; `H2_CLIENT_CLOSED` once the connection has failed, a
@@ -1507,8 +1532,7 @@ export class Http2ClientConnection {
    */
   request(names: u8[][], values: u8[][], endStream: boolean): i32 {
     const last: i32 = this.lastOpened
-    const leaving: boolean = this.goawaySent || this.goawayReceived
-    if (this.state === H2_CLIENT_STATE_FAILED || leaving || last >= H2_CLIENT_LAST_ID) {
+    if (this.state === H2_CLIENT_STATE_FAILED || this.leaving() || last >= H2_CLIENT_LAST_ID) {
       return H2_CLIENT_CLOSED
     }
     const outgoing: HttpFields = this.outgoing
@@ -1546,16 +1570,16 @@ export class Http2ClientConnection {
    * @param values the value for each name, at the same index
    * @returns 0 when the trailers are in the output and the request is ended; `H2_CLIENT_CLOSED` when the
    *   stream has no slot, the client has ended it, or the connection has failed; `H2_CLIENT_INVALID` for
-   *   fields `httpFieldsCheckOutgoing` refuses (names and values of different lengths among them) or a
-   *   block too large for the output buffer even when empty; `H2_CLIENT_AGAIN` when the output has no
-   *   room for it yet, nothing sent
+   *   a CONNECT, which `writeData` ends, for fields `httpFieldsCheckOutgoing` refuses (names and values
+   *   of different lengths among them) or for a block too large for the output buffer even when empty;
+   *   `H2_CLIENT_AGAIN` when the output has no room for it yet, nothing sent
    */
   writeTrailers(id: i32, names: u8[][], values: u8[][]): i32 {
     const s: Http2ClientStream | null = this.writable(id)
     if (s === null) {
       return H2_CLIENT_CLOSED
     }
-    if (httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
+    if (s.connect || httpFieldsCheckOutgoing(names, values) !== HTTP_FIELDS_OK) {
       return H2_CLIENT_INVALID
     }
     const result: i32 = this.sendHead(id, names, values, true)
@@ -1616,9 +1640,9 @@ export class Http2ClientConnection {
       chunk = Math.min(chunk, toI64(room))
       if (chunk <= toI64(0)) {
         if (s.sendWindow <= toI64(0)) {
+          // With both shut it waits for its own alone: `growSend` turns to the connection's if that is still shut.
           s.blocked = true
-        }
-        if (this.sendWindow <= toI64(0)) {
+        } else if (this.sendWindow <= toI64(0)) {
           this.sendBlocked = true
         }
         break

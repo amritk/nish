@@ -125,6 +125,7 @@ const invalidChecks = (t: Suite): void => {
   t.eqI32("a name in upper case", c.request([":method", "GET", ":scheme", "https", ":path", "/", ":authority", "a", "Accept", "b"], true), H2_CLIENT_INVALID);
   t.eqI32("a line break in a value", c.request([":method", "GET", ":scheme", "https", ":path", "/", ":authority", "a", "x", "a\r\nb: c"], true), H2_CLIENT_INVALID);
   t.eqI32("a connection field", c.request([":method", "GET", ":scheme", "https", ":path", "/", ":authority", "a", "connection", "close"], true), H2_CLIENT_INVALID);
+  t.eqI32("a second date", c.request([":method", "GET", ":scheme", "https", ":path", "/", ":authority", "a", "date", "a", "date", "a"], true), H2_CLIENT_INVALID);
   t.eqI32("more names than values", c.conn.request(namesOf(getOf("/")), valuesOf(["a", "b"]), true), H2_CLIENT_INVALID);
   t.eqStr("none of them wrote a frame", c.takeFrames(), "");
   t.eqI32("or used up a stream id", c.get(), toI32(1));
@@ -250,13 +251,55 @@ const windowChecks = (t: Suite): void => {
   t.eqStr("the connection's window opening is an event", c.outcome(), "window 0 | ");
   t.eqI32("the stream that has one of its own goes", c.conn.writeData(toI32(3), body, ZERO, toI32(10), true), toI32(10));
   c.takeFrames();
-  c.wire.windowUpdate(toI32(1), toI32(10));
-  t.eqStr("the stream's window opening is an event", c.outcome(), "window 1 | ");
-  c.wire.windowUpdate(toI32(1), toI32(10));
   c.wire.windowUpdate(ZERO, toI32(100));
-  c.outcome();
+  c.wire.windowUpdate(toI32(1), toI32(20));
+  t.eqStr("the stream's window opening is an event", c.outcome(), "window 1 | ");
   t.eqI32("and both let it go on", c.conn.writeData(toI32(1), body, ZERO, toI32(20), true), toI32(20));
   c.takeFrames();
+
+  // Both windows spent: only the one that opens last lets anything go, whichever that is.
+  const b: Scripted = new Scripted(roomy);
+  b.open();
+  b.request(getOf("/"), false);
+  b.request(getOf("/"), false);
+  b.conn.writeData(toI32(1), body, ZERO, toI32(70000), false);
+  b.takeFrames();
+  b.wire.windowUpdate(toI32(1), toI32(1000));
+  t.eqStr("a stream's window opening while the connection's is shut is no event", b.outcome(), " | ");
+  t.eqI32("as nothing can go", b.conn.writeData(toI32(3), body, ZERO, toI32(10), false), H2_CLIENT_AGAIN);
+  b.wire.windowUpdate(ZERO, toI32(5));
+  t.eqStr("the connection's own opening is", b.outcome(), "window 0 | ");
+  t.eqI32("and lets the stream go on", b.conn.writeData(toI32(1), body, ZERO, toI32(10), false), toI32(5));
+
+  const s: Scripted = new Scripted(roomy);
+  s.open();
+  s.request(getOf("/"), false);
+  s.conn.writeData(toI32(1), body, ZERO, toI32(70000), false);
+  s.takeFrames();
+  s.wire.windowUpdate(ZERO, toI32(1000));
+  t.eqStr("the connection's opening while the stream's is shut is no event", s.outcome(), " | ");
+  s.wire.windowUpdate(toI32(1), toI32(1000));
+  t.eqStr("and the stream's then is", s.outcome(), "window 1 | ");
+
+  // Only the first of two streams is held back, and the one after it must not hide that.
+  const v: Scripted = fresh();
+  v.request(getOf("/"), false);
+  v.request(getOf("/"), false);
+  setting(v, H2_SETTINGS_INITIAL_WINDOW_SIZE, toI64(0));
+  v.outcome();
+  v.conn.writeData(toI32(1), body, ZERO, toI32(10), false);
+  setting(v, H2_SETTINGS_INITIAL_WINDOW_SIZE, toI64(10));
+  t.eqStr("a larger initial window that frees one stream of two is an event", v.outcome(), "window 0 | SETTINGS ack");
+
+  const w: Scripted = new Scripted(roomy);
+  w.open();
+  w.request(getOf("/"), false);
+  w.conn.writeData(toI32(1), body, ZERO, toI32(70000), false);
+  w.takeFrames();
+  setting(w, H2_SETTINGS_INITIAL_WINDOW_SIZE, toI64(65536));
+  t.eqStr("a larger initial window is none while the connection's is shut", w.outcome(), " | SETTINGS ack");
+  w.wire.windowUpdate(ZERO, toI32(1));
+  t.eqStr("and the update that opens it is", w.outcome(), "window 0 | ");
 
   // A new initial window moves the windows of the streams already open, below zero if it must (§6.9.2).
   const d: Scripted = fresh();
@@ -268,6 +311,18 @@ const windowChecks = (t: Suite): void => {
   t.eqI32("a smaller initial window closes an open stream", d.conn.writeData(toI32(1), body, ZERO, toI32(10), false), H2_CLIENT_AGAIN);
   setting(d, H2_SETTINGS_INITIAL_WINDOW_SIZE, toI64(110));
   t.eqStr("and a larger one opens it, which is an event", d.outcome(), "window 0 | SETTINGS ack");
+
+  const n: Scripted = fresh();
+  n.request(postOf("/", toI32(200)), false);
+  n.takeFrames();
+  n.conn.writeData(toI32(1), body, ZERO, toI32(100), false);
+  n.wire.settings([H2_SETTINGS_INITIAL_WINDOW_SIZE], [toI64(10)]);
+  n.outcome();
+  t.eqI32("a window below zero takes nothing", n.conn.writeData(toI32(1), body, ZERO, toI32(10), false), H2_CLIENT_AGAIN);
+  n.wire.windowUpdate(toI32(1), toI32(90));
+  t.eqStr("an update that leaves it shut is no event", n.outcome(), " | ");
+  n.wire.windowUpdate(toI32(1), toI32(1));
+  t.eqStr("and the one that opens it is", n.outcome(), "window 1 | ");
   t.eqI32("for exactly the difference", d.conn.writeData(toI32(1), body, ZERO, toI32(100), false), toI32(10));
 
   // The other way round: what the client takes is given back once it is half a window.
@@ -341,6 +396,31 @@ const resetChecks = (t: Suite): void => {
   t.eqStr("and the header table stayed in step", c.outcome(), "response 7 200 end | ");
   c.wire.rst(toI32(7), H2_CANCEL);
   t.eqStr("a reset of a finished stream is ignored", c.outcome(), " | ");
+
+  const d: Scripted = fresh();
+  d.get();
+  d.get();
+  d.wire.headers(toI32(1), [":status", "200"], ZERO);
+  d.wire.headers(toI32(3), [":status", "200"], ZERO);
+  d.wire.rst(toI32(1), H2_REFUSED_STREAM);
+  d.wire.goaway(ZERO, H2_NO_ERROR);
+  t.eqStr("a request the server answered is never said to be unprocessed", d.outcome(), "response 1 200; response 3 200; reset 1 7 peer; goaway 0 0; reset 3 7 rule | ");
+
+  const e: Scripted = fresh();
+  e.get();
+  e.get();
+  e.wire.headers(toI32(1), [":status", "103"], ZERO);
+  e.wire.headers(toI32(3), [":status", "103"], ZERO);
+  e.wire.rst(toI32(1), H2_REFUSED_STREAM);
+  e.wire.goaway(ZERO, H2_NO_ERROR);
+  const f: Scripted = fresh();
+  f.get();
+  f.wire.headers(toI32(1), [":status", "200"], H2_FLAG_END_STREAM);
+  f.outcome();
+  f.get();
+  f.wire.rst(toI32(3), H2_REFUSED_STREAM);
+  t.eqStr("which an answer to an earlier request does not change", f.outcome(), "reset 3 7 peer unprocessed | ");
+  t.eqStr("nor one it sent an interim response for", e.outcome(), "response 1 103; response 3 103; reset 1 7 peer; goaway 0 0; reset 3 7 rule | ");
 };
 
 const goawayChecks = (t: Suite): void => {
@@ -376,6 +456,23 @@ const goawayChecks = (t: Suite): void => {
   t.eqI32("for good", e.conn.goaway(H2_NO_ERROR), H2_CLIENT_CLOSED);
 };
 
+const consumeChecks = (t: Suite): void => {
+  const c: Scripted = fresh();
+  c.request(getOf("/"), true);
+  const waiting: i32 = c.conn.outputEnd - c.conn.outputStart;
+  c.conn.consume(toI32(-5));
+  t.eqI32("fewer than none sent is none", c.conn.outputEnd - c.conn.outputStart, waiting);
+  c.conn.consume(waiting + 1000);
+  t.ok("more than were waiting is all of them", !c.conn.wantsWrite() && c.conn.outputStart === c.conn.outputEnd);
+  t.eqI32("and the next request goes out whole", c.request(getOf("/"), true), toI32(3));
+  t.eqStr("as its frame", c.takeFrames(), "HEADERS 3 end :method=GET :scheme=https :path=/ :authority=example.com");
+
+  // Nothing may go before the preface (RFC 9113 §3.4), a GOAWAY included.
+  const d: Scripted = new Scripted(new Http2ClientConfig());
+  d.conn.timeOut(toI64(0));
+  t.ok("a connection timed out before it started still opens with the preface", d.conn.output[d.conn.outputStart] === 0x50);
+};
+
 const clockChecks = (t: Suite): void => {
   const config: Http2ClientConfig = new Http2ClientConfig();
   config.settingsTimeout = 100;
@@ -383,9 +480,14 @@ const clockChecks = (t: Suite): void => {
   const c: Scripted = new Scripted(config);
   c.conn.begin(toI64(0));
   c.conn.start();
+  // Bytes moved since, which is the idle clock's business and not this one's.
+  c.conn.lastActive = toI64(90) * MS;
   t.ok("the settings deadline is not past at its limit", !c.conn.expired(toI64(100) * MS));
   t.ok("and is just after", c.conn.expired(toI64(100) * MS + toI64(1)));
-  t.ok("no deadline is sooner than it says", c.conn.expiresNoSooner(toI64(0)) <= toI64(100) * MS + toI64(1));
+  const soonest: i64 = c.conn.expiresNoSooner(toI64(0));
+  t.ok("no deadline is sooner than it says", soonest >= toI64(100) * MS);
+  t.ok("nor much later", soonest <= toI64(100) * MS + toI64(1));
+  t.eqI64("and one that is past is now", c.conn.expiresNoSooner(toI64(500) * MS), toI64(500) * MS);
   c.conn.timeOut(toI64(101) * MS);
   c.run();
   t.eqStr("unacknowledged settings end the connection", c.takeEvents(), "error 4");
@@ -394,10 +496,10 @@ const clockChecks = (t: Suite): void => {
   d.conn.begin(toI64(0));
   d.open();
   t.ok("acknowledged settings have no deadline", !d.conn.expired(toI64(1000) * MS));
+  t.ok("so the soonest is the idle one", d.conn.expiresNoSooner(toI64(0)) >= toI64(1000) * MS);
   t.ok("an idle connection does", d.conn.expired(toI64(1000) * MS + toI64(1)));
-  d.conn.begin(toI64(1000) * MS);
-  d.get();
-  t.ok("a request puts it off", !d.conn.expired(toI64(1500) * MS));
+  d.conn.lastActive = toI64(1000) * MS;
+  t.ok("bytes that move put it off", !d.conn.expired(toI64(1500) * MS));
   d.conn.timeOut(toI64(3000) * MS);
   d.run();
   t.eqStr("and its end is no error of the server's", d.takeEvents(), "error 0");
@@ -543,6 +645,9 @@ const allocationChecks = (t: Suite): void => {
   c.wire.dataN(toI32(1), toI32(1000), ZERO);
   c.wire.ping("0102030405060708");
   c.wire.windowUpdate(ZERO, toI32(1));
+  const ids: i32[] = [H2_SETTINGS_INITIAL_WINDOW_SIZE];
+  const values: i64[] = [toI64(65535)];
+  c.wire.settings(ids, values);
   const bytes: u8[] = c.wire.take();
   const conn: Http2ClientConnection = c.conn;
   let moved: i64 = 0;
@@ -575,6 +680,7 @@ export const http2ClientChecks = (): i32 => {
   limitChecks(t);
   resetChecks(t);
   goawayChecks(t);
+  consumeChecks(t);
   clockChecks(t);
   pairChecks(t);
   allocationChecks(t);

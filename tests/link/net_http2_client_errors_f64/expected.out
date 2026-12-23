@@ -43,6 +43,8 @@ PASS  a field name in upper case
 PASS  a field name in upper case: the connection goes on
 PASS  a connection field
 PASS  a connection field: the connection goes on
+PASS  a te field, which only a request may carry
+PASS  a te field, which only a request may carry: the connection goes on
 PASS  a field value with a line break
 PASS  a field value with a line break: the connection goes on
 PASS  two lengths that differ
@@ -78,6 +80,10 @@ PASS  DATA past the stream's window
 PASS  DATA past the stream's window: the connection goes on
 PASS  DATA past the connection's window
 PASS  a window not yet acknowledged is not held against the server
+PASS  and is from its acknowledgement, on a stream already open
+PASS  DATA on a stream the program reset is credited to the connection
+PASS  and so is DATA that is a stream error
+PASS  a stream starts with nothing owed on its window
 PASS  a connection window past 2^31 - 1
 PASS  a stream window past it
 PASS  a WINDOW_UPDATE of nothing
@@ -108,6 +114,7 @@ PASS  a PING flood nobody reads the answers of stops being read
 PASS  within the output buffer
 PASS  and is no error
 PASS  and goes on once they are read
+PASS  and has room for its GOAWAY after them
 PASS  resets within the budget
 PASS  a reset past the budget
 PASS  a response that completes gives one back
@@ -117,6 +124,13 @@ PASS  nor does a NO_ERROR after a whole response
 PASS  which frees the stream
 PASS  SETTINGS not acknowledged in time
 PASS  are SETTINGS_TIMEOUT
+PASS  the client's own table size is in force once acknowledged
+PASS  and a size over it is refused
+PASS  frames that crossed the RST_STREAM of a stream error are dropped
+PASS  frames that crossed the RST_STREAM of a stream error are dropped: the connection goes on
+PASS  DATA after the server's own RST_STREAM
+PASS  and HEADERS after it
+PASS  a stream that closed sixteen closes ago is still known
 PASS  the defaults are in range
 PASS  maxConcurrentStreams out of range is named
 PASS  and its connection has failed, with nothing to send
@@ -205,5 +219,15 @@ PASS  and goes once there is
 PASS  as an empty DATA
 PASS  a refused CONNECT has a body with a length
 PASS  a refused CONNECT has a body with a length: the connection goes on
+PASS  a CONNECT takes no trailers
+PASS  and none were sent
+PASS  nor does a tunnel carry the server's
+PASS  nor does a tunnel carry the server's: the connection goes on
+PASS  but a refused CONNECT may end in trailers
+PASS  a te field in trailers
+PASS  a te field in trailers: the connection goes on
+PASS  a GOAWAY that leaves two requests out
+PASS  and the program ending the connection before it hears of them
+PASS  has only the error to answer
 PASS  a CONTINUATION of no block, itself unfinished
-http2 client refusals: 208 passed, 0 failed, 0 skipped
+http2 client refusals: 232 passed, 0 failed, 0 skipped

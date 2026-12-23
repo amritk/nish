@@ -4,7 +4,7 @@
 // connection error is an `error` event and a GOAWAY, a stream error a `reset`
 // event marked `rule` and a RST_STREAM, with the connection still answering.
 import { Suite } from "nish/testing";
-import { H2_CLIENT_AGAIN, H2_CLIENT_CLOSED, H2_CLIENT_ERROR, H2_CLIENT_INVALID, Http2ClientConfig, Http2ClientConnection } from "nish/net/http2-client";
+import { H2_CLIENT_AGAIN, H2_CLIENT_CLOSED, H2_CLIENT_ERROR, H2_CLIENT_GOAWAY, H2_CLIENT_INVALID, Http2ClientConfig, Http2ClientConnection } from "nish/net/http2-client";
 import {
   H2_CANCEL,
   H2_FLAG_ACK,
@@ -37,21 +37,16 @@ import { Scripted } from "../net_http2_client/peer";
 const MS: i64 = 1000000;
 const ONE: i32 = 1;
 
-/** An open client with the default limits, and one GET waiting on stream 1. */
-const waiting = (): Scripted => {
-  const c: Scripted = new Scripted(new Http2ClientConfig());
-  c.open();
-  c.get();
-  return c;
-};
-
-/** As `waiting`, with the limits of `config`. */
+/** An open client with the limits of `config`, and one GET waiting on stream 1. */
 const waitingWith = (config: Http2ClientConfig): Scripted => {
   const c: Scripted = new Scripted(config);
   c.open();
   c.get();
   return c;
 };
+
+/** As `waitingWith`, with the default limits. */
+const waiting = (): Scripted => waitingWith(new Http2ClientConfig());
 
 /** As `waiting`, with a 200 already answered on stream 1 and its body to come. */
 const answered = (): Scripted => {
@@ -63,9 +58,8 @@ const answered = (): Scripted => {
 
 /** A frame whose header says `length` bytes, then the payload `hex` spells. */
 const frame = (c: Scripted, length: i32, type: i32, flags: i32, stream: i32, hex: string): void => {
-  const out: u8[] = filler(H2_FRAME_HEADER_SIZE + length);
-  http2WriteHeader(out, ZERO, length, type, flags, stream);
-  c.wire.hex(`${toHex(out).substring(0, 18)}${hex}`);
+  c.wire.add(http2WriteHeader(c.wire.scratch, ZERO, length, type, flags, stream));
+  c.wire.hex(hex);
 };
 
 /** Whether the connection still answers a PING, and nothing else. */
@@ -196,6 +190,7 @@ const responseChecks = (t: Suite): void => {
   responseCase(t, "a request's pseudo-header", [":status", "200", ":path", "/"], ZERO);
   responseCase(t, "a field name in upper case", [":status", "200", "Server", "x"], ZERO);
   responseCase(t, "a connection field", [":status", "200", "connection", "close"], ZERO);
+  responseCase(t, "a te field, which only a request may carry", [":status", "200", "te", "trailers"], ZERO);
   responseCase(t, "a field value with a line break", [":status", "200", "x", "a\r\nb: c"], ZERO);
   responseCase(t, "two lengths that differ", [":status", "200", "content-length", "1", "content-length", "2"], ZERO);
   responseCase(t, "a 101", [":status", "101"], ZERO);
@@ -285,6 +280,35 @@ const windowChecks = (t: Suite): void => {
   c.wire.dataN(ONE, toI32(100), ZERO);
   c.send();
   t.eqStr("a window not yet acknowledged is not held against the server", c.takeEvents(), "response 1 200; data 1 (100)");
+  c.wire.settingsAck();
+  c.takeFrames();
+  c.wire.dataN(ONE, toI32(11), ZERO);
+  t.eqStr("and is from its acknowledgement, on a stream already open", c.outcome(), "reset 1 3 rule | RST_STREAM 1 3");
+
+  // A connection's window is owed for DATA that no program sees, too.
+  const owed: Http2ClientConfig = new Http2ClientConfig();
+  owed.connectionWindowSize = 65535;
+  const dropped: Scripted = waitingWith(owed);
+  dropped.conn.reset(ONE, H2_CANCEL);
+  dropped.takeFrames();
+  dropped.wire.dataN(ONE, toI32(16384), ZERO);
+  dropped.wire.dataN(ONE, toI32(16384), ZERO);
+  t.eqStr("DATA on a stream the program reset is credited to the connection", dropped.outcome(), " | WINDOW_UPDATE 0 32768");
+  const refused: Scripted = waitingWith(owed);
+  refused.get();
+  refused.wire.dataN(ONE, toI32(16384), ZERO);
+  refused.wire.dataN(toI32(3), toI32(16384), ZERO);
+  t.eqStr("and so is DATA that is a stream error", refused.outcome(), "reset 1 1 rule; reset 3 1 rule | RST_STREAM 1 1; WINDOW_UPDATE 0 32768; RST_STREAM 3 1");
+
+  // What a stream had not credited yet is not the next one's in its slot.
+  const slot: Scripted = answered();
+  slot.wire.dataN(ONE, toI32(16384), ZERO);
+  slot.wire.dataN(ONE, toI32(16000), H2_FLAG_END_STREAM);
+  slot.outcome();
+  slot.get();
+  slot.wire.headers(toI32(3), [":status", "200"], ZERO);
+  slot.wire.dataN(toI32(3), toI32(16384), ZERO);
+  t.eqStr("a stream starts with nothing owed on its window", slot.outcome(), "response 3 200; data 3 (16384) | ");
 
   const d: Scripted = waiting();
   d.wire.windowUpdate(ZERO, toI32(2147483647));
@@ -420,7 +444,12 @@ const boundChecks = (t: Suite): void => {
   t.ok("within the output buffer", d.conn.outputEnd - d.conn.outputStart <= 1024 && toI32(d.conn.output.length) <= 1024);
   t.ok("and is no error", !d.failed);
   d.takeFrames();
-  t.ok("and goes on once they are read", d.conn.feed(flood, taken, toI32(flood.length) - taken) > 0 || d.conn.next() === ZERO);
+  d.run();
+  t.ok("and goes on once they are read", d.conn.feed(flood, taken, toI32(flood.length) - taken) > 0);
+  d.run();
+  d.conn.consume(d.conn.outputEnd - d.conn.outputStart);
+  d.conn.timeOut(toI64(0));
+  t.eqStr("and has room for its GOAWAY after them", d.takeFrames(), "GOAWAY 0 0");
 
   // The reset budget, spent by the server's resets and by this end's.
   const budget: Http2ClientConfig = new Http2ClientConfig();
@@ -456,7 +485,9 @@ const boundChecks = (t: Suite): void => {
   t.eqStr("the program's own resets do not", h.outcome(), " | ");
 
   // Responses that end before their requests, reset with NO_ERROR as §8.1 has a server do.
-  const i: Scripted = new Scripted(budget);
+  const none: Http2ClientConfig = new Http2ClientConfig();
+  none.resetBudget = 0;
+  const i: Scripted = new Scripted(none);
   i.open();
   for (let k: i32 = ZERO; k < 5; k++) {
     const id: i32 = i.request(getOf("/"), false);
@@ -480,6 +511,49 @@ const boundChecks = (t: Suite): void => {
   t.ok("SETTINGS not acknowledged in time", j.conn.expired(toI64(51) * MS));
   j.conn.timeOut(toI64(51) * MS);
   t.eqStr("are SETTINGS_TIMEOUT", j.outcome(), "error 4 | GOAWAY 0 4");
+};
+
+/** What the client's own settings change once the server has acknowledged them. */
+const tableChecks = (t: Suite): void => {
+  // A size update to 8,192, which RFC 7541 §4.2 allows an encoder only up to the limit in force.
+  const big: Http2ClientConfig = new Http2ClientConfig();
+  big.headerTableSize = 8192;
+  const a: Scripted = waitingWith(big);
+  a.wire.settingsAck();
+  frame(a, toI32(4), H2_FRAME_HEADERS, H2_FLAG_END_HEADERS, ONE, "3fe13f88");
+  t.eqStr("the client's own table size is in force once acknowledged", a.outcome(), "response 1 200 | ");
+  const b: Scripted = waiting();
+  frame(b, toI32(4), H2_FRAME_HEADERS, H2_FLAG_END_HEADERS, ONE, "3fe13f88");
+  connectionCase(t, "and a size over it is refused", b, 9);
+};
+
+/** Frames that come for a stream after it is over, by who ended it. */
+const lateChecks = (t: Suite): void => {
+  const a: Scripted = waiting();
+  a.wire.data(ONE, "x", ZERO);
+  a.wire.data(ONE, "y", ZERO);
+  a.wire.headers(ONE, [":status", "200"], H2_FLAG_END_STREAM);
+  streamCase(t, "frames that crossed the RST_STREAM of a stream error are dropped", a, "", 1);
+  const b: Scripted = waiting();
+  b.wire.rst(ONE, H2_CANCEL);
+  b.wire.data(ONE, "x", ZERO);
+  t.eqStr("DATA after the server's own RST_STREAM", b.outcome(), "reset 1 8 peer | RST_STREAM 1 5");
+  const c: Scripted = waiting();
+  c.wire.rst(ONE, H2_CANCEL);
+  c.wire.headers(ONE, [":status", "200"], ZERO);
+  t.eqStr("and HEADERS after it", c.outcome(), "reset 1 8 peer; error 5 | GOAWAY 0 5");
+
+  const one: Http2ClientConfig = new Http2ClientConfig();
+  one.maxConcurrentStreams = 1;
+  const d: Scripted = waitingWith(one);
+  d.wire.headers(ONE, [":status", "200"], H2_FLAG_END_STREAM);
+  d.outcome();
+  for (let k: i32 = ZERO; k < 16; k++) {
+    d.wire.headers(d.get(), [":status", "200"], H2_FLAG_END_STREAM);
+    d.outcome();
+  }
+  d.wire.data(ONE, "x", ZERO);
+  t.eqStr("a stream that closed sixteen closes ago is still known", d.outcome(), " | RST_STREAM 1 5");
 };
 
 /** Checks that `config` is refused for its cap `name`, and what its connection answers. */
@@ -689,6 +763,34 @@ const endingChecks = (t: Suite): void => {
   c.wire.data(ONE, "no", H2_FLAG_END_STREAM);
   streamCase(t, "a refused CONNECT has a body with a length", c, "response 1 404; ", 1);
 
+  const e: Scripted = new Scripted(new Http2ClientConfig());
+  e.open();
+  e.request([":method", "CONNECT", ":authority", "a:1"], false);
+  e.takeFrames();
+  t.eqI32("a CONNECT takes no trailers", e.conn.writeTrailers(ONE, namesOf(["x", "y"]), valuesOf(["x", "y"])), H2_CLIENT_INVALID);
+  t.eqStr("and none were sent", e.takeFrames(), "");
+  e.wire.headers(ONE, [":status", "200"], ZERO);
+  e.wire.headers(ONE, ["x", "y"], H2_FLAG_END_STREAM);
+  streamCase(t, "nor does a tunnel carry the server's", e, "response 1 200; ", 1);
+  e.request([":method", "CONNECT", ":authority", "a:1"], false);
+  e.takeFrames();
+  e.wire.headers(toI32(3), [":status", "404"], ZERO);
+  e.wire.headers(toI32(3), ["x", "y"], H2_FLAG_END_STREAM);
+  t.eqStr("but a refused CONNECT may end in trailers", e.outcome(), "response 3 404; trailers 3 1 | ");
+
+  const f: Scripted = answered();
+  f.wire.headers(ONE, ["te", "trailers"], H2_FLAG_END_STREAM);
+  streamCase(t, "a te field in trailers", f, "", 1);
+
+  const g: Scripted = waiting();
+  g.get();
+  g.wire.goaway(ZERO, H2_NO_ERROR);
+  const bytes: u8[] = g.wire.take();
+  g.conn.feed(bytes, ZERO, toI32(bytes.length));
+  t.eqI32("a GOAWAY that leaves two requests out", g.conn.next(), H2_CLIENT_GOAWAY);
+  t.eqI32("and the program ending the connection before it hears of them", g.conn.goaway(H2_INTERNAL_ERROR), ZERO);
+  t.eqI32("has only the error to answer", g.conn.next(), H2_CLIENT_ERROR);
+
   const d: Scripted = waiting();
   d.wire.continuation(ONE, fromHex("88"), ZERO, ONE, ZERO);
   connectionCase(t, "a CONTINUATION of no block, itself unfinished", d, 1);
@@ -706,6 +808,8 @@ export const http2ClientErrorChecks = (): i32 => {
   settingsChecks(t);
   resetChecks(t);
   boundChecks(t);
+  tableChecks(t);
+  lateChecks(t);
   misuseChecks(t);
   endedChecks(t);
   quietChecks(t);

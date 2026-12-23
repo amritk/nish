@@ -25,6 +25,7 @@ PASS  no pseudo-headers
 PASS  a name in upper case
 PASS  a line break in a value
 PASS  a connection field
+PASS  a second date
 PASS  more names than values
 PASS  none of them wrote a frame
 PASS  or used up a stream id
@@ -62,8 +63,20 @@ PASS  the connection's window opening is an event
 PASS  the stream that has one of its own goes
 PASS  the stream's window opening is an event
 PASS  and both let it go on
+PASS  a stream's window opening while the connection's is shut is no event
+PASS  as nothing can go
+PASS  the connection's own opening is
+PASS  and lets the stream go on
+PASS  the connection's opening while the stream's is shut is no event
+PASS  and the stream's then is
+PASS  a larger initial window that frees one stream of two is an event
+PASS  a larger initial window is none while the connection's is shut
+PASS  and the update that opens it is
 PASS  a smaller initial window closes an open stream
 PASS  and a larger one opens it, which is an event
+PASS  a window below zero takes nothing
+PASS  an update that leaves it shut is no event
+PASS  and the one that opens it is
 PASS  for exactly the difference
 PASS  under half a window is not given back yet
 PASS  half a window is
@@ -84,6 +97,9 @@ PASS  a second is refused
 PASS  frames that crossed the reset are dropped
 PASS  and the header table stayed in step
 PASS  a reset of a finished stream is ignored
+PASS  a request the server answered is never said to be unprocessed
+PASS  which an answer to an earlier request does not change
+PASS  nor one it sent an interim response for
 PASS  GOAWAY, then each stream above it
 PASS  no request after it
 PASS  the connection is not done with a stream open
@@ -99,13 +115,21 @@ PASS  a negative code is refused
 PASS  a GOAWAY with an error
 PASS  ends the connection
 PASS  for good
+PASS  fewer than none sent is none
+PASS  more than were waiting is all of them
+PASS  and the next request goes out whole
+PASS  as its frame
+PASS  a connection timed out before it started still opens with the preface
 PASS  the settings deadline is not past at its limit
 PASS  and is just after
 PASS  no deadline is sooner than it says
+PASS  nor much later
+PASS  and one that is past is now
 PASS  unacknowledged settings end the connection
 PASS  acknowledged settings have no deadline
+PASS  so the soonest is the idle one
 PASS  an idle connection does
-PASS  a request puts it off
+PASS  bytes that move put it off
 PASS  and its end is no error of the server's
 PASS  said in a GOAWAY
 PASS  after which the connection is done
@@ -129,4 +153,4 @@ PASS  names the last stream it took
 PASS  and the connection is done
 PASS  two hundred rounds of events
 PASS  allocate nothing
-http2 client: 131 passed, 0 failed, 0 skipped
+http2 client: 155 passed, 0 failed, 0 skipped
