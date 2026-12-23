@@ -48,8 +48,8 @@ export const main = (): i32 => {
 
 | property | marks |
 | --- | --- |
-| gap, padding, border, text, font size, children, and how the children are placed | the node, then its ancestors up to the nearest fixed box |
-| width, height, their limits, grow, shrink, basis, margin, and where the node is placed | the node and its parent, then on up to the nearest fixed box |
+| gap, text, font size, children, and how the children are placed | the node, then its ancestors up to the nearest fixed box |
+| width, height, their limits, padding, border, grow, shrink, basis, margin, and where the node is placed | the node and its parent, then on up to the nearest fixed box |
 | colour, background, opacity, checked, pressed | the node, for paint only |
 
 A **fixed box** has a width and a height in pixels, no `grow` and no `basis`. What
@@ -80,7 +80,7 @@ class Dirty
 
 | Member | |
 | --- | --- |
-| `readonly laidOut: UiNode[]` | The nodes the last frame laid out, each after its parent when that is one of them. |
+| `readonly laidOut: UiNode[]` | The nodes the last frame laid out. Below each one it started from, a parent comes before its children. |
 | `readonly layoutDirty: UiNode[]` | Where each walk stopped: a fixed box, or the top of a tree. A frame starts its layout from the ones whose parent is not marked. |
 | `readonly paintDirty: UiNode[]` | The nodes marked for paint. One marked for layout since then is still here, and a frame skips it. |
 | `readonly painted: UiNode[]` | The nodes the last frame painted without laying them out. One that only moved is here. |

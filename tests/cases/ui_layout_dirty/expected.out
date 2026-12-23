@@ -11,6 +11,12 @@ PASS  a fixed box in a fixed box
 PASS  keeps its place in the window
 PASS  a padding moves what is in the box
 PASS  all the way down
+PASS  two boxes shrink alike
+PASS  a padding is not shrunk
+PASS  so its box gives up less
+PASS  a box is at least its padding
+PASS  whatever its limit
+PASS  and its border
 PASS  an item shrinks to its text
 PASS  so its text lays out the row
 PASS  and it is as wide as that
@@ -59,4 +65,4 @@ PASS  the next frame does it
 PASS  and nothing waits
 PASS  less room is another question
 PASS  a colour still asks
-ui_layout_dirty: 61 passed, 0 failed, 0 skipped
+ui_layout_dirty: 67 passed, 0 failed, 0 skipped
