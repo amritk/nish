@@ -71,6 +71,7 @@ import { baseKey as linkResultsBase, openLinkResults } from "./link-results.js"
 import { ALLOW_PANICS, listsAllowPanics, withAllowPanics } from "./allow-panics.js"
 import { resolveSeed, seedForOracle, spawnSeed, withoutSeed } from "./self/seed.js"
 import { defaultJobs, jobsFrom, pool, run as spawnAsync } from "./pool.js"
+import { moduleChecks, openVerifier } from "./verify-memo.js"
 import { standsAlone, typeCheckDeclarations, typeCheckProject } from "./typecheck.js"
 import { programs as corpusPrograms, extraArgs as corpusArgs } from "./self/corpus.js"
 import * as ciScope from "../scripts/ci-scope.mjs"
@@ -2173,6 +2174,10 @@ const DEALT_SECTIONS = {
   http2: { name: "the net_http2_cleartext section", selected: selects("net_http2_cleartext") },
   tlsClient: { name: "the net_tls_client_tcp section", selected: selects("net_tls_client_tcp") },
   tlsRsa: { name: "the net_tls_rsa_server section", selected: selects("net_tls_rsa_server") },
+  netWindowS4: {
+    name: "the net_window_s4 section",
+    selected: selects("net_window_s4 std-panics dns net_tls postgres net_http_server"),
+  },
   diagnostics: { name: "the diagnostics section", selected: selects("diagnostics") },
   performance: { name: "the performance section", selected: selects("performance") },
   memAwfy: { name: "the mem_awfy section", selected: selects("mem_awfy") },
@@ -6889,7 +6894,7 @@ if (!only || "net_window_ bounds".includes(only)) {
 // reshaped is proven by one guard or loop test; each test is taken out in a copy
 // of its module, which must then report that call's slice unproven, so a guard
 // the proof does not need fails here.
-if (!only || "net_window_s4 std-panics dns net_tls postgres net_http_server".includes(only)) {
+if (dealtHere("netWindowS4")) {
   const netCall = /\b(netRead|netWrite|udpRecvFrom)\(/
   const s4Dir = path.join(buildDir, "net_window_s4")
   fs.mkdirSync(s4Dir, { recursive: true })
@@ -11065,6 +11070,8 @@ const LINK_SERIAL = new Map([
   ],
 ])
 
+/** Every link program's modules go through this one, so a module two of them emit is read once. */
+const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
 /**
  * One link program from its compile to its last native run, with what it found
  * kept as steps, as section A's `runCase` keeps them, rather than printed:
@@ -11201,16 +11208,8 @@ const runLinkProgram = async (name) => {
     const wasmModules = w.status === 0 ? fs.readdirSync(wasmDir).filter((f) => f.endsWith(".ll")) : []
     const rejected = []
     for (const f of HAS_LLVM_AS ? wasmModules : []) {
-      const as = await spawnAsync("llvm-as", [path.join(wasmDir, f), "-o", "/dev/null"], { encoding: "utf8" })
-      if (as.status !== 0) {
-        rejected.push(`${f}: ${as.stderr}`)
-      }
-      // The verifier reads what llvm-as does not: a load's alignment against
-      // the wasm32 datalayout the module declares.
-      const v = HAS_OPT ? await spawnAsync("opt", ["-passes=verify", "-disable-output", path.join(wasmDir, f)], { encoding: "utf8" }) : null
-      if (v !== null && v.status !== 0) {
-        rejected.push(`${f}: ${v.stderr}`)
-      }
+      const verdict = await linkVerifier.verify(path.join(wasmDir, f))
+      rejected.push(...moduleChecks(name, f, verdict).flatMap(([, ok, stderr]) => (ok ? [] : [`${f}: ${stderr}`])))
     }
     expect(
       `link/${name}: its wasm32 compile succeeds and llvm-as and opt -passes=verify accept its ${wasmModules.length} module(s)`,
@@ -11242,14 +11241,12 @@ const runLinkProgram = async (name) => {
       .filter((f) => f.endsWith(".ll"))
       .sort()
       .map((f) => ({ file: f, ir: fs.readFileSync(path.join(outDir, f), "utf8") }))
-    // A program that imports std/net is about a hundred modules, and llvm-as and
-    // opt read each one alone, so they run `MODULE_JOBS` modules at a time; the
+    // A program that imports std/net is about a hundred modules, most of them
+    // the bytes another program emitted too, which `linkVerifier` reads once a
+    // run. llvm-as and opt read each module alone, so they run `MODULE_JOBS` modules at a time; the
     // checks are still made in module order, so the output is the sequential
     // loop's. One at a time they were a fifth of the runtime-net job's wall clock.
-    const verified = await pool(modules, MODULE_JOBS, async (m) => ({
-      as: HAS_LLVM_AS ? await spawnAsync("llvm-as", [path.join(outDir, m.file), "-o", "/dev/null"]) : null,
-      v: HAS_OPT ? await spawnAsync("opt", ["-passes=verify", "-disable-output", path.join(outDir, m.file)]) : null,
-    }))
+    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
     for (const [i, m] of modules.entries()) {
       if (fs.existsSync(side(m.file))) {
         const actual = stripHeader(m.ir)
@@ -11264,12 +11261,8 @@ const runLinkProgram = async (name) => {
           `--- expected\n${expected}\n--- actual\n${actual}`
         )
       }
-      const { as, v } = verified[i]
-      if (as !== null) {
-        expect(`link/${name}: llvm-as accepts ${m.file}`, as.status === 0, String(as.stderr))
-      }
-      if (v !== null) {
-        expect(`link/${name}: opt -passes=verify accepts ${m.file}`, v.status === 0, String(v.stderr))
+      for (const [label, ok, detail] of moduleChecks(name, m.file, verified[i])) {
+        expect(label, ok, detail)
       }
     }
 
