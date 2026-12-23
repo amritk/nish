@@ -45,8 +45,9 @@ timed and which stage fills it are in
 | Row | Budget | Why this number, or where it will come from |
 | --- | --- | --- |
 | Tick lateness at 64 Hz, p99 | 1 ms | A tick is 15.6 ms, so a client sees a late one as jitter of at most a fifteenth of a tick |
-| Datagram in to answer out, p50 and p99 | 1300 µs, 4200 µs | S14's baseline with 128 clients, rounded up. S16 has to lower it |
-| Clients a core holds | 304 | S14's baseline. S16 has to raise it |
+| Datagram in to answer out, p50 and p99 | 900 µs, 2700 µs | S14's baseline with 128 clients, rounded up. S16 has to lower it |
+| Datagram out to answer in, p50 and p99 | none, only recorded | The client's side of the same answer. It races the paths, because the server cannot see what a relay adds |
+| Clients a core holds | 48 | S14's baseline. S16 has to raise it |
 | Server memory, 16 clients | 12 MB | `examples/relay` measured about 181 KB a QUIC connection, so the connections are about 2.9 MB of it |
 | Server memory, each further 16 | 4 MB | The same 2.9 MB, and about 1 MB for what the program keeps for 16 clients |
 | Building a frame's draw data | 40 µs | Culling a few hundred boxes and writing their instances, on one thread |
@@ -267,77 +268,77 @@ New page code goes in a file of its own, imported only when the module's
 
 ## 8. The server set-up that S14 chose
 
-**Clients straight to the server, every group on a core in one pinned process,
-built with `--profile speed`.** S16 starts from this set-up.
+**Clients straight to the server, a process for each group of 16, all pinned to
+one core, built with `--profile speed`.** S16 starts from this set-up. It misses
+the 1 ms lateness budget at 128 clients, and so does every other set-up without a
+relay.
 
 The rig is `bench/realtime/server`: an echo that takes one datagram from each
 client and sends each about 1 kB, 64 times a second, over WebTransport with its
 encryption, in groups of 16. The server has one core, the load generator the
-others. Each candidate changes one thing from the chosen set-up. The figures are
+others. The first column is the plainest set-up, straight to one process built
+with `speed`, and each other column changes one thing from it. The figures are
 the medians of the run in
 [`bench/realtime/README.md`](../bench/realtime/README.md#recorded-runs), five
 rounds of A and A′, on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 cores,
 with the A to A′ band in brackets. The latencies and the lateness are with 128
-clients.
+clients. Every delay counts from when a tick was due, once for each group.
 
-| | Chosen | Through a relay | A process a group | x86-64-v3 | Profile-guided |
+| | One process | A process a group (chosen) | Through a relay | x86-64-v3 | Profile-guided |
 | --- | --- | --- | --- | --- | --- |
-| Tick lateness p99, ms | 0.2895 (0.011) | 0.12 (0.008) | 2.094 (0.101) | 0.302 (0.095) | 0.2445 (0.104) |
-| In to answer out p50, µs | 1268 (3) | not visible | 146 (14) | 1205 (74) | 1224 (65) |
-| In to answer out p99, µs | 4176 (79) | not visible | 412.5 (48) | 4042 (384) | 3817 (436) |
-| Out to answer in p50, µs | 1244 (17) | 1455 (377) | 174.5 (14) | 1179 (87) | 1204 (80) |
-| Out to answer in p99, µs | 4257 (18) | 5272 (811) | 1742 (176) | 4024 (386) | 3866 (500) |
-| Clients a core holds | 304 (32) | 360 (16) | 48 (16) | 320 (80) | 336 (48) |
-| Memory, 16 clients, MB | 5.924 (0.016) | 11.64 (0.039) | 5.934 (0.008) | 5.656 (0.012) | 5.922 (0.031) |
-| Memory, each further 16, MB | 3.075 (0.011) | 3.118 (0.003) | 3.488 (0.001) | 3.079 (0.008) | 3.087 (0.015) |
+| Tick lateness p99, ms | 3.386 (0.153) | 2.353 (0.347) | 0.8005 (0.094) | 3.9 (0.545) | 3.324 (0.105) |
+| In to answer out p50, µs | 1510 (149) | 812 (143) | not visible | 1529 (118) | 1420 (44) |
+| In to answer out p99, µs | 3820 (183) | 2680 (313) | not visible | 4439 (544) | 3772 (96) |
+| Out to answer in p50, µs | 1468 (163) | 915 (168) | 1655 (30) | 1471 (143) | 1370 (60) |
+| Out to answer in p99, µs | 3857 (226) | 3005 (483) | 5515 (58) | 4456 (620) | 3762 (61) |
+| Clients a core holds | 48 (0) | 48 (0) | 232 (32) | 48 (0) | 48 (0) |
+| Memory, 16 clients, MB | 5.967 (0.008) | 5.969 (0.020) | 11.74 (0.004) | 5.672 (0) | 5.947 (0.016) |
+| Memory, each further 16, MB | 3.081 (0.013) | 3.481 (0.006) | 3.078 (0.024) | 3.084 (0.002) | 3.083 (0.006) |
 
 A band is the gap between two medians, not the spread: a small one can hide a
-wide range. The chosen set-up held 240 to 368 clients from one search to the
-next. A search calls a size held when either of two 3 second runs holds it, so
-the figure is what the core can do, not what it does every time.
+wide range. The searches for one process answered from 0 to 48 clients on side A
+and from 32 to 64 on side A′. A size fails when two runs of 3 seconds both fail,
+so the 0 is a search in which one group of 16 failed twice. Read this row over
+five rounds, never one.
 
-A long stall of the machine can still empty a search. In a later run of one round
-one search for the chosen set-up answered 0 clients and the other 416. Run alone
-afterwards, 16 clients held in 50 runs of 50 and 128 in 46, so the 0 is most
-likely the machine and not the rig, but nothing recorded the stall itself. Read
-this row over five rounds, never one.
+**The missed budget.** All 128 clients are due an answer at the same moment, and
+one core cannot encrypt and send 128 answers in 1 ms. The groups at the back
+start late: 3.386 ms at the p99 in one process, and 2.353 ms with a process a
+group. The same limit stops a search at 48 clients, three groups. The echo behind
+a relay, which encrypts nothing, is the only one inside the budget. S16 has to
+bring the lateness under 1 ms.
 
-A longer race of the same `round-trip` row settles what five rounds leave open:
-`node bench/realtime/run.mjs --only round-trip --rounds 10`, on the same machine.
+**The layout: a process a group, because it is faster on every delay.** At 128
+clients it takes 1.033 ms off the p99 lateness, 698 µs off the median time from
+input to answer and 1140 µs off its p99, and 553 µs and 852 µs off the round
+trip. Each gain is past the bands of both. The ranges of the two layouts do not
+overlap at either median. Those of the lateness and of both p99s do, so the gain at the tail is
+less certain than the one at the middle. The clients a core holds do not separate
+the two. Its cost is memory: each further group adds 3.481 MB against 3.081 MB,
+0.4 MB more, with the pages of the program file, which the processes share,
+counted once. It also isolates: a crash ends one group, not every group on the
+core.
 
-| | Chosen | Through a relay | A process a group | x86-64-v3 | Profile-guided |
-| --- | --- | --- | --- | --- | --- |
-| Out to answer in p50, µs | 1171 (93.5) | 1469 (14.5) | 174.5 (5.5) | 1210 (43) | 1115 (28.5) |
-| Out to answer in p99, µs | 4025 (683) | 5100 (78) | 1648 (0.5) | 3925 (318) | 3772 (363.5) |
+**The path: straight, for latency and memory.** A relay adds 187 µs to the median
+round trip and 1658 µs to the p99, both past the bands, though the ranges
+overlap. With 16 clients it takes 11.74 MB against 5.967 MB, because it is
+a second process. Its lower lateness and its 232 clients do not show a faster
+server. Lateness is read at the echo, and behind a relay the echo encrypts
+nothing: the relay does that work on the same core, where only the round trip
+sees it. So its search stops when the p99 round trip passes a tick or the plain
+echo is late, and the others stop when an encrypting echo is late. A server that
+needs clients more than latency has a reason to race the relay again.
 
-**The path: straight, for latency and memory. The relay did not lose every row.**
-In the longer race it adds 298 µs to the median round trip and 1075 µs to the
-p99, both past the bands. With 16 clients it takes 11.64 MB against 5.924 MB,
-because it is a second process. About 1.6 MB of that is the C library, which the
-two share and the figure counts twice. The relay also held more clients, 360
-against 304, past the bands though the ranges overlap (288 to 448, and 240 to
-368). It does
-the encryption outside the echo, so its lower lateness is that of a process that
-does none, and is no reason to choose it. A server that needs clients more than
-latency has a reason to race the relay again.
+**The build: `speed`, because no other build is shown to be faster.**
+Profile-guided is 90 µs lower at the median from input to answer and 98 µs lower
+on the round trip, inside the chosen build's bands of 149 µs and 163 µs, and its
+p99s are 48 µs and 95 µs lower, inside them too. It is ahead on every delay, so a
+gain too small for this machine to show is possible. x86-64-v3 is 19 µs and 3 µs
+slower at the medians, and its p99s are 619 µs and 599 µs slower; it saves 0.3 MB
+with 16 clients. The simplest
+build stays until something beats it.
 
-**The layout: one process.** A process a group holds 48 clients to one process's
-304, and its p99 lateness of 2.094 ms misses the 1 ms budget. It answers sooner,
-146 µs against 1268 µs, because each process sends its own group's answers
-without waiting for another's; what the other processes cost it shows as lateness
-instead. Memory does not decide it: a further group adds 3.488 MB against
-3.075 MB, with the pages of the program file, which the processes share, counted
-once. Sharing a process gives up isolation: a crash ends every group on that core.
-
-**The build: `speed`, because the others are inside the noise.** In the longer
-race profile-guided is 56 µs lower at the median and 253 µs at the p99, where the
-chosen build's own bands are 93.5 µs and 683 µs. x86-64-v3 is 39 µs higher and
-100 µs lower. The clients a core holds differ by 16 and 32, inside the bands of
-80 and 48. Profile-guided beats the chosen build by a little on every latency
-row, so it may be a real gain too small for this machine to show; the simplest
-build stays until something shows it.
-
-**What this does not show.** One four-core cloud machine ran everything over
-loopback, and it drifts: the chosen set-up's median round trip was 1244 µs in one
-run and 1171 µs in the next. A network card, or more load than three cores can
-make, needs a second machine.
+**What this does not show.** The path and the build were raced on one process,
+not on the layout that won, so S16 should not take them as settled for it. One
+four-core cloud machine ran everything over loopback. A network card, or more
+load than three cores can make, needs a second machine.

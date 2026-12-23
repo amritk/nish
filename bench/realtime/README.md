@@ -18,7 +18,7 @@ node bench/realtime/run.mjs --gpu              # the GPU rows, on a real GPU
 | `--only <group or row>` | Runs one group (`frame`, `latency`, `start`, `gpu`, `server`) or one row by its id |
 | `--rounds N` | Rounds to run; 5 unless given. Fewer than 5 is no evidence |
 | `--gpu` | Runs only the rows that need GPU timestamps ([below](#the---gpu-reading)) |
-| `--quick` | One round, with rows free to shorten themselves. It shows that every row still answers, and its figures are no reading |
+| `--quick` | One round, with rows free to shorten themselves. It shows that every row still answers, and its figures are no reading. The server rows link with the `debug` profile, which takes less time |
 | `--rows <folder>` | Reads another folder laid out like this one; `tests/run.js` reads `fixtures/` with it |
 
 A row over its budget is marked `OVER` and listed again under the table, and the
@@ -45,10 +45,10 @@ Until then the harness lists it under "No code to run yet".
 | First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S5 |
 | Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | set from S5's commit; S6 has to lower it | S5 |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
-| Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of start time against schedule, 60 seconds | 1 ms | S14 |
-| Datagram in to answer out (`answer-time`) | `server` | Server side with 128 clients, p50 and p99, less the wait for the tick | p50 1300 µs, p99 4200 µs, S14's baseline; S16 has to lower it | S14 |
-| Datagram out to answer in (`round-trip`) | `server` | The same from the client's side, which also sees what a relay adds | recorded, no budget | S14 |
-| Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms or the p99 round trip passes a tick, traffic included | 304, S14's baseline; S16 has to raise it | S14 |
+| Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of the time from when a tick is due to a group's first answer, for every group on the core, 128 clients, 60 seconds | 1 ms | S14 |
+| Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
+| Datagram out to answer in (`round-trip`) | `server` | At the client, from sending an input to its answer, less the same wait. It also sees what a relay adds | recorded, no budget | S14 |
+| Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms or the p99 round trip passes a tick, traffic included | 48, S14's baseline; S16 has to raise it | S14 |
 | Memory (`memory`) | `server` | Peak resident set with 16 clients, then for each further 16 | 12 MB, then 4 MB | S14 |
 
 The page rows run on one scene, `scene.ts`: about 450 boxes and 700 moving
@@ -79,6 +79,20 @@ A row that races several layouts prints a line for each. A timing that a row
 throws away (a load generator's core past 80 percent, for one) is counted under
 "Notes" with its reason, and a row with none left on one side is listed under
 "Not measured". It is never replaced by a guess.
+
+A server row counts every delay from when a tick was due, once for each group,
+so that a wait for the groups ahead in one process and a wait for the core
+between several processes are the same delay. Three rules say what is left out:
+
+- An answer is timed only when it follows a new input. An input that arrives
+  second within a tick, or never, leaves an answer untimed, and the note beside
+  each latency row prints the share.
+- An input that just missed a tick is answered by the next. That extra tick is
+  not in the figure, and the same note prints how many inputs waited it.
+- A run is kept when the echo sent every answer without giving up its schedule,
+  99 answers in 100 arrived and 95 in 100 were timed. Any other run reads as the
+  longest time the echo counts, about 200 ms, and never as the few answers that
+  were quick. A server that answers fewer than half fails the row.
 
 ## The `--gpu` reading
 
@@ -169,67 +183,60 @@ with `--quick`, or with fewer than five rounds, is not recorded.
 
 `node bench/realtime/run.mjs --only server`, 5 rounds of A and A′, on an
 Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node v22.24.0. The
-compiler and `std` are those of `83b73aae`, with S14's own files in
-`bench/realtime/server`. The generator's busiest core was at most 20% busy on the
-lateness rows and at most 50% on the clients a core holds. The table marks two
-rows against the budgets of an earlier version of the rig, 3900 µs and 368
-clients; both are now this run's baseline, 4200 µs and 304. What was chosen from
-it, and why, is in
+compiler and `std` are those of `83b73aae`. The files in `bench/realtime/server`
+are S14's own at `e640ae39`, a commit of its pull request
+([#3869](https://github.com/amritk/nish/pull/3869)); only the budgets in
+`rows.mjs` changed after it.
+
+The table marks the answer and clients rows against the budgets that an earlier
+version of the rig gave: 1300 µs, 4200 µs and at least 304 clients. That version
+did not count a group's wait for the groups ahead of it as lateness, so its
+figures are replaced and not compared. The budgets are now this run's baseline
+for the set-up it chose, a process a group: 900 µs, 2700 µs and 48 clients.
+
+The generator's busiest core was at most 10% busy, and 20% on the clients a core
+holds through a relay. At most 2% of answers were untimed, and 4% for a process a
+group. At most 1% of inputs waited an extra tick, and 6% through a relay. What
+was chosen, and why, is in
 [section 8 of the design](../../docs/wp111-realtime-3d-pages.md#8-the-server-set-up-that-s14-chose).
 
 | Row | Metric | Median | A | A′ | Band | Budget | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tick lateness at 64 Hz, straight, one process, speed | p99 | 0.2895 ms | 0.295 (0.176 to 0.725) | 0.284 (0.222 to 0.355) | 0.011 | 1 ms |  |
-| Tick lateness at 64 Hz, through a relay | p99 | 0.12 ms | 0.124 (0.08 to 0.469) | 0.116 (0.081 to 0.547) | 0.008 | 1 ms |  |
-| Tick lateness at 64 Hz, a process a group | p99 | 2.094 ms | 2.144 (1.484 to 2.638) | 2.043 (1.785 to 2.486) | 0.101 | 1 ms | OVER |
-| Tick lateness at 64 Hz, x86-64-v3 | p99 | 0.302 ms | 0.228 (0.199 to 0.459) | 0.323 (0.158 to 0.815) | 0.095 | 1 ms |  |
-| Tick lateness at 64 Hz, profile-guided | p99 | 0.2445 ms | 0.196 (0.186 to 1.13) | 0.3 (0.215 to 0.33) | 0.104 | 1 ms |  |
-| Datagram in to answer out, straight, one process, speed | p50 | 1268 µs | 1269 (1141 to 1346) | 1266 (1127 to 1336) | 3 | 1300 µs |  |
-| Datagram in to answer out, straight, one process, speed | p99 | 4176 µs | 4145 (3159 to 4666) | 4224 (3912 to 4459) | 79 | 3900 µs | OVER |
-| Datagram in to answer out, a process a group | p50 | 146 µs | 141 (135 to 151) | 155 (128 to 183) | 14 | 1300 µs |  |
-| Datagram in to answer out, a process a group | p99 | 412.5 µs | 406 (311 to 551) | 454 (337 to 578) | 48 | 3900 µs |  |
-| Datagram in to answer out, x86-64-v3 | p50 | 1205 µs | 1198 (1161 to 1416) | 1272 (1189 to 1304) | 74 | 1300 µs |  |
-| Datagram in to answer out, x86-64-v3 | p99 | 4042 µs | 3686 (3348 to 5525) | 4070 (3177 to 4184) | 384 | 3900 µs | OVER |
-| Datagram in to answer out, profile-guided | p50 | 1224 µs | 1189 (1132 to 1340) | 1254 (1118 to 1334) | 65 | 1300 µs |  |
-| Datagram in to answer out, profile-guided | p99 | 3817 µs | 3382 (3311 to 4551) | 3818 (3570 to 4237) | 436 | 3900 µs |  |
-| Datagram out to answer in, straight, one process, speed | p50 | 1244 µs | 1252 (1090 to 1302) | 1235 (1094 to 1314) | 17 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, straight, one process, speed | p99 | 4257 µs | 4266 (3146 to 4740) | 4248 (4011 to 4415) | 18 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, through a relay | p50 | 1455 µs | 1288 (1256 to 1390) | 1665 (1519 to 1920) | 377 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, through a relay | p99 | 5272 µs | 4929 (4385 to 5430) | 5740 (4871 to 7014) | 811 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, a process a group | p50 | 174.5 µs | 171 (165 to 177) | 185 (158 to 197) | 14 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, a process a group | p99 | 1742 µs | 1654 (1311 to 2028) | 1830 (1304 to 1997) | 176 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, x86-64-v3 | p50 | 1179 µs | 1149 (1124 to 1410) | 1236 (1169 to 1286) | 87 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, x86-64-v3 | p99 | 4024 µs | 3677 (3340 to 5513) | 4063 (3182 to 4257) | 386 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, profile-guided | p50 | 1204 µs | 1159 (1088 to 1345) | 1239 (1082 to 1324) | 80 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, profile-guided | p99 | 3866 µs | 3423 (3319 to 4782) | 3923 (3594 to 4192) | 500 | recorded, no budget: it races the paths |  |
-| Clients a core holds, straight, one process, speed | clients | 304 clients | 304 (240 to 368) | 336 (272 to 368) | 32 | at least 368 clients | OVER |
-| Clients a core holds, through a relay | clients | 360 clients | 368 (288 to 448) | 352 (304 to 400) | 16 | at least 368 clients | OVER |
-| Clients a core holds, a process a group | clients | 48 clients | 48 (32 to 64) | 32 (16 to 64) | 16 | at least 368 clients | OVER |
-| Clients a core holds, x86-64-v3 | clients | 320 clients | 352 (320 to 400) | 272 (240 to 352) | 80 | at least 368 clients | OVER |
-| Clients a core holds, profile-guided | clients | 336 clients | 352 (320 to 400) | 304 (272 to 352) | 48 | at least 368 clients | OVER |
-| Memory, straight, one process, speed | 16 clients | 5.924 MB | 5.91 (5.906 to 5.98) | 5.926 (5.91 to 5.969) | 0.01563 | 12 MB |  |
-| Memory, straight, one process, speed | each further 16 | 3.075 MB | 3.08 (3.063 to 3.139) | 3.069 (3.061 to 3.102) | 0.01074 | 4 MB |  |
-| Memory, through a relay | 16 clients | 11.64 MB | 11.66 (11.56 to 11.75) | 11.63 (11.58 to 11.73) | 0.03906 | 12 MB |  |
-| Memory, through a relay | each further 16 | 3.118 MB | 3.119 (3.067 to 3.191) | 3.116 (3.068 to 3.158) | 0.00293 | 4 MB |  |
-| Memory, a process a group | 16 clients | 5.934 MB | 5.938 (5.914 to 5.969) | 5.93 (5.922 to 5.945) | 0.007813 | 12 MB |  |
-| Memory, a process a group | each further 16 | 3.488 MB | 3.488 (3.469 to 3.494) | 3.487 (3.481 to 3.499) | 0.0009766 | 4 MB |  |
-| Memory, x86-64-v3 | 16 clients | 5.656 MB | 5.664 (5.652 to 5.676) | 5.652 (5.645 to 5.676) | 0.01172 | 12 MB |  |
-| Memory, x86-64-v3 | each further 16 | 3.079 MB | 3.072 (3.063 to 3.104) | 3.08 (3.06 to 3.111) | 0.007813 | 4 MB |  |
-| Memory, profile-guided | 16 clients | 5.922 MB | 5.934 (5.895 to 5.953) | 5.902 (5.875 to 5.98) | 0.03125 | 12 MB |  |
-| Memory, profile-guided | each further 16 | 3.087 MB | 3.075 (3.069 to 3.102) | 3.09 (3.082 to 3.134) | 0.01465 | 4 MB |  |
-
-The longer race of the builds, `node bench/realtime/run.mjs --only round-trip --rounds 10`,
-on the same machine and commit:
-
-| Row | Metric | Median | A | A′ | Band | Budget | |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Datagram out to answer in, straight, one process, speed | p50 | 1171 µs | 1125 (1045 to 1366) | 1219 (1000 to 1433) | 93.5 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, straight, one process, speed | p99 | 4025 µs | 3965 (2912 to 5196) | 4648 (2913 to 4993) | 683 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, through a relay | p50 | 1469 µs | 1462 (1255 to 1588) | 1477 (1241 to 1758) | 14.5 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, through a relay | p99 | 5100 µs | 5158 (4401 to 6859) | 5080 (4436 to 5729) | 78 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, a process a group | p50 | 174.5 µs | 173.5 (159 to 185) | 179 (160 to 187) | 5.5 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, a process a group | p99 | 1648 µs | 1647 (1489 to 1870) | 1648 (1406 to 1811) | 0.5 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, x86-64-v3 | p50 | 1210 µs | 1181 (1004 to 1358) | 1224 (981 to 1368) | 43 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, x86-64-v3 | p99 | 3925 µs | 4144 (3038 to 5533) | 3826 (3032 to 5227) | 318 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, profile-guided | p50 | 1115 µs | 1103 (1013 to 1238) | 1131 (1004 to 1330) | 28.5 | recorded, no budget: it races the paths |  |
-| Datagram out to answer in, profile-guided | p99 | 3772 µs | 3460 (2853 to 5332) | 3824 (3360 to 4707) | 363.5 | recorded, no budget: it races the paths |  |
+| Tick lateness at 64 Hz, straight, one process, speed | p99 | 3.386 ms | 3.462 (3.187 to 4.733) | 3.309 (2.76 to 5.062) | 0.153 | 1 ms | OVER |
+| Tick lateness at 64 Hz, through a relay | p99 | 0.8005 ms | 0.874 (0.707 to 0.989) | 0.78 (0.653 to 1.15) | 0.094 | 1 ms |  |
+| Tick lateness at 64 Hz, a process a group | p99 | 2.353 ms | 2.375 (2.174 to 3.083) | 2.028 (1.576 to 3.992) | 0.347 | 1 ms | OVER |
+| Tick lateness at 64 Hz, x86-64-v3 | p99 | 3.9 ms | 4.099 (3.063 to 4.832) | 3.554 (2.986 to 5.655) | 0.545 | 1 ms | OVER |
+| Tick lateness at 64 Hz, profile-guided | p99 | 3.324 ms | 3.271 (2.473 to 4.568) | 3.376 (2.867 to 4.683) | 0.105 | 1 ms | OVER |
+| Datagram in to answer out, straight, one process, speed | p50 | 1510 µs | 1531 (1397 to 1671) | 1382 (1297 to 1662) | 149 | 1300 µs | OVER |
+| Datagram in to answer out, straight, one process, speed | p99 | 3820 µs | 3911 (3595 to 5235) | 3728 (3100 to 5631) | 183 | 4200 µs |  |
+| Datagram in to answer out, a process a group | p50 | 812 µs | 868 (797 to 956) | 725 (579 to 827) | 143 | 1300 µs |  |
+| Datagram in to answer out, a process a group | p99 | 2680 µs | 2694 (2454 to 3541) | 2381 (1819 to 4502) | 313 | 4200 µs |  |
+| Datagram in to answer out, x86-64-v3 | p50 | 1529 µs | 1606 (1389 to 1670) | 1488 (1364 to 1533) | 118 | 1300 µs | OVER |
+| Datagram in to answer out, x86-64-v3 | p99 | 4439 µs | 4565 (3424 to 5351) | 4021 (3421 to 6257) | 544 | 4200 µs | OVER |
+| Datagram in to answer out, profile-guided | p50 | 1420 µs | 1427 (1280 to 1589) | 1383 (1304 to 1469) | 44 | 1300 µs | OVER |
+| Datagram in to answer out, profile-guided | p99 | 3772 µs | 3724 (2781 to 4932) | 3820 (3238 to 5211) | 96 | 4200 µs |  |
+| Datagram out to answer in, straight, one process, speed | p50 | 1468 µs | 1484 (1338 to 1620) | 1321 (1262 to 1632) | 163 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, straight, one process, speed | p99 | 3857 µs | 3943 (3562 to 5248) | 3717 (3049 to 5865) | 226 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, through a relay | p50 | 1655 µs | 1670 (1586 to 1780) | 1640 (1192 to 1760) | 30 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, through a relay | p99 | 5515 µs | 5544 (4782 to 5969) | 5486 (4327 to 6077) | 58 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, a process a group | p50 | 915 µs | 954 (900 to 1038) | 786 (668 to 930) | 168 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, a process a group | p99 | 3005 µs | 3020 (2682 to 3714) | 2537 (2089 to 4668) | 483 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, x86-64-v3 | p50 | 1471 µs | 1571 (1358 to 1622) | 1428 (1328 to 1474) | 143 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, x86-64-v3 | p99 | 4456 µs | 4717 (3448 to 5339) | 4097 (3488 to 6517) | 620 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, profile-guided | p50 | 1370 µs | 1394 (1261 to 1529) | 1334 (1271 to 1416) | 60 | recorded, no budget: it races the paths |  |
+| Datagram out to answer in, profile-guided | p99 | 3762 µs | 3731 (2731 to 4889) | 3792 (3262 to 5326) | 61 | recorded, no budget: it races the paths |  |
+| Clients a core holds, straight, one process, speed | clients | 48 clients | 48 (0 to 48) | 48 (32 to 64) | 0 | at least 304 clients | OVER |
+| Clients a core holds, through a relay | clients | 232 clients | 208 (176 to 272) | 240 (176 to 272) | 32 | at least 304 clients | OVER |
+| Clients a core holds, a process a group | clients | 48 clients | 48 (16 to 64) | 48 (32 to 48) | 0 | at least 304 clients | OVER |
+| Clients a core holds, x86-64-v3 | clients | 48 clients | 48 (32 to 48) | 48 (32 to 48) | 0 | at least 304 clients | OVER |
+| Clients a core holds, profile-guided | clients | 48 clients | 48 (32 to 64) | 48 (16 to 48) | 0 | at least 304 clients | OVER |
+| Memory, straight, one process, speed | 16 clients | 5.967 MB | 5.965 (5.922 to 5.984) | 5.973 (5.949 to 6.004) | 0.007813 | 12 MB |  |
+| Memory, straight, one process, speed | each further 16 | 3.081 MB | 3.074 (3.067 to 3.106) | 3.087 (3.067 to 3.115) | 0.0127 | 4 MB |  |
+| Memory, through a relay | 16 clients | 11.74 MB | 11.74 (11.68 to 12) | 11.75 (11.72 to 11.8) | 0.003906 | 12 MB |  |
+| Memory, through a relay | each further 16 | 3.078 MB | 3.058 (3.027 to 3.131) | 3.082 (3.058 to 3.13) | 0.02441 | 4 MB |  |
+| Memory, a process a group | 16 clients | 5.969 MB | 5.957 (5.93 to 6) | 5.977 (5.965 to 5.988) | 0.01953 | 12 MB |  |
+| Memory, a process a group | each further 16 | 3.481 MB | 3.483 (3.48 to 3.492) | 3.478 (3.471 to 3.484) | 0.005859 | 4 MB |  |
+| Memory, x86-64-v3 | 16 clients | 5.672 MB | 5.672 (5.668 to 5.695) | 5.672 (5.664 to 5.695) | 0 | 12 MB |  |
+| Memory, x86-64-v3 | each further 16 | 3.084 MB | 3.083 (3.073 to 3.108) | 3.085 (3.058 to 3.13) | 0.001953 | 4 MB |  |
+| Memory, profile-guided | 16 clients | 5.947 MB | 5.949 (5.938 to 5.996) | 5.934 (5.902 to 6.004) | 0.01563 | 12 MB |  |
+| Memory, profile-guided | each further 16 | 3.083 MB | 3.08 (3.062 to 3.088) | 3.086 (3.061 to 3.121) | 0.005859 | 4 MB |  |
