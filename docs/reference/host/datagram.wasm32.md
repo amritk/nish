@@ -121,7 +121,7 @@ Queues the `n` bytes of `src` from `at` as one datagram.
 
 <scalar-card title="datagram​State" icon="phosphor/regular/function" href="#datagramstate">
 
-The session's state, as the page last wrote it.
+The session's state: what the page last wrote, or `DATAGRAM_CONNECTING` once `datagramConnect` has answered `true` and the page has yet to act.
 
 </scalar-card>
 
@@ -138,7 +138,7 @@ and nothing waits behind it. What must arrive goes over `nish/host/socket`.
 | Storage | Size | Written by | Holds |
 | --- | --- | --- | --- |
 | `DATAGRAM_CTRL` | `Int32Array(16)` | both, by word | `[request, state, closeCode, maxSize, urlLength, closeReason, droppedOut, droppedIn, lastError]`, then seven reserved words |
-| `DATAGRAM_URL` | `u8[1024]` | the game | the `https:` URL to connect to, UTF-8, `urlLength` bytes |
+| `DATAGRAM_URL` | `u8[1024]` | the game | the URL to connect to as the game gave it, UTF-8, `urlLength` bytes |
 | `DATAGRAM_CERT` | `u8[33]` | the game | 1 when a certificate hash is set and 0 when not, then its 32 bytes |
 | `DATAGRAM_OUT` | `u8[8 + 16 KiB]` | the game | a `nish/host/ring` byte ring of datagrams to send |
 | `DATAGRAM_IN` | `u8[8 + 64 KiB]` | the page | a byte ring of datagrams that arrived |
@@ -147,7 +147,8 @@ and nothing waits behind it. What must arrive goes over `nish/host/socket`.
 
 The game writes `request` (word 0) and the page
 clears it once it has acted, before the next step: 1 asks for a session at
-`DATAGRAM_URL`, 2 for a close with the code in `closeCode`. The page writes
+`DATAGRAM_URL`, 2 for a close with the code in `closeCode`. The game clears
+it itself to take a connect back. The page writes
 `state` (word 1, one of `DATAGRAM_IDLE` to `DATAGRAM_CLOSED`), `closeCode`
 and `closeReason` (words 2 and 5) when a session ends, `maxSize` (word 3)
 around each step, and the two counts (words 6 and 7). `lastError` (word 8)
@@ -209,7 +210,8 @@ Asks the page to close the session. The page acts before the next step, and
 the state is then `DATAGRAM_CLOSED` with the reason `DATAGRAM_ENDED`.
 Datagrams sent in this step go out first, and may still be lost. A
 `datagramConnect` the page has not acted on yet is taken back: no session
-is opened and the state stays as it was. Without a session it does nothing.
+is opened and the state reads as it did before, but the datagrams that
+connect dropped are gone. Without a session it does nothing.
 
 ```ts
 const datagramClose: (code: i32) => void
@@ -256,14 +258,16 @@ const datagramCloseReason: () => i32
 ### datagramConnect
 
 Asks the page to open a session at `url`. The page acts before the next
-step, so the state changes then, not on return: it reads
-`DATAGRAM_CONNECTING`, and then `DATAGRAM_OPEN`, or `DATAGRAM_CLOSED` when
-the session could not be opened. Datagrams left from an earlier session,
+step. The state reads `DATAGRAM_CONNECTING` from this call on, and then
+`DATAGRAM_OPEN`, or `DATAGRAM_CLOSED` when the session could not be opened.
+Datagrams left from an earlier session,
 read or not, are dropped, and both counts start again from 0.
 
 A whole URL must be `https:`, and the page refuses any other. Anything else
 is read against the page's own URL, as a link's is, and over `https:`:
-`/path` is the page's own host, and `//host/path` is another one.
+`/path` is the page's own host, and `//host/path` is another one. Browsers
+read other spellings as `//` too, such as `/\host`, so a URL is not safe to
+build from untrusted text because its start was checked.
 
 ```ts
 const datagramConnect: (
@@ -425,7 +429,9 @@ true when the datagram was queued; false when the session is not
 
 ### datagramState
 
-The session's state, as the page last wrote it.
+The session's state: what the page last wrote, or `DATAGRAM_CONNECTING` once
+`datagramConnect` has answered `true` and the page has yet to act. A page may
+run several steps before it acts, and each of them sees the connect.
 
 ```ts
 const datagramState: () => i32
