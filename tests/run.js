@@ -35132,6 +35132,18 @@ export const main = (): i32 => {
       `cache entries: ${cached}\n${shown(firstRun)}\n${shown(secondRun)}\n${shown(hitRun)}`
     )
 
+    // CAPS-22: from inside a linked package its modules are spelled with no
+    // package directory (`src/index.ts`), and the root's grant is still its.
+    const inPackage = spawnNish(["../../main.ts", "-o", path.join(capsDir, "in-package") + path.sep], {
+      cwd: path.join(linkDir, "caps_same_name_linked", "packages", "pkg_http"),
+      encoding: "utf8",
+    })
+    check(
+      "capabilities: a granted package keeps its grant when the working directory is its own",
+      inPackage.status === 0,
+      shown(inPackage)
+    )
+
     // A program that will not run gets the refusal alone: the line is promised
     // for a program about to start, so it never precedes the missing-`main`
     // refusal, under `run` or beside `--link`. `std/json.ts` has no `main`.

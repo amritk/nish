@@ -801,25 +801,26 @@ export class Compilation {
 
   /**
    * The real directory of the package that holds `modulePath`, a file of some
-   * package other than the root. It is read off where the file is, as
-   * `packageOf` reads a name, and never off the specifier that reached it: a
-   * manifest's `exports` may name a file in another package. A file under no
-   * package directory answers its own, which is nobody's grant.
+   * package other than the root. It is read off where the file is, and never
+   * off the specifier that reached it: a manifest's `exports` may name a file
+   * in another package. A linked package is looked for by its real directory
+   * and not by the spelling `packageOf` reads, which is empty when that
+   * directory is the working one. A file under no package directory answers
+   * its own, which is nobody's grant.
    */
   packageDirectory(modulePath: string): string {
     const dir = packageDirOf(modulePath)
     if (dir.length > 0) {
       return this.identityOf(dir)
     }
-    let found = ""
-    let depth = 0
+    const real = this.identityOf(modulePath)
+    let found = packageDirOf(real)
     for (const copy of this.packageCopies) {
-      if (copy.namedDir.length > depth && modulePath.startsWith(`${copy.namedDir}/`)) {
+      if (copy.realDir.length > found.length && real.startsWith(`${copy.realDir}/`)) {
         found = copy.realDir
-        depth = copy.namedDir.length
       }
     }
-    return found.length > 0 ? found : this.identityOf(dirname(modulePath))
+    return found.length > 0 ? found : dirname(real)
   }
 
   /**
@@ -3582,11 +3583,12 @@ export class Compilation {
 
   /**
    * The key of each dependency's row in the capability lockfile, beside
-   * `reach.names`. The package the root resolves a name to is keyed by the
-   * name, and so is the only package of a name the root resolves to none, as
-   * a dependency's own dependency may be. Any other package is keyed
-   * `name@./path`, its directory from the root package's, so two packages of
-   * one program never share a row.
+   * `reach.names`. The only package of a name the program loads is keyed by
+   * the name, wherever it is, so a lockfile written before rows had
+   * directories stays valid. When it loads more, the one the root resolves
+   * the name to keeps the name, and any other is keyed `name@./path`, its
+   * directory from the root package's, so two packages of one program never
+   * share a row.
    */
   lockRows(reach: DependencyReach): string[] {
     const from = this.identityOf(this.siteRoot)
@@ -3601,14 +3603,13 @@ export class Compilation {
 
   /** `lockRows` for the package `name` at `dir`, with `from` the root package's real directory. */
   lockRow(reach: DependencyReach, name: string, dir: string, from: string): string {
-    const own = this.rootPackageDirFor(name)
     let copies = 0
     for (const other of reach.names) {
       if (other === name) {
         copies = copies + 1
       }
     }
-    return own === dir || (own.length === 0 && copies === 1) ? name : `${name}@./${relativePath(from, dir)}`
+    return copies === 1 || this.rootPackageDirFor(name) === dir ? name : `${name}@./${relativePath(from, dir)}`
   }
 
   /**
