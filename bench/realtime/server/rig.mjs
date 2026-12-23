@@ -58,9 +58,6 @@ const once = (make) => {
 }
 
 const load = once(() => compile("bench/realtime/server/load.ts", "load"))
-const relay = once(() => compile("examples/relay/main.ts", "relay"))
-
-const recorder = once(() => compileEcho("echo-recorder", "--pgo-generate"))
 
 /** Each answers why it cannot be built here, or undefined once it is. */
 const BUILDS = {
@@ -74,13 +71,13 @@ const BUILDS = {
     await compileEcho("echo-v3", "--cpu", "x86-64-v3")
   }),
   pgo: once(async () => {
-    const profdata = ["llvm-profdata", "llvm-profdata-18"].find(
-      (tool) => spawnSync(tool, ["--version"], { timeout: 10_000 }).error === undefined
+    const profdata = [process.env.LLVM_PROFDATA, "llvm-profdata", "llvm-profdata-18"].find(
+      (tool) => tool !== undefined && spawnSync(tool, ["--version"], { timeout: 10_000 }).error === undefined
     )
     if (profdata === undefined) {
       return "llvm-profdata is not installed"
     }
-    await Promise.all([recorder(), load()])
+    await Promise.all([compileEcho("echo-recorder", "--pgo-generate"), load()])
     const raw = resolve(out, "echo.profraw")
     await serve({ binary: "echo-recorder", clients: 4 * GROUP, seconds: 2, env: { LLVM_PROFILE_FILE: raw } })
     const merged = resolve(out, "echo.profdata")
@@ -93,7 +90,12 @@ const BUILDS = {
 const built = once(async (quick) => {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
-  await Promise.all([load(), relay(), BUILDS.speed(), ...(quick ? [] : [BUILDS.v3(), BUILDS.pgo()])])
+  await Promise.all([
+    load(),
+    compile("examples/relay/main.ts", "relay"),
+    BUILDS.speed(),
+    ...(quick ? [] : [BUILDS.v3(), BUILDS.pgo()]),
+  ])
 })
 
 /** The CPUs of a list such as `0-3,6`. */

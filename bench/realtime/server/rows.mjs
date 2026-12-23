@@ -48,17 +48,18 @@ const latency = (row, name) => async (options) => {
 }
 
 /**
- * The most groups `candidate` holds, found by doubling a step up from
- * eight and then halving it. One stall of the machine
- * under a short run is not a full core, so a size fails only when it fails twice.
- * A size whose clients cannot all connect in time has failed as well.
+ * The most groups `candidate` holds, found by doubling a step up from eight and
+ * then halving it. One stall of the machine under a short run is not a full
+ * core, so a size fails only when it fails twice. A size whose clients cannot
+ * all connect in time has failed as well, but one group that cannot is a broken
+ * rig, not a core that holds nobody.
  */
 const mostGroups = async (candidate, signal) => {
   let busiest = 0
   const holds = async (groups) => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const run = await measure(candidate, { clients: groups * GROUP, seconds: 3, signal }).catch((error) => {
-        if (error.status === UNCONNECTED) {
+        if (error.status === UNCONNECTED && groups > 1) {
           return undefined
         }
         throw error
@@ -184,16 +185,13 @@ export const rows = [
     deadline: DEADLINE,
     measure: async ({ candidate, quick, signal }) => {
       const further = quick ? 1 : 4
-      const few = await measure(candidate, { clients: GROUP, seconds: quick ? 1 : 3, quick, signal })
+      const withGroups = (groups) =>
+        measure(candidate, { clients: groups * GROUP, seconds: quick ? 1 : 3, quick, signal })
+      const few = await withGroups(1)
       if (few.notMeasured !== undefined) {
         return few
       }
-      const many = await measure(candidate, {
-        clients: GROUP * (1 + further),
-        seconds: quick ? 1 : 3,
-        quick,
-        signal,
-      })
+      const many = await withGroups(1 + further)
       return many.notMeasured === undefined
         ? { values: { "16 clients": few.peakMb, "each further 16": (many.peakMb - few.peakMb) / further } }
         : many

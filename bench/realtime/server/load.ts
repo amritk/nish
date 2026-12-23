@@ -63,7 +63,13 @@ import {
   udpSendTo,
 } from "nish:net"
 import { monotonicNanos, setCpuAffinity } from "nish:process"
-import { RELAY_DATA_HEADER, relayEncodeData } from "../../../examples/relay/frame"
+import {
+  RELAY_DATA_HEADER,
+  RELAY_HELLO,
+  RELAY_HELLO_OK,
+  RELAY_PROTOCOL_VERSION,
+  relayEncodeData,
+} from "../../../examples/relay/frame"
 import {
   CLIENT_CONTROL,
   CLIENT_DECODER,
@@ -109,7 +115,6 @@ import {
 } from "./wire"
 
 const ZERO: i32 = 0
-const NOTHING: i64 = 0
 const SMALL: i32 = 2048
 const TAG: i32 = 16
 const PN_BYTES: i32 = 4
@@ -124,9 +129,6 @@ const QUIET_NS: i64 = 500000000
 const FIRST_NS: i64 = 30000000000
 /** How often the CPU time is read. */
 const SAMPLE_NS: i64 = 50000000
-
-const RELAY_HELLO: u8 = 1
-const RELAY_HELLO_OK: u8 = 2
 
 /** What this process has seen of the answers. */
 class Seen {
@@ -424,7 +426,7 @@ class Client {
         // The relay's own frames (a welcome, statistics) are shorter than any answer.
         if (f.dataLength > INPUT_BYTES) {
           s.seen.take(payload, this.relay ? body + RELAY_DATA_HEADER : body, now)
-        } else if (this.relay && payload[body] === RELAY_HELLO_OK) {
+        } else if (this.relay && toI32(payload[body]) === RELAY_HELLO_OK) {
           s.seen.welcomed = true
         }
       }
@@ -439,8 +441,8 @@ class Client {
       secret
     )
     s.data[0] = 0
-    s.data[1] = RELAY_HELLO
-    s.data[2] = 1
+    s.data[1] = toU8(RELAY_HELLO)
+    s.data[2] = toU8(RELAY_PROTOCOL_VERSION)
     for (let k: i32 = 0; k < toI32(grant.length); k++) {
       s.data[3 + k] = toU8(grant.charCodeAt(k))
     }

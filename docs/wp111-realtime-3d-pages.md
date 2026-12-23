@@ -288,8 +288,8 @@ clients.
 | Out to answer in p50, µs | 1244 (17) | 1455 (377) | 174.5 (14) | 1179 (87) | 1204 (80) |
 | Out to answer in p99, µs | 4257 (18) | 5272 (811) | 1742 (176) | 4024 (386) | 3866 (500) |
 | Clients a core holds | 304 (32) | 360 (16) | 48 (16) | 320 (80) | 336 (48) |
-| Memory, 16 clients, MB | 5.924 | 11.64 | 5.934 | 5.656 | 5.922 |
-| Memory, each further 16, MB | 3.075 | 3.118 | 3.488 | 3.079 | 3.087 |
+| Memory, 16 clients, MB | 5.924 (0.016) | 11.64 (0.039) | 5.934 (0.008) | 5.656 (0.012) | 5.922 (0.031) |
+| Memory, each further 16, MB | 3.075 (0.011) | 3.118 (0.003) | 3.488 (0.001) | 3.079 (0.008) | 3.087 (0.015) |
 
 A band is the gap between two medians, not the spread: a small one can hide a
 wide range. The chosen set-up held 240 to 368 clients from one search to the
@@ -307,8 +307,10 @@ A longer race of the same `round-trip` row settles what five rounds leave open:
 **The path: straight, for latency and memory. The relay did not lose every row.**
 In the longer race it adds 298 µs to the median round trip and 1075 µs to the
 p99, both past the bands. With 16 clients it takes 11.64 MB against 5.924 MB,
-because it is a second process. It also held more clients, 360 against 304, past
-the bands though the ranges overlap (288 to 448, and 240 to 368). The relay does
+because it is a second process. About 1.6 MB of that is the C library, which the
+two share and the figure counts twice. The relay also held more clients, 360
+against 304, past the bands though the ranges overlap (288 to 448, and 240 to
+368). It does
 the encryption outside the echo, so its lower lateness is that of a process that
 does none, and is no reason to choose it. A server that needs clients more than
 latency has a reason to race the relay again.
@@ -326,8 +328,8 @@ race profile-guided is 56 µs lower at the median and 253 µs at the p99, where 
 chosen build's own bands are 93.5 µs and 683 µs. x86-64-v3 is 39 µs higher and
 100 µs lower. The clients a core holds differ by 16 and 32, inside the bands of
 80 and 48. Profile-guided beats the chosen build by a little on every latency
-row, so it may be a real gain too small for this machine to show; the simplest build stays until
-something shows it.
+row, so it may be a real gain too small for this machine to show; the simplest
+build stays until something shows it.
 
 **What this does not show.** One four-core cloud machine ran everything over
 loopback, and it drifts: the chosen set-up's median round trip was 1244 µs in one
