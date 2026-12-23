@@ -8,10 +8,11 @@ It says what each refuses and with what, what it caps and where the cap is
 set, what it keeps in memory and for how long, and the test that pins each
 property.
 
-HPACK itself is `nish/net/hpack` (#406), which has no record of its
-own yet; what it cost this lane is H2-1 below. It is written with the code
-rather than after an audit, so that the audit of the protocol stack starts
-from evidence.
+HPACK itself is `nish/net/hpack` (#406). It has no record of its own: this one
+covers its panic sites, its window checks, the malformed blocks it refuses and
+the memory it leaves (H2-1 below), and nothing else about it. The record is
+written with the code rather than after an audit, so that the audit of the
+protocol stack starts from evidence.
 
 **Result.** Every refusal RFC 9113 names is made, as the connection error
 (GOAWAY) or the stream error (RST_STREAM) the RFC classes it as, and none is
@@ -43,8 +44,12 @@ it gets RST_STREAM FLOW_CONTROL_ERROR ("A held stream's window", below).
 | `std/net/http2-frame.ts` | `http2ReadHeader`, `http2ParseFrame` and its helpers (`http2FrameUnpad`, `http2FramePriority`), `http2SettingError`, the eleven writers |
 | `std/net/http2.ts` | `Http2Connection`: `feed`, `next`, `handleFrame` and the handler of each type, `gather`, `endBlock`, `trailers`, `tooLarge`, `credit`, `creditStream`, `settleOwed`, `settleCredit`, `hold`, `consumeBody`, `streamWindow`, `streamError`, `resetStream`, `fail`, `sendHead`, `respond`, `writeData`, `writeTrailers`, `reset`, `goaway`, `restart`, and the borrowed buffers: `lender`, `holdInput`, `holdOutput`, `holdBlock`, `giveInput`, `giveOutput`, `giveBlock`, `rest`, `drop`, `inputTail`, `received`, `consume`, `wantsWrite`; `Http2Pools` |
 | `std/net/http2-tls.ts` | `Http2TlsServer`: `accept`, `readable`, `writable`, `signP256`, `next`, `flush`, `refused`, `close`, `rest` |
+| `std/net/hpack.ts` | the integer, string and Huffman codecs, `HpackCursor`, `HpackTable`, `HpackWork`, `HpackDecoder` and `HpackEncoder`: every index, slice, overflow, divide and array-length site, the window checks, the malformed blocks refused, and the memory a decoded block leaves |
 
-Out of scope: HPACK's decoder and encoder (`nish/net/hpack`), TLS
+Out of scope: everything about `nish/net/hpack` its row above does not name,
+which no record covers yet, such as what its compression gives away about a
+field's value to a peer that can choose its neighbours (CRIME's kind of leak);
+TLS
 (`docs/security/tls.md`, whose TLS-3 and TLS-4 this carrier inherits), and
 `nish:net`. The external suites — `h2spec`, `curl --http2`, Chrome — run in
 S2's interop job, not here.

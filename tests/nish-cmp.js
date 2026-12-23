@@ -32119,6 +32119,13 @@ const DECLARED = [
     changelog: "nish/host/socket and its page half",
     why: "a case new in this change: it imports nish/host/socket, which the reference's standard library does not have, so the reference refuses it",
   })),
+  // WP111 S11: nish/host/datagram is a module the seed's standard library lacks.
+  ...["tests/link/std_host_datagram/main.ts", "tests/link/std_host_datagram_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/datagram, WebTransport datagrams for a page",
+    why: "a case new in this change: it imports nish/host/datagram, which the reference's standard library does not have, so the reference refuses it",
+  })),
   // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
   ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
     program: "examples/game-net-chat/main.ts",
@@ -35138,7 +35145,7 @@ const DECLARED = [
   },
   // WP109 S4 (#3764): `HpackHuffman` gains its first-look table and `Http2Connection` the header blocks it repeats.
   ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
-    "`HpackHuffman` keeps a second table in the high bits of `symbols`, which its constructor fills, and nish/net/hpack gains the class `HpackRepeat`, which `Http2Connection` holds two of, so a module that allocates or lays out either moves, as does a header that names them",
+    "nish/net/hpack gains the class `HpackRepeat` and `Http2Connection` holds two of them, so a module that lays out the connection or a header that names the class moves, and `HpackHuffman` fills a second table in the unused high bits of `symbols`, so a module that carries its constructor moves while its layout stays",
     {
       "bench/std-net-qpack.ts": ["std-net-qpack.h"],
       "tests/link/net_http_server_flush/main.ts": ["peer.ll"],
@@ -35261,6 +35268,19 @@ const DECLARED = [
       ],
     }
   ),
+  // std/yaml.ts finds a repeated key in a `Set`, and an anchor or a tag handle in a `Map`, and bounds the text its aliases spell out.
+  ...["main.h", "main.ll"].map((file) => ({
+    program: "tests/link/std_yaml_deep_indent/main.ts",
+    file,
+    changelog: "keep YAML parsing linear in the length of the text",
+    why: "the program links std/yaml.ts, whose `YamlStream` is 272 bytes where the reference's is 280 and which has no `YamlKeySet`, so the declarations in its module and the structs in its header move",
+  })),
+  {
+    program: "tests/link/std_yaml_hostile/main.ts",
+    file: "exit",
+    changelog: "keep YAML parsing linear in the length of the text",
+    why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
+  },
 ]
 
 /**
