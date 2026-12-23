@@ -941,6 +941,10 @@ class EscapeAnalysis {
     }
     let i = 0
     while (i < pointer.passedToCallees.length && i < pointer.passedToIndices.length) {
+      if (!pointer.handsOn(i)) {
+        i = i + 1
+        continue
+      }
       const target = this.facts.get(pointer.passedToCallees[i])
       if (target === null) {
         return true

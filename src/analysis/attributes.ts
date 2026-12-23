@@ -266,6 +266,13 @@ export class PointerParamFacts {
    */
   answerDropped: i32[]
   answerReturned: i32[]
+  /**
+   * The places in `passedToCallees` that hand on another call's answer, not
+   * the pointer itself, and beside each the earlier place whose answer it is.
+   * It is the pointer only if that callee hands its argument back (`handsOn`).
+   */
+  answerUses: i32[]
+  answerSources: i32[]
   /** `sizeof` of the pointee, for `dereferenceable`; 0 when it is not emitted (arrays). */
   size: i32
   /** The alignment the pointer is guaranteed to have; see `pointerAlign`. */
@@ -370,12 +377,41 @@ export class PointerParamFacts {
     this.passedToFacts = []
     this.answerDropped = []
     this.answerReturned = []
+    this.answerUses = []
+    this.answerSources = []
     this.elementsFree = false
     this.storesReach = false
     this.leaks = false
     this.leaksVia = []
     this.leaksViaAt = []
     this.leaksViaFacts = []
+  }
+
+  /**
+   * Whether the call at `edge` in `passedToCallees` is handed this pointer.
+   * One that hands on another call's answer is only when that call hands its
+   * own argument back, and so on up the chain: `wipe(copyOf(p))` writes a
+   * fresh copy, not `p`. A source is always noted before its uses, so the walk
+   * ends.
+   */
+  handsOn(edge: i32): boolean {
+    let at = edge
+    while (true) {
+      const use = this.answerUses.indexOf(at)
+      if (use < 0 || use >= this.answerSources.length) {
+        return true
+      }
+      const source = this.answerSources[use]
+      if (source < 0 || source >= at || source >= this.passedToFacts.length || source >= this.passedToIndices.length) {
+        return true
+      }
+      const g = this.passedToFacts[source]
+      const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(this.passedToIndices[source])
+      if (target !== null && !target.outlives) {
+        return false
+      }
+      at = source
+    }
   }
 }
 
@@ -2451,6 +2487,8 @@ class FactCollector {
   declsGathered: boolean
   /** `valueUse` of each local followed so far, by the parameter and its declaration's node id. */
   followed: StringMap
+  /** The place of the call whose answer each of those locals was followed from (`answerSources`). */
+  followedFrom: StringMap
 
   constructor(
     unit: AnalysisUnit,
@@ -2471,6 +2509,7 @@ class FactCollector {
     this.declBuckets = []
     this.declsGathered = false
     this.followed = new StringMap()
+    this.followedFrom = new StringMap()
   }
 
   /**
@@ -2721,6 +2760,11 @@ class FactCollector {
   }
 
   noteUse(name: string, ref: Node): void {
+    this.noteUseFrom(name, ref, -1)
+  }
+
+  /** `noteUse`, of the answer of the call at `source` in the parameter's `passedToCallees`, or of itself at -1. */
+  noteUseFrom(name: string, ref: Node, source: i32): void {
     const found = classifyUse(this.unit, this.table, ref)
     const pointer = this.facts.pointerParam(name)
     if (found.kind === USE_ESCAPE) {
@@ -2740,14 +2784,19 @@ class FactCollector {
       const callee = found.callee
       if (pointer !== null && callee !== null) {
         const call = callHolding(this.unit, ref, callee)
-        const answer = call === null ? ANSWER_KEPT : this.answerUse(name, call, callee, found.index)
-        if (answer === ANSWER_DROPPED) {
-          pointer.answerDropped.push(pointer.passedToCallees.length)
-        } else if (answer === ANSWER_RETURNED) {
-          pointer.answerReturned.push(pointer.passedToCallees.length)
-        }
+        const place = toI32(pointer.passedToCallees.length)
         pointer.passedToCallees.push(callee.name)
         pointer.passedToIndices.push(found.index)
+        if (source >= 0) {
+          pointer.answerUses.push(place)
+          pointer.answerSources.push(source)
+        }
+        const answer = call === null ? ANSWER_KEPT : this.answerUse(name, call, callee, found.index, place)
+        if (answer === ANSWER_DROPPED) {
+          pointer.answerDropped.push(place)
+        } else if (answer === ANSWER_RETURNED) {
+          pointer.answerReturned.push(place)
+        }
       } else if (this.facts.escaping.add(name) && callee !== null) {
         this.facts.passedOn.push(name)
         this.facts.passedOn.push(callee.sourceName)
@@ -2769,17 +2818,18 @@ class FactCollector {
    * is a pointer the callee may hand back: an `ANSWER_` constant. A local is
    * followed only where the answer has the argument's own type, which is what
    * one handed back as it is has; any other stays kept. Where that answer is
-   * itself an argument, it is one more use of the parameter `name`.
+   * itself an argument, it is one more use of the parameter `name`, with
+   * `place` as its source.
    */
-  answerUse(name: string, call: Node, callee: FunctionSig, index: i32): i32 {
+  answerUse(name: string, call: Node, callee: FunctionSig, index: i32, place: i32): i32 {
     const sameType =
       index < callee.paramTypes.length &&
       this.table.stripNull(callee.paramTypes[index]) === this.table.stripNull(callee.returnType)
-    return this.valueUse(name, call, sameType)
+    return this.valueUse(name, call, sameType, place)
   }
 
   /** `answerUse` of the value `node`, joined over every use of the local it initialises when `follow`. */
-  valueUse(name: string, node: Node, follow: boolean): i32 {
+  valueUse(name: string, node: Node, follow: boolean, source: i32): i32 {
     if (this.isReturned(node)) {
       return ANSWER_RETURNED
     }
@@ -2789,7 +2839,7 @@ class FactCollector {
       return ANSWER_DROPPED
     }
     if (follow && kind === USE_ARGUMENT && found.callee !== null) {
-      this.noteUse(name, node)
+      this.noteUseFrom(name, node, source)
       return ANSWER_DROPPED
     }
     const decl = this.unit.parents.parentOf(widestAnswer(this.unit, node))
@@ -2803,17 +2853,19 @@ class FactCollector {
       return ANSWER_KEPT
     }
     // Once for each local, or a chain that names each one twice doubles the
-    // walk at every link.
+    // walk at every link. What a second call answers into it stays kept: the
+    // uses noted on the way hang on the first.
     const key = `${name} ${decl.id}`
-    const seen = this.followed.get(key, -1)
-    if (seen >= 0) {
-      return seen
+    const from = this.followedFrom.get(key, -1)
+    if (from >= 0) {
+      return from === source ? this.followed.get(key, ANSWER_KEPT) : ANSWER_KEPT
     }
+    this.followedFrom.set(key, source)
     const refs: Node[] = []
     collectRefs(program, body, local, refs)
     let use = ANSWER_DROPPED
     for (const ref of refs) {
-      use = Math.max(use, this.valueUse(name, ref, true))
+      use = Math.max(use, this.valueUse(name, ref, true, source))
     }
     this.followed.set(key, use)
     return use
@@ -7293,6 +7345,10 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
   for (const pp of f.pointerParams) {
     let i = 0
     while (i < pp.passedToFacts.length && i < pp.passedToIndices.length) {
+      if (!pp.handsOn(i)) {
+        i = i + 1
+        continue
+      }
       const g = pp.passedToFacts[i]
       let writes = true
       let shared = true

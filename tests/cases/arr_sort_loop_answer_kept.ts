@@ -230,6 +230,42 @@ const handedOnKept = (): i32 => {
   return sum
 }
 
+/**
+ * One name for a fresh copy on one path and the sort's answer on the other,
+ * whichever comes first, handed to a function that stores it.
+ */
+const copyOf = (xs: i32[]): i32[] => {
+  const out: i32[] = []
+  for (const x of xs) {
+    out.push(x)
+  }
+  return out
+}
+const shelveCopyFirst = (shelf: Shelf, xs: i32[], copy: boolean): i32 => {
+  const ys = copy ? copyOf(xs) : xs.sort((a, b) => a - b)
+  put(shelf, ys)
+  return ys[0]
+}
+const shelveSortFirst = (shelf: Shelf, xs: i32[], copy: boolean): i32 => {
+  const ys = !copy ? xs.sort((a, b) => a - b) : copyOf(xs)
+  put(shelf, ys)
+  return ys[0]
+}
+const copiedOrKept = (): i32 => {
+  const one = new Shelf([0, 0])
+  const two = new Shelf([0, 0])
+  const rest = new Shelf([0, 0])
+  let sum = 0
+  for (let i = 0; i < 4; i++) {
+    const xs = [i + 5, i]
+    const ys = [i + 6, i]
+    sum = sum + shelveCopyFirst(i === 0 ? one : rest, xs, i === 2)
+    sum = sum + shelveSortFirst(i === 1 ? two : rest, ys, i === 2)
+  }
+  console.log(`${one.xs[0]} ${one.xs[1]} ${two.xs[0]} ${two.xs[1]}`)
+  return sum
+}
+
 export const main = (): i32 => {
   console.log(constructed())
   console.log(eitherKept())
@@ -239,5 +275,6 @@ export const main = (): i32 => {
   console.log(outside())
   console.log(reassigned())
   console.log(handedOnKept())
+  console.log(copiedOrKept())
   return 0
 }
