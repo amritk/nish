@@ -181,8 +181,13 @@ const H3_SERVER_RECEIVE_SIZE: i32 = 65536
 /** The bytes of the largest flight `flush` writes at once: `QUIC_LISTENER_FLIGHT_MAX` datagrams. */
 const H3_SERVER_FLIGHT_BYTES: i32 = QUIC_LISTENER_FLIGHT_MAX * QUIC_CONN_DATAGRAM_SIZE
 
-/** The most messages `drain` hands the kernel at once: what one `sendmmsg` of `udpSendBatch` carries. */
-const H3_SERVER_BATCH: i32 = 64
+/**
+ * The most messages `drain` hands the kernel at once. A longer batch saves few
+ * more system calls and makes the first client in it wait while the packets of
+ * every later one are sealed: at 64, a group of 16 got its answers later than
+ * with a call each (docs/wp111-realtime-3d-pages.md, section 9).
+ */
+const H3_SERVER_BATCH: i32 = 8
 
 /** Index entries per slot: its local connection IDs, then the client's original DCID. */
 const H3_SERVER_KEYS: i32 = QUIC_CONN_LOCAL_CIDS + 1

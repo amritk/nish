@@ -268,7 +268,7 @@ datagrams of H3-3 dropped, or answered, for nothing.
 **One batch carries every slot's datagrams, and no slot pays for another's**
 (`tests/link/net_http3_server`, `_f64`, `batch.ts`). `flush` writes the
 datagrams of every connection that has something to send into one buffer and
-hands them to the kernel in one call. A message the kernel refuses stops such a
+hands them to the kernel up to eight messages a call. A message the kernel refuses stops such a
 call, so what it did not take is sent one message at a time, and a refused
 message costs only its own connection: with a client the kernel will not send to
 in a slot between two others, the slot below it and the slot above it both get

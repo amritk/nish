@@ -188,7 +188,7 @@ server.flush(monotonicNanos() / 1000000);
 
 `sendDatagram` only queues. `touch` marks the connection as having something to
 send, and `flush` seals the packets of every marked connection and hands them to
-the kernel together, as `udpSendBatch` does above. So queue every answer first
+the kernel several at a time, with `udpSendBatch`. So queue every answer first
 and call `flush` once: a flush a client is a system call a client.
 
 `sendDatagram` answers a negative number when the session cannot take the
