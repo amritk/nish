@@ -4927,9 +4927,9 @@ function noteStructTypes(table: TypeTable, type: i32, out: i32[]): void -> @note
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addStructType
   escaping: type
-  calls: TypeTable.errOf TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.okOf TypeTable.refOf TypeTable.variantsOf addStructType noteStructTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0 noteStructTypes#0 TypeTable.okOf#0 noteStructTypes#0 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 noteStructTypes#0 TypeTable.refOf#0 noteStructTypes#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=addStructType#0 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2
+  calls: TypeTable.errOf TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.isFnRef TypeTable.isRanged TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.okOf TypeTable.refOf TypeTable.variantsOf addStructType noteStructTypes
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0 noteStructTypes#0 TypeTable.okOf#0 noteStructTypes#0 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 noteStructTypes#0 TypeTable.isFnRef#0 TypeTable.fnRefParamsOf#0 noteStructTypes#0 noteStructTypes#0 TypeTable.fnRefResultOf#0 TypeTable.isRanged#0 TypeTable.refOf#0 noteStructTypes#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=addStructType#0 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isStruct -> @TypeTable.isStruct
   callee +1:5 addStructType -> @addStructType
@@ -4942,9 +4942,16 @@ function noteStructTypes(table: TypeTable, type: i32, out: i32[]): void -> @note
   local +13:16 variant: i32 (const)
   callee +13:27 TypeTable.variantsOf -> @TypeTable.variantsOf
   callee +14:7 noteStructTypes -> @noteStructTypes
-  local +18:9 inner: i32 (const)
-  callee +18:17 TypeTable.refOf -> @TypeTable.refOf
-  callee +20:5 noteStructTypes -> @noteStructTypes
+  callee +20:7 TypeTable.isFnRef -> @TypeTable.isFnRef
+  local +21:16 param: i32 (const)
+  callee +21:25 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  callee +22:7 noteStructTypes -> @noteStructTypes
+  callee +24:5 noteStructTypes -> @noteStructTypes
+  callee +24:28 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
+  callee +29:7 TypeTable.isRanged -> @TypeTable.isRanged
+  local +32:9 inner: i32 (const)
+  callee +32:17 TypeTable.refOf -> @TypeTable.refOf
+  callee +34:5 noteStructTypes -> @noteStructTypes
 function signatureStructTypes(table: TypeTable, sig: FunctionSig, out: i32[]): void -> @signatureStructTypes [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStructTypes
