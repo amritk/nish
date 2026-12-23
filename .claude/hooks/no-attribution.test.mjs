@@ -38,6 +38,8 @@ fs.mkdirSync(bannedDir)
 fs.copyFileSync(path.join(tmp, "msg.txt"), path.join(bannedDir, "msg.txt"))
 fs.copyFileSync(messageFile, path.join(tmp, "msg(1).txt"))
 fs.writeFileSync(path.join(tmp, "after.sh"), "true\n")
+fs.mkdirSync(path.join(cleanDir, "deep"))
+fs.symlinkSync(path.join(cleanDir, "deep"), path.join(tmp, "link"))
 
 const bash = (command, cwd = CWD) => ({ tool_name: "Bash", cwd, tool_input: { command } })
 const mcp = (toolName, toolInput) => ({ tool_name: toolName, cwd: CWD, tool_input: toolInput })
@@ -148,6 +150,12 @@ const cases = [
     'sh -c "git commit -F msg.txt"&&"$REPO/../after.sh"',
     'sh -c "git commit -F msg.txt";"./../after.sh"',
   ].map((command) => [`BLOCK  a closing quote, then a path with ..: ${command}`, 2, bash(command, tmp)]),
+  // Neither `wt` nor `o` exists until the command has run.
+  ...[
+    "git worktree add wt && git -C wt commit --allow-empty -F ../msg.txt",
+    "mkdir -p o && git commit --allow-empty -F o/../msg.txt",
+    'mkdir -p o && sh -c "git commit --allow-empty -F o/../msg.txt";"$REPO/../after.sh"',
+  ].map((command) => [`BLOCK  .. out of a directory the command makes: ${command}`, 2, bash(command, tmp)]),
   ["BLOCK  a file name with .. in it", 2, bash('git commit -F "../banned dir/msg.txt"', cleanDir)],
   // Shell syntax straight after the file name is not part of the name.
   ...[
@@ -162,6 +170,11 @@ const cases = [
     (command) => [`BLOCK  a file name with a quoted parenthesis: ${command}`, 2, bash(command, tmp)]
   ),
   [
+    "BLOCK  a file name with a parenthesis, in escaped quotes",
+    2,
+    bash('sh -c "git commit -F \\"msg(1).txt\\""', tmp),
+  ],
+  [
     "ALLOW  a clean file whose name starts like a banned one's",
     0,
     bash('git commit -F "notes(1).txt"', cleanDir),
@@ -172,6 +185,9 @@ const cases = [
     bash('git commit -F notes"(1)".txt', cleanDir),
   ],
   ["BLOCK  a file name with an escaped space", 2, bash("git commit -F banned\\ dir/msg.txt", tmp)],
+  // git follows `link` before the `..`, so the file is the clean one beside
+  // `deep` and not the banned one beside `link`.
+  ["ALLOW  .. out of a symbolic link, to a clean file", 0, bash("git commit -F link/../msg.txt", tmp)],
   // An argument that names a git command does not take the file from the
   // command the argument belongs to. `clean dir` holds a clean file of the same name.
   ...[

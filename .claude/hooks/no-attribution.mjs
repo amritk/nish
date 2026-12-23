@@ -88,11 +88,12 @@ const OPTION = new RegExp(`-C${GAP}(${WORD})|${WORD}`, "g")
 /**
  * `-F msg.txt`, `--file=msg.txt`, `--body-file msg.txt`, `-t template`. An
  * unquoted name ends where the shell ends it, so not with the `)` of
- * `(git commit -F msg.txt)`, but `msg"(1)".txt` is one name. The match can run
- * on past a quote that closes the command around this one: see `namesOf`.
+ * `(git commit -F msg.txt)`, but `msg"(1)".txt` is one name, and so is the
+ * `\"msg(1).txt\"` of a command in quotes. The match can run on past a quote
+ * that closes the command around this one: see `namesOf`.
  */
 const MESSAGE_FILE =
-  /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|(?:\\.|"[^"\s]*"|'[^'\s]*'|[^\s;|&()<>\x60\\])+)/g
+  /(?:^|\s)(?:-F|-t|--file|--body-file|--template)(?:=|\s+)("[^"]+"|'[^']+'|(?:\\"[^"\s]*\\"|\\.|"[^"\s]*"|'[^'\s]*'|[^\s;|&()<>\x60\\])+)/g
 
 /** A whole quoted string, or one escaped character. */
 const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'|\\./gs
@@ -157,22 +158,31 @@ const namesOf = (word) => {
   return new Set([word, ...cuts.reverse()].map((name) => unquote(name).replace(/^["']+|["']+$/g, "")))
 }
 
+/** The text at `file`, or `undefined` when nothing readable is there: a flag's value, or a file not written yet. */
+const textAt = (file) => {
+  try {
+    return fs.readFileSync(file, "utf8")
+  } catch {
+    return undefined
+  }
+}
+
 /**
- * The text of `file` in each directory that has it. The path is joined, not
- * resolved: `path.resolve` drops the `msg.txt;$X/..` of `msg.txt;$X/../x.sh`,
- * and finds an `x.sh` that the shell would not.
+ * The texts that `file` may stand for in `directories`, and whether one of them
+ * is at that very path. When none is, `..` may still step out of a directory
+ * the command is about to make, as in `mkdir o && git commit -F o/../msg.txt`,
+ * so the path is read again without its `o/..`. That is a guess: it also makes
+ * `x.sh` of the run-on name `msg.txt;$X/../x.sh`, so it does not count as found.
  */
 const readIn = (directories, file) => {
-  const out = []
-  for (const directory of directories) {
-    try {
-      out.push(fs.readFileSync(path.isAbsolute(file) ? file : `${directory}/${file}`, "utf8"))
-    } catch {
-      // Not a readable path (a flag value for something else, a file the
-      // command is about to write). Nothing to scan, and nothing to report.
-    }
+  const read = [...directories].map((directory) => {
+    const exact = textAt(path.isAbsolute(file) ? file : `${directory}/${file}`)
+    return { found: exact !== undefined, text: exact ?? textAt(path.resolve(directory, file)) }
+  })
+  return {
+    found: read.some(({ found }) => found),
+    texts: read.map(({ text }) => text).filter((text) => text !== undefined),
   }
-  return out
 }
 
 const readMessageFiles = (command, writers, cwd) => {
@@ -181,9 +191,9 @@ const readMessageFiles = (command, writers, cwd) => {
     const directories = directoriesOf(command, writers, match.index, cwd)
     for (const file of namesOf(match[1])) {
       // A message on stdin, `-`, is already in the command.
-      const texts = file === "-" ? [] : readIn(directories, file)
+      const { found, texts } = file === "-" ? { found: false, texts: [] } : readIn(directories, file)
       out.push(...texts)
-      if (texts.length > 0) {
+      if (found) {
         break // a longer name that exists is the one the shell passes
       }
     }
