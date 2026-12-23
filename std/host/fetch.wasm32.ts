@@ -164,7 +164,7 @@ const refuse = (error: i32): boolean => {
  * `nish/bytes`'s `tryCopyBytes`, kept here so a game that asks a server links
  * no module it does not need.
  */
-const fetchCopy = (dst: u8[], src: readonly u8[], at: i32, n: i32): boolean => {
+const copyBytes = (dst: u8[], src: readonly u8[], at: i32, n: i32): boolean => {
   if (n < 0 || at < 0 || n > toI32(dst.length) || at > toI32(src.length) - n) {
     return false
   }
@@ -241,7 +241,7 @@ export const fetchPost = (url: string, contentType: string, src: readonly u8[], 
   const typeLength: i32 = textWrite(FETCH_TYPE, 0, contentType)
   // The range lies in `src` by the test above, so the copy refuses only a
   // body longer than its storage.
-  if (urlLength < 0 || typeLength < 0 || !fetchCopy(FETCH_SEND, src, at, n)) {
+  if (urlLength < 0 || typeLength < 0 || !copyBytes(FETCH_SEND, src, at, n)) {
     return refuse(FETCH_TOO_LONG)
   }
   writeWord(FETCH_CTRL, FETCH_WORD_LAST_ERROR, 0)
@@ -283,7 +283,7 @@ export const fetchBody = (dst: u8[]): i32 => {
     return -1
   }
   const n: i32 = readWord(FETCH_CTRL, FETCH_WORD_BODY_LENGTH)
-  return fetchCopy(dst, FETCH_BODY, 0, n) ? n : -1
+  return copyBytes(dst, FETCH_BODY, 0, n) ? n : -1
 }
 
 /**
