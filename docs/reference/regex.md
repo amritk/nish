@@ -111,7 +111,7 @@ that start only when a group's capture is wanted.
 A pattern with a literal no match can avoid, such as `\w+@example`, is
 searched for by that literal and the match grown both ways from it. Every
 engine follows every alternative at once, so a match costs O(instructions × input)
-at worst and `(a+)+$` against a thousand `a`s and a `b` is as quick as `a+$`.
+at worst (times the groups, to fill them), and `(a+)+$` is as quick as `a+$`.
 
 Finding every match (`findAll`, `count`, `replaceAll`, `split`) is one search
 per match, so it is quadratic when a preferred branch reads far ahead before
