@@ -252,7 +252,11 @@ the shader's id, or -1 for what `gfxShaderDepth` refuses, an
 unknown cull or attribute format, an attribute past its stride, a location
 past 15 or used twice, more than `GFX_MAX_ATTRIBUTES` attributes, a stride
 that is no multiple of 4 or past `GFX_MAX_STRIDE`, an instance stride with
-no vertex stride, or an entry with no name
+no vertex stride, or a vertex entry with no name; or, for its depth, a
+`depthFormat` with a `depth`, an unknown depth format or compare, a slope
+bias that is not a finite `f32`, a compare, write or bias with no
+`depthFormat`, no `fragment` and no depth, or `GFX_FORMAT_NONE` with a
+`fragment`
 
 </scalar-field>
 
@@ -273,11 +277,16 @@ class GfxShaderDesc
 | Member | |
 | --- | --- |
 | `new GfxShaderDesc(wgsl: string)` | Describes a shader over `wgsl` with every other option at its default. |
-| `blend: i32` | `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`. |
+| `blend: i32` | `GFX_BLEND_NONE`, `GFX_BLEND_ALPHA` or `GFX_BLEND_ADD`. A shader that draws depth only blends nothing. |
 | `cull: i32` | `GFX_CULL_NONE`, `GFX_CULL_BACK` or `GFX_CULL_FRONT`. |
-| `depth: i32` | `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE`. |
-| `format: i32` | The format of the targets it draws into, as `gfxShader` takes it. |
-| `fragment: string` | The name of the `@fragment` entry. |
+| `depth: i32` | `GFX_DEPTH_OFF`, `GFX_DEPTH_TEST` or `GFX_DEPTH_TEST_WRITE`: `gfxShaderDepth`'s, for a shader that sets no `depthFormat`. |
+| `depthBias: i32` | What is added to each fragment's depth, in the smallest steps the depth format tells apart. Positive is away from the viewer, and in reversed depth towards them. |
+| `depthBiasSlope: f64` | What is added to each fragment's depth per unit of the triangle's depth slope. |
+| `depthCompare: i32` | The compare that keeps a fragment, a `GFX_COMPARE_*` value. |
+| `depthFormat: i32` | The depth format of the targets it draws into, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. The four fields below it are read only with one. |
+| `depthWrite: boolean` | Whether a kept fragment's depth becomes the target's. |
+| `format: i32` | The format of the targets it draws into, as `gfxShader` takes it, or `GFX_FORMAT_NONE` for targets with no colour, which takes a shader with no `fragment`. |
+| `fragment: string` | The name of the `@fragment` entry, or "" for a shader that draws depth only: it writes the target's depth and leaves its colour as it was. |
 | `instanceStride: i32` | The bytes from one instance to the next, a multiple of 4, or 0 for no instance records. |
 | `vertex: string` | The name of the `@vertex` entry. |
 | `vertexStride: i32` | The bytes from one vertex to the next, a multiple of 4, or 0 for a shader `gfxDraw` draws. |

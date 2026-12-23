@@ -7,6 +7,7 @@ import {
   NISHGFX_BLEND_ADD,
   NISHGFX_BLEND_ALPHA,
   NISHGFX_BLEND_NONE,
+  NISHGFX_COLOR_NONE,
   NISHGFX_COMPUTE_STORAGES,
   NISHGFX_COMPUTE_UNIFORM_BINDING,
   NISHGFX_CREATED_BUFFERS,
@@ -129,6 +130,7 @@ import {
   nishgfx_offscreen_release,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
+  nishgfx_pass_begin_depth,
   nishgfx_pass_draw,
   nishgfx_pass_draw_indexed,
   nishgfx_pass_end,
@@ -143,6 +145,7 @@ import {
   nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_cull,
   nishgfx_pipeline_desc_depth,
+  nishgfx_pipeline_desc_depth_state,
   nishgfx_pipeline_desc_instance_attribute,
   nishgfx_pipeline_desc_instances,
   nishgfx_pipeline_desc_new,
@@ -451,7 +454,7 @@ A width x height RGBA8Unorm render target with readback; needs no window and ini
 
 <scalar-card title="nishgfx_​offscreen_​create_​depth" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_depth">
 
-As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the same size when `depth` is nonzero: a pass begun on the target's view carries it.
+As `nishgfx_offscreen_create_format`, with a depth attachment of the same size when `depth` is nonzero: a pass begun on the target's view carries it.
 
 </scalar-card>
 
@@ -482,6 +485,12 @@ The target's view, valid until the offscreen is released.
 <scalar-card title="nishgfx_​pass_​begin" icon="phosphor/regular/function" href="#nishgfx_pass_begin">
 
 A render pass on one color view. load != 0 keeps the view's contents; otherwise it is cleared to (r, g, b, a).
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pass_​begin_​depth" icon="phosphor/regular/function" href="#nishgfx_pass_begin_depth">
+
+As nishgfx_pass_begin, clearing a depth attachment to `depth_clear`: 0.0 for reversed depth, whose far plane is 0.
 
 </scalar-card>
 
@@ -566,6 +575,12 @@ Set which triangles the pipeline leaves out; it starts as NISHGFX_CULL_NONE.
 <scalar-card title="nishgfx_​pipeline_​desc_​depth" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_depth">
 
 Set what the pipeline does with a depth24plus attachment; it starts as NISHGFX_DEPTH_NONE.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​depth_​state" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_depth_state">
+
+Set every part of what the pipeline does with a depth attachment, in place of nishgfx_pipeline_desc_depth's three modes.
 
 </scalar-card>
 
@@ -1287,7 +1302,7 @@ the target bound
 <scalar-field name="returns" type="i32">
 
 0, or -1 for a null argument, a group nishgfx_bind_group_create()
-built, or a 17th binding
+built, a 17th binding, or a target with no colour (NISHGFX_COLOR_NONE)
 
 </scalar-field>
 
@@ -2376,9 +2391,10 @@ device answers none
 
 ### nishgfx_offscreen_create_depth
 
-As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the
-same size when `depth` is nonzero: a pass begun on the target's view
-carries it.
+As `nishgfx_offscreen_create_format`, with a depth attachment of the same
+size when `depth` is nonzero: a pass begun on the target's view carries
+it. `format` may be NISHGFX_COLOR_NONE for a target of depth alone, which
+has no pixels to read or to bind.
 
 ```ts
 const nishgfx_offscreen_create_depth: (
@@ -2410,20 +2426,22 @@ the height in pixels, 1 to 16384
 
 <scalar-field name="format" type="u32" required>
 
-the WGPUTextureFormat, 0x16, 0x17 or 0x28
+the WGPUTextureFormat, 0x16, 0x17 or 0x28, or
+NISHGFX_COLOR_NONE with a depth attachment
 
 </scalar-field>
 
 <scalar-field name="depth" type="u32" required>
 
-nonzero for a depth attachment
+0 for no depth attachment, else its WGPUTextureFormat:
+Depth24Plus (0x2e, or 1) or Depth32Float (0x30)
 
 </scalar-field>
 
 <scalar-field name="returns" type="NishGfxOffscreen | null">
 
-the target, or null for another format, a side outside 1 to
-16384, or when the device answers none
+the target, or null for another format of either, neither
+attachment, a side outside 1 to 16384, or when the device answers none
 
 </scalar-field>
 
@@ -2511,9 +2529,9 @@ the bytes dst holds
 
 <scalar-field name="returns" type="i32">
 
-0; -1 when cap < width * height * 4 or the target is RGBA16Float
-(dst untouched); -2 when the
-map fails (an error is queued on the device)
+0; -1 when cap < width * height * 4, or the target is RGBA16Float
+or has no colour (dst untouched); -2 when the map fails (an error is
+queued on the device)
 
 </scalar-field>
 
@@ -2566,7 +2584,8 @@ the view, or null for a null target
 A render pass on one color view. load != 0 keeps the view's contents;
 otherwise it is cleared to (r, g, b, a). A view with a depth attachment
 (nishgfx_offscreen_create_depth) keeps or clears its depth with the
-colour, and clears it to 1.0.
+colour, and clears it to 1.0. A view with no colour ignores the four
+colour numbers.
 
 ```ts
 const nishgfx_pass_begin: (
@@ -2625,6 +2644,81 @@ the clear color's alpha, 0 to 1
 <scalar-field name="returns" type="NishGfxPass | null">
 
 the pass, or null for a null encoder or view or when it cannot begin
+
+</scalar-field>
+
+<a id="nishgfx_pass_begin_depth" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pass_begin_depth
+
+As nishgfx_pass_begin, clearing a depth attachment to `depth_clear`: 0.0 for
+reversed depth, whose far plane is 0.
+
+```ts
+const nishgfx_pass_begin_depth: (
+  encoder: NishGfxEncoder,
+  view: NishGfxView,
+  load: u32,
+  r: f64,
+  g: f64,
+  b: f64,
+  a: f64,
+  depth_clear: f64,
+) => NishGfxPass | null
+```
+
+<scalar-field name="encoder" type="NishGfxEncoder" required>
+
+the encoder that records it
+
+</scalar-field>
+
+<scalar-field name="view" type="NishGfxView" required>
+
+the view it draws into
+
+</scalar-field>
+
+<scalar-field name="load" type="u32" required>
+
+nonzero to keep the view's contents, its depth among them
+
+</scalar-field>
+
+<scalar-field name="r" type="f64" required>
+
+the clear color's red, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="g" type="f64" required>
+
+the clear color's green, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="b" type="f64" required>
+
+the clear color's blue, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="a" type="f64" required>
+
+the clear color's alpha, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="depth_clear" type="f64" required>
+
+the depth a cleared pass starts from, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxPass | null">
+
+the pass, or null for a null encoder or view, a `depth_clear` outside 0
+to 1, or when it cannot begin
 
 </scalar-field>
 
@@ -3156,6 +3250,69 @@ or NISHGFX_DEPTH_TEST_WRITE
 
 </scalar-field>
 
+<a id="nishgfx_pipeline_desc_depth_state" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_depth_state
+
+Set every part of what the pipeline does with a depth attachment, in place
+of nishgfx_pipeline_desc_depth's three modes. The format must be the one
+the pass's attachment has.
+
+```ts
+const nishgfx_pipeline_desc_depth_state: (
+  desc: NishGfxPipelineDesc,
+  format: u32,
+  compare: u32,
+  write: u32,
+  bias: i32,
+  slope: f32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+Depth24Plus (0x2e) or Depth32Float (0x30)
+
+</scalar-field>
+
+<scalar-field name="compare" type="u32" required>
+
+the WGPUCompareFunction, 1 (never) to 8 (always)
+
+</scalar-field>
+
+<scalar-field name="write" type="u32" required>
+
+nonzero for a kept fragment to store its depth
+
+</scalar-field>
+
+<scalar-field name="bias" type="i32" required>
+
+a constant added to a fragment's depth, in the format's
+smallest steps
+
+</scalar-field>
+
+<scalar-field name="slope" type="f32" required>
+
+a bias scaled by the triangle's steepest depth slope
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for another format or compare, a slope that is not
+finite, or a null builder (the depth state is unchanged)
+
+</scalar-field>
+
 <a id="nishgfx_pipeline_desc_instance_attribute" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_pipeline_desc_instance_attribute
@@ -3241,6 +3398,11 @@ vertex stride of 0 (the builder is unchanged)
 A render pipeline builder: one vertex buffer of `stride` bytes (0 for no
 vertex buffer), one color target of `color_format`, triangle list.
 
+An empty `fs_entry` builds a depth-only pipeline: it writes the depth
+attachment and leaves the color target alone. NISHGFX_COLOR_NONE takes
+only such a pipeline, and such a pipeline needs a depth format:
+nishgfx_pipeline_create answers null for either without the other.
+
 ```ts
 const nishgfx_pipeline_desc_new: (
   shader: NishGfxShader,
@@ -3265,13 +3427,15 @@ the vertex stage's entry point, NUL-terminated
 
 <scalar-field name="fs_entry" type="string" required>
 
-the fragment stage's entry point, NUL-terminated
+the fragment stage's entry point, NUL-terminated, or empty
+for depth only
 
 </scalar-field>
 
 <scalar-field name="color_format" type="u32" required>
 
-the color target's WGPUTextureFormat
+the color target's WGPUTextureFormat, or
+NISHGFX_COLOR_NONE for a pass with no color
 
 </scalar-field>
 
@@ -4506,6 +4670,15 @@ Straight alpha: src * srcAlpha + dst * (1 - srcAlpha).
 `NISHGFX_BLEND_NONE: i32`
 
 The fragment's color replaces the target's.
+
+</scalar-card>
+
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`NISHGFX_COLOR_NONE: i32`
+
+The color format of a target or a pipeline with no color attachment, in
+place of a WGPUTextureFormat: no value webgpu.h assigns.
 
 </scalar-card>
 
