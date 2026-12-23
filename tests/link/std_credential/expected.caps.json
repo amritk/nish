@@ -660,8 +660,7 @@
                 { "kind": "index", "at": "std/testing.ts:429:54", "proven": true },
                 { "kind": "oom", "at": "std/testing.ts:430:45", "allowed": true },
                 { "kind": "index", "at": "std/testing.ts:430:49", "proven": true },
-                { "kind": "oom", "at": "std/testing.ts:431:28", "allowed": true },
-                { "kind": "overflow", "at": "std/testing.ts:431:36", "proven": true }
+                { "kind": "oom", "at": "std/testing.ts:431:28", "allowed": true }
               ]
             },
             {
