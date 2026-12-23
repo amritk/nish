@@ -26,7 +26,7 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { parseArgs } from "node:util"
 import { createPages, within } from "./page.mjs"
-import { budgetText, readMetric, rowProblems, SIDES, sampleProblem, table } from "./reading.mjs"
+import { budgetText, readMetric, rowProblems, SIDES, sampleProblem, table, title } from "./reading.mjs"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "..", "..")
@@ -111,6 +111,9 @@ const loaded = await loadRows(flags.rows)
 const rows = loaded.filter(
   (row) => flags.only === undefined || row.group === flags.only || row.id === flags.only
 )
+if (loaded.length === 0 && failed.length === 0) {
+  usage(`--rows: there are no rows in ${flags.rows}`)
+}
 if (rows.length === 0 && failed.length === 0) {
   const names = [...new Set(loaded.flatMap((row) => [row.group, row.id]))]
   usage(`no row or group is called "${flags.only}"; there are ${names.join(", ")}`)
@@ -143,7 +146,6 @@ for (const row of rows.filter((each) => each.measure !== undefined)) {
   }
 }
 
-const title = ({ row, candidate }) => (candidate === "" ? row.name : `${row.name}, ${candidate}`)
 const pages = createPages({ gpu: flags.gpu })
 
 /** Times `task` once. The pages it opened are closed whatever happened, so the next row starts from nothing. */
@@ -153,14 +155,15 @@ const timeOnce = async (task, side, round) => {
   const stop = new AbortController()
   const session = pages.session()
   try {
-    const measuring = row.measure({
-      candidate,
-      round,
-      quick: flags.quick,
-      signal: stop.signal,
-      openPage: session.open,
-    })
-    const sample = await within(`${row.id} answers`, deadline, measuring)
+    const sample = await within(`${row.id} answers`, deadline, () =>
+      row.measure({
+        candidate,
+        round,
+        quick: flags.quick,
+        signal: stop.signal,
+        openPage: session.open,
+      })
+    )
     const problem = sampleProblem(row, sample)
     if (problem !== "") {
       throw new Error(problem)
@@ -198,13 +201,14 @@ for (let round = 0; round < rounds; round++) {
     }
   }
 }
-await pages.close()
+await pages.close().catch((error) => failed.push(error.message))
 
 const readings = []
 const notes = []
 for (const task of tasks.filter((each) => !each.stopped)) {
+  const reasons = [...new Set(task.dropped)].join("; ")
   if (task.sides.some((side) => side.length === 0)) {
-    notMeasured.push(`${title(task)}: ${[...new Set(task.dropped)].join("; ")}`)
+    notMeasured.push(`${title(task)}: ${reasons}`)
     continue
   }
   for (const [name, metric] of Object.entries(task.row.metrics)) {
@@ -217,7 +221,6 @@ for (const task of tasks.filter((each) => !each.stopped)) {
     })
   }
   if (task.dropped.length > 0) {
-    const reasons = [...new Set(task.dropped)].join("; ")
     notes.push(`${title(task)}: ${task.dropped.length} of ${2 * rounds} timings thrown away: ${reasons}`)
   }
   notes.push(...[...task.notes].map((note) => `${title(task)}: ${note}`))

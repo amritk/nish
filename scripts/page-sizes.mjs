@@ -10,8 +10,9 @@
  * them, and a paragraph that explains a line should never cost anyone bytes.
  * Names and spacing stay, so a row reads a little higher than a minified file.
  *
- * `--check` exits 1 when a file is over its ceiling, has no ceiling, or a
- * ceiling names a file that is gone; `node tests/run.js page-sizes` runs it.
+ * `--check` exits 1 when a file is over its ceiling, has no ceiling, or imports
+ * a file this script does not measure, and when a ceiling names a file that is
+ * gone; `node tests/run.js page-sizes` runs it.
  * `--dir` measures another folder against the same ceilings.
  */
 import fs from "node:fs"
@@ -70,16 +71,33 @@ const stripComments = (file) => {
   return out.trim()
 }
 
+/** The paths among `names`, as `measure` keys them: a package is not one. */
+const pathsIn = (names) =>
+  names.filter((name) => /^\.\.?\//.test(name ?? "")).map((name) => path.posix.normalize(name))
+
 /**
  * The files this one always brings with it. An `import()` is left out: loading
  * a file only when it is needed is what keeps it off this list.
  */
 const staticImports = (file) =>
-  file.statements
-    .filter((node) => ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
-    .map((node) => node.moduleSpecifier?.text)
-    .filter((name) => name?.startsWith("./"))
-    .map((name) => name.slice(2))
+  pathsIn(
+    file.statements
+      .filter((node) => ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+      .map((node) => node.moduleSpecifier?.text)
+  )
+
+/** The files this one loads with an `import()` that spells the path out. */
+const lazyImports = (file) => {
+  const found = []
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      found.push(node.arguments[0]?.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return pathsIn(found)
+}
 
 /** Every page file in `dir`, by name, with its gzipped size and what it imports. */
 const measure = (dir) => {
@@ -90,7 +108,11 @@ const measure = (dir) => {
       const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
       return [
         name,
-        { bytes: gzipSync(stripComments(file), { level: 9 }).length, imports: staticImports(file) },
+        {
+          bytes: gzipSync(stripComments(file), { level: 9 }).length,
+          imports: staticImports(file),
+          lazy: lazyImports(file),
+        },
       ]
     })
   )
@@ -98,16 +120,13 @@ const measure = (dir) => {
 
 /**
  * The bytes of `name` and all it reaches, each file counted once. They are added
- * up file by file, because that is how a browser downloads them.
+ * up file by file, because that is how a browser downloads them. A file this
+ * script does not measure is left out here, and is a problem of its own below.
  */
 const withImports = (name, sizes) => {
   const reached = new Set([name])
   for (const each of reached) {
-    const page = sizes.get(each)
-    if (page === undefined) {
-      throw new Error(`${name} imports ./${each}, which is not a page file this script measures`)
-    }
-    for (const next of page.imports) {
+    for (const next of sizes.get(each).imports.filter((to) => sizes.has(to))) {
       reached.add(next)
     }
   }
@@ -136,6 +155,11 @@ const problems = [
   ...[...pages.keys()]
     .filter((name) => !Object.hasOwn(CEILINGS, name))
     .map((name) => `${name} has no ceiling: add one to CEILINGS in scripts/page-sizes.mjs`),
+  ...[...pages].flatMap(([name, page]) =>
+    [...page.imports, ...page.lazy]
+      .filter((to) => !pages.has(to))
+      .map((to) => `${name} imports ${to}, which has no size here: only page*.mjs files are measured`)
+  ),
   ...Object.keys(CEILINGS)
     .filter((name) => !pages.has(name))
     .map((name) => `CEILINGS names ${name}, which is not there`),

@@ -41,7 +41,7 @@ Until then the harness lists it under "No code to run yet".
 | Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S5 |
 | Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
 | Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
-| First-paint download (`first-paint`) | `start` | Gzipped bytes before the first frame | 100 kB | S5 |
+| First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, each script with its comments stripped as `scripts/page-sizes.mjs` does, then gzipped | 100 kB | S5 |
 | Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | set from S5's commit; S6 has to lower it | S5 |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of start time against schedule, 60 seconds | 1 ms | S14 |
@@ -83,8 +83,15 @@ of its own to each frame, which is why `--gpu` runs the GPU rows and no others.
 
 The result names the adapter. The row reads "not measured" where there is no
 adapter, where the adapter has no `timestamp-query`, and where it draws in
-software: headless Chromium in a cloud container does, and its passes run on the
-CPU. A figure therefore needs a machine with a GPU.
+software, which the harness knows by the adapter's name or its fallback mark.
+Headless Chromium in a cloud container does, and its passes run on the CPU. A
+figure therefore needs a machine with a GPU.
+
+`gpuTime(frames)` answers `{ adapter, ns, unread }`: the adapter's name, one
+figure in nanoseconds for each submit that has a pass, and how many submits it
+left out because the GPU reset its clock inside one. The row fails, rather than
+leave a pass out of a sum, when a pass writes timestamps of its own and when a
+command encoder has more than 32 passes.
 
 The harness reaches a worker by adding the timer to the script it serves, so a
 worker started from a blob URL is not timed.
@@ -126,7 +133,7 @@ export const rows = [
 | `openPage({ path, root, viewport })` | A page in headless Chromium, 1920x1080 unless `viewport` says otherwise, with its frame-rate limit off. It answers `{ page, served, gpuTime }`: Playwright's page, the files the server has sent so far, and `gpuTime(frames)` for a `--gpu` row |
 | `candidate` | The name being raced, for a row that lists `candidates` |
 | `round`, `quick` | Which round this is, and whether the row may shorten itself |
-| `signal` | Aborted when the row runs past its `deadline` (120 seconds unless the row sets one) |
+| `signal` | Aborted when the row runs past its `deadline` (120 seconds unless the row sets one). A measure that holds the thread cannot be stopped: its answer is refused when it comes |
 
 Two things to know before timing in a page:
 

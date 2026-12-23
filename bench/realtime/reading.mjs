@@ -2,15 +2,10 @@
 // formed, a metric's median, range and noise band, and whether it is over its
 // budget. The timing is in run.mjs.
 
+import { medianOf } from "../par-reading.mjs"
+
 /** The two sides of a round: the same row timed twice, so any gap between them is noise. */
 export const SIDES = ["A", "A′"]
-
-/** The middle value of `values`, or the mean of the middle two. Of none, it is NaN. */
-export const median = (values) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = sorted.length >> 1
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-}
 
 /** The value `fraction` of `values` do not exceed (nearest rank), so p99 of 100 values is the 99th. */
 export const percentile = (values, fraction) => {
@@ -84,8 +79,8 @@ export const sampleProblem = (row, sample) => {
  */
 export const readMetric = (metric, sides) => {
   const all = sides.flat()
-  const middle = median(all)
-  const band = Math.abs(median(sides[0]) - median(sides[1]))
+  const middle = medianOf(all)
+  const band = Math.abs(medianOf(sides[0]) - medianOf(sides[1]))
   const over =
     metric.budget !== null && (metric.higherIsBetter ? middle < metric.budget : middle > metric.budget)
   return { median: middle, low: Math.min(...all), high: Math.max(...all), band, over }
@@ -106,6 +101,9 @@ export const budgetText = (metric) =>
     ? metric.budgetFrom
     : `${metric.higherIsBetter ? "at least " : ""}${metric.budget} ${metric.unit}`
 
+/** What the table and every list call a row, which is timed once for each candidate it has. */
+export const title = ({ row, candidate }) => (candidate === "" ? row.name : `${row.name}, ${candidate}`)
+
 /** The measured rows as a Markdown table, so that a run is pasted into the README as it was printed. */
 export const table = (readings) => {
   const lines = [
@@ -115,7 +113,7 @@ export const table = (readings) => {
   for (const { row, candidate, metric: name, reading } of readings) {
     const metric = row.metrics[name]
     const cells = [
-      candidate === "" ? row.name : `${row.name}, ${candidate}`,
+      title({ row, candidate }),
       name,
       `${figure(reading.median)} ${metric.unit}`,
       `${figure(reading.low)} to ${figure(reading.high)}`,

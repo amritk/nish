@@ -9,13 +9,27 @@ import { fileURLToPath } from "node:url"
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 
-/** Runs `promise` with a deadline, and says what was waited for when it passes. */
-export const within = (what, ms, promise) => {
+/** Gives `start` a deadline, and says what was waited for when it passes. */
+export const within = async (what, ms, start) => {
+  const late = new Error(`${what}: no answer within ${ms} ms`)
+  const begun = performance.now()
   let timer
-  const late = new Promise((_, fail) => {
-    timer = setTimeout(() => fail(new Error(`${what}: no answer within ${ms} ms`)), ms)
-  })
-  return Promise.race([promise, late]).finally(() => clearTimeout(timer))
+  try {
+    const answer = await Promise.race([
+      start(),
+      new Promise((_, fail) => {
+        timer = setTimeout(() => fail(late), ms)
+      }),
+    ])
+    // No timer fires while `start` holds the thread, so a late answer can still
+    // arrive ahead of its own deadline.
+    if (performance.now() - begun > ms) {
+      throw late
+    }
+    return answer
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 const TYPES = {
@@ -26,6 +40,21 @@ const TYPES = {
   ".mjs": "text/javascript",
   ".png": "image/png",
   ".wasm": "application/wasm",
+}
+
+/**
+ * The file in `folder` that a request's URL names, and the path it asked for.
+ * `undefined` covers a URL that cannot name one at all, such as a stray `%` or
+ * a zero byte, because a page's bad link is a 404 and not the end of the run.
+ */
+const fileFor = (folder, url) => {
+  try {
+    const name = decodeURIComponent(new URL(url, "http://localhost").pathname)
+    const file = path.join(folder, name)
+    return file.startsWith(folder + path.sep) && statSync(file).isFile() ? { path: name, file } : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -40,14 +69,13 @@ const serve = async (folder, prelude) => {
     // performance.now() is rounded to 100 µs instead of 5 µs.
     response.setHeader("Cross-Origin-Opener-Policy", "same-origin")
     response.setHeader("Cross-Origin-Embedder-Policy", "require-corp")
-    const name = decodeURIComponent(new URL(request.url, "http://localhost").pathname)
-    const file = path.join(folder, name)
-    const stat = file.startsWith(folder + path.sep) ? statSync(file, { throwIfNoEntry: false }) : undefined
-    if (!stat?.isFile()) {
+    const found = fileFor(folder, request.url)
+    if (found === undefined) {
       response.writeHead(404).end()
       return
     }
-    served.push({ path: name, file })
+    const { file } = found
+    served.push(found)
     response.setHeader("Content-Type", TYPES[path.extname(file)] ?? "application/octet-stream")
     if (request.headers["sec-fetch-dest"] === "worker") {
       response.write(prelude)
@@ -59,12 +87,12 @@ const serve = async (folder, prelude) => {
   await within(
     "the page server listens",
     10_000,
-    new Promise((ready) => server.listen(0, "127.0.0.1", ready))
+    () => new Promise((ready) => server.listen(0, "127.0.0.1", ready))
   )
   const close = () => {
     const closed = new Promise((done) => server.close(done))
     server.closeAllConnections()
-    return within("the page server closes", 10_000, closed)
+    return closed
   }
   return { origin: `http://127.0.0.1:${server.address().port}`, served, close }
 }
@@ -79,11 +107,20 @@ const GPU_CHANNEL = "nish-realtime-gpu"
  */
 const gpuTimer = (channelName) => {
   const MOST_PASSES = 32
+  // Mesa's and Windows' software adapters do not call themselves a fallback.
+  const SOFTWARE = /swiftshader|llvmpipe|lavapipe|basic render/i
+  // A module worker's imports are asked for as worker scripts too, so each of
+  // them brings a copy of this. Only the first may wrap anything.
+  if (globalThis.nishRealtimeTimer) {
+    return
+  }
+  globalThis.nishRealtimeTimer = true
   const channel = new BroadcastChannel(channelName)
   if (globalThis.GPUAdapter === undefined) {
     channel.postMessage({ missing: true })
     return
   }
+  /** Each encoder's device, and the slot its first pass took. */
   const encoders = new WeakMap()
   const buffers = new WeakMap()
   const spare = []
@@ -116,30 +153,45 @@ const gpuTimer = (channelName) => {
     return asked
   })
   wrap(GPUAdapter, "requestDevice", ({ info, features }, request, descriptor = {}) => {
-    const { vendor, architecture, device, description } = info
+    const { vendor, architecture, device, description, isFallbackAdapter } = info
     const adapter = [vendor, architecture, device, description].filter((part) => part !== "").join(" ")
     const timed = features.has("timestamp-query")
-    channel.postMessage({ adapter, timed, software: architecture === "swiftshader" })
+    const software = isFallbackAdapter === true || SOFTWARE.test(adapter)
+    channel.postMessage({ adapter, timed, software })
     const wanted = [...(descriptor.requiredFeatures ?? []), ...(timed ? ["timestamp-query"] : [])]
     return request({ ...descriptor, requiredFeatures: wanted })
   })
   wrap(GPUDevice, "createCommandEncoder", (device, create, descriptor) => {
     const encoder = create(descriptor)
     if (device.features.has("timestamp-query")) {
-      const at = spare.findIndex((each) => each.device === device)
-      const slot = at < 0 ? createSlot(device) : spare.splice(at, 1)[0]
-      slot.passes = 0
-      encoders.set(encoder, slot)
+      encoders.set(encoder, { device, slot: undefined })
     }
     return encoder
   })
+  /** An encoder's slot, taken on its first pass: one that only copies never gives a slot back. */
+  const slotFor = (timed) => {
+    if (timed.slot === undefined) {
+      const at = spare.findIndex((each) => each.device === timed.device)
+      timed.slot = at < 0 ? createSlot(timed.device) : spare.splice(at, 1)[0]
+      timed.slot.passes = 0
+    }
+    return timed.slot
+  }
   const timePass = (encoder, begin, descriptor = {}) => {
-    const slot = encoders.get(encoder)
-    if (slot === undefined || descriptor.timestampWrites !== undefined) {
+    const timed = encoders.get(encoder)
+    if (timed === undefined) {
       return begin(descriptor)
     }
+    // A sum that leaves a pass out would read as a faster frame. The page may
+    // catch what is thrown at it here, so the harness is told instead.
+    if (descriptor.timestampWrites !== undefined) {
+      channel.postMessage({ failed: "a pass writes timestamps of its own" })
+      return begin(descriptor)
+    }
+    const slot = slotFor(timed)
     if (slot.passes === MOST_PASSES) {
-      throw new Error(`bench/realtime times at most ${MOST_PASSES} passes in one command encoder`)
+      channel.postMessage({ failed: `a command encoder has more than ${MOST_PASSES} passes` })
+      return begin(descriptor)
     }
     const first = 2 * slot.passes++
     const timestampWrites = {
@@ -152,8 +204,8 @@ const gpuTimer = (channelName) => {
   wrap(GPUCommandEncoder, "beginRenderPass", timePass)
   wrap(GPUCommandEncoder, "beginComputePass", timePass)
   wrap(GPUCommandEncoder, "finish", (encoder, finish, descriptor) => {
-    const slot = encoders.get(encoder)
-    if (slot === undefined || slot.passes === 0) {
+    const slot = encoders.get(encoder)?.slot
+    if (slot === undefined) {
       return finish(descriptor)
     }
     encoder.resolveQuerySet(slot.queries, 0, 2 * slot.passes, slot.resolved, 0)
@@ -192,12 +244,22 @@ const gpuTimer = (channelName) => {
 
 /** Gathers what the timer reports, in the page, whichever thread it came from. */
 const gatherGpu = (channelName) => {
-  const gathered = { missing: false, adapter: null, timed: false, software: false, failed: null, frames: [] }
+  const gathered = {
+    missing: false,
+    adapter: null,
+    timed: false,
+    software: false,
+    failed: null,
+    frames: [],
+    unread: 0,
+  }
   globalThis.nishRealtimeGpu = gathered
   new BroadcastChannel(channelName).onmessage = ({ data }) => {
     if (data.ns === undefined) {
       Object.assign(gathered, data)
-    } else if (!Number.isNaN(data.ns)) {
+    } else if (Number.isNaN(data.ns)) {
+      gathered.unread++
+    } else {
       gathered.frames.push(data.ns)
     }
   }
@@ -241,11 +303,12 @@ const launch = (gpu) => {
     // move the CPU rows of one run against another's.
     args.push("--use-webgpu-adapter=swiftshader")
   }
-  return within("Chromium starts", 60_000, playwright.chromium.launch({ args }))
+  return within("Chromium starts", 60_000, () => playwright.chromium.launch({ args }))
 }
 
 /**
- * The GPU time of `count` submits, in nanoseconds, or why there is none. A
+ * The GPU time of `count` submits, in nanoseconds, or why there is none.
+ * `unread` counts the submits a clock reset spoiled, which `ns` leaves out. A
  * software adapter is refused: its passes run on the CPU, and a figure from one
  * would stand in the table as if a GPU had made it. `allowSoftware` is for
  * fixtures/browser, which checks the timer and not the time.
@@ -260,7 +323,7 @@ const readGpu = async (page, count, { allowSoftware = false, timeout = 60_000 } 
     [count, allowSoftware],
     { timeout, polling: 50 }
   )
-  const { missing, adapter, timed, software, failed, frames } = await page.evaluate(
+  const { missing, adapter, timed, software, failed, frames, unread } = await page.evaluate(
     () => globalThis.nishRealtimeGpu
   )
   if (failed !== null) {
@@ -275,7 +338,7 @@ const readGpu = async (page, count, { allowSoftware = false, timeout = 60_000 } 
   if (software && !allowSoftware) {
     return { notMeasured: `the adapter ${adapter} is software; the row needs a GPU` }
   }
-  return { adapter, ns: frames.slice(0, count) }
+  return { adapter, ns: frames.slice(0, count), unread }
 }
 
 /**
@@ -308,17 +371,23 @@ export const createPages = ({ gpu }) => {
     }
     const close = async () => {
       closed = true
+      // Every one of them runs, even after one that fails: a page that will not
+      // close must not leave its server open too.
+      const refused = []
       for (const each of closers.reverse()) {
-        await each()
+        await within("a page or its server closes", 30_000, each).catch((error) =>
+          refused.push(error.message)
+        )
+      }
+      if (refused.length > 0) {
+        throw new Error(refused.join("; "))
       }
     }
     return { open, errors, close }
   }
   const close = async () => {
     if (browser !== undefined) {
-      await within(
-        "Chromium closes",
-        30_000,
+      await within("Chromium closes", 30_000, () =>
         browser.then(
           (running) => running.close(),
           () => undefined // The row that asked for it has already said it did not start.

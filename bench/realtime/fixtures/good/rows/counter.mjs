@@ -12,11 +12,12 @@ export const rows = [
     metrics: {
       calls: { unit: "calls", budget: 3 },
       held: { unit: "clients", budget: 10, higherIsBetter: true },
+      short: { unit: "clients", budget: 30, higherIsBetter: true },
       open: { unit: "ms", budget: null, budgetFrom: "set later" },
     },
     measure: () => {
       calls++
-      return Promise.resolve({ values: { calls, held: 20, open: 1 } })
+      return Promise.resolve({ values: { calls, held: 20, short: 20, open: 1 } })
     },
   },
 ]

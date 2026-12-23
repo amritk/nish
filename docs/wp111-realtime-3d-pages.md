@@ -54,9 +54,9 @@ timed and which stage fills it are in
 | Encoding a frame | set from S5's commit | S6 has to lower it |
 | Input to draw, p50 and p99 | set from S10's commit | S7 may not raise it |
 | Frame interval under page work, p99 | set from S10's commit | S7 has to lower it |
-| Garbage a frame | 64 B | The runtime's own code allocates nothing in a frame; this leaves room for what the engine does |
+| Garbage a frame | 64 B | S6 removes what the runtime's own code makes in a frame; this leaves room for what the engine does |
 | GPU time a frame | none, only recorded | It depends on the GPU, which the result names |
-| First-paint download | 100 kB | `page-gfx.mjs` and its imports are 28,246 bytes of it today, which leaves about 72 kB for the program |
+| First-paint download | 100 kB | `page-gfx.mjs` and its imports are 28,246 bytes of it at `ba5197cb`, comments stripped and gzipped, which leaves about 72 kB for the program |
 | Time to first frame | set from S5's commit | S6 has to lower it |
 
 Three rules go with the table:
@@ -201,7 +201,7 @@ can ask, read the answer, and choose another way to connect.
 
 ## 6. The page files
 
-A page downloads these before its first frame, so
+A page downloads the ones it uses before its first frame, so
 [`scripts/page-sizes.mjs`](../scripts/page-sizes.mjs) holds a ceiling for each
 file, at its size when the ceiling was set plus 3 percent. Sizes are with
 comments stripped, then gzipped, at `ba5197cb`:
@@ -228,6 +228,7 @@ New page code goes in a file of its own, imported only when the module's
 | `page-gfx-audio.mjs` | The program has sound | S15 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
+| `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |
 | `page-datagram.mjs` | The layout has `DATAGRAM_CTRL` | S11 |
 | `page-fetch.mjs` | The layout has `FETCH_CTRL` | S12 |
 

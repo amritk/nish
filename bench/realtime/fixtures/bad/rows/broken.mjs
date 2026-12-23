@@ -13,6 +13,20 @@ export const rows = [
     // The interval is a leftover that must not keep the harness alive.
     measure: () => new Promise(() => setInterval(() => undefined, 1000)),
   },
+  {
+    ...base,
+    id: "blocks",
+    name: "Blocks",
+    deadline: 50,
+    // The answer is good, and late: no timer can fire while this holds the thread.
+    measure: () => {
+      const end = performance.now() + 100
+      while (performance.now() < end) {
+        // Nothing else on this thread runs until the time is up.
+      }
+      return Promise.resolve({ values: { time: 1 } })
+    },
+  },
   { ...base, id: "gap", name: "Gap", measure: () => Promise.resolve({ values: {} }) },
   {
     ...base,

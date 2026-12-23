@@ -69522,6 +69522,14 @@ if (selects("page-sizes")) {
     unlisted.status === 1 && unlisted.stdout.includes("page-new.mjs has no ceiling"),
     shown(unlisted)
   )
+  const reaches = copyWith("reaches", "page.mjs", 'import("./helper.mjs")\nexport * from "../lib.mjs"\n')
+  check(
+    "page-sizes: a page file that imports a file with no ceiling fails, by name",
+    reaches.status === 1 &&
+      reaches.stdout.includes("page.mjs imports helper.mjs") &&
+      reaches.stdout.includes("page.mjs imports ../lib.mjs"),
+    shown(reaches)
+  )
   const commented = copyWith("commented", "page.mjs", noise.map((line) => `// ${line}\n`).join(""))
   check(
     "page-sizes: comments cost nothing",
@@ -69557,6 +69565,7 @@ if (selects("realtime-bench")) {
       good,
       "| Counter | calls | 3.5 calls | 1 to 6 | 1 | 3 calls | OVER |",
       "| Counter | held | 20 clients | 20 to 20 | 0 | at least 10 clients |  |",
+      "| Counter | short | 20 clients | 20 to 20 | 0 | at least 30 clients | OVER |",
       "| Counter | open | 1 ms | 1 to 1 | 0 | set later |  |"
     ),
     shown(good)
@@ -69596,6 +69605,7 @@ if (selects("realtime-bench")) {
         "| Works | time | 1 ms | 1 to 1 | 0 | 5 ms |  |",
         "- Throws: it broke",
         "- Late: late answers: no answer within 50 ms",
+        "- Blocks: blocks answers: no answer within 50 ms",
         "- Gap: no number for time"
       ),
     shown(bad)
@@ -69619,11 +69629,12 @@ if (selects("realtime-bench")) {
   )
   for (const [label, args] of [
     ["an --only that names nothing", ["--only", "nothing"]],
+    ["a --rows folder with no rows", ["--rows", fixture("")]],
     ["an unknown flag", ["--fast"]],
     ["--rounds 0", ["--rounds", "0"]],
   ]) {
     const refused = bench("--rows", fixture("good"), ...args)
-    check(`realtime-bench: ${label} exits 2`, refused.status === 2 && refused.stdout === "", shown(refused))
+    check(`realtime-bench: ${label} exits 2`, refused.status === 2 && refused.stdout === "" && !refused.stderr.includes("undefined"), shown(refused))
   }
 
   const { hasPlaywright } = await import(pathToFileURL(path.join(root, "bench/realtime/page.mjs")).href)
@@ -69647,7 +69658,26 @@ if (selects("realtime-bench")) {
     )
     check(
       "realtime-bench: a software adapter gives no GPU time",
-      /^- Software: the adapter .* is software; the row needs a GPU$/m.test(gpu.stdout),
+      prints(
+        gpu,
+        ...["swiftshader", "llvmpipe", "Microsoft Basic Render Driver", "fallback"].map(
+          (name) => `- Software, ${name}: the adapter ${name} is software; the row needs a GPU`
+        )
+      ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a pass the timer cannot time is reported",
+      prints(
+        gpu,
+        "- Own timestamps: the GPU timer failed: a pass writes timestamps of its own",
+        "| Clock reset | unread | 1 submits | 1 to 1 | 0 | 1 submits |  |"
+      ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: the timer makes nothing for an encoder with no pass",
+      prints(gpu, "| Copies | querySets | 1 sets | 1 to 1 | 0 | 1 sets |  |"),
       shown(gpu)
     )
   } else {

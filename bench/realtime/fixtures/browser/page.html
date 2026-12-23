@@ -3,12 +3,21 @@
 <script type="module">
   import { draw } from "./draw.mjs"
 
-  const say = (isolated) => {
-    globalThis.isolated = isolated
+  const search = new URLSearchParams(location.search)
+  const say = (said) => {
+    globalThis.said = said
   }
-  if (location.search === "?worker") {
+  if (search.has("adapter")) {
+    // Any machine can then check what the timer makes of an adapter it lacks.
+    const isFallbackAdapter = search.get("adapter") === "fallback"
+    const named = { vendor: "", architecture: "", device: "", description: search.get("adapter"), isFallbackAdapter }
+    for (const [name, value] of Object.entries(named)) {
+      Object.defineProperty(GPUAdapterInfo.prototype, name, { configurable: true, get: () => value })
+    }
+  }
+  if (search.has("worker")) {
     new Worker("./worker.mjs", { type: "module" }).onmessage = ({ data }) => say(data)
   } else {
-    await draw(say)
+    await draw(say, { own: search.has("own") })
   }
 </script>
