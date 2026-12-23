@@ -16,20 +16,13 @@ export const rows = [
       p99: { unit: "ms", budget: 1.2 },
     },
     measure: async ({ openPage, quick }) => {
-      const { page, counts, notMeasured } = await openScene(openPage)
+      const { page, counts, nextFrames, notMeasured } = await openScene(openPage)
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
-      const frames = quick ? 5 : 2000
-      // Not the frames before the page was waited for: the engine was still compiling.
-      await page.evaluate(() => {
-        window.times.length = 0
-      })
-      await page.waitForFunction((wanted) => window.times.length >= wanted, frames, { timeout: 0 })
-      const times = await page.evaluate((wanted) => {
-        window.scene.stop()
-        return window.times.slice(0, wanted)
-      }, frames)
+      // Not the frames before this: the engine was still compiling.
+      const times = await nextFrames(quick ? 5 : 2000)
+      await page.evaluate(() => window.scene.stop())
       const { draws } = await counts()
       return {
         values: { p50: percentile(times, 0.5), p99: percentile(times, 0.99) },
