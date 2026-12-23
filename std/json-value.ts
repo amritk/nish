@@ -63,10 +63,10 @@
  * `f64` holds, come back out exactly as they went in, where JavaScript's
  * `JSON.parse` turns both into the nearest double.
  *
- *  A document `nish/yaml-json` loaded with its `nonFinite` option can also hold
- *  YAML's `.inf`, `-.inf` and `.nan`, numbers for which `isFinite` is `false`:
- *  `numberText` is that YAML text, `f64` the infinity or NaN, and `write` writes
- *  `null`, as `JSON.stringify` does. No parse of JSON and no builder makes one.
+ * A document `nish/yaml-json` loaded with its `nonFinite` option can also hold
+ * YAML's `.inf`, `-.inf` and `.nan`, numbers for which `isFinite` is `false`:
+ * `numberText` is that YAML text, `f64` the infinity or NaN, and `write` writes
+ * `null`, as `JSON.stringify` does. No parse of JSON and no builder makes one.
  *
  * **Source ranges are opt-in.** `parseRanged` and `parseTextRanged` parse as
  * `parse` and `parseText` do, and every value and every member key also keeps

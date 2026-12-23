@@ -36,9 +36,9 @@
  * keys the same way. `jsonEqualHash` is FNV-1a of that text's units: its bytes
  * natively, its code units under Node.
  *
- *  Every order and length below is in those units too. `jsonEqualFirstDuplicate`
- *  makes the canonical text of every element up to the first repeat and keeps
- *  them in a `Map`.
+ * Every order and length below is in those units too.
+ * `jsonEqualFirstDuplicate` makes the canonical text of every element up to
+ * the first repeat and keeps them in a `Map`.
  *
  * **The hash is not keyed.** FNV-1a (public domain) is the same in every
  * process, so an attacker can make many values that share a hash, and a
@@ -241,9 +241,10 @@ const jsonEqualPutText = (out: string[], s: string): void => {
 
 /**
  * Appends number `x`'s canonical form. Past the exponent bound, and for an
- * infinity or NaN, a number is its own text, tagged apart so that it never meets a canonical one, which is
- * `jsonEqual`'s fallback too. A function of its own so that the texts it makes
- * are released when it returns rather than at the end of the walk.
+ * infinity or NaN, a number is its own text, tagged apart so that it never
+ * meets a canonical one, which is `jsonEqual`'s fallback too. A function of
+ * its own so that the texts it makes are released when it returns rather than
+ * at the end of the walk.
  */
 const jsonEqualPutNumber = (out: string[], doc: JsonDocument, x: i32): void => {
   const text: string = doc.numberText(x)

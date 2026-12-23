@@ -2276,6 +2276,8 @@ new loader:
   JavaScript's `String()` of its value: `0x10` is `"16"`, `1.0` is `"1"`,
   `.inf` is `"Infinity"` and `~` is `"null"`. An integer keeps every digit.
   Two keys with one value, such as `0x10` and `16`, are then a repeated key.
+  `parseYaml` still refuses keys that repeat in the default spelling, such as
+  `1.0` and `"1.0"`, unless `uniqueKeys` is off in its options.
 
 <!-- nish:ok -->
 ```ts

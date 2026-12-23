@@ -232,8 +232,9 @@ export class YamlJsonLoader {
    * spells its value: `0x10` as `"16"`, `1.0` as `"1"`, `.inf` as
    * `"Infinity"`, `~` as `"null"`, and an integer exactly, however wide.
    * `false`, the default, spells it as its source text, and a null as `""`.
-   * The parser's own check for repeated keys still compares source text, so
-   * it refuses `1.0` beside `"1.0"` unless `YamlOptions.uniqueKeys` is off.
+   * The parser's own check for repeated keys still compares the default
+   * spellings, so unless `YamlOptions.uniqueKeys` is off it refuses `1.0`
+   * beside `"1.0"`, and `~` beside `""`.
    */
   resolvedKeys: boolean = false
   /** The last `load`'s code: `0`, a `YAML_JSON_ERR_*` code or a `JSON_VALUE_ERR_*` code. */
@@ -262,7 +263,10 @@ export class YamlJsonLoader {
   /** The alias with the largest copy, and its size. */
   private bigAlias: i32 = -1
   private bigSize: i32 = 0
-  /** The outermost alias being copied (`-1` for none), and the text the document may store. */
+  /**
+   * The outermost alias being copied (`-1` for none), and the text the
+   * document may store, less what `resolvedKey` has read past what it answers.
+   */
   private copying: i32 = -1
   private byteCap: i32 = 0
   /** Where the next map member goes in the `entry` arrays. */
@@ -845,8 +849,11 @@ export class YamlJsonLoader {
 
   /**
    * Key node `key` under `resolvedKeys`: `String()` of its value, or
-   * `YAML_JSON_BAD_NUMBER` for an integer `yamlJsonNumber` refuses. An integer keeps every digit, where a `number`
-   * would round it. A string or a collection is `keyText`'s.
+   * `YAML_JSON_BAD_NUMBER` for an integer `yamlJsonNumber` refuses. An
+   * integer keeps every digit, where a `number` would round it. A string or
+   * a collection is `keyText`'s. A number longer in the source than it
+   * resolves to takes the difference from `byteCap`, since every copy of the
+   * key reads it again.
    */
   private resolvedKey(key: i32): string {
     const stream: YamlStream = this.stream
@@ -865,10 +872,14 @@ export class YamlJsonLoader {
     if (number === "") {
       return nonFiniteText(text, "Infinity", "-Infinity", "NaN")
     }
-    if (type === YAML_INT || number === YAML_JSON_BAD_NUMBER) {
+    if (number === YAML_JSON_BAD_NUMBER) {
       return number
     }
-    return `${parseFloat(number)}`
+    const spelled: string = type === YAML_INT ? number : `${parseFloat(number)}`
+    if (text.length > spelled.length) {
+      this.byteCap -= toI32(text.length - spelled.length)
+    }
+    return spelled
   }
 
   /** A sequence's array, each entry built in turn. */
@@ -902,7 +913,8 @@ export class YamlJsonLoader {
 
   /**
    * A map's object. A map with no merge key, in a stream whose parser
-   * reported every repeated key, is its own pairs in order (`buildOwnMap`).
+   * reported every repeated key, is its own pairs in order (`buildOwnMap`),
+   * unless `resolvedKeys` respells one of its keys.
    * Otherwise its members are gathered first, own keys then merged ones, with
    * repeats settled; then each value is built and added.
    */
@@ -1179,6 +1191,9 @@ export class YamlJsonLoader {
       key = this.resolvedKey(keyNode)
       if (key === YAML_JSON_BAD_NUMBER && this.isResolvedKey(keyNode)) {
         return this.fail(YAML_JSON_ERR_NUMBER, stream.start(keyNode), stream.end(keyNode))
+      }
+      if (this.doc.byteTop > this.byteCap) {
+        return this.tooMuchText(keyNode < 0 ? pair : keyNode)
       }
     } else if (keyNode >= 0) {
       key = keyText(stream, keyNode)

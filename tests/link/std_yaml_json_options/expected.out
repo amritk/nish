@@ -218,4 +218,17 @@ PASS  long: 257 are refused
 PASS  long: at the key
 PASS  long: a # key is a string
 PASS  long: a key's decimal text counts against the text limit
-std/yaml-json options: 220 passed, 0 failed, 0 skipped
+PASS  limit 0: a copied map's long key
+PASS  limit 0: a long key named by an alias
+PASS  limit 0: with the room it loads
+PASS  limit 1: a copied map's long key
+PASS  limit 1: a long key named by an alias
+PASS  limit 1: with the room it loads
+PASS  many: every key
+PASS  many: a late one by value
+PASS  many: a late repeat is refused
+PASS  parser {~: 1, "": 2}: refused
+PASS  parser {~: 1, "": 2}: two keys without its check
+PASS  parser {1.0: 1, "1.0": 2}: refused
+PASS  parser {1.0: 1, "1.0": 2}: two keys without its check
+std/yaml-json options: 233 passed, 0 failed, 0 skipped

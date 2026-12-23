@@ -21,7 +21,13 @@ import {
 } from "nish/json-value";
 import { Suite } from "nish/testing";
 import { YamlOptions, parseYaml, parseYamlWith } from "nish/yaml";
-import { YAML_JSON_ERR_NOT_FINITE, YAML_JSON_ERR_NUMBER, YamlJsonLoader } from "nish/yaml-json";
+import {
+  YAML_JSON_ERR_EXPANSION,
+  YAML_JSON_ERR_NOT_FINITE,
+  YAML_JSON_ERR_NUMBER,
+  YAML_JSON_ERR_YAML,
+  YamlJsonLoader,
+} from "nish/yaml-json";
 import { stringifyYaml } from "nish/yaml-write";
 
 const yoDoc = (): JsonDocument => new JsonDocument(new JsonLimits());
@@ -230,6 +236,67 @@ const yoKeyRefusals = (t: Suite): void => {
   t.eqI32("long: a key's decimal text counts against the text limit", yoLoad(loader, small, `? ${yoLongHex(256)}\n: 1\n`), JSON_TOK_ERR_TOTAL_LIMIT);
 };
 
+const yoZeros = (n: i32): string => {
+  let out = "";
+  for (let i: i32 = 0; i < n; i += 1) {
+    out = `${out}0`;
+  }
+  return out;
+};
+
+/** A long key that resolves to a short one is charged for the text each copy reads. */
+const yoKeyLimits = (t: Suite): void => {
+  const longs: string[] = [`1.${yoZeros(1000)}`, `${yoZeros(1000)}1`];
+  for (let i: i32 = 0; i < toI32(longs.length); i += 1) {
+    const limits = new JsonLimits();
+    limits.maxTotalBytes = 20000;
+    const doc = new JsonDocument(limits);
+    const loader = yoLoader(false, true);
+    let copies = `a: &m {${longs[i]}: 1}\nb: [*m`;
+    let named = `a: &n ${longs[i]}\nb: [{*n : 1}`;
+    for (let j: i32 = 0; j < 30; j += 1) {
+      copies = `${copies}, *m`;
+      named = `${named}, {*n : 1}`;
+    }
+    // Each resolves to `1`: the text it is read from is what a copy costs.
+    t.eqI32(`limit ${i}: a copied map's long key`, yoLoad(loader, doc, `${copies}]\n`), YAML_JSON_ERR_EXPANSION);
+    t.eqI32(`limit ${i}: a long key named by an alias`, yoLoad(loader, doc, `${named}]\n`), JSON_TOK_ERR_TOTAL_LIMIT);
+    limits.maxTotalBytes = 40000;
+    const roomy = new JsonDocument(limits);
+    const o = yoLoad(loader, roomy, `${copies}]\n`);
+    t.eqStr(`limit ${i}: with the room it loads`, yoKeys(roomy, roomy.at(roomy.get(o, "b"), 30)), "<1>");
+  }
+};
+
+/** More keys than are compared one by one, so repeats are found in the map of the rest. */
+const yoManyKeys = (t: Suite): void => {
+  let text = "";
+  for (let i: i32 = 0; i < 40; i += 1) {
+    text = `${text}${i}.0: ${i}\n`;
+  }
+  const doc = yoDoc();
+  const loader = yoLoader(false, true);
+  const o = yoLoad(loader, doc, text);
+  t.eqI32("many: every key", doc.length(o), 40);
+  t.eqStr("many: a late one by value", `${doc.i64(doc.get(o, "39"))}`, "39");
+  t.eqI32("many: a late repeat is refused", yoLoad(loader, doc, `${text}0x27: 1\n`), JSON_VALUE_ERR_DUPLICATE);
+};
+
+/** The parser's own check compares the default spellings, a null's `""` among them. */
+const yoParserRepeats = (t: Suite): void => {
+  const texts: string[] = ['{~: 1, "": 2}', '{1.0: 1, "1.0": 2}'];
+  const want: string[] = ["<null><>", "<1><1.0>"];
+  for (let i: i32 = 0; i < toI32(texts.length); i += 1) {
+    const doc = yoDoc();
+    const loader = yoLoader(false, true);
+    t.eqI32(`parser ${texts[i]}: refused`, yoLoad(loader, doc, texts[i]), YAML_JSON_ERR_YAML);
+    const options = new YamlOptions();
+    options.uniqueKeys = false;
+    const o = loader.load(parseYamlWith(texts[i], options), 0, doc);
+    t.eqStr(`parser ${texts[i]}: two keys without its check`, yoKeys(doc, o), want[i]);
+  }
+};
+
 export const main = (): number => {
   const t = new Suite("std/yaml-json options");
   yoReaders(t);
@@ -239,5 +306,8 @@ export const main = (): number => {
   yoCopies(t);
   yoKeySpellings(t);
   yoKeyRefusals(t);
+  yoKeyLimits(t);
+  yoManyKeys(t);
+  yoParserRepeats(t);
   return t.done();
 };
