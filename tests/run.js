@@ -55592,7 +55592,8 @@ if (SHARD > 1) {
  * `check` or `skip`, itself or through a top-level helper it calls by name, is
  * dealt, has `SHARD === 1` as a plain `&&` operand and no `else`, or is the one
  * section an `EVERY_SHARD` entry's gate names, and every entry names one. A
- * helper reached any other way (a method, a function another holds) is not seen.
+ * helper reached any other way (a method, a function another holds) is not seen,
+ * nor is `reportCase`, which reports cases and link programs dealt one by one.
  *
  * `early` holds the problems before the delegation, `late` the rest.
  */
@@ -55882,7 +55883,7 @@ if (selects("ci-scope", "ci.yml")) {
       ["a section that checks through a helper", 'const helper = () => { check("d", true) }\nif (wants(d)) { helper() }\n' + listed],
       [
         "a section that checks through a helper's helper",
-        'const outer = () => inner()\nfunction inner() { check("d", true) }\nif (wants(d)) { outer() }\n' + listed,
+        'const outer = () => inner()\nconst inner = () => { check("d", true) }\nif (wants(d)) { outer() }\n' + listed,
       ],
     ]
     const wronglyRead = misread(soundEarly, wrongEarly, "early")
