@@ -132,6 +132,14 @@ class H2cSlot {
     this.conn = conn
     this.preface = new Array<u8>(H2C_PREFACE_SIZE)
   }
+
+  /** Starts the slot on a new connection that has read `got` of its preface. */
+  begin(got: i32): void {
+    this.got = got
+    this.since = monotonicNanos()
+    this.ended = false
+    this.drained = false
+  }
 }
 
 /**
@@ -336,10 +344,7 @@ export class Http2CleartextServer {
     // `restart` gives back every buffer; the preface is read before any is borrowed.
     s.conn.restart()
     s.fd = fd
-    s.got = H2C_ZERO
-    s.since = monotonicNanos()
-    s.ended = false
-    s.drained = false
+    s.begin(H2C_ZERO)
     this.waiting += 1
     return s.at
   }
@@ -364,10 +369,7 @@ export class Http2CleartextServer {
     }
     s.conn.restart()
     s.fd = fd
-    s.got = H2C_PREFACE_SIZE
-    s.since = monotonicNanos()
-    s.ended = false
-    s.drained = false
+    s.begin(H2C_PREFACE_SIZE)
     s.conn.feed(preface, H2C_ZERO, H2C_PREFACE_SIZE)
     return s.at
   }

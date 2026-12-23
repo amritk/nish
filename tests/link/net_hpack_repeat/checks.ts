@@ -17,16 +17,11 @@ import { HpackRepeat } from "nish/net/hpack";
 import { uncheckedGet } from "nish:unsafe";
 import { Suite } from "nish/testing";
 import { toHex } from "../crypto_x509/hex";
-import { Client, ZERO, getOf, namesOf, valuesOf } from "../net_http2/peer";
+import { Client, ZERO, filler, getOf, namesOf, textAt, valuesOf } from "../net_http2/peer";
+import { range } from "../net_tls_record_common/bytes";
 
-/** `n` copies of the letter `a`. */
-const letters = (n: i32): string => {
-  const parts: string[] = [];
-  for (let k: i32 = 0; k < n; k++) {
-    parts.push("a");
-  }
-  return parts.join("");
-};
+/** A string of `n` filler bytes. */
+const letters = (n: i32): string => textAt(filler(n), ZERO, n);
 
 /** Appends one stand-in byte for the encoding of `name: value`, and keeps the field. */
 const put = (kept: HpackRepeat, name: string, value: string): void => {
@@ -53,10 +48,7 @@ const zeroed = (emptied: u8[], n: i32): boolean => {
 /** What `c` has to send, as hex, taken as a carrier takes it. */
 const sent = (c: Client): string => {
   c.conn.wantsWrite();
-  const out: u8[] = [];
-  for (let k: i32 = c.conn.outputStart; k < c.conn.outputEnd; k++) {
-    out.push(c.conn.output[k]);
-  }
+  const out: u8[] = range(c.conn.output, c.conn.outputStart, c.conn.outputEnd);
   c.conn.consume(c.conn.outputEnd - c.conn.outputStart);
   return toHex(out);
 };
@@ -248,10 +240,9 @@ export const repeatChecks = (): i32 => {
   t.ok("and with a value too many", c.conn.respond(id, 200, namesOf(plain), over, true) === H2_INVALID);
   const split: string[] = ["content-type", "text/plain", "content-length", "12", "x-more", "a\r\nb"];
   t.ok("and one that adds a value with a line break", c.conn.respond(id, 200, namesOf(split), valuesOf(split), true) === H2_INVALID);
-  const alone: Client = quiet();
   const step = new Step(200, monday, plain, none);
   c.conn.respond(id, 200, namesOf(plain), valuesOf(plain), true);
-  t.eqStr("the refusals left the next block as it was", sent(c), take(alone, id, step));
+  t.eqStr("the refusals left the next block as it was", sent(c), take(quiet(), id, step));
   // Every answer above is the same bytes whether the block was repeated or made
   // again. So this one marks the kept block, and keeps a field that no program
   // could have sent: the mark goes out, and the field is not checked.
@@ -272,10 +263,9 @@ export const repeatChecks = (): i32 => {
   c.send();
   c.conn.respond(id, 200, namesOf(plain), valuesOf(plain), false);
   c.conn.writeTrailers(id, namesOf(ok), valuesOf(ok));
-  const keeps: boolean = toI32(c.conn.headBlock.block.length) > 0 && toI32(c.conn.trailerBlock.block.length) > 0;
-  t.ok("an open connection keeps its last head and trailers", keeps);
   const headSize: i32 = toI32(c.conn.headBlock.block.length);
   const trailerSize: i32 = toI32(c.conn.trailerBlock.block.length);
+  t.ok("an open connection keeps its last head and trailers", headSize > 0 && trailerSize > 0);
   c.conn.drop();
   t.ok("a closed one keeps no head", toI32(c.conn.headBlock.block.length) === 0);
   t.ok("nor trailers", toI32(c.conn.trailerBlock.block.length) === 0);

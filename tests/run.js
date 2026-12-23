@@ -71407,17 +71407,19 @@ if (!only || "net_http2_tls_clock".includes(only)) {
     if (cc.status !== 0 || built.status !== 0) {
       check("net_http2_tls_clock: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
     } else {
+      const counted = (profile, extra) =>
+        spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim, ...extra },
+        })
       // `least` fails a counter that has stopped seeing the server's reads.
       for (const [profile, what, least, most] of [
         ["waits", "1000 idle waits", 2000, 2100],
         ["records", "64 rounds of a request on each of 16 connections", 4200, 5000],
       ]) {
-        const ran = spawnSync(exe, [profile], {
-          cwd: dir,
-          encoding: "utf8",
-          timeout: 60000,
-          env: { ...process.env, LD_PRELOAD: shim },
-        })
+        const ran = counted(profile, {})
         const counts = /reads=(\d+)/.exec(ran.stderr ?? "")
         check(
           `net_http2_tls_clock: ${what} in ${least} to ${most} clock reads, with every answer in`,
@@ -71425,12 +71427,7 @@ if (!only || "net_http2_tls_clock".includes(only)) {
           shown(ran)
         )
       }
-      const slow = spawnSync(exe, ["h1"], {
-        cwd: dir,
-        encoding: "utf8",
-        timeout: 60000,
-        env: { ...process.env, LD_PRELOAD: shim, SEND_MS: "400" },
-      })
+      const slow = counted("h1", { SEND_MS: "400" })
       const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
       check(
         "net_http2_tls_clock: a turn that sends before it waits still wakes by the next sweep",
