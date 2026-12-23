@@ -62501,52 +62501,53 @@ function StaticFiles.staticBodyLength(this: StaticFiles, status: i32): i64 -> @n
   callee +0:47 staticSub64 -> @nish.staticSub64
 function StaticFiles.staticFields(this: StaticFiles, status: i32, names: u8[][], values: u8[][]): void -> @nish.StaticFiles.staticFields [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:9
   calls: nish.StaticFiles.staticSecond nish.httpDateWrite nish.httpFieldBytes nish.staticContentType nish.staticCut nish.staticDigits nish.staticPut nish.staticSub64 nish.tryCopyBytes nish_array_grow nish_panic_slice nish_str_new
   pointer this: size=224 writesThrough=false captured=false passedTo=nish.StaticFiles.staticSecond#0
   pointer names: size=0 writesThrough=true captured=false
   pointer values: size=0 writesThrough=true captured=false
-  stackSites=1 stackLocals=1
-  callee +0:18 httpFieldBytes -> @nish.httpFieldBytes
-  callee +1:19 httpFieldBytes -> @nish.httpFieldBytes
-  local +7:11 scratch: u8[] (const)
-  local +12:13 at: i32 (const)
-  callee +12:23 tryCopyBytes -> @nish.tryCopyBytes
-  callee +12:48 httpFieldBytes -> @nish.httpFieldBytes
-  callee +13:11 staticDigits -> @nish.staticDigits
-  callee +16:20 httpFieldBytes -> @nish.httpFieldBytes
-  callee +17:21 staticCut -> @nish.staticCut
-  local +21:11 path: u8[] (const)
-  local +22:11 m: i32 (const)
-  local +26:13 type: string (const)
-  callee +26:28 staticContentType -> @nish.staticContentType
+  stackSites=2 stackLocals=2
+  callee +0:20 httpFieldBytes -> @nish.httpFieldBytes
+  callee +1:21 httpFieldBytes -> @nish.httpFieldBytes
+  local +6:15 scratch: u8[] (const)
+  local +7:15 at: i32 (const)
+  callee +7:25 tryCopyBytes -> @nish.tryCopyBytes
+  callee +7:50 httpFieldBytes -> @nish.httpFieldBytes
+  callee +8:13 staticDigits -> @nish.staticDigits
+  callee +11:22 httpFieldBytes -> @nish.httpFieldBytes
+  callee +12:23 staticCut -> @nish.staticCut
+  local +17:11 path: u8[] (const)
+  local +18:11 m: i32 (const)
+  local +22:13 type: string (const)
+  callee +22:28 staticContentType -> @nish.staticContentType
+  callee +23:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +24:19 httpFieldBytes -> @nish.httpFieldBytes
   callee +27:18 httpFieldBytes -> @nish.httpFieldBytes
-  callee +28:19 httpFieldBytes -> @nish.httpFieldBytes
-  callee +31:18 httpFieldBytes -> @nish.httpFieldBytes
-  callee +32:19 staticCut -> @nish.staticCut
-  local +34:11 date: u8[] (const)
-  callee +35:9 httpDateWrite -> @nish.httpDateWrite
-  callee +35:32 StaticFiles.staticSecond -> @nish.StaticFiles.staticSecond
+  callee +28:19 staticCut -> @nish.staticCut
+  local +30:11 date: u8[] (const)
+  callee +31:9 httpDateWrite -> @nish.httpDateWrite
+  callee +31:32 StaticFiles.staticSecond -> @nish.StaticFiles.staticSecond
+  callee +32:18 httpFieldBytes -> @nish.httpFieldBytes
   callee +36:18 httpFieldBytes -> @nish.httpFieldBytes
-  callee +40:18 httpFieldBytes -> @nish.httpFieldBytes
-  callee +41:19 httpFieldBytes -> @nish.httpFieldBytes
-  callee +46:16 httpFieldBytes -> @nish.httpFieldBytes
-  callee +47:17 httpFieldBytes -> @nish.httpFieldBytes
-  callee +48:16 httpFieldBytes -> @nish.httpFieldBytes
-  callee +49:17 httpFieldBytes -> @nish.httpFieldBytes
-  callee +51:18 httpFieldBytes -> @nish.httpFieldBytes
-  callee +52:19 httpFieldBytes -> @nish.httpFieldBytes
-  local +58:11 at: i32 (let)
-  callee +58:21 tryCopyBytes -> @nish.tryCopyBytes
-  callee +58:46 httpFieldBytes -> @nish.httpFieldBytes
-  callee +59:11 staticDigits -> @nish.staticDigits
-  callee +61:12 staticPut -> @nish.staticPut
-  callee +62:12 staticDigits -> @nish.staticDigits
-  callee +62:38 staticSub64 -> @nish.staticSub64
-  callee +63:12 staticPut -> @nish.staticPut
-  callee +64:12 staticDigits -> @nish.staticDigits
-  callee +66:20 httpFieldBytes -> @nish.httpFieldBytes
-  callee +67:21 staticCut -> @nish.staticCut
+  callee +37:19 httpFieldBytes -> @nish.httpFieldBytes
+  callee +42:16 httpFieldBytes -> @nish.httpFieldBytes
+  callee +43:17 httpFieldBytes -> @nish.httpFieldBytes
+  callee +44:16 httpFieldBytes -> @nish.httpFieldBytes
+  callee +45:17 httpFieldBytes -> @nish.httpFieldBytes
+  callee +47:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +48:19 httpFieldBytes -> @nish.httpFieldBytes
+  local +51:13 scratch: u8[] (const)
+  local +55:11 at: i32 (let)
+  callee +55:21 tryCopyBytes -> @nish.tryCopyBytes
+  callee +55:46 httpFieldBytes -> @nish.httpFieldBytes
+  callee +56:11 staticDigits -> @nish.staticDigits
+  callee +58:12 staticPut -> @nish.staticPut
+  callee +59:12 staticDigits -> @nish.staticDigits
+  callee +59:38 staticSub64 -> @nish.staticSub64
+  callee +60:12 staticPut -> @nish.staticPut
+  callee +61:12 staticDigits -> @nish.staticDigits
+  callee +63:20 httpFieldBytes -> @nish.httpFieldBytes
+  callee +64:21 staticCut -> @nish.staticCut
 import netClose from "nish:net" -> builtin netClose
 import netLocalPort from "nish:net" -> builtin netLocalPort
 import tcpListen from "nish:net" -> builtin tcpListen

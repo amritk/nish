@@ -1464,25 +1464,23 @@ export class StaticFiles {
    * @internal Called by `serve` and `serveHandler`.
    */
   staticFields(status: i32, names: u8[][], values: u8[][]): void {
-    if (status === 405) {
-      names.push(httpFieldBytes("allow"))
-      values.push(httpFieldBytes("GET, HEAD"))
-      return
-    }
-    if (status === 503) {
-      return
-    }
-    const scratch: u8[] = new Array<u8>(64)
-    if (status === 416) {
-      // A size below 2^31 (`STATIC_MAX_FILE`) has 10 digits, which
-      // `scratch` holds; -1 would send the 416 without the field, which
-      // RFC 9110 §15.5.17 only recommends.
-      const at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes */"), 0, 8)
-        ? staticDigits(scratch, 8, this.size, 10)
-        : -1
-      if (at >= 0) {
-        names.push(httpFieldBytes("content-range"))
-        values.push(staticCut(scratch, at))
+    // The errors: a 503 has no field of its own.
+    if (status > 304) {
+      if (status === 405) {
+        names.push(httpFieldBytes("allow"))
+        values.push(httpFieldBytes("GET, HEAD"))
+      } else if (status === 416) {
+        // A size below 2^31 (`STATIC_MAX_FILE`) has 10 digits, which
+        // `scratch` holds; -1 would send the 416 without the field, which
+        // RFC 9110 §15.5.17 only recommends.
+        const scratch: u8[] = new Array<u8>(64)
+        const at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes */"), 0, 8)
+          ? staticDigits(scratch, 8, this.size, 10)
+          : -1
+        if (at >= 0) {
+          names.push(httpFieldBytes("content-range"))
+          values.push(staticCut(scratch, at))
+        }
       }
       return
     }
@@ -1520,6 +1518,7 @@ export class StaticFiles {
       values.push(httpFieldBytes(this.coding === STATIC_BR ? "br" : "gzip"))
     }
     if (status === 206) {
+      const scratch: u8[] = new Array<u8>(64)
       // Three numbers below 2^31 (`STATIC_MAX_FILE`) and the words around
       // them, 38 bytes at most, fit `scratch`'s 64, so the field is never
       // dropped: a 206 without it would break RFC 9110 §15.3.7.
