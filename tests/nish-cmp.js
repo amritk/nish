@@ -34861,7 +34861,11 @@ const DECLARED = [
   })),
   ...byFinding("enable Arm DIT around std/crypto on aarch64")(
     "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
-    { "bench/std-net-quic-streams.ts": ["ct.ll", "hkdf.ll", "hmac.ll"] }
+    {
+      "bench/std-net-quic-streams.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+      "tests/link/net_quic_stream_ready/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+      "tests/link/net_quic_stream_ready_f64/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+    }
   ),
 ]
 
