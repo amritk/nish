@@ -8677,20 +8677,24 @@ the share and not a measurement:
 
 A cipher twice as fast stays inside the placement run's bands (18.6% and 13.0%)
 in every row, and inside this run's own band for the row. With encodings, a
-free cipher stays inside them too. Without encodings, a free cipher passes
-18.6% with one worker and with four. A real one would have to be more than four
-times as fast to do so, even at the largest share.
+free cipher stays inside them too. On `static-h2` without encodings, a
+free cipher passes 18.6% with one worker and with four. At the largest share in
+the table a real one would have to be more than four times as fast to do so.
 
 What this run does not show:
 
 - Which `accept-encoding` HttpArena's `static-h2` load sends is not recorded in
   this repository, so both cases are here.
-- The four-worker row without encodings has a narrow band of its own, 11.0%. At
-  its largest share a cipher 2.2 times as fast would pass that one.
+- The four-worker `static-h2` row without encodings has a narrow band of its
+  own, 11.0%. At its largest share a cipher 2.3 times as fast would pass that
+  one.
+- "AES-GCM" leaves out the part of GCM written in Nish, such as the length
+  block's GHASH in `std/crypto/aes.ts`, which wider kernels would not replace.
 - With four workers, h2load takes part of the same CPUs. Of the server's time
-  alone, AES-GCM without encodings is 26.23% (24.51 to 30.25). If the
-  server had the machine to itself, a cipher twice as fast would give 1.18x at
-  the largest of those, just inside 18.6%.
+  alone, AES-GCM on `static-h2` without encodings is 26.23% (24.51 to 30.25).
+  If the server had the machine to itself, a cipher twice as fast would give
+  1.18x at the largest of those, just inside 18.6%, and one 2.1 times as fast
+  would pass it.
 - The files are stand-ins, random bytes at sizes chosen for this run and not
   HttpArena's: 14 with a `.br` of 3 to 20 KB and 6 `.woff2` of 22 to 45 KB,
   about 17 KB on the wire per request with encodings and 41 KB without. Larger
