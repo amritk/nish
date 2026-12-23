@@ -5678,7 +5678,7 @@ function UiApp.constructor(this: UiApp, ui: Ui): void -> @nish.UiApp.constructor
 function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: $ref.8.fr1.$TermEvent.void.21 $ref.8.fr1.$Ui.void.22 nish.Dirty.frame nish.gfxReadInput nish.requestRedraw nish.ringFree
+  calls: $ref.8.fr1.$Dirty.void.22 $ref.8.fr1.$TermEvent.void.21 $ref.8.fr1.$Ui.void.23 nish.Dirty.frame nish.gfxReadInput nish.requestRedraw nish.ringFree
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:11 dirty: Dirty (const)
@@ -5691,7 +5691,8 @@ function UiApp.draw(this: UiApp): boolean -> @nish.UiApp.draw [exported method]
   local +17:18 event: TermEvent (const)
   callee +18:9 $ref.8.fr1.$TermEvent.void.21 -> @$ref.8.fr1.$TermEvent.void.21
   callee +21:5 Dirty.frame -> @nish.Dirty.frame
-  callee +23:5 $ref.8.fr1.$Ui.void.22 -> @$ref.8.fr1.$Ui.void.22
+  callee +25:7 $ref.8.fr1.$Dirty.void.22 -> @$ref.8.fr1.$Dirty.void.22
+  callee +27:5 $ref.8.fr1.$Ui.void.23 -> @$ref.8.fr1.$Ui.void.23
 function $ref.8.fr1.$TermEvent.void.21($t: i32, $a0: TermEvent): void -> @$ref.8.fr1.$TermEvent.void.21
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via press
@@ -5701,7 +5702,17 @@ function $ref.8.fr1.$TermEvent.void.21($t: i32, $a0: TermEvent): void -> @$ref.8
   stackSites=0 stackLocals=0
   callee +0:1 press -> @press
   callee +0:1 nested -> @nested
-function $ref.8.fr1.$Ui.void.22($t: i32, $a0: Ui): void -> @$ref.8.fr1.$Ui.void.22
+function $ref.8.fr1.$Dirty.void.22($t: i32, $a0: Dirty): void -> @$ref.8.fr1.$Dirty.void.22
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.wake
+  escaping: $t
+  calls: nish.already nish.headless nish.wake
+  pointer $a0: size=72 writesThrough=false captured=false passedTo=nish.wake#0 nish.already#0 nish.headless#0
+  stackSites=0 stackLocals=0
+  callee +0:1 wake -> @nish.wake
+  callee +0:1 already -> @nish.already
+  callee +0:1 headless -> @nish.headless
+function $ref.8.fr1.$Ui.void.23($t: i32, $a0: Ui): void -> @$ref.8.fr1.$Ui.void.23
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.noPainter
   pointer $a0: size=72 writesThrough=false captured=false passedTo=nish.noPainter#0
@@ -5788,10 +5799,10 @@ function Dirty.paint(this: Dirty, n: UiNode): boolean -> @nish.Dirty.paint [expo
 function Dirty.ask(this: Dirty): void -> @nish.Dirty.ask [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: $ref.9.fr1.$Dirty.void.23
-  pointer this: size=72 writesThrough=true captured=false passedTo=$ref.9.fr1.$Dirty.void.23#1
+  calls: $ref.9.fr1.$Dirty.void.24
+  pointer this: size=72 writesThrough=true captured=false passedTo=$ref.9.fr1.$Dirty.void.24#1
   stackSites=0 stackLocals=0
-  callee +1:7 $ref.9.fr1.$Dirty.void.23 -> @$ref.9.fr1.$Dirty.void.23
+  callee +1:7 $ref.9.fr1.$Dirty.void.24 -> @$ref.9.fr1.$Dirty.void.24
 function Dirty.frame(this: Dirty): void -> @nish.Dirty.frame [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5837,7 +5848,7 @@ function Dirty.repaint(this: Dirty): void -> @nish.Dirty.repaint [exported metho
   callee -3:5 empty -> @nish.empty
   local -2:16 n: UiNode (const)
   callee +4:5 empty -> @nish.empty
-function $ref.9.fr1.$Dirty.void.23($t: i32, $a0: Dirty): void -> @$ref.9.fr1.$Dirty.void.23
+function $ref.9.fr1.$Dirty.void.24($t: i32, $a0: Dirty): void -> @$ref.9.fr1.$Dirty.void.24
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.wake
   escaping: $t
@@ -6589,12 +6600,12 @@ function Layout.ask(this: Layout, n: UiNode, room: f64): void -> @nish.Layout.as
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: room
-  calls: $ref.10.fr3.$UiNode.f64.$Measured.void.24 nish.measured
+  calls: $ref.10.fr3.$UiNode.f64.$Measured.void.25 nish.measured
   pointer this: size=160 writesThrough=false captured=false
-  pointer n: size=128 writesThrough=false captured=false passedTo=$ref.10.fr3.$UiNode.f64.$Measured.void.24#1
+  pointer n: size=128 writesThrough=false captured=false passedTo=$ref.10.fr3.$UiNode.f64.$Measured.void.25#1
   stackSites=0 stackLocals=0
   local -2:11 out: Measured (const)
-  callee -1:5 $ref.10.fr3.$UiNode.f64.$Measured.void.24 -> @$ref.10.fr3.$UiNode.f64.$Measured.void.24
+  callee -1:5 $ref.10.fr3.$UiNode.f64.$Measured.void.25 -> @$ref.10.fr3.$UiNode.f64.$Measured.void.25
   callee +0:13 measured -> @nish.measured
   callee +1:13 measured -> @nish.measured
   callee +2:20 measured -> @nish.measured
@@ -7488,7 +7499,7 @@ function Layout.snapped(this: Layout, v: f64): f64 -> @nish.Layout.snapped [expo
   calls: nish_floor
   pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function $ref.10.fr3.$UiNode.f64.$Measured.void.24($t: i32, $a0: UiNode, $a1: f64, $a2: Measured): void -> @$ref.10.fr3.$UiNode.f64.$Measured.void.24
+function $ref.10.fr3.$UiNode.f64.$Measured.void.25($t: i32, $a0: UiNode, $a1: f64, $a2: Measured): void -> @$ref.10.fr3.$UiNode.f64.$Measured.void.25
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.measureKind
   escaping: $a1

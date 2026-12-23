@@ -34379,6 +34379,7 @@ const DECLARED = [
     "examples/ui/todos.ts",
     "tests/cases/ui_app_events/main.ts",
     "tests/cases/ui_app_frame/main.ts",
+    "tests/cases/ui_app_measure/main.ts",
   ].map((program) => ({
     program,
     file: "exit",
