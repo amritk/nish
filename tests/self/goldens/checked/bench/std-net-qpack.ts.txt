@@ -673,8 +673,8 @@ function QpackEncoder.wantsDate(this: QpackEncoder, date: u8[]): boolean -> @nis
   callee -3:10 QpackEncoder.isLatest -> @nish.QpackEncoder.isLatest
   local -2:13 latest: u8[] (const)
   local -1:16 i: i32 (let)
-  local +12:11 row: i32 (const)
-  callee +12:22 QpackEncoder.rowOf -> @nish.QpackEncoder.rowOf
+  local +9:11 row: i32 (const)
+  callee +9:22 QpackEncoder.rowOf -> @nish.QpackEncoder.rowOf
 function QpackEncoder.insertDate(this: QpackEncoder, out: u8[]): void -> @nish.QpackEncoder.insertDate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -732,7 +732,7 @@ function QpackEncoder.isLatest(this: QpackEncoder, date: u8[]): boolean -> @nish
   pointer date: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 latest: u8[] (const)
-  local +5:14 i: i32 (let)
+  local +6:11 i: i32 (let)
 function QpackEncoder.rowOf(this: QpackEncoder, count: i64): i32 -> @nish.QpackEncoder.rowOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_div
@@ -825,25 +825,27 @@ function QpackEncoder.receiveDecoderStream(this: QpackEncoder, buf: u8[], off: i
   local -5:13 b: i32 (const)
   local -3:13 max: i32 (let)
   callee +5:18 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
-  callee +10:16 QpackEncoder.instruct -> @nish.QpackEncoder.instruct
-  local +18:15 shift: i32 (const)
-  local +19:15 id: i64 (const)
-  local +22:15 spare: i64 (const)
-  callee +24:18 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
-  local +28:15 grown: i64 (const)
-  local +29:15 room: i64 (const)
-  callee +31:18 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
-  callee +36:16 QpackEncoder.instruct -> @nish.QpackEncoder.instruct
-function QpackEncoder.instruct(this: QpackEncoder, value: i64): boolean -> @nish.QpackEncoder.instruct [exported method]
+  local +12:17 status: i64 (const)
+  callee +12:31 QpackEncoder.instruct -> @nish.QpackEncoder.instruct
+  local +21:15 shift: i32 (const)
+  local +22:15 id: i64 (const)
+  local +25:15 spare: i64 (const)
+  callee +27:18 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
+  local +31:15 grown: i64 (const)
+  local +32:15 room: i64 (const)
+  callee +34:18 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
+  local +39:17 status: i64 (const)
+  callee +39:31 QpackEncoder.instruct -> @nish.QpackEncoder.instruct
+function QpackEncoder.instruct(this: QpackEncoder, value: i64): i64 -> @nish.QpackEncoder.instruct [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: value
   calls: nish.QpackEncoder.cancelled nish.QpackEncoder.refuse nish.QpackEncoder.release nish_panic_overflow
   pointer this: size=112 writesThrough=true captured=false passedTo=nish.QpackEncoder.release#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.cancelled#0
   stackSites=0 stackLocals=0
-  callee -11:12 QpackEncoder.release -> @nish.QpackEncoder.release
-  callee -10:9 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
-  callee -3:9 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
+  callee -6:14 QpackEncoder.release -> @nish.QpackEncoder.release
+  callee -6:47 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
+  callee -2:16 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
   callee +3:5 QpackEncoder.cancelled -> @nish.QpackEncoder.cancelled
 function QpackEncoder.cancelled(this: QpackEncoder, streamId: i64): void -> @nish.QpackEncoder.cancelled [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true

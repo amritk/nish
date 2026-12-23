@@ -465,7 +465,7 @@ class QuicStreams
 | `slots: QuicStream[]` | The stream slots, a fixed count set at construction; a free one has `id` -1. |
 | `windowData: i64` | The connection's receive window in bytes: how far past what was read the credit is raised. |
 | `writtenTotal: i64` | Bytes the application wrote to every stream, sent or not; a write may not take it past `sendMaxData`. |
-| `beginPacket(): void` | Starts a packet: the next `putNextChunk` calls look at each stream at most once. |
+| `beginPacket(): void` | Starts a packet: the next `putNextChunk` calls look at each stream's new bytes at most once. |
 | `chunkAcked(id: i64, offset: i64, length: i32, fin: boolean): void` | A packet that carried bytes `[offset, offset + length)` of stream `id`, and its FIN when `fin`, was acknowledged: the bytes are marked, the buffer's start moves past every acknowledged one, and once all of them and the FIN are, the sending side is done (§3.1 "Data Recvd"). |
 | `chunkLost(id: i64, offset: i64, length: i32, fin: boolean): void` | A packet that carried those bytes was lost: they are queued to go again, unless the side is done or reset. |
 | `find(id: i64): QuicStream \| null` | The stream `id`, or `null` when it is not open. |
