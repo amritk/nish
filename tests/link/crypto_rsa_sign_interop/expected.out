@@ -8,4 +8,6 @@ PASS  rsaSignPssSha256Salted gives each of the 30 signatures under a 32-byte sal
 PASS  the key loaded from PKCS #8 PEM gives each of them too
 PASS  each of them verifies under rsaVerifyPss at its salt length
 PASS  rsaParsePrivateKey and x509ParseRsaPrivateKey each refuse every one of the 5 keys outside 2048 to 4096 bits or with e of 2^32 or more (NIST 1024; NIST 1536; OpenSSL 2047; OpenSSL 2048, e = 4294967297; Go 4097)
-rsa sign interop: 10 passed, 0 failed, 0 skipped
+PASS  each of the 3 keys whose modulus and halves have an odd number of 32-bit limbs (Go 2080; Go 3104; Go 4000) loads from PKCS #1 DER and from PKCS #8 PEM
+PASS  rsaSignPssSha256Salted gives each of the 12 signatures Go made under a fixed salt, or OpenSSL and pyca under an empty one, byte for byte from either load, and each verifies under rsaVerifyPss
+rsa sign interop: 12 passed, 0 failed, 0 skipped

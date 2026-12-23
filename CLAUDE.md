@@ -95,6 +95,12 @@ code, an install step, a diagnostic a guide page shows — updates its
 `scalar.config.json`). Internal changes do not. Page rules:
 [`docs/README.md`](docs/README.md#writing-a-guide-page).
 
+**A condition in a guide is tried before it is written.** A `docs/guide/` page
+or a public doc comment that says when something holds ("only when", "does
+not", a list of conditions) is checked against a program built to break it, and
+the PR body names that program. When a second counter-example turns up, drop the
+promise and state the plain limit instead of narrowing it again.
+
 **Read a check's exit status, never its piped tail.** `npm run lint | tail`
 reports success when lint fails. Run it bare, or check `$?` / `PIPESTATUS`.
 

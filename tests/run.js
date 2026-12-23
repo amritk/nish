@@ -15545,7 +15545,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // one a page's WebSocket drives and one that only answers unsupported; the
   // .windows.ts twins, built only for the Windows triple no counted run targets)
   // raises it with its line.
-  const EXEMPT_LINES = 39
+  const EXEMPT_LINES = 40
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -20377,12 +20377,18 @@ if (dealtHere("cryptoChecks")) {
   // WP48: the compact-class programs build for wasm32 too, where a link stays
   // a full 32-bit pointer (nothing to compress), and print what they print
   // natively.
+  // WP109 S9: wasm32 has no wide multiply, so the RSA signer takes its 32-bit
+  // loop there at every size; the NIST, Wycheproof and library vectors of
+  // tests/link/crypto_rsa_sign and tests/link/crypto_rsa_sign_interop answer
+  // for it at 2048, 3072 and 4096 bits, which natively take 64-bit digits.
   for (const [program, what, area] of [
     ["crypto_bcrypt", "the bcrypt vectors", "bcrypt"],
     ["crypto_bcrypt_batch", "the bcrypt batch", "bcrypt"],
     ["crypto_bcrypt_width", "the bcrypt widths", "bcrypt"],
     ["compact_modules", "the compact classes across modules", "compact"],
     ["compact_json", "the compact JSON round trip", "compact"],
+    ["crypto_rsa_sign", "the RSA signing vectors", "rsa"],
+    ["crypto_rsa_sign_interop", "the RSA signing vectors of NIST and other libraries", "rsa"],
   ]) {
     if (only && ![program, area, "wasi"].some((name) => name.includes(only))) {
       continue
@@ -21309,7 +21315,12 @@ if (dealtHere("cryptoChecks")) {
         .replace(/\nexport const /g, "\nconst ")
       const rsaDrifted = [
         "rsaSignReduce",
+        "montInverse64",
+        "columnCarry",
+        "montMul64",
+        "montSqr64",
         "rsaSignMontMul",
+        "montSqr",
         "rsaSignWindowStep",
         "rsaSignModAdd",
         "rsaSignModSub",
@@ -55590,7 +55601,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56848,6 +56859,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
@@ -56911,6 +56923,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
@@ -71110,6 +71123,14 @@ if (selects("realtime-bench")) {
     `works but should not: ${JSON.stringify(broken)}`
   )
 
+  const { deadlineOf } = await import(pathToFileURL(path.join(root, "bench/realtime/reading.mjs")).href)
+  const deadlines = [{}, { deadline: 600000 }, { deadline: 50 }].flatMap((row) => [deadlineOf(row, false), deadlineOf(row, true)])
+  check(
+    "realtime-bench: --quick cuts a long deadline, so a row that hangs is named before this suite stops the run",
+    deadlines.join() === "120000,60000,600000,60000,50,50",
+    deadlines.join()
+  )
+
   const good = bench("--rows", fixture("good"), "--rounds", "3")
   check(
     "realtime-bench: a metric prints each side's median and range, and the band, beside its budget",
@@ -71301,6 +71322,36 @@ if (selects("realtime-bench")) {
       late.status === 0 && late.stdout === "the row is over, and opens no more pages\n0\n",
       shown(late)
     )
+    // The scene the frame rows time, stopped as a lost device stops it. Its row has
+    // to end there: no more frames come, and the wait for them has no end of its own.
+    const stopping = fs.mkdtempSync(path.join(os.tmpdir(), "nish-stopped-scene-"))
+    try {
+      fs.mkdirSync(path.join(stopping, "rows"))
+      fs.writeFileSync(
+        path.join(stopping, "rows", "stops.mjs"),
+        `import { openScene } from ${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/scene.mjs")).href)}
+         export const rows = [{
+           id: "stops", name: "Stops", group: "frame", stage: "S3", timing: "nothing", deadline: 30000,
+           metrics: { frames: { unit: "frames", budget: 5 } },
+           measure: async ({ openPage }) => {
+             const { page, nextFrames, notMeasured } = await openScene(openPage)
+             if (notMeasured !== undefined) {
+               return { notMeasured }
+             }
+             await page.evaluate(() => window.scene.stop())
+             return { values: { frames: (await nextFrames(5)).length } }
+           },
+         }]`
+      )
+      const stopped = bench("--rows", stopping, "--rounds", "1")
+      check(
+        "realtime-bench: a row whose scene stops drawing fails by name, and does not wait for its frames",
+        stopped.status === 1 && prints(stopped, "- Stops: the scene stopped after 0 of 5 frames"),
+        shown(stopped)
+      )
+    } finally {
+      fs.rmSync(stopping, { recursive: true, force: true })
+    }
     const gpu = bench("--rows", fixture("browser"), "--rounds", "1", "--gpu")
     check(
       "realtime-bench: --gpu times every submit, from the page's thread and from a worker",
@@ -71348,7 +71399,7 @@ if (selects("realtime-bench")) {
 
 // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
 if (selects("gfx-page-scope")) {
-  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })

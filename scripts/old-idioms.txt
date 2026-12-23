@@ -93,7 +93,7 @@ consecutive-loads std/crypto/sha256.ts 3
 consecutive-loads std/crypto/sha3.ts 3
 consecutive-loads std/crypto/sha512.ts 2
 consecutive-loads std/crypto/x509.ts 3
-consecutive-loads std/gfx.ts 7
+consecutive-loads std/gfx.ts 6
 consecutive-loads std/gfx.wasm32.ts 1
 consecutive-loads std/gfx/framebuffer.ts 1
 consecutive-loads std/gfx/input.ts 1
@@ -376,7 +376,7 @@ stem-prefix std/gfx/actions.ts 6
 stem-prefix std/gfx/audio.ts 1
 stem-prefix std/gfx/framebuffer.ts 3
 stem-prefix std/gfx/input.ts 18
-stem-prefix std/gfx/pass.ts 23
+stem-prefix std/gfx/pass.ts 21
 stem-prefix std/gfx/scale.ts 2
 stem-prefix std/gfx/sprite.ts 6
 stem-prefix std/gfx/texture.ts 2
