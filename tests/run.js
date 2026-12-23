@@ -69292,13 +69292,24 @@ if (!only || "net_http_server_flush_count".includes(only)) {
     if (cc.status !== 0 || built.status !== 0) {
       check("net_http_server_flush_count: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
     } else {
-      for (const [profile, what, sends, changes] of [
-        ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 24, 0],
-        ["h2c", "8 bursts of 16 h2c requests on one connection", 24, 0],
-        ["upload", "8 bursts of 16 h2c uploads on a streamed route", 24, 0],
-        ["ws", "8 batches of 16 WebSocket messages", 24, 24],
-        ["list", "a frame to each of 1025 WebSockets", 2058, 0],
+      // `least` fails a counter that has stopped seeing the server's sends.
+      for (const [profile, what, least, sends, changes] of [
+        ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
+        ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
+        ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
       ]) {
+        if (profile === "list") {
+          // Both ends of 1025 sockets, and a few of the process's own.
+          const hard = spawnSync("bash", ["-c", "ulimit -H -n"], { encoding: "utf8" })
+          if (hardNofile(hard) < 2100) {
+            skip(
+              `net_http_server_flush_count: ${what} (the hard descriptor limit here is ${hard.stdout.trim()}, under the 2100 it needs)`
+            )
+            continue
+          }
+        }
         const ran = spawnSync(exe, [profile], {
           cwd: dir,
           encoding: "utf8",
@@ -69307,8 +69318,12 @@ if (!only || "net_http_server_flush_count".includes(only)) {
         })
         const counts = /sends=(\d+) changes=(\d+)/.exec(ran.stderr ?? "")
         check(
-          `net_http_server_flush_count: ${what} in at most ${sends} sends and ${changes} epoll changes, with every answer in`,
-          ran.status === 0 && counts !== null && Number(counts[1]) <= sends && Number(counts[2]) <= changes,
+          `net_http_server_flush_count: ${what} in ${least} to ${sends} sends and at most ${changes} epoll changes, with every answer in`,
+          ran.status === 0 &&
+            counts !== null &&
+            Number(counts[1]) >= least &&
+            Number(counts[1]) <= sends &&
+            Number(counts[2]) <= changes,
           shown(ran)
         )
       }

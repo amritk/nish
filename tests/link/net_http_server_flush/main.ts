@@ -9,6 +9,7 @@ import { HttpServerRequest } from "nish/net/http-server"
 import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { Suite } from "nish/testing"
 import { getOf, Wire } from "../net_http2/peer"
+import { ascii } from "../net_tls_record_common/bytes"
 import { Conn, countOf, FlushRig, Frames, pipelined } from "./rig"
 
 /** The start of an HTTP/1.1 answer. */
@@ -166,6 +167,55 @@ const full = (t: Suite): void => {
   c.close()
 }
 
+/**
+ * A head that waited behind a held answer goes once that is sent, and the
+ * response it opens may stay open: with nothing to send, the turns after it
+ * sleep instead of coming straight back for a socket that is always writable.
+ */
+const waiting = (t: Suite): void => {
+  const rig = new FlushRig(4, 4096)
+  const c = new Conn(rig.port)
+  t.ok("h1 waiting: the first of 2 pipelined requests is held", c.say(pipelined(2)) && rig.hold(1))
+  rig.answer(1000)
+  const r: HttpServerRequest = rig.first()
+  t.eqI32(
+    "h1 waiting: a head that does not fit behind its answer is sent",
+    rig.h.start(r, 200, [rig.name], [rig.value.slice(0, 3500)], 10),
+    HANDLER_SENT
+  )
+  rig.h.write(r, rig.value, 0, 2)
+  rig.step(0)
+  t.ok("h1 waiting: both heads arrive", c.comes(OK, 2))
+  const from: i64 = monotonicNanos()
+  for (let turn: i32 = 0; turn < 10; turn++) {
+    rig.step(20)
+    c.now()
+  }
+  // Ten full waits are 200 ms; half allows for one or two that something else ends.
+  t.ok("h1 waiting: with the response left open, ten waits sleep", monotonicNanos() - from >= toI64(100000000))
+  c.got = []
+  rig.h.write(r, rig.value, 0, 8)
+  rig.h.end(r)
+  t.eqI32("h1 waiting: and the rest of it leaves as it ends", c.bytes(8), 8)
+  c.close()
+}
+
+/** An upload that turns out malformed behind a held answer: the answer and the refusal both leave with no turn. */
+const refused = (t: Suite): void => {
+  const rig = new FlushRig(4, 65536)
+  const c = new Conn(rig.port)
+  const bad: string = "POST / HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\nno size\r\n"
+  const both: u8[] = pipelined(1)
+  for (const byte of ascii(bad)) {
+    both.push(byte)
+  }
+  t.ok("h1 refused: a GET is held, with a malformed upload behind it", c.say(both) && rig.hold(1))
+  rig.answer(2)
+  t.ok("h1 refused: its answer leaves with no turn", c.comes(OK, 1))
+  t.ok("h1 refused: and so does the refusal", c.comes("HTTP/1.1 400", 1))
+  c.close()
+}
+
 /** A connection that ends with answers held sends them first. */
 const closing = (t: Suite): void => {
   const rig = new FlushRig(4, 4096)
@@ -238,9 +288,9 @@ const crowded = (t: Suite): void => {
 }
 
 /**
- * A slot's next connection is armed afresh: the one before it closed with
- * its socket full, so the server was waiting to write to it, and the next
- * fills its socket too and then reads it out.
+ * A slot's second connection delivers an answer larger than its socket, after
+ * a first one that closed with its socket full. That a slot used again starts
+ * its poll record afresh is pinned by the counts in `net_http_server_flush_count`.
  */
 const reused = (t: Suite): void => {
   const rig = new FlushRig(1, 65536)
@@ -281,6 +331,8 @@ export const main = (): i32 => {
   alone(t)
   streamed(t)
   full(t)
+  waiting(t)
+  refused(t)
   closing(t)
   crowded(t)
   reused(t)

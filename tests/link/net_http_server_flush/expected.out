@@ -37,6 +37,14 @@ PASS  h1 full: an answer past half the output leaves at once
 PASS  h1 full: a small one after it waits
 PASS  h1 full: a head that does not fit behind it is sent
 PASS  h1 full: and all four arrive
+PASS  h1 waiting: the first of 2 pipelined requests is held
+PASS  h1 waiting: a head that does not fit behind its answer is sent
+PASS  h1 waiting: both heads arrive
+PASS  h1 waiting: with the response left open, ten waits sleep
+PASS  h1 waiting: and the rest of it leaves as it ends
+PASS  h1 refused: a GET is held, with a malformed upload behind it
+PASS  h1 refused: its answer leaves with no turn
+PASS  h1 refused: and so does the refusal
 PASS  h1 close: the first of 3 pipelined requests is held
 PASS  h1 close: the third ends the connection
 PASS  h1 close: the two answers held before it arrive
@@ -57,4 +65,4 @@ PASS  h2c reused: first, 16 MB is taken
 PASS  h2c reused: the second connection's request is held
 PASS  h2c reused: second, 16 MB is taken
 PASS  h2c reused: all of it arrives on the second
-net_http_server_flush: 59 passed, 0 failed, 0 skipped
+net_http_server_flush: 67 passed, 0 failed, 0 skipped

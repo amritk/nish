@@ -301,11 +301,13 @@ has several requests waiting, on one HTTP/2 connection or pipelined on
 HTTP/1.1, the server keeps small answers until the last of them is made, or
 until the output is more than half full, and sends them with one write. What is
 still kept leaves at the start of the next `server.wait` or
-`server.waitSigned`, before it sleeps. An HTTP/1.1 or HTTP/2 answer with
-nothing else to wait for leaves as it ends. Until then, what `server.start` and
-`server.write` gave it can wait for the next `server.wait` too, and on HTTP/2
-so can the window that `server.consume` gives back. Every HTTP/3 answer leaves
-with the next `server.waitSigned`.
+`server.waitSigned`, before it sleeps. An HTTP/1.1 answer with no other request
+waiting on its connection leaves as it ends, and so does an HTTP/2 answer when
+no other stream is open on its connection. A stream whose request body is still
+arriving counts as open. Until then, what `server.start` and `server.write`
+gave it can wait for the next `server.wait` too, and on HTTP/2 so can the
+window that `server.consume` gives back. Every HTTP/3 answer leaves with the
+next `server.waitSigned`.
 
 A loop that calls `wait` needs to do nothing. Before a long computation, or
 before it stops calling `wait`, a program should call `server.wait(0)` once

@@ -2353,8 +2353,8 @@ export class HttpServer {
       const s: HttpServerH1Slot | null = this.h1Slot(token)
       if (s !== null) {
         s.listed = false
-        // The slot may have closed since, or be another connection's still reading its preface.
-        if (s.open && !s.sniff && this.h1Holds(s)) {
+        // The slot may have closed since.
+        if (s.open) {
           this.drive(s, false)
         }
       }
@@ -3487,6 +3487,8 @@ export class HttpServer {
    * Panics on another server's request, a request not taken or already
    * answered, a status outside the range, a body length below
    * `HTTP1_CHUNKED`, or fields the carrier refuses.
+   * The head may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered
    * @param status the response status, from 200 to 599
    * @param names the field names, as bytes, beside `values`
@@ -3532,6 +3534,9 @@ export class HttpServer {
         // A head past half the output may only be waiting behind an answer held for the turn.
         const s: HttpServerH1Slot | null = this.h1Slot(r.slot)
         if (s !== null && (this.h1Flush(s) & H1_DONE) === 0) {
+          // A refused head leaves this set, and while it is, a poll wants the
+          // socket writable. Only another refusal should.
+          conn.writeHeld = false
           sent = conn.respond(status, this.outNames, this.outValues, length)
         }
       }
@@ -3877,6 +3882,8 @@ export class HttpServer {
    * Ends `r`'s response. `r` is the server's again: it goes back once the
    * carrier has taken every byte. Panics on another server's request, when the
    * response is not started, or its body is short of the declared length.
+   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began; the server's again after this call
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first
    */
@@ -3921,6 +3928,8 @@ export class HttpServer {
    * the declared length, or on fields the carrier refuses (a name that is
    * not a lowercase token, a value that is not field text, a
    * connection-specific field, or names and values of different lengths).
+   * Small trailers may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request whose response `start` began on HTTP/2; the server's again once the trailers are sent
    * @param names the trailer field names, lowercase, as bytes beside `values`; read until the trailers are sent
    * @param values each trailer field's value, `values[k]` for `names[k]`; read until the trailers are sent
@@ -4063,6 +4072,8 @@ export class HttpServer {
 
   /**
    * Answers `r` with `status`, a `Content-Type` of `contentType` and the body `body[off .. off + len)`, in one call.
+   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599
    * @param contentType the `Content-Type` value, as bytes
@@ -4081,6 +4092,8 @@ export class HttpServer {
 
   /**
    * Answers `r` with `status`, the fields `names[k]`: `values[k]` and the body `body[off .. off + len)`, in one call.
+   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599
    * @param names the field names, as bytes, beside `values`
@@ -4112,6 +4125,8 @@ export class HttpServer {
 
   /**
    * Answers `r` with `status` and no body.
+   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
@@ -4144,6 +4159,8 @@ export class HttpServer {
    * Answers `r` with `status` and the value `json`'s writer holds, as
    * `application/json`. A value the writer refused or did not finish is
    * answered as a 500 problem instead. Panics when no value was begun with `json`.
+   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status for a value that fit, from 200 to 599
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
@@ -4163,6 +4180,8 @@ export class HttpServer {
    * Answers `r` with an RFC 9457 problem: `application/problem+json` with
    * `type` `about:blank`, `title`, `status` and, when not empty, `detail`.
    * Nothing of the request is echoed.
+   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request taken and not yet answered; the server's again after this call
    * @param status the response status, from 200 to 599, also written into the object
    * @param title the status's reason phrase, or empty to leave it out
@@ -4358,6 +4377,8 @@ export class HttpServer {
   /**
    * Answers a request the router refused, by its `route`: 405 with an `Allow`
    * field naming the methods the path has, and 404 for anything else.
+   * A small answer may leave with the next `wait` or `waitSigned`: call it
+   * with 0 first when the program will be busy before then.
    * @param r a request whose `route` is negative, taken and not yet answered; the server's again after this call
    * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection or stream closed first, or the head could not be sent
    */

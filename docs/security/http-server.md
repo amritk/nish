@@ -334,8 +334,7 @@ calls on Linux.
 - **Poll changes.** `h2Settle` changes a connection's registration only when
   the events wanted differ from the last ones set, and `h2Opened` starts that
   record at what it registers. The section's `h2c` and `upload` profiles fail
-  on one change when either is undone. A slot used again is armed for its own
-  socket: "h2c reused: all of it arrives on the second".
+  on one change when either is undone.
 
 ## Not pinned
 
