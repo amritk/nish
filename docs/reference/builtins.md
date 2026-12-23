@@ -4684,8 +4684,8 @@ the bytes sent, or a negative errno: -11 when the send buffer is full; -22 also 
 ### uncheckedGet
 
 `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
-which is the whole of the trade. The array holds numbers (`i32`, `i64`, `u8`,
-`u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
+which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
+`i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
 `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or
 f64), got string[] `` (NL2455). The index is an `i32`, so an `f64` one is ``
 `uncheckedGet` expects an argument of type i32, got f64 ``. A `readonly`

@@ -549,7 +549,7 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
   be shadowed, as every builtin import (above). A user function of the same
   name, with no import, is the user's function, as with every builtin.
 - **`uncheckedGet` and `uncheckedSet` take an array of numbers**: `i32`,
-  `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
+  `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64` elements, and nothing else
   is `` `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got string[] ``
   (NL2455). A number is copied in and out and held by nothing, so the store
   needs none of the escape and inline-array reasoning `xs[i] = v` carries. The
@@ -912,7 +912,7 @@ otherwise.
 
 - **`T` is `u32` or `u64`, one type for every operand.** A mask is a bit
   pattern, and the unsigned words are the only types whose all-ones is not also
-  a number with a sign: `i32`, `i64`, the narrow `u8` and `u16`, a ranged
+  a number with a sign: `i32`, `i64`, the narrow `i8`, `i16`, `u8` and `u16`, a ranged
   integer (an `i32` underneath, and named so), `f32`, `f64` and `boolean` are
   each `` `ctEq` takes u32 or u64 operands (convert with toU32 or toU64), got i64 ``
   (NL2399). A boolean in particular is not a mask: `ctEq` makes the mask

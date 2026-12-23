@@ -293,7 +293,7 @@ having no top-level code and therefore no initialisation order.
 - **The type annotation is required**, as on every other top-level declaration
   (`` Module constant `answer` needs a type annotation ``,
   `tests/cases/reject_const_no_annotation`), and so is an initialiser.
-- **The type must be a number type — `i32`, `i64`, `u8`, `u16`, `u32`,
+- **The type must be a number type — `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`,
   `u64`, `f32`, `f64` or `number` — or `boolean` or `string`.**
   A class or interface constant would need an allocation, and there is
   no code to run it (`` must be a number, boolean, string, or a `readonly`
@@ -402,7 +402,7 @@ code runs to build it and nothing can write it (`tests/cases/const_array_u8`,
 parameter all work, and `CLASS[c]` with `c: u8` into a 256-entry table is one
 load the bounds prover has already discharged.
 
-- **The element type is `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
+- **The element type is `i8`, `i16`, `u8`, `u16`, `u32`, `i32`, `i64` or `f64`** — the
   numbers whose bytes are their value. Anything else is
   `` Constant table `XS` cannot hold string ``
   (`tests/cases/reject_const_array_element_type`).
@@ -5833,7 +5833,7 @@ The spelling is TypeScript's own ambient declaration, and `declare` is a
 **A parameter is a scalar, a `CPtr`, a borrowed `string`, a typed-array
 buffer with its count or a borrowed `declare class`; a return is a scalar, a `CPtr` or
 a copied `string`** — `i32`,
-`i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
+`i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `boolean`, `void`, the foreign
 pointer below, `string` and `string | null` in either position, and
 [a buffer](#a-typed-array-parameter-a-buffer-and-its-count) and
 [a C struct](#a-declare-class-a-c-struct-lent-by-pointer) as a parameter. Any
@@ -5859,7 +5859,8 @@ stay correct without knowing anything about the callee.
 ABIs give the caller that job and a callee clang built reads the whole
 register, so the `declare` and every `call` carry `zeroext` on each such
 parameter and result; `toU8(511)` reaches C as 255
-(`tests/cases/ffi_narrow_zeroext`):
+(`tests/cases/ffi_narrow_zeroext`). A **parameter** carries it on every target;
+a **result** only where the C ABI promises it, [below](#calling-c):
 
 ```llvm
 declare i32 @widen_u8(i8 zeroext)
@@ -5874,6 +5875,17 @@ An `i8` or `i16` crosses as C's `signed char` or `short` the same way, with
 ```llvm
 declare i32 @widen_i8(i8 signext)
 declare signext i16 @halve_i16(i16 signext)
+```
+
+A callee clang built for AArch64 Linux or 64-bit Windows leaves the high bits of
+a narrow result undefined, and a C caller there those of a narrow argument. So
+on `aarch64-unknown-linux-gnu` and `x86_64-w64-windows-gnu` a narrow or `boolean`
+**result**, and a narrow or `boolean` **parameter of a Nish function C calls
+back**, has no `zeroext` or `signext`, and Nish extends the value itself where it
+widens it (`tests/cases/ffi_narrow_aarch64`, `ffi_narrow_windows`):
+
+```llvm
+declare i8 @ext8(i32)
 ```
 
 ### A `string` parameter: borrowed for the length of the call
@@ -6679,7 +6691,7 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
 - **A `CPtr` field is the target's `void *`**: eight bytes natively, four under
   `--profile wasi` (wasm32), where the struct's size and offsets are the ones
   clang gives the same C struct for that target (`tests/ffi-struct.js`).
-- **A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
+- **A field is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
   `CPtr | null`, or another `declare class`, embedded by value** — C's
   `struct timespec it_value;`, not a pointer to one. A `number` field is
   refused whatever the mode and however it is spelled — in parentheses, through a
@@ -6744,7 +6756,7 @@ declare i32 @clock_gettime(i32, %struct.Timespec*)
     16777216: `` its key must be `integer<0, Hi>` `` (NL2813,
     `tests/link/ffi_array_field_key`: a range from 1, a `string` key, a
     length past the limit).
-  - **An element is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32` or
+  - **An element is `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or
     `f64`**: `` which has no C element layout `` (NL2814,
     `ffi_array_field_element`: a `CPtr` and a `declare class` element).
   - **An index is checked.** The index is any value an array index takes,
@@ -7285,8 +7297,9 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   takes it. The loader passes a function through by reference when every
   value crosses as it stands, and wraps it once, at `load`, when a value
   converts. A `u32` or `u64` argument arrives signed and is read unsigned
-  (`>>> 0`, `BigInt.asUintN(64, …)`); a `u8` or `u16` argument needs nothing,
-  since the module zero-extends it. A `u8` or `u16` result is masked, a
+  (`>>> 0`, `BigInt.asUintN(64, …)`); an `i8`, `i16`, `u8` or `u16` argument
+  needs nothing, since the module extends it. A `u8` or `u16` result is masked,
+  an `i8` or `i16` one is sign-extended from its low bits, a
   `boolean` crosses as 0 or 1, and a ranged integer result is checked by the
   loader's `rangeOut` (`RangeError` naming the function).
 - **`--emit-ts` keeps the import** as written, pointing at the host file, so

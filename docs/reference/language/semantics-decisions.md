@@ -3,7 +3,7 @@
 # Semantics decisions
 
 - **Signed integer overflow is a checked panic; `wrappingAdd`,
-  `wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.** Every user-level `i32`/`i64` `add`/`sub`/
+  `wrappingSub` and `wrappingMul` from `nish:unsafe` wrap.** Every user-level `i8`/`i16`/`i32`/`i64` `add`/`sub`/
   `mul` — the binary operators, unary minus, `op=` on locals, fields and
   elements, `++`/`--` — either fits its type or stops the program with Rust's
   words, `attempt to add with overflow` (`subtract`, `multiply`, `negate`
@@ -88,8 +88,8 @@
   32-bit type and `b & 63` on a 64-bit one, so `x << 33` is `x << 1` and
   `x << -1` is `x << 31`, exactly as in JavaScript, rather than the poison
   LLVM produces for a shift at or beyond the operand's width. The narrow
-  unsigned widths mask to their own width (`b & 7` on a `u8`, `b & 15` on a
-  `u16`): JavaScript has no `u8` to be compatible with, and masking to the
+  widths mask to their own width (`b & 7` on an `i8` or a `u8`, `b & 15` on an
+  `i16` or a `u16`): JavaScript has neither to be compatible with, and masking to the
   width is the rule the other types already follow. A constant count is masked
   at compile time and emits no `and` at all; a variable one costs one
   instruction, which is the price of a language whose premise is that if it
@@ -1542,7 +1542,7 @@ when signed
   `reject_deny_panics_const_let`, `reject_deny_panics_const_call` and
   `reject_deny_panics_const_overflowing_conversion` stay refused)
 
-**`overflow`**: a signed `i32`/`i64` `+`, `-`, `*`, unary `-`, `++`, `--` or
+**`overflow`**: a signed `i8`/`i16`/`i32`/`i64` `+`, `-`, `*`, unary `-`, `++`, `--` or
 `op=` whose result does not fit: `attempt to add with overflow` and its
 siblings
 

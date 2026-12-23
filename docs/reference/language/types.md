@@ -164,7 +164,7 @@ interned, and two types are the same type exactly when they are the same
 
 ## Type rules
 
-- **Accepted type syntax**: `number`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+- **Accepted type syntax**: `number`, `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32`, `f64`, `boolean`,
   `string`, `void`, `T[]`, `Array<T>` (exactly one type argument:
   `` `Array` needs exactly one type argument ``), `readonly T[]` and
@@ -461,8 +461,8 @@ the same integer (`tests/differential/emit-ts.js`).
 ## Small signed integers
 
 `i8` and `i16` are signed integers of 8 and 16 bits: C's `signed char` and
-`short`. They keep every rule of `i32` at their own width, and the table below
-reads for them as it does for `i32`:
+`short`. They keep every rule of `i32` at their own width, and the `i32` column
+of the table under [Unsigned integers](#unsigned-integers) reads for them too:
 
 - **Arithmetic is checked at the type's own width.** `+`, `-`, `*`, unary `-`
   and `++` are `llvm.s{add,sub,mul}.with.overflow.i8` or `.i16` and a branch to
@@ -482,7 +482,10 @@ reads for them as it does for `i32`:
 A foreign buffer of either (`i8[]` as a `declare function` parameter) is refused
 as before, and `wrappingAdd`, `wrappingSub` and `wrappingMul` take `i32` and
 `i64` only. `--emit-ts` writes both types as `number` and keeps the check and
-the wrap of each conversion.
+the wrap of each conversion. A computed shift count is the exception: natively it
+is masked to `7` or `15` and in TypeScript to `31`, so `x << n` differs once `n`
+reaches the width, as it does for a `u8` and a `u16`, and `nish port` does not
+report it.
 
 ## Unsigned integers
 
@@ -584,8 +587,8 @@ over a width may spell either (`tests/cases/u_shift_logical`).
 The count is **masked to the operand width** rather than left undefined, which
 is what makes `x << 33` mean `x << 1` instead of the poison LLVM produces for a
 shift at or beyond the width. The mask is `31` at 32 bits and `63` at 64,
-matching JavaScript; `u8` and `u16` mask to `7` and `15`, their own widths,
-since JavaScript has no narrow unsigned type to be compatible with
+matching JavaScript; `i8` and `u8` mask to `7`, `i16` and `u16` to `15`, their
+own widths, since JavaScript has no narrow integer type to be compatible with
 (`tests/cases/bit_shift_narrow`). A literal count is masked in the emitter and
 written out already masked, so `x << 3` is one instruction and no `and` reaches
 the IR; only a computed count costs the mask

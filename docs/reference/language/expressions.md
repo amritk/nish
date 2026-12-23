@@ -35,7 +35,7 @@ under [Semantics decisions](semantics-decisions.md).
 | `** **=` | not supported | – |
 | `+x` | not supported | – |
 
-**`+ - * / %`** take two numbers of one type (`i32`, `i64`, `u8`, `u16`,
+**`+ - * / %`** take two numbers of one type (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`,
 `u32`, `u64`, `f32`, or `f64`) and give that type. On the signed integer
 widths an overflow branches to `nish_panic_overflow`
 ([Semantics decisions](semantics-decisions.md)); it is plain through a
@@ -244,7 +244,7 @@ the validator ([Forbidden constructs](forbidden-constructs-phase-0-validator.md#
 
 ## Checked integer division
 
-`a / b` and `a % b` on `i32` or `i64` follow Rust, not C: the divisor is
+`a / b` and `a % b` on a signed integer follow Rust, not C: the divisor is
 checked first, and a zero divisor or `MIN / -1` (`-2147483648 / -1`,
 `-9223372036854775808 / -1`, and the same for `%`) prints
 `attempt to divide by zero` or `attempt to divide with overflow` to stderr
@@ -321,7 +321,7 @@ divide with overflow` is simply unreachable on an unsigned type.
   `reject_arr_new_string`: `` would zero-fill with null string values ``).
   A length no array can hold panics with `array length out of range` before
   anything is allocated: past 2^31 − 1 under `--number-mode i32`, past 2^53
-  under `f64`, a negative `i32` or `i64` (a ranged integer is read as an
+  under `f64`, a negative `i8`, `i16`, `i32` or `i64` (a ranged integer is read as an
   `i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
   literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
   `tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](../../security/codegen.md), CG-1 and CG-2).
