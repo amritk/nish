@@ -10,7 +10,7 @@ import { Suite } from "nish/testing";
 import { H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame";
 import { H3_END, H3_ERROR, H3_NEED_MORE, Http3Connection } from "nish/net/http3";
 import { Http3Server } from "nish/net/http3-server";
-import { QUIC_FRAME_ACK_ECN, QUIC_FRAME_CONNECTION_CLOSE_APP, quicPushStream } from "nish/net/quic-frame";
+import { QUIC_ERROR_STREAM_LIMIT, QUIC_FRAME_ACK_ECN, QUIC_FRAME_CONNECTION_CLOSE, QUIC_FRAME_CONNECTION_CLOSE_APP, quicPushStream } from "nish/net/quic-frame";
 import { QUIC_RECOVERY_ECN_CAPABLE } from "nish/net/quic-recovery";
 import { n32, n64 } from "../net_quic_frame/typed";
 import { QcFound, qcFind } from "../net_quic_conn/common";
@@ -241,10 +241,39 @@ const closing = (t: Suite): void => {
   loop.server.stop();
 };
 
+/** Buffers for one request stream, and a client that opens a second: it loses its own connection and nobody else's. */
+const flooding = (t: Suite): void => {
+  const limits = new H3Limits();
+  limits.maxStreamsBidi = n64(1);
+  limits.maxStreamsUni = n64(3);
+  const loop = new LoopServer(h3QuicConfig(limits), n32(4), n32(0));
+  const all: Lean[] = connected(loop, limits, n32(2));
+  if (toI32(all.length) !== 2) {
+    t.fail("two clients with one request stream each", "a handshake failed");
+    return;
+  }
+  const more: u8[] = [];
+  quicPushStream(more, n64(4), n64(0), all[0].request, n32(0), toI32(all[0].request.length), true);
+  leanPacket(all[0], more, qmPlain());
+  const one: Lean[] = [all[1]];
+  asked(one, n32(0));
+  const now: i64 = n64(3000);
+  answer(loop, now, n32(1), h3Pattern(n32(3000)), all[1].names, all[1].values);
+  loop.server.flush(now);
+  const gone: Read = readAll(all[0], false);
+  const kept: Read = readAll(all[1], false);
+  const close: QcFound = qcFind(all[0].c.appPayloads, QUIC_FRAME_CONNECTION_CLOSE);
+  t.ok("a client that opens a stream past the one it may have is closed with STREAM_LIMIT_ERROR", gone.opened === gone.datagrams && close.found && close.frame.errorCode === QUIC_ERROR_STREAM_LIMIT);
+  t.ok("while the other client's request is answered", kept.bytes > 3000 && kept.opened === kept.datagrams);
+  t.eqI32("and only the slot of the first is free again", loop.server.busy(), n32(1));
+  loop.server.stop();
+};
+
 /** Every check of this file. */
 export const batchChecks = (t: Suite): void => {
   shared(t);
   refused(t);
   crowded(t);
   closing(t);
+  flooding(t);
 };
