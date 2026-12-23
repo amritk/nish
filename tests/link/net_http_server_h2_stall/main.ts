@@ -3,15 +3,20 @@
 // request freed, while a window that keeps opening, the stream's own or the
 // connection's, keeps the response alive, and a request the program has not
 // answered yet is left alone. A client that ends its input can open none.
+// A request whose body the program was still reading comes back hung up when
+// its response is reset while the program writes it, and not once the whole
+// answer was given.
 import { Secret, secret, wipe } from "nish:secret"
 import { netClose, netShutdown } from "nish:net"
 import { HANDLER_DROPPED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
-import { HttpServerRequest } from "nish/net/http-server"
+import { HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { Suite } from "nish/testing"
 import { H2cClient, TURNS } from "../net_http_server_carriers/client"
 import { Rig, RIG_BIG, rigLimits } from "../net_http_server_carriers/rig"
 import { H2_CANCEL_CODE, h2cHold, h2cOpen, h2cUntil } from "../net_http_server_matrix/rows"
+import { StreamClient } from "../net_http_server_stream/client"
+import { StreamRig } from "../net_http_server_stream/rig"
 import { getOf } from "../net_http2/peer"
 import { n32, n64 } from "../net_quic_frame/typed"
 import { leafPrivate } from "../net_tls_common/server"
@@ -190,12 +195,84 @@ const endedInput = (t: Suite, key: Secret<u8[]>): void => {
   netClose(c.fd)
 }
 
+/** Turns `rig` for `IDLE_MS`, past the pass after a reset. */
+const settle = (rig: StreamRig, key: Secret<u8[]>): void => {
+  const until: i64 = monotonicNanos() + toI64(IDLE_MS) * 1000000
+  while (monotonicNanos() < until) {
+    rig.step(n32(5), key)
+  }
+}
+
+/** Turns `rig`'s server until it hands over a request, which must be `r`, hung up and part answered: whether `end` then says the answer was dropped. */
+const comesBack = (rig: StreamRig, r: HttpServerRequest, key: Secret<u8[]>): boolean => {
+  const until: i64 = monotonicNanos() + SLOW_NANOS
+  while (monotonicNanos() < until) {
+    rig.h.waitSigned(n32(5), key)
+    if (rig.h.ready()) {
+      return rig.h.take() === r && rig.h.hungUp(r) && rig.h.end(r) === HANDLER_DROPPED
+    }
+  }
+  return false
+}
+
+/** Opens a stream on `/lazy`, whose body `streamBody` hands over in pieces, and leaves the body unfinished: the request the program is then reading, or null. */
+const unread = (rig: StreamRig, c: StreamClient, key: Secret<u8[]>): HttpServerRequest | null => {
+  if (!c.connect(key)) {
+    return null
+  }
+  c.open(n32(1), "/lazy", n32(1000), key)
+  for (let turn: i32 = 0; turn < TURNS && toI32(rig.reading.length) < 1; turn++) {
+    c.turn(key)
+  }
+  if (toI32(rig.reading.length) < 1) {
+    return null
+  }
+  const r: HttpServerRequest = rig.reading[0]
+  rig.forget(r)
+  return r
+}
+
+/** What a program reading a request's body is told when the response it wrote, more than the client's window, is reset. */
+const streamedRequests = (t: Suite, key: Secret<u8[]>): void => {
+  const limits = new HttpServerLimits()
+  limits.idleTimeout = IDLE_MS
+  const rig = new StreamRig(limits, n32(4))
+  const big: u8[] = new Array<u8>(RIG_BIG)
+  const none: u8[][] = []
+  const reset: string = `RST_STREAM 1 ${H2_CANCEL_CODE}`
+
+  const pieces = new StreamClient(rig, false)
+  const written: HttpServerRequest | null = unread(rig, pieces, key)
+  t.ok("an answer written before the body ends: the program holds the request", written !== null)
+  if (written !== null) {
+    rig.h.start(written, n32(200), none, none, RIG_BIG)
+    rig.h.write(written, big, n32(0), RIG_BIG)
+    t.ok("and is handed it again, hung up, once the client takes nothing", comesBack(rig, written, key))
+    t.ok("its stream reset with CANCEL", pieces.awaitFrame(reset, key))
+    settle(rig, key)
+    t.ok("and only once", rig.hung === 0)
+  }
+  pieces.close()
+
+  const whole = new StreamClient(rig, false)
+  const sent: HttpServerRequest | null = unread(rig, whole, key)
+  t.ok("an answer sent whole before the body ends: the program held the request", sent !== null)
+  if (sent !== null) {
+    rig.h.send(sent, n32(200), rig.text, big, n32(0), RIG_BIG)
+    t.ok("its stream is reset with CANCEL once the client takes nothing", whole.awaitFrame(reset, key))
+    settle(rig, key)
+    t.ok("and the program is not handed the request", rig.hung === 0)
+  }
+  whole.close()
+}
+
 export const main = (): i32 => {
   const t = new Suite("http server h2 stall")
   const key: Secret<u8[]> = secret(leafPrivate())
   shutWindow(t, key)
   slowWindows(t, key)
   endedInput(t, key)
+  streamedRequests(t, key)
   wipe(key)
   return t.done()
 }

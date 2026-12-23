@@ -1,4 +1,7 @@
 PASS  the fixtures are written
+PASS  h2c: every unread file is answered
+PASS  h2c: and they hold less than half of one
+PASS  h2c: and are closed with their clients
 PASS  HTTP/1.1: growing parts of a file arrive whole
 PASS  HTTP/1.1: and hold less than their sum
 PASS  HTTP/1.1: a part of several buffers is that part and no more
@@ -10,9 +13,6 @@ PASS  handler: and nothing is left open
 PASS  HTTP/1.1: every unread file is answered
 PASS  HTTP/1.1: and they hold less than half of one
 PASS  HTTP/1.1: and are closed with their clients
-PASS  h2c: every unread file is answered
-PASS  h2c: and they hold less than half of one
-PASS  h2c: and are closed with their clients
 PASS  handler: every unread file is answered
 PASS  handler: and they hold less than half of one
 PASS  handler: and are closed with their clients
@@ -24,6 +24,8 @@ PASS  HTTP/1.1: a second file is open
 PASS  HTTP/1.1: and closed when its client goes away
 PASS  HTTP/1.1: a file cut short is filled to its length with zeros
 PASS  HTTP/1.1: and closed
+PASS  HTTP/1.1: a file replaced by a rename arrives as it was
+PASS  HTTP/1.1: and is closed too
 PASS  h2c: a file waiting for its client is open
 PASS  h2c: read late, it arrives whole
 PASS  h2c: and is closed, its connection kept
@@ -32,6 +34,8 @@ PASS  h2c: a second file is open
 PASS  h2c: and closed when its client goes away
 PASS  h2c: a file cut short is filled to its length with zeros
 PASS  h2c: and closed
+PASS  h2c: a file replaced by a rename arrives as it was
+PASS  h2c: and is closed too
 PASS  handler: a file waiting for its client is open
 PASS  handler: read late, it arrives whole
 PASS  handler: and is closed, its connection kept
@@ -40,6 +44,8 @@ PASS  handler: a second file is open
 PASS  handler: and closed when its client goes away
 PASS  handler: a file cut short is filled to its length with zeros
 PASS  handler: and closed
+PASS  handler: a file replaced by a rename arrives as it was
+PASS  handler: and is closed too
 PASS  h2c: the file of a stream is open
 PASS  h2c: and closed when the client resets it
 PASS  h2c: and then the connection
@@ -61,4 +67,4 @@ PASS  h2c: and file and connection are closed
 PASS  handler: a file is open when the server drains
 PASS  handler: it still arrives whole
 PASS  handler: and file and connection are closed
-net static slow reader: 63 passed, 0 failed, 0 skipped
+net static slow reader: 69 passed, 0 failed, 0 skipped

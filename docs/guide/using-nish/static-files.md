@@ -172,8 +172,19 @@ Files of at most `maxCachedBytes` are kept in memory, at most `maxEntries`
 of them, the oldest replaced first. Every request looks at the file on disk
 again, and a file whose size or modification time changed is read again
 before it is sent, under a new ETag; a removed file is a 404. A larger file
-is read from disk for each request. You can deploy by replacing files under
-a running server.
+is read from disk for each request, and stays open while it is sent.
+
+You can deploy by replacing files under a running server, if you replace them
+by rename: write the new file beside the old one, then rename it over the old
+name. A response already under way then finishes with the old file. Do not
+write over a file in place: a response under way sends whatever is on disk
+when it reaches each part, and zeros where the file has become shorter.
+
+Each response sending a larger file holds one open file: up to
+`HttpServerLimits.requests` of them (1024 by default), or the `slots` of an
+`HttpHandler` (256). They count against the process's open-file limit
+(`ulimit -n`), often 1024, together with its connections, so raise that limit
+for a server that sends many large files at once.
 
 | `StaticLimits` | Default | Range |
 | --- | --- | --- |

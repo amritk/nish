@@ -19,4 +19,11 @@ PASS  its input ended, the waiting response is reset
 PASS  without waiting for idleTimeout
 PASS  the request the program holds is not
 PASS  and is answered
-http server h2 stall: 21 passed, 0 failed, 0 skipped
+PASS  an answer written before the body ends: the program holds the request
+PASS  and is handed it again, hung up, once the client takes nothing
+PASS  its stream reset with CANCEL
+PASS  and only once
+PASS  an answer sent whole before the body ends: the program held the request
+PASS  its stream is reset with CANCEL once the client takes nothing
+PASS  and the program is not handed the request
+http server h2 stall: 28 passed, 0 failed, 0 skipped

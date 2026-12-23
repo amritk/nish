@@ -8,13 +8,13 @@
 //      reset, when it takes nothing for the carrier's `idleTimeout`, and after
 //      `drain`, which lets the response finish first.
 //   4. A file cut short while it is sent is followed by zeros to the length
-//      the head declared.
+//      the head declared, and one replaced by a rename arrives as it was.
 //   5. One connection asking for longer and longer parts of a file holds the
 //      longest of them, not their sum.
 //
 // Descriptors are counted in this process, as the difference from a count of
 // its own, so what the runner leaves open does not matter.
-import { appendFileSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "nish:fs"
+import { appendFileSync, mkdirSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "nish:fs"
 import { Suite } from "nish/testing"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 import { PERIOD, SlowClient } from "./client"
@@ -191,6 +191,24 @@ const shortened = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
   t.ok(`${name}: and closed`, holds(rig, fds, 0))
 }
 
+/** Item 4 on `port`, for a file another takes the name of while it is sent. */
+const renamed = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
+  if (!writeBig("cut.bin")) {
+    t.ok(`${name}: cut.bin is written again`, false)
+    return
+  }
+  const fds: i32 = openFds()
+  const already: i32 = rig.served
+  const c = new SlowClient(rig, port, "cut.bin")
+  const answered: boolean = served(rig, already + 1)
+  const swapped: boolean = writeFileSync(`${WWW}/new.bin`, "abc").isOk() && renameSync(`${WWW}/new.bin`, `${WWW}/cut.bin`).isOk()
+  c.open()
+  c.readBody(SIZE)
+  t.ok(`${name}: a file replaced by a rename arrives as it was`, answered && swapped && c.body === SIZE && c.whole && c.zeros === 0)
+  c.close()
+  t.ok(`${name}: and is closed too`, holds(rig, fds, 0))
+}
+
 /** Item 5 on `port`, an HTTP/1.1 one: `small.bin` comes first, so the connection has no buffer of its own yet. */
 const parts = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
   const fds: i32 = openFds()
@@ -225,14 +243,17 @@ export const main = (): i32 => {
   const rig = new SlowRig(LONG_MS)
   const names: string[] = ["HTTP/1.1", "h2c", "handler"]
   const ports: i32[] = [rig.h1Port, rig.h2cPort, rig.handlerPort]
+  // h2c comes before anything else that grows buffers: a larger array the
+  // process already has would hide what its unread files hold.
+  memory(t, rig, names[1], ports[1])
   parts(t, rig, names[0], ports[0])
   parts(t, rig, names[2], ports[2])
-  for (let k: i32 = 0; k < toI32(names.length); k++) {
-    memory(t, rig, names[k], ports[k])
-  }
+  memory(t, rig, names[0], ports[0])
+  memory(t, rig, names[2], ports[2])
   for (let k: i32 = 0; k < toI32(names.length); k++) {
     late(t, rig, names[k], ports[k])
     shortened(t, rig, names[k], ports[k])
+    renamed(t, rig, names[k], ports[k])
   }
   cancelled(t, rig)
   rig.unlisten()
