@@ -252,6 +252,20 @@ export const repeatChecks = (): i32 => {
   const step = new Step(200, monday, plain, none);
   c.conn.respond(id, 200, namesOf(plain), valuesOf(plain), true);
   t.eqStr("the refusals left the next block as it was", sent(c), take(alone, id, step));
+  // Every answer above is the same bytes whether the block was repeated or made
+  // again. So this one marks the kept block, and keeps a field that no program
+  // could have sent: the mark goes out, and the field is not checked.
+  const marked: Client = quiet();
+  take(marked, 1, step);
+  const kept: HpackRepeat = marked.conn.headBlock;
+  const size: i32 = toI32(kept.block.length);
+  t.ok("a block is kept to be marked", size > 0);
+  kept.block.push(toU8(90));
+  kept.keep(httpFieldBytes("x-more"), httpFieldBytes("a\r\nb"));
+  marked.wire.headers(3, getOf("/"), H2_FLAG_END_STREAM);
+  marked.send();
+  t.ok("a field in the kept block is not checked again", marked.conn.respond(3, 200, namesOf(split), valuesOf(split), true) === 0);
+  t.ok("and the kept bytes are what goes out", sent(marked).endsWith("5a") && toI32(kept.block.length) === size + 1);
   // Nothing one peer was answered with stays for the next.
   id = id + 2;
   c.wire.headers(id, getOf("/"), H2_FLAG_END_STREAM);

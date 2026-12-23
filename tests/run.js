@@ -71374,6 +71374,13 @@ if (selects("gfx-page-scope")) {
 // made it three. A round of `records` still costs two reads a connection in
 // `Http2TlsServer`'s `TlsTcpServer`; the two that `Http2TlsServer` made
 // beside them were a thousand more over the run.
+// What the program sends between turns is stamped by the clock, not by the
+// turn before: `records` falls a thousand short of `least` when it is not.
+// A turn that sends what the last one left measures its wait after that send,
+// so the wait still ends at the nearest deadline. `h1` has each send take
+// 400 ms by the clock the server reads, with the next sweep at most a second
+// from the turn before: 601 ms is the longest right wait, and one measured
+// before the send is about 1000.
 // LD_PRELOAD is Linux's; that the deadlines hold is checked everywhere, by
 // `link/net_http2_tls`.
 if (!only || "net_http2_tls_clock".includes(only)) {
@@ -71402,7 +71409,7 @@ if (!only || "net_http2_tls_clock".includes(only)) {
       // `least` fails a counter that has stopped seeing the server's reads.
       for (const [profile, what, least, most] of [
         ["waits", "1000 idle waits", 2000, 2100],
-        ["records", "64 rounds of a request on each of 16 connections", 2048, 5000],
+        ["records", "64 rounds of a request on each of 16 connections", 4200, 5000],
       ]) {
         const ran = spawnSync(exe, [profile], {
           cwd: dir,
@@ -71417,6 +71424,18 @@ if (!only || "net_http2_tls_clock".includes(only)) {
           shown(ran)
         )
       }
+      const slow = spawnSync(exe, ["h1"], {
+        cwd: dir,
+        encoding: "utf8",
+        timeout: 60000,
+        env: { ...process.env, LD_PRELOAD: shim, SEND_MS: "400" },
+      })
+      const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
+      check(
+        "net_http2_tls_clock: a turn that sends before it waits still wakes by the next sweep",
+        slow.status === 0 && waited !== null && Number(waited[1]) > 0 && Number(waited[1]) <= 601,
+        shown(slow)
+      )
     }
   }
 }

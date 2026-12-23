@@ -248,15 +248,15 @@ export class Http2TlsServer {
 
   /**
    * Sets the instant, in `monotonicNanos`, that the server stamps an accept
-   * and a connection's activity with until the next `tick`: a loop that calls
+   * and a connection's activity with until the next `tick`. A loop that calls
    * it once a pass spares the clock reads that reading and writing each
-   * connection would make, and a timeout runs out no later for it, sooner by
-   * the pass's length at most. 0
-   * goes back to reading the clock at each stamp, which is what a server that
-   * is never ticked does. An instant earlier than the last one given, or than
-   * the last `expire`, can make `expire` close a slot late.
+   * connection would make; a timeout then runs out no later, and sooner by
+   * at most the pass's length. An instant earlier than the last one given, or
+   * than the last `expire`, can make `expire` close a slot late.
    *
-   * @param now the current time in `monotonicNanos`, or 0
+   * @internal Called by `HttpServer.wait` in std/net/http-server.ts.
+   * @param now The current time in `monotonicNanos`, or 0 to read the clock at
+   *   each stamp again, as a server never ticked does.
    */
   tick(now: i64): void {
     this.ticked = now

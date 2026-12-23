@@ -1771,16 +1771,20 @@ export class HttpServer {
     for (let id: i32 = 0; id < watched; id++) {
       fired[id] = false
     }
-    // A starved slot driven here may read a head, so it reads the clock of now,
-    // and the wait below is measured from the same reading.
+    // A starved slot driven here may read a head, so it reads the clock of now.
     let now: i64 = monotonicNanos()
     this.turnAt = now
     const h2: Http2TlsServer | null = this.h2
     if (h2 !== null) {
       h2.tick(now)
     }
+    const worked: boolean = this.unsentCount > 0 || toI32(this.starved.length) > this.starvedHead
     this.flushUnsent()
     this.feedStarved()
+    if (worked) {
+      // A wait measured from before that work would end after its deadline by as long as the work took.
+      now = monotonicNanos()
+    }
     let timeout: i32 = this.queueCount > 0 ? 0 : timeoutMs
     timeout = this.restListener(this.h1Fd, HTTP_SERVER_H1_LISTENER, now, timeout)
     timeout = this.restListener(this.h2Fd, HTTP_SERVER_H2_LISTENER, now, timeout)
