@@ -66,7 +66,7 @@ const pathOf = (steps) =>
 /** What `reference.ts` prints for `document` when it answers what jsonc-parser does, offsets in units. */
 const wantedLines = ({ errors, strict, rows }, mode) => [
   rows.length === 0 ? "none" : "tree",
-  ...((mode === "strict" ? strict : undefined) ?? errors).map(
+  ...(mode === "strict" ? (strict ?? errors) : errors).map(
     ([name, offset, length]) => `error ${name} ${offset} ${offset + length}`
   ),
   ...rows.map(([steps, start, end, shown, ...key]) =>

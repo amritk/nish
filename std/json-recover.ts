@@ -379,9 +379,7 @@ export class JsonRecoverReader {
    * @returns the offset, or `-1` when there is no error `i`.
    */
   errorStart(i: i32): i32 {
-    return i < 0 || i >= this.listedTop
-      ? -1
-      : this.side(intAt(this.listed, i), this.foundStart, this.keyStart)
+    return this.side(i, this.foundStart, this.keyStart)
   }
 
   /**
@@ -392,7 +390,7 @@ export class JsonRecoverReader {
    *   end of the text, or `-1` when there is no error `i`.
    */
   errorEnd(i: i32): i32 {
-    return i < 0 || i >= this.listedTop ? -1 : this.side(intAt(this.listed, i), this.foundEnd, this.keyEnd)
+    return this.side(i, this.foundEnd, this.keyEnd)
   }
 
   /** Marks the repeats of the objects a read that ended early left open: they are errors before its end. */
@@ -403,8 +401,12 @@ export class JsonRecoverReader {
     }
   }
 
-  /** The entry of `found` or of `keys` that a `listed` entry stands for. */
-  private side(at: i32, found: i32[], keys: i32[]): i32 {
+  /** The entry of `found` or of `keys` that error `i` stands for, or `-1` when there is no error `i`. */
+  private side(i: i32, found: i32[], keys: i32[]): i32 {
+    if (i < 0 || i >= this.listedTop) {
+      return -1
+    }
+    const at: i32 = intAt(this.listed, i)
     return at < 0 ? intAt(keys, -1 - at) : intAt(found, at)
   }
 
@@ -504,11 +506,14 @@ export class JsonRecoverReader {
     return value
   }
 
+  /** Whether the innermost container is an array. */
+  private inArray(): boolean {
+    return intAt(this.openKind, plusOf(this.depth, -1)) === JSON_RECOVER_OPEN_ARRAY
+  }
+
   /** The mark that closes the innermost container. */
   private closer(): i32 {
-    return intAt(this.openKind, plusOf(this.depth, -1)) === JSON_RECOVER_OPEN_ARRAY
-      ? JSON_RECOVER_CLOSE_ARRAY
-      : JSON_RECOVER_CLOSE_OBJECT
+    return this.inArray() ? JSON_RECOVER_CLOSE_ARRAY : JSON_RECOVER_CLOSE_OBJECT
   }
 
   /** Opens the container the current token starts, or ends the read when it is one too deep. */
@@ -547,7 +552,7 @@ export class JsonRecoverReader {
       this.report(JSON_RECOVER_ERR_COMMA_EXPECTED)
     }
     putInt(this.openComma, d, 1)
-    if (intAt(this.openKind, d) === JSON_RECOVER_OPEN_ARRAY) {
+    if (this.inArray()) {
       return JSON_RECOVER_AT_VALUE
     }
     if (this.kind !== JSON_RECOVER_QUOTE) {
@@ -605,15 +610,14 @@ export class JsonRecoverReader {
 
   /** Gives the innermost container the value just read, or reports that there is none and skips on. */
   private hold(value: i32): void {
-    const d: i32 = plusOf(this.depth, -1)
     if (value < 0) {
       this.report(JSON_RECOVER_ERR_VALUE_EXPECTED)
       this.skip()
-    } else if (intAt(this.openKind, d) === JSON_RECOVER_OPEN_ARRAY) {
+    } else if (this.inArray()) {
       putInt(this.items, this.itemTop, value)
       this.itemTop = plusOf(this.itemTop, 1)
     } else {
-      putInt(this.keyValue, intAt(this.openLast, d), value)
+      putInt(this.keyValue, intAt(this.openLast, plusOf(this.depth, -1)), value)
     }
   }
 
@@ -661,7 +665,7 @@ export class JsonRecoverReader {
   /** Closes the innermost container at the current token, its closing mark or the end of the text. */
   private close(doc: JsonDocument): i32 {
     const d: i32 = plusOf(this.depth, -1)
-    const isArray: boolean = intAt(this.openKind, d) === JSON_RECOVER_OPEN_ARRAY
+    const isArray: boolean = this.inArray()
     const first: i32 = intAt(this.openFirst, d)
     const v: i32 = isArray
       ? this.closeArray(doc, first)
@@ -798,7 +802,10 @@ export class JsonRecoverReader {
     }
   }
 
-  /** Compares keys `a` and `b` by their bytes: below, at or above zero. */
+  /**
+   * Compares keys `a` and `b` by their bytes: below, at or above zero. Not
+   * `compareBytes`, whose `Result` is memory for each of a sort's comparisons.
+   */
   private compareKeys(a: i32, b: i32): i32 {
     const bytes: u8[] = this.bytes
     const aLength: i32 = intAt(this.keyLength, a)

@@ -97,14 +97,11 @@ const membersOf = (node) => {
   const kept = new Map()
   for (const { key, start, end, value } of node.members) {
     if (value !== null) {
-      kept.set(key, { key, start, end, value, ...pick(kept.get(key)), last: value })
+      kept.set(key, { ...(kept.get(key) ?? { key, start, end }), value })
     }
   }
   return [...kept.values()]
 }
-
-/** The place a repeated key keeps: its first member's. */
-const pick = (first) => (first === undefined ? {} : { start: first.start, end: first.end, value: first.value })
 
 /** What a value says itself: a bracket for a container, `s` and a string, or `n` and a number, `true`, `null`. */
 const shown = (node) => {
@@ -119,7 +116,7 @@ const rowsOf = (node, path, key) => [
   [path, node.start, node.end, shown(node), ...key],
   ...(node.type === "array" ? node.items.flatMap((item, i) => rowsOf(item, [...path, i], [])) : []),
   ...(node.type === "object"
-    ? membersOf(node).flatMap(({ key: name, start, end, last }) => rowsOf(last, [...path, name], [start, end]))
+    ? membersOf(node).flatMap(({ key: name, start, end, value }) => rowsOf(value, [...path, name], [start, end]))
     : []),
 ]
 
@@ -130,7 +127,7 @@ const dataOf = (node) => {
   }
   return node.type === "array"
     ? node.items.map(dataOf)
-    : Object.fromEntries(membersOf(node).map(({ key, last }) => [key, dataOf(last)]))
+    : Object.fromEntries(membersOf(node).map(({ key, value }) => [key, dataOf(value)]))
 }
 
 /** An `ast` node of `@stoplight/json` has the ranges of `node`, and so has everything in it. */
@@ -186,7 +183,7 @@ export const upstreamOf = ({ parseWithPointers, visit }, { name, text }) => {
     isDeepStrictEqual(got, wanted) &&
     (root === null
       ? data === undefined
-      : isDeepStrictEqual(JSON.stringify(sorted(data)), JSON.stringify(sorted(dataOf(root)))) && sameRanges(root, ast))
+      : JSON.stringify(sorted(data)) === JSON.stringify(sorted(dataOf(root))) && sameRanges(root, ast))
   if (!agrees && !quirk) {
     const both = JSON.stringify({ got, wanted, data, root }, null, 1)
     throw new Error(`@stoplight/json does not answer what jsonc-parser reports for "${name}": ${both}`)
