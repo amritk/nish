@@ -148,7 +148,7 @@ Keep secrets in files only this user can read.
 
 `CRED_BACKEND_KEYCHAIN: i32`
 
-Keep secrets in the macOS Keychain; every call answers `CRED_E_STORE` on another system.
+Keep secrets in the macOS Keychain. A store made with it on another system cannot be used.
 
 </scalar-card>
 
@@ -164,7 +164,7 @@ The account name is empty, longer than `CRED_MAX_ACCOUNT` bytes, or has a contro
 
 `CRED_E_LOCATION: i32`
 
-No usable directory: no absolute base in the environment, or a service name that is no directory name.
+No usable directory: no absolute base in the environment, a service name that is no directory name, or a keychain path that is refused.
 
 </scalar-card>
 

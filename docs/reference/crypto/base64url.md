@@ -165,8 +165,8 @@ A fresh array of the decoded bytes, or `null` when `text` is not
 
 The bytes that the padded standard base64 in `text[start .. start + length)`
 spells, written into `out` from `at`, or -1 unless it is their one canonical
-spelling, by `base64StdPadDecode`'s rules and its masks. It never panics and
-allocates nothing. The characters are judged once, after the last, so a
+spelling, by `base64StdPadDecode`'s rules and its masks. It never
+panics. The characters are judged once, after the last, so a
 refused text has already been written over `out` from `at`: a caller wipes
 `out` on -1 as it does on success.
 
@@ -338,9 +338,9 @@ The index in `out` just past the text, `at + 4 × ceil(length / 3)`.
 ### base64StdPadEncodeRange
 
 `base64StdPadEncode` of `data[start .. start + length)`, written into `out`
-from `at` as the bytes of its characters, or -1. It never panics and
-allocates nothing, so a caller that holds a secret in a buffer, and is
-itself held to no panics, can encode it there and wipe both ends.
+from `at` as the bytes of its characters, or -1. It never panics, so a
+caller that holds a secret in a buffer, and is itself held to no panics,
+can encode it there and wipe both ends.
 
 ```ts
 const base64StdPadEncodeRange: (

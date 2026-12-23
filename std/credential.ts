@@ -377,10 +377,10 @@ const nameOf = (entry: string): string => {
 
 /** The line of `entries` that names `name`, or "". */
 const entryOf = (entries: readonly string[], name: string): string => {
-  const inFile: string = FILE_PREFIX + name
-  const inKeychain: string = KEYCHAIN_PREFIX + name
+  // An entry is a backend, a space and a hex name, so its end tells.
+  const end: string = ` ${name}`
   for (const entry of entries) {
-    if (entry === inFile || entry === inKeychain) {
+    if (entry.endsWith(end)) {
       return entry
     }
   }
@@ -402,7 +402,7 @@ const parseIndex = (text: string): string[] | null => {
     } else if (ended) {
       // Only the empty piece after the last newline may follow the count line.
       return line === "" && i === toI32(lines.length) - 1 ? entries : null
-    } else if (line === `end ${entries.length}`) {
+    } else if (line.startsWith("end ") && line === `end ${entries.length}`) {
       ended = true
     } else {
       const name: string = nameOf(line)
@@ -773,13 +773,9 @@ export class CredentialStore {
     // writer that is killed, or whose second write fails, can leave a name
     // with no file, and never the reverse.
     for (const entry of entries) {
-      if (toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX)) {
-        out.push(accountOf(entry.slice(9)))
-      } else if (
-        toI32(entry.length) >= 5 &&
-        inspect(`${this.dir}/${entry.slice(5)}`, KIND_FILE) !== PATH_MISSING
-      ) {
-        out.push(accountOf(entry.slice(5)))
+      const name: string = nameOf(entry)
+      if (entry.startsWith(KEYCHAIN_PREFIX) || inspect(`${this.dir}/${name}`, KIND_FILE) !== PATH_MISSING) {
+        out.push(accountOf(name))
       }
     }
     this.finish(CRED_OK, "")
