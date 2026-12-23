@@ -41,7 +41,7 @@ export const isCSpelling = (text: string, nested: boolean): boolean => {
 }
 
 /** Whether `c` can be inside a C identifier; every byte past ASCII is taken to be. */
-const isWordByte = (c: i32): boolean =>
+const isMacroNameByte = (c: i32): boolean =>
   (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c >= 128
 
 /** Whether the C text `text` holds the identifier `word`. */
@@ -49,8 +49,8 @@ export const holdsWord = (text: string, word: string): boolean => {
   let at = word.length > 0 ? text.indexOf(word) : -1
   while (at >= 0) {
     const end = at + word.length
-    const before = at > 0 && at <= text.length && isWordByte(text.charCodeAt(at - 1))
-    if (!before && !(end < text.length && isWordByte(text.charCodeAt(end)))) {
+    const before = at > 0 && at <= text.length && isMacroNameByte(text.charCodeAt(at - 1))
+    if (!before && !(end < text.length && isMacroNameByte(text.charCodeAt(end)))) {
       return true
     }
     at = text.indexOf(word, at + 1)
