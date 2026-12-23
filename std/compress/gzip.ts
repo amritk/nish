@@ -28,6 +28,8 @@
  * member does not fit or a window is outside its array; a caller sends the
  * body as it is on `< 0`. `gzipFixedBound(len)` bytes always hold the member.
  * `GzipFixedCompressor` writes the same bytes from tables it owns.
+ * `GzipCompressor.compressSmall` spends 2 to 2.8 times as long on dynamic
+ * codes, for a member about the size level 1 writes.
  *
  * **Reading is strict.** A header with a method other than 8 or a reserved
  * flag bit is `GZIP_ERR_HEADER`; `FEXTRA`, `FNAME`, `FCOMMENT` and `FHCRC` are
@@ -89,7 +91,8 @@ export const GZIP_ERR_FINISHED: i32 = -20
 
 /**
  * A window outside its array, answered with nothing read or written by
- * `GzipCompressor.compress`, `GzipFixedCompressor.compress`, `gzipInto`,
+ * `GzipCompressor.compress` and `compressSmall`,
+ * `GzipFixedCompressor.compress`, `gzipInto`,
  * `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
  * and `GzipReader.feed` and `read`. It changes no state: the call may be
  * made again with a window that fits.
@@ -328,6 +331,50 @@ export class GzipCompressor {
       return DEFLATE_NO_ROOM
     }
     const end: i32 = this.deflater.compress(src, off, len, out, body)
+    return end < 0
+      ? DEFLATE_NO_ROOM
+      : gzipTrailer(out, end, this.crc.update(toU32(0), src, off, len), toU32(len))
+  }
+
+  /**
+   * Compresses `src[off .. off + len)` into `out[at .. at + room)` as one gzip
+   * member with `Deflater.compressSmall`, the encoder for short inputs such
+   * as an HTTP response body, and answers where it ends. The level
+   * matters only past index 2^30 - 1. `compressBound(len)` always fits, and a
+   * caller passing the most it will take learns that the input does not shrink.
+   * A window outside its array is `GZIP_ERR_WINDOW`. Allocates nothing.
+   *
+   * @param src The array that holds the data to compress.
+   * @param off Where in `src` the data starts.
+   * @param len How many bytes of data to compress.
+   * @param out The caller's array the member is written into.
+   * @param at Where in `out` the member starts.
+   * @param room How many bytes of `out` from `at` the member may use; the
+   *   window `out[at .. at + room)` must lie inside `out`.
+   * @returns The index in `out` one past the member's last byte, so the
+   *   member is `out[at .. result)`; or `DEFLATE_NO_ROOM`, after which the
+   *   bytes of `out[at .. at + room)` may have been overwritten and mean
+   *   nothing; or `GZIP_ERR_WINDOW`, with nothing written.
+   */
+  compressSmall(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32 {
+    if (!gzipInside(src, off, len) || !gzipInside(out, at, room)) {
+      return GZIP_ERR_WINDOW
+    }
+    if (room < GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE) {
+      return DEFLATE_NO_ROOM
+    }
+    const body: i32 = gzipWriteHeader(out, at, 1)
+    if (body < 0) {
+      return DEFLATE_NO_ROOM
+    }
+    const end: i32 = this.deflater.compressSmall(
+      src,
+      off,
+      len,
+      out,
+      body,
+      toI32(toI64(room) - toI64(GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE))
+    )
     return end < 0
       ? DEFLATE_NO_ROOM
       : gzipTrailer(out, end, this.crc.update(toU32(0), src, off, len), toU32(len))

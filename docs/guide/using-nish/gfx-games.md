@@ -1285,7 +1285,9 @@ hardware acceleration off, or the GPU or its driver blocked) or
 `"no-device"` (the adapter would not open a device). Its `advice` is a
 sentence or two to show the viewer, worded for their browser: Firefox on
 Linux, for one, is told the `about:config` setting that turns WebGPU on, and
-Chrome the `chrome://flags` entry.
+Chrome the `chrome://flags` entry. The sentence comes from
+`page-gfx-advice.mjs`, fetched only when it is needed: if that file does not
+load, `advice` is `""`, so give the page a sentence of its own.
 
 ```js
 import { gfxSupport, startGfx } from "nish/page/gfx";
@@ -1294,7 +1296,7 @@ const support = await gfxSupport();
 if (support.ok) {
   await startGfx(document.querySelector("canvas"), "square.wasm");
 } else {
-  document.querySelector("#notice").textContent = support.advice;
+  document.querySelector("#notice").textContent = support.advice || "This game needs WebGPU.";
 }
 ```
 
@@ -1423,13 +1425,40 @@ if (voice !== GFX_NO_VOICE) {
 }
 ```
 
+`gfxPlaySoundWith` takes a rate and a cutoff as well, for a sound at another
+pitch, far off or behind a wall:
+
+```ts
+import { gfxMasterVolume, gfxPlaySoundWith } from "nish/gfx/audio"
+
+// Behind a wall: quieter, and muffled, fading out the more it is above 600 Hz.
+gfxPlaySoundWith(COIN, 0.5, 0.3, 1.0, 600.0)
+// An octave up, so over in half the time, with no filter.
+gfxPlaySoundWith(COIN, 0.8, 0.0, 2.0, 20000.0)
+// Everything at half its loudness, what already plays too.
+gfxMasterVolume(0.5)
+```
+
+The rate runs from 0.25 to 4 times the sound's own speed, and the cutoff of
+the low-pass filter from 20 to 20000 Hz, where 20000 is no filter. Both are
+set when the sound starts and hold until it ends. For distance, work out the
+volume and the cutoff from how far the sound is when you play it.
+
 The limits are fixed, and a sound past one is refused with `GFX_NO_SOUND`
 (-1): at most 64 sounds, 1048576 samples between them (about 22 s at 48
-kHz), at a rate from 8000 to 96000 Hz. Sixteen voices play at once; a play
+kHz), at a rate from 8000 to 96000 Hz. Twenty-four voices play at once; a play
 with all of them busy answers `GFX_NO_VOICE` (-1) and is dropped, as is a
 play of an id `gfxAddSound` never gave. A volume past 0 to 1 and a pan past
--1 to 1 are held to the nearest end, and a NaN is held to 0. A voice is busy
-until its sound ends or `gfxStopSound` frees it.
+-1 to 1 are held to the nearest end, and a NaN is held to 0. A rate or a
+cutoff out of range is held the same way, and a NaN there is the sound's own
+speed or no filter. A voice is busy until its sound ends, sooner at a higher
+rate, or until `gfxStopSound` frees it.
+
+Many loud sounds at once do not clip. The voices are added up, and a sum up to
+0.8 is left as it is; above that it is bent so that it never reaches 1. A sound in the centre is
+about 0.7 as loud on a page as natively, because the browser pans by power, so
+the same mix starts to bend a little later there. A filtered sound rings on for
+a moment after its last sample on a page, and stops at it natively.
 
 `gfxMute(true)` silences every sound, playing or to come, without changing
 what plays: a voice a muted play takes stays busy for the sound's length.

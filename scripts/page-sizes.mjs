@@ -37,9 +37,13 @@ import ts from "typescript"
  */
 const CEILINGS = {
   "page-frame.mjs": 5482, // measured 5,323
-  "page-game.mjs": 5898, // measured 5,727
-  "page-gfx.mjs": 25172, // measured 24,439
+  "page-game.mjs": 5898, // measured 5,797
+  "page-gfx-advice.mjs": 872, // measured 847
+  "page-gfx-audio.mjs": 1826, // measured 1,773
+  "page-gfx-sprite.mjs": 2404, // measured 2,334
+  "page-gfx.mjs": 22648, // measured 21,989
   "page-gpu.mjs": 6072, // measured 5,896
+  "page-parts.mjs": 663, // measured 644
   "page-socket.mjs": 2345, // measured 2,277
   "page.mjs": 1575, // measured 1,530
 }

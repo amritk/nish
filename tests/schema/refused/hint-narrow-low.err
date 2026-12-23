@@ -1,0 +1,1 @@
+schema: refused/hint-narrow-low.json: #/properties/a/x-nish/type: `u32` does not hold -1, which the schema allows

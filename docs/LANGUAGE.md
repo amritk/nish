@@ -5876,10 +5876,9 @@ export const main = (): i32 => {
     `join`, `set` or `fill` — never an argument, a task's argument, a stored
     value or a returned one, and never through `slice` or a method that takes
     a callback — so nothing else can reach it. Anything else is
-    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, its methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
+    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
     (`tests/cases/reject_thread_region_dst_not_fresh`, and
-    `reject_thread_region_dst_as_arg` for one handed to a later task), whose
-    "its methods" are the six named here.
+    `reject_thread_region_dst_as_arg` for one handed to a later task).
   - From the first statement of the block that holds a `spawn` on the scope
     to the block's end — a `return`'s value aside, computed after the join —
     the program may not read a destination a task of the scope has been given
@@ -6385,7 +6384,7 @@ breaks one is refused with that rule's own code:
   called as on any other string. `push` — which can move the array into the
   task's arena — and every other method of an array, a `Map`, a `Set` or a
   class are
-  `` `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
+  `` `push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
   (NL2469, `reject_mutex_guard_push`). So a `Mutex<i32[]>` or a class with an
   `i32[]` field holds a histogram, sized when it is made.
 - **R5: one lock at a time, and nothing waited on while it is held.** Inside a
@@ -10373,10 +10372,14 @@ that, for a local and a path alike:
     ternary, a `while`, a string path, a generic class and f64 mode);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
-    `a[i] = v` reads `a` and `i`, runs `v`, then checks, so it is proved only if
-    `v` leaves `i` and `a` alone: `xs[i] = (i = 0)` keeps its check
-    (`arr_bounds_store_rhs`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A field store evaluates its receiver before
+    `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
+    only if `v` leaves alone `a`, every local the index reads and any length it
+    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
+    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
+    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
+    the last one proven. A field store evaluates its receiver before
     its value, and `g.hs[i].n = (i = 0)` is judged that way round
     (`arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
@@ -10507,8 +10510,21 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](#forbidden-constructs-phase-0-validator): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](#forbidden-constructs-phase-0-validator). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that is
+a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with such
+an operand to a binary operator or `~` (`reject_index_assignment`, and its
+`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
+operand of a unary `-` and a call's arguments are not looked into, so
+`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
+it needs `--allow-panics`. The array is read before the index, and a
+call in the index that may replace the array keeps the check. `a[i] = v` reads
+both before `v` and checks after it, so a call or a write in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`,
+`arr_index_bitwise_rewritten`).
 
 ### Array literals
 
@@ -12339,8 +12355,15 @@ Reference: [`nish:region`](reference/nish-region.md).
 | `enter(r, f)`, `enterWith(r, arg, f)` | `f(root)` (or `f(root, arg)`), allocating in the region |
 | `free(r)` | gives the region's memory back; `r` and every copy of it are dead. Freeing a parent frees its children first, deepest first; freeing a child unlinks it from its parent |
 
-`f` is an arrow or a named function, and an arrow captures nothing (NL2335),
-so the ways into a region are its root, `arg` and module state. The checker
+`f` is an arrow or a named function, and an arrow captures nothing: a local, a
+parameter or `this` of the function around it, read or assigned, is NL2335 in
+each of the six calls that take one (`tests/link/region_capture_refused`,
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). Where
+`f` is an arrow, an arrow written inside it that is not itself given to one of
+the six reads none of `f`'s own locals either, as in any arrow inside an arrow
+(NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
+arrows read its locals as any function's do.
+So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
@@ -16090,8 +16113,12 @@ anything it would not otherwise have.
   for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
   `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
   number's text (an integer's is a remainder),
-  and a number too long to decide fails. A length counts code points. A
-  pattern is compiled on each check and matched in time linear in the
+  and a number too long to decide fails. Those divisions share
+  `JsonLimits.maxMultipleOfSteps` over one input (16,777,216 digit steps by
+  default, and a fresh budget after `reset`); a value whose division would pass
+  what is left fails its `multipleOf`, and spends nothing. A length counts code
+  points. A pattern is compiled once per decoder, the first time that decoder
+  checks it, kept over `reset`, and matched in time linear in the
   string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
   and value is checked where the class is declared (NL2894 to NL2900, in the
@@ -18650,8 +18677,8 @@ constructor holds one as a function does. A run may end in a **forward**: a
 call, alone or as a `const`'s value, into another function's contract whose
 arguments are the holder's own parameters of the same type or literals, so
 that contract's comparisons become the holder's own. A task, a generator, a
-function with a default or rest parameter, and a window or fault guard hold
-no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
+function with a default or rest parameter, a generic function, and a window
+or fault guard hold no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
 site of its own, which no contract proof stands in for: a run that tests
 `q < 0` first proves it (`tests/link/caller_contract_shapes`), and without
 that test a caller's `q = -2147483647` leaves it, and the `panic`, the
@@ -18860,8 +18887,17 @@ performance warning about the same check is not printed beside the error.
   library and a dependency are not in the scope — their author, not this one,
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
-  `tests/link/no_panic_transitive`). A call into a function that is itself in
-  the scope is not refused again: its own sites are.
+  `tests/link/no_panic_transitive`). A guard at the call can remove the site
+  where the callee's checks are held as its contract
+  (`tests/link/std_text_to_fixed_guarded`). Which checks are held, and which
+  guards prove them, is the `contract` entry of [Panic sites](#panic-sites):
+  repeating the callee's comparison is not always enough. For example,
+  `tests/link/no_panic_contract_and_index` guards each call with the
+  comparison its callee makes and has most of them refused,
+  `tests/link/std_bytes_copy_held_forward` calls a forward that another call
+  leaves unproven, and `tests/link/no_panic_contract_exported` calls a
+  function a host may call too. A call into a function that is
+  itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles
   in an unlisted one (`tests/link/no_panic_module`,
@@ -18935,7 +18971,7 @@ performance warning about the same check is not printed beside the error.
   panic site the scope refuses but a guard's own, which its caller proves, so
   a module in the scope calls them freely. A call that reaches a site another module keeps is
   NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
-  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: … ``,
+  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in; … ``,
   because the function panics on more than 2^31 - 1 bytes. A program that
   makes such a call builds with `--allow-panics`. `tests/std-panics.json`
   counts the sites left, module by module, and names each function that keeps
@@ -19620,13 +19656,14 @@ fragment `tests/run.js` matches and the case that proves it.
 | `x.prototype` | `` `.prototype` access is forbidden in Nish (no prototype chain) `` | `reject_prototype_access` |
 | `Object.assign/create/defineProperty/defineProperties/setPrototypeOf/getPrototypeOf` | `` `Object.assign` is forbidden in Nish (object layout is fixed at compile time) `` (and analogous) | `reject_object_assign`, `reject_object_define_property`, `reject_object_set_prototype` |
 | `o["x"]`, `` o[`x`] `` | `` String-keyed element access is forbidden in Nish; use `obj.name` (no dynamic property lookup) `` | `reject_string_key_access` |
-| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index` |
+| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index`, `reject_index_assignment` |
 | dynamic `import(...)` | `` Dynamic `import()` is forbidden in Nish (modules are resolved at compile time) `` | `reject_dynamic_import` |
 | `import.meta`, and a member access or a call through it (`import.foo` stays a syntax error, and `meta` is a name everywhere else: `tests/parser/names-meta.ts`) | `` `import.meta` is forbidden in Nish (a module has no runtime object; resolve paths at compile time) `` | `reject_import_meta`, `reject_import_meta_call` |
 
 "Numeric-shaped" index keys pass the validator (identifiers, numeric
-literals, parentheses, unary `+`/`-`, `+ - * / %` over those, calls,
-property and element access); the checker then requires a numeric type.
+literals, parentheses, unary `+`/`-`/`~`, `+ - * / %` and
+`& | ^ << >> >>>` over those, calls, property and element access); the checker
+then requires a numeric type.
 
 Each of these is parsed and refused by its rule, once: a module with several
 reports the first in source order (`reject_expr_forms_together`). `typeof`,
