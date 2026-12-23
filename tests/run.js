@@ -55590,7 +55590,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56848,6 +56848,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -56912,6 +56913,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -71388,7 +71390,7 @@ if (selects("realtime-bench")) {
 
 // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
 if (selects("gfx-page-scope")) {
-  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })

@@ -212,6 +212,8 @@ export interface GfxLoopOptions {
   readonly ready?: (storage: Record<string, ArrayLike<number>>) => Promise<unknown> | null;
   /** Runs at the top of every frame callback, due or not. */
   readonly poll?: () => void;
+  /** Called once a frame is presented. */
+  readonly after?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
   readonly keepPolling?: () => boolean;
   /**
@@ -438,6 +440,12 @@ export interface GfxOptions {
    * connection goes to, and the bound on messages waiting for the game.
    */
   readonly socket?: SocketOptions;
+  /**
+   * True to let the game read the device's angles (`GfxInput.orientation` in
+   * `nish/gfx/input`). A browser that asks the user first is asked at the
+   * next press. Without it no angle reaches the game.
+   */
+  readonly orientation?: boolean;
   /**
    * For a module linked `--threads`: how many Web Workers run its pieces
    * beside the page's thread, at most 64. The page's `?workers=N` when absent,
@@ -699,6 +707,14 @@ export interface GfxInputOptions {
 
 /** The page's input handlers, each taking the DOM event it is named for. */
 export interface GfxInput {
+  /**
+   * Pushes one record, after every record kept before it.
+   *
+   * @returns false when the ring is full, and then nothing was pushed
+   */
+  push(type: number, what: number, code: number, modifiers: number, action: number, x: number, y: number): boolean;
+  /** Pushes one record, or keeps it under `key` until the ring has room. */
+  keep(key: string, words: readonly number[]): void;
   /** A `keydown`. */
   keyDown(e: KeyboardEvent): void;
   /** A `keyup`. */
