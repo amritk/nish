@@ -601,11 +601,9 @@ up to `T`, the smaller of 64 KiB and `maxBody`, it doubles; past `T` it moves
 once into an array of exactly `maxBody`. So the bodies a server holds stay
 below `requests` times `maxBody + 3T`, beside the heads.
 
-A response that sends a file from [`nish/net/static`](static-files.md#the-cache)
-past its cache keeps that file open until it is sent, so a server may hold up
-to `requests` open files beside its connections. Both count against the
-process's open-file limit (`ulimit -n`), often 1024: raise it, or lower
-`requests`, for a server that sends many large files at once.
+An answer waits in memory until its client has taken it. For the files
+[`nish/net/static`](static-files.md#files-waiting-for-their-clients) sends,
+`StaticLimits.maxWaitingBytes` bounds how much of that a server holds at once.
 
 `minEvents` and `maxWaitUs` trade latency for CPU on a server whose
 listener takes io_uring slots (`tcpListenFlags` flag 8). With both set,

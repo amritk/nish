@@ -13,7 +13,11 @@
 //      is answered: sent in full, the client gone, its HTTP/2 stream reset,
 //      the connection ended by an error, nothing taken for the carrier's
 //      `idleTimeout`, and `drain`.
+//   5. A limit of 0 sends one body at a time, a negative one leaves the
+//      directory empty, and two directories on one server share its count,
+//      each with its own limit.
 import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
+import { StaticFiles, StaticLimits } from "nish/net/static"
 import { Suite } from "nish/testing"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
 import { PERIOD, SlowClient } from "./client"
@@ -209,6 +213,37 @@ const drained = (t: Suite, name: string, pick: (rig: SlowRig) => i32): void => {
   rig.unlisten()
 }
 
+/** Item 5 on `port` of a rig whose limit is 0; the rig is left with a directory whose limit is negative. */
+const extremes = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
+  const first: SlowClient = asks(rig, port)
+  t.eqI32(`${name}: a limit of 0 sends one file`, first.status, 200)
+  t.ok(`${name}: which is counted`, holds(rig, port, SIZE))
+  const second = new SlowClient(rig, port)
+  second.ask("GET", "big.bin", "range", "bytes=0-0")
+  t.eqI32(`${name}: and answers one more byte with 503`, second.head(), 503)
+
+  rig.files = directory(SIZE + 1)
+  second.ask("GET", "big.bin", "range", "bytes=0-1")
+  t.eqI32(`${name}: another directory counts the first one's file`, second.head(), 503)
+  second.ask("GET", "big.bin", "range", "bytes=0-0")
+  t.eqI32(`${name}: and answers up to its own limit`, second.head(), 206)
+  t.ok(`${name}: with the byte asked for`, second.readBody(1))
+
+  rig.files = directory(-1)
+  second.ask("GET", "big.bin", "", "")
+  t.eqI32(`${name}: a directory with a negative limit has no files`, second.head(), 404)
+  first.close()
+  second.close()
+  holds(rig, port, 0)
+}
+
+/** The fixture's directory under a limit of `waiting` bytes. */
+const directory = (waiting: i64): StaticFiles => {
+  const limits = new StaticLimits()
+  limits.maxWaitingBytes = waiting
+  return new StaticFiles(WWW, limits)
+}
+
 export const main = (): i32 => {
   const t = new Suite("net static slow reader")
   mkdirSync("build").isOk()
@@ -248,6 +283,13 @@ export const main = (): i32 => {
   drained(t, "HTTP/1.1", (r: SlowRig): i32 => r.h1Port)
   drained(t, "h2c", (r: SlowRig): i32 => r.h2cPort)
   drained(t, "handler", (r: SlowRig): i32 => r.handlerPort)
+
+  for (let k: i32 = 0; k < toI32(names.length); k++) {
+    const least = new SlowRig(LONG_MS, 0, CACHED)
+    const lasts: i32[] = [least.h1Port, least.h2cPort, least.handlerPort]
+    extremes(t, least, names[k], lasts[k])
+    least.unlisten()
+  }
 
   unlinkSync(`${WWW}/big.bin`).isOk()
   unlinkSync(`${WWW}/other.bin`).isOk()

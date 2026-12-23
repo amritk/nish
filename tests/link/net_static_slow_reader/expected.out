@@ -94,4 +94,25 @@ PASS  handler: two files are counted when the server drains
 PASS  handler: one is given back with its client
 PASS  handler: the other arrives whole
 PASS  handler: and is given back, its connection closed
-net static slow reader: 96 passed, 0 failed, 0 skipped
+PASS  HTTP/1.1: a limit of 0 sends one file
+PASS  HTTP/1.1: which is counted
+PASS  HTTP/1.1: and answers one more byte with 503
+PASS  HTTP/1.1: another directory counts the first one's file
+PASS  HTTP/1.1: and answers up to its own limit
+PASS  HTTP/1.1: with the byte asked for
+PASS  HTTP/1.1: a directory with a negative limit has no files
+PASS  h2c: a limit of 0 sends one file
+PASS  h2c: which is counted
+PASS  h2c: and answers one more byte with 503
+PASS  h2c: another directory counts the first one's file
+PASS  h2c: and answers up to its own limit
+PASS  h2c: with the byte asked for
+PASS  h2c: a directory with a negative limit has no files
+PASS  handler: a limit of 0 sends one file
+PASS  handler: which is counted
+PASS  handler: and answers one more byte with 503
+PASS  handler: another directory counts the first one's file
+PASS  handler: and answers up to its own limit
+PASS  handler: with the byte asked for
+PASS  handler: a directory with a negative limit has no files
+net static slow reader: 117 passed, 0 failed, 0 skipped

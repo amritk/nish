@@ -172,24 +172,14 @@ Files of at most `maxCachedBytes` are kept in memory, at most `maxEntries`
 of them, the oldest replaced first. Every request looks at the file on disk
 again, and a file whose size or modification time changed is read again
 before it is sent, under a new ETag; a removed file is a 404. A larger file
-is read from disk for each request, and stays open while it is sent.
-
-You can deploy by replacing files under a running server, if you replace them
-by rename: write the new file beside the old one, then rename it over the old
-name. A response already under way then finishes with the old file. Do not
-write over a file in place: a response under way sends whatever is on disk
-when it reaches each part, and zeros where the file has become shorter.
-
-Each response sending a larger file holds one open file: up to
-`HttpServerLimits.requests` of them (1024 by default), or the `slots` of an
-`HttpHandler` (256). They count against the process's open-file limit
-(`ulimit -n`), often 1024, together with its connections, so raise that limit
-for a server that sends many large files at once.
+is read from disk for each request. You can deploy by replacing files under
+a running server.
 
 | `StaticLimits` | Default | Range |
 | --- | --- | --- |
 | `maxEntries` | 32 | 1 to 4096 |
 | `maxCachedBytes` | 262144 | 0 to 2^30 |
+| `maxWaitingBytes` | 268435456 | 0 and up |
 | `maxPath` | 1024 | 1 to 4096 |
 | `precompressed` | `true` | |
 | `index` | `true` | |
@@ -197,6 +187,38 @@ for a server that sends many large files at once.
 A limit out of its range, or a root that does not exist, leaves `root`
 empty, and every `GET` or `HEAD` is then a 404. The files keep a copy of
 their limits, so changing the `StaticLimits` afterwards changes nothing. A file of 2 GiB or more is a 404.
+
+## Files waiting for their clients
+
+A server holds each file it sends in memory until the client has taken all of
+it, so a few slow clients can hold many files at once. `maxWaitingBytes`, 256
+MiB by default, bounds the total. A request for a file or a range that would
+go past it is answered `503 Service Unavailable` with no body, and the file is
+not read. Once a response ends, sent in full or cut off, its bytes no longer
+count, and the next request is answered.
+
+```ts
+const limits = new StaticLimits();
+limits.maxWaitingBytes = 1073741824; // 1 GiB of files on their way out
+const files = new StaticFiles("./public", limits);
+```
+
+- When no other file is waiting, a file of any size is sent. The most a
+  server holds is therefore the larger of the limit and one file, and at 0 it
+  sends one file at a time.
+- The count belongs to the server, so two `StaticFiles` on one `HttpServer` or
+  `HttpHandler` share it. Each compares it with its own limit.
+- `HEAD` and 304 answers have no body: they count nothing and are never
+  refused this way.
+- Clients that read slowly hold their share, and other clients get 503
+  meanwhile. Raise the limit if your server has the memory and sends many
+  large files at once.
+
+The limit is on what waits at one time, not on the process's memory. A server
+reuses its requests, and each keeps the largest buffer it has needed, so after
+sending large files through many of them a server can keep up to
+`HttpServerLimits.requests` (or the `slots` of an `HttpHandler`) times the
+largest file. Lower that number for a server of large files.
 
 ## Under the sandbox
 

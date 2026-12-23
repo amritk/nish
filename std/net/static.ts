@@ -649,8 +649,8 @@ export class StaticFiles {
   /**
    * A server of the files under `root`, which is resolved once, now. Limits
    * out of range (`maxEntries` or `maxPath` outside 1 to 4096, a
-   * `maxCachedBytes` outside 0 to 2^30, or a negative `maxWaitingBytes`) leave the root empty, so every GET or
-   * HEAD is not found.
+   * `maxCachedBytes` outside 0 to 2^30, or a negative `maxWaitingBytes`)
+   * leave the root empty, so every GET or HEAD is not found.
    * @param root the directory to serve
    * @param limits the cache and path limits
    */

@@ -35015,7 +35015,7 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
-  // `HttpRequest` carries the file a handler is streaming, so nish/net/handler gains a struct and `HttpRequest` a field.
+  // `HttpRequest` carries the body bytes counted for it and `HttpHandler` their total, so each gains a field and the class two methods.
   ...[
     "bench/std-net-static.ts",
     "tests/link/net_http_server_flush/main.ts",
@@ -35024,8 +35024,8 @@ const DECLARED = [
   ].map((program) => ({
     program,
     file: "handler.ll",
-    changelog: "stream static files as the client reads",
-    why: "std/net/handler.ts gains the class HttpFileBody and an HttpRequest field that holds one, so the module declares one more struct and HttpRequest's fields after it move",
+    changelog: "bound the static file bytes waiting to be sent",
+    why: "HttpRequest gains the field that counts its body bytes and HttpHandler the total with the methods that read and add to it, so both structs and the fields after them move",
   })),
   // The two cases that ship with it. The slow reader's client is refused by the seed; the stall is met by a std/ older than HEAD's.
   {
@@ -35034,8 +35034,8 @@ const DECLARED = [
     changelog: "field initializers that are not literals",
     why: "a case new in this change: its client's `header` field is initialized with an array literal of nine numbers, which the reference refuses as an initializer that must be a literal; a default run hides this behind the sidecar build both compilers refuse",
   },
-  ...byFinding("stream static files as the client reads")(
-    "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers, whose HttpRequest and HttpServerRequest hold no file body, and whose modules lack exports added since",
+  ...byFinding("bound the static file bytes waiting to be sent")(
+    "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers, whose HttpRequest and HttpServerRequest count no body bytes, and whose modules lack exports added since",
     {
       "tests/link/net_http_server_h2_stall/main.ts": [
         "handler.ll",
