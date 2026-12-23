@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1100
+export const RULE_COUNT: i32 = 1103
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -893,6 +893,8 @@ const diagnosticRules = (): string[] => [
   "NL2145",
   "is a new function for each set of type arguments, and a reference names one function: declare it",
   "NL2876",
+  "reads `this`, whose fields are not all stored when it runs (assign the field in the constructor)",
+  "NL2910",
   ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)",
   "NL2870",
   "` has a rest parameter, which a call through a function parameter does not gather; declare it `",
@@ -1013,6 +1015,8 @@ const diagnosticRules = (): string[] => [
   "NL2741",
   " (an export is a declaration, and a declaration has a name; import it by that name)",
   "NL1058",
+  " holds a secret, so its initializer must be a literal: assign it in the constructor",
+  "NL2911",
   ": a `Result` is immutable once built (return a new `ok(...)` or `err(...)` instead)",
   "NL2028",
   ": a `Result` is immutable once built (return a new `Ok(...)` or `Err(...)` instead)",
@@ -1155,6 +1159,8 @@ const diagnosticRules = (): string[] => [
   "NL2625",
   "` values; compare each with `null` and then compare the narrowed values",
   "NL2108",
+  "`, which the constructor declares (assign the field in the constructor)",
+  "NL2909",
   "no value passes both, so every decoding that reads the field would fail",
   "NL2897",
   "` cannot have a default: a call that passes nothing for it passes `[]`",

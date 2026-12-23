@@ -2013,9 +2013,11 @@ export class Compilation {
       return false
     }
     // A call to a rest parameter gathers its trailing arguments into an array
-    // node while it is checked (`gatherRest`), so the links are taken again.
+    // node while it is checked (`gatherRest`), and a field initializer that is
+    // not a literal becomes a statement of its constructor
+    // (`lowerFieldInitializers`), so the links are taken again.
     // A generic body is checked from the module that instantiates it, so one
-    // gathering module relinks every module.
+    // such module relinks every module.
     let gathered = false
     for (const unit of this.modules) {
       gathered = gathered || unit.checker.program.gathered
