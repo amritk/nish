@@ -32,6 +32,7 @@
 import { argumentCapabilities, capabilityIndex, capabilityName, capabilityNames } from "./capabilities"
 import { CLI } from "../driver/branding"
 import { StringBuilder, compareStrings, jsonQuote } from "../support/strings"
+import { hexValue } from "../syntax/lexer"
 
 const TAB: i32 = 9
 const NEWLINE: i32 = 10
@@ -43,12 +44,9 @@ const SLASH: i32 = 47
 const DIGIT_0: i32 = 48
 const DIGIT_9: i32 = 57
 const COLON: i32 = 58
-const UPPER_A: i32 = 65
-const UPPER_F: i32 = 70
 const OPEN_BRACKET: i32 = 91
 const BACKSLASH: i32 = 92
 const CLOSE_BRACKET: i32 = 93
-const LOWER_A: i32 = 97
 const LOWER_B: i32 = 98
 const LOWER_F: i32 = 102
 const LOWER_N: i32 = 110
@@ -192,7 +190,7 @@ export class CapabilityLock {
         let digits = 0
         while (digits < 4) {
           this.at = this.at + 1
-          const digit = lockHexDigit(this.peek())
+          const digit = hexValue(this.peek())
           if (digit < 0) {
             this.broken()
             return null
@@ -480,17 +478,6 @@ const lockNumberByte = (code: i32): boolean =>
   code === 46 ||
   code === 69 ||
   code === 101
-
-/** The value of a hex digit, or -1 for any other byte (`manifestHexDigit`). */
-const lockHexDigit = (code: i32): i32 => {
-  if (code >= DIGIT_0 && code <= DIGIT_9) {
-    return code & 15
-  }
-  if ((code >= LOWER_A && code <= LOWER_F) || (code >= UPPER_A && code <= UPPER_F)) {
-    return (code & 7) + 9
-  }
-  return -1
-}
 
 /** Read a lockfile's text strictly (`CapabilityLock`). */
 export const readCapabilityLock = (text: string): CapabilityLock => {

@@ -100,6 +100,8 @@
  * The record of what this module refuses and why is `docs/security/url.md`.
  */
 
+import { hexCodeValue } from "nish/atoms/hex"
+
 /** `+` is a space, as `application/x-www-form-urlencoded` writes one. */
 export const URL_DECODE_FORM: i32 = 1
 /** A `%` not followed by two hex digits is copied as it stands rather than refused (WHATWG percent-decode). */
@@ -186,20 +188,6 @@ const urlCheckWindow = (bytes: u8[], off: i32, len: i32, who: string): i32 => {
   return end
 }
 
-/** The value of one hex digit, either case, or -1. */
-const urlHexValue = (b: i32): i32 => {
-  if (b >= 48 && b <= 57) {
-    return b - 48
-  }
-  if (b >= 65 && b <= 70) {
-    return b - 55
-  }
-  if (b >= 97 && b <= 102) {
-    return b - 87
-  }
-  return -1
-}
-
 /** The byte the escape at `bytes[i]` (a `%`) stands for, or -1 when two hex digits do not follow it before `end`. */
 const urlEscapeAt = (bytes: u8[], i: i32, end: i32): i32 => {
   // Callers pass `0 <= i < end <= bytes.length`, so `i + 3 > end` is the
@@ -208,8 +196,8 @@ const urlEscapeAt = (bytes: u8[], i: i32, end: i32): i32 => {
   if (i < 0 || i >= n - 2 || i + 2 >= end) {
     return -1
   }
-  const hi: i32 = urlHexValue(toI32(bytes[i + 1]))
-  const lo: i32 = urlHexValue(toI32(bytes[i + 2]))
+  const hi: i32 = hexCodeValue(toI32(bytes[i + 1]))
+  const lo: i32 = hexCodeValue(toI32(bytes[i + 2]))
   if (hi < 0 || lo < 0) {
     return -1
   }
@@ -258,8 +246,8 @@ const urlDecodeRun = (
   let i: i32 = off
   let w: i32 = at
   while (i >= 0 && i < end && i < n) {
+    let next: i32 = i + 1
     let b: i32 = toI32(src[i])
-    let escaped: boolean = false
     if (b === URL_PERCENT) {
       const e: i32 = urlEscapeAt(src, i, end)
       if (e >= 0) {
@@ -267,7 +255,10 @@ const urlDecodeRun = (
           return wantPos ? i : URL_DECODE_ERR_NUL
         }
         b = e
-        escaped = true
+        // Set here so the next index never waits on the digits' loads; the test only proves the step fits.
+        if (i < n - 2) {
+          next = i + 3
+        }
       } else if (!lenient) {
         return wantPos ? i : URL_DECODE_ERR_ESCAPE
       }
@@ -279,10 +270,7 @@ const urlDecodeRun = (
     }
     out[w] = toU8(b)
     w += 1
-    // An escape is taken only when its two digits lie inside `src`, so
-    // `i < n - 2` always holds for one; the test is what proves the step
-    // cannot overflow.
-    i = escaped && i < n - 2 ? i + 3 : i + 1
+    i = next
   }
   // `w` starts at `at` and only grows, so the difference cannot wrap.
   return wantPos ? -1 : w - at
@@ -1000,7 +988,7 @@ const urlIsIpv6 = (bytes: u8[], a: i32, b: i32): boolean => {
       return false
     }
     const start: i32 = i
-    while (i >= 0 && i < b && i < toI32(bytes.length) && urlHexValue(toI32(bytes[i])) >= 0) {
+    while (i >= 0 && i < b && i < toI32(bytes.length) && hexCodeValue(toI32(bytes[i])) >= 0) {
       i += 1
     }
     if (i === start) {
@@ -1066,7 +1054,7 @@ const urlLooksNumeric = (bytes: u8[], a: i32, b: i32): boolean => {
     (toI32(bytes[start + 1]) | 32) === 120
   ) {
     i = start + 2
-    while (i >= 0 && i < end && i < toI32(bytes.length) && urlHexValue(toI32(bytes[i])) >= 0) {
+    while (i >= 0 && i < end && i < toI32(bytes.length) && hexCodeValue(toI32(bytes[i])) >= 0) {
       i += 1
     }
     return i === end

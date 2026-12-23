@@ -1,0 +1,12 @@
+PASS  no byte hexValue answers otherwise than the chain
+PASS  no code hexCodeValue answers otherwise than the chain
+PASS  no code http1HexValue answers otherwise than the chain
+PASS  0
+PASS  9
+PASS  A
+PASS  f
+PASS  g
+PASS  a code 65536 past a letter
+PASS  the greatest code
+PASS  the least code
+wp68 hex: 11 passed, 0 failed, 0 skipped

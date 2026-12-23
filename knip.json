@@ -34,6 +34,7 @@
     "tests/cases/**",
     "tests/link/**",
     "tests/wordings/**",
+    "tests/fixtures/tiers/**",
     "tests/c-symbols/**",
     "tests/fix/**",
     "tests/host-import/**",

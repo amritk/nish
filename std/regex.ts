@@ -101,6 +101,8 @@
  *  `Regex` is used by one thread at a time.
  */
 
+import { hexCodeValue } from "nish/atoms/hex"
+
 // Derived from the Unicode Character Database 16.0.0 (https://www.unicode.org/Public/16.0.0/ucd/), the files scripts/gen-regex-unicode.mjs names. Copyright © 1991-2026 Unicode, Inc. Used under the Unicode License v3, whose text follows.
 //
 // UNICODE LICENSE V3
@@ -389,20 +391,6 @@ const isRegexAscii = (s: string): boolean => {
     i += 1
   }
   return true
-}
-
-/** The value of hex digit `c`, or -1. */
-const regexHexValue = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  if (c >= 65 && c <= 70) {
-    return c - 55
-  }
-  return -1
 }
 
 /**
@@ -1231,7 +1219,7 @@ class RegexParser {
     let v: u32 = 0
     let i: i32 = 0
     while (i < n) {
-      const h: i32 = regexHexValue(this.byteAt(this.ahead(i)))
+      const h: i32 = hexCodeValue(this.byteAt(this.ahead(i)))
       if (h < 0) {
         return -1
       }
@@ -1250,7 +1238,7 @@ class RegexParser {
       // point, so it stays below 2^25.
       let v: u32 = 0
       while (i < this.len) {
-        const h: i32 = regexHexValue(this.byteAt(i))
+        const h: i32 = hexCodeValue(this.byteAt(i))
         if (h < 0) {
           break
         }

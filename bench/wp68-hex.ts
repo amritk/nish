@@ -1,13 +1,14 @@
-// WP68 S1 (docs/wp68-shared-libraries.md §4): the hex-digit decoders std/ and
-// src/ carry, timed side by side, to pick the one a shared copy starts from.
+// WP68 (docs/wp68-shared-libraries.md §4 and §15): the hex-digit decoders std/
+// and src/ carried, timed beside the shared one. `table` and `guarded` are
+// `hexValue` and `hexCodeValue` of `std/atoms/hex.ts` themselves.
 // Each side decodes every element of the same 4 MiB buffer and folds the
 // values into a checksum the program prints; all must agree. `chainB` is
 // `chainA` byte for byte, so the distance between those two is the run's noise
 // band. Every round writes one element at a position that moves with the
-// round, so no round's input is another's. The minimum of each side over the
-// rounds is printed:
+// round, so no round's input is another's. Each side's median over the rounds is
+// printed, with its least and greatest and its ratio to the first side:
 //
-//   build/seed/bin/nish bench/wp68-hex.ts --link build/wp68-hex --profile speed
+//   build/nish bench/wp68-hex.ts --link build/wp68-hex --profile speed --allow-panics
 //   taskset -c 2 build/wp68-hex
 //
 // Four inputs are timed, each with its own twin band and checksums:
@@ -28,26 +29,14 @@
 //   0xff10, 0xff21, 0xff41). The table there is `guarded`: it answers -1 for
 //   anything outside `[0, 256)` before it indexes.
 import { monotonicNanos } from "nish:process"
-import { least, report } from "./wp68-report"
-
-// biome-ignore format: one row a line, 32 bytes each
-const HEX: readonly u8[] = [
-  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 255, 255, 255, 255, 255, 255,
-  255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-  255, 10, 11, 12, 13, 14, 15, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-  255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
-]
+import { hexCodeValue, hexValue } from "nish/atoms/hex"
 
 const ROUNDS: i32 = 9
 const PASSES: i32 = 20
 const SIZE: i32 = 4194304
 const MOVE: i32 = 5237
 
-/** `http1HexValue`, std/net/http1-codec.ts, verbatim but for its name: the copy six files repeat. */
+/** The copy six files repeated before `std/atoms/hex.ts`, as `http1HexValue` had it. */
 const chainValue = (c: i32): i32 => {
   if (c >= 48 && c <= 57) {
     return c - 48
@@ -84,7 +73,7 @@ const lowerValue = (c: i32): i32 => {
   return lower >= 97 && lower <= 102 ? lower - 87 : -1
 }
 
-/** `manifestHexDigit`, src/driver/manifest.ts: the value from the low bits. */
+/** `manifestHexDigit`, as src/driver/manifest.ts had it: the value from the low bits. */
 const maskValue = (c: i32): i32 => {
   if (c >= 48 && c <= 57) {
     return c & 15
@@ -93,21 +82,6 @@ const maskValue = (c: i32): i32 => {
     return (c & 7) + 9
   }
   return -1
-}
-
-/** The candidate: one load from a 256-entry table indexed by the byte. */
-const tableValue = (b: u8): i32 => {
-  const v: i32 = toI32(HEX[b])
-  return v === 255 ? -1 : v
-}
-
-/** The candidate for an `i32` caller: -1 outside `[0, 256)`, else the table. */
-const guardedValue = (c: i32): i32 => {
-  if (c < 0 || c >= 256) {
-    return -1
-  }
-  const v: i32 = toI32(HEX[c])
-  return v === 255 ? -1 : v
 }
 
 const sumChainA = (buf: u8[]): i64 => {
@@ -145,7 +119,7 @@ const sumMask = (buf: u8[]): i64 => {
 const sumTable = (buf: u8[]): i64 => {
   let s: i64 = 0
   for (let i = 0; i < buf.length; i++) {
-    s += toI64(tableValue(buf[i]) + 1) * toI64((i & 7) + 1)
+    s += toI64(hexValue(buf[i]) + 1) * toI64((i & 7) + 1)
   }
   return s
 }
@@ -185,9 +159,41 @@ const unitsMask = (buf: i32[]): i64 => {
 const unitsGuarded = (buf: i32[]): i64 => {
   let s: i64 = 0
   for (let i = 0; i < buf.length; i++) {
-    s += toI64(guardedValue(buf[i]) + 1) * toI64((i & 7) + 1)
+    s += toI64(hexCodeValue(buf[i]) + 1) * toI64((i & 7) + 1)
   }
   return s
+}
+
+/** `ns` for one digit of the `SIZE * PASSES` a round decodes, to a thousandth. */
+const each = (ns: i64): f64 => Math.round((toF64(ns) / (toF64(SIZE) * toF64(PASSES))) * 1000.0) / 1000.0
+
+/**
+ * Prints one line per side: its median round and that median's ratio to the
+ * first side's, in the form `bench/wp68-run.mjs` reads for its noise warnings,
+ * then the median, least and greatest in ns a digit. Then whether every
+ * checksum equals the first: answers 0 when they do and 1 otherwise.
+ */
+const reportRounds = (names: string[], times: i64[][], sums: i64[]): i32 => {
+  let agree = true
+  let first: f64 = 0.0
+  for (let side = 0; side < names.length; side++) {
+    const t: i64[] = times[side]
+    t.sort((a, b) => (a < b ? -1 : 1))
+    const mid: f64 = toF64(t[ROUNDS / 2])
+    if (side === 0) {
+      first = mid
+    }
+    const ratio: f64 = Math.round((mid / first) * 1000.0) / 1000.0
+    const spread: string = `${each(t[0])}-${each(t[ROUNDS - 1])}`
+    console.log(
+      `${names[side]}: ${mid / 1000.0} us, ${ratio}x of ${names[0]}, ${each(t[ROUNDS / 2])} ns a digit (${spread}), checksum ${sums[side]}`
+    )
+    if (sums[side] !== sums[0]) {
+      agree = false
+    }
+  }
+  console.log(agree ? "checksums agree" : "checksums DIFFER")
+  return agree ? 0 : 1
 }
 
 /** Times every side over 4 MiB of bytes drawn from `symbols`, whose length is `mask + 1`, and prints the report under `title`. */
@@ -203,7 +209,7 @@ const measure = (title: string, symbols: i32[], mask: u32): i32 => {
     buf[i] = toU8(symbols[draw])
   }
   const names: string[] = ["chainA", "chainB", "lower", "mask", "table"]
-  const best: i64[] = [-1, -1, -1, -1, -1]
+  const times: i64[][] = [[], [], [], [], []]
   const sums: i64[] = [0, 0, 0, 0, 0]
   for (let round = 0; round < ROUNDS; round++) {
     const at: i32 = (round * MOVE) % SIZE
@@ -215,7 +221,7 @@ const measure = (title: string, symbols: i32[], mask: u32): i32 => {
     // Each round starts at a different side, so no side always runs first.
     for (let k = 0; k < 5; k++) {
       const side: i32 = (round + k) % 5
-      if (side < 0 || side >= best.length || side >= sums.length) {
+      if (side < 0 || side >= times.length || side >= sums.length) {
         return 1
       }
       const t0 = monotonicNanos()
@@ -233,11 +239,11 @@ const measure = (title: string, symbols: i32[], mask: u32): i32 => {
           s += sumTable(buf)
         }
       }
-      best[side] = least(best[side], monotonicNanos() - t0)
+      times[side].push(monotonicNanos() - t0)
       sums[side] = (sums[side] * 31 + s) % 1000000007
     }
   }
-  return report(names, best, sums)
+  return reportRounds(names, times, sums)
 }
 
 /** As `measure`, over 4 MiB of `i32` code units, with the guarded table as the fifth side. */
@@ -253,7 +259,7 @@ const measureUnits = (title: string, symbols: i32[], mask: u32): i32 => {
     buf[i] = symbols[draw]
   }
   const names: string[] = ["chainA", "chainB", "lower", "mask", "guarded"]
-  const best: i64[] = [-1, -1, -1, -1, -1]
+  const times: i64[][] = [[], [], [], [], []]
   const sums: i64[] = [0, 0, 0, 0, 0]
   for (let round = 0; round < ROUNDS; round++) {
     const at: i32 = (round * MOVE) % SIZE
@@ -264,7 +270,7 @@ const measureUnits = (title: string, symbols: i32[], mask: u32): i32 => {
     buf[at] = symbols[pick]
     for (let k = 0; k < 5; k++) {
       const side: i32 = (round + k) % 5
-      if (side < 0 || side >= best.length || side >= sums.length) {
+      if (side < 0 || side >= times.length || side >= sums.length) {
         return 1
       }
       const t0 = monotonicNanos()
@@ -282,11 +288,11 @@ const measureUnits = (title: string, symbols: i32[], mask: u32): i32 => {
           s += unitsGuarded(buf)
         }
       }
-      best[side] = least(best[side], monotonicNanos() - t0)
+      times[side].push(monotonicNanos() - t0)
       sums[side] = (sums[side] * 31 + s) % 1000000007
     }
   }
-  return report(names, best, sums)
+  return reportRounds(names, times, sums)
 }
 
 export const main = (): i32 => {

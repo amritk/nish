@@ -94,6 +94,7 @@
  * stream's do.
  */
 
+import { hexCodeValue } from "nish/atoms/hex"
 import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import { JSON_TOK_ERR_TOTAL_LIMIT, JsonLimits } from "nish/json-tokenizer"
 import {
@@ -1275,7 +1276,7 @@ const yamlJsonNumber = (text: string): string => {
 const yamlJsonRadix = (text: string, from: i32, base: i32): string => {
   const limbs: u32[] = [0]
   for (let i: i32 = from; i < toI32(text.length); i += 1) {
-    const digit: i32 = yamlJsonHexValue(yamlJsonByte(text, i))
+    const digit: i32 = hexCodeValue(yamlJsonByte(text, i))
     if (digit < 0 || digit >= base) {
       return "#"
     }
@@ -1310,18 +1311,4 @@ const yamlJsonDigits = (text: string, from: i32, to: i32): i32 => {
     i += 1
   }
   return i
-}
-
-/** A hex digit's value, or `-1` for a byte that is not one. Literals, as the prover reads a literal's value and not a constant's. */
-const yamlJsonHexValue = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  if (c >= 65 && c <= 70) {
-    return c - 55
-  }
-  return -1
 }

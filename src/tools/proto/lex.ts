@@ -5,7 +5,7 @@
 // parser reports it at its line and nothing past it is read.
 
 import { StringBuilder } from "../../support/strings"
-import { isDigit } from "../../syntax/lexer"
+import { hexValue, isDigit } from "../../syntax/lexer"
 
 /** What a token is. */
 export enum ProtoTok {
@@ -181,14 +181,7 @@ export const protoIntValue = (text: string): i64 => {
   let v: i64 = toI64(0)
   while (i < text.length) {
     const c = text.charCodeAt(i)
-    let d: i32 = -1
-    if (isDigit(c)) {
-      d = c - 48
-    } else if (c >= 97 && c <= 102) {
-      d = c - 87
-    } else if (c >= 65 && c <= 70) {
-      d = c - 55
-    }
+    const d: i32 = hexValue(c)
     if (d < 0 || d >= base) {
       return toI64(-1)
     }

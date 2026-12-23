@@ -219,7 +219,7 @@ function isIdentPart(c: i32): boolean -> @isIdentPart
 function isLineEnd(c: i32): boolean -> @isLineEnd
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function hexValue(c: i32): i32 -> @hexValue
+function hexValue(c: i32): i32 -> @hexValue [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: isDigit nish_panic_overflow
