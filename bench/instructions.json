@@ -88,7 +88,7 @@
     "std-date": { "n": 200, "instructions": 144201751, "commit": "968619ea9", "valgrind": "valgrind-3.26.0" },
     "std-cli-flags": { "n": 40000, "instructions": 149715510, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-json-pointer": { "n": 1000, "instructions": 214189863, "commit": "ad2010a1", "valgrind": "valgrind-3.26.0" },
-    "std-json-recover": { "n": 1, "instructions": 42475288, "commit": "038624ea", "valgrind": "valgrind-3.22.0" },
+    "std-json-recover": { "n": 1, "instructions": 42050419, "commit": "9d814f42a", "valgrind": "valgrind-3.22.0" },
     "std-release": { "n": 20000, "instructions": 176191773, "commit": "469b8725", "valgrind": "valgrind-3.22.0" },
     "std-net-protobuf": { "n": 60000, "instructions": 137713472, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-net-multipart": { "n": 5000, "instructions": 234387610, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
