@@ -112,7 +112,7 @@ are of four kinds:
 | an array one entry longer | the 256 sums made 257 | the extra entry is never read |
 | a pass that does nothing | the NTT's `layer < 8` made `layer <= 8` | the twiddle factors have run out |
 
-**Cost.** One verification of a 64-byte message is about @@COST@@ million
+**Cost.** One verification of a 64-byte message is about 2.1 million
 instructions (Valgrind's count, the `crypto-mldsa65-verify` row of
 `bench/instructions.json`). A longer message adds one SHAKE256 pass over it. A
 wrong length, a malformed hint or a z out of range is refused before any
