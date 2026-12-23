@@ -3434,6 +3434,7 @@ import ZlibDecompressor from "nish/compress/zlib" -> struct ZlibDecompressor
 const CORPUS_BYTES: i32 = 65536
 const WRITE_PIECE: i32 = 1000
 const FEED_PIECE: i32 = 1500
+const SMALL_BODY: i32 = 4096
 function corpus(n: i32): u8[] -> @corpus
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -3450,7 +3451,7 @@ function corpus(n: i32): u8[] -> @corpus
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.GzipCompressor.compress
-  calls: corpus nish.GzipCompressor.compress nish.GzipCompressor.constructor nish.GzipDecompressor.constructor nish.GzipDecompressor.decompress nish.GzipReader.constructor nish.GzipReader.endInput nish.GzipReader.feed nish.GzipReader.read nish.GzipReader.start nish.GzipWriter.bound nish.GzipWriter.constructor nish.GzipWriter.finish nish.GzipWriter.flush nish.GzipWriter.start nish.GzipWriter.write nish.ZlibCompressor.compress nish.ZlibCompressor.constructor nish.ZlibDecompressor.constructor nish.ZlibDecompressor.decompress nish.compressBound nish_arena_mark nish_arena_release nish_panic nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64
+  calls: corpus nish.GzipCompressor.compress nish.GzipCompressor.compressSmall nish.GzipCompressor.constructor nish.GzipDecompressor.constructor nish.GzipDecompressor.decompress nish.GzipReader.constructor nish.GzipReader.endInput nish.GzipReader.feed nish.GzipReader.read nish.GzipReader.start nish.GzipWriter.bound nish.GzipWriter.constructor nish.GzipWriter.finish nish.GzipWriter.flush nish.GzipWriter.start nish.GzipWriter.write nish.ZlibCompressor.compress nish.ZlibCompressor.constructor nish.ZlibDecompressor.constructor nish.ZlibDecompressor.decompress nish.compressBound nish_arena_mark nish_arena_release nish_panic nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64
   stackSites=6 stackLocals=6
   local +0:9 n: i32 (const)
   local +1:9 src: u8[] (const)
@@ -3480,23 +3481,26 @@ function main(): i32 -> @nish_main [exported entry]
   callee +14:30 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
   callee +20:11 ZlibCompressor.compress -> @nish.ZlibCompressor.compress
   callee +21:21 ZlibDecompressor.decompress -> @nish.ZlibDecompressor.decompress
-  callee +28:5 GzipWriter.start -> @nish.GzipWriter.start
-  local +29:9 w: i32 (let)
-  local +30:14 p: i32 (let)
-  local +31:13 len: i32 (const)
-  local +32:13 o: i32 (const)
-  callee +32:22 GzipWriter.write -> @nish.GzipWriter.write
-  local +37:16 k: i32 (let)
-  local +42:15 f: i32 (const)
-  callee +42:24 GzipWriter.flush -> @nish.GzipWriter.flush
-  local +47:18 k: i32 (let)
-  local +53:11 tail: i32 (const)
-  callee +53:23 GzipWriter.finish -> @nish.GzipWriter.finish
-  local +58:14 k: i32 (let)
-  callee +62:5 GzipReader.start -> @nish.GzipReader.start
-  local +63:9 fed: i32 (let)
-  local +64:9 at: i32 (let)
-  local +65:9 r: i32 (let)
-  callee +67:11 GzipReader.read -> @nish.GzipReader.read
-  callee +70:11 GzipReader.endInput -> @nish.GzipReader.endInput
-  callee +72:18 GzipReader.feed -> @nish.GzipReader.feed
+  local +27:14 p: i32 (let)
+  callee +28:13 GzipCompressor.compressSmall -> @nish.GzipCompressor.compressSmall
+  callee +29:23 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
+  callee +37:5 GzipWriter.start -> @nish.GzipWriter.start
+  local +38:9 w: i32 (let)
+  local +39:14 p: i32 (let)
+  local +40:13 len: i32 (const)
+  local +41:13 o: i32 (const)
+  callee +41:22 GzipWriter.write -> @nish.GzipWriter.write
+  local +46:16 k: i32 (let)
+  local +51:15 f: i32 (const)
+  callee +51:24 GzipWriter.flush -> @nish.GzipWriter.flush
+  local +56:18 k: i32 (let)
+  local +62:11 tail: i32 (const)
+  callee +62:23 GzipWriter.finish -> @nish.GzipWriter.finish
+  local +67:14 k: i32 (let)
+  callee +71:5 GzipReader.start -> @nish.GzipReader.start
+  local +72:9 fed: i32 (let)
+  local +73:9 at: i32 (let)
+  local +74:9 r: i32 (let)
+  callee +76:11 GzipReader.read -> @nish.GzipReader.read
+  callee +79:11 GzipReader.endInput -> @nish.GzipReader.endInput
+  callee +81:18 GzipReader.feed -> @nish.GzipReader.feed
