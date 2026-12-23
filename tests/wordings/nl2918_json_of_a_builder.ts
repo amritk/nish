@@ -1,4 +1,4 @@
-// NL2915: A `Builder` holds a handle to its bytes, so JSON has no form for one.
+// NL2918: A `Builder` holds a handle to its bytes, so JSON has no form for one.
 import { builder } from "nish:string"
 import { JsonWriter } from "nish/json"
 import { jsonEncode } from "nish/json-typed"

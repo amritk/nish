@@ -79,6 +79,22 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
+function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: evaluatedInitializer$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (arg) => ... -> @evaluatedInitializer$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.constructsClass$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: constructsClass$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @constructsClass$arrow0
 function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitTemplateAppend$arrow0
@@ -6058,14 +6074,16 @@ function FactCollector.meetsArgument(this: FactCollector, other: Node, arg: Node
 function FactCollector.typesMeet(this: FactCollector, a: i32, b: i32): boolean -> @FactCollector.typesMeet [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
-  calls: FactCollector.reachedTypes
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.reachedTypes#0 FactCollector.reachedTypes#0
+  calls: FactCollector.isPlainValue FactCollector.reachedTypes TypeTable.stripNull
+  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0
   stackSites=2 stackLocals=2
-  local +0:11 left: i32[] (const)
-  local +1:11 right: i32[] (const)
-  callee +2:10 FactCollector.reachedTypes -> @FactCollector.reachedTypes
-  callee +2:41 FactCollector.reachedTypes -> @FactCollector.reachedTypes
-  local +5:16 t: i32 (const)
+  callee +0:15 FactCollector.isPlainValue -> @FactCollector.isPlainValue
+  callee +0:33 TypeTable.stripNull -> @TypeTable.stripNull
+  local +2:11 left: i32[] (const)
+  local +3:11 right: i32[] (const)
+  callee +4:10 FactCollector.reachedTypes -> @FactCollector.reachedTypes
+  callee +4:41 FactCollector.reachedTypes -> @FactCollector.reachedTypes
+  local +7:16 t: i32 (const)
 function FactCollector.reachedTypes(this: FactCollector, from: i32, out: i32[]): boolean -> @FactCollector.reachedTypes [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

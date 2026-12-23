@@ -5815,7 +5815,7 @@ declare module "nish:region" {
 
 // `nish:string` has source behind it, but no file: a program imports it by this
 // name. The class has a private constructor, so `tsc` refuses `new Builder()`
-// as `nish` does (NL2909). Which scope frees a builder, and what may run on
+// as `nish` does (NL2912). Which scope frees a builder, and what may run on
 // another thread, is flow, which `tsc` cannot see (docs/LANGUAGE.md -> Builders).
 /**
  * A string built piece by piece, whose bytes stay outside the arena.
@@ -5849,10 +5849,10 @@ declare module "nish:region" {
  * hold them together. A number is written straight into the builder.
  *
  * A builder belongs to the thread and the task that made it. A function that
- * makes one may not run on another thread or as a spawned task (NL2910,
- * NL2911), and a value holding one may not be handed there (NL2912): answer or
- * hand over the `toString()`. `new Builder()` is NL2909, a `wasm32` target has
- * no memory but the arena, so the module is NL2913 there, and a function a
+ * makes one may not run on another thread or as a spawned task (NL2913,
+ * NL2914), and a value holding one may not be handed there (NL2915): answer or
+ * hand over the `toString()`. `new Builder()` is NL2912, a `wasm32` target has
+ * no memory but the arena, so the module is NL2916 there, and a function a
  * header, addon or `.d.ts` describes may not take or answer one (NL4022).
  *
  * **Under Node** a builder is a list of parts that `toString()` joins, and the
@@ -5865,7 +5865,7 @@ declare module "nish:string" {
   /** A growing run of bytes, made by `builder()`. */
   export class Builder {
     /**
-     * Private, so that `tsc` refuses `new Builder()` as `nish` does (NL2909):
+     * Private, so that `tsc` refuses `new Builder()` as `nish` does (NL2912):
      * a builder is made only by `builder()`, which records it for its scope.
      */
     private constructor();

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 907 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 910 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -366,19 +366,22 @@ The message of an error contains:
 …: initializers must be literals (assign other values in the constructor)
 ```
 
-[`nl2030_field_initializer_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2030_field_initializer_call.ts):
+[`nl2030_field_initializer_layout.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2030_field_initializer_layout.ts):
 
 ```ts
-// NL2030: A field initializer is a literal; anything computed belongs in the constructor.
-const one = (): i32 => 1;
+// NL2030: A field initializer does not build a C struct layout; build it in the constructor.
+declare class Point {
+  x: i32;
+  y: i32;
+}
 
-class Point {
-  x: i32 = one();
+class Holder {
+  point: Point = new Point();
 }
 ```
 
 ```log
-Field `x` of class `Point`: initializers must be literals (assign other values in the constructor)
+Field `point` of class `Holder`: initializers must be literals (assign other values in the constructor)
 ```
 
 ## NL2031
@@ -16901,7 +16904,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`
+`, which the constructor declares (assign the field in the constructor)
 ```
 
 ## NL2910
@@ -16909,7 +16912,7 @@ A `Builder` is made by `builder()` from `nish:string`, which records it so that 
 The message of an error contains:
 
 ```log
-` runs it on another thread, whose builders no scope of the caller frees: return the text as a `string` and append it to a builder of the caller
+…reads `this`, whose fields are not all stored when it runs (assign the field in the constructor)
 ```
 
 ## NL2911
@@ -16917,7 +16920,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` runs it interleaved with other tasks on one thread, where a scope's exit frees every builder made since it opened: make the builder where the task is started, and append what the task answers
+… holds a secret, so its initializer must be a literal: assign it in the constructor
 ```
 
 ## NL2912
@@ -16925,7 +16928,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`), and a builder is used only by the thread and the task that made it: pass the `string` its `toString()` answers
+A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`
 ```
 
 ## NL2913
@@ -16933,7 +16936,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them
+` runs it on another thread, whose builders no scope of the caller frees: return the text as a `string` and append it to a builder of the caller
 ```
 
 ## NL2914
@@ -16941,7 +16944,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`: import `Builder` and `builder` from `
+` runs it interleaved with other tasks on one thread, where a scope's exit frees every builder made since it opened: make the builder where the task is started, and append what the task answers
 ```
 
 ## NL2915
@@ -16949,13 +16952,37 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
+`), and a builder is used only by the thread and the task that made it: pass the `string` its `toString()` answers
+```
+
+## NL2916
+
+The message of an error contains:
+
+```log
+`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them
+```
+
+## NL2917
+
+The message of an error contains:
+
+```log
+`: import `Builder` and `builder` from `
+```
+
+## NL2918
+
+The message of an error contains:
+
+```log
 …` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
 ```
 
-[`nl2915_json_of_a_builder.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2915_json_of_a_builder.ts):
+[`nl2918_json_of_a_builder.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2918_json_of_a_builder.ts):
 
 ```ts
-// NL2915: A `Builder` holds a handle to its bytes, so JSON has no form for one.
+// NL2918: A `Builder` holds a handle to its bytes, so JSON has no form for one.
 import { builder } from "nish:string"
 import { JsonWriter } from "nish/json"
 import { jsonEncode } from "nish/json-typed"

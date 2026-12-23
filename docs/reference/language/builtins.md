@@ -1817,14 +1817,14 @@ also free the builders its callee left, and the key does not list those calls.
 
 | Refused | Code |
 | --- | --- |
-| `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2909** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
-| an import of the module as `nish/string` | **NL2914** (`builder_reject_std_name`) |
-| a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2910** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
-| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2911** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
-| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2912** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
-| the module on `wasm32`, which has no memory outside the arena | **NL2913** (`builder_reject_wasm`) |
+| `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2912** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
+| an import of the module as `nish/string` | **NL2917** (`builder_reject_std_name`) |
+| a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2913** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
+| the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
 | an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
-| `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2915** (`reject_builder_json`, `reject_builder_json_field`) |
+| `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
 
 - **A capture is seen only on a function handed over by itself.** The type of a
   function does not say what it captured, so one that captured a builder and

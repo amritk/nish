@@ -2054,9 +2054,11 @@ export class CheckedProgram {
   hiddenReceivers: StringMap
   hiddenReceiverTexts: string[]
   /**
-   * A call checked in this module gathered a rest parameter's arguments into
-   * a new array node (`gatherRest` in `src/checker/declarations.ts`), so the
-   * module's parent links are taken again after checking.
+   * Checking moved nodes of this module: a call gathered a rest parameter's
+   * arguments into a new array node (`gatherRest` in
+   * `src/checker/declarations.ts`), or a field initializer became a store in
+   * the constructor (`lowerFieldInitializers` in `src/checker/structs.ts`).
+   * The module's parent links are taken again after checking.
    */
   gathered: boolean
   /**

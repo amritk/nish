@@ -79,6 +79,22 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
+function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: evaluatedInitializer$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (arg) => ... -> @evaluatedInitializer$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.constructsClass$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: constructsClass$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @constructsClass$arrow0
 function map<Node, string, (part) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.25.emitTemplateAppend$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitTemplateAppend$arrow0
@@ -3737,19 +3753,26 @@ struct Around (class) size=40 align=8
   field loopScope: LoopScope | null index=3 offset=24
   field unbounded: Node[] index=4 offset=32
   constructor -> @Around.constructor
-struct ArenaWalk (class) size=120 align=8
+struct SiteTables (class) size=32 align=8
+  field arenaFlow: i32[] index=0 offset=0
+  field escapes: boolean[] index=1 offset=8
+  field calls: CallSite | null[] index=2 offset=16
+  field held: FunctionFacts | null index=3 offset=24
+  constructor -> @SiteTables.constructor
+  method hold -> @SiteTables.hold
+struct ArenaWalk (class) size=96 align=8
   field program: CheckedProgram index=0 offset=0
   field facts: FactsTable index=1 offset=8
   field sig: FunctionSig index=2 offset=16
   field f: FunctionFacts index=3 offset=24
-  field arenaFlow: i32[] index=4 offset=32 boxed
-  field escapes: boolean[] index=5 offset=48 boxed
-  field calls: CallSite | null[] index=6 offset=64 boxed
-  field reclaimed: boolean index=7 offset=80
-  field sites: ArenaSite[] index=8 offset=88
-  field unit: AnalysisUnit index=9 offset=96
-  field table: TypeTable | null index=10 offset=104
-  field drops: CalleeDrops index=11 offset=112
+  field arenaFlow: i32[] index=4 offset=32
+  field escapes: boolean[] index=5 offset=40
+  field calls: CallSite | null[] index=6 offset=48
+  field reclaimed: boolean index=7 offset=56
+  field sites: ArenaSite[] index=8 offset=64
+  field unit: AnalysisUnit index=9 offset=72
+  field table: TypeTable | null index=10 offset=80
+  field drops: CalleeDrops index=11 offset=88
   constructor -> @ArenaWalk.constructor
 struct DropOrigin (class) size=48 align=8
   field node: Node index=0 offset=0
@@ -3759,7 +3782,7 @@ struct DropOrigin (class) size=48 align=8
   field unit: AnalysisUnit index=4 offset=32
   field theirs: boolean index=5 offset=40
   constructor -> @DropOrigin.constructor
-struct CalleeDrops (class) size=80 align=8 exported
+struct CalleeDrops (class) size=88 align=8 exported
   field units: AnalysisUnit[] index=0 offset=0
   field facts: FactsTable index=1 offset=8
   field theirs: boolean[] index=2 offset=16
@@ -3771,6 +3794,7 @@ struct CalleeDrops (class) size=80 align=8 exported
   field deferred: string[] index=8 offset=64
   field level: i32 index=9 offset=72
   field low: i32 index=10 offset=76
+  field tables: SiteTables index=11 offset=80
   constructor -> @CalleeDrops.constructor
 struct ListedFunction (class) size=32 align=8
   field sig: FunctionSig index=0 offset=0
@@ -3799,34 +3823,52 @@ function Around.constructor(this: Around, pass: LoopScope | null, block: Node | 
   pointer loopScope: size=40 writesThrough=true captured=true
   pointer unbounded: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
+function SiteTables.constructor(this: SiteTables): void -> @SiteTables.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=32 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function SiteTables.hold(this: SiteTables, f: FunctionFacts): void -> @SiteTables.hold [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: f
+  calls: nish_panic_index
+  pointer this: size=32 writesThrough=true captured=false
+  pointer f: size=520 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -1:11 before: FunctionFacts | null (const)
+  local +1:11 count: i32 (const)
+  local +8:18 node: Node (const)
+  local +11:18 node: Node (const)
+  local +14:18 call: CallSite (const)
+  local +18:9 k: i32 (let)
+  local +23:16 node: Node (const)
+  local +26:16 call: CallSite (const)
 function ArenaWalk.constructor(this: ArenaWalk, unit: AnalysisUnit, facts: FactsTable, sig: FunctionSig, f: FunctionFacts, table: TypeTable | null, drops: CalleeDrops): void -> @ArenaWalk.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via SiteTables.hold
   escaping: drops f facts sig table unit
-  calls: nish_panic_index reclaimsReturnedString
-  pointer this: size=120 writesThrough=true captured=false
+  calls: SiteTables.hold reclaimsReturnedString
+  pointer this: size=96 writesThrough=true captured=false
   pointer unit: size=16 writesThrough=true captured=true
   pointer facts: size=24 writesThrough=true captured=true passedTo=reclaimsReturnedString#1
   pointer sig: size=336 writesThrough=true captured=true passedTo=reclaimsReturnedString#0
-  pointer f: size=520 writesThrough=true captured=true
+  pointer f: size=520 writesThrough=true captured=true passedTo=SiteTables.hold#1
   pointer table: size=184 writesThrough=true captured=true
-  pointer drops: size=80 writesThrough=true captured=true
+  pointer drops: size=88 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
-  local +8:11 count: i32 (const)
-  local +12:9 i: i32 (let)
-  local +17:9 k: i32 (let)
-  local +22:16 node: Node (const)
-  local +25:16 call: CallSite (const)
-  callee +28:22 reclaimsReturnedString -> @reclaimsReturnedString
+  local +8:11 tables: SiteTables (const)
+  callee +9:5 SiteTables.hold -> @SiteTables.hold
+  callee +13:22 reclaimsReturnedString -> @reclaimsReturnedString
 function framePlacement(walk: ArenaWalk, flow: i32, escapes: boolean): string -> @framePlacement
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer walk: size=120 writesThrough=false captured=false
+  pointer walk: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function placementAt(walk: ArenaWalk, scope: i32, flow: i32, escapes: boolean): string -> @placementAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: escapes flow
   calls: framePlacement
-  pointer walk: size=120 writesThrough=false captured=false passedTo=framePlacement#0
+  pointer walk: size=96 writesThrough=false captured=false passedTo=framePlacement#0
   stackSites=0 stackLocals=0
   callee +0:10 framePlacement -> @framePlacement
 function siteKind(node: Node): string -> @siteKind
@@ -3851,7 +3893,7 @@ function visitSite(walk: ArenaWalk, node: Node, scope: i32, around: Around): voi
   sharedWrite: +0:5
   escaping: scope
   calls: ArenaSite.constructor FactsTable.get builtinName isGarbage nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq placementAt siteKind userCallee
-  pointer walk: size=120 writesThrough=false captured=false passedTo=placementAt#0 placementAt#0 placementAt#0
+  pointer walk: size=96 writesThrough=false captured=false passedTo=placementAt#0 placementAt#0 placementAt#0
   pointer node: size=40 writesThrough=true captured=true passedTo=ArenaSite.constructor#1 siteKind#0 ArenaSite.constructor#1 userCallee#1 userCallee#1 ArenaSite.constructor#1 siteKind#0 builtinName#1 ArenaSite.constructor#1
   pointer around: size=40 writesThrough=true captured=true passedTo=ArenaSite.constructor#6 ArenaSite.constructor#6 ArenaSite.constructor#6 ArenaSite.constructor#6
   stackSites=0 stackLocals=0
@@ -3901,7 +3943,7 @@ function walkNode(walk: ArenaWalk, program: CheckedProgram, node: Node, scope: i
   sharedWrite: via visitSite
   escaping: around scope
   calls: Around.constructor growingAround isArenaUsing isLoopKind loopScopeOf nish_alloc_struct visitSite walkNode
-  pointer walk: size=120 writesThrough=false captured=false passedTo=visitSite#0 growingAround#0 walkNode#0 walkNode#0 walkNode#0
+  pointer walk: size=96 writesThrough=false captured=false passedTo=visitSite#0 growingAround#0 walkNode#0 walkNode#0 walkNode#0
   pointer program: size=1016 writesThrough=false captured=false passedTo=isArenaUsing#0 walkNode#1 walkNode#1 walkNode#1
   pointer node: size=40 writesThrough=true captured=true passedTo=visitSite#1 isLoopKind#0 loopScopeOf#1 growingAround#1
   pointer around: size=40 writesThrough=true captured=true passedTo=visitSite#3 growingAround#3 walkNode#4
@@ -3929,7 +3971,7 @@ function growingAround(walk: ArenaWalk, node: Node, loop: LoopScope | null, arou
   sharedWrite: +0:5
   escaping: node
   calls: Around.constructor boundedPasses nish_alloc_struct nish_array_grow
-  pointer walk: size=120 writesThrough=false captured=false
+  pointer walk: size=96 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=boundedPasses#2 Around.constructor#3 Around.constructor#3
   pointer loop: size=40 writesThrough=true captured=true passedTo=Around.constructor#4 Around.constructor#4
   pointer around: size=40 writesThrough=false captured=false
@@ -4153,19 +4195,20 @@ function DropOrigin.constructor(this: DropOrigin, node: Node, kind: string, call
 function CalleeDrops.constructor(this: CalleeDrops, units: AnalysisUnit[], facts: FactsTable): void -> @CalleeDrops.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: facts units
-  calls: StringMap.constructor nish_alloc_struct
-  pointer this: size=80 writesThrough=true captured=false
+  calls: SiteTables.constructor StringMap.constructor nish_alloc_struct
+  pointer this: size=88 writesThrough=true captured=false
   pointer units: size=0 writesThrough=true captured=true
   pointer facts: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:18 new StringMap -> @StringMap.constructor
   callee +2:18 new StringMap -> @StringMap.constructor
   callee +4:18 new StringMap -> @StringMap.constructor
+  callee +8:19 new SiteTables -> @SiteTables.constructor
 function homeOf(drops: CalleeDrops, sig: FunctionSig): i32 -> @homeOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: FunctionSig.definedIn FunctionSig.foreign StringMap.get StringMap.set
-  pointer drops: size=80 writesThrough=true captured=false
+  pointer drops: size=88 writesThrough=true captured=false
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +1:9 u: i32 (let)
@@ -4179,7 +4222,7 @@ function dropOf(drops: CalleeDrops, sig: FunctionSig): DropOrigin | null -> @dro
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: StringMap.get StringMap.set findDrop nish_array_grow nish_panic_overflow settle
-  pointer drops: size=80 writesThrough=true captured=false passedTo=findDrop#0 settle#0 settle#0
+  pointer drops: size=88 writesThrough=true captured=false passedTo=findDrop#0 settle#0 settle#0
   pointer sig: size=336 writesThrough=true captured=true passedTo=findDrop#1
   stackSites=0 stackLocals=0
   local -7:9 known: i32 (const)
@@ -4205,7 +4248,7 @@ function settle(drops: CalleeDrops, mark: i32, to: i32): void -> @settle
   sharedWrite: +0:5
   escaping: mark to
   calls: StringMap.set nish_panic_index
-  pointer drops: size=80 writesThrough=false captured=false
+  pointer drops: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:7 k: i32 (let)
   callee -4:5 StringMap.set -> @StringMap.set
@@ -4213,7 +4256,7 @@ function findDrop(drops: CalleeDrops, sig: FunctionSig): DropOrigin | null -> @f
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via homeOf
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance DropOrigin.constructor FactsTable.get FunctionSig.body FunctionSig.foreign builtinName dropOf escapesIn freeCalls freeIn homeOf nish_alloc_struct nish_panic_index nish_str_eq onEveryCall reclaimsReturnedString siteKind
-  pointer drops: size=80 writesThrough=true captured=false passedTo=homeOf#0 dropOf#0
+  pointer drops: size=88 writesThrough=true captured=false passedTo=homeOf#0 dropOf#0
   pointer sig: size=336 writesThrough=true captured=true passedTo=FunctionSig.foreign#0 FunctionSig.body#0 reclaimsReturnedString#0 homeOf#1 DropOrigin.constructor#4 DropOrigin.constructor#4
   stackSites=1 stackLocals=1
   local +0:9 facts: FactsTable (const)
@@ -4390,7 +4433,7 @@ function reachedFromPasses(drops: CalleeDrops, listed: ListedFunction[]): String
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via dropOf
   calls: StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor dropOf leftBehind nish_alloc_struct nish_array_grow nish_str_eq
-  pointer drops: size=80 writesThrough=true captured=false passedTo=dropOf#0 dropOf#0 leftBehind#0
+  pointer drops: size=88 writesThrough=true captured=false passedTo=dropOf#0 dropOf#0 leftBehind#0
   pointer listed: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   local +0:9 index: StringMap (const)
@@ -4418,7 +4461,7 @@ function leftBehind(drops: CalleeDrops, entry: ListedFunction, node: Node): bool
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.enterInstance
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.body FunctionSig.foreign freeIn onEveryCall
-  pointer drops: size=80 writesThrough=false captured=false
+  pointer drops: size=88 writesThrough=false captured=false
   pointer entry: size=32 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=onEveryCall#2 freeIn#4
   stackSites=0 stackLocals=0
@@ -4438,7 +4481,7 @@ function reported(drops: CalleeDrops, site: ArenaSite): boolean -> @reported
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via dropOf
   calls: dropOf
-  pointer drops: size=80 writesThrough=true captured=false passedTo=dropOf#0
+  pointer drops: size=88 writesThrough=true captured=false passedTo=dropOf#0
   pointer site: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 target: FunctionSig | null (const)
@@ -4465,7 +4508,7 @@ function unboundedPassFindings(unit: AnalysisUnit, table: TypeTable, facts: Fact
   pointer table: size=184 writesThrough=true captured=true passedTo=ArenaWalk.constructor#5
   pointer facts: size=24 writesThrough=true captured=true passedTo=FactsTable.get#0 ArenaWalk.constructor#2
   pointer named: size=0 writesThrough=false captured=false passedTo=reportedElsewhere#2
-  pointer drops: size=80 writesThrough=true captured=true passedTo=ArenaWalk.constructor#6
+  pointer drops: size=88 writesThrough=true captured=true passedTo=ArenaWalk.constructor#6
   stackSites=2 stackLocals=2
   local +0:9 out: ArenaFinding[] (const)
   local +1:9 program: CheckedProgram (const)
@@ -4497,7 +4540,7 @@ function pilesUp(walk: ArenaWalk, site: ArenaSite): boolean -> @pilesUp
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: FactsTable.get dropOf leavesUnbounded nish_panic_index nish_str_eq
-  pointer walk: size=120 writesThrough=false captured=false
+  pointer walk: size=96 writesThrough=false captured=false
   pointer site: size=64 writesThrough=true captured=false passedTo=leavesUnbounded#1
   stackSites=0 stackLocals=0
   callee -23:52 leavesUnbounded -> @leavesUnbounded
@@ -4631,7 +4674,7 @@ function unboundedFinding(walk: ArenaWalk, isMain: boolean, loop: UnboundedLoop)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: isMain
   calls: ArenaFinding.constructor SourceFile.lineOf keptUntil loopKeptReason nish_alloc_struct nish_str_concat nish_str_from_i32 phraseOf sitePhrase
-  pointer walk: size=120 writesThrough=false captured=false
+  pointer walk: size=96 writesThrough=false captured=false
   pointer loop: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 around: Around (const)

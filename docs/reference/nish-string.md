@@ -74,10 +74,10 @@ hold them together. A number is written straight into the builder.
 </scalar-detail>
 
 A builder belongs to the thread and the task that made it. A function that
-makes one may not run on another thread or as a spawned task (NL2910,
-NL2911), and a value holding one may not be handed there (NL2912): answer or
-hand over the `toString()`. `new Builder()` is NL2909, a `wasm32` target has
-no memory but the arena, so the module is NL2913 there, and a function a
+makes one may not run on another thread or as a spawned task (NL2913,
+NL2914), and a value holding one may not be handed there (NL2915): answer or
+hand over the `toString()`. `new Builder()` is NL2912, a `wasm32` target has
+no memory but the arena, so the module is NL2916 there, and a function a
 header, addon or `.d.ts` describes may not take or answer one (NL4022).
 
 <scalar-detail title="Under Node">
