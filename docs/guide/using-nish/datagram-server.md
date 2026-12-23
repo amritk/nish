@@ -234,6 +234,14 @@ fields of `QuicServerConfig` to lower:
 A client that opens more streams than the limit breaks the protocol, and its
 connection is closed. The others do not notice.
 
+## What is left to save
+
+On a server written this way over HTTP/3, about half of the busy time is the
+kernel's, and most of that is sending. The server's own half is spread over many
+small steps, encryption among them, with no single one to fix. So what saves
+the most is sending fewer packets: one datagram a client a tick, not one for
+each thing that changed.
+
 ## One process a core, one group a process
 
 One loop is one thread, so it uses one core. To use the others, run one process
