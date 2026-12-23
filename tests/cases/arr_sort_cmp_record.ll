@@ -97,6 +97,7 @@ entry:
   %join.total = alloca i64, align 8
   %join.at = alloca i64, align 8
   %join.p = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -462,6 +463,7 @@ join.end:
   %211 = load i8*, i8** %join.p, align 8
   store i8 0, i8* %211, align 1
   call void @nish_print(i8* %189)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:

@@ -334,10 +334,10 @@ function pushPooled(out: i32[], offset: i32): void -> @nish.pushPooled
   callee +0:14 pooledAt -> @nish.pooledAt
   callee +3:12 pooledAt -> @nish.pooledAt
 function sortMarks(out: i32[], from: i32): void -> @nish.sortMarks
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from
-  calls: nish.sortWith$i32$fn.21.nish.sortMarks$arrow0 nish_array_grow
+  calls: nish.sortWith$i32$fn.21.nish.sortMarks$arrow0 nish_arena_mark nish_arena_release nish_array_grow
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -14:9 marks: i32[] (const)

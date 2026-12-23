@@ -1695,11 +1695,7 @@ export const callHolding = (unit: AnalysisUnit, ref: Node, callee: FunctionSig):
       return null
     }
     const arm = parent.kind === NodeKind.Conditional && parent.children[0] !== node
-    if (
-      parent.kind === NodeKind.Paren ||
-      arm ||
-      (parent.kind === NodeKind.Binary && parent.text === "??")
-    ) {
+    if (parent.kind === NodeKind.Paren || arm || (parent.kind === NodeKind.Binary && parent.text === "??")) {
       node = parent
       continue
     }

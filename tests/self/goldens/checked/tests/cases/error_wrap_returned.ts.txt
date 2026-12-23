@@ -554,11 +554,12 @@ function churn(): i32 -> @churn
   local +2:11 over: i32[] (const)
   local +3:14 k: i32 (let)
 function shown(e: Error): string -> @shown
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat
-  pointer e: size=24 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.failureErrorChain
+  calls: nish.failureErrorChain nish_alloc_struct
+  pointer e: size=24 writesThrough=true captured=true passedTo=nish.failureErrorChain#0
   stackSites=0 stackLocals=0
-  local +0:9 c: Error | null (const)
+  callee +0:37 failureErrorChain -> @nish.failureErrorChain
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via queried

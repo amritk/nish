@@ -3704,6 +3704,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   stackSites=0 stackLocals=0
+import callHolding from "./attributes" -> function @callHolding
 import classifyUse from "./attributes" -> function @classifyUse
 import constructorOf from "./attributes" -> function @constructorOf
 import AnalysisUnit from "./attributes" -> struct AnalysisUnit
@@ -3860,6 +3861,7 @@ struct EscapeAnalysis (class) size=144 align=8
   method spawnCaptures -> @EscapeAnalysis.spawnCaptures
   method assignedLocal -> @EscapeAnalysis.assignedLocal
   method useOutcome -> @EscapeAnalysis.useOutcome
+  method answeredOutcome -> @EscapeAnalysis.answeredOutcome
   method argumentOutcome -> @EscapeAnalysis.argumentOutcome
   method captureOutcome -> @EscapeAnalysis.captureOutcome
   method pushedIntoJoinedParts -> @EscapeAnalysis.pushedIntoJoinedParts
@@ -4301,10 +4303,10 @@ function EscapeAnalysis.assignedLocal(this: EscapeAnalysis, expr: Node): Local |
 function EscapeAnalysis.useOutcome(this: EscapeAnalysis, expr: Node, visiting: Local[]): Outcome -> @EscapeAnalysis.useOutcome [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via classifyUse
-  calls: EscapeAnalysis.argumentOutcome EscapeAnalysis.assignedLocal EscapeAnalysis.handsOutElements EscapeAnalysis.localOutcome EscapeAnalysis.memoised EscapeAnalysis.passesToFreeElements EscapeAnalysis.pushedIntoJoinedParts EscapeAnalysis.storedIntoReturnedArray Outcome.constructor TypeTable.isResult TypeTable.stripNull classifyUse holdsLocal nish_alloc_struct
-  pointer this: size=144 writesThrough=false captured=false passedTo=EscapeAnalysis.handsOutElements#0 EscapeAnalysis.passesToFreeElements#0 EscapeAnalysis.argumentOutcome#0 EscapeAnalysis.pushedIntoJoinedParts#0 EscapeAnalysis.storedIntoReturnedArray#0 EscapeAnalysis.assignedLocal#0 EscapeAnalysis.memoised#0 EscapeAnalysis.localOutcome#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=classifyUse#2 EscapeAnalysis.handsOutElements#1 EscapeAnalysis.pushedIntoJoinedParts#1 EscapeAnalysis.storedIntoReturnedArray#1 EscapeAnalysis.assignedLocal#1
-  pointer visiting: size=0 writesThrough=true captured=false passedTo=EscapeAnalysis.storedIntoReturnedArray#2 holdsLocal#0 EscapeAnalysis.localOutcome#2
+  calls: EscapeAnalysis.answeredOutcome EscapeAnalysis.argumentOutcome EscapeAnalysis.assignedLocal EscapeAnalysis.handsOutElements EscapeAnalysis.localOutcome EscapeAnalysis.memoised EscapeAnalysis.passesToFreeElements EscapeAnalysis.pushedIntoJoinedParts EscapeAnalysis.storedIntoReturnedArray Outcome.constructor TypeTable.isResult TypeTable.stripNull classifyUse holdsLocal nish_alloc_struct
+  pointer this: size=144 writesThrough=false captured=false passedTo=EscapeAnalysis.handsOutElements#0 EscapeAnalysis.passesToFreeElements#0 EscapeAnalysis.argumentOutcome#0 EscapeAnalysis.answeredOutcome#0 EscapeAnalysis.pushedIntoJoinedParts#0 EscapeAnalysis.storedIntoReturnedArray#0 EscapeAnalysis.assignedLocal#0 EscapeAnalysis.memoised#0 EscapeAnalysis.localOutcome#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=classifyUse#2 EscapeAnalysis.handsOutElements#1 EscapeAnalysis.answeredOutcome#1 EscapeAnalysis.pushedIntoJoinedParts#1 EscapeAnalysis.storedIntoReturnedArray#1 EscapeAnalysis.assignedLocal#1
+  pointer visiting: size=0 writesThrough=true captured=false passedTo=EscapeAnalysis.answeredOutcome#3 EscapeAnalysis.storedIntoReturnedArray#2 holdsLocal#0 EscapeAnalysis.localOutcome#2
   stackSites=0 stackLocals=0
   local +0:11 found: ParamUse (const)
   callee +0:19 classifyUse -> @classifyUse
@@ -4313,24 +4315,46 @@ function EscapeAnalysis.useOutcome(this: EscapeAnalysis, expr: Node, visiting: L
   callee +2:68 EscapeAnalysis.passesToFreeElements -> @EscapeAnalysis.passesToFreeElements
   callee +3:14 new Outcome -> @Outcome.constructor
   callee +6:14 new Outcome -> @Outcome.constructor
-  callee +9:14 EscapeAnalysis.argumentOutcome -> @EscapeAnalysis.argumentOutcome
-  callee +14:9 EscapeAnalysis.pushedIntoJoinedParts -> @EscapeAnalysis.pushedIntoJoinedParts
-  callee +15:14 new Outcome -> @Outcome.constructor
-  local +17:11 carried: Outcome | null (const)
-  callee +17:21 EscapeAnalysis.storedIntoReturnedArray -> @EscapeAnalysis.storedIntoReturnedArray
-  local +21:11 target: Local | null (const)
-  callee +21:20 EscapeAnalysis.assignedLocal -> @EscapeAnalysis.assignedLocal
-  callee +23:14 new Outcome -> @Outcome.constructor
-  local +28:11 pending: boolean (const)
-  callee +28:21 EscapeAnalysis.memoised -> @EscapeAnalysis.memoised
-  callee +28:55 holdsLocal -> @holdsLocal
-  local +29:11 held: Outcome (const)
-  callee +29:18 EscapeAnalysis.localOutcome -> @EscapeAnalysis.localOutcome
-  callee +34:38 TypeTable.isResult -> @TypeTable.isResult
-  callee +34:58 TypeTable.stripNull -> @TypeTable.stripNull
-  local +35:13 followed: Outcome (const)
-  callee +35:24 new Outcome -> @Outcome.constructor
-  callee +39:12 new Outcome -> @Outcome.constructor
+  local +9:13 kept: Outcome (const)
+  callee +9:20 EscapeAnalysis.argumentOutcome -> @EscapeAnalysis.argumentOutcome
+  callee +10:30 EscapeAnalysis.answeredOutcome -> @EscapeAnalysis.answeredOutcome
+  callee +15:9 EscapeAnalysis.pushedIntoJoinedParts -> @EscapeAnalysis.pushedIntoJoinedParts
+  callee +16:14 new Outcome -> @Outcome.constructor
+  local +18:11 carried: Outcome | null (const)
+  callee +18:21 EscapeAnalysis.storedIntoReturnedArray -> @EscapeAnalysis.storedIntoReturnedArray
+  local +22:11 target: Local | null (const)
+  callee +22:20 EscapeAnalysis.assignedLocal -> @EscapeAnalysis.assignedLocal
+  callee +24:14 new Outcome -> @Outcome.constructor
+  local +29:11 pending: boolean (const)
+  callee +29:21 EscapeAnalysis.memoised -> @EscapeAnalysis.memoised
+  callee +29:55 holdsLocal -> @holdsLocal
+  local +30:11 held: Outcome (const)
+  callee +30:18 EscapeAnalysis.localOutcome -> @EscapeAnalysis.localOutcome
+  callee +35:38 TypeTable.isResult -> @TypeTable.isResult
+  callee +35:58 TypeTable.stripNull -> @TypeTable.stripNull
+  local +36:13 followed: Outcome (const)
+  callee +36:24 new Outcome -> @Outcome.constructor
+  callee +40:12 new Outcome -> @Outcome.constructor
+function EscapeAnalysis.answeredOutcome(this: EscapeAnalysis, expr: Node, found: ParamUse, visiting: Local[]): Outcome | null -> @EscapeAnalysis.answeredOutcome [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via EscapeAnalysis.valueOutcome
+  calls: EscapeAnalysis.valueOutcome FactsTable.get FunctionFacts.pointerParamAt Outcome.constructor callHolding isSpawnEntry nish_alloc_struct
+  pointer this: size=144 writesThrough=false captured=false passedTo=EscapeAnalysis.valueOutcome#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=callHolding#1
+  pointer found: size=24 writesThrough=false captured=false
+  pointer visiting: size=0 writesThrough=true captured=false passedTo=EscapeAnalysis.valueOutcome#2
+  stackSites=0 stackLocals=0
+  local +0:11 callee: FunctionSig | null (const)
+  callee +1:67 isSpawnEntry -> @isSpawnEntry
+  local +4:11 g: FunctionFacts | null (const)
+  callee +4:15 FactsTable.get -> @FactsTable.get
+  local +8:11 pointer: PointerParamFacts | null (const)
+  callee +8:21 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  local +12:11 call: Node | null (const)
+  callee +12:18 callHolding -> @callHolding
+  local +16:11 result: Outcome (const)
+  callee +16:20 EscapeAnalysis.valueOutcome -> @EscapeAnalysis.valueOutcome
+  callee +18:9 new Outcome -> @Outcome.constructor
 function EscapeAnalysis.argumentOutcome(this: EscapeAnalysis, callee: FunctionSig | null, index: i32): Outcome -> @EscapeAnalysis.argumentOutcome [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   escaping: index

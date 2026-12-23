@@ -1,11 +1,11 @@
-wrapped Failure: wrap 5 <- row 5 missing
-wrappedPublic Failure: wrapPublic 5 <- row 5 missing
-wrappedText Failure: wrapText 5 <- text 5
-from Failure: from 5 <- row 5 missing
-newError Error: new 5 <- row 5 missing
+wrapped LOAD: wrap 5 (tests/cases/error_wrap_returned.ts:20:10) <- DbError: row 5 missing
+wrappedPublic LOAD: wrapPublic 5 (tests/cases/error_wrap_returned.ts:25:10) <- DbError: row 5 missing
+wrappedText LOAD: wrapText 5 (tests/cases/error_wrap_returned.ts:30:10) <- Error: text 5
+from LOAD: from 5 (tests/cases/error_wrap_returned.ts:35:10) <- DbError: row 5 missing
+newError Error: new 5 <- DbError: row 5 missing
 newErrorPlain Error: newplain 5
-queried Failure: made 5
-timed Failure: made 5
+queried LOAD: made 5 (tests/cases/error_wrap_returned.ts:49:13)
+timed LOAD: made 5 (tests/cases/error_wrap_returned.ts:54:13)
 chain DbError: row 5 missing
 chainText chain text 5
 hasIt true

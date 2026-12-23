@@ -1078,7 +1078,7 @@ class EscapeAnalysis {
       return null
     }
     const call = callHolding(this.unit, expr, callee)
-    if (call === null || this.flowTarget(call).isReturn) {
+    if (call === null) {
       return null
     }
     const result = this.valueOutcome(call, visiting)

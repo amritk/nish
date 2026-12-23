@@ -128,15 +128,28 @@ const storedByName = (shelf: Shelf): i32 => {
   return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
 }
 
-/** `same` keeps nothing, and the caller stores its answer. */
-const answerStored = (shelf: Shelf): i32 => {
-  let sum = 0
+/**
+ * `same` keeps nothing, and the caller stores its answer. It is read once the
+ * storing function has returned and `total` has made arrays of its own.
+ */
+const storeAnswer = (shelf: Shelf): void => {
   for (let i = 0; i < 4; i++) {
     const xs = [i + 5, i]
     const held = same(xs)
-    if (i === 1) shelf.last = held
-    sum += xs[0]
+    if (i === 0) shelf.last = held
   }
+}
+const total = (count: i32): i32 => {
+  let sum = 0
+  for (let i = 0; i < count; i++) {
+    const xs = [i + 20, i + 30]
+    sum += same(xs)[1]
+  }
+  return sum
+}
+const answerStored = (shelf: Shelf): i32 => {
+  storeAnswer(shelf)
+  const sum = total(4)
   return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
 }
 
