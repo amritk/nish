@@ -15698,6 +15698,50 @@ const GZIP_INTO_MOVES = [
   ["tests/link/web_frameworks_entry/main.ts", "main.d.ts", "STORE_DTS"],
   ["tests/link/web_frameworks_entry/main.ts", "main.mjs", "STORE_MJS"],
 ]
+/** The small-body gzip stage's release-note words: the squash subject carries them verbatim. */
+const GZIP_SMALL = "smaller gzip bodies for small responses"
+const GZIP_SMALL_WHY = {
+  GZIP_LL: "GzipCompressor gains compressSmall, so gzip.ll gains it and the declarations of Deflater.compressSmall, compressSmallRange and collectSmall, and the lines after them move",
+  HTTP_LL: "HttpCompressor gains HTTP_ENCODER_SMALL and pickEncoder, so http-compress.ll gains the small encoder's branch in tryCompress and in tryCompressAnyway",
+  CALLER_LL: "HttpCompressor gains pickEncoder, GzipCompressor gains compressSmall and Deflater gains compressSmall, compressSmallRange and collectSmall, so the module gains their declarations and the lines after them move",
+  DEFLATER_LL: "Deflater gains compressSmall, compressSmallRange and collectSmall, so the program gains their declarations and the lines after them move",
+  EXIT_METHOD: "the program calls GzipCompressor.compressSmall, which the seed's std/ does not have",
+  EXIT_EXPORT: "the program reaches HTTP_ENCODER_SMALL, which the seed's std/ does not export",
+}
+const GZIP_SMALL_MOVES = [
+  ["bench/serve-plain/main.ts", "gzip.ll", "GZIP_LL"],
+  ["bench/serve-plain/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["bench/std-compress-gzip.ts", "exit", "EXIT_METHOD"],
+  ["bench/std-net-static.ts", "gzip.ll", "GZIP_LL"],
+  ["bench/std-net-static.ts", "handler.ll", "CALLER_LL"],
+  ["bench/std-net-static.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_grpc_buffer/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_grpc_buffer/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_http1_commit_window/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_http1_commit_window/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_http1_commit_window/main.ts", "main.ll", "CALLER_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "handler.ll", "CALLER_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "ws.ll", "CALLER_LL"],
+  ["tests/link/net_http_server_stream_freed/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_http_server_stream_freed/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_prefork_spread/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_prefork_spread/main.ts", "handler.ll", "CALLER_LL"],
+  ["tests/link/net_prefork_spread/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_proto_getsum/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_proto_getsum/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_serve_deadline_default/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_serve_deadline_default/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "handler.ll", "CALLER_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "ws.ll", "CALLER_LL"],
+  ["tests/link/std_gzip_into/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/std_gzip_small/main.ts", "exit", "EXIT_METHOD"],
+  ["tests/link/std_http_compress/main.ts", "exit", "EXIT_EXPORT"],
+  ["tests/link/wp68_be_load/main.ts", "main.ll", "DEFLATER_LL"],
+]
 /** The flip-real-names stage's release-note words, as in its subject. */
 const FLIP_REAL_NAMES = "Move src to the file bridges and flip the twelve real names to Result"
 
@@ -32882,6 +32926,12 @@ const DECLARED = [
     changelog: "tag a field compound assignment like a plain field access",
     why: "a compound assignment to a class field (src/codegen/classes.ts) now tags its load and store with the field's !tbaa, where the reference emits them untagged",
   })),
+  ...GZIP_SMALL_MOVES.map(([program, file, why]) => ({
+    program,
+    file,
+    changelog: GZIP_SMALL,
+    why: GZIP_SMALL_WHY[why],
+  })),
   ...GZIP_INTO_MOVES.map(([program, file, why]) => ({ program, file, changelog: GZIP_INTO, why: GZIP_INTO_WHY[why] })),
   {
     program: "tests/link/std_gzip_into/main.ts",
@@ -34908,6 +34958,13 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
+  // WP62 S4b (#3613): nish schema writes coerce classes, and a new case decodes with one.
+  {
+    program: "tests/link/schema_coerce/main.ts",
+    file: "exit",
+    changelog: "nish schema reads x-nish and writes coerce classes with --coerce",
+    why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export; both refuse its sidecars, so only the IR-only pass (--no-sidecars) compares it",
+  },
   // WP109 S4 (#3764): `HpackHuffman` gains its first-look table and `Http2Connection` the header blocks it repeats.
   ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
     "`HpackHuffman` gains its `quick` table (48 to 56 bytes), and nish/net/hpack the class `HpackRepeat`, which `Http2Connection` holds two of, so a module that allocates or lays out either moves, as does a header that names them",

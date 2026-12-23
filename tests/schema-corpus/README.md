@@ -46,5 +46,12 @@ some family, and `FAMILIES` in `corpus.js` names every directory.
    A module that says a required field's initial value is "not valid against
    the schema" must fail that decode instead.
 
+4. The module `--coerce` writes for the schema decodes every document of the
+   family, valid or not, and `{}`, and the strict class accepts what it encodes
+   again; a valid document comes back as it does from the strict class. A
+   property with no initial value of its own is given the first valid
+   document's as its `default`. A family no coerce class can be written for is
+   listed in `NO_COERCE` in `corpus.js`, with the property that stops it.
+
 [`decode.js`](decode.js) builds the one program that decodes the documents;
 [the suite's driver](../json-schema-suite/README.md) uses it too.
