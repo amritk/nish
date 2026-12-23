@@ -3571,6 +3571,21 @@
                           ]
                         }
                       },
+                      "/public-suffix": {
+                        "type": "page",
+                        "title": "public-suffix",
+                        "filepath": "docs/reference/crypto/public-suffix.md",
+                        "head": {
+                          "title": "public-suffix · Nish",
+                          "meta": [{ "property": "og:title", "content": "public-suffix" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/public-suffix"
+                            }
+                          ]
+                        }
+                      },
                       "/rsa": {
                         "type": "page",
                         "title": "rsa",

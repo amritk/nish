@@ -34283,6 +34283,19 @@ const DECLARED = [
     changelog: "field initializers that are not literals",
     why: "a case new in this change: its classes initialize fields with calls, function names, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
   })),
+  // PKI-28: std/crypto/pki.ts imports the new nish/crypto/public-suffix, so every program that reaches it writes one more module.
+  {
+    file: "public-suffix.ll",
+    changelog: "a wildcard over a public suffix",
+    why: "std/crypto/pki.ts asks the new std/crypto/public-suffix.ts whether a wildcard's base is a public suffix, so every program that reaches pki.ts writes that module and the reference has no such module to write",
+  },
+  // PKI-28: the case that calls the new module itself.
+  {
+    program: "tests/link/crypto_pki_public_suffix/main.ts",
+    file: "exit",
+    changelog: "a wildcard over a public suffix",
+    why: "a case new in this change: it imports nish/crypto/public-suffix, which the reference refuses as not part of the standard library",
+  },
   // WP65 S2 (#1630): the array-fill bench and the withCapacity string case, added in review.
   {
     program: "bench/array-fill/main.ts",
