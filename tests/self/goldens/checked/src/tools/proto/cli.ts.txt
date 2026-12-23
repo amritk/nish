@@ -12,6 +12,22 @@ function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): 
   local +2:12 i: i32 (let)
   local +3:11 x: ProtoField (const)
   callee +4:9 (f) => ... -> @ProtoEmitter.emitMessage$arrow0
+function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: evaluatedInitializer$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:10 (arg) => ... -> @evaluatedInitializer$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.constructsClass$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: constructsClass$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @constructsClass$arrow0
 function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lowerWideDispatcher$arrow0 nish_array_grow

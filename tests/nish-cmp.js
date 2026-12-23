@@ -34377,6 +34377,20 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP65 S3 (#1889): a class field initializer that is not a literal runs before the constructor body, so programs the reference refuses now compile.
+  ...[
+    "tests/cases/cls_field_init_evaluated.ts",
+    "tests/cases/cls_field_init_new.ts",
+    "tests/cases/cls_field_init_no_ctor.ts",
+    "tests/cases/cls_field_init_shadow.ts",
+    "tests/cases/fnref_row_field_init.ts",
+    "docs/cookbook/cls-field-init-evaluated.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its classes initialize fields with calls, function names, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
+  })),
   // PKI-28: std/crypto/pki.ts imports the new nish/crypto/public-suffix, so every program that reaches it writes one more module.
   {
     file: "public-suffix.ll",

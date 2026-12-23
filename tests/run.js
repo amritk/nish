@@ -53380,6 +53380,16 @@ if (!only || "hooks".includes(only) || "format".includes(only)) {
   check(`hooks: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
 }
 
+// ---- The link check ------------------------------------------------------------------
+// CI's lint job runs `docs/check-links.mjs` over this repository, which passes, so a
+// form of link it stopped reading would pass too. Its suite runs it over a small tree
+// with broken links in it, and needs nothing but node.
+if (!only || "check-links".includes(only)) {
+  const suite = "tests/check-links.test.mjs"
+  const r = spawnSync(process.execPath, [path.join(root, suite)], { cwd: root, encoding: "utf8" })
+  check(`check-links: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
+}
+
 // ---- The spec tests: test/spec/<n>.ts, emitted by vector from contracts/<n>.json --------
 // Each test names the contract it was emitted from by hash on its one
 // `// vector-contract-sha256:` line. A test whose contract is missing or has moved
@@ -68228,9 +68238,11 @@ if (!only || "playground".includes(only)) {
     // COOP and COEP headers a host must send: a Run that prints, a refused
     // program's mark and terminal line, a line fed to a program that reads
     // stdin, Stop on a program that never ends, a share link that restores
-    // its source and runs nothing, and the layout at a laptop's and a phone's
-    // size. Every wait has a named deadline; a missing browser fails here,
-    // it is not skipped (CI's shard 1 installs Chromium for this section).
+    // its source and runs nothing, the layout at a laptop's and a phone's
+    // size, a write longer than the page lets wait, and a program that prints
+    // faster than the terminal reads. Every wait has a named deadline; a
+    // missing browser fails here, it is not skipped (CI's shard 1 installs
+    // Chromium for this section).
     const browserChecks = [
       "the server sends COOP and COEP, so the page is cross-origin isolated",
       "Run builds hello.ts and the terminal shows its output, the stage times and exit 0",
@@ -68246,6 +68258,8 @@ if (!only || "playground".includes(only)) {
       "at 1280x800 the toolbar, editor and terminal are in view and do not overlap",
       "at 390x844 the toolbar, editor and terminal are in view and do not overlap",
       "at 390x844 the terminal is below the editor",
+      "a program that prints in an endless loop leaves the page answering, and Stop takes effect within a second",
+      "a write longer than may wait to be shown reaches the terminal whole, an escape sequence across a cut included",
     ]
     const driver = String.raw`
       import { spawn } from "node:child_process"
@@ -68322,17 +68336,16 @@ if (!only || "playground".includes(only)) {
           await page.keyboard.insertText(source)
           return editorText(page)
         }
+        // xterm.js draws a write after the status line has changed, so an end
+        // waits for its own line in the terminal too: a read before it can
+        // miss the program's last output. The terminal has each status as it
+        // stands, but for "refused: exit 1", which it has as
+        // "compile failed: exit 1".
+        const ended = (seen, line) =>
+          /^(exit -?\d+|refused: .*|stopped|the build failed)$/.test(line) && seen.includes(line.replace(/^refused: /, " failed: "))
         const runAndWait = async (what, ms, page) => {
           await page.click("#run")
-          // xterm.js renders a write after the status line has changed, so an
-          // exit waits for its own line in the terminal too.
-          return waitFor(
-            what,
-            ms,
-            page,
-            (seen, line) =>
-              /^(refused: .*|stopped|the build failed.*)$/.test(line) || (/^exit -?\d+$/.test(line) && seen.includes(line))
-          )
+          return waitFor(what, ms, page, ended)
         }
         const attempt = async (names, body) => {
           try {
@@ -68411,7 +68424,7 @@ if (!only || "playground".includes(only)) {
           await page.keyboard.type("world")
           await page.keyboard.press("Enter")
           await page.keyboard.press("Control+D")
-          const seen = await waitFor("stdin.ts answers and exits", 30000, page, (seen, line) => /^(exit|stopped)/.test(line))
+          const seen = await waitFor("stdin.ts answers and exits", 30000, page, ended)
           record(wanted[5], seen.includes("hello, world") && seen.includes("1 lines") && /exit 0\s*$/.test(seen), seen)
         })
 
@@ -68516,6 +68529,71 @@ if (!only || "playground".includes(only)) {
             await sized.close()
           })
         }
+
+        await attempt([wanted[15]], async () => {
+          // Twice what may wait to be shown, so it ends only if the page wakes
+          // the worker. Eight units repeat, so every cut at a multiple of 65536
+          // falls at one place in them: after seven, and stderr's own five for
+          // red, that is inside the colour sequence. Text the page put there
+          // would end the sequence, and the rest of it would show.
+          const lengthy = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const { page: long } = await open(lengthy)
+          await setSource(
+            long,
+            'export const main = (): number => {\n  let text = "\\x1b[33mxyz"\n  for (let i = 0; i < 16; i++) {\n    text = text + text\n  }\n  console.error("startup" + text + "end")\n  return 0\n}'
+          )
+          const seen = await runAndWait("the long write", 60000, long)
+          // The rows wrap wherever the terminal's width says.
+          const flat = seen.replace(/\s/g, "")
+          record(wanted[15], /^(xyz|yz|z)?(xyz){32,}endexit0$/.test(flat), seen)
+          await lengthy.close()
+        })
+
+        // Last, on a page of its own: without the run worker's wait for the
+        // terminal this page stops answering, and it must not take the checks
+        // above with it.
+        await attempt([wanted[14]], async () => {
+          const flooded = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const { page: flood } = await open(flooded)
+          await setSource(flood, 'export const main = (): number => {\n  while (true) {\n    console.log("x")\n  }\n}')
+          await flood.click("#run")
+          await waitFor("the endless print starts", 300000, flood, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
+          // The page answers a question only between its other work, so the
+          // time it takes is the output queued ahead of it. A page the
+          // program outruns falls further behind every second.
+          let slowest = 0
+          for (const end = Date.now() + 10000; Date.now() < end; ) {
+            const asked = Date.now()
+            await within("the page answers while the program prints", 5000, status(flood))
+            slowest = Math.max(slowest, Date.now() - asked)
+            await flood.waitForTimeout(250)
+          }
+          const still = await status(flood)
+          // From the click's own timestamp, which is when the browser took it,
+          // not when the page got round to it.
+          await flood.evaluate(() => {
+            const line = document.getElementById("status")
+            const times = (window.stopTimes = {})
+            document.getElementById("stop").addEventListener("click", (event) => (times.clicked = event.timeStamp), { capture: true, once: true })
+            const watch = new MutationObserver(() => {
+              if (line.textContent === "stopped") {
+                times.shown = performance.now()
+                watch.disconnect()
+              }
+            })
+            watch.observe(line, { childList: true, characterData: true, subtree: true })
+          })
+          await within("the click on Stop", 5000, flood.click("#stop"))
+          // Nothing the program printed may follow the line that says it stopped.
+          const seen = await waitFor("Stop shows in the terminal", 5000, flood, (seen, line) => line === "stopped" && /x\s+stopped\s*$/.test(seen))
+          const times = await flood.evaluate(() => window.stopTimes)
+          const took = Math.round(times.shown - times.clicked)
+          record(
+            wanted[14],
+            still === "running" && slowest < 1000 && took < 1000,
+            "status before Stop: " + still + "; slowest answer " + slowest + " ms; stopped in " + took + " ms\n" + seen
+          )
+        })
       } catch (error) {
         record("the browser checks run", false, error.stack ?? error)
       } finally {
@@ -69931,6 +70009,376 @@ if (!only || "wp68_be_load".includes(only)) {
     run.status === 0 && want.length === 12 && run.stdout === `${want.join("\n")}\n`,
     shown(run)
   )
+}
+
+// ---- page-sizes: how much code a page loads ----------------------------------
+//
+// scripts/page-sizes.mjs holds a ceiling per runtime/page*.mjs, stripped
+// of comments and gzipped (WP111 S2). The copies prove the gate can fail: one
+// grows a file, one adds a file with no ceiling, one loses a file, some load what
+// has no ceiling, and one only adds comments, which must not use a ceiling up.
+if (selects("page-sizes")) {
+  const sizes = (dir) =>
+    spawnSync(process.execPath, [path.join(root, "scripts/page-sizes.mjs"), "--check", "--dir", dir], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120000,
+    })
+  const runtimeDir = path.join(root, "runtime")
+  const real = sizes(runtimeDir)
+  check("page-sizes: every page file is within its ceiling", real.status === 0, shown(real))
+
+  const pageFiles = fs.readdirSync(runtimeDir).filter((name) => /^page.*\.mjs$/.test(name))
+  const copyWith = (label, name, added, without) => {
+    const dir = path.join(buildDir, "page-sizes", label)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    for (const each of pageFiles) {
+      fs.copyFileSync(path.join(runtimeDir, each), path.join(dir, each))
+    }
+    fs.appendFileSync(path.join(dir, name), added)
+    if (without !== undefined) {
+      fs.rmSync(path.join(dir, without))
+    }
+    return sizes(dir)
+  }
+  const column = (run, name, at) =>
+    Number(run.stdout.split("\n").find((line) => line.startsWith(`${name} `))?.trim().split(/\s+/)[at])
+  check(
+    "page-sizes: a file's size with imports counts each file it always loads, once",
+    column(real, "page-gfx.mjs", 2) ===
+      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-socket.mjs", 1),
+    shown(real)
+  )
+  // Hex digests, because gzip would fold a repeated line away.
+  const noise = Array.from({ length: 40 }, (_, i) => crypto.createHash("sha256").update(`${i}`).digest("hex"))
+  const grown = copyWith("grown", "page.mjs", `export const grown = "${noise.join("")}"\n`)
+  check(
+    "page-sizes: a file that grows past its ceiling fails, by name",
+    grown.status === 1 && /page\.mjs is \d+ bytes, over its ceiling of \d+/.test(grown.stdout),
+    shown(grown)
+  )
+  const unlisted = copyWith("unlisted", "page-new.mjs", "export const fresh = 1\n")
+  check(
+    "page-sizes: a new page file with no ceiling fails, by name",
+    unlisted.status === 1 && unlisted.stdout.includes("page-new.mjs has no ceiling"),
+    shown(unlisted)
+  )
+  // Each spelling loads a script. A plain variable's file is its caller's choice.
+  const loads = [
+    'import("./helper.mjs")',
+    'export * from "../lib.mjs"',
+    'import "three"',
+    'import "/abs.mjs"',
+    "const which = 1",
+    "import(`./part-${which}.mjs`)",
+    'import("./half-" + which)',
+    'new Worker(new URL("./thread.mjs", import.meta.url))',
+    "import(which)",
+    'new URL("./picture.png", import.meta.url)',
+    "new URL(`./picture-${which}.png`, import.meta.url)",
+    "new URL(which, import.meta.url)",
+    "new Worker(which)",
+    "new URL(`./w-${which}.mjs`, import.meta.url)",
+    'new URL("./w-" + which + ".mjs", import.meta.url)',
+    'new URL("./w-" + which, import.meta.url)',
+    'new URL("./w-" + which.name, import.meta.url)',
+    'new Worker("./plain.mjs")',
+    "new Worker(`./plain-${which}.mjs`)",
+    'new Worker("./plain-" + which)',
+    'new SharedWorker("./shared.mjs")',
+    'new globalThis.Worker("./global.mjs")',
+  ]
+  const reaches = copyWith("reaches", "page.mjs", `${loads.join("\n")}\n`)
+  const reached = [
+    "../lib.mjs",
+    "three",
+    "/abs.mjs",
+    "helper.mjs",
+    "`./part-${which}.mjs`",
+    '"./half-" + which',
+    "thread.mjs",
+    "`./w-${which}.mjs`",
+    '"./w-" + which + ".mjs"',
+    '"./w-" + which',
+    '"./w-" + which.name',
+    "plain.mjs",
+    "`./plain-${which}.mjs`",
+    '"./plain-" + which',
+    "shared.mjs",
+    "global.mjs",
+  ]
+  check(
+    "page-sizes: a page file that loads a script with no ceiling fails, by name",
+    reaches.status === 1 &&
+      reaches.stdout.split(", which has no size here").length === reached.length + 1 &&
+      reached.every((name) => reaches.stdout.includes(`page.mjs loads ${name}, which has no size here`)),
+    shown(reaches)
+  )
+  const gone = copyWith("gone", "page.mjs", "", "page-gpu.mjs")
+  check(
+    "page-sizes: a ceiling whose file is gone fails, by name",
+    gone.status === 1 && gone.stdout.includes("CEILINGS names page-gpu.mjs, which is not there"),
+    shown(gone)
+  )
+  const commented = copyWith("commented", "page.mjs", noise.map((line) => `// ${line}\n`).join(""))
+  check(
+    "page-sizes: comments leave the ceiling alone, and count in what a page is served",
+    commented.status === 0 &&
+      column(commented, "page.mjs", 1) === column(real, "page.mjs", 1) &&
+      column(commented, "page.mjs", 4) > column(real, "page.mjs", 4) + 1000,
+    shown(commented)
+  )
+}
+
+// ---- realtime-bench: the harness behind WP111's budgets ----------------------
+//
+// bench/realtime/run.mjs is read by a person, so what is checked here is that it
+// can be believed: known samples give the known median, band and verdict, a row
+// that fails is named and turns the exit status, and the GPU timer reaches the
+// thread that draws. The real rows run once, to see that they answer; a shared
+// runner's timing is not a gate.
+if (selects("realtime-bench")) {
+  const bench = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "bench/realtime/run.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+  const fixture = (name) => path.join(root, "bench/realtime/fixtures", name)
+  const prints = (run, ...lines) => lines.every((line) => run.stdout.split("\n").includes(line))
+
+  const real = bench("--quick")
+  check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
+
+  const good = bench("--rows", fixture("good"), "--rounds", "3")
+  check(
+    "realtime-bench: a metric prints each side's median and range, and the band, beside its budget",
+    prints(
+      good,
+      "| Counter | calls | 3.5 calls | 4 (1 to 5) | 3 (2 to 6) | 1 | 3 calls | OVER |",
+      "| Counter | held | 20 clients | 20 (20 to 20) | 20 (20 to 20) | 0 | at least 10 clients |  |",
+      "| Counter | short | 20 clients | 20 (20 to 20) | 20 (20 to 20) | 0 | at least 30 clients | OVER |",
+      "| Counter | open | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | set later |  |"
+    ),
+    shown(good)
+  )
+  check(
+    "realtime-bench: a row over its budget is named and does not fail the run",
+    good.status === 0 && prints(good, "- Counter, calls: the budget is 3 calls"),
+    shown(good)
+  )
+  check(
+    "realtime-bench: candidates get a line each, and a timing thrown away is counted",
+    prints(
+      good,
+      "| Race, left | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+      "| Race, right | time | 2 ms | 2 (2 to 2) | 2 (2 to 2) | 0 | 5 ms |  |",
+      "- Race, right: 2 of 6 timings thrown away: the generator ran out of CPU"
+    ),
+    shown(good)
+  )
+  check(
+    "realtime-bench: a row with no reading says why",
+    prints(
+      good,
+      "- Never: no such machine",
+      "- Gpu: it needs --gpu",
+      "- Empty (empty), filled by S2. Budget: time 5 ms"
+    ),
+    shown(good)
+  )
+
+  const timed = [1, 2].map((round) =>
+    [...good.stderr.matchAll(/^round (\d+) of \d+, \S+: (.*)$/gm)]
+      .filter((each) => Number(each[1]) === round)
+      .map((each) => each[2])
+      .filter((title, i, all) => title !== all[i - 1])
+  )
+  const [first, second] = timed.map((titles) => titles.slice(1).map((title, i) => `${titles[i]} > ${title}`))
+  check(
+    "realtime-bench: no row is timed after the same row in two rounds running",
+    first.length >= 2 && second.length === first.length && !first.some((pair) => second.includes(pair)),
+    shown(good)
+  )
+
+  const pair = bench("--rows", fixture("good"), "--only", "race", "--rounds", "4")
+  const openers = [1, 2, 3, 4].map(
+    (round) => pair.stderr.split("\n").find((line) => line.startsWith(`round ${round} of 4, `))?.split(": ")[1]
+  )
+  check(
+    "realtime-bench: two candidates each open as many rounds as the other",
+    ["Race, left", "Race, right"].every((title) => openers.filter((each) => each === title).length === 2),
+    shown(pair)
+  )
+
+  const bad = bench("--rows", fixture("bad"), "--rounds", "2")
+  check(
+    "realtime-bench: a row that fails is named and exits 1, and the others still print",
+    bad.status === 1 &&
+      prints(
+        bad,
+        "| Works | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+        "- Throws: it broke",
+        "- Late: late answers: no answer within 50 ms",
+        "- Blocks: blocks answers: no answer within 50 ms",
+        "- Gap: no number for time"
+      ),
+    shown(bad)
+  )
+  check(
+    "realtime-bench: a malformed row is refused by name",
+    prints(
+      bad,
+      "- rows/broken.mjs, unbudgeted: metric time needs a budget, or budget: null and a budgetFrom",
+      "- rows/broken.mjs, works: another row is already called works",
+      "- rows/nothing.mjs: it exports no list called rows"
+    ),
+    shown(bad)
+  )
+
+  check(
+    "realtime-bench: an error no promise hears fails its row, and the table still prints",
+    prints(bad, "- Stray: an error nobody caught: the timer broke (it may be left over from an earlier row)"),
+    shown(bad)
+  )
+
+  const only = bench("--rows", fixture("good"), "--only", "server", "--quick")
+  check(
+    "realtime-bench: --only runs one group, and --quick reaches the row",
+    only.status === 0 && prints(only, "- Race, left: ran left quickly") && !only.stdout.includes("Counter"),
+    shown(only)
+  )
+  for (const [label, args] of [
+    ["an --only that names nothing", ["--only", "nothing"]],
+    ["a --rows folder with no rows", [], fixture("")],
+    ["an unknown flag", ["--fast"]],
+    ["--rounds 0", ["--rounds", "0"]],
+    ["--rounds 0 beside --quick", ["--quick", "--rounds", "0"]],
+    ["a flag given twice", ["--only", "server", "--only", "counter"]],
+  ].map(([label, args, rows = fixture("good")]) => [label, ["--rows", rows, ...args]])) {
+    const refused = bench(...args)
+    check(`realtime-bench: ${label} exits 2`, refused.status === 2 && refused.stdout === "" && !refused.stderr.includes("undefined"), shown(refused))
+  }
+
+  const { hasPlaywright } = await import(pathToFileURL(path.join(root, "bench/realtime/page.mjs")).href)
+  if (hasPlaywright()) {
+    const page = bench("--rows", fixture("browser"), "--rounds", "1")
+    check(
+      "realtime-bench: a page is served cross-origin isolated, and what it downloads is listed",
+      page.status === 0 && prints(page, "| Isolated | files | 2 files | 2 (2 to 2) | 2 (2 to 2) | 0 | 2 files |  |"),
+      shown(page)
+    )
+    const broken = bench("--rows", fixture("page-errors"), "--rounds", "1")
+    check(
+      "realtime-bench: a row whose page throws, on its thread or in a worker, fails by name",
+      broken.status === 1 &&
+        prints(
+          broken,
+          "| Fine | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
+          "- Frame: the page threw: the frame broke",
+          "- Worker: the page threw: the worker broke"
+        ),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose worker does not load fails by name, whichever thread started it",
+      prints(
+        broken,
+        "- Unparsable: the page logged an error: the worker ./unparsable.js did not start",
+        "- No such export: the page logged an error: the worker ./no-such-export.mjs did not start",
+        "- Bad import: the page logged an error: the worker ./imports-unparsable.mjs did not start",
+        "- Nested: the page logged an error: the worker ./unparsable.js did not start"
+      ),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose page logs an error, or that WebGPU refuses something, fails by name",
+      prints(broken, "- Logged: the page logged an error: Error: the frame broke, and was caught") &&
+        broken.stdout.includes("- Refused buffer: the page logged an error: uncaught WebGPU error: "),
+      shown(broken)
+    )
+    check(
+      "realtime-bench: a row whose page asks for a file that is not there fails by name",
+      broken.stdout
+        .split("\n")
+        .some(
+          (line) =>
+            line.startsWith("- Missing: ") &&
+            !line.includes("Failed to load resource") &&
+            ["/none.png", "/a%", "/%00"].every((url) => line.includes(`the page asked for ${url}, which is not there`))
+        ),
+      shown(broken)
+    )
+    // The second open is past its first await when the session closes, and must
+    // take down the server it is about to get.
+    const late = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `const { createPages } = await import(${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/page.mjs")).href)})
+         const root = ${JSON.stringify(fixture("page-errors"))}
+         const pages = createPages({ gpu: false })
+         const session = pages.session()
+         await session.open({ path: "/page.html", root })
+         const second = session.open({ path: "/page.html", root }).then(() => "opened", (error) => error.message)
+         await new Promise((resolve) => setImmediate(resolve))
+         await session.close()
+         console.log(await second)
+         console.log(process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length)
+         await pages.close()`,
+      ],
+      { cwd: root, encoding: "utf8", timeout: 60000 }
+    )
+    check(
+      "realtime-bench: a page still opening when its row ends leaves no server behind",
+      late.status === 0 && late.stdout === "the row is over, and opens no more pages\n0\n",
+      shown(late)
+    )
+    const gpu = bench("--rows", fixture("browser"), "--rounds", "1", "--gpu")
+    check(
+      "realtime-bench: --gpu times every submit, from the page's thread and from a worker",
+      gpu.status === 0 &&
+        prints(
+          gpu,
+          "| Page | submits | 3 submits | 3 (3 to 3) | 3 (3 to 3) | 0 | 3 submits |  |",
+          "| Worker | submits | 3 submits | 3 (3 to 3) | 3 (3 to 3) | 0 | 3 submits |  |"
+        ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a software adapter gives no GPU time",
+      prints(
+        gpu,
+        ...["swiftshader", "llvmpipe", "Microsoft Basic Render Driver", "fallback"].map(
+          (name) => `- Software, ${name}: the adapter ${name} is software; the row needs a GPU`
+        )
+      ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a pass the timer cannot time is reported",
+      prints(
+        gpu,
+        "- Own timestamps: the GPU timer failed: a pass writes timestamps of its own",
+        "| Clock reset | unread | 1 submits | 1 (1 to 1) | 1 (1 to 1) | 0 | 1 submits |  |"
+      ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a submit the device refuses is reported, and not read as a free frame",
+      gpu.stdout.includes("- Refused: the GPU timer failed: the device refused a submit: "),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: the timer makes nothing for an encoder with no pass",
+      prints(gpu, "| Copies | querySets | 1 sets | 1 (1 to 1) | 1 (1 to 1) | 0 | 1 sets |  |"),
+      shown(gpu)
+    )
+  } else {
+    skip("realtime-bench: the browser checks need Playwright (npm ci --prefix playground)")
+  }
 }
 
 summarise()

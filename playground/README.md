@@ -92,6 +92,11 @@ and Ctrl-D ends the input. A `SharedArrayBuffer` needs the page to be
 cross-origin isolated, which the COOP and COEP headers in `_headers` do, on the
 deployed site and under `--serve` alike.
 
+A program that prints faster than the terminal reads waits for it: past 256 Ki
+of output not yet shown, the run worker sleeps in `Atomics.wait` until the page
+says the terminal has taken some. An endless loop that prints therefore leaves
+the page answering and Stop working, with bounded memory.
+
 Share puts the source in the address's hash, deflate-raw and base64url, and
 opening such a link fills the editor and runs nothing. The page's security
 record is [`docs/security/playground.md`](../docs/security/playground.md).

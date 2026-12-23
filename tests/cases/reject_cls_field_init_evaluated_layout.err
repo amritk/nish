@@ -1,0 +1,1 @@
+Field `n` of `declare class Counter` cannot have an initializer: `new` zero-fills a C struct
