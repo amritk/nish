@@ -38,8 +38,9 @@ crosses to C, then the exact rules.
   `u32 + i32` and `f32 + f64` are type errors. Convert with `toI32`, `toU8`,
   `toF64` and the rest ([Type rules](#type-rules)).
 - **Signed overflow panics** ([Semantics decisions](semantics-decisions.md)),
-  in `i32` and `i64` alike; `wrappingAdd`, `wrappingSub` and `wrappingMul`
-  from [`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping)
+  in `i8`, `i16`, `i32` and `i64` alike; on an `i32` or `i64`, `wrappingAdd`,
+  `wrappingSub` and `wrappingMul` from
+  [`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping)
   wrap instead. [Unsigned integers](#unsigned-integers) always wrap. An
   `i64` takes a literal only by context.
 - **Strings are immutable.** Sharing one is always safe, and nothing is ever

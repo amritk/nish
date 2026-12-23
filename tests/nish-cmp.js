@@ -34798,6 +34798,13 @@ const DECLARED = [
     changelog: "c-import maps signed char, short, _Bool and plain char",
     why: "the program is new with this change: the reference reads a range's low bound as a type id and declares a struct the module never reaches",
   },
+  // Differs only when the comparison targets aarch64 Linux: on x86-64 both compilers write the attribute.
+  {
+    program: "tests/cases/ffi_narrow_zeroext.ts",
+    file: "ffi_narrow_zeroext.ll",
+    changelog: "c-import maps signed char, short, _Bool and plain char",
+    why: "AArch64 Linux and Win64 promise no extension on a narrow result, so the `declare` and the `call` of a C function that returns a `u8` or a `boolean` drop the `zeroext` the reference writes there; the parameters keep theirs",
+  },
   // WP109 S5 (#3764): bench/std-net-static.ts is new, so it meets the std/ changes since the last release for the first time.
   {
     program: "bench/std-net-static.ts",

@@ -2076,7 +2076,9 @@ performance warning about the same check is not printed beside the error.
   the operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`,
   `wrappingSub(x, y)`, `wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an
   `op=`, `wrappingSub(0, x)` for a negation and `x = wrappingAdd(x, 1)` or
-  `x = wrappingSub(x, 1)` for `++` and `--`. A proven one is accepted, and so is
+  `x = wrappingSub(x, 1)` for `++` and `--`. An `i8` or `i16` operator has no
+  such form: its hint is to compute in `i32` and narrow the result. A proven
+  one is accepted, and so is
   every `wrapping*` call, which is defined to wrap and is not a site
   (`tests/cases/reject_deny_panics_overflow`, `tests/cases/reject_deny_panics_overflow_ops`, `tests/cases/deny_panics_overflow_proven`,
   `tests/cases/deny_panics_overflow_wrapping_add`,

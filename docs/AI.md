@@ -387,7 +387,7 @@ explicitly: `toI32` `toI64` `toI8` `toI16` `toU8` `toU16` `toU32` `toU64` `toF32
 **Signed overflow panics.** By default an operation the compiler cannot
 prove fits is a compile error (NL2457). Under `--allow-panics`, `+ - *`,
 unary `-`, `++`, `--` and `op=` on an
-`i32` or `i64` stop the program with `attempt to add with overflow` (or
+`i8`, `i16`, `i32` or `i64` stop the program with `attempt to add with overflow` (or
 `subtract`, `multiply`, `negate`) and exit 1 when the result leaves the type;
 it is never a silent wrap and never undefined. The compiler drops the check
 where it can prove the result fits — a loop counter under `i < n`, a byte

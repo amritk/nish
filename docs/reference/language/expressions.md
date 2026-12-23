@@ -85,8 +85,8 @@ check that branches to `nish_panic_div`
 **`<< >> >>>`** take two integers of one type and give that type. `>>` is
 sign-filling on a signed type and zero-filling on an unsigned one, so `>>`
 and `>>>` are the same instruction there; `>>>` is always zero-filling. The
-count is masked to the operand width (31, 63, or 7/15 on the narrow unsigned
-widths); see [Shifts](types.md#shifts).
+count is masked to the operand width (31, 63, or 7/15 on the 8- and
+16-bit widths); see [Shifts](types.md#shifts).
 
 - *Lowering:* `shl`; `>>` is `ashr` (sign-filling) on a signed type and
   `lshr` (zero-filling) on an unsigned one; `>>>` is always `lshr`. A
@@ -101,8 +101,8 @@ widths); see [Shifts](types.md#shifts).
 - *Tests:* `bit_not`; `reject_bit_not`
   (`` Operator `~` requires an integer operand, got f64 ``)
 
-**`< <= > >=`** take two numbers of one type (`i32`, `i64`, the unsigned
-widths, `f32`, or `f64`), and nothing else, and give a `boolean`.
+**`< <= > >=`** take two numbers of one type (`i32`, `i64`, `i8`, `i16`, the
+unsigned widths, `f32`, or `f64`), and nothing else, and give a `boolean`.
 
 - *Lowering:* `icmp slt ...` signed, `icmp ult ...` unsigned, `fcmp olt ...`
   for both float widths.

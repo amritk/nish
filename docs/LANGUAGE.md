@@ -183,8 +183,9 @@ crosses to C, then the exact rules.
   `u32 + i32` and `f32 + f64` are type errors. Convert with `toI32`, `toU8`,
   `toF64` and the rest ([Type rules](#type-rules)).
 - **Signed overflow panics** ([Semantics decisions](#semantics-decisions)),
-  in `i32` and `i64` alike; `wrappingAdd`, `wrappingSub` and `wrappingMul`
-  from [`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)
+  in `i8`, `i16`, `i32` and `i64` alike; on an `i32` or `i64`, `wrappingAdd`,
+  `wrappingSub` and `wrappingMul` from
+  [`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)
   wrap instead. [Unsigned integers](#unsigned-integers) always wrap. An
   `i64` takes a literal only by context.
 - **Strings are immutable.** Sharing one is always safe, and nothing is ever
@@ -9948,8 +9949,8 @@ check that branches to `nish_panic_div`
 **`<< >> >>>`** take two integers of one type and give that type. `>>` is
 sign-filling on a signed type and zero-filling on an unsigned one, so `>>`
 and `>>>` are the same instruction there; `>>>` is always zero-filling. The
-count is masked to the operand width (31, 63, or 7/15 on the narrow unsigned
-widths); see [Shifts](#shifts).
+count is masked to the operand width (31, 63, or 7/15 on the 8- and
+16-bit widths); see [Shifts](#shifts).
 
 - *Lowering:* `shl`; `>>` is `ashr` (sign-filling) on a signed type and
   `lshr` (zero-filling) on an unsigned one; `>>>` is always `lshr`. A
@@ -9964,8 +9965,8 @@ widths); see [Shifts](#shifts).
 - *Tests:* `bit_not`; `reject_bit_not`
   (`` Operator `~` requires an integer operand, got f64 ``)
 
-**`< <= > >=`** take two numbers of one type (`i32`, `i64`, the unsigned
-widths, `f32`, or `f64`), and nothing else, and give a `boolean`.
+**`< <= > >=`** take two numbers of one type (`i32`, `i64`, `i8`, `i16`, the
+unsigned widths, `f32`, or `f64`), and nothing else, and give a `boolean`.
 
 - *Lowering:* `icmp slt ...` signed, `icmp ult ...` unsigned, `fcmp olt ...`
   for both float widths.
@@ -18981,7 +18982,9 @@ performance warning about the same check is not printed beside the error.
   the operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`,
   `wrappingSub(x, y)`, `wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an
   `op=`, `wrappingSub(0, x)` for a negation and `x = wrappingAdd(x, 1)` or
-  `x = wrappingSub(x, 1)` for `++` and `--`. A proven one is accepted, and so is
+  `x = wrappingSub(x, 1)` for `++` and `--`. An `i8` or `i16` operator has no
+  such form: its hint is to compute in `i32` and narrow the result. A proven
+  one is accepted, and so is
   every `wrapping*` call, which is defined to wrap and is not a site
   (`tests/cases/reject_deny_panics_overflow`, `tests/cases/reject_deny_panics_overflow_ops`, `tests/cases/deny_panics_overflow_proven`,
   `tests/cases/deny_panics_overflow_wrapping_add`,
