@@ -35156,12 +35156,7 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
-  // WP77 S2: the byte-range forms of nish/crypto/base64url, and the programs that use them or the Keychain backend.
-  {
-    file: "base64url.ll",
-    changelog: "the macOS Keychain backend through",
-    why: "std/crypto/base64url.ts gains base64StdPadEncodeRange and base64StdPadDecodeRange, so the module every importer of nish/crypto/base64url writes has new functions and renumbered values; no importer's own module moves",
-  },
+  // WP77 S2: the programs that use the byte-range forms of nish/crypto/base64url or the Keychain backend.
   ...["tests/link/crypto_base64url_range/main.ts", "tests/link/crypto_base64url_range_long_f64/main.ts"].map((program) => ({
     program,
     file: "exit",

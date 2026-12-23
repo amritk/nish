@@ -416,23 +416,19 @@ const parseIndex = (text: string): string[] | null => {
   return null
 }
 
-/** The index that lists `entries`. */
-const indexText = (entries: readonly string[]): string => {
-  const listed: string = entries.length > 0 ? `${entries.join("\n")}\n` : ""
-  return `${INDEX_HEADER}\n${listed}end ${entries.length}\n`
-}
-
-/** `entries` without the line `dropped`. */
-const entriesWithout = (entries: readonly string[], dropped: string): string[] => {
-  // A loop, because `filter` has an index site that a caller compiled
-  // under `--number-mode f64` cannot prove, and this module may not panic.
-  const kept: string[] = []
+/** The index file that lists `entries`, less the line `dropped` ("" drops none). */
+const indexText = (entries: readonly string[], dropped: string): string => {
+  // Not `filter`: it has an index site that a caller compiled under
+  // `--number-mode f64` cannot prove, and this module may not panic.
+  const lines: string[] = [INDEX_HEADER]
   for (const entry of entries) {
-    if (entry !== dropped) {
-      kept.push(entry)
+    if (entry === dropped) {
+      continue
     }
+    lines.push(entry)
   }
-  return kept
+  lines.push(`end ${lines.length - 1}`)
+  return `${lines.join("\n")}\n`
 }
 
 /** The decimal number `text` is, or -1. */
@@ -968,10 +964,10 @@ export class CredentialStore {
     return entries
   }
 
-  /** Writes the index, setting the code when it cannot. */
-  private writeEntries(entries: readonly string[], token: string): boolean {
+  /** Writes the index less the line `dropped` ("" drops none), setting the code when it cannot. */
+  private writeEntries(entries: readonly string[], dropped: string, token: string): boolean {
     const path: string = `${this.dir}/${INDEX_NAME}`
-    const text: string = indexText(entries)
+    const text: string = indexText(entries, dropped)
     if (toI32(text.length) > MAX_INDEX) {
       this.finish(CRED_E_STORE, "the store is full")
       return false
@@ -997,7 +993,7 @@ export class CredentialStore {
     const had: string = entryOf(entries, name)
     if (had === "") {
       entries.push(entry)
-      if (!this.writeEntries(entries, token)) {
+      if (!this.writeEntries(entries, "", token)) {
         return this.lastCode
       }
     } else if (had !== entry) {
@@ -1020,7 +1016,7 @@ export class CredentialStore {
     // A run that did not finish may have stored the item, so its line stays.
     if (added !== "" && status !== 0 && !unfinished(status)) {
       const { lastCode, lastDetail } = this
-      this.writeEntries(entriesWithout(entries, added), token)
+      this.writeEntries(entries, added, token)
       return this.finish(lastCode, lastDetail)
     }
     return this.lastCode
@@ -1053,8 +1049,7 @@ export class CredentialStore {
       }
       there = state === PATH_PRIVATE
     }
-    const kept: string[] = entriesWithout(entries, entry)
-    if (kept.length !== entries.length && !this.writeEntries(kept, token)) {
+    if (entry !== "" && !this.writeEntries(entries, entry, token)) {
       return this.lastCode
     }
     return there ? this.finish(CRED_OK, "") : this.refuse(PATH_MISSING, path)
