@@ -136,10 +136,15 @@ app.start = () => {
 /** The slot of App.scale. */
 const APP_SCALE = 13
 const scaleNow = () => game.views().storage.GFX_APP[APP_SCALE]
+/** The slots of the window's sides, which a program reads as its target's. */
+const WINDOW_SIDES = [28, 29]
+const sidesNow = () => WINDOW_SIDES.map((slot) => game.views().storage.GFX_PASS_STATE[slot])
 let frame = 0
 let hooked = null
+let sides = null
 app.post = (alpha) => {
   hooked = scaleNow()
+  sides = sidesNow()
   if (!wanted.skips?.includes(frame)) {
     game.post(alpha)
   }
@@ -181,7 +186,7 @@ try {
     }
     runFrame()
     await settle()
-    frames.push({ passes, writes, textures, scale: [hooked, scaleNow()] })
+    frames.push({ passes, writes, textures, scale: [hooked, scaleNow()], sides })
   }
 } catch (e) {
   threw = String(e?.stack ?? e)

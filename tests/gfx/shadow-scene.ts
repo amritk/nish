@@ -246,8 +246,10 @@ export const shadowSetup = (): void => {
   const plane = new GfxShaderDesc(PLANE_WGSL)
   plane.format = GFX_FORMAT_WINDOW
   plane.depthFormat = shadowDepth()
-  plane.depthCompare = GFX_COMPARE_LESS
-  plane.depthWrite = true
+  if (shadowDepth() !== 0) {
+    plane.depthCompare = GFX_COMPARE_LESS
+    plane.depthWrite = true
+  }
   IDS[PLANE] = gfxShaderFrom(plane)
   IDS[COPY] = gfxShader(COPY_WGSL, GFX_FORMAT_WINDOW)
 }

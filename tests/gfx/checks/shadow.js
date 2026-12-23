@@ -10,11 +10,13 @@
  * sRGB view, is native only: SwiftShader resolves such a pass in the
  * texture's own format, so a page shows that window's formats through the
  * recording device of tests/gfx/window-run.mjs instead.
+ * A fourth window, with no depth, is only recorded that way, and so is what
+ * `App.dynamicResolution` does to a frame drawn into the window.
  *
  * `REFUSALS` are the answers of tests/gfx/shadow-refuse.ts, `NATIVE_MUTANTS`
  * the guards in std/gfx that each one needs, `REPLAY_MUTANTS` the same for
  * the page's own reading of a recorded frame, `WINDOW_MUTANTS` for the passes
- * and buffers a page's window frame makes, and `DRAWN_MUTANTS` for what it
+ * and buffers a page's window frame makes, `SCALE_MUTANTS` for its scale, and `DRAWN_MUTANTS` for what it
  * draws.
  *
  * docs/security/gfx.md cites each check by its exact name.
@@ -511,7 +513,7 @@ const nativeChecks = (helpers) => {
       `${blurred}\n${shown(scaled)}`
     )
   })
-  // No GPU is asked, so this one runs before anything a machine can lack.
+  // This one opens no window: it is refused first.
   const unknown = run("0", "--unknown")
   const said = "nish/gfx: App.windowSamples is 1 or 4, and App.windowDepth 0 or a depth format\n"
   check(
@@ -722,11 +724,11 @@ const WINDOW_MUTANTS = [
     field: "passes",
   },
   {
-    guard: "the window's textures made at a resize",
+    guard: "the window's new sides at a resize",
     was: "passWindow(s, w, h, window.depth);",
     to: "",
     page: "shadow",
-    field: "textures",
+    field: "sides",
   },
   {
     guard: "the destroyed samples of the old size",
@@ -805,6 +807,7 @@ const recordedOf = (got) => ({
   passes: got?.frames?.map((f) => f.passes),
   writes: got?.frames?.map((f) => f.writes),
   textures: got?.frames?.map((f) => f.textures.toSorted()),
+  sides: got?.frames?.map((f) => f.sides),
   configured: got?.configured,
   // The window's shaders are the ones of its own view or of its samples and
   // depth: every pipeline of the sRGB format is one.
@@ -815,6 +818,7 @@ const wantedOf = (recorded) => ({
   passes: recorded.passes,
   writes: Array(4).fill(recorded.writes),
   textures: recorded.textures,
+  sides: [[128, 72], [128, 72], [128, 72], [64, 72]],
   configured: CONFIGURED,
   pipelines: recorded.pipelines,
 })
@@ -826,6 +830,8 @@ const windowChecks = (helpers) => {
   const { check, root, buildDir } = helpers
   const script = path.join(root, "tests", "gfx", "window-run.mjs")
   const source = path.join(root, "runtime", "page-gfx.mjs")
+  const programOf = ({ dir, options }) =>
+    `tests/gfx/${dir === "gfx-window-page" ? "window" : "shadow"}.ts${options.start === undefined ? "" : ` (${options.start})`}`
   const run = (file, { dir, options }) =>
     runScript(script, [file, path.join(buildDir, dir), JSON.stringify(options)])
   const record = (name, file) => run(file, RECORDED[name])
@@ -833,6 +839,7 @@ const windowChecks = (helpers) => {
     passes: "records exactly the passes of the program and of its sprites",
     writes: "writes the sprites' buffers only when it has sprites",
     textures: "makes again after a resize what follows the canvas's size, and not the shadow map",
+    sides: "has the canvas's sides, and its new ones after a resize",
     configured: "configures the canvas with its sRGB view format, again after a resize",
     pipelines: "builds the window's shaders for its view, samples and depth alone",
   }
@@ -840,14 +847,15 @@ const windowChecks = (helpers) => {
     const { got, why } = record(name, source)
     const recorded = recordedOf(got)
     const wanted = wantedOf(RECORDED[name])
+    const program = programOf(RECORDED[name])
     check(
-      `gfx shadow: the page's window frames of tests/gfx/${name}.ts run on a recording device with no error`,
+      `gfx shadow: the page's window frames of ${program} run on a recording device with no error`,
       got !== null && got.threw === null && got.errors.length === 0 && RAN.test(got.counts),
       `${why}\n${JSON.stringify(got)}`
     )
     for (const field of Object.keys(said)) {
       check(
-        `gfx shadow: a page's window frame of tests/gfx/${name}.ts ${said[field]}`,
+        `gfx shadow: a page's window frame of ${program} ${said[field]}`,
         same(recorded[field], wanted[field]),
         `wanted ${JSON.stringify(wanted[field], null, 1)}\ngot ${JSON.stringify(recorded[field], null, 1)}`
       )
@@ -874,7 +882,7 @@ const windowChecks = (helpers) => {
     const { got, why } = copy.file === null ? { got: null, why: copy.why } : record(page, copy.file)
     const recorded = recordedOf(got)[field]
     check(
-      `gfx shadow: a page mutant that drops ${guard} changes the recorded ${field} of tests/gfx/${page}.ts`,
+      `gfx shadow: a page mutant that drops ${guard} changes the recorded ${field} of ${programOf(RECORDED[page])}`,
       Array.isArray(recorded) && !same(recorded, wantedOf(RECORDED[page])[field]),
       `${why}\n${JSON.stringify(recorded)}`
     )
