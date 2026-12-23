@@ -6,8 +6,10 @@ it took from a peer. It says what the tokenizer refuses and with which code,
 what it caps and where the cap is set, what it allocates, and the test that
 pins each property. It is written with the code rather than after an audit, so
 that the audit of the JSON layer starts from evidence. The typed layer that
-decodes into a class (#573) is the last section, [The typed layer](#the-typed-layer),
-with its own scope, anchors and findings.
+decodes into a class (#573) has its own section, [The typed layer](#the-typed-layer),
+with its own scope, anchors and findings, and so do [the dynamic tree](#the-dynamic-tree)
+and [the recovering reader](#the-recovering-reader), which reads a text the
+others refuse.
 
 **Anchors.** Every `file:line` below is at `4411ea9`, the module's head in this
 change, on top of `main` at `ce9d394`, except where a paragraph names another
@@ -59,15 +61,18 @@ answered with `JSON_TOK_ERR_WINDOW` rather than a panic.
 
 ## Fuzzing
 
-Fuzzed by `tests/fuzz/targets/json-tokenizer.ts`, `tests/fuzz/targets/json-typed.ts` and `tests/fuzz/targets/json-value.ts`.
+Fuzzed by `tests/fuzz/targets/json-tokenizer.ts`, `tests/fuzz/targets/json-typed.ts`, `tests/fuzz/targets/json-value.ts` and `tests/fuzz/targets/json-recover.ts`.
 
 | Target | What it drives | Executions |
 | --- | --- | ---: |
 | `json-tokenizer` | `JsonTokenizer` to its end over the window `[1, n)`, under default and tight `JsonLimits`, stepping into or `skipValue`-ing each container; every string read into a buffer of exactly `stringLength()` bytes and every number as an integer, an unsigned and an `f64` | 171,654,465 |
 | `json-typed` | `jsonDecode` into three shapes (nested arrays of a class, optional and `\| null` fields with renamed keys, maps of maps), with and without `ignoreUnknown` and tight limits; a decoded value is encoded strict, decoded into a fresh value and encoded again to the same text | 84,899,689 |
 | `json-value` | `JsonDocument.parse` with first- or last-wins duplicate keys and a 16-value cap, every reader of every value (a number's readers checked against each other), and the `stringify` round trip | 75,600,550 |
+| `json-recover` | `JsonRecoverReader.read` with comments refused or accepted, and with `maxErrors` 4, `maxDepth` 3 and a 16-value cap each on or off; every error's name, range and order, every value's range inside its container's, every object's keys different, and the strict parser's own tree and no error for a text it accepts | 3,756,331 |
 
-Each target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-11-14 on commit `55fbb2d2`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). Their jobs in the three earlier `fuzz.yml` runs, on 2026-10-30 (started by hand), 10-31 and 11-07, also ended without a finding; each of those runs failed at the workflow level only because its `regex` job failed.
+The first three targets each ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-11-14 on commit `55fbb2d2`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). Their jobs in the three earlier `fuzz.yml` runs, on 2026-10-30 (started by hand), 10-31 and 11-07, also ended without a finding; each of those runs failed at the workflow level only because its `regex` job failed.
+
+`json-recover` is newer than that run. It ran for three minutes, 60 seconds from each of the seeds 1, 2 and 3 in one development container, starting from its ten seed inputs, with the same sanitizers and limits. No crash, timeout or OOM. The scheduled run takes it up with the others.
 
 **The one regression input.** `tests/fuzz/regressions/json-typed/f64-infinity-decode` (99 bytes) is mode 1, the `Account` shape, whose `home.w` is `-0.99e91999`: an `f64` that decodes as an infinity. An infinity has no JSON spelling, and the default writer's `null` for it (`std/json.ts`) is not a number the decoder takes back, so the target writes strict and treats `JSON_WRITE_NON_FINITE` as the round trip's one allowed refusal (`roundTrip` in the target). The input is the harness's contract, not a finding in `std/`: decoding it is correct, and "fuzz: json-typed builds and replays its corpus and regressions without a crash" replays it on every PR, so a writer that stopped refusing an infinity, or a target that stopped allowing the refusal, fails there.
 
@@ -945,3 +950,121 @@ negative offset" through "bytes: keyBytes refuses a negative offset").
   with `--deny-panics` (JSON-18 to JSON-20).
 - `link/std_json_equal: exits with 0 and stdout matches expected.out` (JSON-20,
   JSON-21).
+
+## The recovering reader
+
+`nish/json-recover` (#2041): `JsonRecoverReader`, which reads a JSON text the
+parsers above refuse, reports each syntax error and repeated key with its
+range, and builds what tree is left in a `JsonDocument`. A linter runs it on a
+document `parseRanged` has refused; the strict paths above do not call it.
+
+**Anchors.** Every `file:line` in this section is at `539fde2d` on
+`feature/wp70-linter-surface/s2-json-recovery`.
+
+**Result.** The reader answers any text up to the document's `maxTotalBytes`
+with a tree, or with a negative code. Nesting uses no stack, repeated keys are
+found by sorting, and the errors kept, the keys and the values each have a
+limit. JSON-29 is fixed; JSON-30 is accepted; both are Low.
+
+### Scope
+
+| File | What |
+| --- | --- |
+| `std/json-recover.ts` | `jsonRecoverErrorName`; `JsonRecoverReader`: `read`, `errorCount`, `errorCode`, `errorStart`, `errorEnd`; the recovery (`tree`, `closer`, `open`, `member`, `skip`, `addKey`, `hold`, `scalar`, `store`, `finish`, `close`, `closeArray`, `closeObject`), the repeated keys (`settleRepeats`, `sortKeys`, `mergeKeys`, `compareKeys`), the errors (`report`, `listErrors`, `list`, `side`), the scanner (`next`, `scan`, `scanWord`, `word`, `digitsEnd`, `scanNumber`, `scanComment`, `scanString`, `scanEscape`, `scanHex`, `putUnit`, `putByte`), and the helpers after the class |
+
+The document it fills is [the dynamic tree](#the-dynamic-tree)'s.
+
+### Threat model
+
+The attacker writes the text, and it is broken on purpose. A win is a panic, a
+read that does not end, memory or time the limits do not bound, or a range
+outside the text, which a program would use to underline the error. The
+program is trusted: it chooses the limits, and it calls this reader only where
+a guess at a broken text is wanted.
+
+A tree read from a broken text is such a guess. Another parser that recovers
+may guess differently, so a program must not decide what a peer may do from
+it: it takes the strict parser's refusal for that.
+
+### Findings
+
+| Id | Severity | Where | Description | Disposition |
+| --- | --- | --- | --- | --- |
+| JSON-29 | Low | `std/json-recover.ts:551` (`member`) | A key costs the reader 36 bytes of arrays and its decoded text, whether or not a value follows it. A key with no value adds none to the document, so the document's `maxValues` never counted it: `{"a","a",…}` is 4 bytes of text for each such key, held only by `maxTotalBytes`. | **Fixed.** The keys of a text, whatever object each is in, are held to the document's `maxValues` too, and one more ends the read with `JSON_VALUE_ERR_VALUES`. Before, "limits: one more key" and "limits: whatever object it is in" got a handle where they expect the code. |
+| JSON-30 | Low | `std/json-recover.ts:974` (`scanString`), `:1060` (`putUnit`) | A string in the tree need not be valid UTF-8. Half a surrogate pair written as an escape is kept as its own three bytes, and bytes in the text that are not UTF-8 are copied as they are; neither is an error. The strict parsers refuse both. | **Accepted.** An editor's text is shown as it is, and jsonc-parser reports neither. The module header says that strings are not checked. Pinned by "strings: half a pair is its own three bytes" and "strings: bytes that are not UTF-8 stay", each beside the strict parser's refusal of the same text. |
+
+**Untested guards.** These are read from the code only, since no input reaches
+them. `scalar` answers `JSON_TOK_ERR_TOTAL_LIMIT` when the document cannot
+store a string or a number (`:611`), which takes 2^31 − 1 stored bytes;
+`maxTotalBytes`, an `i32` checked first, keeps the text shorter than that. The
+helpers `intAt`, `putInt`, `lessOf`, `plusOf` and `stepOf` (`:1098` to
+`:1116`) answer a fixed value for an index or a sum out of range, where the
+code never takes them. `limit` never exceeds 64, so `open*` never hold more
+than 64 entries.
+
+### Properties verified
+
+Each is pinned by a line of `tests/link/std_json_recover`'s `expected.out`
+(quoted) unless another check is named.
+
+**Nesting is bounded and uses no stack.** The open containers are entries of
+arrays (`:460`, `tree`), not calls. `open` (`:505`) refuses the container past
+`maxDepth` with `JSON_RECOVER_ERR_DEPTH`, at that container, and ends the read
+("depth: 64 containers are read", "depth: 65 are not", "depth: the error is at
+the container too deep"). `maxDepth` is read as at most 64 whatever the
+program sets ("depth: a higher maxDepth is still 64") and as 0 below 0
+("depth: below 0 no container is read"). With the check in `open` removed,
+eight of the `depth:` lines fail.
+
+**Every read ends.** This is read from the code, and fuzzed; no test fails for
+it alone. A turn of `tree` reads a token past, closes a container, or skips to
+the next comma or closing mark, which the next turn reads, and `skip` (`:567`)
+stops at the end of the text. `scan` moves past at least one byte of any text
+that is left. The fuzz target runs under `-timeout=1`, which reports a read
+that does not end as a crash.
+
+**Errors do not grow without limit.** A text can hold more errors than bytes.
+The reader keeps the first `maxErrors` of them (65,536 unless the program sets
+another), at 16 bytes each, and counts the rest in `dropped`, with the same
+tree ("limits: fewer kept, the same tree", "limits: the first ones", "limits:
+the rest are counted", "limits: none kept, the same tree", "limits: below 0 is
+none"). With `dropped` not counted, two of them fail.
+
+**The text and the values are held to the document's limits.** A text longer
+than `maxTotalBytes` is refused before it is read ("limits: a text as long as
+maxTotalBytes", "limits: one byte more", "limits: which reads nothing"), and a
+value past `maxValues` ends the read ("limits: as many values as the document
+holds", "limits: one more"). A read that failed leaves the reader usable
+("limits: and the reader still reads", "limits: with failed reset").
+
+**Repeated keys cost n log n.** `sortKeys` (`:757`) is a merge sort, so no
+choice of keys makes the check quadratic. One object of 100,000 different
+keys and one of 100,000 repeats are each read inside five seconds ("wide:
+inside five seconds", "wide: inside five seconds too"); both lines fail when
+the check scans the object's keys for each member. The tree keeps the last
+value at the first place, and each repeat is an error ("repeats: the last
+value, at the first place", "repeats: an error at each repeat").
+
+**Comments hide nothing past the text's end.** A comment is skipped, as one
+error unless `comments` is `true` ("comments: skipped by default", "comments:
+each one an error", "comments: skipped when accepted"). One that is never
+closed runs to the end of the text and is an error either way, and its range
+ends with the text, where jsonc-parser's ends one past it ("differences: an
+unclosed comment ends with the text").
+
+**The recovery is jsonc-parser's.** On the 940 documents of
+`tests/json-recover`, with comments refused and accepted, every error's code
+and range and every value and its range is what jsonc-parser 2.2.1 answers, as
+`@stoplight/json` 3.21.7 drives it, natively and under Node. The places where
+the two differ on purpose are the `differences:` and `depth:` lines.
+
+### Tests
+
+- `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
+  `std_json_recover`: every line quoted in this section.
+- `link/std_json_recover: every error and value read from tests/json-recover, ${mode === "strict" ? "comments refused" : "comments accepted"}, is jsonc-parser's, ${where}`
+- `link/std_json_recover: the comparison with jsonc-parser reports a moved, missing, extra or other error or value, a refused document and an empty or unreadable fixture`
+- `fuzz: ${target} builds and replays its corpus and regressions without a crash`,
+  for `json-recover`.
+- `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
+  for `std/json-recover.ts` in both number modes.
