@@ -2,7 +2,8 @@
 // searches that do the same number of steps when the bound it names holds, in
 // turn, so a slow or loaded machine moves both. Fails with the ratio when the
 // second takes more than MOST_RATIO times the first; a missed bound gives 8 or
-// more. The suite's own rows are run under two number modes and these once.
+// more. `steps.ts` counts the steps themselves. The suite's own rows are run
+// under two number modes and these once.
 import { Regex, RegexMatch } from "../../../std/regex"
 import { compile, rep } from "./suite"
 
@@ -11,24 +12,22 @@ const MOST_RATIO: f64 = 3.0
 /** Rounds of each measurement; the fastest one counts. */
 const ROUNDS: i32 = 3
 
-/** One side of a row: `times` searches of `text`, each to end at `end`, or at `-1` for no match. */
+/** One side of a row: `times` searches of `text`, none of which finds a match. */
 class Side {
   re: Regex
   text: string
   /** The fastest round so far, in nanoseconds. */
   best: f64
   times: i32
-  end: i32
   /** Whether the search is `exec`, which wants every group, rather than `test`. */
   groups: boolean
-  /** Whether every search has ended where it should. */
+  /** Whether no search has found a match. */
   held: boolean
 
-  constructor(pattern: string, text: string, times: i32, end: i32, groups: boolean) {
+  constructor(pattern: string, text: string, times: i32, groups: boolean) {
     this.re = compile(pattern, "")
     this.text = text
     this.times = times
-    this.end = end
     this.groups = groups
     this.best = 1.0e18
     this.held = true
@@ -38,8 +37,7 @@ class Side {
     const start: i64 = monotonicNanos()
     for (let i: i32 = 0; i < this.times; i += 1) {
       const found: boolean = this.groups ? this.re.exec(this.text, 0, m) : this.re.test(this.text)
-      const right: boolean = found ? this.groups && m.end() === this.end : this.end < 0
-      this.held = right && this.held
+      this.held = !found && this.held
     }
     const took: f64 = toF64(monotonicNanos() - start)
     this.best = took < this.best ? took : this.best
@@ -55,7 +53,7 @@ const costs = (name: string, a: Side, b: Side): boolean => {
   }
   const right: boolean = a.held && b.held
   const held: boolean = right && b.best <= a.best * MOST_RATIO
-  console.log(held ? `PASS  ${name}` : `FAIL  ${name}: ${b.best / a.best} times its share, the right answers: ${right}`)
+  console.log(held ? `PASS  ${name}` : `FAIL  ${name}: ${b.best / a.best} times its share, no match found: ${right}`)
   return held
 }
 
@@ -68,29 +66,20 @@ export const runCosts = (): boolean => {
   const long: string = rep("a", 16000)
   let held: boolean = costs(
     "nested counted repeats: test costs in proportion to the text",
-    new Side(nested, short, 8, -1, false),
-    new Side(nested, long, 1, -1, false)
+    new Side(nested, short, 8, false),
+    new Side(nested, long, 1, false)
   )
   held =
     costs(
       "nested counted repeats: exec costs in proportion to the text",
-      new Side(nested, short, 8, -1, true),
-      new Side(nested, long, 1, -1, true)
+      new Side(nested, short, 8, true),
+      new Side(nested, long, 1, true)
     ) && held
-  held =
-    costs(
-      "nested counted repeats: exec costs in proportion to the copies",
-      new Side("(?:a{0,10}){0,10}[bc]", short, 8, -1, true),
-      new Side("(?:a{0,10}){0,80}[bc]", short, 1, -1, true)
-    ) && held
-  // Both searches read the whole text to rule the longer match out, and then
-  // the second goes back over the one byte that matched for its group.
-  const far: string = rep("a", 1000000)
   return (
     costs(
-      "a group costs what the match is long, not what the search read",
-      new Side("a(?:.*b)?", far, 1, 1, true),
-      new Side("(a)(?:.*b)?", far, 1, 1, true)
+      "nested counted repeats: exec costs in proportion to the copies",
+      new Side("(?:a{0,10}){0,10}[bc]", short, 8, true),
+      new Side("(?:a{0,10}){0,80}[bc]", short, 1, true)
     ) && held
   )
 }

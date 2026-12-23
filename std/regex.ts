@@ -2639,21 +2639,19 @@ export class Regex {
   private dMaskR: i32[]
   /** Each start state's offset + 1, by mode and context, or 0. */
   private dStartOff: i32[]
-  /** The unanchored start state after the prefix (see `dPrefFast`): its offset + 1, or 0 until it is computed. */
-  private dPrefOff: i32
   /** Bytes the inner search read in vain past its literal, and bytes it moved past: see `dfaInner`. */
   private innerWaste: f64
   private innerGain: f64
+  /** The unanchored start state after the prefix (see `dPrefFast`): its offset + 1, or 0 until it is computed. */
+  private dPrefOff: i32
 
   /** Capture groups, the whole match included. */
   groups: i32
+  /** Instructions the VM's closures have visited, modulo 2^32. It is public so that tests can read it. */
+  visits: u32 = 0
   /** Slots a thread carries: two per group, then one mark per repeat that can iterate empty. */
   private width: i32
-  /**
-   * How deep the marked iterations nest, up to `REGEX_MAX_LEVELS`, so a
-   * closure tells `1 << levels` sets of them apart; `checkDepth` is the
-   * nesting where the compiler is.
-   */
+  /** How deep the marked iterations nest, so a closure tells `1 << levels` sets apart; `checkDepth` is the compiler's. */
   private levels: i32
   private checkDepth: i32
   private cCount: i32
@@ -3736,10 +3734,9 @@ export class Regex {
    * is as it was when this returns. Answers the list's new length.
    *
    * An instruction that consumes nothing is visited once for each set of
-   * levels whose marks this closure has made, not once in all: a thread
-   * that comes round a loop, past a check and through a new mark, is not the
-   * thread that was here before it, since the check it meets next fails for
-   * it alone. `(?:a*?)*` on "aa" goes on to the second `a` that way.
+   * levels whose marks this closure has made, not once in all: a thread that
+   * comes round a loop through a new mark is not the one here before it, since
+   * its next check fails for it alone. `(?:a*?)*` on "aa" reaches the second `a`.
    */
   private addThread(dense: i32[], slots: i32[], count0: i32, pc0: i32, text: string, p: i32, ns: i32): i32 {
     let count: i32 = count0
@@ -3753,6 +3750,7 @@ export class Regex {
     const caps: i32[] = this.caps
     const stk: i32[] = this.stk
     const gen: i32 = this.gen
+    let visits: u32 = 0
     // `emit` stops the program at `REGEX_MAX_INSTRUCTIONS` and the marked
     // levels at `REGEX_MAX_LEVELS`, so this never turns a thread away.
     if (nOp > 100000 || states < 1 || states > 8) {
@@ -3798,6 +3796,7 @@ export class Regex {
           break
         }
         visit[at] = gen
+        visits += 1
         if (o === OP_JMP) {
           pc = ia[pc]
           continue
@@ -3876,6 +3875,7 @@ export class Regex {
         break
       }
     }
+    this.visits += visits
     return count
   }
 

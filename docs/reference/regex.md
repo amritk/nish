@@ -239,6 +239,7 @@ class Regex
 | `readonly flags: string` | The flags as written. |
 | `groups: i32` | Capture groups, the whole match included. |
 | `readonly source: string` | The pattern as written. |
+| `visits: u32` | Instructions the VM's closures have visited, modulo 2^32. It is public so that tests can read it. |
 | `count(text: string): i32` | How many matches `findAll` would answer, without making their strings. |
 | `exec(text: string, from: i32, m: RegexMatch): boolean` | Search `text` from byte `from` and fill `m` with the first match and every group. Answers whether there was one; `m` is untouched when not. Reusing one `RegexMatch` makes a loop of searches allocate nothing. |
 | `find(text: string, from: i32): RegexMatch \| null` | The first match at or after byte `from`. |
