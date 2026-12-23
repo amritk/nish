@@ -406,8 +406,7 @@ are gone.
   Renes, Costello and Batina's Algorithm 5) and one whole step of the comb
   (`p256BaseStep`, the body of `p256BaseMultWith`'s inner loop), and its
   `main` builds the signed table on the copies and reproduces A.2.5's public
-  key and both `r`s through them. The field functions they call multiply through
-  `mulHigh`, as the module's do (ECC-10). Each passes on x86-64, x86-64-v3 and
+  key and both `r`s through them. Each passes on x86-64, x86-64-v3 and
   aarch64, following its calls into the field functions:
   `ct_asm: ${name} ${spec.name} on ${at}: ${spec.promise}` with the promise
   "no branch, call, secret-indexed access or secret-dependent latency". A read
