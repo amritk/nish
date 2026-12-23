@@ -805,22 +805,23 @@ export class Compilation {
    * off the specifier that reached it: a manifest's `exports` may name a file
    * in another package. A linked package is looked for by its real directory
    * and not by the spelling `packageOf` reads, which is empty when that
-   * directory is the working one. A file under no package directory answers
-   * its own, which is nobody's grant.
+   * directory is the working one. A source file that is itself a link belongs
+   * to the package it is spelled under, linked or not. A file under no package
+   * directory answers its own, which is nobody's grant.
    */
   packageDirectory(modulePath: string): string {
     const dir = packageDirOf(modulePath)
     if (dir.length > 0) {
       return this.identityOf(dir)
     }
-    const real = this.identityOf(modulePath)
-    let found = packageDirOf(real)
+    const spelled = resolvePath(this.workingDir, modulePath)
+    let found = packageDirOf(spelled)
     for (const copy of this.packageCopies) {
-      if (copy.realDir.length > found.length && real.startsWith(`${copy.realDir}/`)) {
+      if (copy.realDir.length > found.length && spelled.startsWith(`${copy.realDir}/`)) {
         found = copy.realDir
       }
     }
-    return found.length > 0 ? found : dirname(real)
+    return found.length > 0 ? this.identityOf(found) : dirname(this.identityOf(modulePath))
   }
 
   /**

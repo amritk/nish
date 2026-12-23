@@ -1055,8 +1055,9 @@ leaves the IR unchanged.
   node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
   ```
 
-  When the program loads a second package of the same name, its row is
-  `name@./path`, with its directory from your `package.json`.
+  When the program loads two packages of one name, the one your own import of
+  that name finds keeps the plain name. The other's row is `name@./path`, with
+  its directory from your `package.json`.
 
   A dependency that reaches less than its row records is fine. A build the
   grants refuse writes no lockfile. `nish run` takes the flag; `--fix` and

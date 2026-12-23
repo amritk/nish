@@ -268,7 +268,8 @@ under the first one's row, and `link/caps_same_name_lock_row` builds once it
 has its own. `link/caps_same_name_report` pins its row in the report. The
 layouts that keep their grant are `link/caps_same_name_linked` (a symlinked
 workspace package, also from inside its own directory: `capabilities: a
-granted package keeps its grant when the working directory is its own`) and
-`link/caps_same_name_alias` (a symlink under another name).
+granted package keeps its grant when the working directory is its own`),
+`link/caps_same_name_linked_source` (one whose source file is itself a symlink
+out of it) and `link/caps_same_name_alias` (a symlink under another name).
 `link/caps_same_name_lock_only` holds the only package of a name to the plain
 row.
