@@ -35,10 +35,11 @@
  * | colour, background, opacity, checked, pressed | the node, for paint only |
  *
  * A **fixed box** has a width and a height in pixels, each at least its padding and
- * border, no `grow` and no `basis`, and its parent did not have to look inside it. What
+ * border, no `grow` and no `basis`, and nothing above it had to look inside it. What
  * is inside it cannot move what is around it, so a walk marks the box and stops there.
- * A parent looks inside to line up baselines, and to find how far a child without a
- * least size can shrink when the room runs out.
+ * A parent looks inside to find how far a child without a least size can shrink when
+ * the room runs out. Any row above that lines up by baseline, not only the parent,
+ * looks inside when the baseline it takes comes through the box.
  *
  * **The order of one change** is: the graph runs every effect and binding that is
  * due, in one queue, and bindings mark nodes. The first mark since the last frame

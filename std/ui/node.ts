@@ -1944,8 +1944,8 @@ export class UiNode {
   /**
    * Whether the node is a fixed box: a width and a height in pixels that hold its
    * padding and border, no `grow` and no `basis`. It is not one while the layout of
-   * its parent also looks at what is inside, for how small it can shrink or for its
-   * baseline.
+   * its parent also looks at what is inside for how small it can shrink, or a row
+   * above, its parent or one further up, takes its baseline through it.
    *
    * @returns `true` when nothing inside it can change its size or its place.
    */

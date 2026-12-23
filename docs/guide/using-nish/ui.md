@@ -130,8 +130,10 @@ what is around it, so give one to anything that changes often. Three things make
 such a box an ordinary one, and a change inside it then reaches its parent:
 
 - Its padding and border are larger than its size.
-- The parent lines its children up with `itemsBaseline`, or the box has
-  `selfBaseline`: where the text in the box stands moves the box.
+- A row lines up by baseline and takes the baseline of one of its children through
+  the box: where the text in the box stands moves what is around it. The row lines up
+  with `itemsBaseline`, or that child has `selfBaseline`. The row can be the parent or
+  any row further up, because the baseline of a box is that of a child inside it.
 - The parent has too little room, so the box shrinks, and it has no least size: it
   shrinks no further than its content. `shrink(0)`, or a `minWidth` in a row and a
   `minHeight` in a column, keeps the box fixed.
@@ -262,9 +264,10 @@ What to expect that differs from a browser:
   a width, or a `maxHeight` in pixels.
 - An `absolute` child with none of `left`, `top`, `right` and `bottom` can be as wide
   as the inside of its parent. A browser takes off how far in the child starts.
-- `basisPct` in a parent whose size along the direction depends on its content is as
-  `basisAuto`, so it starts from a `width` or `height` you set, where a browser starts
-  from the content.
+- `basisPct` in a column whose height depends on its content is as `basisAuto`, so it
+  starts from a `height` you set, where a browser starts from the content. In a row
+  whose width depends on its content, it is so only while the row finds its own width,
+  and then it is a share of that width.
 - Every edge is on a whole device pixel, where a browser keeps parts of one.
 - Percentages are for sizes and `basis` only, not for padding, margin, gap or
   `left` and its siblings, which take pixels.

@@ -273,7 +273,8 @@ enum Task {
 class Frame {
   n: UiNode
   // The question: `h` is `AUTO` when it is what is asked, and `of` is what a
-  // percentage of the box's own height is of.
+  // percentage of the box's own height is of. When a width is asked, `w` is the least
+  // the content can answer.
   room: f64 = 0
   w: f64 = 0
   h: f64 = 0
@@ -675,6 +676,7 @@ export class Layout {
       return read(this.memos, cell(n.id, MEMOS, what + 1))
     }
     const f = this.enter(n, Task.Width)
+    f.w = 0
     f.room = room
     f.h = h
     return MISS
@@ -878,7 +880,7 @@ export class Layout {
       return
     }
     const gaps = inLine && f.count > 1 ? (toF64(f.count) - 1) * this.length(n.id, GAP) : NIL
-    this.answerWidth(f, larger(f.sum, 0) + gaps)
+    this.answerWidth(f, larger(larger(f.sum, 0) + gaps, f.w))
   }
 
   // A column that wraps is as wide as all its lines, and how high its items are says
@@ -908,9 +910,19 @@ export class Layout {
     if (w === MISS) {
       return MISS
     }
-    const basis = isRow ? this.pixels(id, BASIS, AUTO) : AUTO
+    // As in a browser, a row that wraps does not look at where its items start from to
+    // find how narrow it can be, and never likes to be narrower than that.
+    const wraps = isRow && !this.isOneLine(f.n.id)
+    const basis = isRow && !(wraps && f.room === 0) ? this.pixels(id, BASIS, AUTO) : AUTO
     if (basis === AUTO) {
       return this.clamp(id, 0, w, AUTO)
+    }
+    if (wraps) {
+      const narrow = this.widthIn(f.n, 0, f.h)
+      if (narrow === MISS) {
+        return MISS
+      }
+      f.w = larger(f.w, narrow - this.edges(f.n.id, 0))
     }
     // An item that starts from a size of its own only leaves it the way it may flex,
     // and never gets smaller than its minimum.
@@ -1020,7 +1032,9 @@ export class Layout {
       if (this.isOneLine(f.n.id) && this.stretches(f, c, 0)) {
         w = room
       } else if (ratio > 0 && h !== AUTO) {
-        w = h * ratio
+        // Its proportions do not make it narrower than its content can be.
+        const least = this.pixels(c.id, MIN, f.cross) === AUTO ? this.widthIn(c, 0, h) : NIL
+        w = least === MISS ? MISS : larger(h * ratio, least)
       } else {
         w = this.fit(c, room, h)
       }
@@ -1622,7 +1636,12 @@ export class Layout {
       h = this.clamp(id, 1, h, high)
     }
     if (w === AUTO && h !== AUTO && ratio > 0) {
-      w = h * ratio
+      // Its proportions do not make it narrower than its content can be.
+      const least = this.pixels(id, MIN, wide) === AUTO ? this.widthIn(c, 0, h) : NIL
+      if (least === MISS) {
+        return false
+      }
+      w = larger(h * ratio, least)
     }
     if (w === AUTO) {
       const taken = this.inset(id, 0) + this.inset(id, 2)
@@ -1665,8 +1684,9 @@ export class Layout {
     const outer = size + this.margins(id, axis)
     const autos = this.autoMargins(id, axis)
     if (near !== AUTO && far !== AUTO && autos > 0) {
-      const free = of - near - far - outer
-      const each = free > 0 ? free / toF64(autos) : NIL
+      // One auto margin takes what is missing too, but two never put a box left of its inset.
+      const free = larger(of - near - far, 0) - outer
+      const each = free < 0 && autos === 2 && axis === 0 ? NIL : free / toF64(autos)
       const isAuto = this.length(id, slot(MARGIN, axis)) === AUTO
       return border + near + (isAuto ? each : this.margin(id, axis))
     }

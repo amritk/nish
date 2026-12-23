@@ -251,7 +251,7 @@ class UiNode
 | `height(v: i32): UiNode` | Sets the height, with the padding and the border. |
 | `heightAuto(): UiNode` | Makes the node as high as its content. This is how a node starts. |
 | `heightPct(p: f64): UiNode` | Sets the height, with the padding and the border as a share of the parent's content. |
-| `isFixed(): boolean` | Whether the node is a fixed box: a width and a height in pixels that hold its padding and border, no `grow` and no `basis`. It is not one while the layout of its parent also looks at what is inside, for how small it can shrink or for its baseline. |
+| `isFixed(): boolean` | Whether the node is a fixed box: a width and a height in pixels that hold its padding and border, no `grow` and no `basis`. It is not one while the layout of its parent also looks at what is inside for how small it can shrink, or a row above, its parent or one further up, takes its baseline through it. |
 | `itemsBaseline(): UiNode` | Lines up the first text of each child. In a column it is as `itemsStart`. |
 | `itemsCenter(): UiNode` | Puts the children in the middle of the line, across it. |
 | `itemsEnd(): UiNode` | Puts the children at the end of the line, across it. |

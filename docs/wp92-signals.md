@@ -541,8 +541,9 @@ is queued once.
 | colour, background, opacity, checked and pressed looks | paint | the node's rectangle, and nothing else |
 
 - A **fixed box** has both a width and a height in pixels, each at least its
-  padding and border, no grow and no basis, and its parent did not look inside it
-  for a baseline or for the least it can shrink to. It is marked
+  padding and border, no grow and no basis. Its parent did not look inside it for
+  the least it can shrink to, and no row above it that lines up by baseline, the
+  parent or one further up, takes its baseline through it. It is marked
   itself and the walk stops there: what is inside it moved, but its own size did
   not (`bindings.ts`: "the mark stops at the fixed box").
 - A property of its own size also marks the parent even on a fixed box, because
