@@ -15545,7 +15545,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // one a page's WebSocket drives and one that only answers unsupported; the
   // .windows.ts twins, built only for the Windows triple no counted run targets)
   // raises it with its line.
-  const EXEMPT_LINES = 40
+  const EXEMPT_LINES = 39
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -56856,6 +56856,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "bench/gfx-sprites/main.ts",
         "bench/gfx-idle/main.ts",
         "tests/gfx/idle-x11.c",
+        // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+        // and mutants of the runner's own text.
+        "tests/gfx/checks/ui.js",
+        "std/ui/app.ts",
+        "examples/ui/todos.ts",
+        "examples/ui/hud.ts",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -56898,6 +56904,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "bench/gfx-sprites/main.ts",
         "bench/gfx-idle/main.ts",
         "tests/gfx/idle-x11.c",
+        // tests/gfx/checks/ui.js builds both of examples/ui on both backends,
+        // and mutants of the runner's own text.
+        "tests/gfx/checks/ui.js",
+        "std/ui/app.ts",
+        "examples/ui/todos.ts",
+        "examples/ui/hud.ts",
       ],
     },
     // The Windows row: a cross-link on ubuntu, then a readback on windows-latest.
@@ -69390,16 +69402,16 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
 }
 
 // --- WP92 S3: std/ui/node and std/ui/dirty ---
-// Each `tests/cases/ui_bind_*/` and `ui_scenario_*/` is one program, a directory
+// Each `tests/cases/ui_app_*/`, `ui_bind_*/` and `ui_scenario_*/` is one program, a directory
 // because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
 // every module it brings in is given to llvm-as, and it prints the same in both
 // number modes, because a setter takes i32 pixels whatever a bare literal is.
 {
   const programs = fs
     .readdirSync(casesDir)
-    .filter((name) => /^ui_(bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => /^ui_(app|bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
     .filter((name) => !only || name.includes(only))
-  if (!only || "ui_bind_ ui_scenario_".includes(only)) {
+  if (!only || "ui_app_ ui_bind_ ui_scenario_".includes(only)) {
     check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
   }
   for (const name of programs) {
@@ -70586,8 +70598,11 @@ if (selects("realtime-bench")) {
         ),
       shown(broken)
     )
-    // The second open is past its first await when the session closes, and must
-    // take down the server it is about to get.
+    // The second open is at its first await when the session closes, and must
+    // take down the server it is about to get. A turn of the event loop between
+    // the two would give the session that server to close, and prove nothing. Node still lists a closed server
+    // for a turn or two after its close callback, so the count waits for it to
+    // go. One left open never goes, and is still there when the wait gives up.
     const late = spawnSync(
       process.execPath,
       [
@@ -70599,10 +70614,13 @@ if (selects("realtime-bench")) {
          const session = pages.session()
          await session.open({ path: "/page.html", root })
          const second = session.open({ path: "/page.html", root }).then(() => "opened", (error) => error.message)
-         await new Promise((resolve) => setImmediate(resolve))
          await session.close()
          console.log(await second)
-         console.log(process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length)
+         const servers = () => process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length
+         for (let waits = 0; waits < 100 && servers() > 0; waits++) {
+           await new Promise((resolve) => setTimeout(resolve, 10))
+         }
+         console.log(servers())
          await pages.close()`,
       ],
       { cwd: root, encoding: "utf8", timeout: 60000 }
