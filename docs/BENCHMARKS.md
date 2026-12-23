@@ -8539,3 +8539,40 @@ that and its other causes of failure with stand-ins for the servers.
 So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
 20 ids. For 500 the evidence is the plan alone, and a hash join that built its
 hash from `v`, or needed more than one batch, would not keep the order.
+
+## WP92 S6: flexbox layout of 10,000 nodes
+
+`bench/ui-layout` lays out one page of exactly 10,000 nodes with
+`std/ui/layout.ts`. In the `open` form every box takes its size from its
+content. In the `boxed` form each row has a width and a height, which stops a
+change there. For each form it times the first frame, a frame after the window's
+width changed, and a frame after one text took another width. Building the page
+and writing the text are outside the clock.
+
+```sh
+node bench/ui-layout/run.mjs --rounds 41 --cpu 2
+```
+
+An Intel(R) Xeon(R) Processor @ 2.30GHz, 41 interleaved rounds pinned to CPU 2,
+at the change that adds `std/ui/layout`, on top of `main` at `87923f3d`.
+`head-copy` is the same binary copied, so the two columns differ only by noise.
+Times are microseconds a frame:
+
+| row | nodes laid out | head, median | head, best | spread | copy, median | copy, best | spread | A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `open-first` | 10000 | 9811.32 | 5416.67 | 236.7% | 9751.59 | 6260.64 | 185.5% | 0.6% |
+| `open-resize` | 2930 | 2254.57 | 1413.55 | 201.4% | 2235.13 | 1640.22 | 153.5% | 0.9% |
+| `open-leaf` | 5 | 31.27 | 21.23 | 134.6% | 35.45 | 21.15 | 133.0% | 13.4% |
+| `boxed-first` | 10000 | 8638.36 | 4512.09 | 215.8% | 8875.51 | 5044.62 | 183.0% | 2.7% |
+| `boxed-resize` | 3032 | 2958.83 | 1599.69 | 170.6% | 2960.38 | 1655.86 | 226.5% | 0.1% |
+| `boxed-leaf` | 3 | 1.36 | 0.89 | 137.1% | 1.49 | 0.90 | 148.5% | 9.1% |
+
+The machine was shared and the spreads are wide, so read these as sizes and not
+as a baseline a later change can be held to: a difference under the A-vs-A band
+means nothing, and one a few times above it needs a quieter machine. The node
+counts are exact and the bench fails when two runs differ.
+
+By the medians, a text edit in the `open` page costs about 1/300 of that page's
+first frame, and one in the `boxed` page about 1/6000. The five nodes of the
+first are the text and the four boxes above it, up to the page. No other engine
+was timed.

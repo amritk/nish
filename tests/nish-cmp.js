@@ -34319,6 +34319,32 @@ const DECLARED = [
     changelog: "std/ui/node and std/ui/dirty",
     why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
+  // WP92 S6: programs that import `nish/ui/node` for its layout, which the reference does not have.
+  ...[
+    "bench/std-ui-layout.ts",
+    "bench/ui-layout/main.ts",
+    "tests/cases/ui_bind_styles/main.ts",
+    "tests/cases/ui_layout_absolute/main.ts",
+    "tests/cases/ui_layout_align/main.ts",
+    "tests/cases/ui_layout_aspect/main.ts",
+    "tests/cases/ui_layout_baseline/main.ts",
+    "tests/cases/ui_layout_box/main.ts",
+    "tests/cases/ui_layout_content/main.ts",
+    "tests/cases/ui_layout_dirty/main.ts",
+    "tests/cases/ui_layout_flex/main.ts",
+    "tests/cases/ui_layout_gap/main.ts",
+    "tests/cases/ui_layout_justify/main.ts",
+    "tests/cases/ui_layout_lines/main.ts",
+    "tests/cases/ui_layout_margin/main.ts",
+    "tests/cases/ui_layout_measure/main.ts",
+    "tests/cases/ui_layout_mixed/main.ts",
+    "tests/cases/ui_layout_sizes/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "std/ui/layout",
+    why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
   // WP77 S1: programs that import `nish/credential`, which the reference does not have.
   ...[
     "bench/std-credential.ts",
