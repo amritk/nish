@@ -1,0 +1,20 @@
+PASS  a tree on no loop asks for nothing
+PASS  what was marked before the app was made gets its frame
+PASS  a frame is drawn with no painter
+PASS  and asks for no other
+PASS  writing the same value asks for nothing
+PASS  a change asks for a frame
+PASS  a second change before it does not ask again
+PASS  one after it does
+PASS  an app made for a tree with nothing marked asks for nothing
+PASS  and draws it
+PASS  the painter is called once a frame
+PASS  after the first layout, of every node
+PASS  then with the one node that changed
+PASS  and with none when none did
+PASS  a change made while a frame is drawn gets a frame
+PASS  which settles
+PASS  a painter cannot draw the frame it is in
+PASS  the frame around it is drawn
+PASS  and so is the next
+ui_app_frame: 19 passed, 0 failed, 0 skipped
