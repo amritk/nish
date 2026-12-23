@@ -108,8 +108,8 @@ export const fuzzOne = (data: u8[]): void => {
   }
   const root: i32 = reader.read(text, doc)
   const repeated: i32 = repeats(reader, n)
-  if ((mode & 2) !== 0 && reader.errorCount() > 5) {
-    panic("json-recover: more errors than maxErrors and the one that ended the read")
+  if ((mode & 2) !== 0 && reader.errorCount() > 4) {
+    panic("json-recover: more errors than maxErrors")
   }
   if (root < 0) {
     if (reader.failed !== root) {

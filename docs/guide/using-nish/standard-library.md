@@ -1905,9 +1905,9 @@ and a missing array element is not in its array, so the ones after it move
 down by one. The values and keys keep their source ranges, as
 `parseTextRanged` gives them. `read` answers a negative code, and no root,
 for a text with no value at all (`JSON_RECOVER_ERR_NO_VALUE`), one that is
-longer than the document's `maxTotalBytes`, one with more values than its
-`maxValues`, or one that nests too deeply. The errors found up to there are
-listed all the same.
+longer than the document's `maxTotalBytes`, one with more values, or more keys,
+than its `maxValues`, or one that nests too deeply. The errors found up to
+there, repeated keys among them, are listed all the same.
 
 **A repeated key** is a `DuplicateKey` at the repeat. The object keeps the last
 value, at the place of the first. `@stoplight/json` moves the key to the end of
@@ -1920,8 +1920,8 @@ way.
 
 **Two limits** are the reader's own. Arrays and objects nest at most
 `maxDepth` deep, which is 64 unless you set it lower. It cannot go higher; the
-container that is one too deep is the last error, `TooDeep`, and `read` answers
-`JSON_RECOVER_ERR_DEPTH`. jsonc-parser has no limit, so it reads documents this
+container that is one too deep is the last error, `TooDeep`, unless `maxErrors`
+came first, and `read` answers `JSON_RECOVER_ERR_DEPTH`. jsonc-parser has no limit, so it reads documents this
 reader stops in. And `maxErrors`, 65,536 at first, is how many errors are kept.
 Those past it are counted in `dropped`, and the tree is the same.
 

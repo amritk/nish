@@ -49,7 +49,8 @@
  * **Nesting** is held to `maxDepth`, `JSON_WRITER_MAX_DEPTH` (64) by default
  * and at most, so that every tree read can be written. A container that is
  * one too deep ends the read: `read` answers `JSON_RECOVER_ERR_DEPTH`, which
- * is also the last error. jsonc-parser has no such limit.
+ * is also the last error, or one of those `dropped` counts when `maxErrors`
+ * came before it. jsonc-parser has no such limit.
  *
  * Two more answers differ from `@stoplight/json`'s. An unclosed block comment
  * ends at the end of the text; jsonc-parser ends it one past that, along with
@@ -316,7 +317,7 @@ export class JsonRecoverReader {
    *   `JSON_RECOVER_ERR_NO_VALUE` for a text with no value at all,
    *   `JSON_RECOVER_ERR_DEPTH`, `JSON_TOK_ERR_TOTAL_LIMIT` for a text that is
    *   too long, or `JSON_VALUE_ERR_VALUES` past the document's `maxValues`,
-   *   which the open objects' keys are held to as well.
+   *   which the number of keys in the text is held to as well.
    */
   read(text: string, doc: JsonDocument): i32 {
     doc.clear()
@@ -338,6 +339,7 @@ export class JsonRecoverReader {
     } else {
       root = this.tree(doc)
     }
+    this.settleOpen()
     this.listErrors()
     // The reader outlives the read: do not hold the text.
     this.text = ""
@@ -391,6 +393,14 @@ export class JsonRecoverReader {
    */
   errorEnd(i: i32): i32 {
     return i < 0 || i >= this.listedTop ? -1 : this.side(intAt(this.listed, i), this.foundEnd, this.keyEnd)
+  }
+
+  /** Marks the repeats of the objects a read that ended early left open: they are errors before its end. */
+  private settleOpen(): void {
+    for (let d: i32 = 0; d < this.depth; d += 1) {
+      // An array has a count of 0, so nothing is done for it.
+      this.settleRepeats(intAt(this.openFirst, d), intAt(this.openCount, d))
+    }
   }
 
   /** The entry of `found` or of `keys` that a `listed` entry stands for. */

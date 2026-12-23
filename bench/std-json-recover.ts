@@ -1,9 +1,9 @@
 // The recovering JSON reader (std/json-recover.ts) under an instruction count,
 // called as a linter calls it: `parseTextRanged` refuses the text, and
 // `JsonRecoverReader.read` reads it again into the same document. The text is
-// 4,000 members of one object, one in eight with a mistake (a missing comma, a
-// trailing comma, a bad escape, a missing value, a cut number, an unknown word
-// or a repeated key) and one in eight with a comment, and it stops inside its
+// 4,000 members of one object, seven in sixty-four with a mistake (a missing
+// comma, a trailing comma, a bad escape, a missing value, a cut number, an
+// unknown word or a repeated key) and one in eight with a comment, and it stops inside its
 // last string. Each of `n` rounds has a fresh document and a fresh reader, so
 // it pays their growth from empty. A later rewrite of the scanner or of the
 // sort that finds repeated keys shows here as a count that holds or falls. It

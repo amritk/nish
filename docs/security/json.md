@@ -68,7 +68,7 @@ Fuzzed by `tests/fuzz/targets/json-tokenizer.ts`, `tests/fuzz/targets/json-typed
 | `json-tokenizer` | `JsonTokenizer` to its end over the window `[1, n)`, under default and tight `JsonLimits`, stepping into or `skipValue`-ing each container; every string read into a buffer of exactly `stringLength()` bytes and every number as an integer, an unsigned and an `f64` | 171,654,465 |
 | `json-typed` | `jsonDecode` into three shapes (nested arrays of a class, optional and `\| null` fields with renamed keys, maps of maps), with and without `ignoreUnknown` and tight limits; a decoded value is encoded strict, decoded into a fresh value and encoded again to the same text | 84,899,689 |
 | `json-value` | `JsonDocument.parse` with first- or last-wins duplicate keys and a 16-value cap, every reader of every value (a number's readers checked against each other), and the `stringify` round trip | 75,600,550 |
-| `json-recover` | `JsonRecoverReader.read` with comments refused or accepted, and with `maxErrors` 4, `maxDepth` 3 and a 16-value cap each on or off; every error's name, range and order, every value's range inside its container's, every object's keys different, and the strict parser's own tree and no error for a text it accepts | 3,756,331 |
+| `json-recover` | `JsonRecoverReader.read` with comments refused or accepted, and with `maxErrors` 4, `maxDepth` 3 and a 16-value cap each on or off; every error's name, range and order, every value's range inside its container's, every object's keys different, and the strict parser's own tree and no error for a text it accepts | 5,516,694 |
 
 The first three targets each ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-11-14 on commit `55fbb2d2`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). Their jobs in the three earlier `fuzz.yml` runs, on 2026-10-30 (started by hand), 10-31 and 11-07, also ended without a finding; each of those runs failed at the workflow level only because its `regex` job failed.
 
@@ -970,7 +970,7 @@ limit. JSON-29 is fixed; JSON-30 is accepted; both are Low.
 
 | File | What |
 | --- | --- |
-| `std/json-recover.ts` | `jsonRecoverErrorName`; `JsonRecoverReader`: `read`, `errorCount`, `errorCode`, `errorStart`, `errorEnd`; the recovery (`tree`, `closer`, `open`, `member`, `skip`, `addKey`, `hold`, `scalar`, `store`, `finish`, `close`, `closeArray`, `closeObject`), the repeated keys (`settleRepeats`, `sortKeys`, `mergeKeys`, `compareKeys`), the errors (`report`, `listErrors`, `list`, `side`), the scanner (`next`, `scan`, `scanWord`, `word`, `digitsEnd`, `scanNumber`, `scanComment`, `scanString`, `scanEscape`, `scanHex`, `putUnit`, `putByte`), and the helpers after the class |
+| `std/json-recover.ts` | `jsonRecoverErrorName`; `JsonRecoverReader`: `read`, `errorCount`, `errorCode`, `errorStart`, `errorEnd`; the recovery (`tree`, `closer`, `open`, `member`, `skip`, `addKey`, `hold`, `scalar`, `store`, `finish`, `close`, `closeArray`, `closeObject`), the repeated keys (`settleOpen`, `settleRepeats`, `sortKeys`, `mergeKeys`, `compareKeys`), the errors (`report`, `listErrors`, `list`, `side`), the scanner (`next`, `scan`, `scanWord`, `word`, `digitsEnd`, `scanNumber`, `scanComment`, `scanString`, `scanEscape`, `scanHex`, `putUnit`, `putByte`), and the helpers after the class |
 
 The document it fills is [the dynamic tree](#the-dynamic-tree)'s.
 
@@ -1014,7 +1014,7 @@ arrays (`:460`, `tree`), not calls. `open` (`:505`) refuses the container past
 the container too deep"). `maxDepth` is read as at most 64 whatever the
 program sets ("depth: a higher maxDepth is still 64") and as 0 below 0
 ("depth: below 0 no container is read"). With the check in `open` removed,
-eight of the `depth:` lines fail.
+ten of the `depth:` lines fail.
 
 **Every read ends.** This is read from the code, and fuzzed; no test fails for
 it alone. A turn of `tree` reads a token past, closes a container, or skips to
@@ -1028,7 +1028,7 @@ The reader keeps the first `maxErrors` of them (65,536 unless the program sets
 another), at 16 bytes each, and counts the rest in `dropped`, with the same
 tree ("limits: fewer kept, the same tree", "limits: the first ones", "limits:
 the rest are counted", "limits: none kept, the same tree", "limits: below 0 is
-none"). With `dropped` not counted, two of them fail.
+none"). With `dropped` not counted, the last two and a `depth:` line fail.
 
 **The text and the values are held to the document's limits.** A text longer
 than `maxTotalBytes` is refused before it is read ("limits: a text as long as
@@ -1043,7 +1043,11 @@ keys and one of 100,000 repeats are each read inside five seconds ("wide:
 inside five seconds", "wide: inside five seconds too"); both lines fail when
 the check scans the object's keys for each member. The tree keeps the last
 value at the first place, and each repeat is an error ("repeats: the last
-value, at the first place", "repeats: an error at each repeat").
+value, at the first place", "repeats: an error at each repeat"). A read that
+ends early reports the repeats before its end as well: `settleOpen` (`:389`)
+settles the objects still open, at most `maxDepth` of them, and without it
+"depth: the repeats in the objects left open are errors too" and "limits:
+leaves the repeat an error" fail.
 
 **Comments hide nothing past the text's end.** A comment is skipped, as one
 error unless `comments` is `true` ("comments: skipped by default", "comments:

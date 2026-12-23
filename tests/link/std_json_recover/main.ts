@@ -65,6 +65,13 @@ const jcDepth = (t: Suite): void => {
   t.eqStr("depth: a lower one holds", jcTree(reader, doc, '[{"a":1},[2]'), '[{"a":1},[2]]');
   t.eqI32("depth: and refuses one more", reader.read('[{"a":[1]}]', doc), JSON_RECOVER_ERR_DEPTH);
   t.eqStr("depth: at the object's array", jcErrors(reader), "TooDeep 6-7");
+  reader.maxDepth = 3;
+  reader.read('{"a":1,"a":2,"b":[{"c","c":[1]}]}', doc);
+  t.eqStr("depth: the repeats in the objects left open are errors too", jcErrors(reader), "DuplicateKey 7-10, ColonExpected 22-23, DuplicateKey 23-26, TooDeep 27-28");
+  reader.maxErrors = 1;
+  reader.read('[tru,[[[]]]]', doc);
+  t.ok("depth: with maxErrors kept already, it is one of the dropped", reader.failed === JSON_RECOVER_ERR_DEPTH && reader.errorCode(0) !== JSON_RECOVER_ERR_DEPTH && reader.dropped === 2);
+  reader.maxErrors = 10;
   reader.maxDepth = -1;
   t.eqI32("depth: below 0 no container is read", reader.read("[]", doc), JSON_RECOVER_ERR_DEPTH);
   t.eqStr("depth: and a scalar is", jcTree(reader, doc, "1"), "1");
@@ -146,6 +153,8 @@ const jcLimits = (t: Suite): void => {
   t.eqStr("limits: keys with no value, as many as values", jcTree(reader, doc, '{"a","b","c"}'), "{}");
   t.eqI32("limits: one more key", reader.read('{"a","b","c","d"}', doc), JSON_VALUE_ERR_VALUES);
   t.eqI32("limits: whatever object it is in", reader.read('[{"a","b"},{"c","d"}]', doc), JSON_VALUE_ERR_VALUES);
+  t.eqI32("limits: a key too many after a repeat", reader.read('{"a":1,"a":2,"b":3,"c":4}', doc), JSON_VALUE_ERR_VALUES);
+  t.eqStr("limits: leaves the repeat an error", jcErrors(reader), "DuplicateKey 7-10");
   const small = new JsonLimits();
   small.maxTotalBytes = 4;
   const short = new JsonDocument(small);

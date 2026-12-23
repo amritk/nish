@@ -9,6 +9,8 @@ PASS  depth: a higher maxDepth is still 64
 PASS  depth: a lower one holds
 PASS  depth: and refuses one more
 PASS  depth: at the object's array
+PASS  depth: the repeats in the objects left open are errors too
+PASS  depth: with maxErrors kept already, it is one of the dropped
 PASS  depth: below 0 no container is read
 PASS  depth: and a scalar is
 PASS  repeats: the last value, at the first place
@@ -51,6 +53,8 @@ PASS  limits: with failed reset
 PASS  limits: keys with no value, as many as values
 PASS  limits: one more key
 PASS  limits: whatever object it is in
+PASS  limits: a key too many after a repeat
+PASS  limits: leaves the repeat an error
 PASS  limits: a text as long as maxTotalBytes
 PASS  limits: one byte more
 PASS  limits: which reads nothing
@@ -68,4 +72,4 @@ PASS  wide: inside five seconds
 PASS  wide: 100,000 repeats of a key are its last value
 PASS  wide: and an error each but the first, and the brace
 PASS  wide: inside five seconds too
-std/json-recover: 70 passed, 0 failed, 0 skipped
+std/json-recover: 74 passed, 0 failed, 0 skipped
