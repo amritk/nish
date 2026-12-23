@@ -1,0 +1,6 @@
+{"functions":[
+{"name":"Holder.swap","symbol":"Holder.swap","module":"tests/cases/arr_index_bitwise_rebound_compound.ts","line":8,"panics":[{"kind":"oom","line":9,"column":15,"allowed":true}]},
+{"name":"Holder.constructor","symbol":"Holder.constructor","module":"tests/cases/arr_index_bitwise_rebound_compound.ts","line":12,"panics":[{"kind":"oom","line":6,"column":15,"allowed":true}]},
+{"name":"compound","symbol":"compound","module":"tests/cases/arr_index_bitwise_rebound_compound.ts","line":14,"panics":[{"kind":"overflow","line":15,"column":3,"proven":false},{"kind":"index","line":15,"column":3,"proven":false},{"kind":"overflow","line":15,"column":9,"proven":false},{"kind":"index","line":15,"column":20,"proven":false}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/arr_index_bitwise_rebound_compound.ts","line":18,"panics":[{"kind":"call","line":21,"column":3,"callee":"compound","via":"index"},{"kind":"oom","line":22,"column":15,"allowed":true},{"kind":"index","line":22,"column":18,"proven":false},{"kind":"index","line":22,"column":31,"proven":true}]}
+]}

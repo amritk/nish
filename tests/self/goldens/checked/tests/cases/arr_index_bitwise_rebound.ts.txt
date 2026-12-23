@@ -29,13 +29,6 @@ function store(h: Holder): void -> @store
   pointer h: size=16 writesThrough=true captured=false passedTo=Holder.swap#0
   stackSites=0 stackLocals=0
   callee +0:9 Holder.swap -> @Holder.swap
-function compound(h: Holder): void -> @compound
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  calls: Holder.swap nish_panic_index nish_panic_overflow
-  pointer h: size=16 writesThrough=true captured=false passedTo=Holder.swap#0
-  stackSites=0 stackLocals=0
-  callee +0:9 Holder.swap -> @Holder.swap
 function charCode(h: Holder): i32 -> @charCode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Holder.swap
@@ -65,7 +58,7 @@ function last(xs: i32[]): void -> @last
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Holder.constructor charCode compound last nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 read$ store storedValue
+  calls: Holder.constructor charCode last nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 read$ store storedValue
   stackSites=4 stackLocals=2
   callee +0:18 read -> @read$
   callee +0:23 new Holder -> @Holder.constructor
@@ -74,7 +67,6 @@ function main(): i32 -> @nish_main [exported entry]
   local +1:9 h: Holder (const)
   callee +1:13 new Holder -> @Holder.constructor
   callee +2:3 store -> @store
-  callee +3:3 compound -> @compound
-  callee +4:3 storedValue -> @storedValue
-  local +6:9 xs: i32[] (const)
-  callee +7:3 last -> @last
+  callee +3:3 storedValue -> @storedValue
+  local +5:9 xs: i32[] (const)
+  callee +6:3 last -> @last

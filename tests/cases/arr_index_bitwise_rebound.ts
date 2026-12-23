@@ -27,10 +27,6 @@ const store = (h: Holder): void => {
   h.xs[(h.swap() + h.xs[3]) & 3] = 99
 }
 
-const compound = (h: Holder): void => {
-  h.xs[(h.swap() + h.xs[3]) & 3] += 99
-}
-
 const charCode = (h: Holder): i32 => h.s.charCodeAt((h.swap() + h.s.charCodeAt(7)) & 7)
 
 const storedValue = (h: Holder): void => {
@@ -52,7 +48,6 @@ export const main = (): number => {
   console.log(`${read(new Holder())} ${charCode(new Holder())}`)
   const h = new Holder()
   store(h)
-  compound(h)
   storedValue(h)
   console.log(`${h.xs[0]} ${h.xs[1]} ${h.xs[2]} ${h.xs[3]}`)
   const xs: i32[] = [5, 6, 7, 8]

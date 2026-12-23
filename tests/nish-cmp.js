@@ -1481,6 +1481,7 @@ const indexOperators = () =>
   [
     "tests/cases/arr_index_bitwise.ts",
     "tests/cases/arr_index_bitwise_rebound.ts",
+    "tests/cases/arr_index_bitwise_rebound_compound.ts",
     "tests/cases/arr_index_bitwise_rewritten.ts",
   ].map((program) => ({
     program,
