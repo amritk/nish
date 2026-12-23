@@ -9,6 +9,8 @@
 //      `drain`, which lets the response finish first.
 //   4. A file cut short while it is sent is followed by zeros to the length
 //      the head declared.
+//   5. One connection asking for longer and longer parts of a file holds the
+//      longest of them, not their sum.
 //
 // Descriptors are counted in this process, as the difference from a count of
 // its own, so what the runner leaves open does not matter.
@@ -32,6 +34,13 @@ const UNREAD: i32 = 4
 
 /** The most the program may grow, in KiB, while `UNREAD` files wait: half of one file. */
 const CEILING_KIB: i64 = 16384
+
+/** Item 5's parts: `PARTS` of them, each `PART_STEP` bytes longer than the last, up to one buffer and 32 MiB together. */
+const PARTS: i32 = 1024
+const PART_STEP: i32 = 64
+
+/** A part that takes more than one buffer. */
+const LONG_PART: i32 = 200000
 
 /** `idleTimeout` where it must not end a case, and where it must. */
 const LONG_MS: i32 = 60000
@@ -182,16 +191,42 @@ const shortened = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
   t.ok(`${name}: and closed`, holds(rig, fds, 0))
 }
 
+/** Item 5 on `port`, an HTTP/1.1 one: `small.bin` comes first, so the connection has no buffer of its own yet. */
+const parts = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
+  const fds: i32 = openFds()
+  const c = new SlowClient(rig, port, "small.bin")
+  c.readBody(toI64(PERIOD))
+  let whole: boolean = c.body === toI64(PERIOD)
+  const before: i64 = rssKib()
+  for (let k: i32 = 1; k <= PARTS && whole; k++) {
+    const size: i64 = toI64(k) * toI64(PART_STEP)
+    c.range("big.bin", k * PART_STEP)
+    c.readBody(size)
+    whole = c.body === size && c.whole
+  }
+  t.ok(`${name}: growing parts of a file arrive whole`, whole)
+  t.ok(`${name}: and hold less than their sum`, rssKib() - before < CEILING_KIB)
+  c.range("big.bin", LONG_PART)
+  c.readBody(toI64(LONG_PART))
+  settle(rig)
+  c.read()
+  t.ok(`${name}: a part of several buffers is that part and no more`, c.body === toI64(LONG_PART) && c.whole && c.zeros === 0)
+  c.close()
+  t.ok(`${name}: and nothing is left open`, holds(rig, fds, 0))
+}
+
 export const main = (): i32 => {
   const t = new Suite("net static slow reader")
   mkdirSync("build").isOk()
   mkdirSync("build/link").isOk()
   mkdirSync("build/link/net_static_slow_reader").isOk()
   mkdirSync(WWW).isOk()
-  t.ok("the fixture is written", writeBig("big.bin"))
+  t.ok("the fixtures are written", writeBig("big.bin") && writeFileSync(`${WWW}/small.bin`, "abcdefghijklmnopqrstuvwxyz").isOk())
   const rig = new SlowRig(LONG_MS)
   const names: string[] = ["HTTP/1.1", "h2c", "handler"]
   const ports: i32[] = [rig.h1Port, rig.h2cPort, rig.handlerPort]
+  parts(t, rig, names[0], ports[0])
+  parts(t, rig, names[2], ports[2])
   for (let k: i32 = 0; k < toI32(names.length); k++) {
     memory(t, rig, names[k], ports[k])
   }
@@ -213,6 +248,7 @@ export const main = (): i32 => {
   drained(t, "handler", (r: SlowRig): i32 => r.handlerPort)
 
   unlinkSync(`${WWW}/big.bin`).isOk()
+  unlinkSync(`${WWW}/small.bin`).isOk()
   unlinkSync(`${WWW}/cut.bin`).isOk()
   return t.done()
 }

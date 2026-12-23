@@ -10,6 +10,7 @@ PASS  a streamed response with nothing to send yet is kept
 PASS  the slow stream's whole body arrives once it opens
 PASS  the streamed response's first bytes are taken to be sent
 PASS  and with the window left shut its stream is reset
+PASS  nothing is pending on it
 PASS  the program is not handed the request again
 PASS  its next write answers HANDLER_DROPPED
 PASS  the connection's window left shut, both its streams are
@@ -18,4 +19,4 @@ PASS  its input ended, the waiting response is reset
 PASS  without waiting for idleTimeout
 PASS  the request the program holds is not
 PASS  and is answered
-http server h2 stall: 20 passed, 0 failed, 0 skipped
+http server h2 stall: 21 passed, 0 failed, 0 skipped

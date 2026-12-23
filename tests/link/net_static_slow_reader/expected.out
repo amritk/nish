@@ -1,4 +1,12 @@
-PASS  the fixture is written
+PASS  the fixtures are written
+PASS  HTTP/1.1: growing parts of a file arrive whole
+PASS  HTTP/1.1: and hold less than their sum
+PASS  HTTP/1.1: a part of several buffers is that part and no more
+PASS  HTTP/1.1: and nothing is left open
+PASS  handler: growing parts of a file arrive whole
+PASS  handler: and hold less than their sum
+PASS  handler: a part of several buffers is that part and no more
+PASS  handler: and nothing is left open
 PASS  HTTP/1.1: every unread file is answered
 PASS  HTTP/1.1: and they hold less than half of one
 PASS  HTTP/1.1: and are closed with their clients
@@ -53,4 +61,4 @@ PASS  h2c: and file and connection are closed
 PASS  handler: a file is open when the server drains
 PASS  handler: it still arrives whole
 PASS  handler: and file and connection are closed
-net static slow reader: 55 passed, 0 failed, 0 skipped
+net static slow reader: 63 passed, 0 failed, 0 skipped

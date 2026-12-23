@@ -311,6 +311,26 @@ export class HttpFileBody {
     return left < toI64(HANDLER_FILE_CHUNK) ? toI32(left) : HANDLER_FILE_CHUNK
   }
 
+  /**
+   * Whether `held` covers the bytes left, so they can be sent from it.
+   * @param held the file's content from its first byte, or nothing
+   * @returns true when there are bytes left and `held` has all of them
+   */
+  heldIn(held: u8[]): boolean {
+    const left: i64 = this.left()
+    const from: i64 = this.offset()
+    return left > 0 && from <= toI64(toI32(held.length)) - left
+  }
+
+  /**
+   * Whether what is left is one chunk or less, so it is copied and the file closed.
+   * @returns true when bytes are left and one `fill` could take them all
+   */
+  lastChunk(): boolean {
+    const left: i64 = this.left()
+    return left > 0 && left <= toI64(HANDLER_FILE_CHUNK)
+  }
+
   /** Closes the file, if one is attached. */
   drop(): void {
     if (this.fd >= 0) {
@@ -1701,7 +1721,7 @@ export class HttpHandler {
     while (r.pendingEnd === r.pendingStart && r.file.left() > 0) {
       const want: i32 = r.file.wants()
       if (toI32(r.pending.length) < want) {
-        r.pending = handlerBytes(want)
+        r.pending = handlerBytes(handlerGrown(toI32(r.pending.length), want))
       }
       r.pendingStart = 0
       r.pendingEnd = r.file.fill(r.pending)
@@ -2354,16 +2374,12 @@ export class HttpHandler {
       )
     }
     const from: i64 = r.file.offset()
-    if (r.pendingEnd === r.pendingStart && left > 0 && from >= 0 && from <= toI64(held.length) - left) {
+    if (r.pendingEnd === r.pendingStart && r.file.heldIn(held)) {
       const taken: i32 = conn.write(held, toI32(from), toI32(left))
       r.file.skip(taken)
       const rest: i64 = r.file.left()
       // A rest of one chunk or less is copied, so a small file is not kept open.
-      if (
-        rest > 0 &&
-        rest <= toI64(HANDLER_FILE_CHUNK) &&
-        this.keep(r, held, toI32(r.file.offset()), toI32(rest))
-      ) {
+      if (r.file.lastChunk() && this.keep(r, held, toI32(r.file.offset()), toI32(rest))) {
         r.file.drop()
       }
     }

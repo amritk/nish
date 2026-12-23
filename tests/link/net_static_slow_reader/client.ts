@@ -20,7 +20,7 @@ const FRAME_HEADER: i32 = 9
 /** What opens a window past any file here (RFC 9113 §6.9.1 allows 2^31 - 1). */
 const WIDE: i32 = 1073741824
 
-/** One connection with one request on it. */
+/** One connection, with one request on it at a time. */
 export class SlowClient {
   rig: SlowRig
   fd: i32
@@ -56,12 +56,11 @@ export class SlowClient {
     } else {
       wire.raw(httpFieldBytes(`GET /static/${name} HTTP/1.1\r\nHost: localhost\r\n\r\n`))
     }
-    this.send(wire)
+    this.send(wire.take())
   }
 
-  /** Sends what `wire` holds, turning the servers while the socket is not ready. */
-  private send(wire: Wire): void {
-    const bytes: u8[] = wire.take()
+  /** Sends `bytes`, turning the servers while the socket is not ready. */
+  private send(bytes: u8[]): void {
     let sent: i32 = 0
     const until: i64 = monotonicNanos() + 5000000000
     while (sent < toI32(bytes.length) && monotonicNanos() < until) {
@@ -74,6 +73,13 @@ export class SlowClient {
     }
   }
 
+  /** On HTTP/1.1, asks for the first `size` bytes of `/static/<name>` on the same connection, and counts its body from zero. */
+  range(name: string, size: i32): void {
+    this.body = 0
+    this.blank = 0
+    this.send(httpFieldBytes(`GET /static/${name} HTTP/1.1\r\nHost: localhost\r\nRange: bytes=0-${size - 1}\r\n\r\n`))
+  }
+
   /** On HTTP/2, opens both windows past the whole file; on HTTP/1.1 reading is what opens it. */
   open(): void {
     if (this.h2) {
@@ -81,7 +87,7 @@ export class SlowClient {
       wire.settingsAck()
       wire.windowUpdate(n32(0), WIDE)
       wire.windowUpdate(n32(1), WIDE)
-      this.send(wire)
+      this.send(wire.take())
     }
   }
 
@@ -89,7 +95,7 @@ export class SlowClient {
   cancel(): void {
     const wire = new Wire()
     wire.rst(n32(1), n32(8))
-    this.send(wire)
+    this.send(wire.take())
   }
 
   /** Reads what is waiting, at most one buffer. */

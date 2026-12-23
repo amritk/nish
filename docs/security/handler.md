@@ -112,12 +112,12 @@ none is open. HANDLER-16 and HANDLER-19 hold; HANDLER-17 is accepted.
 
 **The constructor's limit check is proven where `openHttpHandler` makes the
 handler** (#2296). `new HttpHandler` hands its `limits` to
-`handlerCheckLimits` (`std/net/handler.ts:1020:5`), a fault guard over
+`handlerCheckLimits` (`std/net/handler.ts:1040:5`), a fault guard over
 `handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions.md#panic-sites)),
-so the guard's `panic` (`std/net/handler.ts:2939:5`) is proven and each
+so the guard's `panic` (`std/net/handler.ts:2955:5`) is proven and each
 construction is a `fault` site of its own. `openHttpHandler` runs
-`handlerLimitsFault(limits)` (`std/net/handler.ts:2912:25`) and returns its
-`Err` before `new HttpHandler` (`2920:13`); the failed-`pollCreate` return
+`handlerLimitsFault(limits)` (`std/net/handler.ts:2928:25`) and returns its
+`Err` before `new HttpHandler` (`2936:13`); the failed-`pollCreate` return
 between them is an `if` that only leaves, so that site is proven.
 `tests/link/fault_contract_proven` and `fault_contract_early_exit` are the
 same shapes on a two-module program, each pinned by its `expected.panics`,

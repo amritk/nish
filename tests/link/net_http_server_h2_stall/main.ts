@@ -157,6 +157,7 @@ const slowWindows = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("the streamed response's first bytes are taken to be sent", rig.h.write(r, rig.big, n32(0), RIG_BIG) === 0)
   const frames: string = h2cUntil(p, key, "RST_STREAM ")
   t.ok("and with the window left shut its stream is reset", frames.indexOf(`RST_STREAM 1 ${H2_CANCEL_CODE}`) >= 0 && rig.h.hungUp(r))
+  t.ok("nothing is pending on it", rig.h.pending(r) === 0)
   t.ok("the program is not handed the request again", rig.taken === taken)
   t.ok("its next write answers HANDLER_DROPPED", rig.h.write(r, rig.big, n32(0), n32(1)) === HANDLER_DROPPED)
 

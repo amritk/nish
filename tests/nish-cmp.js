@@ -34908,6 +34908,72 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
+  // `HttpRequest` carries the file a handler is streaming, so nish/net/handler gains a struct and `HttpRequest` a field.
+  ...[
+    "bench/std-net-static.ts",
+    "tests/link/net_http_server_flush/main.ts",
+    "tests/link/net_prefork_spread/main.ts",
+    "tests/link/net_websocket_batch/main.ts",
+  ].map((program) => ({
+    program,
+    file: "handler.ll",
+    changelog: "stream static files as the client reads",
+    why: "std/net/handler.ts gains the class HttpFileBody and an HttpRequest field that holds one, so the module declares one more struct and HttpRequest's fields after it move",
+  })),
+  // The two cases that ship with it. The slow reader's client is refused by the seed; the stall is met by a std/ older than HEAD's.
+  {
+    program: "tests/link/net_static_slow_reader/main.ts",
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its client's `header` field is initialized with an array literal of nine numbers, which the reference refuses as an initializer that must be a literal; a default run hides this behind the sidecar build both compilers refuse",
+  },
+  ...byFinding("stream static files as the client reads")(
+    "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers, whose HttpRequest and HttpServerRequest hold no file body, and whose modules lack exports added since",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": [
+        "handler.ll",
+        "main.h",
+        "main.ll",
+        "main.mjs",
+        "net_http_server_carriers_client.ll",
+        "rig.ll",
+        "rows.ll",
+        "std_bytes.ll",
+      ],
+    }
+  ),
+  {
+    program: "tests/link/net_http_server_h2_stall/main.ts",
+    file: "http2-tls.ll",
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+  },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "tests/link/net_http_server_h2_stall/main.ts": ["zlib.ll"] }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": [
+        "net_tls_common_client.ll",
+        "net_tls_common_server.ll",
+        "net_tls_record_common_bytes.ll",
+        "net_tls_record_common_client.ll",
+        "net_tls_resume_client.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
 ]
 
 /**

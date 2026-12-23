@@ -772,14 +772,14 @@ const httpServerAllowAppend = (value: u8[], bytes: u8[], start: i32, end: i32): 
 }
 
 /**
- * The size a `pending` buffer of `have` bytes grows to for `need`:
- * `min(2^30, max(need, 2 × have))`, in `i64` so the doubling cannot wrap.
+ * The zeroed buffer a `pending` one of `have` bytes grows into for `need`:
+ * `min(2^30, max(need, 2 × have))` long, in `i64` so the doubling cannot wrap.
  * The caller has refused a `need` past 2^30.
  */
-const httpServerPendingSize = (have: i32, need: i64): i32 => {
+const httpServerPending = (have: i32, need: i64): u8[] => {
   const doubled: i64 = toI64(have) * toI64(2)
   const size: i64 = need > doubled ? need : doubled
-  return size > toI64(HTTP_SERVER_MAX_BODY) ? HTTP_SERVER_MAX_BODY : toI32(size)
+  return new Array<u8>(size > toI64(HTTP_SERVER_MAX_BODY) ? HTTP_SERVER_MAX_BODY : toI32(size))
 }
 
 /**
@@ -1868,12 +1868,13 @@ export class HttpServer {
 
   /**
    * `timeout` shortened to wake by the next sweep while any connection is
-   * open, so that `bodyTimeout`, `idleTimeout`, `prefaceTimeout` and the
+   * open or any request is out, so that `bodyTimeout`, `idleTimeout`, `prefaceTimeout` and the
    * HTTP/1.1 carrier's own clocks are enforced on a quiet server under
-   * `wait(-1)` too, at most one sweep late.
+   * `wait(-1)` too, at most one sweep late. A request can outlast its
+   * connection: the sweep is what frees those of an HTTP/3 one that closed.
    */
   private sweepCap(now: i64, timeout: i32): i32 {
-    if (this.connections() === 0) {
+    if (this.connections() === 0 && toI32(this.free.length) === toI32(this.requests.length)) {
       return timeout
     }
     const left: i64 = httpServerLeft(this.sweepAt, now)
@@ -2770,8 +2771,9 @@ export class HttpServer {
       return false
     }
     const want: i32 = r.unsent.file.wants()
-    if (toI32(r.unsent.pending.length) < want) {
-      r.unsent.pending = httpServerZeros(toI64(want), toU8(0))
+    const have: i32 = toI32(r.unsent.pending.length)
+    if (have < want) {
+      r.unsent.pending = httpServerPending(have, toI64(want))
     }
     r.pendingStart = 0
     r.pendingEnd = r.unsent.file.fill(r.unsent.pending)
@@ -3140,11 +3142,13 @@ export class HttpServer {
   }
 
   /**
-   * Marks `r` hung up, its connection or stream gone, and hands it back unless
-   * it is queued or the program's to answer.
+   * Marks `r` hung up, its connection or stream gone, forgets what it had
+   * pending, and hands it back unless it is queued or the program's to answer.
    */
   private drop(r: HttpServerRequest): void {
     r.hung = true
+    r.pendingStart = 0
+    r.pendingEnd = 0
     if (
       r.state === HTTP_SERVER_READING ||
       r.state === HTTP_SERVER_PARKED ||
@@ -3178,7 +3182,7 @@ export class HttpServer {
       const need: i64 = toI64(live) + toI64(len)
       const target: u8[] =
         toI64(r.unsent.pending.length) < need
-          ? new Array<u8>(httpServerPendingSize(toI32(r.unsent.pending.length), need))
+          ? httpServerPending(toI32(r.unsent.pending.length), need)
           : r.unsent.pending
       copyBytes(target, HTTP_SERVER_ZERO, r.unsent.pending, r.pendingStart, live)
       r.unsent.pending = target
@@ -4000,7 +4004,7 @@ export class HttpServer {
     }
     r.left = 0
     const from: i64 = r.unsent.file.offset()
-    if (r.pendingEnd === r.pendingStart && left > 0 && from >= 0 && from <= toI64(held.length) - left) {
+    if (r.pendingEnd === r.pendingStart && r.unsent.file.heldIn(held)) {
       const taken: i32 = this.carry(r, held, toI32(from), toI32(left), true)
       if (taken < 0) {
         this.abort(r)
@@ -4011,11 +4015,7 @@ export class HttpServer {
       r.unsent.file.skip(taken)
       const rest: i64 = r.unsent.file.left()
       // A rest of one chunk or less is copied, so a small file is not kept open.
-      if (
-        rest > 0 &&
-        rest <= toI64(r.unsent.file.wants()) &&
-        this.keep(r, held, toI32(r.unsent.file.offset()), toI32(rest))
-      ) {
+      if (r.unsent.file.lastChunk() && this.keep(r, held, toI32(r.unsent.file.offset()), toI32(rest))) {
         r.unsent.file.drop()
       }
     }
@@ -5239,8 +5239,12 @@ export class HttpServer {
       return
     }
     let wants: i32 = this.h2Flush(slot)
-    for (let pass: i32 = 0; pass < 4096 && this.h2Holds(slot) && this.h2PushAll(slot); pass++) {
-      wants = this.h2Flush(slot)
+    let moved: boolean = true
+    for (let pass: i32 = 0; pass < 4096 && moved; pass++) {
+      moved = this.h2Holds(slot) && this.h2PushAll(slot)
+      if (moved) {
+        wants = this.h2Flush(slot)
+      }
     }
     // A WINDOW_UPDATE `consume` owed while the output was full goes out now:
     // a peer at a closed window sends nothing that would make `next` send it.
@@ -5248,7 +5252,7 @@ export class HttpServer {
     if (conn !== null && conn.settleCredit()) {
       wants = this.h2Flush(slot)
     }
-    if (conn !== null && conn.inputEnded && !conn.wantsWrite() && this.h2CutStuck(slot, conn)) {
+    if (!moved && conn !== null && conn.inputEnded && !conn.wantsWrite() && this.h2CutStuck(slot, conn)) {
       wants = this.h2Flush(slot)
     }
     if (!this.h2Holds(slot)) {

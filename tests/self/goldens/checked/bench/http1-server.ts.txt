@@ -7609,6 +7609,8 @@ struct HttpFileBody (class) size=24 align=8 exported
   method skip -> @nish.HttpFileBody.skip
   method fill -> @nish.HttpFileBody.fill
   method wants -> @nish.HttpFileBody.wants
+  method heldIn -> @nish.HttpFileBody.heldIn
+  method lastChunk -> @nish.HttpFileBody.lastChunk
   method drop -> @nish.HttpFileBody.drop
 struct HandlerLimits (class) size=40 align=8 exported
   field http: Http1Config index=0 offset=0
@@ -7859,6 +7861,23 @@ function HttpFileBody.fill(this: HttpFileBody, into: u8[]): i32 -> @nish.HttpFil
   local +2:16 k: i32 (let)
   callee +8:5 HttpFileBody.skip -> @nish.HttpFileBody.skip
 function HttpFileBody.wants(this: HttpFileBody): i32 -> @nish.HttpFileBody.wants [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.HttpFileBody.left
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.HttpFileBody.left#0
+  stackSites=0 stackLocals=0
+  local +0:11 left: i64 (const)
+  callee +0:23 HttpFileBody.left -> @nish.HttpFileBody.left
+function HttpFileBody.heldIn(this: HttpFileBody, held: u8[]): boolean -> @nish.HttpFileBody.heldIn [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.HttpFileBody.left nish.HttpFileBody.offset
+  pointer this: size=24 writesThrough=false captured=false passedTo=nish.HttpFileBody.left#0 nish.HttpFileBody.offset#0
+  pointer held: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 left: i64 (const)
+  callee +0:23 HttpFileBody.left -> @nish.HttpFileBody.left
+  local +1:11 from: i64 (const)
+  callee +1:23 HttpFileBody.offset -> @nish.HttpFileBody.offset
+function HttpFileBody.lastChunk(this: HttpFileBody): boolean -> @nish.HttpFileBody.lastChunk [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpFileBody.left
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HttpFileBody.left#0
@@ -8473,7 +8492,7 @@ function HttpHandler.pushPending(this: HttpHandler, r: HttpRequest, conn: Http1C
 function HttpHandler.pump(this: HttpHandler, r: HttpRequest, conn: Http1Connection): void -> @nish.HttpHandler.pump [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.HttpFileBody.fill nish.HttpFileBody.left nish.HttpFileBody.wants nish.HttpHandler.pushPending nish.handlerBytes
+  calls: nish.HttpFileBody.fill nish.HttpFileBody.left nish.HttpFileBody.wants nish.HttpHandler.pushPending nish.handlerBytes nish.handlerGrown
   pointer this: size=304 writesThrough=false captured=false passedTo=nish.HttpHandler.pushPending#0 nish.HttpHandler.pushPending#0
   pointer r: size=168 writesThrough=true captured=false passedTo=nish.HttpHandler.pushPending#1 nish.HttpHandler.pushPending#1
   pointer conn: size=312 writesThrough=true captured=false passedTo=nish.HttpHandler.pushPending#2 nish.HttpHandler.pushPending#2
@@ -8483,6 +8502,7 @@ function HttpHandler.pump(this: HttpHandler, r: HttpRequest, conn: Http1Connecti
   local -2:13 want: i32 (const)
   callee -2:25 HttpFileBody.wants -> @nish.HttpFileBody.wants
   callee +0:21 handlerBytes -> @nish.handlerBytes
+  callee +0:34 handlerGrown -> @nish.handlerGrown
   callee +3:22 HttpFileBody.fill -> @nish.HttpFileBody.fill
   callee +4:7 HttpHandler.pushPending -> @nish.HttpHandler.pushPending
 function HttpHandler.finish(this: HttpHandler, r: HttpRequest, conn: Http1Connection): void -> @nish.HttpHandler.finish [exported method]
@@ -8871,10 +8891,10 @@ function HttpHandler.tryEndFile(this: HttpHandler, r: HttpRequest, held: u8[]): 
 function HttpHandler.endFileCore(this: HttpHandler, r: HttpRequest, held: u8[]): i32 -> @nish.HttpHandler.endFileCore [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpFileBody.drop
-  calls: nish.Http1Connection.write nish.Http1Server.tryConnection nish.HttpFileBody.drop nish.HttpFileBody.left nish.HttpFileBody.offset nish.HttpFileBody.skip nish.HttpHandler.abandon nish.HttpHandler.drive nish.HttpHandler.finish nish.HttpHandler.keep nish.HttpHandler.live nish.HttpHandler.pump nish.HttpHandler.refused nish.HttpHandler.release nish.handlerSub nish_str_concat nish_str_from_i32 nish_str_from_i64
+  calls: nish.Http1Connection.write nish.Http1Server.tryConnection nish.HttpFileBody.drop nish.HttpFileBody.heldIn nish.HttpFileBody.lastChunk nish.HttpFileBody.left nish.HttpFileBody.offset nish.HttpFileBody.skip nish.HttpHandler.abandon nish.HttpHandler.drive nish.HttpHandler.finish nish.HttpHandler.keep nish.HttpHandler.live nish.HttpHandler.pump nish.HttpHandler.refused nish.HttpHandler.release nish.handlerSub nish_str_concat nish_str_from_i32 nish_str_from_i64
   pointer this: size=304 writesThrough=true captured=false passedTo=nish.HttpHandler.refused#0 nish.HttpHandler.live#0 nish.HttpHandler.release#0 nish.HttpHandler.abandon#0 nish.HttpHandler.refused#0 nish.HttpHandler.keep#0 nish.HttpHandler.pump#0 nish.HttpHandler.finish#0 nish.HttpHandler.drive#0
   pointer r: size=168 writesThrough=true captured=false passedTo=nish.HttpHandler.live#1 nish.HttpHandler.release#1 nish.HttpHandler.abandon#1 nish.HttpHandler.keep#1 nish.HttpHandler.pump#1 nish.HttpHandler.finish#1
-  pointer held: size=0 writesThrough=false captured=false passedTo=nish.Http1Connection.write#1 nish.HttpHandler.keep#2
+  pointer held: size=0 writesThrough=false captured=false passedTo=nish.HttpFileBody.heldIn#1 nish.Http1Connection.write#1 nish.HttpHandler.keep#2
   stackSites=0 stackLocals=0
   callee +0:7 HttpFileBody.drop -> @nish.HttpFileBody.drop
   callee +1:14 HttpHandler.refused -> @nish.HttpHandler.refused
@@ -8892,17 +8912,19 @@ function HttpHandler.endFileCore(this: HttpHandler, r: HttpRequest, held: u8[]):
   callee +13:14 HttpHandler.refused -> @nish.HttpHandler.refused
   local +17:11 from: i64 (const)
   callee +17:23 HttpFileBody.offset -> @nish.HttpFileBody.offset
+  callee +18:44 HttpFileBody.heldIn -> @nish.HttpFileBody.heldIn
   local +19:13 taken: i32 (const)
   callee +19:26 Http1Connection.write -> @nish.Http1Connection.write
   callee +20:7 HttpFileBody.skip -> @nish.HttpFileBody.skip
   local +21:13 rest: i64 (const)
   callee +21:25 HttpFileBody.left -> @nish.HttpFileBody.left
-  callee +26:9 HttpHandler.keep -> @nish.HttpHandler.keep
-  callee +26:34 HttpFileBody.offset -> @nish.HttpFileBody.offset
-  callee +28:9 HttpFileBody.drop -> @nish.HttpFileBody.drop
-  callee +31:5 HttpHandler.pump -> @nish.HttpHandler.pump
-  callee +32:5 HttpHandler.finish -> @nish.HttpHandler.finish
-  callee +33:5 HttpHandler.drive -> @nish.HttpHandler.drive
+  callee +23:11 HttpFileBody.lastChunk -> @nish.HttpFileBody.lastChunk
+  callee +23:33 HttpHandler.keep -> @nish.HttpHandler.keep
+  callee +23:58 HttpFileBody.offset -> @nish.HttpFileBody.offset
+  callee +24:9 HttpFileBody.drop -> @nish.HttpFileBody.drop
+  callee +27:5 HttpHandler.pump -> @nish.HttpHandler.pump
+  callee +28:5 HttpHandler.finish -> @nish.HttpHandler.finish
+  callee +29:5 HttpHandler.drive -> @nish.HttpHandler.drive
 function HttpHandler.send(this: HttpHandler, r: HttpRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32 -> @nish.HttpHandler.send [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.sendCore
