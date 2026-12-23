@@ -148,6 +148,8 @@ stages:
       - id: s9-native
         content: Feed motion and physical keys natively from the shim's events, with SDL's relative mouse mode behind gfxLockPointer — see WP111 S9
         status: pending
+      - id: s9-rows
+        content: Fill the input-to-draw and frame-interval rows of bench/realtime and set their budgets from this stage's commit — see WP111 S9
       - id: s9-tests
         content: Extend tests/gfx/checks/input.js and the input section of the guide page — see WP111 S9
         status: pending
@@ -312,7 +314,7 @@ There is one compiler bug to fix as well. `xs[a & 15]` is refused with `Element 
 - **Pins.** S3 to S5, S9 and S10 grow `runtime/gfx/nish-gfx.c`, which has no ceiling in `tests/runtime-budgets.js`; each PR states its `.text` before and after, as `docs/wp89-gfx.md` §12 does. S16 may change `runtime/runtime-net.c`, which has one: its row in `tests/runtime-budgets.js` and `docs/wp7-runtime.md` move with it. No stage changes `runtime.c`. Each stage that edits `std/` regenerates the checked goldens, `docs/reference/` and the gallery manifest, and reads the `std/` line pins and `bench/instructions.json` rows it moves.
 - **WebGPU only.** A browser without it gets the message `nish/page/gfx` already shows, not a second renderer (owner's decision, #3795).
 - **Text and menus are `std/ui`'s** (WP92, owner's decision, #3801). This plan adds no HTML bridge. WP92's GPU painter (#2436) draws with `std/gpu` on a device of its own, so it cannot draw into a `nish/gfx` frame, and its CPU painter covers the whole window. S5 gives a last pass over a finished 3D frame and S17 is the painter that uses it.
-- **Order.** S1 stands alone. S2 comes before the rest. S15, S3, S4, S5, S6, S9, S10 and S7 run one after another in that order, because each changes `runtime/page-gfx.mjs` or the shim. S7 is last because it splits input, the pointer lock and sound between two threads, and S9 and S10 write those. S11 follows S15, whose table it adds to, and S12 follows S11, which fixes the scope check it relies on. S7 also follows S11, since its worker owns the datagram session. S14 follows S2. S16 follows S14, S1 and S11, which edit guides and a record it also edits, and starts only once WP109's work on `std/net/http3-server.ts` (#3764, stages s3-flush and s6-h3) has merged.
+- **Order.** S1 stands alone. S2 comes before the rest. S15, S3, S4, S5, S6 and S7 run one after another in that order, because each changes how `runtime/page-gfx.mjs` and the shim draw. S10 changes only the sound functions, so it is written beside S3 and merges after it. S9 changes only the input functions, so it starts once S3 has merged and runs beside S4 to S6; it adds the two rows that time input and page work, which need S3's scene. S7 is last because it splits input, the pointer lock and sound between two threads, and S9 and S10 write those. S11 follows S15, whose table it adds to, and S12 follows S11, which fixes the scope check it relies on. S7 also follows S11, since its worker owns the datagram session. S14 follows S2. S16 follows S14, S1 and S11, which edit guides and a record it also edits, and starts only once WP109's work on `std/net/http3-server.ts` (#3764, stages s3-flush and s6-h3) has merged.
 
 **Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/std-panics.json`, `bench/instructions-exempt.txt` (and with each line added there, the `EXEMPT_LINES` count in `tests/run.js`, raised by that line as the comment above it says), `bench/realtime/README.md`, `docs/wp111-realtime-3d-pages.md`, `docs/README.md`, `docs/security/README.md`, `std/README.md`, `docs/guide/using-nish/standard-library.md`, `scalar.config.json`, `package.json` (the `exports` map only), `scripts/ci-scope.mjs`, `scripts/security-scope.mjs`, `scripts/page-sizes.mjs` (a stage's own rows of `CEILINGS`, raised only with the measurement), `examples/gfx/demos/build.mjs` and `examples/break-web/build.mjs` (their `PAGE` lists), `runtime/page-gfx.d.ts` and `runtime/page-game.d.ts` (a page part's own option, beside `socket`), `src/checker/std-modules.ts` (one sorted list; keep both names). The last one is a `src/` file, so a stage that adds a `std/` module also runs `node tests/run.js performance` and `WASI_SYSROOT=/usr node tests/run.js wasi`.
 
@@ -354,8 +356,8 @@ export const g = (xs: Int32Array, i: i32): i32 => {
 | Building a frame's draw data | culling the scene and writing its instances, blocks of 100 frames | 40 µs |
 | Loop-thread time a frame | time inside the animation-frame callback on the thread the loop runs on, 1920x1080, 4 samples | p50 0.23 ms, p99 1.2 ms |
 | Encoding a frame | the part of that spent replaying the recorded frame | set from S5's commit; S6 has to lower it |
-| Input to draw | a mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it |
-| Frame interval under page work | time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it |
+| Input to draw | a mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S9's commit; S7 may not raise it |
+| Frame interval under page work | time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S9's commit; S7 has to lower it |
 | Garbage a frame | bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B |
 | GPU time a frame | `run.mjs --gpu`, on a real GPU named in the result | recorded, no budget |
 | First-paint download | gzipped bytes before the first frame | 100 kB |
@@ -490,7 +492,7 @@ Each item is measured alone against the S5 commit, with `bench/realtime`'s rows.
 
 ## WP111 S9 — pointer lock, late mouse look, physical keys and gyro
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
+**Owns:** `std/gfx/input.ts`, `std/gfx/touch.ts`, `tests/gfx/checks/input.js`, `tests/gfx/input*`, `runtime/page-gfx-input*`, `runtime/page-gfx.d.ts`, `std/gpu/sys.ts` (regenerated), `bench/realtime/rows/**`, `bench/realtime/*.mjs`, the input, event and frame-loop functions of `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/nish-gfx.c` and `runtime/gfx/nish-gfx.h`, the input section of `docs/guide/using-nish/gfx-games.md`, the input rows of `docs/security/gfx.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the files above and of `nish/gfx/input`'s storage
 
 New record types on the `GFX_INPUT` ring, whose reader already drops a type it does not know:
 
@@ -506,10 +508,11 @@ New record types on the `GFX_INPUT` ring, whose reader already drops a type it d
 - **Physical keys.** Keys arrive by character today, so W A S D is Z Q S D on a French keyboard, and Shift changes the character. `GFX_KEY_W` names a position: `KeyboardEvent.code` on a page, SDL's scancode natively. The character records stay for typing. Losing focus releases every held key, as now.
 - **The lock.** `gfxLockPointer(true)` sets a word of storage. A browser allows a lock only inside a user gesture, so the page acts on it at the next click. Escape ends it, and the program reads that as `GFX_EVENT_LOCK`. Natively it is SDL's relative mouse mode; the shim already receives the relative motion.
 - **Gyro.** Off unless the page passes `orientation: true`. On iOS the page asks for permission inside a gesture. It delivers raw angles, and turning them into aim is the program's. Natively there is none.
+- **Two rows.** Input to draw and the frame interval under page work, as the table of rows defines them, on `bench/realtime/scene.ts`. S7 is judged against both.
 
 ## WP111 S10 — rate, low-pass and a soft limit in nish/gfx/audio
 
-**Owns:** `std/gfx/**`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `runtime/gfx/**`, `std/gpu/sys.ts`, `runtime/page-gfx*`, `tests/gfx/**`, `tests/gfx-demos/check.mjs`, `bench/realtime/rows/**`, `bench/realtime/*.mjs`, `bench/realtime/scene.ts`, `docs/security/gfx.md`, `docs/guide/using-nish/gfx-games.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the page files and `nish/gfx` storage this stage changes
+**Owns:** `std/gfx/audio.ts`, `runtime/page-gfx-audio*`, `tests/gfx/checks/audio.js`, `tests/gfx/audio*`, `std/gpu/sys.ts` (regenerated), the sound functions of `std/gfx.ts`, `runtime/gfx/nish-gfx.c` and `runtime/gfx/nish-gfx.h`, the Sound section of `docs/guide/using-nish/gfx-games.md`, the sound rows of `docs/security/gfx.md`, and the existing lines of `tests/run.js` that pin a size, count or file list of the files above and of `nish/gfx/audio`'s storage
 
 ```ts
 gfxPlaySoundWith(id, volume, pan, rate, cutoffHz); // answers the voice, as gfxPlaySound does
