@@ -35022,7 +35022,7 @@ export const main = (): i32 => {
     const lockCopy = (name) => {
       const dir = path.join(capsDir, "lock", name)
       fs.rmSync(dir, { recursive: true, force: true })
-      fs.cpSync(path.join(linkDir, name), dir, { recursive: true })
+      fs.cpSync(path.join(linkDir, name), dir, { recursive: true, verbatimSymlinks: true })
       return dir
     }
     const lockBuild = (dir, extra) =>
@@ -35207,6 +35207,67 @@ export const main = (): i32 => {
         backRun.stderr.includes("the dependency `pkg_http` at `.` (the root package resolves no `pkg_http`) reaches `net`"),
       shown(backRun)
     )
+    fs.rmSync(linkBack, { recursive: true, force: true })
+
+    // CAPS-22: an entry whose path goes through a linked directory. Both cases
+    // are accepted by their own path, so both are by this one.
+    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "nish-caps-"))
+    fs.symlinkSync(linkDir, path.join(elsewhere, "link"))
+    for (const name of ["caps_same_name_no_manifest", "caps_same_name_linked_source"]) {
+      const run = spawnNish(
+        [path.join(elsewhere, "link", name, "main.ts"), "-o", path.join(elsewhere, "out") + path.sep],
+        { cwd: root, encoding: "utf8" }
+      )
+      check(`capabilities: ${name} is accepted through a linked directory`, run.status === 0, shown(run))
+    }
+
+    // CAPS-22: what a package is charged for of a module in no package is one
+    // answer for every order of the imports, wherever a `package.json` is. The
+    // root package is moved beside the packages, so `shared` is not below it.
+    const besidePackages = (name, layout, swapped) => {
+      const dir = path.join(elsewhere, "beside")
+      fs.rmSync(dir, { recursive: true, force: true })
+      const from = path.join(linkDir, name)
+      const app = path.join(dir, "app")
+      fs.mkdirSync(path.join(app, "node_modules"), { recursive: true })
+      fs.cpSync(path.join(from, "packages"), path.join(dir, "packages"), { recursive: true })
+      fs.copyFileSync(path.join(from, "package.json"), path.join(app, "package.json"))
+      for (const linked of fs.readdirSync(path.join(from, "node_modules"))) {
+        fs.symlinkSync(path.join("..", "..", "packages", linked), path.join(app, "node_modules", linked))
+      }
+      if (layout !== "one of its own") {
+        fs.rmSync(path.join(dir, "packages", "shared", "package.json"), { force: true })
+      }
+      if (layout === "one above it") {
+        fs.writeFileSync(path.join(dir, "package.json"), '{ "name": "workspace" }\n')
+      }
+      const text = fs.readFileSync(path.join(from, "main.ts"), "utf8").replace('"./packages/', '"../packages/')
+      const [first, second] = text.match(/^import .*$/gm)
+      const main = swapped ? text.replace(`${first}\n${second}`, `${second}\n${first}`) : text
+      fs.writeFileSync(path.join(app, "main.ts"), main)
+      const run = spawnNish([path.join(app, "main.ts"), "-o", path.join(elsewhere, "out") + path.sep], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      return { run, moved: swapped === (main !== text) }
+    }
+    for (const name of ["shared", "shared_two", "shared_both", "shared_value", "shared_narrow", "inside_other"]) {
+      const wanted = path.join(linkDir, `caps_same_name_${name}`, "expected.err")
+      const refusal = fs.existsSync(wanted) ? fs.readFileSync(wanted, "utf8").trim() : ""
+      for (const layout of name === "inside_other" ? ["none"] : ["none", "one above it", "one of its own"]) {
+        const inOrder = besidePackages(`caps_same_name_${name}`, layout, false)
+        const swapped = besidePackages(`caps_same_name_${name}`, layout, true)
+        check(
+          `capabilities: caps_same_name_${name} has one answer in both import orders (package.json for the shared module: ${layout})`,
+          [inOrder, swapped].every(
+            ({ run, moved }) =>
+              moved && run.status === (refusal.length > 0 ? 1 : 0) && run.stderr.includes(refusal)
+          ),
+          `${shown(inOrder.run)}\n--- swapped\n${shown(swapped.run)}`
+        )
+      }
+    }
+    fs.rmSync(elsewhere, { recursive: true, force: true })
 
     // CAPS-22: the sandbox is narrowed by the grants of the package directory.
     const grantedData = path.join(linkDir, "caps_same_name_sandbox", "data")

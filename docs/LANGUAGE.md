@@ -16542,6 +16542,19 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   error names both directories. A linked workspace package keeps its grant
   (`caps_same_name_linked`), and one the root installs under another name is
   granted by the root's name for it (`caps_same_name_alias`).
+- A file inside a dependency's directory is that dependency's, whoever imports
+  it (`caps_same_name_inside_other`), and a file whose nearest `package.json`
+  is the root's is the root's (`caps_same_name_root_shared`). A module in
+  neither, such as one a workspace keeps beside its packages, is compiled as
+  the root's and charged to every dependency that uses it. A dependency is
+  charged for each top-level declaration of the module it names, whether it
+  calls it, constructs it or hands it on (`caps_same_name_shared_value`), and
+  for each one that declaration names in turn; what it does not name costs it
+  nothing (`caps_same_name_shared`). Each dependency is held to its own grant
+  for what it uses, the grant's argument included (`caps_same_name_shared_both`,
+  `caps_same_name_shared_two`, `caps_same_name_shared_narrow`). Only names are
+  read, so a local variable that shadows an imported name counts as a use of
+  it. None of this depends on the order of the imports.
 - The standard library is never refused, and what decides is where a module
   was resolved, not its package's name: a dependency that calls itself `nish`
   is judged like any other (`caps_dep_std_not_refused`, `caps_dep_named_nish`).

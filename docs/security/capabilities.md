@@ -25,7 +25,9 @@ dependency, so a capability it reaches through the standard library, another
 dependency or a private helper is its own, and is refused unless the root's
 `package.json` grants it by name. The grant is for one directory, the one the
 root itself resolves that name to; another package of the same name, wherever
-it is and however it is reached, is granted nothing. A grant comes only from
+it is and however it is reached, is granted nothing. A module that is in no
+package counts toward every dependency that uses it, and no answer depends on
+the order of the imports. A grant comes only from
 the root manifest: no flag and no dependency's own manifest adds one, and a grant
 never widens the root's own policy. The standard library is told apart by
 where a module was resolved, not by its package name, so a package named
@@ -118,7 +120,7 @@ accepted. CAPS-22 is fixed. The index counts CAPS-19 and CAPS-22.
 | CAPS-19 | Medium | `refuseNarrowGrants`, the sandbox's seccomp filter | A `net=<host>` grant binds only literal hosts: a host computed at run time is not checked, with or without `--sandbox`, since seccomp sees a pointer to the socket address and cannot read it, and Landlock's network rules scope ports, not addresses. | **Open.** A grant with a host is a review aid, not a confinement. Closing it needs the runtime's `netAddress` to check the granted list itself, or a network namespace; recorded for a later change. |
 | CAPS-20 | Medium if it failed | `reportArgumentGrowth`, `recorded` | An upgrade must not widen a grant's arguments past what the lockfile records without review. | **Holds.** The lockfile records each grant's arguments (`"pkg_conf": ["fs.read=data"]`, the directory relative to the root package); a grant naming a directory, program or host the row does not record, or granting whole a capability the row records narrowed, is NL2593, while a row that records the capability whole accepts any argument. |
 | CAPS-21 | Low | `spawnSyncTo`, `statMtimeSync` in the capability table | Now that `fs.read` and `fs.write` are gated for dependencies, no other builtin may read or write a path without one of them. | **Accepted.** Two do. `spawnSyncTo` creates its output files (`O_CREAT`) in the parent and is gated as `process.spawn` alone, so a dependency granted `process.spawn=<program>` writes a file outside any `fs.write` grant; starting a program already lets the dependency write anything the program can, so the grant was never narrower. `statMtimeSync` is gated as its clock and probes any path's existence and modification time without `fs.read`; it reads no content. Both are unchanged from before this stage, and recorded rather than counted. |
-| CAPS-22 | High | `refuseDependencyCapabilities`, `checkCapabilityLock`, `dependencyPackages` | A grant was looked up by the package name a module's path spells, and the reach report and the lockfile kept one row per name. A package nested in another dependency's `node_modules` under the name of a granted one was given its grant, was reported as part of it, and was held to its lockfile row. | **Fixed.** A dependency is its real directory (`ModuleUnit.packageDir`), read by `packageOwner` from the module's absolute path, so neither how the module was reached nor the directory the compiler runs in changes it. A grant covers only the directory the root package resolves the name to (`rootPackageDirFor`), and a name the root cannot resolve grants nothing. The refusal names the directory at fault and the root's own. A symlinked workspace package, a hoisted dependency and an alias are followed to their real directory, so each keeps its grant; the name that counts is the root's own for the package. A grant key that is a path (`pkg_app/node_modules/pkg_http`) resolves from the root like any other and grants that nested directory. This is intended: only the root manifest writes it, and it names one directory. The report writes one row per directory. In the lockfile the only package of a name the program loads keeps the plain name, so a file written before stays valid. When it loads two, the root's own keeps the name and the other is `name@./path`. A row is a record for review and gives nothing: what it records is still held to the grants. |
+| CAPS-22 | High | `refuseDependencyCapabilities`, `checkCapabilityLock`, `dependencyPackages` | A grant was looked up by the package name a module's path spells, and the reach report and the lockfile kept one row per name. A package nested in another dependency's `node_modules` under the name of a granted one was given its grant, was reported as part of it, and was held to its lockfile row. | **Fixed.** A dependency is its real directory (`ModuleUnit.packageDir`), settled by `settleOwner` once every module is loaded, from the module's absolute paths, so neither which import found it, nor how it was reached, nor the directory the compiler runs in changes it. A file inside a dependency's real directory is that dependency's whichever package imports it. A module in no package (`ModuleUnit.outside`) is charged by `chargeOutside`, declaration by declaration, to every dependency that names one, calling it or not, and to it for what that declaration names; a name counts wherever it is written, so a local that shadows one is charged too, which can only refuse more. A grant covers only the directory the root package resolves the name to (`rootPackageDirFor`), and a name the root cannot resolve grants nothing. The refusal names the directory at fault and the root's own. A symlinked workspace package, a hoisted dependency and an alias are followed to their real directory, so each keeps its grant; the name that counts is the root's own for the package. A grant key that is a path (`pkg_app/node_modules/pkg_http`) resolves from the root like any other and grants that nested directory. This is intended: only the root manifest writes it, and it names one directory. The report writes one row per directory. In the lockfile the only package of a name the program loads keeps the plain name, so a file written before stays valid. When it loads two, the root's own keeps the name and the other is `name@./path`. A row is a record for review and gives nothing: what it records is still held to the grants. |
 
 ## Properties verified
 
@@ -275,6 +277,22 @@ out of it), `link/caps_same_name_alias` (a symlink under another name),
 `link/caps_same_name_path_key` (a nested package the root grants by its path).
 The root's own modules stay the root's: `link/caps_same_name_root_module` and
 `link/caps_same_name_root_shared`.
+
+**A module in no package is charged to each dependency that uses it**
+(CAPS-22): `link/caps_same_name_shared_both` refuses the one of two
+dependencies that has no grant, `link/caps_same_name_shared_value` a
+dependency that hands the function on without calling it, and
+`link/caps_same_name_shared_narrow` a literal outside the grant's argument.
+`link/caps_same_name_shared` and `link/caps_same_name_shared_two` build: the
+dependency uses nothing gated, or has its own grant.
+`link/caps_same_name_inside_other` holds a file inside a dependency's
+directory to that dependency when another one imports it.
+
+**The order of the imports changes no answer** (CAPS-22): the
+`capabilities: … has one answer in both import orders` checks in
+`tests/run.js` build those programs with their imports as written and swapped,
+and with a `package.json` nowhere above the shared module, above it, and
+beside it.
 
 **Which package a module is in is read from its real, absolute path**
 (CAPS-22): `link/caps_same_name_instance` and `link/caps_same_name_sibling`

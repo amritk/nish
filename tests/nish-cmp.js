@@ -35084,14 +35084,30 @@ const DECLARED = [
     changelog: "grants follow the package directory",
     why: "the case has a workspace package reached by a relative path, whose modules the seed takes for the root package's",
   },
-  ...["caps_same_name_narrow_lock", "caps_same_name_path_key", "caps_same_name_sandbox", "link_same_name_alias"].map(
-    (name) => ({
-      program: `tests/link/${name}/main.ts`,
-      file: "exit",
-      changelog: "grants follow the package directory",
-      why: "the root grants the package by a name its manifest does not give, and the seed looks for the manifest's",
-    })
-  ),
+  ...[
+    "caps_same_name_narrow_lock",
+    "caps_same_name_path_key",
+    "caps_same_name_sandbox",
+    // Compared only under --no-sidecars.
+    "link_same_name_alias",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by a name its manifest does not give, and the seed looks for the manifest's",
+  })),
+  ...["caps_same_name_shared_narrow", "caps_same_name_shared_value"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a package uses a module that is in no package, which the seed takes for the root package's",
+  })),
+  {
+    program: "tests/link/caps_same_name_inside_other/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "one package loads another's file by a relative path, and the seed takes the file for the root package's",
+  },
   {
     program: "tests/link/caps_same_name_alias/main.ts",
     file: "exit",

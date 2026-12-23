@@ -1085,6 +1085,10 @@ leaves the IR unchanged.
   error names both directories. A name your package cannot resolve grants
   nothing, so add the package to your own dependencies to grant it.
 
+  A source file outside every package, such as one a workspace shares between
+  packages, counts toward each dependency that uses it: a dependency needs a
+  grant for what it names in that file, even when it only passes a function on.
+
   Only your own `package.json` grants: `--allow` does not, and neither does
   the dependency's. The standard library needs no grant. See
   [A dependency's capabilities](../../reference/language/builtins.md#a-dependencys-capabilities).

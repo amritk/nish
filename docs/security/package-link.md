@@ -99,7 +99,10 @@ outside any package directory names none, so no manifest is read for it, which
 fails safe: a package that is not read adds nothing to the link. The root's
 `nish.link.dependencies.<name>` is for the directory the root itself resolves
 `<name>` to (`rootPackageDirFor`), and for no other package of that name; a
-name the root cannot resolve grants nothing (PL-F3). A directory the root
+name the root cannot resolve grants nothing (PL-F3). A grant's key may be a
+path, such as `pkg_app/node_modules/pkg_http`: it resolves from the root like
+any other name, and lets that nested package link its C. This is intended, as
+only the root manifest writes it and it names one directory. A directory the root
 resolves two granted names to takes the grant under the package's own name
 first, then the first written, the order `Compilation.grantOf` takes for a
 capability; the lockfile, which holds no link entry, keys its rows by the
