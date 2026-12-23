@@ -422,7 +422,7 @@ unit (WP38 S5's lowering). A program that never reaches a seam of
 
 WP109 S10 allowed the unit up to 4,224 bytes for VAES and VPCLMULQDQ kernels.
 They were not written, so the ceiling stays at 2,816: AES-GCM was too small a
-share of the measured TLS profiles for a cipher twice as fast to pass their
+share of `static-h2` and `json-tls` for a cipher twice as fast to pass their
 bands ([the measurement](BENCHMARKS.md#wp109-s10-how-much-of-a-tls-response-is-aes-gcm)).
 
 `runtime/sqlite/` is not one of these units and has no ceiling here: it is

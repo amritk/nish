@@ -8619,7 +8619,8 @@ band of 0.00. Wall time is listed for scale and no gate reads it.
 Not measured by `bench/run.mjs`, which carries this section over unchanged.
 WP109 S10 planned wider AES-GCM kernels (VAES and VPCLMULQDQ) in
 `runtime/runtime-aes.c`, and first asked whether a faster cipher could move
-`static-h2` past its band. In these runs it could not, so the kernels were not
+`static-h2` past its band. By arithmetic from the shares below, a cipher twice
+as fast, which is what the plan assumed, does not, so the kernels were not
 written.
 
 The question is one of share. The placement run above gives `static-h2` a band
@@ -8632,9 +8633,11 @@ costs nothing only from 15.7%. For `json-tls` the two are 23.0% and 11.5%.
 `bench/httparena/main.ts` built with
 `nish -g --allow-panics --profile speed --link`, against a byte-identical copy
 of itself. There were 5 interleaved rounds with the order of the two swapped
-each round, and every response was a 2xx. The client is h2load (nghttp2
-1.59.0). `perf record -a -e cpu-clock -F 999` sampled the whole machine, and
-"AES-GCM" is the samples in the kernels of `runtime/runtime-aes.c`.
+each round, and every counted response was a 2xx. The client is h2load (nghttp2
+1.59.0), `-D 4 --warm-up-time=2`. `perf record -a -e cpu-clock -F 999` sampled
+the whole machine for 3.2 s after the warm-up. The connections were open by
+then, and no sample fell in the RSA code of a handshake. "AES-GCM" is the
+samples in the kernels of `runtime/runtime-aes.c`.
 
 - **One worker:** the server on CPU 0 and h2load on CPUs 1 to 3,
   `-c 32 -m 32 -t 2`. The share is of the server's CPU time.
@@ -8650,41 +8653,52 @@ between the two copies, the larger rate over the smaller, less 1.
 
 | shape | encodings | side | requests/s | band | AES-GCM, % |
 | --- | --- | --- | ---: | ---: | ---: |
-| `static-h2`, one worker | br, gzip | server | 16,277 (14,291 to 24,410) | 28.7% | 10.26 (7.83 to 13.35) |
-| | | its copy | 18,333 (16,626 to 20,140) | | 10.71 (9.30 to 12.72) |
-| `static-h2`, four workers | br, gzip | server | 46,661 (36,601 to 50,746) | 41.1% | 6.57 (6.40 to 7.58) |
-| | | its copy | 42,428 (35,957 to 45,756) | | 6.85 (6.68 to 7.31) |
-| `static-h2`, one worker | none | server | 12,911 (10,057 to 15,661) | 40.4% | 15.47 (13.96 to 16.29) |
-| | | its copy | 12,203 (10,042 to 14,301) | | 16.75 (15.22 to 19.34) |
-| `static-h2`, four workers | none | server | 19,464 (14,393 to 25,306) | 77.3% | 9.10 (8.09 to 9.77) |
-| | | its copy | 23,554 (22,580 to 25,514) | | 8.79 (8.46 to 9.06) |
-| `json-tls`, four workers | none | server | 53,867 (48,952 to 65,733) | 32.2% | 1.30 (1.18 to 1.62) |
-| | | its copy | 62,046 (55,698 to 64,725) | | 1.17 (1.10 to 1.51) |
+| `static-h2`, one worker | br, gzip | server | 18,566 (16,998 to 22,531) | 66.6% | 10.94 (9.16 to 12.66) |
+| | | its copy | 16,783 (12,108 to 23,218) | | 11.53 (10.43 to 13.33) |
+| `static-h2`, four workers | br, gzip | server | 71,852 (63,460 to 75,810) | 34.2% | 10.23 (9.43 to 10.41) |
+| | | its copy | 68,135 (53,607 to 76,987) | | 10.20 (9.96 to 11.04) |
+| `static-h2`, one worker | none | server | 15,142 (13,435 to 17,563) | 36.7% | 20.47 (19.22 to 20.58) |
+| | | its copy | 14,351 (9,826 to 15,046) | | 19.63 (17.59 to 20.74) |
+| `static-h2`, four workers | none | server | 48,221 (45,246 to 53,423) | 11.0% | 16.88 (15.01 to 18.09) |
+| | | its copy | 47,938 (44,064 to 51,714) | | 15.68 (14.97 to 17.60) |
+| `json-tls`, four workers | none | server | 172,321 (146,972 to 187,793) | 31.2% | 3.23 (2.78 to 3.37) |
+| | | its copy | 151,624 (131,372 to 190,574) | | 3.16 (2.87 to 3.52) |
 
 What the largest share seen in each shape would allow, which is arithmetic from
 the share and not a measurement:
 
 | shape | encodings | largest share | cipher twice as fast | cipher free |
 | --- | --- | ---: | ---: | ---: |
-| `static-h2`, one worker | br, gzip | 13.35% | 1.07x | 1.15x |
-| `static-h2`, four workers | br, gzip | 7.58% | 1.04x | 1.08x |
-| `static-h2`, one worker | none | 19.34% | 1.11x | 1.24x |
-| `static-h2`, four workers | none | 9.77% | 1.05x | 1.11x |
-| `json-tls`, four workers | none | 1.62% | 1.01x | 1.02x |
+| `static-h2`, one worker | br, gzip | 13.33% | 1.07x | 1.15x |
+| `static-h2`, four workers | br, gzip | 11.04% | 1.06x | 1.12x |
+| `static-h2`, one worker | none | 20.74% | 1.12x | 1.26x |
+| `static-h2`, four workers | none | 18.09% | 1.10x | 1.22x |
+| `json-tls`, four workers | none | 3.52% | 1.02x | 1.04x |
 
-A cipher twice as fast stays inside the band in every row. A free one passes it
-in one row only, a single worker that sends every file whole.
+A cipher twice as fast stays inside the placement run's bands (18.6% and 13.0%)
+in every row, and inside this run's own band for the row. With encodings, a
+free cipher stays inside them too. Without encodings, a free cipher passes
+18.6% with one worker and with four. A real one would have to be more than four
+times as fast to do so, even at the largest share.
 
 What this run does not show:
 
+- Which `accept-encoding` HttpArena's `static-h2` load sends is not recorded in
+  this repository, so both cases are here.
+- The four-worker row without encodings has a narrow band of its own, 11.0%. At
+  its largest share a cipher 2.2 times as fast would pass that one.
+- With four workers, h2load takes part of the same CPUs. Of the server's time
+  alone, AES-GCM without encodings is 26.23% (24.51 to 30.25). If the
+  server had the machine to itself, a cipher twice as fast would give 1.18x at
+  the largest of those, just inside 18.6%.
 - The files are stand-ins, random bytes at sizes chosen for this run and not
   HttpArena's: 14 with a `.br` of 3 to 20 KB and 6 `.woff2` of 22 to 45 KB,
-  about 17 KB on the wire per request with encodings and 39 KB without. Larger
+  about 17 KB on the wire per request with encodings and 41 KB without. Larger
   files raise the AES-GCM share.
 - The plan put AES-GCM at about 32% of `static-h2`, 11% of `static-h3` and 8%
-  of `json-tls`. The shares here are lower, and the cause of the difference was
-  not looked for. At 32%, a cipher twice as fast would give 1.19x, level with
-  the band.
+  of `json-tls`. The nearest figure here to its 32% is the server-only share
+  above; how the plan's was taken was not checked. At 32%, a cipher twice as
+  fast would give 1.19x, just past the 18.6% band.
 - `static-h3` was not run. At the plan's 11% share a cipher twice as fast gives
   1.06x, and its band in the placement run is 28.1%.
 - One machine was measured, with h2load run directly and not through
@@ -8710,7 +8724,8 @@ produced the same checksum:
 The largest gap in one round between `main` and its copy was 49.4%, 38.4% and
 36.7% at the three sizes. By cachegrind, the `slice` side ran 3.5% fewer
 instructions over the whole program and the `withCapacity` side 0.2% more. The
-`slice` side also needs a second path, since a padded record relies on the
-zeroes, and it copies one byte past the caller's window before writing the
+`slice` side also needs a second path: a padded record relies on the zeroes,
+and `slice` can only be used when `data` holds a byte past the window, as this
+bench's did. It copies one byte past the caller's window before writing the
 content type over it. The `withCapacity` side would leave plaintext, not
 zeroes, in the output if the cipher ever returned without writing.
