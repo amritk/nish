@@ -48,6 +48,9 @@ export declare class NishGfxView {}
 /** A render target with no window, whose pixels can be read back. */
 export declare class NishGfxOffscreen {}
 
+/** The multisampled color and the depth of passes into a frame's own view, and the view they go through. */
+export declare class NishGfxWindowTarget {}
+
 /** A sampled RGBA8Unorm texture and its view, written from bytes. */
 export declare class NishGfxTexture {}
 
@@ -168,6 +171,8 @@ export const NISHGFX_STEP_INSTANCE: i32 = 2
 export const NISHGFX_FILTER_NEAREST: i32 = 0
 /** The four nearest texels, weighted. */
 export const NISHGFX_FILTER_LINEAR: i32 = 1
+/** A comparison sampler: how much of the four nearest depths the reference is at or before. */
+export const NISHGFX_FILTER_COMPARE: i32 = 2
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
 /** The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares. */
@@ -337,6 +342,19 @@ export declare function nishgfx_surface_configure(surface: NishGfxSurface, adapt
  * @returns a WGPUTextureFormat, or 0 for a null surface
  */
 export declare function nishgfx_surface_format(surface: NishGfxSurface): u32
+/**
+ * The sRGB form of the configured format, or the one that is not, for a window
+ * target (nishgfx_window_target_create()) that draws through it. The surface
+ * is configured again, once, when that is not the format it was configured
+ * with, so ask before the frame is acquired. A backend that cannot view a
+ * surface in its other form queues an error on the device.
+ *
+ * @param surface the configured surface
+ * @param srgb nonzero for the sRGB form
+ * @returns the WGPUTextureFormat to draw in: the configured one when it has no
+ * other form; 0 for a null surface or one not configured
+ */
+export declare function nishgfx_surface_srgb(surface: NishGfxSurface, srgb: u32): u32
 /**
  * The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
  * without it Mailbox where the surface offers it, then Immediate, then Fifo.
@@ -658,15 +676,24 @@ export declare function nishgfx_pipeline_desc_instances(desc: NishGfxPipelineDes
  */
 export declare function nishgfx_pipeline_desc_instance_attribute(desc: NishGfxPipelineDesc, format: u32, offset: u64, location: u32): i32
 /**
+ * The samples a pixel of the pass the pipeline draws in: 1 until this is
+ * called.
+ *
+ * @param desc the builder
+ * @param samples 1 or 4
+ * @returns 0, or -1 for another count or a null builder (it is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_samples(desc: NishGfxPipelineDesc, samples: u32): i32
+/**
  * Give a pipeline builder the device's pass layout in place of the layout
  * WebGPU derives from the shader, so one bind group fits every pipeline built
  * with it, whichever bindings its shader uses. Group 0 holds a filtering
  * sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
  * least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
- * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5 and a
- * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, each seen by both
- * stages, and a read-only storage buffer at 6, seen by the stages the device
- * allows one in. The device makes the layout the first time it is
+ * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5, a
+ * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, a depth 2D texture
+ * at 8 and a comparison sampler at 9, each seen by both stages, and a
+ * read-only storage buffer at 6, seen by the stages the device allows one in. The device makes the layout the first time it is
  * asked for and keeps it until it is released.
  *
  * @param desc the builder
@@ -740,7 +767,7 @@ export declare function nishgfx_bind_group_new(device: NishGfxDevice, pipeline: 
  * An empty bind group on the device's pass layout
  * (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
  * nishgfx_bind_group_new() is, and set with
- * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 7: the
+ * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 9: the
  * device refuses a group with one missing.
  *
  * @param device the device it lives on
@@ -786,6 +813,18 @@ export declare function nishgfx_bind_group_texture(group: NishGfxBindGroup, bind
  */
 export declare function nishgfx_bind_group_offscreen(group: NishGfxBindGroup, binding: u32, offscreen: NishGfxOffscreen): i32
 /**
+ * Bind the depth of an offscreen target made to be sampled
+ * (nishgfx_offscreen_create_samples()) to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param offscreen the target whose depth is bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ * built, a 17th binding, or a target whose depth cannot be sampled
+ */
+export declare function nishgfx_bind_group_depth(group: NishGfxBindGroup, binding: u32, offscreen: NishGfxOffscreen): i32
+/**
  * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
  * replacing what it bound.
  *
@@ -829,7 +868,8 @@ export declare function nishgfx_texture_release(texture: NishGfxTexture): void
  *
  * @param device the device it lives on
  * @param filter NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
- * magnifying and minifying both
+ * magnifying and minifying both, or NISHGFX_FILTER_COMPARE to compare a
+ * depth texture with a reference, linearly
  * @returns the sampler, or null for another filter or when the device answers
  * none
  */
@@ -1025,6 +1065,25 @@ export declare function nishgfx_offscreen_create_format(device: NishGfxDevice, w
  */
 export declare function nishgfx_offscreen_create_depth(device: NishGfxDevice, width: u32, height: u32, format: u32, depth: u32): NishGfxOffscreen | null
 /**
+ * As `nishgfx_offscreen_create_depth`, with a depth a draw may sample when
+ * `sampled` is nonzero, and with `samples` samples a pixel: at 4 a pass draws
+ * into a multisampled color that resolves into the target when the pass ends,
+ * and both are kept.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format as for `nishgfx_offscreen_create_depth`
+ * @param depth as for `nishgfx_offscreen_create_depth`
+ * @param sampled nonzero for a depth nishgfx_bind_group_depth() takes, which
+ * needs a depth attachment and 1 sample
+ * @param samples 1 or 4
+ * @returns the target, or null for what `nishgfx_offscreen_create_depth`
+ * refuses, another sample count, or a sampled depth that is absent or
+ * multisampled
+ */
+export declare function nishgfx_offscreen_create_samples(device: NishGfxDevice, width: u32, height: u32, format: u32, depth: u32, sampled: u32, samples: u32): NishGfxOffscreen | null
+/**
  * Release an offscreen target.
  *
  * @param offscreen the target to release
@@ -1037,6 +1096,44 @@ export declare function nishgfx_offscreen_release(offscreen: NishGfxOffscreen): 
  * @returns the view, or null for a null target
  */
 export declare function nishgfx_offscreen_view(offscreen: NishGfxOffscreen): NishGfxView | null
+/**
+ * The attachments of passes that draw straight into a frame's own view, of a
+ * surface or of an offscreen target: a multisampled color at 4 samples, and a
+ * depth when `depth` is nonzero.
+ *
+ * @param device the device it lives on
+ * @param width the frame's width in pixels, 1 to 16384
+ * @param height the frame's height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat drawn in: the frame's own, or its other
+ * sRGB form
+ * @param depth 0 for no depth attachment, else Depth24Plus (0x2e) or
+ * Depth32Float (0x30)
+ * @param samples 1 or 4
+ * @returns the target, or null for another depth format or sample count, a
+ * side outside 1 to 16384, or when the device answers none
+ */
+export declare function nishgfx_window_target_create(device: NishGfxDevice, width: u32, height: u32, format: u32, depth: u32, samples: u32): NishGfxWindowTarget | null
+/**
+ * The view a pass into `frame` draws through: `frame` in the target's format,
+ * with its depth. At 4 samples it is the multisampled color, which the last
+ * pass resolves into the frame.
+ *
+ * @param target the target
+ * @param frame a view from nishgfx_surface_acquire() or
+ * nishgfx_offscreen_view(), of the target's size
+ * @param last nonzero for the frame's last pass through the target, which
+ * resolves and keeps neither the depth nor the multisampled color
+ * @returns the view, valid until the next call or the target's release, or
+ * null for a null argument, a frame with no color, or a view the device
+ * refused
+ */
+export declare function nishgfx_window_target_view(target: NishGfxWindowTarget, frame: NishGfxView, last: u32): NishGfxView | null
+/**
+ * Release a window target.
+ *
+ * @param target the target to release
+ */
+export declare function nishgfx_window_target_release(target: NishGfxWindowTarget): void
 /**
  * Copy the target's pixels, width * 4 bytes per row, top row first, into dst.
  *
