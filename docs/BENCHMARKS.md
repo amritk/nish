@@ -8628,18 +8628,18 @@ node bench/ui-layout/run.mjs --rounds 41 --cpu 2
 ```
 
 An Intel(R) Xeon(R) Processor @ 2.30GHz, 41 interleaved rounds pinned to CPU 2,
-at the change that adds `std/ui/layout`, on top of `main` at `87923f3d`.
+at the change that adds `std/ui/layout`, on top of `main` at `fbdbc8bf`.
 `head-copy` is the same binary copied, so the two columns differ only by noise.
 Times are microseconds a frame:
 
 | row | nodes laid out | head, median | head, best | spread | copy, median | copy, best | spread | A-vs-A |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `open-first` | 10000 | 6168.25 | 4702.67 | 150.2% | 6469.98 | 4594.25 | 275.5% | 4.9% |
-| `open-resize` | 2930 | 1762.59 | 1376.15 | 64.3% | 1821.66 | 1382.61 | 238.9% | 3.4% |
-| `open-leaf` | 5 | 20.82 | 20.08 | 72.8% | 20.80 | 20.13 | 131.5% | 0.1% |
-| `boxed-first` | 10000 | 5308.23 | 4321.17 | 134.7% | 5344.36 | 4242.60 | 243.8% | 0.7% |
-| `boxed-resize` | 3032 | 2023.83 | 1628.56 | 137.7% | 2054.24 | 1629.92 | 211.7% | 1.5% |
-| `boxed-leaf` | 3 | 0.92 | 0.86 | 139.4% | 0.92 | 0.86 | 138.0% | 0.2% |
+| `open-first` | 10000 | 8447.11 | 5380.00 | 130.6% | 8324.62 | 4634.91 | 260.2% | 1.5% |
+| `open-resize` | 2930 | 2102.63 | 1367.25 | 141.4% | 2293.76 | 1364.17 | 143.3% | 9.1% |
+| `open-leaf` | 5 | 29.47 | 20.24 | 91.4% | 26.57 | 20.01 | 94.2% | 9.8% |
+| `boxed-first` | 10000 | 7275.30 | 4178.43 | 169.9% | 5999.92 | 4423.77 | 140.9% | 17.5% |
+| `boxed-resize` | 3032 | 2755.11 | 1624.61 | 209.4% | 2409.01 | 1606.96 | 154.1% | 12.6% |
+| `boxed-leaf` | 3 | 1.33 | 0.86 | 145.4% | 1.16 | 0.85 | 136.7% | 13.3% |
 
 The machine was shared and the spreads are wide, so read these as sizes and not
 as a baseline a later change can be held to: a difference under the A-vs-A band
@@ -8647,6 +8647,6 @@ means nothing, and one a few times above it needs a quieter machine. The node
 counts are exact and the bench fails when two runs differ.
 
 By the medians, a text edit in the `open` page costs about 1/300 of that page's
-first frame, and one in the `boxed` page about 1/6000. The five nodes of the
+first frame, and one in the `boxed` page about 1/5000. The five nodes of the
 first are the page, its section, the row, and the row's spacer and text, whose
 widths depend on each other. No other engine was timed.
