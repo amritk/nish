@@ -3654,9 +3654,9 @@ unsafe import 31:23 wrappingMul from "nish:unsafe"
 unsafe import 31:36 wrappingSub from "nish:unsafe"
 unsafe call 236:17 wrappingAdd (node 1001)
 unsafe call 236:29 wrappingMul (node 1005)
-unsafe call 1181:42 wrappingAdd (node 5879)
-unsafe call 1183:42 wrappingSub (node 5899)
-unsafe call 1185:42 wrappingMul (node 5919)
+unsafe call 1185:42 wrappingAdd (node 5902)
+unsafe call 1187:42 wrappingSub (node 5922)
+unsafe call 1189:42 wrappingMul (node 5942)
 const TWO_53: f64 = 9007199254740992 [exported]
 const UNPROVED_BANG: string = "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove" [exported]
 struct ConstValue (class) size=32 align=8
@@ -4308,7 +4308,7 @@ function narrowConstant(ctx: CheckContext, info: ConstInfo, expr: Node, type: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   escaping: type wide
-  calls: TypeTable.typeName heldBits intValue nish_str_concat reject
+  calls: TypeTable.typeName heldBits intValue isNarrowSigned nish_panic_slice nish_str_concat nish_str_new reject
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0
   pointer info: size=112 writesThrough=false captured=false passedTo=reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
@@ -4318,8 +4318,10 @@ function narrowConstant(ctx: CheckContext, info: ConstInfo, expr: Node, type: i3
   local +1:9 overflowed: boolean (const)
   local +3:11 spelled: string (const)
   callee +3:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +4:12 reject -> @reject
-  callee +11:10 intValue -> @intValue
+  local +5:11 advice: string (const)
+  callee +5:20 isNarrowSigned -> @isNarrowSigned
+  callee +8:12 reject -> @reject
+  callee +15:10 intValue -> @intValue
 function wrapAdd(a: i64, b: i64): i64 -> @wrapAdd
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

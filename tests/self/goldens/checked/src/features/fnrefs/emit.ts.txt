@@ -3794,23 +3794,24 @@ function callbackEntry(emitter: Emitter, sig: FunctionSig): string -> @callbackE
   callee +8:19 Emitter.llvmAbi -> @Emitter.llvmAbi
   local +11:11 host: string (const)
   callee +11:18 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +12:27 abiExtension -> @abiExtension
-  local +15:9 result: string (const)
-  callee +15:18 Emitter.llvmAbi -> @Emitter.llvmAbi
-  local +16:9 panic: string (const)
-  callee +16:17 Emitter.useRuntime -> @Emitter.useRuntime
-  local +17:9 thread: string (const)
-  callee +17:18 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +17:41 otherThreadMessage -> @otherThreadMessage
-  local +18:9 after: string (const)
-  callee +18:17 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +18:40 afterReturnMessage -> @afterReturnMessage
-  local +19:9 call: string (const)
-  local +20:9 answer: string (const)
-  local +21:9 lines: string[] (const)
-  callee +22:35 foreignExtended -> @foreignExtended
-  callee +22:51 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +41:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  local +12:11 extension: string (const)
+  callee +12:42 abiExtension -> @abiExtension
+  local +16:9 result: string (const)
+  callee +16:18 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +17:9 panic: string (const)
+  callee +17:17 Emitter.useRuntime -> @Emitter.useRuntime
+  local +18:9 thread: string (const)
+  callee +18:18 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +18:41 otherThreadMessage -> @otherThreadMessage
+  local +19:9 after: string (const)
+  callee +19:17 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +19:40 afterReturnMessage -> @afterReturnMessage
+  local +20:9 call: string (const)
+  local +21:9 answer: string (const)
+  local +22:9 lines: string[] (const)
+  callee +23:35 foreignExtended -> @foreignExtended
+  callee +23:51 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +42:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
 function countCallbacks(emitter: Emitter, sigs: FunctionSig[], delta: i32): void -> @countCallbacks [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
