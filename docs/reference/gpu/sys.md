@@ -11,6 +11,9 @@ import {
   NISHGFX_COMPUTE_UNIFORM_BINDING,
   NISHGFX_CREATED_BUFFERS,
   NISHGFX_CREATED_TEXTURES,
+  NISHGFX_CULL_BACK,
+  NISHGFX_CULL_FRONT,
+  NISHGFX_CULL_NONE,
   NISHGFX_DEPTH_ATTACHED,
   NISHGFX_DEPTH_NONE,
   NISHGFX_DEPTH_TEST,
@@ -44,6 +47,7 @@ import {
   NISHGFX_FILTER_LINEAR,
   NISHGFX_FILTER_NEAREST,
   NISHGFX_PADS,
+  NISHGFX_PASS_FRAME_BYTES,
   NISHGFX_PASS_UNIFORM_BYTES,
   NISHGFX_READ_ALIGN,
   NISHGFX_READ_FAILED,
@@ -51,6 +55,7 @@ import {
   NISHGFX_READ_NULL,
   NISHGFX_READ_PAST_BUFFER,
   NISHGFX_READ_PAST_DST,
+  NISHGFX_SHARED_SHADERS,
   NISHGFX_STEP_INSTANCE,
   NISHGFX_STEP_VERTEX,
   NISHGFX_TEXTURE_MAX,
@@ -136,7 +141,10 @@ import {
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
+  nishgfx_pipeline_desc_cull,
   nishgfx_pipeline_desc_depth,
+  nishgfx_pipeline_desc_instance_attribute,
+  nishgfx_pipeline_desc_instances,
   nishgfx_pipeline_desc_new,
   nishgfx_pipeline_desc_pass_layout,
   nishgfx_pipeline_desc_step,
@@ -151,6 +159,8 @@ import {
   nishgfx_sampler_release,
   nishgfx_shader_create,
   nishgfx_shader_release,
+  nishgfx_shader_shared,
+  nishgfx_shader_shared_clear,
   nishgfx_surface_acquire,
   nishgfx_surface_configure,
   nishgfx_surface_create,
@@ -547,9 +557,27 @@ Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​pipeline_​desc_​cull" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_cull">
+
+Set which triangles the pipeline leaves out; it starts as NISHGFX_CULL_NONE.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​pipeline_​desc_​depth" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_depth">
 
 Set what the pipeline does with a depth24plus attachment; it starts as NISHGFX_DEPTH_NONE.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​instance_​attribute" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_instance_attribute">
+
+Add an attribute read from the second vertex buffer to a pipeline builder.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​instances" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_instances">
+
+Give a pipeline builder a second vertex buffer, slot 1, which advances once an instance.
 
 </scalar-card>
 
@@ -634,6 +662,18 @@ A shader module from WGSL.
 <scalar-card title="nishgfx_​shader_​release" icon="phosphor/regular/function" href="#nishgfx_shader_release">
 
 Release a shader module.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​shader_​shared" icon="phosphor/regular/function" href="#nishgfx_shader_shared">
+
+The module a slot of the device keeps, compiled from the WGSL when the slot is empty, so shaders with one source share one module.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​shader_​shared_​clear" icon="phosphor/regular/function" href="#nishgfx_shader_shared_clear">
+
+Empty every slot of nishgfx_shader_shared().
 
 </scalar-card>
 
@@ -3049,6 +3089,37 @@ NISHGFX_BLEND_NONE, NISHGFX_BLEND_ALPHA or NISHGFX_BLEND_ADD
 
 </scalar-field>
 
+<a id="nishgfx_pipeline_desc_cull" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_cull
+
+Set which triangles the pipeline leaves out; it starts as NISHGFX_CULL_NONE.
+
+```ts
+const nishgfx_pipeline_desc_cull: (
+  desc: NishGfxPipelineDesc,
+  mode: u32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="mode" type="u32" required>
+
+NISHGFX_CULL_NONE, NISHGFX_CULL_BACK or NISHGFX_CULL_FRONT
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for another mode or a null builder (the mode is unchanged)
+
+</scalar-field>
+
 <a id="nishgfx_pipeline_desc_depth" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_pipeline_desc_depth
@@ -3081,6 +3152,84 @@ or NISHGFX_DEPTH_TEST_WRITE
 <scalar-field name="returns" type="i32">
 
 0, or -1 for another mode or a null builder (the mode is unchanged)
+
+</scalar-field>
+
+<a id="nishgfx_pipeline_desc_instance_attribute" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_instance_attribute
+
+Add an attribute read from the second vertex buffer to a pipeline builder.
+
+```ts
+const nishgfx_pipeline_desc_instance_attribute: (
+  desc: NishGfxPipelineDesc,
+  format: u32,
+  offset: u64,
+  location: u32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder, after nishgfx_pipeline_desc_instances()
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+the attribute's WGPUVertexFormat
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+its byte offset in an instance
+
+</scalar-field>
+
+<scalar-field name="location" type="u32" required>
+
+its shader location
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 once the builder holds 16, or for one with no second buffer
+
+</scalar-field>
+
+<a id="nishgfx_pipeline_desc_instances" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_instances
+
+Give a pipeline builder a second vertex buffer, slot 1, which advances
+once an instance.
+
+```ts
+const nishgfx_pipeline_desc_instances: (
+  desc: NishGfxPipelineDesc,
+  stride: u64,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="stride" type="u64" required>
+
+the bytes from one instance to the next
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a stride of 0, a null builder or one made with a
+vertex stride of 0 (the builder is unchanged)
 
 </scalar-field>
 
@@ -3146,9 +3295,10 @@ WebGPU derives from the shader, so one bind group fits every pipeline built
 with it, whichever bindings its shader uses. Group 0 holds a filtering
 sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
 least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
-(nishgfx_pass_set_bind_group_offset()), and a filtering sampler at 5, each
-seen by both stages, and a read-only storage buffer at 6, seen by the
-vertex stage. The device makes the layout the first time it is
+(nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5 and a
+uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, each seen by both
+stages, and a read-only storage buffer at 6, seen by the stages the device
+allows one in. The device makes the layout the first time it is
 asked for and keeps it until it is released.
 
 ```ts
@@ -3590,6 +3740,67 @@ const nishgfx_shader_release: (
 <scalar-field name="shader" type="NishGfxShader" required>
 
 the module to release
+
+</scalar-field>
+
+<a id="nishgfx_shader_shared" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_shader_shared
+
+The module a slot of the device keeps, compiled from the WGSL when the slot
+is empty, so shaders with one source share one module. A slot answers the
+module it holds whatever the WGSL now is, until
+nishgfx_shader_shared_clear().
+
+```ts
+const nishgfx_shader_shared: (
+  device: NishGfxDevice,
+  slot: u32,
+  wgsl: string,
+) => NishGfxShader | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="slot" type="u32" required>
+
+which of the device's NISHGFX_SHARED_SHADERS modules
+
+</scalar-field>
+
+<scalar-field name="wgsl" type="string" required>
+
+the shader's source, NUL-terminated
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxShader | null">
+
+the module, to release as any other, or null for a slot out of
+range or when wgpu-native answers none
+
+</scalar-field>
+
+<a id="nishgfx_shader_shared_clear" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_shader_shared_clear
+
+Empty every slot of nishgfx_shader_shared(). A module already handed out
+stays valid until it is released.
+
+```ts
+const nishgfx_shader_shared_clear: (
+  device: NishGfxDevice,
+) => void
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose slots to empty
 
 </scalar-field>
 
@@ -4243,11 +4454,27 @@ The longest message an entry keeps, without its NUL.
 
 </scalar-card>
 
+<scalar-card title="1,024" icon="phosphor/regular/hash">
+
+`NISHGFX_PASS_FRAME_BYTES: i32`
+
+The smallest uniform block binding 7 of the pass layout takes, in bytes: the 256 floats gfxFrameUniform fills.
+
+</scalar-card>
+
 <scalar-card title="128" icon="phosphor/regular/hash">
 
 `NISHGFX_PASS_UNIFORM_BYTES: i32`
 
 The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares.
+
+</scalar-card>
+
+<scalar-card title="32" icon="phosphor/regular/hash">
+
+`NISHGFX_SHARED_SHADERS: i32`
+
+How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader.
 
 </scalar-card>
 
@@ -4302,6 +4529,30 @@ nishgfx_device_created()'s kind for the buffers a device made.
 `NISHGFX_CREATED_TEXTURES: i32`
 
 nishgfx_device_created()'s kind for the textures a device made.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`NISHGFX_CULL_BACK: i32`
+
+Triangles that face away are not drawn.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`NISHGFX_CULL_FRONT: i32`
+
+Triangles that face the viewer are not drawn.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`NISHGFX_CULL_NONE: i32`
+
+Every triangle is drawn.
 
 </scalar-card>
 

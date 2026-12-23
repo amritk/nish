@@ -146,6 +146,14 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /** As NISHGFX_DEPTH_TEST, and a kept fragment stores its depth. */
 #define NISHGFX_DEPTH_TEST_WRITE 3
 
+/* Cull modes nishgfx_pipeline_desc_cull() takes. A front face is wound counter-clockwise. */
+/** Every triangle is drawn. */
+#define NISHGFX_CULL_NONE 0
+/** Triangles that face away are not drawn. */
+#define NISHGFX_CULL_BACK 1
+/** Triangles that face the viewer are not drawn. */
+#define NISHGFX_CULL_FRONT 2
+
 /* Step modes nishgfx_pipeline_desc_step() takes: WGPUVertexStepMode's values. */
 /** The vertex buffer advances once a vertex. */
 #define NISHGFX_STEP_VERTEX 1
@@ -163,6 +171,12 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 
 /** The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares. */
 #define NISHGFX_PASS_UNIFORM_BYTES 128
+
+/** The smallest uniform block binding 7 of the pass layout takes, in bytes: the 256 floats gfxFrameUniform fills. */
+#define NISHGFX_PASS_FRAME_BYTES 1024
+
+/** How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader. */
+#define NISHGFX_SHARED_SHADERS 32
 
 /** nishgfx_device_created()'s kind for the buffers a device made. */
 #define NISHGFX_CREATED_BUFFERS 0
@@ -535,6 +549,26 @@ void nishgfx_queue_write_u16(NishGfxDevice *device, NishGfxBuffer *buffer, uint6
  */
 NishGfxShader *nishgfx_shader_create(NishGfxDevice *device, const char *wgsl);
 /**
+ * The module a slot of the device keeps, compiled from the WGSL when the slot
+ * is empty, so shaders with one source share one module. A slot answers the
+ * module it holds whatever the WGSL now is, until
+ * nishgfx_shader_shared_clear().
+ *
+ * @param device the device it lives on
+ * @param slot which of the device's NISHGFX_SHARED_SHADERS modules
+ * @param wgsl the shader's source, NUL-terminated
+ * @returns the module, to release as any other, or null for a slot out of
+ *   range or when wgpu-native answers none
+ */
+NishGfxShader *nishgfx_shader_shared(NishGfxDevice *device, uint32_t slot, const char *wgsl);
+/**
+ * Empty every slot of nishgfx_shader_shared(). A module already handed out
+ * stays valid until it is released.
+ *
+ * @param device the device whose slots to empty
+ */
+void nishgfx_shader_shared_clear(NishGfxDevice *device);
+/**
  * Release a shader module.
  *
  * @param shader the module to release
@@ -601,14 +635,44 @@ int32_t nishgfx_pipeline_desc_depth(NishGfxPipelineDesc *desc, uint32_t mode);
  */
 int32_t nishgfx_pipeline_desc_step(NishGfxPipelineDesc *desc, uint32_t mode);
 /**
+ * Set which triangles the pipeline leaves out; it starts as NISHGFX_CULL_NONE.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_CULL_NONE, NISHGFX_CULL_BACK or NISHGFX_CULL_FRONT
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+int32_t nishgfx_pipeline_desc_cull(NishGfxPipelineDesc *desc, uint32_t mode);
+/**
+ * Give a pipeline builder a second vertex buffer, slot 1, which advances
+ * once an instance.
+ *
+ * @param desc the builder
+ * @param stride the bytes from one instance to the next
+ * @returns 0, or -1 for a stride of 0, a null builder or one made with a
+ *   vertex stride of 0 (the builder is unchanged)
+ */
+int32_t nishgfx_pipeline_desc_instances(NishGfxPipelineDesc *desc, uint64_t stride);
+/**
+ * Add an attribute read from the second vertex buffer to a pipeline builder.
+ *
+ * @param desc the builder, after nishgfx_pipeline_desc_instances()
+ * @param format the attribute's WGPUVertexFormat
+ * @param offset its byte offset in an instance
+ * @param location its shader location
+ * @returns 0, or -1 once the builder holds 16, or for one with no second buffer
+ */
+int32_t nishgfx_pipeline_desc_instance_attribute(NishGfxPipelineDesc *desc, uint32_t format, uint64_t offset,
+                                                 uint32_t location);
+/**
  * Give a pipeline builder the device's pass layout in place of the layout
  * WebGPU derives from the shader, so one bind group fits every pipeline built
  * with it, whichever bindings its shader uses. Group 0 holds a filtering
  * sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
  * least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
- * (nishgfx_pass_set_bind_group_offset()), and a filtering sampler at 5, each
- * seen by both stages, and a read-only storage buffer at 6, seen by the
- * vertex stage. The device makes the layout the first time it is
+ * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5 and a
+ * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, each seen by both
+ * stages, and a read-only storage buffer at 6, seen by the stages the device
+ * allows one in. The device makes the layout the first time it is
  * asked for and keeps it until it is released.
  *
  * @param desc the builder

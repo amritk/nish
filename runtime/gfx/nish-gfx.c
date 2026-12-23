@@ -138,6 +138,7 @@ struct NishGfxDevice {
   /* The pass layout (nishgfx_pipeline_desc_pass_layout), made on first use. */
   WGPUBindGroupLayout pass_group_layout;
   WGPUPipelineLayout pass_layout;
+  WGPUShaderModule shared[NISHGFX_SHARED_SHADERS]; /* nishgfx_shader_shared; NULL is an empty slot */
 };
 
 struct NishGfxBuffer {
@@ -158,8 +159,12 @@ struct NishGfxPipelineDesc {
   uint32_t depth;
   uint32_t step;
   WGPUPipelineLayout layout; /* null for the automatic layout */
+  WGPUCullMode cull;
   size_t attribute_count;
   WGPUVertexAttribute attributes[NISHGFX_MAX_ATTRIBUTES];
+  uint64_t instance_stride; /* 0 for no second buffer */
+  size_t instance_attribute_count;
+  WGPUVertexAttribute instance_attributes[NISHGFX_MAX_ATTRIBUTES];
 };
 
 struct NishGfxPipeline {
@@ -889,6 +894,7 @@ NishGfxDevice *nishgfx_device_request(NishGfxInstance *inst, NishGfxAdapter *ada
 
 void nishgfx_device_release(NishGfxDevice *dev) {
   if (dev == NULL) return;
+  nishgfx_shader_shared_clear(dev);
   if (dev->pass_layout != NULL) wgpuPipelineLayoutRelease(dev->pass_layout);
   if (dev->pass_group_layout != NULL) wgpuBindGroupLayoutRelease(dev->pass_group_layout);
   wgpuQueueRelease(dev->queue);
@@ -1003,13 +1009,16 @@ void nishgfx_queue_write_u16(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t offs
   }
 }
 
-NishGfxShader *nishgfx_shader_create(NishGfxDevice *dev, const char *wgsl) {
-  if (dev == NULL || wgsl == NULL) return NULL;
+static WGPUShaderModule compile_module(NishGfxDevice *dev, const char *wgsl) {
   WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
   source.code = string_view(wgsl);
   WGPUShaderModuleDescriptor desc = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
   desc.nextInChain = &source.chain;
-  WGPUShaderModule module = wgpuDeviceCreateShaderModule(dev->device, &desc);
+  return wgpuDeviceCreateShaderModule(dev->device, &desc);
+}
+
+/* Takes the caller's reference to `module`, on failure too. */
+static NishGfxShader *wrap_module(WGPUShaderModule module) {
   if (module == NULL) return NULL;
   NishGfxShader *s = calloc(1, sizeof *s);
   if (s == NULL) {
@@ -1018,6 +1027,27 @@ NishGfxShader *nishgfx_shader_create(NishGfxDevice *dev, const char *wgsl) {
   }
   s->module = module;
   return s;
+}
+
+NishGfxShader *nishgfx_shader_create(NishGfxDevice *dev, const char *wgsl) {
+  if (dev == NULL || wgsl == NULL) return NULL;
+  return wrap_module(compile_module(dev, wgsl));
+}
+
+NishGfxShader *nishgfx_shader_shared(NishGfxDevice *dev, uint32_t slot, const char *wgsl) {
+  if (dev == NULL || wgsl == NULL || slot >= NISHGFX_SHARED_SHADERS) return NULL;
+  if (dev->shared[slot] == NULL) dev->shared[slot] = compile_module(dev, wgsl);
+  if (dev->shared[slot] == NULL) return NULL;
+  wgpuShaderModuleAddRef(dev->shared[slot]);
+  return wrap_module(dev->shared[slot]);
+}
+
+void nishgfx_shader_shared_clear(NishGfxDevice *dev) {
+  if (dev == NULL) return;
+  for (uint32_t i = 0; i < NISHGFX_SHARED_SHADERS; i++) {
+    if (dev->shared[i] != NULL) wgpuShaderModuleRelease(dev->shared[i]);
+    dev->shared[i] = NULL;
+  }
 }
 
 void nishgfx_shader_release(NishGfxShader *s) {
@@ -1048,6 +1078,7 @@ NishGfxPipelineDesc *nishgfx_pipeline_desc_new(NishGfxShader *shader, const char
   d->topology = WGPUPrimitiveTopology_TriangleList;
   d->blend = NISHGFX_BLEND_NONE;
   d->step = NISHGFX_STEP_VERTEX;
+  d->cull = WGPUCullMode_None;
   return d;
 }
 
@@ -1074,16 +1105,42 @@ int32_t nishgfx_pipeline_desc_step(NishGfxPipelineDesc *d, uint32_t mode) {
   return 0;
 }
 
+int32_t nishgfx_pipeline_desc_cull(NishGfxPipelineDesc *d, uint32_t mode) {
+  if (d == NULL || mode > NISHGFX_CULL_FRONT) return -1;
+  d->cull = mode == NISHGFX_CULL_BACK    ? WGPUCullMode_Back
+            : mode == NISHGFX_CULL_FRONT ? WGPUCullMode_Front
+                                         : WGPUCullMode_None;
+  return 0;
+}
+
+/* Appends an attribute to one of a builder's two lists. */
+static int32_t add_attribute(WGPUVertexAttribute *list, size_t *count, uint32_t format, uint64_t offset,
+                             uint32_t location) {
+  if (*count == NISHGFX_MAX_ATTRIBUTES) return -1;
+  WGPUVertexAttribute init = WGPU_VERTEX_ATTRIBUTE_INIT;
+  init.format = (WGPUVertexFormat)format;
+  init.offset = offset;
+  init.shaderLocation = location;
+  list[(*count)++] = init;
+  return 0;
+}
+
 int32_t nishgfx_pipeline_desc_attribute(NishGfxPipelineDesc *d, uint32_t format, uint64_t offset,
                                         uint32_t location) {
-  if (d == NULL || d->attribute_count == NISHGFX_MAX_ATTRIBUTES) return -1;
-  WGPUVertexAttribute *a = &d->attributes[d->attribute_count++];
-  WGPUVertexAttribute init = WGPU_VERTEX_ATTRIBUTE_INIT;
-  *a = init;
-  a->format = (WGPUVertexFormat)format;
-  a->offset = offset;
-  a->shaderLocation = location;
+  if (d == NULL) return -1;
+  return add_attribute(d->attributes, &d->attribute_count, format, offset, location);
+}
+
+int32_t nishgfx_pipeline_desc_instances(NishGfxPipelineDesc *d, uint64_t stride) {
+  if (d == NULL || d->stride == 0 || stride == 0) return -1;
+  d->instance_stride = stride;
   return 0;
+}
+
+int32_t nishgfx_pipeline_desc_instance_attribute(NishGfxPipelineDesc *d, uint32_t format, uint64_t offset,
+                                                 uint32_t location) {
+  if (d == NULL || d->instance_stride == 0) return -1;
+  return add_attribute(d->instance_attributes, &d->instance_attribute_count, format, offset, location);
 }
 
 /* The stages the pass layout's storage at binding 6 is seen by: the vertex
@@ -1107,15 +1164,16 @@ static WGPUShaderStage pass_storage_stages(WGPUDevice device) {
 /* The device's pass layout, made the first time it is asked for: group 0 of
  * a filtering sampler at 0, a float 2D texture at each of 1 to 3, a uniform
  * block of 64 bytes or more at 4 with a dynamic offset, a second filtering
- * sampler at 5, each seen by both stages, and a read-only storage buffer at
- * 6, seen by each stage the device allows a storage buffer in
- * (`pass_storage_stages`). Null when the device refuses it, which its error
+ * sampler at 5, each seen by both stages, a read-only storage buffer at 6,
+ * seen by each stage the device allows a storage buffer in
+ * (`pass_storage_stages`), and a uniform block of NISHGFX_PASS_FRAME_BYTES
+ * or more at 7, seen by both stages. Null when the device refuses it, which its error
  * ring reports. */
 static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
   if (dev->pass_layout != NULL) return dev->pass_layout;
   if (dev->pass_group_layout == NULL) {
-    WGPUBindGroupLayoutEntry entries[7];
-    for (uint32_t i = 0; i < 7; i++) {
+    WGPUBindGroupLayoutEntry entries[8];
+    for (uint32_t i = 0; i < 8; i++) {
       WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
       entries[i] = init;
       entries[i].binding = i;
@@ -1134,8 +1192,10 @@ static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
      * buffer. */
     entries[6].visibility = pass_storage_stages(dev->device);
     entries[6].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
+    entries[7].buffer.type = WGPUBufferBindingType_Uniform;
+    entries[7].buffer.minBindingSize = NISHGFX_PASS_FRAME_BYTES;
     WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    desc.entryCount = 7;
+    desc.entryCount = 8;
     desc.entries = entries;
     dev->pass_group_layout = wgpuDeviceCreateBindGroupLayout(dev->device, &desc);
     if (dev->pass_group_layout == NULL) return NULL;
@@ -1171,11 +1231,15 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
     pipeline_desc_free(d);
     return NULL;
   }
-  WGPUVertexBufferLayout layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
-  layout.stepMode = d->step == NISHGFX_STEP_INSTANCE ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
-  layout.arrayStride = d->stride;
-  layout.attributeCount = d->attribute_count;
-  layout.attributes = d->attributes;
+  WGPUVertexBufferLayout layouts[2] = {WGPU_VERTEX_BUFFER_LAYOUT_INIT, WGPU_VERTEX_BUFFER_LAYOUT_INIT};
+  layouts[0].stepMode = d->step == NISHGFX_STEP_INSTANCE ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
+  layouts[0].arrayStride = d->stride;
+  layouts[0].attributeCount = d->attribute_count;
+  layouts[0].attributes = d->attributes;
+  layouts[1].stepMode = WGPUVertexStepMode_Instance;
+  layouts[1].arrayStride = d->instance_stride;
+  layouts[1].attributeCount = d->instance_attribute_count;
+  layouts[1].attributes = d->instance_attributes;
   /* ALPHA is straight alpha; ADD is src one, dst one, op add, for colour
    * and alpha both. */
   int add = d->blend == NISHGFX_BLEND_ADD;
@@ -1198,9 +1262,11 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
   WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
   desc.vertex.module = d->module;
   desc.vertex.entryPoint = string_view(d->vs_entry);
-  desc.vertex.bufferCount = d->stride > 0 ? 1 : 0;
-  desc.vertex.buffers = d->stride > 0 ? &layout : NULL;
+  desc.vertex.bufferCount = d->stride == 0 ? 0 : d->instance_stride == 0 ? 1 : 2;
+  desc.vertex.buffers = d->stride > 0 ? layouts : NULL;
   desc.primitive.topology = d->topology;
+  desc.primitive.frontFace = WGPUFrontFace_CCW;
+  desc.primitive.cullMode = d->cull;
   desc.fragment = &fragment;
   desc.layout = d->layout;
   /* A pass with a depth attachment takes only a pipeline that names its

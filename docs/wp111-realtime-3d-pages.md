@@ -246,6 +246,7 @@ New page code goes in a file of its own, imported only when the module's
 | --- | --- | --- |
 | `page-gfx-sprite.mjs` | The program uses sprites | S15 |
 | `page-gfx-audio.mjs` | The program has sound | S15 |
+| `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |

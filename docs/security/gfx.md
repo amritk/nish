@@ -30,6 +30,7 @@ open ([Findings](#findings)).
 | `std/ui/app.ts` | `nish/ui/app` (WP92 S4): runs a `nish/ui/node` tree on that game loop, and hands the program the events of its input ring |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
+| `runtime/page-gfx-mesh.mjs` | The page's mesh half (WP111 S3), imported for a module that links `nish/gfx/mesh`: the vertex layouts, culling and entry points of its shaders, the upload of its meshes and of each frame's instances out of the module's memory, and the indexed draws |
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-advice.mjs` | The sentence a viewer whose browser cannot run the game reads (WP111 S15), imported once WebGPU has answered nothing |
 | `examples/gfx/demos/web/coi-sw.js` | The gallery's service worker (WP89 S19b), which adds the cross-origin isolation headers to the page's same-origin responses so a static host can run the threaded demos |

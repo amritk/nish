@@ -10,7 +10,8 @@
 // input goes into the GFX_INPUT ring as std/gfx/input.ts's records. What only
 // some programs need is a file of its own, imported when one does:
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
-// a module that links nish/gfx/audio, page-gfx-advice.mjs for a browser that
+// a module that links nish/gfx/audio, page-gfx-mesh.mjs for one that links
+// nish/gfx/mesh, page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists. Plain ECMAScript
 // importing only its siblings.
 //
@@ -100,7 +101,7 @@ const FRAME_OVERLAY = 6;
 
 // nish/gfx/pass's limits and records (std/gfx/pass.ts).
 const PASS_MAX_TARGETS = 8;
-const PASS_MAX_SHADERS = 16;
+const PASS_MAX_SHADERS = 32;
 const PASS_MAX_COMMANDS = 256;
 const PASS_MAX_DRAWS = 64;
 const PASS_MAX_TARGET_SIDE = 16384;
@@ -121,10 +122,13 @@ const PASS_OP_PASS = 1;
 const PASS_OP_DRAW = 2;
 const PASS_OP_DISPATCH = 3;
 const PASS_OP_WRITE = 4;
+const PASS_OP_MESH = 5;
 // GFX_MAX_WRITE_FLOATS: the floats GFX_PASS_WRITES stages in one frame.
 const PASS_MAX_WRITE_FLOATS = 65536;
-const PASS_COMMAND_FLOATS = 9;
-const PASS_SHADER_INTS = 6;
+const PASS_COMMAND_FLOATS = 10;
+const PASS_SHADER_INTS = 14;
+// The row's vertex stride, above 0 for a shader only a mesh is drawn with.
+const PASS_SHADER_STRIDE = 11;
 const PASS_COMPUTE_INTS = 4;
 const PASS_MAX_COMPUTES = 8;
 const PASS_MAX_STORAGES = 8;
@@ -133,6 +137,9 @@ const PASS_MAX_INSTANCES = 4194304;
 const PASS_MAX_WORKGROUPS = 65535;
 const PASS_STORAGE_BINDING = 6;
 const PASS_COMPUTE_UNIFORM_BINDING = 8;
+// gfxFrameUniform's block, 256 floats every draw of a frame reads.
+const PASS_FRAME_BINDING = 7;
+const PASS_FRAME_BYTES = 1024;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
@@ -163,6 +170,10 @@ const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
 const PASS_WRITE_FLOATS = 20;
 const PASS_WRITES = 21;
+// The meshes declared, their vertex floats and index words, and the frame's
+// instance floats: page-gfx-mesh.mjs reads them.
+const PASS_MESHES = 22;
+const PASS_MESH_INSTANCE_FLOATS = 25;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -866,6 +877,7 @@ const passBeginFrame = (s, scale) => {
   st[PASS_PASSED] = 0;
   st[PASS_WRITE_FLOATS] = 0;
   st[PASS_WRITES] = 0;
+  st[PASS_MESH_INSTANCE_FLOATS] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
@@ -908,6 +920,7 @@ const passReset = (s, format, width, height) => {
   st[PASS_STORAGES] = 0;
   st[PASS_BYTES] = 0;
   st[PASS_GROUPS_BUILT] = 0;
+  st.fill(0, PASS_MESHES, PASS_MESH_INSTANCE_FLOATS);
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
@@ -998,10 +1011,15 @@ const passTargets = (s) => {
  * target with one, which a GFX_DEPTH_OFF shader has only when `setup`
  * declared a target with depth, and which then neither tests nor writes.
  *
+ * Shaders made from the same WGSL share its module. `meshes`, null for a game
+ * without nish/gfx/mesh, reads what a GfxShaderDesc adds, and refuses a row
+ * out of bounds, which leaves that shader dead.
+ *
  * @returns each shader's `{ flat, deep }`, or null for a dead one
  */
-const buildPassShaders = async (device, storage, layout) => {
+const buildPassShaders = async (device, storage, layout, meshes) => {
   let s = storage();
+  const modules = new Map();
   const n = Math.min(
     PASS_MAX_SHADERS,
     Math.max(0, s.GFX_PASS_STATE[PASS_SHADERS]),
@@ -1023,32 +1041,42 @@ const buildPassShaders = async (device, storage, layout) => {
     const mode = s.GFX_PASS_SHADERS[at + 5];
     const flat = mode !== PASS_DEPTH_TEST && mode !== PASS_DEPTH_TEST_WRITE;
     const deepened = !flat || anyDeep;
-    // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
-    const code = decoder.decode(
-      Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
-    );
     let pipeline = null;
     let why = "";
     device.pushErrorScope("validation");
     try {
-      const module = device.createShaderModule({ code });
-      const info = await module.getCompilationInfo?.();
-      why = info?.messages?.find((m) => m.type === "error")?.message ?? "";
+      const { vertex = "vs", fragment = "fs", buffers = [], cullMode = "none" } = meshes?.shader(s, id) ?? {};
+      const source = `${start}:${end}`;
+      if (!modules.has(source)) {
+        // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
+        const code = decoder.decode(
+          Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
+        );
+        const made = device.createShaderModule({ code });
+        // Asked once a module: Chromium never answers a second ask.
+        const info = await made.getCompilationInfo?.();
+        modules.set(source, {
+          module: made,
+          error: info?.messages?.find((m) => m.type === "error")?.message ?? "",
+        });
+      }
+      const { module, error } = modules.get(source);
+      why = error;
       if (why === "") {
         const make = (depthStencil) =>
           device.createRenderPipelineAsync({
             layout,
-            vertex: { module, entryPoint: "vs" },
+            vertex: { module, entryPoint: vertex, buffers },
             fragment: {
               module,
-              entryPoint: "fs",
+              entryPoint: fragment,
               targets: [
                 blend === null
                   ? { format: passFormat(format, true) }
                   : { format: passFormat(format, true), blend },
               ],
             },
-            primitive: { topology: "triangle-list" },
+            primitive: { topology: "triangle-list", frontFace: "ccw", cullMode },
             ...(depthStencil === null ? {} : { depthStencil }),
           });
         pipeline = {
@@ -1293,10 +1321,11 @@ export const passStorageStages = (limits, stage) => {
  * Whether the frame's recorded passes can be drawn, as gfxPassesDrawable
  * answers natively: the frame ready, its counts in bounds, every target it
  * names declared, every shader it draws built, every uniform slot in the
- * block, and no draw sampling the target its own pass draws into. A frame
- * that cannot is marked not ready, which `gfxPassesReady` reads.
+ * block, and no draw sampling the target its own pass draws into. `meshes`
+ * answers for a mesh draw's own part, and without it none can be drawn. A
+ * frame that cannot is marked not ready, which `gfxPassesReady` reads.
  */
-export const passesDrawable = (s, storages = 0) => {
+export const passesDrawable = (s, storages = 0, meshes = null) => {
   const st = s.GFX_PASS_STATE;
   const computes = st[PASS_COMPUTES];
   const commands = s.GFX_PASS_COMMANDS;
@@ -1324,7 +1353,7 @@ export const passesDrawable = (s, storages = 0) => {
     if (op === PASS_OP_PASS) {
       target = commands[at + 1];
       ok = has(target);
-    } else if (op === PASS_OP_DRAW) {
+    } else if (op === PASS_OP_DRAW || op === PASS_OP_MESH) {
       const shader = commands[at + 1];
       const slot = commands[at + 3];
       const instances = commands[at + 7];
@@ -1340,14 +1369,18 @@ export const passesDrawable = (s, storages = 0) => {
         // depth attachment: gfxPassDraw's refusal, held here too.
         (shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||
           passTargetDeep(s, target)) &&
-        commands[at + 2] >= 1 &&
+        // A shader with a vertex layout draws meshes, and one without does not.
+        (op === PASS_OP_MESH
+          ? meshes !== null
+          : commands[at + 2] >= 1 && !(shaders[shader * PASS_SHADER_INTS + PASS_SHADER_STRIDE] > 0)) &&
         Number.isInteger(slot) &&
         slot >= 0 &&
         slot < PASS_MAX_DRAWS &&
         Number.isInteger(instances) &&
         instances >= 1 &&
         instances <= PASS_MAX_INSTANCES &&
-        (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages));
+        (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages)) &&
+        (op === PASS_OP_DRAW || meshes.drawable(commands, at, st));
       for (let b = 4; ok && b < 7; b++) {
         const t = commands[at + b];
         ok = t !== target && (t === -1 || has(t));
@@ -1479,7 +1512,15 @@ export const createGfxPasses = async ({
   game.setup?.();
   const made = [];
   let current = null;
+  let meshes = null;
   try {
+    if (game.layout?.GFX_MESH_INSTANCES !== undefined) {
+      const file = await import("./page-gfx-mesh.mjs").catch((cause) => {
+        throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
+      });
+      meshes = file.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
+      made.push(meshes);
+    }
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
     const target = (w, h, f) => {
       const t = device.createTexture({
@@ -1567,17 +1608,27 @@ export const createGfxPasses = async ({
           visibility: passStorageStages(device.limits, stage),
           buffer: { type: "read-only-storage" },
         },
+        {
+          binding: PASS_FRAME_BINDING,
+          visibility,
+          buffer: { type: "uniform", minBindingSize: PASS_FRAME_BYTES },
+        },
       ],
     });
     const layout = device.createPipelineLayout({
       bindGroupLayouts: [groupLayout],
     });
-    const shaders = await buildPassShaders(device, storage, layout);
+    const shaders = await buildPassShaders(device, storage, layout, meshes);
     const uniforms = device.createBuffer({
       size: PASS_MAX_DRAWS * PASS_SLOT_BYTES,
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(uniforms);
+    const frame = device.createBuffer({
+      size: PASS_FRAME_BYTES,
+      usage: usage.UNIFORM | usage.COPY_DST,
+    });
+    made.push(frame);
     const storagePlaceholder = device.createBuffer({
       size: PASS_STORAGE_PLACEHOLDER_BYTES,
       usage: usage.STORAGE,
@@ -1645,7 +1696,9 @@ export const createGfxPasses = async ({
       placeholder,
       groupLayout,
       shaders,
+      meshes,
       uniforms,
+      frame,
       storagePlaceholder,
       storages,
       computes,
@@ -1933,6 +1986,7 @@ export const createGfxRenderer = ({
         },
         { binding: 5, resource: passes.nearest },
         { binding: PASS_STORAGE_BINDING, resource: { buffer } },
+        { binding: PASS_FRAME_BINDING, resource: { buffer: passes.frame } },
       ],
     });
     groupKeys[4 * g] = b1;
@@ -2009,6 +2063,7 @@ export const createGfxRenderer = ({
       const at = c * PASS_COMMAND_FLOATS;
       if (commands[at] === PASS_OP_PASS) {
         pass?.end();
+        passes.meshes?.begin();
         const keep = commands[at + 2] === 1;
         const depthView = depthViews[commands[at + 1]] ?? null;
         deep = depthView !== null;
@@ -2047,7 +2102,7 @@ export const createGfxRenderer = ({
         const w = Math.min(activeSide(s, t, active.width, false), made?.width ?? 0);
         const h = Math.min(activeSide(s, t, active.height, true), made?.height ?? 0);
         if (w >= 1 && h >= 1) pass.setViewport(0, 0, w, h, 0, 1);
-      } else if (pass !== null && commands[at] === PASS_OP_DRAW) {
+      } else if (pass !== null && (commands[at] === PASS_OP_DRAW || commands[at] === PASS_OP_MESH)) {
         const pipelines = passes.shaders[commands[at + 1]];
         const pipeline = deep ? pipelines?.deep : pipelines?.flat;
         if (pipeline === null || pipeline === undefined) {
@@ -2065,7 +2120,11 @@ export const createGfxRenderer = ({
           ),
           [commands[at + 3] * PASS_SLOT_BYTES],
         );
-        pass.draw(commands[at + 2], commands[at + 7]);
+        if (commands[at] === PASS_OP_MESH) {
+          passes.meshes.draw(pass, commands, at);
+        } else {
+          pass.draw(commands[at + 2], commands[at + 7]);
+        }
       }
     }
     pass?.end();
@@ -2238,7 +2297,7 @@ export const createGfxRenderer = ({
       pass.end();
     } else {
       const st = s.GFX_PASS_STATE;
-      const ready = passesDrawable(s, passes.storages.length);
+      const ready = passesDrawable(s, passes.storages.length, passes.meshes);
       st[PASS_GROUPS_BUILT] = 0;
       if (ready) {
         const draws = st[PASS_DRAWS];
@@ -2251,6 +2310,7 @@ export const createGfxRenderer = ({
             draws * PASS_SLOT_BYTES,
           );
         }
+        passes.meshes?.write(st, passes.frame);
         if (st[PASS_WRITES] > 0) {
           replayWrites(s, st[PASS_COMMANDS]);
         }

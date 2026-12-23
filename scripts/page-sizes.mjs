@@ -40,6 +40,7 @@ const CEILINGS = {
   "page-game.mjs": 5898, // measured 5,797
   "page-gfx-advice.mjs": 872, // measured 847
   "page-gfx-audio.mjs": 1366, // measured 1,327
+  "page-gfx-mesh.mjs": 2266, // measured 2,200
   "page-gfx-sprite.mjs": 2404, // measured 2,334
   "page-gfx.mjs": 22648, // measured 21,989
   "page-gpu.mjs": 6072, // measured 5,896
