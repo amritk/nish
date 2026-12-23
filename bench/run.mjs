@@ -1234,6 +1234,10 @@ const STD_COUNTED = [
     what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
   },
   {
+    name: "std-ui-app",
+    what: "a column of 16 bound rows drawn by nish/ui/app: one dirty frame and three clean ones a round, and a key press one round in 16",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
   },
