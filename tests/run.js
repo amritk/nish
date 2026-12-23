@@ -68238,9 +68238,11 @@ if (!only || "playground".includes(only)) {
     // COOP and COEP headers a host must send: a Run that prints, a refused
     // program's mark and terminal line, a line fed to a program that reads
     // stdin, Stop on a program that never ends, a share link that restores
-    // its source and runs nothing, and the layout at a laptop's and a phone's
-    // size. Every wait has a named deadline; a missing browser fails here,
-    // it is not skipped (CI's shard 1 installs Chromium for this section).
+    // its source and runs nothing, the layout at a laptop's and a phone's
+    // size, a write longer than the page lets wait, and a program that prints
+    // faster than the terminal reads. Every wait has a named deadline; a
+    // missing browser fails here, it is not skipped (CI's shard 1 installs
+    // Chromium for this section).
     const browserChecks = [
       "the server sends COOP and COEP, so the page is cross-origin isolated",
       "Run builds hello.ts and the terminal shows its output, the stage times and exit 0",
@@ -68256,6 +68258,8 @@ if (!only || "playground".includes(only)) {
       "at 1280x800 the toolbar, editor and terminal are in view and do not overlap",
       "at 390x844 the toolbar, editor and terminal are in view and do not overlap",
       "at 390x844 the terminal is below the editor",
+      "a program that prints in an endless loop leaves the page answering, and Stop takes effect within a second",
+      "a write longer than may wait to be shown reaches the terminal whole, an escape sequence across a cut included",
     ]
     const driver = String.raw`
       import { spawn } from "node:child_process"
@@ -68526,6 +68530,71 @@ if (!only || "playground".includes(only)) {
             await sized.close()
           })
         }
+
+        await attempt([wanted[15]], async () => {
+          // Twice what may wait to be shown, so it ends only if the page wakes
+          // the worker. Eight units repeat, so every cut at a multiple of 65536
+          // falls at one place in them: after seven, and stderr's own five for
+          // red, that is inside the colour sequence. Text the page put there
+          // would end the sequence, and the rest of it would show.
+          const lengthy = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const { page: long } = await open(lengthy)
+          await setSource(
+            long,
+            'export const main = (): number => {\n  let text = "\\x1b[33mxyz"\n  for (let i = 0; i < 16; i++) {\n    text = text + text\n  }\n  console.error("startup" + text + "end")\n  return 0\n}'
+          )
+          const seen = await runAndWait("the long write", 60000, long)
+          // The rows wrap wherever the terminal's width says.
+          const flat = seen.replace(/\s/g, "")
+          record(wanted[15], /^(xyz|yz|z)?(xyz){32,}endexit0$/.test(flat), seen)
+          await lengthy.close()
+        })
+
+        // Last, on a page of its own: without the run worker's wait for the
+        // terminal this page stops answering, and it must not take the checks
+        // above with it.
+        await attempt([wanted[14]], async () => {
+          const flooded = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const { page: flood } = await open(flooded)
+          await setSource(flood, 'export const main = (): number => {\n  while (true) {\n    console.log("x")\n  }\n}')
+          await flood.click("#run")
+          await waitFor("the endless print starts", 300000, flood, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
+          // The page answers a question only between its other work, so the
+          // time it takes is the output queued ahead of it. A page the
+          // program outruns falls further behind every second.
+          let slowest = 0
+          for (const end = Date.now() + 10000; Date.now() < end; ) {
+            const asked = Date.now()
+            await within("the page answers while the program prints", 5000, status(flood))
+            slowest = Math.max(slowest, Date.now() - asked)
+            await flood.waitForTimeout(250)
+          }
+          const still = await status(flood)
+          // From the click's own timestamp, which is when the browser took it,
+          // not when the page got round to it.
+          await flood.evaluate(() => {
+            const line = document.getElementById("status")
+            const times = (window.stopTimes = {})
+            document.getElementById("stop").addEventListener("click", (event) => (times.clicked = event.timeStamp), { capture: true, once: true })
+            const watch = new MutationObserver(() => {
+              if (line.textContent === "stopped") {
+                times.shown = performance.now()
+                watch.disconnect()
+              }
+            })
+            watch.observe(line, { childList: true, characterData: true, subtree: true })
+          })
+          await within("the click on Stop", 5000, flood.click("#stop"))
+          // Nothing the program printed may follow the line that says it stopped.
+          const seen = await waitFor("Stop shows in the terminal", 5000, flood, (seen, line) => line === "stopped" && /x\s+stopped\s*$/.test(seen))
+          const times = await flood.evaluate(() => window.stopTimes)
+          const took = Math.round(times.shown - times.clicked)
+          record(
+            wanted[14],
+            still === "running" && slowest < 1000 && took < 1000,
+            "status before Stop: " + still + "; slowest answer " + slowest + " ms; stopped in " + took + " ms\n" + seen
+          )
+        })
       } catch (error) {
         record("the browser checks run", false, error.stack ?? error)
       } finally {
