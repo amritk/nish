@@ -739,9 +739,12 @@ Some answers are not errors, or not the error you might expect:
   answers code 1 when a statement reads the view.
 - **The limit does not make a file from someone you do not trust safe to open.**
   SQLite can build a deeper expression out of several that each pass, and a
-  file made that way can overflow the stack and end your program, during
-  `PRAGMA quick_check` too. Open such a file in a separate process, and treat
-  that process crashing as a refusal of the file.
+  file made that way can overflow the stack, during `PRAGMA quick_check` too. In
+  a native build that ends your program, so open such a file in a separate
+  process, and treat that process crashing as a refusal of the file. Under
+  `--profile wasi` the program need not crash: its memory can be silently
+  corrupted, even in a separate process. Do not open a file from someone you do
+  not trust there.
 
 ## What it costs
 
