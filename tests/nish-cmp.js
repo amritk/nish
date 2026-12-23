@@ -35156,15 +35156,25 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
-  // std/regex.ts: `Regex.vm` takes the end the search found as its last parameter, where the reference's takes a boolean.
+  // std/regex.ts: `Regex.vm` takes the end the search found as its last parameter, where the reference's takes a boolean,
+  // and `Regex` counts its visits, so the class has one more field and `addThread` writes it.
   {
     changelog: "end a regex search's group pass where the match ends",
-    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, so a module that imports nish/regex declares it so; that line is the only one this excuses",
+    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, and `Regex` has a visit counter that `addThread` writes, so a module that imports nish/regex declares the three so; those lines are the only ones this excuses",
     undo: (text) =>
-      text.replace(
-        /^(declare [^\n]* @nish\.Regex\.vm\([^\n]*, i32 noundef), i32 noundef\)( #\d+)?$/gm,
-        "$1, i1 noundef zeroext)$2",
-      ),
+      text
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.vm\([^\n]*, i32 noundef), i32 noundef\)( #\d+)?$/gm,
+          "$1, i1 noundef zeroext)$2",
+        )
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.addThread\(%struct\.Regex\* noundef nonnull) align/gm,
+          "$1 readonly align",
+        )
+        .replace(
+          /^(%struct\.Regex = type \{[^\n]*?), double, double, i32, i32, i32,/gm,
+          "$1, i32, double, double, i32,",
+        ),
   },
   ...[
     "src/analysis/fill-dead.ts",
@@ -35184,7 +35194,7 @@ const DECLARED = [
     program,
     file: "regex.ll",
     changelog: "end a regex search's group pass where the match ends",
-    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, so the module gains that function and renumbers; no importer's own module moves past its declaration of `vm`",
+    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
   })),
 ]
 
