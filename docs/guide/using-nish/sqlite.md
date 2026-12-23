@@ -724,17 +724,19 @@ Some answers are not errors, or not the error you might expect:
   (maximum depth 100)`. Each `+`, `AND`, `OR` or `||` in a chain is a level, so
   a generated `id = 1 OR id = 2 OR …` reaches the limit at about a hundred
   terms: write `id IN (1, 2, …)`, whose list is not counted by its length.
-  A subquery inside an expression adds to the depth of the expressions around
-  it: 13 scalar subqueries, each directly inside the last, are refused. The same
-  limit refuses a chain of 100 views, each selecting from the last, and a
-  `WITH` table read 51 times in a `UNION ALL`, with the message `VIEWs and/or
-  subqueries nested too deep`. To raise the limit, build with
-  `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000`
+  Nested subqueries, views that read views, and `WITH` tables count towards the
+  same limit in ways that are hard to predict, so a statement can be refused
+  with no expression that deep. 13 scalar subqueries nested one directly in
+  another are refused, and so is a chain of 100 views. The message is the one
+  above or `VIEWs and/or subqueries nested too deep`. To raise the limit, build
+  with `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000`
   ([compile-time options](cli.md#sqlite-is-linked-when-your-program-calls-it)); a deeper limit takes more stack.
-- **A database file can be refused for its schema.** The limit holds for the
-  views, indexes and generated columns stored in a file, whoever wrote it. The
-  first statement that reads such a file's schema answers code 11
-  (`SQLITE_CORRUPT`) and a message that starts `malformed database schema`.
+- **A database file can be refused for its schema.** An expression more than 100
+  levels deep in a view, index or generated column stored in a file is refused
+  too, whoever wrote the file. The first statement that reads the file's schema
+  answers code 11 (`SQLITE_CORRUPT`) and a message that starts `malformed
+  database schema`. A stored view that is refused for its nesting instead
+  answers code 1 when a statement reads the view.
 
 ## What it costs
 

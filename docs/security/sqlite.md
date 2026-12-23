@@ -888,17 +888,15 @@ program's own statements, and the schema of a database file, which is the
 file's author's text rather than the program's. A statement past it answers
 `SQLITE_ERROR`; a schema past it answers `SQLITE_CORRUPT`.
 
-SQLite applies the same number in three more places, each answering
-`SQLITE_ERROR`:
-
-- A subquery inside an expression adds its depth to that of every expression
-  around it, so 13 scalar subqueries, each directly inside the last, are past
-  the limit.
-- A chain of 100 views, each selecting from the last, is refused, and so is a
-  chain of 100 common table expressions.
-- Once a statement has opened 100 cursors, one for each table or subquery it
-  reads, a common table expression read after that is refused. One read 51
-  times in a `UNION ALL` is past it.
+SQLite compares the same number with other counts as well: the depth of nested
+subqueries added together, the views and common table expressions being
+expanded, and the cursors a statement has opened by the time it reads a common
+table expression. So a statement can answer `SQLITE_ERROR` with no expression
+near 100 deep. The test pins one boundary of each: 13 scalar subqueries nested
+one directly in another, a chain of 100 views, and a common table expression
+over one table read 51 times in a `UNION ALL`. A view in a file that is past
+one of these is refused when a statement reads the view, not when the schema is
+read.
 
 The limit is 100 and not SQLite's default of 1000 because 1000 does not fit
 every stack a program runs SQLite on. The most stack one statement used, in
@@ -917,8 +915,9 @@ A thread other than the main one has 512 KiB on macOS, and a wasi module has
 took 177 KiB in the largest build and 48 KiB on wasm32. The figures are
 measurements, not checks: the test pins the limit on a 256 KiB stack.
 
-The limit does not count subqueries in a `FROM` clause, and it is not a bound on
-the stack a whole schema uses. SQL-10 covers the depth of an expression only.
+The limit is not a bound on the stack a whole schema uses. In particular,
+subqueries nested in a `FROM` clause can go past 100. SQL-10 covers the depth
+of an expression only.
 
 `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000` gives a program whose own SQL
 nests deeper SQLite's default back, and needs the stack above; `=0` removes the
@@ -960,7 +959,9 @@ Besides the cursor tests under [Cursors](#cursors):
 ("link/std_sqlite_expr_depth: exits with 0 and stdout matches expected.out"):
 a view, a partial index and a generated column in a file's schema, and a
 statement of the program's, are read at 99 levels and refused at 101 and at
-200,000; views nested 99 deep are read and 101 deep refused.
+200,000. A chain of 99 views is read and one of 100 refused, 12 nested scalar
+subqueries are accepted and 13 refused, and a common table expression is read
+50 times and refused at 51.
 
 In `tests/run.js`, section `sqlite-link`:
 
