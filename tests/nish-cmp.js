@@ -35156,6 +35156,13 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // WP70 S2 (#2041): nish/json-recover is a module the seed's standard library lacks.
+  ...["bench/std-json-recover.ts", "tests/link/std_json_recover/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "jsonc-parser's recovery, as @stoplight/json drives it",
+    why: "a program new in this change: it imports nish/json-recover, which the reference's standard library does not have, so the reference refuses it",
+  })),
 ]
 
 /**
