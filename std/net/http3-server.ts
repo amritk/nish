@@ -61,8 +61,11 @@
  * no_application_protocol (0x0178; RFC 9114 §3.1).
  *
  * **Sending.** `flush` writes each touched slot's datagrams with
- * `quicListenerTakeFlight`, a paced flight at a time in one `udpSendTo` with
- * GSO where the platform has it and one datagram at a time where it does not.
+ * `quicListenerTakeFlight`, a paced flight at a time, and hands the flights of
+ * all the slots to the kernel together: one `udpSendBatch`, each flight a
+ * message with GSO, where the platform has it, and one datagram at a time where
+ * it does not. What the kernel refuses of a batch, and all that follows it, is
+ * sent flight by flight, so one slot's refused send never drops another's.
  * Each flight goes with the ECN codepoint its connection marked it with
  * (`QuicFlight.ecn`, RFC 9000 §13.4), so the peer's ACK_ECN counts are
  * validated and a CE mark shrinks the window. Where the platform sends no ECN
@@ -121,7 +124,7 @@
  * implementation. Private names carry the `http3Server` prefix
  * (`docs/wp26-stdlib.md` §3e).
  */
-import { udpRecvFrom, udpSendTo } from "nish:net"
+import { udpRecvFrom, udpSendBatch, udpSendTo } from "nish:net"
 import { Secret } from "nish:secret"
 import { BufferPool } from "nish/net/buffer-pool"
 import { HttpDate } from "nish/net/http1-server"
@@ -129,6 +132,7 @@ import { Http3Config, Http3Connection, http3ConfigFault } from "nish/net/http3"
 import { H3_NO_ERROR, h3Count } from "nish/net/http3-frame"
 import {
   QUIC_CONN_CID_LENGTH,
+  QUIC_CONN_DATAGRAM_MAX,
   QUIC_CONN_DATAGRAM_SIZE,
   QUIC_CONN_ENTROPY_SIZE,
   QUIC_CONN_LOCAL_CIDS,
@@ -177,6 +181,9 @@ const H3_SERVER_RECEIVE_SIZE: i32 = 65536
 /** The bytes of the largest flight `flush` writes at once: `QUIC_LISTENER_FLIGHT_MAX` datagrams. */
 const H3_SERVER_FLIGHT_BYTES: i32 = QUIC_LISTENER_FLIGHT_MAX * QUIC_CONN_DATAGRAM_SIZE
 
+/** The most messages `drain` hands the kernel at once: what one `sendmmsg` of `udpSendBatch` carries. */
+const H3_SERVER_BATCH: i32 = 64
+
 /** Index entries per slot: its local connection IDs, then the client's original DCID. */
 const H3_SERVER_KEYS: i32 = QUIC_CONN_LOCAL_CIDS + 1
 
@@ -209,6 +216,26 @@ const http3ServerBucket = (time: i64): i32 => toI32(time % toI64(2048))
 
 /** The words of the wheel's bitmap: `H3_SERVER_WHEEL / 64`. */
 const H3_SERVER_WHEEL_WORDS: i32 = 32
+
+/**
+ * `udpSendBatch`, answering how many messages the kernel took and 0 for a batch
+ * it refused. The `Result` is arena memory, so it is released here: kept, it
+ * would cost a server 16 bytes a flush for as long as it runs.
+ */
+const http3ServerSendBatch = (
+  fd: i32,
+  buf: readonly u8[],
+  offs: readonly i32[],
+  lens: readonly i32[],
+  to: readonly u8[],
+  toOffs: readonly i32[],
+  segs: readonly i32[],
+  ecns: readonly i32[],
+  count: i32
+): i32 => {
+  using scope = arena()
+  return udpSendBatch(fd, buf, offs, lens, to, toOffs, segs, ecns, count).unwrapOr(H3_SERVER_ZERO)
+}
 
 /**
  * `count` copies of `value`, built by `push`, so a negative `count` gives an
@@ -737,9 +764,20 @@ export class Http3Server {
    * on the address a session started from keeps its own copy.
    */
   addresses: u8[][]
-  /** What `receive` reads into, and where `flush` writes a flight. */
+  /** What `receive` reads into, and where `flush` writes every slot's flights, one after another. */
   private rx: u8[]
   private tx: u8[]
+  /** The messages in `tx` not yet sent: where each starts, its length, segment size and ECN codepoint. */
+  private batchOffs: i32[]
+  private batchLens: i32[]
+  private batchSegs: i32[]
+  private batchEcns: i32[]
+  /** Each message's own copy of its address, since a slot is freed, or moves, before `drain` runs. */
+  private batchTo: u8[]
+  /** The address of the one message `drain` is sending by itself. */
+  private batchOne: u8[]
+  /** Where in `batchTo` each address starts: `H3_SERVER_ADDRESS` bytes apart, set once. */
+  private batchToOffs: i32[]
   private from: u8[]
   private meta: i32[]
   /**
@@ -780,6 +818,9 @@ export class Http3Server {
   private micros: i64 = -1
   /** The UDP socket every datagram is read from and sent on, as the constructor was given it. */
   fd: i32 = -1
+  /** The messages waiting in `tx`, and the bytes of it they fill. */
+  private batchCount: i32 = 0
+  private batchUsed: i32 = 0
   private readyHead: i32 = 0
   private readyCount: i32 = 0
   private dirtyCount: i32 = 0
@@ -883,6 +924,16 @@ export class Http3Server {
     }
     this.rx = new Array<u8>(H3_SERVER_RECEIVE_SIZE)
     this.tx = new Array<u8>(H3_SERVER_FLIGHT_BYTES)
+    this.batchOffs = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchLens = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchSegs = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchEcns = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
+    this.batchTo = new Array<u8>(H3_SERVER_BATCH * H3_SERVER_ADDRESS)
+    this.batchOne = new Array<u8>(H3_SERVER_ADDRESS)
+    this.batchToOffs = []
+    for (let i: i32 = 0; i < H3_SERVER_BATCH; i++) {
+      this.batchToOffs.push(i * H3_SERVER_ADDRESS)
+    }
     this.from = new Array<u8>(H3_SERVER_ADDRESS)
     this.meta = [H3_SERVER_ZERO, H3_SERVER_ZERO]
     this.flight = new QuicFlight()
@@ -1193,7 +1244,7 @@ export class Http3Server {
     if (this.listener.handleWindow(buf, at, len, address, now, answer) !== QUIC_LISTEN_ACCEPT) {
       const reply: i32 = toI32(answer.reply.length)
       if (reply > 0) {
-        this.send(answer.reply, reply, address, H3_SERVER_ZERO, H3_SERVER_ZERO)
+        this.send(answer.reply, H3_SERVER_ZERO, reply, address, H3_SERVER_ZERO, H3_SERVER_ZERO)
       }
       return
     }
@@ -1452,16 +1503,16 @@ export class Http3Server {
   }
 
   /**
-   * Sends `buf[0 .. len)` to `to` with the ECN codepoint `ecn`, cut into
+   * Sends `buf[at .. at + len)` to `to` with the ECN codepoint `ecn`, cut into
    * `segment`-byte datagrams when it is above 0; answers whether it went.
    */
-  private send(buf: u8[], len: i32, to: u8[], segment: i32, ecn: i32): boolean {
-    if (len < 0 || len > toI32(buf.length)) {
-      // Never taken: every caller sends the first `len` bytes of `buf`, a
-      // count its writer answered for the buffer it wrote into.
+  private send(buf: u8[], at: i32, len: i32, to: u8[], segment: i32, ecn: i32): boolean {
+    if (at < 0 || len < 0 || at > toI32(buf.length) || len > toI32(buf.length) - at) {
+      // Never taken: every caller sends a window its writer answered for the
+      // buffer it wrote into.
       return false
     }
-    const sent: i32 = udpSendTo(this.fd, buf, 0, len, to, segment, ecn)
+    const sent: i32 = udpSendTo(this.fd, buf, at, len, to, segment, ecn)
     if (sent >= 0) {
       return true
     }
@@ -1477,39 +1528,149 @@ export class Http3Server {
       mark = H3_SERVER_ZERO
     }
     const step: i32 = segment > 0 ? segment : len
-    if (step <= 0 || len > toI32(buf.length)) {
-      // Never taken past an empty send: `len` was checked above and
-      // `udpSendTo` does not resize `buf`.
-      return len === 0
+    if (step <= 0) {
+      return true
     }
-    let p: i32 = 0
-    while (p >= 0 && p < len) {
-      // The datagram's end: `p + step` when that is short of `len`, so it fits an i32.
-      const q: i32 = p < len - step ? toI32(toI64(p) + toI64(step)) : len
-      if (q < p || q > toI32(buf.length)) {
-        // Never taken: `p <= q <= len`, and `len` fits `buf`.
+    let left: i32 = len
+    let p: i32 = at
+    while (left > 0) {
+      const n: i32 = left < step ? left : step
+      if (p < 0 || p > toI32(buf.length) - n) {
+        // Never taken: `p + left` is the window's end, which fits `buf`.
         return false
       }
-      let one: i32 = udpSendTo(this.fd, buf, p, q - p, to, H3_SERVER_ZERO, mark)
+      let one: i32 = udpSendTo(this.fd, buf, p, n, to, H3_SERVER_ZERO, mark)
       if (one === H3_SERVER_UNSUPPORTED && mark !== 0) {
         // No ECN here: this datagram and the rest go unmarked and no slot
         // marks again. The packets just counted as marked fail their
         // connection's validation.
         this.unmark()
         mark = H3_SERVER_ZERO
-        if (q > toI32(buf.length)) {
+        if (p > toI32(buf.length) - n) {
           // Never taken: `unmark` does not resize `buf`.
           return false
         }
-        one = udpSendTo(this.fd, buf, p, q - p, to, H3_SERVER_ZERO, mark)
+        one = udpSendTo(this.fd, buf, p, n, to, H3_SERVER_ZERO, mark)
       }
       if (one < 0) {
         this.sendErrors = h3Count(this.sendErrors)
         return false
       }
-      p = q
+      left -= n
+      p = toI32(toI64(p) + toI64(n))
     }
     return true
+  }
+
+  /**
+   * Leaves the `len` bytes just written at `tx[batchUsed]` for `drain` to send
+   * to `to`, and drains when `drainNow` is set or `tx` or the batch has no room for
+   * another. Between calls `tx` always has `QUIC_CONN_DATAGRAM_MAX` bytes free
+   * from `batchUsed`, so whatever a slot has due is never held up by what the
+   * slots before it left. Answers whether the message went, true while it waits.
+   */
+  private queue(len: i32, to: u8[], segment: i32, ecn: i32, drainNow: boolean): boolean {
+    const i: i32 = this.batchCount
+    const used: i32 = this.batchUsed
+    const offs: i32[] = this.batchOffs
+    const lens: i32[] = this.batchLens
+    const segs: i32[] = this.batchSegs
+    const ecns: i32[] = this.batchEcns
+    const all: u8[] = this.batchTo
+    if (
+      i < 0 ||
+      i >= toI32(offs.length) ||
+      i >= toI32(lens.length) ||
+      i >= toI32(segs.length) ||
+      i >= toI32(ecns.length) ||
+      len < 0 ||
+      len > H3_SERVER_FLIGHT_BYTES - used
+    ) {
+      // Never taken: a full batch was drained when it filled, and `len` was
+      // written into what `tx` had left.
+      return false
+    }
+    offs[i] = used
+    lens[i] = len
+    segs[i] = segment
+    ecns[i] = ecn
+    const base: i64 = toI64(i) * toI64(H3_SERVER_ADDRESS)
+    for (let k: i32 = 0; k < H3_SERVER_ADDRESS && k < toI32(to.length); k++) {
+      const into: i64 = base + toI64(k)
+      if (into >= 0 && into < toI64(all.length)) {
+        all[toI32(into)] = to[k]
+      }
+    }
+    this.batchCount = i + 1
+    this.batchUsed = toI32(toI64(used) + toI64(len))
+    if (
+      drainNow ||
+      this.batchCount >= H3_SERVER_BATCH ||
+      this.batchUsed > H3_SERVER_FLIGHT_BYTES - QUIC_CONN_DATAGRAM_MAX
+    ) {
+      return this.drain()
+    }
+    return true
+  }
+
+  /**
+   * Sends every message waiting in `tx`, in one `udpSendBatch` as far as the
+   * kernel takes them, and answers whether the last one went.
+   *
+   * The kernel stops at the first message it refuses and says only how many
+   * went before it, so that one and every one after it go by `send`, each to
+   * its own answer: one client's unreachable address, or a full socket, costs
+   * the other clients' datagrams nothing, and each datagram that does not go is
+   * counted as it is without a batch. A platform that refuses a segmented or
+   * marked batch (Darwin) refuses it before sending any of it, and `send` then
+   * finds out which of the two it lacks.
+   */
+  private drain(): boolean {
+    const count: i32 = this.batchCount
+    this.batchCount = 0
+    this.batchUsed = 0
+    let i: i32 = 0
+    if (count > 1) {
+      i = http3ServerSendBatch(
+        this.fd,
+        this.tx,
+        this.batchOffs,
+        this.batchLens,
+        this.batchTo,
+        this.batchToOffs,
+        this.batchSegs,
+        this.batchEcns,
+        count
+      )
+    }
+    const offs: i32[] = this.batchOffs
+    const lens: i32[] = this.batchLens
+    const segs: i32[] = this.batchSegs
+    const ecns: i32[] = this.batchEcns
+    const all: u8[] = this.batchTo
+    const to: u8[] = this.batchOne
+    let went: boolean = true
+    while (
+      i >= 0 &&
+      i < count &&
+      i < toI32(offs.length) &&
+      i < toI32(lens.length) &&
+      i < toI32(segs.length) &&
+      i < toI32(ecns.length)
+    ) {
+      const base: i64 = toI64(i) * toI64(H3_SERVER_ADDRESS)
+      for (let k: i32 = 0; k < toI32(to.length); k++) {
+        const from: i64 = base + toI64(k)
+        if (from >= 0 && from < toI64(all.length)) {
+          to[k] = all[toI32(from)]
+        }
+      }
+      // Once a send found the platform marks nothing, the rest go unmarked.
+      const mark: i32 = this.ecn ? ecns[i] : H3_SERVER_ZERO
+      went = this.send(this.tx, offs[i], lens[i], to, segs[i], mark)
+      i++
+    }
+    return went
   }
 
   /** The platform sends no ECN: no slot's connection marks from now on. */
@@ -1534,6 +1695,7 @@ export class Http3Server {
       const count: i32 = this.dirtyCount
       // Past the first term, never taken: `dirty` pushes only below the stack's length.
       if (count <= 0 || count > toI32(stack.length)) {
+        this.drain()
         return
       }
       const top: i32 = count - 1
@@ -1576,9 +1738,9 @@ export class Http3Server {
     // there, alone (RFC 9000 §9.1); asking for it runs the connection's
     // timers first, so a validation that ran out has moved it back before
     // the flight below picks where it goes.
-    const probe: i32 = quic.takeProbeInto(this.tx, H3_SERVER_ZERO, now)
+    const probe: i32 = quic.takeProbeInto(this.tx, this.batchUsed, now)
     if (probe > 0) {
-      this.send(this.tx, probe, quic.probeAddress, H3_SERVER_ZERO, H3_SERVER_ZERO)
+      this.queue(probe, quic.probeAddress, H3_SERVER_ZERO, H3_SERVER_ZERO, false)
     }
     if (quic.pathKnown) {
       const current: u8[] = quic.sendAddress()
@@ -1587,13 +1749,14 @@ export class Http3Server {
       }
     }
     let retried: boolean = false
+    let flights: i32 = 0
     for (let guard: i32 = 0; guard < 64; guard++) {
       const n: i32 = quicListenerTakeFlight(
         quic,
         now,
         this.tx,
-        H3_SERVER_ZERO,
-        toI32(this.tx.length),
+        this.batchUsed,
+        H3_SERVER_FLIGHT_BYTES - this.batchUsed,
         this.flight
       )
       if (n <= 0 && !retried) {
@@ -1606,16 +1769,20 @@ export class Http3Server {
         break
       }
       const segment: i32 = this.flight.count > 1 ? this.flight.segment : H3_SERVER_ZERO
-      if (!this.send(this.tx, n, to, segment, this.flight.ecn)) {
+      // The first waits for the other slots'. From the second on each goes at
+      // once, so a connection with a lot to send stops taking packets, which
+      // its recovery counts as sent, as soon as the socket refuses one.
+      flights++
+      if (!this.queue(n, to, segment, this.flight.ecn, flights > 1)) {
         break
       }
       retried = false
     }
     if (quic.closed()) {
       // The CONNECTION_CLOSE goes whatever the pacer says: nothing follows it.
-      const n: i32 = quic.takeDatagramInto(this.tx, H3_SERVER_ZERO, now)
+      const n: i32 = quic.takeDatagramInto(this.tx, this.batchUsed, now)
       if (n > 0) {
-        this.send(this.tx, n, to, H3_SERVER_ZERO, quic.datagramEcn)
+        this.queue(n, to, H3_SERVER_ZERO, quic.datagramEcn, false)
       }
       this.release(slot)
       return

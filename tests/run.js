@@ -4942,12 +4942,12 @@ if (!only || "net_udp".includes(only)) {
     const r = spawnSync(gsoExe, [], { encoding: "utf8", timeout: 10000 })
     const linux = process.platform === "linux"
     const want = linux
-      ? "send ok 6\nb 3 400 400 200 7 -11\nc 1200 1200 5 600 600 -11\n0\n"
+      ? "send ok 6\nb 3/1 400/3 400/3 200/3 7/2 -11\nc 1200/2 1200/2 5/0 600/1 600/1 -11\n0\n"
       : "send err 95\nb -11\nc -11\n0\n"
     check(
       linux
-        ? "net_udp_batch_gso: one udpSendBatch with two segment sizes and plain messages to two receivers arrives as ten intact datagrams from its sender"
-        : `net_udp_batch_gso: on ${process.platform} a segment above 0 answers Err(95) and sends nothing`,
+        ? "net_udp_batch_gso: one udpSendBatch with two segment sizes, three ECN marks and plain messages to two receivers arrives as ten intact datagrams from its sender, each with its own mark"
+        : `net_udp_batch_gso: on ${process.platform} a segment or mark above 0 answers Err(95) and sends nothing`,
       r.status === 0 && r.stdout === want,
       `exit ${r.status} signal ${r.signal}\nstdout: ${JSON.stringify(r.stdout)}\nwant: ${JSON.stringify(want)}\nstderr: ${r.stderr}`
     )
