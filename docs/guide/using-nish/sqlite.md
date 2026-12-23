@@ -718,7 +718,7 @@ Some answers are not errors, or not the error you might expect:
   is retired, which takes some two billion opens or prepares. When no slot is left, `openDatabase` and `prepare` fail with
   `SQLITE_NOMEM` and the message `out of memory`. Close and finalize what you
   are done with.
-- **An expression more than 100 levels deep is refused.** `nish` builds SQLite
+- **An expression written more than 100 levels deep is refused.** `nish` builds SQLite
   with a limit of 100, where SQLite's own default is 1000. `prepare` and `exec`
   answer code 1 (`SQLITE_ERROR`) and the message `Expression tree is too large
   (maximum depth 100)`. Each `+`, `AND`, `OR` or `||` in a chain is a level, so
@@ -731,12 +731,17 @@ Some answers are not errors, or not the error you might expect:
   above or `VIEWs and/or subqueries nested too deep`. To raise the limit, build
   with `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000`
   ([compile-time options](cli.md#sqlite-is-linked-when-your-program-calls-it)); a deeper limit takes more stack.
-- **A database file can be refused for its schema.** An expression more than 100
-  levels deep in a view, index or generated column stored in a file is refused
+- **A database file can be refused for its schema.** An expression written more
+  than 100 levels deep in a view, index or generated column stored in a file is refused
   too, whoever wrote the file. The first statement that reads the file's schema
   answers code 11 (`SQLITE_CORRUPT`) and a message that starts `malformed
   database schema`. A stored view that is refused for its nesting instead
   answers code 1 when a statement reads the view.
+- **The limit does not make a file from someone you do not trust safe to open.**
+  SQLite can build a deeper expression out of several that each pass, and a
+  file made that way can overflow the stack and end your program, during
+  `PRAGMA quick_check` too. Open such a file in a separate process, and treat
+  that process crashing as a refusal of the file.
 
 ## What it costs
 
