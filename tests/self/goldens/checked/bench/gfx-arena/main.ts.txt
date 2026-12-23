@@ -52,9 +52,6 @@ import NishGfxShader from "nish/gpu/sys" -> struct NishGfxShader
 import NishGfxTexture from "nish/gpu/sys" -> struct NishGfxTexture
 import NishGfxView from "nish/gpu/sys" -> struct NishGfxView
 import NISHGFX_ERROR_DEVICE_LOST from "nish/gpu/sys" -> const NISHGFX_ERROR_DEVICE_LOST
-import NISHGFX_DEPTH_ATTACHED from "nish/gpu/sys" -> const NISHGFX_DEPTH_ATTACHED
-import NISHGFX_DEPTH_TEST from "nish/gpu/sys" -> const NISHGFX_DEPTH_TEST
-import NISHGFX_DEPTH_TEST_WRITE from "nish/gpu/sys" -> const NISHGFX_DEPTH_TEST_WRITE
 import NISHGFX_CREATED_BUFFERS from "nish/gpu/sys" -> const NISHGFX_CREATED_BUFFERS
 import NISHGFX_CREATED_TEXTURES from "nish/gpu/sys" -> const NISHGFX_CREATED_TEXTURES
 import NISHGFX_ERROR_NONE from "nish/gpu/sys" -> const NISHGFX_ERROR_NONE
@@ -91,6 +88,7 @@ import nishgfx_offscreen_create_format from "nish/gpu/sys" -> function @nishgfx_
 import nishgfx_offscreen_release from "nish/gpu/sys" -> function @nishgfx_offscreen_release
 import nishgfx_offscreen_view from "nish/gpu/sys" -> function @nishgfx_offscreen_view
 import nishgfx_pass_begin from "nish/gpu/sys" -> function @nishgfx_pass_begin
+import nishgfx_pass_begin_depth from "nish/gpu/sys" -> function @nishgfx_pass_begin_depth
 import nishgfx_pass_draw from "nish/gpu/sys" -> function @nishgfx_pass_draw
 import nishgfx_pass_draw_indexed from "nish/gpu/sys" -> function @nishgfx_pass_draw_indexed
 import nishgfx_pass_end from "nish/gpu/sys" -> function @nishgfx_pass_end
@@ -104,7 +102,7 @@ import nishgfx_pipeline_create from "nish/gpu/sys" -> function @nishgfx_pipeline
 import nishgfx_pipeline_desc_attribute from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_attribute
 import nishgfx_pipeline_desc_blend from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_blend
 import nishgfx_pipeline_desc_cull from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_cull
-import nishgfx_pipeline_desc_depth from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_depth
+import nishgfx_pipeline_desc_depth_state from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_depth_state
 import nishgfx_pipeline_desc_instance_attribute from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_instance_attribute
 import nishgfx_pipeline_desc_instances from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_instances
 import nishgfx_pipeline_desc_new from "nish/gpu/sys" -> function @nishgfx_pipeline_desc_new
@@ -160,9 +158,10 @@ import GFX_MAX_TEXELS from "nish/gfx/texture" -> const GFX_MAX_TEXELS
 import GFX_TEXELS from "nish/gfx/texture" -> const GFX_TEXELS
 import GFX_TEXTURES from "nish/gfx/texture" -> const GFX_TEXTURES
 import GFX_COMMAND_FLOATS from "nish/gfx/pass" -> const GFX_COMMAND_FLOATS
-import GFX_DEPTH_OFF from "nish/gfx/pass" -> const GFX_DEPTH_OFF
-import GFX_DEPTH_TEST from "nish/gfx/pass" -> const GFX_DEPTH_TEST
-import GFX_DEPTH_TEST_WRITE from "nish/gfx/pass" -> const GFX_DEPTH_TEST_WRITE
+import GFX_COMPARE_ALWAYS from "nish/gfx/pass" -> const GFX_COMPARE_ALWAYS
+import GFX_FORMAT_DEPTH24 from "nish/gfx/pass" -> const GFX_FORMAT_DEPTH24
+import GFX_FORMAT_DEPTH32F from "nish/gfx/pass" -> const GFX_FORMAT_DEPTH32F
+import GFX_FORMAT_NONE from "nish/gfx/pass" -> const GFX_FORMAT_NONE
 import GFX_COMPUTE_UNIFORM_BINDING from "nish/gfx/pass" -> const GFX_COMPUTE_UNIFORM_BINDING
 import GFX_MAX_COMMANDS from "nish/gfx/pass" -> const GFX_MAX_COMMANDS
 import GFX_MAX_COMPUTES from "nish/gfx/pass" -> const GFX_MAX_COMPUTES
@@ -202,7 +201,9 @@ import GFX_PASS_TARGETS from "nish/gfx/pass" -> const GFX_PASS_TARGETS
 import GFX_PASS_TARGETS_AT from "nish/gfx/pass" -> const GFX_PASS_TARGETS_AT
 import GFX_PASS_UNIFORMS from "nish/gfx/pass" -> const GFX_PASS_UNIFORMS
 import GFX_PASS_WRITES from "nish/gfx/pass" -> const GFX_PASS_WRITES
+import GFX_SHADER_COMPARE_AT from "nish/gfx/pass" -> const GFX_SHADER_COMPARE_AT
 import GFX_SHADER_CULL_AT from "nish/gfx/pass" -> const GFX_SHADER_CULL_AT
+import GFX_SHADER_DEPTH_AT from "nish/gfx/pass" -> const GFX_SHADER_DEPTH_AT
 import GFX_SHADER_INTS from "nish/gfx/pass" -> const GFX_SHADER_INTS
 import GFX_SHADER_LAYOUT_AT from "nish/gfx/pass" -> const GFX_SHADER_LAYOUT_AT
 import GFX_STORAGE_BINDING from "nish/gfx/pass" -> const GFX_STORAGE_BINDING
@@ -382,10 +383,11 @@ struct GfxPassBuilt (class) size=8 align=8
   field pipeline: NishGfxPipeline | null index=0 offset=0 readonly
   constructor -> @nish.GfxPassBuilt.constructor
   method setOn -> @nish.GfxPassBuilt.setOn
-struct GfxPassPipeline (class) size=24 align=8
+struct GfxPassPipeline (class) size=32 align=8
   field pipeline: GfxPassBuilt index=0 offset=0 readonly
-  field deep: GfxPassBuilt index=1 offset=8 readonly
-  field usable: boolean index=2 offset=16
+  field depth24: GfxPassBuilt index=1 offset=8 readonly
+  field depth32: GfxPassBuilt index=2 offset=16 readonly
+  field usable: boolean index=3 offset=24
   constructor -> @nish.GfxPassPipeline.constructor
   method setOn -> @nish.GfxPassPipeline.setOn
 struct GfxPassShaders (class) size=256 align=8
@@ -523,7 +525,7 @@ struct GfxComputeRun (class) size=8 align=8
   constructor -> @nish.GfxComputeRun.constructor
 struct GfxPassRun (class) size=24 align=8
   field pass: NishGfxPass | null index=0 offset=0 readonly
-  field deep: boolean index=1 offset=8 readonly
+  field depth: i32 index=1 offset=8 readonly
   field mesh: i32 index=2 offset=12
   field shader: i32 index=3 offset=16
   constructor -> @nish.GfxPassRun.constructor
@@ -1397,28 +1399,32 @@ function gfxPassForgetGroups(): void -> @nish.gfxPassForgetGroups
   sharedWrite: +0:5
   stackSites=0 stackLocals=0
   local -1:12 i: i32 (let)
-function gfxPassTargetDeep(i: i32): boolean -> @nish.______std_gfx$.gfxPassTargetDeep
+function targetDepthFormat(i: i32): i32 -> @nish.______std_gfx$.targetDepthFormat
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.gfxPassTargetMade nish.gfxPassTargetU32
   stackSites=0 stackLocals=0
-  callee +0:3 gfxPassTargetMade -> @nish.gfxPassTargetMade
-  callee +0:33 gfxPassTargetU32 -> @nish.gfxPassTargetU32
-function gfxPassAnyTargetDeep(): boolean -> @nish.gfxPassAnyTargetDeep
+  callee +0:8 gfxPassTargetMade -> @nish.gfxPassTargetMade
+  local +3:9 format: u32 (const)
+  callee +3:23 gfxPassTargetU32 -> @nish.gfxPassTargetU32
+function anyTargetHasDepth(format: i32): boolean -> @nish.anyTargetHasDepth
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.______std_gfx$.gfxPassTargetDeep
+  calls: nish.______std_gfx$.targetDepthFormat
   stackSites=0 stackLocals=0
   local +0:7 any: boolean (let)
   local +1:12 i: i32 (let)
-  callee +2:11 gfxPassTargetDeep -> @nish.______std_gfx$.gfxPassTargetDeep
-function gfxPassDeepMode(depth: i32): i32 -> @nish.gfxPassDeepMode
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
-function shaderInt(i: i32, field: i32): i32 -> @nish.shaderInt
+  callee +2:11 targetDepthFormat -> @nish.______std_gfx$.targetDepthFormat
+function shaderBits(i: i32, field: i32): i32 -> @nish.shaderBits
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
-  local +4:9 value: i32 (const)
+function shaderInt(i: i32, field: i32): i32 -> @nish.shaderInt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: field i
+  calls: nish.shaderBits
+  stackSites=0 stackLocals=0
+  local +0:9 value: i32 (const)
+  callee +0:22 shaderBits -> @nish.shaderBits
 function shaderSlot(i: i32): i32 -> @nish.shaderSlot
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
@@ -1448,7 +1454,7 @@ function GfxPassBuilt.constructor(this: GfxPassBuilt, gpu: GpuContext, source: G
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=true sharedWrite=true
   sharedWrite: +0:11
   escaping: i
-  calls: nish.attributeInt nish.gfxPassShaderEntry nish.shaderInt nish_arena_mark nish_arena_release nish_str_index_of nish_str_index_of_from nishgfx_pipeline_create nishgfx_pipeline_desc_attribute nishgfx_pipeline_desc_blend nishgfx_pipeline_desc_cull nishgfx_pipeline_desc_depth nishgfx_pipeline_desc_instance_attribute nishgfx_pipeline_desc_instances nishgfx_pipeline_desc_new nishgfx_pipeline_desc_pass_layout
+  calls: nish.attributeInt nish.gfxPassShaderEntry nish.shaderBits nish.shaderInt nish_arena_mark nish_arena_release nish_str_index_of nish_str_index_of_from nishgfx_pipeline_create nishgfx_pipeline_desc_attribute nishgfx_pipeline_desc_blend nishgfx_pipeline_desc_cull nishgfx_pipeline_desc_depth_state nishgfx_pipeline_desc_instance_attribute nishgfx_pipeline_desc_instances nishgfx_pipeline_desc_new nishgfx_pipeline_desc_pass_layout
   pointer this: size=8 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   pointer source: size=16 writesThrough=true captured=false
@@ -1485,9 +1491,15 @@ function GfxPassBuilt.constructor(this: GfxPassBuilt, gpu: GpuContext, source: G
   callee +23:11 attributeInt -> @nish.attributeInt
   callee +24:15 nishgfx_pipeline_desc_attribute -> @nishgfx_pipeline_desc_attribute
   callee +25:15 nishgfx_pipeline_desc_instance_attribute -> @nishgfx_pipeline_desc_instance_attribute
-  callee +29:15 nishgfx_pipeline_desc_depth -> @nishgfx_pipeline_desc_depth
-  callee +32:51 nishgfx_pipeline_create -> @nishgfx_pipeline_create
-  local +33:11 made: NishGfxPipeline | null (const)
+  local +29:15 uses: boolean (const)
+  callee +29:31 shaderInt -> @nish.shaderInt
+  callee +31:11 nishgfx_pipeline_desc_depth_state -> @nishgfx_pipeline_desc_depth_state
+  callee +34:26 shaderInt -> @nish.shaderInt
+  callee +35:26 shaderInt -> @nish.shaderInt
+  callee +36:20 shaderBits -> @nish.shaderBits
+  callee +37:30 shaderBits -> @nish.shaderBits
+  callee +41:51 nishgfx_pipeline_create -> @nishgfx_pipeline_create
+  local +42:11 made: NishGfxPipeline | null (const)
 function GfxPassBuilt.setOn(this: GfxPassBuilt, run: GfxPassRun): boolean -> @nish.GfxPassBuilt.setOn [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -1507,23 +1519,25 @@ function GfxPassPipeline.constructor(this: GfxPassPipeline, gpu: GpuContext, i: 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:9
   escaping: i
-  calls: nish.GfxPassBuilt.constructor nish.GfxPassModule.constructor nish.GpuContext.poll nish.gfxPassAnyTargetDeep nish.gfxPassDeepMode nish.gfxPassShaderBuilt nish.shaderInt nish_alloc_struct nishgfx_error_next nishgfx_pipeline_release nishgfx_shader_release
-  pointer this: size=24 writesThrough=true captured=false
-  pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GfxPassModule.constructor#1 nish.GfxPassBuilt.constructor#1 nish.GfxPassBuilt.constructor#1 nish.GpuContext.poll#0
+  calls: nish.GfxPassBuilt.constructor nish.GfxPassModule.constructor nish.GpuContext.poll nish.anyTargetHasDepth nish.gfxPassShaderBuilt nish.shaderInt nish_alloc_struct nishgfx_error_next nishgfx_pipeline_release nishgfx_shader_release
+  pointer this: size=32 writesThrough=true captured=false
+  pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GfxPassModule.constructor#1 nish.GfxPassBuilt.constructor#1 nish.GfxPassBuilt.constructor#1 nish.GfxPassBuilt.constructor#1 nish.GpuContext.poll#0
   pointer message: size=0 writesThrough=true captured=false passedTo=nishgfx_error_next#1 nish.gfxPassShaderBuilt#2 nishgfx_error_next#1
   stackSites=1 stackLocals=1
-  local -12:11 d: NishGfxDevice | null (const)
-  local -11:11 declared: boolean (const)
-  local -10:11 depth: i32 (const)
-  callee -10:35 shaderInt -> @nish.shaderInt
-  local -9:11 flat: boolean (const)
-  local -8:11 deepened: boolean (const)
-  callee -8:40 gfxPassAnyTargetDeep -> @nish.gfxPassAnyTargetDeep
-  local -7:11 source: GfxPassModule (const)
-  callee -7:20 new GfxPassModule -> @nish.GfxPassModule.constructor
-  callee -6:21 new GfxPassBuilt -> @nish.GfxPassBuilt.constructor
-  callee -5:17 new GfxPassBuilt -> @nish.GfxPassBuilt.constructor
-  callee -5:60 gfxPassDeepMode -> @nish.gfxPassDeepMode
+  local -14:11 d: NishGfxDevice | null (const)
+  local -13:11 declared: boolean (const)
+  local -12:11 own: i32 (const)
+  callee -12:33 shaderInt -> @nish.shaderInt
+  local -11:11 flat: boolean (const)
+  local -10:11 on24: boolean (const)
+  callee -10:66 anyTargetHasDepth -> @nish.anyTargetHasDepth
+  local -9:11 on32: boolean (const)
+  callee -9:67 anyTargetHasDepth -> @nish.anyTargetHasDepth
+  local -8:11 source: GfxPassModule (const)
+  callee -8:20 new GfxPassModule -> @nish.GfxPassModule.constructor
+  callee -7:21 new GfxPassBuilt -> @nish.GfxPassBuilt.constructor
+  callee -6:20 new GfxPassBuilt -> @nish.GfxPassBuilt.constructor
+  callee -5:20 new GfxPassBuilt -> @nish.GfxPassBuilt.constructor
   local -4:9 built: boolean (let)
   callee -2:7 GpuContext.poll -> @nish.GpuContext.poll
   local +4:11 kind: i32 (let)
@@ -1534,11 +1548,12 @@ function GfxPassPipeline.setOn(this: GfxPassPipeline, run: GfxPassRun): boolean 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxPassBuilt.setOn
   calls: nish.GfxPassBuilt.setOn
-  pointer this: size=24 writesThrough=false captured=false
-  pointer run: size=24 writesThrough=false captured=false passedTo=nish.GfxPassBuilt.setOn#1 nish.GfxPassBuilt.setOn#1
+  pointer this: size=32 writesThrough=false captured=false
+  pointer run: size=24 writesThrough=false captured=false passedTo=nish.GfxPassBuilt.setOn#1 nish.GfxPassBuilt.setOn#1 nish.GfxPassBuilt.setOn#1
   stackSites=0 stackLocals=0
-  callee +0:23 GfxPassBuilt.setOn -> @nish.GfxPassBuilt.setOn
-  callee +0:46 GfxPassBuilt.setOn -> @nish.GfxPassBuilt.setOn
+  callee +0:14 GfxPassBuilt.setOn -> @nish.GfxPassBuilt.setOn
+  callee +2:48 GfxPassBuilt.setOn -> @nish.GfxPassBuilt.setOn
+  callee +2:74 GfxPassBuilt.setOn -> @nish.GfxPassBuilt.setOn
 function GfxPassShaders.constructor(this: GfxPassShaders, gpu: GpuContext, message: u8[]): void -> @nish.GfxPassShaders.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:7
@@ -1633,6 +1648,22 @@ function gfxPassTargetU32(i: i32, field: i32): u32 -> @nish.gfxPassTargetU32
   calls: llvm.fptoui.sat.i32.f64
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
+function targetColorless(i: i32): boolean -> @nish.targetColorless
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: nish.gfxPassTargetU32
+  stackSites=0 stackLocals=0
+  callee +0:46 gfxPassTargetU32 -> @nish.gfxPassTargetU32
+function shaderFits(shader: i32, target: i32): boolean -> @nish.shaderFits
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: shader target
+  calls: nish.______std_gfx$.targetDepthFormat nish.shaderInt nish.targetColorless
+  stackSites=0 stackLocals=0
+  local +0:9 depth: i32 (const)
+  callee +0:22 shaderInt -> @nish.shaderInt
+  callee +2:31 targetDepthFormat -> @nish.______std_gfx$.targetDepthFormat
+  callee +3:6 shaderInt -> @nish.shaderInt
+  callee +3:52 targetColorless -> @nish.targetColorless
 function GfxPassTargets.constructor(this: GfxPassTargets, gpu: GpuContext, on: boolean): void -> @nish.GfxPassTargets.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
@@ -2236,19 +2267,20 @@ function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:13
   escaping: activeHeight activeWidth
-  calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx$.gfxPassTargetDeep nish.gfxPassActiveSide nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_set_viewport
+  calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx$.targetDepthFormat nish.gfxPassActiveSide nishgfx_offscreen_view nishgfx_pass_begin_depth nishgfx_pass_set_viewport
   pointer this: size=24 writesThrough=true captured=false
   pointer enc: size=8 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false
   pointer scene: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -19:11 e: NishGfxEncoder | null (const)
-  local -18:9 t: i32 (let)
-  local -17:9 keep: u32 (let)
-  local -16:9 r: f64 (let)
-  local -15:9 g: f64 (let)
-  local -14:9 b: f64 (let)
-  local -13:9 a: f64 (let)
+  local -21:11 e: NishGfxEncoder | null (const)
+  local -20:9 t: i32 (let)
+  local -19:9 keep: u32 (let)
+  local -18:9 r: f64 (let)
+  local -17:9 g: f64 (let)
+  local -16:9 b: f64 (let)
+  local -15:9 a: f64 (let)
+  local -14:9 clearDepth: f64 (let)
   local -4:9 v: NishGfxView | null (let)
   local -2:13 s: NishGfxOffscreen | null (const)
   callee +0:13 nishgfx_offscreen_view -> @nishgfx_offscreen_view
@@ -2268,8 +2300,8 @@ function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: 
   callee +42:13 nishgfx_offscreen_view -> @nishgfx_offscreen_view
   local +46:13 o: NishGfxOffscreen | null (const)
   callee +48:13 nishgfx_offscreen_view -> @nishgfx_offscreen_view
-  callee +51:44 nishgfx_pass_begin -> @nishgfx_pass_begin
-  callee +52:17 gfxPassTargetDeep -> @nish.______std_gfx$.gfxPassTargetDeep
+  callee +51:44 nishgfx_pass_begin_depth -> @nishgfx_pass_begin_depth
+  callee +52:18 targetDepthFormat -> @nish.______std_gfx$.targetDepthFormat
   local +57:11 w: f64 (const)
   callee +57:20 gfxPassActiveSide -> @nish.gfxPassActiveSide
   local +58:11 h: f64 (const)
@@ -2374,7 +2406,7 @@ function GfxPassMeshes.drawOn(this: GfxPassMeshes, run: GfxPassRun, mesh: i32, f
 function gfxPassesDrawable(shaders: GfxPassShaders, computes: GfxPassComputes, storages: GfxPassStorages, meshes: GfxPassMeshes, targets: GfxPassTargets, scene: GfxScene): boolean -> @nish.gfxPassesDrawable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: llvm.fptosi.sat.i32.f64 nish.GfxPassComputes.usable nish.GfxPassMeshes.drawable nish.GfxPassShaders.usable nish.GfxPassStorages.count nish.GfxPassTargets.has nish.gfxWriteDrawable nish.shaderInt
+  calls: llvm.fptosi.sat.i32.f64 nish.GfxPassComputes.usable nish.GfxPassMeshes.drawable nish.GfxPassShaders.usable nish.GfxPassStorages.count nish.GfxPassTargets.has nish.gfxWriteDrawable nish.shaderFits nish.shaderInt nish.targetColorless
   pointer shaders: size=256 writesThrough=false captured=false passedTo=nish.GfxPassShaders.usable#0
   pointer computes: size=64 writesThrough=false captured=false passedTo=nish.GfxPassComputes.usable#0
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassStorages.count#0 nish.GfxPassStorages.count#0
@@ -2382,24 +2414,30 @@ function gfxPassesDrawable(shaders: GfxPassShaders, computes: GfxPassComputes, s
   pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0 nish.GfxPassTargets.has#0
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2 nish.GfxPassTargets.has#2
   stackSites=0 stackLocals=0
-  local -48:9 count: f64 (const)
-  local -47:9 draws: f64 (const)
-  local -46:7 ok: boolean (let)
-  callee -40:5 GfxPassTargets.has -> @nish.GfxPassTargets.has
-  local -39:12 c: i32 (let)
-  local -38:11 at: i32 (const)
-  local -34:13 op: f64 (const)
-  callee -32:14 GfxPassTargets.has -> @nish.GfxPassTargets.has
-  local -30:15 slot: f64 (const)
-  local -29:15 b1: i32 (const)
-  local -28:15 b2: i32 (const)
-  local -27:15 b3: i32 (const)
-  local -26:15 instances: f64 (const)
-  local -25:15 storage: i32 (const)
-  callee -23:11 GfxPassShaders.usable -> @nish.GfxPassShaders.usable
-  callee -18:25 GfxPassTargets.has -> @nish.GfxPassTargets.has
-  callee -17:25 GfxPassTargets.has -> @nish.GfxPassTargets.has
-  callee -16:25 GfxPassTargets.has -> @nish.GfxPassTargets.has
+  local -54:9 count: f64 (const)
+  local -53:9 draws: f64 (const)
+  local -52:7 ok: boolean (let)
+  callee -46:5 GfxPassTargets.has -> @nish.GfxPassTargets.has
+  callee -45:6 targetColorless -> @nish.targetColorless
+  local -43:7 target: i32 (let)
+  local -42:12 c: i32 (let)
+  local -41:11 at: i32 (const)
+  local -37:13 op: f64 (const)
+  callee -34:14 GfxPassTargets.has -> @nish.GfxPassTargets.has
+  local -32:15 slot: f64 (const)
+  local -31:15 b1: i32 (const)
+  local -30:15 b2: i32 (const)
+  local -29:15 b3: i32 (const)
+  local -28:15 instances: f64 (const)
+  local -27:15 storage: i32 (const)
+  callee -25:11 GfxPassShaders.usable -> @nish.GfxPassShaders.usable
+  callee -23:11 shaderFits -> @nish.shaderFits
+  callee -18:26 GfxPassTargets.has -> @nish.GfxPassTargets.has
+  callee -18:53 targetColorless -> @nish.targetColorless
+  callee -17:26 GfxPassTargets.has -> @nish.GfxPassTargets.has
+  callee -17:53 targetColorless -> @nish.targetColorless
+  callee -16:26 GfxPassTargets.has -> @nish.GfxPassTargets.has
+  callee -16:53 targetColorless -> @nish.targetColorless
   callee -15:57 GfxPassStorages.count -> @nish.GfxPassStorages.count
   callee -13:15 GfxPassMeshes.drawable -> @nish.GfxPassMeshes.drawable
   callee -12:15 shaderInt -> @nish.shaderInt
@@ -2862,6 +2900,7 @@ const NISHGFX_PADS: i32 = 4 [exported]
 const NISHGFX_BLEND_NONE: i32 = 0 [exported]
 const NISHGFX_BLEND_ALPHA: i32 = 1 [exported]
 const NISHGFX_BLEND_ADD: i32 = 2 [exported]
+const NISHGFX_COLOR_NONE: i32 = 256 [exported]
 const NISHGFX_DEPTH_NONE: i32 = 0 [exported]
 const NISHGFX_DEPTH_ATTACHED: i32 = 1 [exported]
 const NISHGFX_DEPTH_TEST: i32 = 2 [exported]
@@ -3159,6 +3198,11 @@ function nishgfx_pipeline_desc_depth(desc: NishGfxPipelineDesc, mode: u32): i32 
   sharedWrite: foreign
   pointer desc: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function nishgfx_pipeline_desc_depth_state(desc: NishGfxPipelineDesc, format: u32, compare: u32, write: u32, bias: i32, slope: f32): i32 -> @nishgfx_pipeline_desc_depth_state [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer desc: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function nishgfx_pipeline_desc_step(desc: NishGfxPipelineDesc, mode: u32): i32 -> @nishgfx_pipeline_desc_step [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
@@ -3297,6 +3341,12 @@ function nishgfx_encoder_finish(encoder: NishGfxEncoder): void -> @nishgfx_encod
   pointer encoder: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function nishgfx_pass_begin(encoder: NishGfxEncoder, view: NishGfxView, load: u32, r: f64, g: f64, b: f64, a: f64): NishGfxPass | null -> @nishgfx_pass_begin [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer encoder: size=0 writesThrough=true captured=false
+  pointer view: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishgfx_pass_begin_depth(encoder: NishGfxEncoder, view: NishGfxView, load: u32, r: f64, g: f64, b: f64, a: f64, depth_clear: f64): NishGfxPass | null -> @nishgfx_pass_begin_depth [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   pointer encoder: size=0 writesThrough=true captured=false
@@ -4866,6 +4916,15 @@ const GFX_FORMAT_SCENE: i32 = 0 [exported]
 const GFX_FORMAT_RGBA8: i32 = 22 [exported]
 const GFX_FORMAT_RGBA8_SRGB: i32 = 23 [exported]
 const GFX_FORMAT_RGBA16F: i32 = 40 [exported]
+const GFX_FORMAT_NONE: i32 = 256 [exported]
+const GFX_FORMAT_DEPTH24: i32 = 46 [exported]
+const GFX_FORMAT_DEPTH32F: i32 = 48 [exported]
+const GFX_COMPARE_LESS: i32 = 2 [exported]
+const GFX_COMPARE_EQUAL: i32 = 3 [exported]
+const GFX_COMPARE_LESS_EQUAL: i32 = 4 [exported]
+const GFX_COMPARE_GREATER: i32 = 5 [exported]
+const GFX_COMPARE_GREATER_EQUAL: i32 = 7 [exported]
+const GFX_COMPARE_ALWAYS: i32 = 8 [exported]
 const GFX_DEPTH_OFF: i32 = 0 [exported]
 const GFX_DEPTH_TEST: i32 = 1 [exported]
 const GFX_DEPTH_TEST_WRITE: i32 = 2 [exported]
@@ -4886,10 +4945,12 @@ const GFX_SHADER_BUILT: i32 = 1 [exported]
 const GFX_SHADER_DEAD: i32 = 2 [exported]
 const GFX_SHADER_UNDECLARED: string = "no such shader" [exported]
 const GFX_COMPUTE_UNDECLARED: string = "no such compute shader" [exported]
-const GFX_SHADER_INTS: i32 = 14 [exported]
+const GFX_SHADER_INTS: i32 = 18 [exported]
 const GFX_SHADER_CULL_AT: i32 = 6 [exported]
 const GFX_SHADER_ENTRIES_AT: i32 = 7 [exported]
 const GFX_SHADER_LAYOUT_AT: i32 = 11 [exported]
+const GFX_SHADER_DEPTH_AT: i32 = 5 [exported]
+const GFX_SHADER_COMPARE_AT: i32 = 14 [exported]
 const GFX_COMPUTE_INTS: i32 = 4 [exported]
 const GFX_TARGET_FLOATS: i32 = 5 [exported]
 const GFX_PASS_COMMANDS_AT: i32 = 0 [exported]
@@ -4920,7 +4981,7 @@ const GFX_PASS_MESH_INDEX_WORDS_AT: i32 = 24 [exported]
 const GFX_PASS_MESH_INSTANCE_FLOATS_AT: i32 = 25 [exported]
 const GFX_PASS_STATE: f64[] = new Array<f64>(26) [exported]
 const GFX_PASS_TARGETS: f64[] = new Array<f64>(40) [exported]
-const GFX_PASS_SHADERS: i32[] = new Array<i32>(448) [exported]
+const GFX_PASS_SHADERS: i32[] = new Array<i32>(576) [exported]
 const GFX_PASS_COMPUTES: i32[] = new Array<i32>(32) [exported]
 const GFX_PASS_STORAGES: f64[] = new Array<f64>(8) [exported]
 const GFX_PASS_SHADER_BYTES: i32[] = new Array<i32>(65536) [exported]
@@ -4931,6 +4992,13 @@ const GFX_PASS_UNIFORMS: f32[] = new Array<f32>(4096) [exported]
 const GFX_PASS_PENDING: f32[] = new Array<f32>(32)
 const GFX_PASS_WRITES: f32[] = new Array<f32>(65536) [exported]
 const GFX_PASS_BINDS: i32[] = new Array<i32>(4)
+struct GfxTargetDesc (class) size=20 align=4 exported
+  field width: i32 index=0 offset=0
+  field height: i32 index=1 offset=4
+  field divisor: i32 index=2 offset=8
+  field format: i32 index=3 offset=12
+  field depthFormat: i32 index=4 offset=16
+  constructor -> @nish.GfxTargetDesc.constructor
 function gfxPassRefuse(): boolean -> @nish.gfxPassRefuse [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -4959,10 +5027,13 @@ function gfxPassTargetFormat(target: i32): i32 -> @nish.gfxPassTargetFormat
   callee +0:12 gfxPassResolve -> @nish.gfxPassResolve
   callee +2:8 gfxPassTargetDeclared -> @nish.gfxPassTargetDeclared
   local +5:9 at: i32 (const)
-function gfxPassTargetDeep(target: i32): boolean -> @nish.______std_gfx_pass$.gfxPassTargetDeep
+function depthKnown(format: i32): boolean -> @nish.depthKnown
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function targetDepthFormat(target: i32): i32 -> @nish.______std_gfx_pass$.targetDepthFormat
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: target
-  calls: nish.gfxPassTargetDeclared
+  calls: llvm.fptosi.sat.i32.f64 nish.gfxPassTargetDeclared
   stackSites=0 stackLocals=0
   callee +0:8 gfxPassTargetDeclared -> @nish.gfxPassTargetDeclared
   local +3:9 at: i32 (const)
@@ -4975,14 +5046,21 @@ function gfxPassTargetKnown(target: i32): boolean -> @nish.gfxPassTargetKnown
   calls: nish.gfxPassTargetDeclared
   stackSites=0 stackLocals=0
   callee +0:34 gfxPassTargetDeclared -> @nish.gfxPassTargetDeclared
-function gfxPassDeclareTarget(width: i32, height: i32, divisor: i32, format: i32, depth: boolean): i32 -> @nish.gfxPassDeclareTarget
+function targetColored(target: i32): boolean -> @nish.targetColored
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: target
+  calls: nish.gfxPassTargetFormat nish.gfxPassTargetKnown
+  stackSites=0 stackLocals=0
+  callee +0:3 gfxPassTargetKnown -> @nish.gfxPassTargetKnown
+  callee +0:33 gfxPassTargetFormat -> @nish.gfxPassTargetFormat
+function declareTarget(width: i32, height: i32, divisor: i32, format: i32, depth: i32): i32 -> @nish.declareTarget
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: format
   calls: llvm.fptosi.sat.i32.f64 nish.gfxPassResolve nish.gfxPassSizeTarget
   stackSites=0 stackLocals=0
   local -13:9 resolved: i32 (const)
-  callee -13:20 gfxPassResolve -> @nish.gfxPassResolve
+  callee -13:78 gfxPassResolve -> @nish.gfxPassResolve
   local -12:9 n: f64 (const)
   local -8:9 id: i32 (const)
   local -4:9 at: i32 (const)
@@ -4999,32 +5077,47 @@ function gfxPassSizeTarget(id: i32): void -> @nish.gfxPassSizeTarget
   local -1:9 side: f64 (const)
 function gfxTarget(width: i32, height: i32, format: i32): i32 -> @nish.gfxTarget [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.gfxPassDeclareTarget
+  sharedWrite: via nish.declareTarget
   escaping: format height width
-  calls: nish.gfxPassDeclareTarget
+  calls: nish.declareTarget
   stackSites=0 stackLocals=0
-  callee +0:10 gfxPassDeclareTarget -> @nish.gfxPassDeclareTarget
+  callee +0:10 declareTarget -> @nish.declareTarget
 function gfxTargetDepth(width: i32, height: i32, format: i32): i32 -> @nish.gfxTargetDepth [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.gfxPassDeclareTarget
+  sharedWrite: via nish.declareTarget
   escaping: format height width
-  calls: nish.gfxPassDeclareTarget
+  calls: nish.declareTarget
   stackSites=0 stackLocals=0
-  callee +0:10 gfxPassDeclareTarget -> @nish.gfxPassDeclareTarget
+  callee +0:51 declareTarget -> @nish.declareTarget
 function gfxTargetScaled(divisor: i32, format: i32): i32 -> @nish.gfxTargetScaled [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.gfxPassDeclareTarget
+  sharedWrite: via nish.declareTarget
   escaping: divisor format
-  calls: nish.gfxPassDeclareTarget
+  calls: nish.declareTarget
   stackSites=0 stackLocals=0
-  callee +0:10 gfxPassDeclareTarget -> @nish.gfxPassDeclareTarget
+  callee +0:10 declareTarget -> @nish.declareTarget
 function gfxTargetScaledDepth(divisor: i32, format: i32): i32 -> @nish.gfxTargetScaledDepth [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.gfxPassDeclareTarget
+  sharedWrite: via nish.declareTarget
   escaping: divisor format
-  calls: nish.gfxPassDeclareTarget
+  calls: nish.declareTarget
   stackSites=0 stackLocals=0
-  callee +0:10 gfxPassDeclareTarget -> @nish.gfxPassDeclareTarget
+  callee +0:51 declareTarget -> @nish.declareTarget
+function GfxTargetDesc.constructor(this: GfxTargetDesc): void -> @nish.GfxTargetDesc.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=20 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function gfxTargetWith(desc: GfxTargetDesc): i32 -> @nish.gfxTargetWith [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.declareTarget
+  calls: nish.declareTarget nish.depthKnown
+  pointer desc: size=20 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 depth: i32 (const)
+  callee +1:23 depthKnown -> @nish.depthKnown
+  local +4:9 side: i32 (const)
+  callee +8:9 declareTarget -> @nish.declareTarget
+  callee +13:10 declareTarget -> @nish.declareTarget
 function gfxShader(wgsl: string, colorFormat: i32): i32 -> @nish.gfxShader [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxShaderBlend
@@ -5040,14 +5133,36 @@ function gfxShaderBlend(wgsl: string, colorFormat: i32, blend: i32): i32 -> @nis
   stackSites=0 stackLocals=0
   callee +0:3 gfxShaderDepth -> @nish.gfxShaderDepth
 function gfxShaderDepth(wgsl: string, colorFormat: i32, blend: i32, depth: i32): i32 -> @nish.gfxShaderDepth [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPassDeclareShader
+  escaping: blend colorFormat wgsl
+  calls: nish.gfxPassDeclareShader nish.gfxPassShaderDepthState
+  stackSites=0 stackLocals=0
+  local +0:9 id: i32 (const)
+  callee +0:14 gfxPassDeclareShader -> @nish.gfxPassDeclareShader
+  callee +1:3 gfxPassShaderDepthState -> @nish.gfxPassShaderDepthState
+function gfxPassCompareKnown(compare: i32): boolean -> @nish.gfxPassCompareKnown [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function gfxPassShaderDepthState(id: i32, compare: i32, write: boolean, bias: i32, slope: i32): void -> @nish.gfxPassShaderDepthState [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: bias compare slope
+  calls: nish.gfxPassCompareKnown
+  stackSites=0 stackLocals=0
+  callee -12:43 gfxPassCompareKnown -> @nish.gfxPassCompareKnown
+  local -5:9 at: i32 (const)
+  local -4:9 to: i32 (const)
+function gfxPassDeclareShader(wgsl: string, colorFormat: i32, blend: i32, depth: i32): i32 -> @nish.gfxPassDeclareShader [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: blend colorFormat depth wgsl
-  calls: llvm.fptosi.sat.i32.f64 nish.gfxPassCopyBytes nish.gfxPassResolve nish.gfxPassSameSource
+  calls: llvm.fptosi.sat.i32.f64 nish.depthKnown nish.gfxPassCopyBytes nish.gfxPassResolve nish.gfxPassSameSource
   stackSites=0 stackLocals=0
   local -35:9 format: i32 (const)
-  callee -35:18 gfxPassResolve -> @nish.gfxPassResolve
+  callee -35:71 gfxPassResolve -> @nish.gfxPassResolve
   local -34:9 n: f64 (const)
+  callee -30:23 depthKnown -> @nish.depthKnown
   local -24:9 id: i32 (const)
   local -20:9 at: i32 (const)
   local -16:9 shared: i32 (const)
@@ -5056,7 +5171,7 @@ function gfxShaderDepth(wgsl: string, colorFormat: i32, blend: i32, depth: i32):
   local -14:7 to: i32 (let)
   local -12:11 from: i32 (const)
   callee -6:10 gfxPassCopyBytes -> @nish.gfxPassCopyBytes
-  local +16:9 errorAt: i32 (const)
+  local +20:9 errorAt: i32 (const)
 function gfxPassSameSource(wgsl: string): i32 -> @nish.gfxPassSameSource
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -5167,6 +5282,21 @@ function gfxPass(target: i32, load: i32, r: f64, g: f64, b: f64, a: f64): boolea
   callee +9:12 gfxPassRefuse -> @nish.gfxPassRefuse
   callee +12:39 gfxPassSide -> @nish.gfxPassSide
   callee +13:40 gfxPassSide -> @nish.gfxPassSide
+function gfxPassDepth(depth: f64): boolean -> @nish.gfxPassDepth [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: depth
+  calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx_pass$.targetDepthFormat nish.gfxPassRefuse
+  stackSites=0 stackLocals=0
+  local -18:9 n: f64 (const)
+  callee -16:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local -14:9 last: i32 (const)
+  callee -12:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local -10:9 at: i32 (const)
+  callee -8:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee -5:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee -3:7 targetDepthFormat -> @nish.______std_gfx_pass$.targetDepthFormat
+  callee -2:12 gfxPassRefuse -> @nish.gfxPassRefuse
 function gfxPassClearBinds(): void -> @nish.gfxPassClearBinds
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5176,9 +5306,9 @@ function gfxBind(binding: i32, target: i32): boolean -> @nish.gfxBind [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: target
-  calls: nish.gfxPassRefuse nish.gfxPassTargetKnown
+  calls: nish.gfxPassRefuse nish.targetColored
   stackSites=0 stackLocals=0
-  callee -5:56 gfxPassTargetKnown -> @nish.gfxPassTargetKnown
+  callee -5:56 targetColored -> @nish.targetColored
   callee -4:12 gfxPassRefuse -> @nish.gfxPassRefuse
   local -2:9 at: i32 (const)
 function gfxStorageBind(storage: i32): boolean -> @nish.gfxStorageBind [exported]
@@ -5225,7 +5355,7 @@ function gfxPassDraw(op: i32, shader: i32, vertices: i32, instances: i32, first:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxPassRefuse
   escaping: op shader
-  calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx_pass$.gfxPassTargetDeep nish.gfxPassNextSlot nish.gfxPassPut nish.gfxPassRefuse nish.gfxPassShaderState nish.gfxPassTakeSlot nish.gfxPassTargetFormat
+  calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx_pass$.targetDepthFormat nish.gfxPassNextSlot nish.gfxPassPut nish.gfxPassRefuse nish.gfxPassShaderState nish.gfxPassTakeSlot nish.gfxPassTargetFormat
   stackSites=0 stackLocals=0
   local +0:9 target: i32 (const)
   local +1:9 state: i32 (const)
@@ -5238,16 +5368,17 @@ function gfxPassDraw(op: i32, shader: i32, vertices: i32, instances: i32, first:
   callee +15:36 gfxPassTargetFormat -> @nish.gfxPassTargetFormat
   callee +17:12 gfxPassRefuse -> @nish.gfxPassRefuse
   callee +20:12 gfxPassRefuse -> @nish.gfxPassRefuse
-  callee +22:60 gfxPassTargetDeep -> @nish.______std_gfx_pass$.gfxPassTargetDeep
-  callee +23:12 gfxPassRefuse -> @nish.gfxPassRefuse
-  local +25:12 i: i32 (let)
-  callee +27:14 gfxPassRefuse -> @nish.gfxPassRefuse
-  local +30:9 slot: i32 (const)
-  callee +30:16 gfxPassNextSlot -> @nish.gfxPassNextSlot
-  callee +32:12 gfxPassRefuse -> @nish.gfxPassRefuse
-  callee +35:6 gfxPassPut -> @nish.gfxPassPut
-  callee +48:12 gfxPassRefuse -> @nish.gfxPassRefuse
-  callee +50:3 gfxPassTakeSlot -> @nish.gfxPassTakeSlot
+  local +22:9 depth: i32 (const)
+  callee +23:32 targetDepthFormat -> @nish.______std_gfx_pass$.targetDepthFormat
+  callee +24:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +26:12 i: i32 (let)
+  callee +28:14 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +31:9 slot: i32 (const)
+  callee +31:16 gfxPassNextSlot -> @nish.gfxPassNextSlot
+  callee +33:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee +36:6 gfxPassPut -> @nish.gfxPassPut
+  callee +49:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee +51:3 gfxPassTakeSlot -> @nish.gfxPassTakeSlot
 function gfxDispatch(compute: i32, x: i32, y: i32, z: i32): boolean -> @nish.gfxDispatch [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxPassRefuse
@@ -5290,9 +5421,9 @@ function gfxPassPresent(target: i32): boolean -> @nish.gfxPassPresent [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: target
-  calls: nish.gfxPassRefuse nish.gfxPassTargetKnown
+  calls: nish.gfxPassRefuse nish.targetColored
   stackSites=0 stackLocals=0
-  callee -3:8 gfxPassTargetKnown -> @nish.gfxPassTargetKnown
+  callee -3:8 targetColored -> @nish.targetColored
   callee -2:12 gfxPassRefuse -> @nish.gfxPassRefuse
 function gfxPassWidth(): i32 -> @nish.gfxPassWidth [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -5422,6 +5553,11 @@ function gfxPassComputeEntry(compute: i32): string -> @nish.gfxPassComputeEntry 
   local +3:9 at: i32 (const)
   callee +5:7 gfxPassBytesText -> @nish.gfxPassBytesText
 module std/gfx/mesh.ts [package nish]
+import GFX_COMPARE_LESS from "nish/gfx/pass" -> const GFX_COMPARE_LESS
+import GFX_DEPTH_OFF from "nish/gfx/pass" -> const GFX_DEPTH_OFF
+import GFX_DEPTH_TEST_WRITE from "nish/gfx/pass" -> const GFX_DEPTH_TEST_WRITE
+import GFX_FORMAT_DEPTH24 from "nish/gfx/pass" -> const GFX_FORMAT_DEPTH24
+import GFX_FORMAT_NONE from "nish/gfx/pass" -> const GFX_FORMAT_NONE
 import GFX_MAX_INSTANCES from "nish/gfx/pass" -> const GFX_MAX_INSTANCES
 import GFX_MAX_SHADERS from "nish/gfx/pass" -> const GFX_MAX_SHADERS
 import GFX_OP_MESH from "nish/gfx/pass" -> const GFX_OP_MESH
@@ -5436,10 +5572,12 @@ import GFX_SHADER_CULL_AT from "nish/gfx/pass" -> const GFX_SHADER_CULL_AT
 import GFX_SHADER_ENTRIES_AT from "nish/gfx/pass" -> const GFX_SHADER_ENTRIES_AT
 import GFX_SHADER_INTS from "nish/gfx/pass" -> const GFX_SHADER_INTS
 import GFX_SHADER_LAYOUT_AT from "nish/gfx/pass" -> const GFX_SHADER_LAYOUT_AT
+import gfxPassCompareKnown from "nish/gfx/pass" -> function @nish.gfxPassCompareKnown
 import gfxPassCopyBytes from "nish/gfx/pass" -> function @nish.gfxPassCopyBytes
 import gfxPassDraw from "nish/gfx/pass" -> function @nish.gfxPassDraw
 import gfxPassRefuse from "nish/gfx/pass" -> function @nish.gfxPassRefuse
-import gfxShaderDepth from "nish/gfx/pass" -> function @nish.gfxShaderDepth
+import gfxPassDeclareShader from "nish/gfx/pass" -> function @nish.gfxPassDeclareShader
+import gfxPassShaderDepthState from "nish/gfx/pass" -> function @nish.gfxPassShaderDepthState
 const GFX_CULL_NONE: i32 = 0 [exported]
 const GFX_CULL_BACK: i32 = 1 [exported]
 const GFX_CULL_FRONT: i32 = 2 [exported]
@@ -5462,18 +5600,24 @@ const GFX_MESH_POOL: f32[] = new Array<f32>(49152) [exported]
 const GFX_MESH_INDICES: i32[] = new Array<i32>(16384) [exported]
 const GFX_MESH_TABLE: i32[] = new Array<i32>(1536) [exported]
 const GFX_MESH_ATTRIBUTES: i32[] = new Array<i32>(2048) [exported]
-struct GfxShaderDesc (class) size=64 align=8 exported
+const MAX_SLOPE: f64 = 3.4028234663852886e+38
+struct GfxShaderDesc (class) size=88 align=8 exported
   field wgsl: string index=0 offset=0
   field vertex: string index=1 offset=8
   field fragment: string index=2 offset=16
   field format: i32 index=3 offset=24
   field blend: i32 index=4 offset=28
   field depth: i32 index=5 offset=32
-  field cull: i32 index=6 offset=36
-  field vertexStride: i32 index=7 offset=40
-  field instanceStride: i32 index=8 offset=44
-  field count: i32 index=9 offset=48
-  field attributes: i32[] index=10 offset=56
+  field depthFormat: i32 index=6 offset=36
+  field depthCompare: i32 index=7 offset=40
+  field depthWrite: boolean index=8 offset=44
+  field depthBias: i32 index=9 offset=48
+  field depthBiasSlope: f64 index=10 offset=56
+  field cull: i32 index=11 offset=64
+  field vertexStride: i32 index=12 offset=68
+  field instanceStride: i32 index=13 offset=72
+  field count: i32 index=14 offset=76
+  field attributes: i32[] index=15 offset=80
   constructor -> @nish.GfxShaderDesc.constructor
   method attribute -> @nish.GfxShaderDesc.attribute
   method instanceAttribute -> @nish.GfxShaderDesc.instanceAttribute
@@ -5481,14 +5625,14 @@ struct GfxShaderDesc (class) size=64 align=8 exported
 function GfxShaderDesc.constructor(this: GfxShaderDesc, wgsl: string): void -> @nish.GfxShaderDesc.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: wgsl
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function GfxShaderDesc.attribute(this: GfxShaderDesc, format: i32, offset: i32, location: i32): void -> @nish.GfxShaderDesc.attribute [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxShaderDesc.add
   escaping: format location offset
   calls: nish.GfxShaderDesc.add
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
   stackSites=0 stackLocals=0
   callee +0:5 GfxShaderDesc.add -> @nish.GfxShaderDesc.add
 function GfxShaderDesc.instanceAttribute(this: GfxShaderDesc, format: i32, offset: i32, location: i32): void -> @nish.GfxShaderDesc.instanceAttribute [exported method]
@@ -5496,7 +5640,7 @@ function GfxShaderDesc.instanceAttribute(this: GfxShaderDesc, format: i32, offse
   sharedWrite: via nish.GfxShaderDesc.add
   escaping: format location offset
   calls: nish.GfxShaderDesc.add
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=nish.GfxShaderDesc.add#0
   stackSites=0 stackLocals=0
   callee +0:5 GfxShaderDesc.add -> @nish.GfxShaderDesc.add
 function GfxShaderDesc.add(this: GfxShaderDesc, format: i32, offset: i32, location: i32, step: i32): void -> @nish.GfxShaderDesc.add [exported method]
@@ -5504,7 +5648,7 @@ function GfxShaderDesc.add(this: GfxShaderDesc, format: i32, offset: i32, locati
   sharedWrite: +0:7
   escaping: format location offset step
   calls: nish_array_grow
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 kept: i32 (const)
 function formatBytes(format: i32): i32 -> @nish.______std_gfx_mesh$.formatBytes
@@ -5516,7 +5660,7 @@ function strideOk(stride: i32): boolean -> @nish.strideOk
 function layoutOk(desc: GfxShaderDesc): boolean -> @nish.layoutOk
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.______std_gfx_mesh$.formatBytes nish.strideOk
-  pointer desc: size=64 writesThrough=false captured=false
+  pointer desc: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 strideOk -> @nish.strideOk
   callee +0:40 strideOk -> @nish.strideOk
@@ -5530,29 +5674,39 @@ function layoutOk(desc: GfxShaderDesc): boolean -> @nish.layoutOk
   local +15:11 location: i32 (const)
   local +16:11 stride: i32 (const)
   local +26:11 bit: i32 (const)
+function depthOk(desc: GfxShaderDesc): boolean -> @nish.depthOk
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.gfxPassCompareKnown nish_str_eq
+  pointer desc: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 none: boolean (const)
+  callee +19:5 gfxPassCompareKnown -> @nish.gfxPassCompareKnown
 function gfxShaderFrom(desc: GfxShaderDesc): i32 -> @nish.gfxShaderFrom [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: llvm.fptosi.sat.i32.f64 nish.entryRow nish.gfxShaderDepth nish.layoutOk
-  pointer desc: size=64 writesThrough=false captured=false passedTo=nish.layoutOk#0
+  calls: llvm.fptosi.sat.i32.f64 nish.depthOk nish.entryRow nish.gfxPassDeclareShader nish.gfxPassShaderDepthState nish.layoutOk nish_str_eq
+  pointer desc: size=88 writesThrough=false captured=false passedTo=nish.layoutOk#0 nish.depthOk#0
   stackSites=0 stackLocals=0
-  callee -13:67 layoutOk -> @nish.layoutOk
-  local -10:9 used: f64 (const)
-  local -9:9 vertexFrom: i32 (const)
-  local -8:9 vertexTo: i32 (const)
-  callee -8:20 entryRow -> @nish.entryRow
-  local -7:9 fragmentFrom: i32 (const)
-  local -6:9 fragmentTo: i32 (const)
-  callee -6:22 entryRow -> @nish.entryRow
+  callee -15:67 layoutOk -> @nish.layoutOk
+  callee -15:86 depthOk -> @nish.depthOk
+  local -12:9 used: f64 (const)
+  local -11:9 vertexFrom: i32 (const)
+  local -10:9 vertexTo: i32 (const)
+  callee -10:20 entryRow -> @nish.entryRow
+  local -9:9 fragmentFrom: i32 (const)
+  local -8:9 fragmentTo: i32 (const)
+  callee -8:54 entryRow -> @nish.entryRow
+  local -7:9 depth: i32 (const)
   local -5:9 id: i32 (const)
-  callee -2:9 gfxShaderDepth -> @nish.gfxShaderDepth
+  callee -2:9 gfxPassDeclareShader -> @nish.gfxPassDeclareShader
   local +3:9 at: i32 (const)
   local +4:9 entries: i32 (const)
   local +5:9 layout: i32 (const)
-  local +21:9 attributes: i32[] (const)
-  local +22:7 to: i32 (let)
-  local +24:9 end: i32 (const)
-  local +25:14 field: i32 (const)
+  callee +20:3 gfxPassShaderDepthState -> @nish.gfxPassShaderDepthState
+  local +30:9 attributes: i32[] (const)
+  local +31:7 to: i32 (let)
+  local +33:9 end: i32 (const)
+  local +34:14 field: i32 (const)
 function entryRow(name: string, usual: string): i32 -> @nish.entryRow
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
