@@ -5,6 +5,7 @@
  * `nish/page/frame` at a fixed step rate (docs/guide/using-nish/browser-games.md).
  */
 import type { DatagramOptions } from "./page-datagram.js";
+import type { FetchOptions } from "./page-fetch.js";
 import type { Backend, Presenter } from "./page-frame.js";
 import type { SocketOptions } from "./page-socket.js";
 
@@ -100,6 +101,11 @@ export interface GameOptions {
    * answer.
    */
   readonly datagram?: DatagramOptions;
+  /**
+   * The requests of a game that imports `nish/host/fetch`: the URL a relative
+   * one is read against, and how long an answer has to arrive.
+   */
+  readonly fetch?: FetchOptions;
 }
 
 /** A game started by `startGame`. */

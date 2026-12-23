@@ -39,6 +39,14 @@ export const PARTS = [
     afterStep: (pump) => pump.afterStep(),
     close: (pump) => pump.close(),
   },
+  {
+    // nish/host/fetch: one small HTTP request at a time.
+    key: "FETCH_CTRL",
+    option: "fetch",
+    load: () => import("./page-fetch.mjs").then((file) => file.attachFetch),
+    beforeStep: (pump) => pump.beforeStep(),
+    close: (pump) => pump.close(),
+  },
 ];
 
 /**
