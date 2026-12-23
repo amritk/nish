@@ -852,14 +852,14 @@ export class YamlJsonLoader {
    * would round it. Lowers `byteCap` by what it reads past its answer.
    */
   private resolvedKey(key: i32): string {
-    const stream: YamlStream = this.stream
     const spelled: string = this.resolvedText(key)
     // Every copy of the key decodes its whole body again, whatever that spells; a
     // block scalar's runs past `end`, through its trailing blank lines.
-    const at: i32 = stream.resolved(key)
-    const read: i32 = yamlJsonAt(stream.counts, at) - yamlJsonAt(stream.firsts, at) - toI32(spelled.length)
-    if (read > 0) {
-      this.byteCap -= read
+    const at: i32 = this.stream.resolved(key)
+    const body: i64 = toI64(yamlJsonAt(this.stream.counts, at)) - toI64(yamlJsonAt(this.stream.firsts, at))
+    const left: i64 = toI64(this.byteCap) + toI64(spelled.length) - body
+    if (left < toI64(this.byteCap)) {
+      this.byteCap = left < 0 ? -1 : toI32(left)
     }
     return spelled
   }
