@@ -188,7 +188,7 @@ What is missing:
 
 ## WP97 S1 — the design note, the Vite seams and a measured spike
 
-**Owns:** `docs/wp97-web-frameworks.md`, `docs/FAQ.md`, `docs/BENCHMARKS.md`, `bench/README.md`, `bench/vite-route/**`
+**Owns:** `docs/wp97-web-frameworks.md`, `docs/FAQ.md`, `bench/vite-route/**`
 
 **Verified by:** `node bench/vite-route/run.mjs && node docs/check-links.mjs && npm run lint && npm run lint:dead`
 
@@ -219,6 +219,8 @@ What is missing:
    - A React component reading a wasm counter.
 
    The bench installs Vite and React at exact versions from its own `bench/vite-route/package.json` and lock file, so the repository's root gains no dependency. The note also decides whether CI can install the same pinned Vite for S7's `web_vite_ssr` check, or whether that check is a by-hand step.
+
+   The figures live in the note and the bench's instructions in `bench/vite-route/README.md`. `docs/BENCHMARKS.md` is left alone, because open pull requests hold it; `bench/README.md` gets at most the one line that lists the new bench.
 
    If serialisation dominates the route's cost, the ABI is reopened before S2.
 7. **The non-goals,** also added to [`docs/FAQ.md`](../../docs/FAQ.md).
