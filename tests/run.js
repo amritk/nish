@@ -66138,7 +66138,7 @@ if (!only || "schema".includes(only)) {
   // The generated checks against documents: one compiled program per harness.
   for (const [label, script] of [
     [
-      "schema: each tests/schema-corpus family decodes its valid instances and refuses the others at their pinned offsets",
+      "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets",
       path.join(root, "tests", "schema-corpus", "corpus.js"),
     ],
     [

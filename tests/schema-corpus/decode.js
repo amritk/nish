@@ -17,6 +17,8 @@ export const DECODE_TYPE = -20
 export const DECODE_RANGE = -21
 /** `JSON_DECODE_MISSING` of `nish/json-typed`: a field the object lacks. */
 export const DECODE_MISSING = -24
+/** `JSON_DECODE_TAG` of `nish/json-typed`: a union's tag that names no variant. */
+export const DECODE_TAG = -26
 /** `JSON_DECODE_CONSTRAINT` of `nish/json-typed`. */
 export const DECODE_CONSTRAINT = -27
 
@@ -50,7 +52,7 @@ export const asciiJson = (text) =>
 
 /** The driver: per class, one function that decodes a text and one that encodes a new instance. */
 const programText = (modules, documents) => {
-  const classes = modules.filter((m) => m.strict === undefined).map((m) => m.name)
+  const classes = modules.filter((m) => m.strict === undefined).flatMap((m) => m.classes ?? [m.name])
   const coerced = modules.filter((m) => m.strict !== undefined)
   const also = coerced.length > 0 ? ["JsonCoerceDecoder", "jsonDecodeCoerce"] : []
   const lines = [
@@ -58,8 +60,8 @@ const programText = (modules, documents) => {
     `import { ${["JsonDecoder", "jsonDecode", "jsonEncode", ...also].join(", ")} } from "nish/json-typed"`,
     'import { JsonWriter } from "nish/json"',
   ]
-  for (const { name } of modules) {
-    lines.push(`import { ${name} } from "./${name}"`)
+  for (const { name, classes: exported } of modules) {
+    lines.push(`import { ${(exported ?? [name]).join(", ")} } from "./${name}"`)
   }
   lines.push(
     "const bytes = (s: string): u8[] => {",
@@ -118,7 +120,8 @@ const programText = (modules, documents) => {
  * Decode each document with its class, in one program.
  *
  * `modules` is `[{ name, text }]`: a root class and the module that exports
- * it. A module with a `strict`, the name of another module's class, holds a
+ * it, or a file's name, its text and the `classes` to import from it. A module
+ * with a `strict`, the name of another module's class, holds a
  * coerce class: its document is decoded with `jsonDecodeCoerce` and encoded
  * again, and the answer is what the strict class makes of that encoding.
  * `documents` is `[{ name, text }]`, where a `text` of null stands for

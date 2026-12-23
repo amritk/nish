@@ -845,47 +845,77 @@ refuses the same instances as the original on every corpus instance (§8.2).
 
 ### 8.2 The corpus
 
-`tests/schema-corpus/`, one directory per schema: the schema, its expected
-`.ts`, and instances, each marked valid or invalid. A run:
+`tests/schema-corpus/` holds a directory per keyword family (S4) and, under
+`documents/`, one per whole schema: the schema, its expected `.ts`, and
+instances, each marked valid or invalid. `node tests/run.js schema` runs it. A
+run:
 
 1. generates the module and diffs it with the expected `.ts` (the golden);
 2. generates it again and checks the bytes are identical (determinism);
 3. compiles it with `build/nish` and links a driver that decodes each
    instance: a valid one must decode to `JSON_DECODE_OK` and an invalid one
    must fail, with the expected code and offset;
-4. encodes each valid instance back and compares it with `nish/json-equal`
-   against the input with every absent optional key filled in by its
-   default (§5.1, §5.3), so the diff is exactly the keys the schema let the
-   input leave out;
-5. decodes every `examples` entry the schema itself holds, which must all be
-   valid;
+4. encodes each valid instance back and compares it with the input with every
+   absent optional key filled in by its default (§5.1, §5.3), so the diff is
+   exactly the keys the schema let the input leave out;
+5. decodes the `examples` entries the schema itself holds, which must all be
+   valid. An entry under a keyword that is refused has no class to decode it,
+   so the table below says how many of the entries were decoded;
 6. holds each refusal's diagnostic — keyword, pointer, wording — to a
    `.err`, as `tests/cases/` holds the compiler's;
 7. runs the JSON Schema Test Suite's 2020-12 cases against an exact list of
-   expected failures, each with its reason (a refused keyword, an `i64`
-   bound), which fails on a stale entry as well as on a new failure, as mjst's
-   conformance test does;
+   expected failures, each with its reason, which fails on a stale entry as
+   well as on a new failure, as mjst's conformance test does. The list is
+   `tests/json-schema-suite/left-out.txt`, and S4 (§12) counts it;
 8. compiles every generated module of the corpus together, so a class
    generated twice or a name declared twice fails the build.
 
 The generator itself is pure: it takes the schema's bytes and the flags and
-returns the module's text, writing no file until it has succeeded, so steps 1
-and 2 run it in memory.
+returns the module's text, writing no file until it has succeeded.
 
-The schemas, in the order they are vendored:
+The schemas:
 
 | Schema | Licence | Why |
 | --- | --- | --- |
-| `schemas/package.schema.json`, `schemas/capabilities-lock.schema.json` | this repository's (MIT): nothing to vendor | real schemas with `x-mjst`, `$ref`, `examples`, `pattern`; `package.schema.json`'s `exports` is an untagged `anyOf` and `propertyNames`, so it is the corpus's first expected refusal until `--omit` (§9.2) |
-| JSON Schema Test Suite, `tests/draft2020-12/` | MIT, to be confirmed when vendored | every keyword with valid and invalid instances, the reference for steps 3 and 6 |
-| an OpenAPI 3.1 example with a `discriminator` | Apache-2.0, to be confirmed when vendored | `components.schemas`, a tagged union, `externalDocs` |
-| one SchemaStore schema (a `tsconfig.json`- or `.prettierrc`-sized one) | Apache-2.0, to be confirmed when vendored | a large real-world schema, to count how much is refused |
+| `package`, `capabilities-lock`: this repository's `schemas/package.schema.json` and `schemas/capabilities-lock.schema.json` | this repository's (MIT): nothing to vendor | real schemas with `$ref`, `examples`, `pattern` |
+| JSON Schema Test Suite, `tests/draft2020-12/` | MIT, read from its `LICENSE` | valid and invalid instances of each keyword, packed by S4 |
+| `metadata-types`: an OpenAPI 3.1 document with a `discriminator`, a test fixture of `datamodel-code-generator` 0.116.0 | MIT, read from the published package's `LICENSE` | `components.schemas` and a tagged union, written for another generator |
+| `changesets`: the configuration schema of `@changesets/config` 4.1.0, which SchemaStore's catalogue lists | MIT, read from the published package's `LICENSE` | a real-world configuration schema, to count how much is refused |
 
-A vendored schema is a copy under [`.claude/licensing.md`](../.claude/licensing.md):
-it keeps its upstream notice beside it and gets a row in
-`THIRD_PARTY_NOTICES.md`, which `node tests/run.js third-party-licence` checks.
-S5 records, per schema, how many keywords were typed, checked, kept and
-refused.
+The two vendored schemas are pinned by package version and checksum, not by an
+upstream commit: `THIRD_PARTY_NOTICES.md` has both. Each is a copy under
+[`.claude/licensing.md`](../.claude/licensing.md): it carries its upstream
+notice in a root `$comment`, the one change made to it, and has the licence
+text beside it.
+
+**Both of this repository's schemas are refused**, and each is held to its
+`.err`. `package.schema.json` stops at `#/$defs/grant/items/pattern`, whose
+lookahead `nish/regex` does not take, and `capabilities-lock.schema.json` at
+`#/properties/packages/additionalProperties/items/pattern`. Both patterns are
+on an array's elements, which have no typed JSON constraint yet
+([#3611](https://github.com/amritk/nish/issues/3611)). The vendored two are
+accepted, with an `--omit` for each keyword that is refused, and the run fails
+when that list is not exactly what the generator refuses.
+
+The counts are of the keywords in each document's schemas, and `corpus.js`
+prints these rows and fails when this table does not hold them:
+
+| Document | Typed | Checked | Kept | Refused | Examples |
+| --- | --- | --- | --- | --- | --- |
+| `package` | 37 | 0 | 25 | 43 | 9 of 13 |
+| `capabilities-lock` | 10 | 1 | 8 | 2 | 2 of 2 |
+| `metadata-types` | 17 | 0 | 0 | 6 | 0 of 0 |
+| `changesets` | 30 | 1 | 11 | 67 | 0 of 2 |
+
+- *Typed*, *checked* and *kept* are §4's outcomes: the keyword shapes the
+  class, is checked in the decode, or is carried as a comment or a tag.
+- *Refused* is each keyword the generator refuses and every keyword under it,
+  found by taking the refused one out and running again until the rest is
+  accepted. Refusing a property therefore counts its `description` too.
+- *Examples* is step 5's: the entries decoded, of those the document holds.
+
+The suite's row is S4's table in §12. Its unit is the test, not the keyword,
+and a refused group leaves out all its tests.
 
 ## 9. How it runs
 
