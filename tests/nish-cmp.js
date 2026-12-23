@@ -32105,6 +32105,22 @@ const DECLARED = [
     changelog: "page files loaded only when a program uses them",
     why: "std/gfx/sprite.ts gains the `GFX_SPRITES_USED` module storage word and `SpriteBatch`'s constructor stores 1 in it, so sprite.ll gains a global and that store, and the lines after them move",
   })),
+  // WP111 S10 (#3797): a voice carries a rate and a cutoff, and the mix a master volume and a soft limit.
+  // Compared only under `--no-sidecars`, as the entry above is.
+  ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "audio.ll",
+      changelog: "rate, low-pass and a soft limit in nish/gfx/audio",
+      why: "std/gfx/audio.ts gains gfxPlaySoundWith and gfxMasterVolume, GFX_VOICE_TABLE grows from 128 to 240 words for 24 voices of ten and GFX_AUDIO from 8 to 9 for the master volume, so the module's globals and every function that indexes them move",
+    },
+    {
+      program,
+      file: "gfx.ll",
+      changelog: "rate, low-pass and a soft limit in nish/gfx/audio",
+      why: "gfxPlayAudio in std/gfx.ts hands each voice's rate and cutoff to the native shim and sends the master volume with the mute, so the nishgfx_audio declarations and the voice pass move",
+    },
+  ]),
   // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
   ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
     program,
