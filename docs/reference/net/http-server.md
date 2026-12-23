@@ -240,8 +240,9 @@ class HttpServerLimits
 
 ### HttpServerRequest
 
-One request, whole, from any version: its head copied out of the carrier and its body.
-Every position is an offset into `head` or `body`, which are the request's own and stay valid until it is answered.
+One request, whole, from any version: its head copied out of the carrier
+and its body. Every position is an offset into `head` or `body`, which are
+the request's own and stay valid until it is answered.
 
 ```ts
 class HttpServerRequest

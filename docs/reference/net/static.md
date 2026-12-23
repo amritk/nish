@@ -77,9 +77,20 @@ Each file of at most
 `StaticLimits.maxCachedBytes` is kept in one of `maxEntries` slots, keyed
 by its decoded path and its coding; every request stats the file again, and
 a slot whose modification time or size differs is read again before it is
-sent. A larger file is read from disk for each request, a chunk at a
-time, the next when the client has taken the one before. Nothing is cached
-by URL, and no response is cached.
+sent. A larger file is read from disk for each request, a chunk at a time.
+Nothing is cached by URL, and no response is cached.
+
+</scalar-detail>
+
+<scalar-detail title="Bodies waiting to be sent are bounded">
+
+The server keeps what a client
+has not taken yet, so each file response counts its whole body until it
+ends, however it ends. A request whose body would take the count past
+`StaticLimits.maxWaitingBytes` is answered 503 with no body, and its file
+is not read. With nothing counted any file is sent, whatever its size, so
+the bound is the larger of the limit and one body. The count belongs to the
+`HttpServer` or `HttpHandler`: every `StaticFiles` it serves adds to it.
 
 </scalar-detail>
 
@@ -152,13 +163,13 @@ class StaticFiles
 
 | Member | |
 | --- | --- |
-| `new StaticFiles(root: string, limits: StaticLimits)` | A server of the files under `root`, which is resolved once, now. Limits out of range (`maxEntries` or `maxPath` outside 1 to 4096, or a `maxCachedBytes` outside 0 to 2^30) leave the root empty, so every GET or HEAD is not found. |
+| `new StaticFiles(root: string, limits: StaticLimits)` | A server of the files under `root`, which is resolved once, now. Limits out of range (`maxEntries` or `maxPath` outside 1 to 4096, a `maxCachedBytes` outside 0 to 2^30, or a negative `maxWaitingBytes`) leave the root empty, so every GET or HEAD is not found. |
 | `refused: boolean` | Whether the last `serve` that answered `STATIC_NOT_FOUND` refused the path rather than missing the file. |
 | `root: string` | The root's real path, or `""` when it did not resolve (then every request is not found). |
 | `status: i32` | The status the last `serve` sent, or 0 when it sent none. |
 | `serve(server: HttpServer, r: HttpServerRequest, pathStart: i32, pathEnd: i32): i32` | Serves the file `r`'s head names at `[pathStart, pathEnd)`, a path relative to the root (one leading `/` is dropped), through `server`. |
 | `serveHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): i32` | `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It is `tryServeHandler` with each `Err` answered as `HANDLER_REFUSED`, the code the handler's own answer methods give a broken call, and never panics. A refusal before the head (a request not taken or already answered, or a field index the handler gives no value span for) leaves `r` as it was; a body the handler refused has closed the connection and handed `r` back. `tryServeHandler` gives the reason. |
-| `tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string>` | `serveHandler` through the handler's `try` calls: a call `start` or `end` would answer `HANDLER_REFUSED` comes back as the handler's reason instead, with the file closed; so does a field index the handler gives no value span for, before anything is sent. An `Err` from before the head (that field index, a request not taken) leaves `r` owed an answer; one from after it (the handler refusing the body) has closed the connection and handed `r` back, as `HttpHandler` describes. |
+| `tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string>` | `serveHandler` through the handler's `try` calls: a call `start`, `write` or `end` would answer `HANDLER_REFUSED` comes back as the handler's reason instead, with the file closed; so does a field index the handler gives no value span for, before anything is sent. An `Err` from before the head (that field index, a request not taken) leaves `r` owed an answer; one from after it (`tryWrite` or `tryEnd` refusing the body) has closed the connection and handed `r` back, as `HttpHandler` describes. |
 
 ### StaticLimits
 
@@ -175,6 +186,7 @@ class StaticLimits
 | `maxCachedBytes: i32` | The largest file the cache keeps, at most 2^30; a larger one is read from disk on each request. |
 | `maxEntries: i32` | How many files the cache keeps at once. |
 | `maxPath: i32` | The longest path span `serve` takes, before decoding; a longer one is refused. |
+| `maxWaitingBytes: i64` | The most body bytes of files, whole or ranges, that the server's responses may hold at once; a request past it is answered 503. A body larger than this is sent when no other is held, so 0 sends one at a time. |
 | `precompressed: boolean` | Whether a `name.br` or `name.gz` beside `name` is sent when `Accept-Encoding` offers it. |
 
 ## Constants
