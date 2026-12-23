@@ -867,9 +867,11 @@ window you gave it.
 - **Skipping.** `skipValue()` steps over whatever value comes next, however
   deeply it nests: use it for a field you do not want.
 - **Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
-  (1 MiB), in one number (256) and in the whole input (16 MiB). Each limit
-  has its own error code, and you can lower or raise each field before you
-  make the tokenizer.
+  (1 MiB), in one number (256) and in the whole input (16 MiB). Each of
+  the four has its own error code, and you can lower or raise each field
+  before you make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
+  [`constraints`](#checking-values-as-they-are-read-constraints), and a value
+  past it fails with `JSON_DECODE_CONSTRAINT`.
 - **Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
   both, and what to do with the second is your decision.
 
@@ -1599,8 +1601,14 @@ keyword a field's type cannot take, a value of the wrong kind, a `minimum`
 above its `maximum` (and the same for the lengths, item and property counts), a pattern `nish/regex` cannot compile and a format
 `nish/json-format` does not know. A `NaN` fails every bound, a `null` in a
 `| null` field is not checked, and the first failure in the document is the
-one reported. A pattern is compiled on each check and matches in time
-linear in the string. Encoding checks nothing, and a field with no
+one reported. A decoder compiles a pattern the first time it checks
+it and keeps it, so for many inputs keep one decoder and `reset` it. A match
+takes time linear in the string. `multipleOf` on an `f64`
+or a `JsonNumber` divides the number's text digit by digit, and `1e1000000` is
+nine bytes and a million digits, so `JsonLimits.maxMultipleOfSteps`
+(16,777,216) bounds what one input can spend on it: past that a value fails
+its `multipleOf`. Raise it for a large body of numbers with long exponents,
+and lower it to spend less on a hostile one. Encoding checks nothing, and a field with no
 constraints gets no check: the checks live in `nish/json-constraints`, which
 is linked only into a program whose classes give `constraints`, and is never
 imported by hand.
@@ -1891,8 +1899,15 @@ Each of them refuses rather than guessing, `jsonNumberCompare` and
   hostile schema or document from costing a billion steps.
 
 A comparison costs the digits of the two texts; `multipleOf` costs the
-value's digits from its first to the divisor's last place, times the
-divisor's digits past eighteen, and never more than the bound.
+value's digits from its first to the divisor's last place, times all the
+divisor's digits when it has more than eighteen, and never more than the bound.
+
+To bound many divisions together, read each number once and ask what it costs
+first. `JsonNumberString` is a number's text in a string and `JsonNumberBytes`
+one inside a `u8[]`, not copied; `JsonNumberParts` is either of them read.
+`jsonNumberDivideSteps(v, d)` answers the steps a division would take, and
+`jsonNumberDivide(value, v, by, d)` what `jsonNumberMultipleOf` answers. Hand it
+the same texts the parts were read from: with others the call may not return.
 
 ## `nish/json-equal`
 
