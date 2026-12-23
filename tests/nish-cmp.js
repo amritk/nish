@@ -27295,6 +27295,14 @@ const DECLARED = [
       why: "the program declares module storage of a class or null, which the seed refuses with NL2686 and the candidate keeps as root storage, so only the candidate compiles it",
     })
   ),
+  // WP59 S3: this loader too. It stands above the entry below, which names the same
+  // file for a difference the seed already has, because the first match is the one used.
+  {
+    program: "tests/cases/host_import_string.ts",
+    file: "host_import_string.mjs",
+    changelog: "two memories by default for the wasm-host profile",
+    why: "a wasm32 build without --threads now crosses two memories with no flag, so its loader gains the `crossing` test for a module that exports `nish_exchange` and the paths that lend and copy values through the exchange area",
+  },
   // A guarded loader marks a failed release or keep a `trap` only when no
   // panic recorded its own kind first (guardLoader, src/interop/wasm.ts).
   ...[
