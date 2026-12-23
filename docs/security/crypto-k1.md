@@ -626,12 +626,12 @@ caller, is gone from `std/crypto/sha256.ts`. `Sha512.absorbWindow`
 encode and decode a range of one byte array into another, for a caller that
 keeps a secret out of every string. They answer -1 for a range outside its
 array, for output that does not fit and, from the decoder, for text that is not
-canonical. They reach no panic site and allocate nothing.
+canonical. They reach no panic site.
 `base64StdPadEncodeInto` now encodes through the first, and panics as before.
 
 They map characters through `base64StdPadCharOf` and `base64StdPadSextetOf`,
 judge the text once after its last character, and branch on lengths, offsets
-and the `=`s at the end of the text, which its length gives away. No
+and the `=`s at the end of the text, which the length of the bytes gives away. No
 machine-code fixture reads their loops, as none reads `base64StdPadEncode`'s:
 `tests/cases/ct_asm_k1_base64url` reads the unpadded alphabet's maps and groups.
 

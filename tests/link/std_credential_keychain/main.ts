@@ -171,7 +171,7 @@ const paths = (): i32 => {
   const t = new Suite("credential: the keychain's path")
   for (const path of ["test.keychain", "./test.keychain", "/tmp/a\nb", "/tmp/a\u007f"]) {
     const store = new CredentialStore("paths", CRED_BACKEND_FILE, path)
-    t.eqStr("refused", why(store), "LOCATION the keychain is not an absolute path")
+    t.eqStr("refused", why(store), "LOCATION the keychain's path is not absolute or has a control character")
     t.eqStr("by every call", everyCall(store, "alice"), "LOCATION LOCATION LOCATION 0 LOCATION")
   }
   t.eqStr("an absolute one", why(new CredentialStore("paths", CRED_BACKEND_FILE, "/tmp/test.keychain")), "OK ")

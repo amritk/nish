@@ -71710,7 +71710,8 @@ if (selects("credential-keychain")) {
   } else {
     const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-keychain-")))
     fs.mkdirSync(path.join(home, "Library"))
-    const keychain = path.join(home, "throwaway.keychain-db")
+    // The space holds the store to quoting the path too.
+    const keychain = path.join(home, "throw away.keychain-db")
     const exe = path.join(home, "store")
     const options = { cwd: home, env: { ...process.env, HOME: home }, encoding: "utf8", timeout: 180000 }
     const security = (...args) => spawnSync("/usr/bin/security", args, options)
@@ -71759,19 +71760,31 @@ if (selects("credential-keychain")) {
       const samples = path.join(home, "ps.txt")
       const watched = spawnSync(
         "bash",
-        ["-c", '"$1" churn "$2" & pid=$!; echo "$pid"; while kill -0 "$pid" 2>/dev/null; do ps -axww -o ppid=,args= >>"$3"; done; wait "$pid"', "watch", exe, keychain, samples],
+        ["-c", '"$1" churn "$2" & pid=$!; echo "$pid"; while kill -0 "$pid" 2>/dev/null; do ps -axww -o ppid=,stat=,args= >>"$3"; done; wait "$pid"', "watch", exe, keychain, samples],
         options
       )
       const rows = fs.existsSync(samples) ? fs.readFileSync(samples, "utf8").split("\n") : []
       const pid = watched.stdout.split("\n")[0]
-      const children = rows.map((row) => /^\s*(\d+)\s+(.*?)\s*$/.exec(row)).filter((m) => m && m[1] === pid).map((m) => m[2])
-      const started = children.filter((args) => args === "/usr/bin/security -i")
+      const children = rows
+        .map((row) => /^\s*(\d+)\s+(\S+)\s*(.*?)\s*$/.exec(row))
+        .filter((m) => m && m[1] === pid)
+        .map((m) => ({ stat: m[2], args: m[3] }))
+      const started = children.filter(({ args }) => args === "/usr/bin/security -i")
       // A child sampled between the fork and the exec still shows the store's own arguments.
-      const others = children.filter((args) => args !== "/usr/bin/security -i" && args !== `${exe} churn ${keychain}`)
+      const strange = children.filter(({ args }) => args !== "/usr/bin/security -i" && args !== `${exe} churn ${keychain}`)
+      // One that has ended and is not reaped has no arguments left to read. ps(1)
+      // on macOS writes Z first for a zombie, and E after the first letter for a
+      // process trying to exit. ps reads the state before the arguments, so a
+      // child that ends between the two has a live state and, for its arguments,
+      // only its name in parentheses, which is how ps says it could not read them.
+      const ended = ({ stat, args }) => /^Z|^.\S*E/.test(stat) || args === "(security)" || args === "(store)"
+      const others = strange.filter((child) => !ended(child))
+      const spelled = (list) => [...new Set(list.map(({ stat, args }) => `${stat} ${args}`))].join(" | ")
+      console.log(`      ${started.length} samples of security -i; left out as ended: ${spelled(strange.filter(ended)) || "none"}`)
       check(
         "credential-keychain: the only argument list the store starts is /usr/bin/security -i",
         watched.status === 0 && started.length > 0 && others.length === 0,
-        `${shown(watched)}\n${started.length} seen; others: ${[...new Set(others)].join(" | ")}`
+        `${shown(watched)}\n${started.length} seen; others: ${spelled(others)}`
       )
       const leaked = rows.filter((row) => row.includes("hunter2") || row.includes(Buffer.from("hunter2").toString("base64")))
       check("credential-keychain: no process's arguments hold the secret", rows.length > 0 && leaked.length === 0, leaked.join("\n"))
@@ -71780,6 +71793,7 @@ if (selects("credential-keychain")) {
       // it may wait on a dialog until the store's deadline. Neither is "not found".
       const locked = security("lock-keychain", keychain)
       const refused = store("get")
+      console.log(`      locked, the store answers: ${refused.stdout.trim()}`)
       check(
         "credential-keychain: a locked keychain is an error and not a missing secret",
         locked.status === 0 && /^get STORE: (the Keychain is locked|\/usr\/bin\/security did not finish: status -3)\n$/.test(refused.stdout),

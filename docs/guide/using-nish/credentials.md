@@ -166,8 +166,9 @@ above.
   file. Give a service the same one every time: the list does not say which keychain
   holds an account.
 
-On any other system every call of a store made with `CRED_BACKEND_KEYCHAIN`
-answers `CRED_E_STORE`.
+On any other system a store made with `CRED_BACKEND_KEYCHAIN` keeps and reads
+nothing: its calls answer `CRED_E_STORE`, or `CRED_E_LOCATION` when its directory
+cannot be named either.
 
 ## Errors
 
@@ -182,12 +183,13 @@ secret.
 | `CRED_E_NOT_FOUND` | that account has no secret |
 | `CRED_E_LOCKED` | another program is changing the store: [try again](#when-the-store-is-locked) |
 | `CRED_E_STORE` | the store cannot be used: others can reach it, it is damaged, a file could not be read or written, the secret is over 65,536 bytes, or the Keychain is locked or refused |
-| `CRED_E_LOCATION` | neither variable gives an absolute path, the service's name cannot name a directory, or the keychain's path is not absolute |
+| `CRED_E_LOCATION` | neither variable gives an absolute path, the service's name cannot name a directory, or the keychain's path is not absolute or has a control character |
 | `CRED_E_ACCOUNT` | the account's name is empty or over 100 bytes, or has a control character and the store uses the Keychain |
 
 A `set` that fails leaves the account's old secret as it was, unless `detail()`
 says that `/usr/bin/security` did not finish: then either secret may be the one
-stored, and a new account may be listed with none. A `delete` that
+stored. With the Keychain, a new account whose `set` failed may be listed with no
+secret. A `delete` that
 answers `CRED_E_STORE` may already have removed the secret: it does that before it
 updates its list of accounts. Call `delete` again once the disk can be written:
 it finishes the work, and answers `CRED_E_NOT_FOUND` if the secret was already

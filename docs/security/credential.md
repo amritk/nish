@@ -226,6 +226,9 @@ no check stages. They were checked by reading only.
   it is for any time in the future.
 - **A failure to lock after `breakLock` removed the lock**: the call gives that
   failure back.
+- **A clean-up of the index that fails** (`addItem`): when `security` refuses a
+  new account and the index then cannot be written, the call answers for
+  `security`, and the account stays listed with no secret.
 - **The wipe of what was read or built** (`secureZero` in `readWhole` and
   `store`): nothing reads the memory back afterwards.
 - **Races between two calls**: a file removed between the check in `get` and its

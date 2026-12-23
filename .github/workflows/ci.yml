@@ -2260,11 +2260,13 @@ jobs:
         uses: ./.github/actions/compiler-cache
 
       # One section, and no SKIP: on any other platform it says it was skipped.
+      # The named line fails the step if the filter ever selects another section.
       - name: nish/credential on a throwaway Keychain
         if: needs.scope.outputs.macos_keychain != 'false'
         run: |
           set -o pipefail
           node tests/run.js credential-keychain | tee "$RUNNER_TEMP/keychain.log"
+          grep -E "^PASS  credential-keychain: the store's round trips, quoting, limits and index$" "$RUNNER_TEMP/keychain.log"
           grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/keychain.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/keychain.log"; then exit 1; fi
 

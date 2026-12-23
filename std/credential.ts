@@ -79,7 +79,7 @@ export const CRED_E_LOCKED: i32 = -2
 /** The store is damaged, unsafe to use, or could not be read or written; see `detail()`. */
 export const CRED_E_STORE: i32 = -3
 
-/** No usable directory: no absolute base in the environment, or a service name that is no directory name. */
+/** No usable directory: no absolute base in the environment, a service name that is no directory name, or a keychain path that is refused. */
 export const CRED_E_LOCATION: i32 = -4
 
 /** The account name is empty, longer than `CRED_MAX_ACCOUNT` bytes, or has a control character the Keychain backend refuses. */
@@ -88,7 +88,7 @@ export const CRED_E_ACCOUNT: i32 = -5
 /** Keep secrets in files only this user can read. */
 export const CRED_BACKEND_FILE: i32 = 1
 
-/** Keep secrets in the macOS Keychain; every call answers `CRED_E_STORE` on another system. */
+/** Keep secrets in the macOS Keychain. A store made with it on another system cannot be used. */
 export const CRED_BACKEND_KEYCHAIN: i32 = 2
 
 /** The longest account name, in bytes: its hex and a temporary suffix fit one 255-byte file name. */
@@ -648,7 +648,7 @@ export class CredentialStore {
       this.lastDetail = "this build has no such backend"
     } else if (keychain !== "" && (!keychain.startsWith("/") || hasControl(keychain))) {
       this.lastCode = CRED_E_LOCATION
-      this.lastDetail = "the keychain is not an absolute path"
+      this.lastDetail = "the keychain's path is not absolute or has a control character"
     }
     this.usable = this.lastCode === CRED_OK
   }

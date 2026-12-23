@@ -470,9 +470,9 @@ export const base64StdPadDecode = (text: string): u8[] | null => {
 
 /**
  * `base64StdPadEncode` of `data[start .. start + length)`, written into `out`
- * from `at` as the bytes of its characters, or -1. It never panics and
- * allocates nothing, so a caller that holds a secret in a buffer, and is
- * itself held to no panics, can encode it there and wipe both ends.
+ * from `at` as the bytes of its characters, or -1. It never panics, so a
+ * caller that holds a secret in a buffer, and is itself held to no panics,
+ * can encode it there and wipe both ends.
  *
  * @param data The buffer holding the bytes to encode; it is read, not changed.
  * @param start Where in `data` the bytes start.
@@ -527,8 +527,8 @@ export const base64StdPadEncodeRange = (data: u8[], start: i32, length: i32, out
 /**
  * The bytes that the padded standard base64 in `text[start .. start + length)`
  * spells, written into `out` from `at`, or -1 unless it is their one canonical
- * spelling, by `base64StdPadDecode`'s rules and its masks. It never panics and
- * allocates nothing. The characters are judged once, after the last, so a
+ * spelling, by `base64StdPadDecode`'s rules and its masks. It never
+ * panics. The characters are judged once, after the last, so a
  * refused text has already been written over `out` from `at`: a caller wipes
  * `out` on -1 as it does on success.
  *

@@ -6084,7 +6084,7 @@
     {
       "file": "std/crypto/base64url.ts",
       "line": 563,
-      "reason": "Equivalent: `length` is 0 or at least 4 here, so `last` is at least 3 whenever the text is not empty, and below the array's length always. The bounds are there for the prover."
+      "reason": "Equivalent: `length` is 0 or at least 4 here, so `last` is at least 3 whenever the range is not empty, which `length > 0` asks first, and below the array's length always. The bounds are there for the prover."
     },
     {
       "file": "std/crypto/base64url.ts",
