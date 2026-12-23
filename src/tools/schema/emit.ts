@@ -3233,9 +3233,7 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
     const components = doc.get(root, "components")
     const schemas =
       components >= 0 && doc.kind(components) === JSON_VALUE_OBJECT ? doc.get(components, "schemas") : -1
-    for (let i = 0; schemas >= 0 && doc.kind(schemas) === JSON_VALUE_OBJECT && i < doc.length(schemas); i++) {
-      gen.findVariants(doc.at(schemas, i), 0)
-    }
+    findEntryVariants(gen, schemas)
     generateComponents(gen, root)
   } else if (gen.options.defsOnly) {
     generateDefs(gen, root)
@@ -3352,21 +3350,17 @@ const generateDefs = (gen: SchemaGen, root: i32): void => {
     gen.refuse("/x-nish", "--defs-only writes no class for the root; `x-nish` goes on an entry of `$defs`")
     return
   }
-  const header = ["$schema", "$id", "$comment", "title", "description", "$defs", "definitions"]
   for (let i = 0; i < doc.length(root); i++) {
     const key = doc.keyAt(root, i)
-    if (!listHas(header, key)) {
+    if (!listHas(ROOT_REF_KEYS(), key) && !listHas(TEXT_ANNOTATIONS(), key)) {
       gen.warnings.push(
-        `#/${jsonPointerEscape(key)}: --defs-only writes no class for the root, so no class carries or checks this`
+        `${memberPointer(doc, root, i, "#")}: --defs-only writes no class for the root, so this is read only where a \`$ref\` points into it`
       )
     }
   }
   const holders = ["$defs", "definitions"]
   for (const holder of holders) {
-    const defs = doc.get(root, holder)
-    for (let i = 0; defs >= 0 && doc.kind(defs) === JSON_VALUE_OBJECT && i < doc.length(defs); i++) {
-      gen.findVariants(doc.at(defs, i), 0)
-    }
+    findEntryVariants(gen, doc.get(root, holder))
   }
   for (const holder of holders) {
     generateEntries(gen, doc.get(root, holder), `/${holder}`, holder)
@@ -3413,6 +3407,17 @@ const generateComponents = (gen: SchemaGen, root: i32): void => {
       "/components/schemas",
       "no entry of `components.schemas` is an object schema, so there is no class to write"
     )
+  }
+}
+
+/** Finds the union variants in each schema of the `$defs`-like object `holder`, before any class is typed. */
+const findEntryVariants = (gen: SchemaGen, holder: i32): void => {
+  const doc = gen.doc
+  if (holder < 0 || doc.kind(holder) !== JSON_VALUE_OBJECT) {
+    return
+  }
+  for (let i = 0; i < doc.length(holder); i++) {
+    gen.findVariants(doc.at(holder, i), 0)
   }
 }
 

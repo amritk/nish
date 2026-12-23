@@ -309,8 +309,8 @@ Any other keyword there is a warning on stderr, so you see what no class
 checks:
 
 ```log
-schema: shapes.schema.json: warning: #/type: --defs-only writes no class for the root, so no class carries or checks this
-schema: shapes.schema.json: warning: #/items: --defs-only writes no class for the root, so no class carries or checks this
+schema: shapes.schema.json: warning: #/type: --defs-only writes no class for the root, so this is read only where a `$ref` points into it
+schema: shapes.schema.json: warning: #/items: --defs-only writes no class for the root, so this is read only where a `$ref` points into it
 ```
 
 `--defs-only` is refused for a schema whose `$defs` has no object schema, for a

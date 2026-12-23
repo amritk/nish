@@ -1306,9 +1306,9 @@ schema accepts.
   `tests/schema-corpus/corpus.js` holds to what the generator writes.
 - `--defs-only` writes the classes of `$defs` and none for the root. The root
   may be a bare holder of definitions; any other keyword it has is a warning,
-  since no class carries it. `--root` beside it is a usage error, a `$ref` to
-  `#` is refused, and so is an OpenAPI document, whose components have no root
-  to leave out.
+  since only a `$ref` into it reads it. `--root` beside it is a usage error, a
+  `$ref` to `#` is refused, and so is an OpenAPI document, whose components
+  have no root to leave out.
 - `--presence` adds a `hasX` field for each optional property with no
   `default`, recorded in the class's `presence`. A flag whose name another
   field has is refused with both pointers, and `--name` settles it
