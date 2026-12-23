@@ -234,7 +234,7 @@ export class HttpServerLimits {
   maxResponseFields: i32 = 32
   /** Milliseconds from a request's head to the end of its body. */
   bodyTimeout: i32 = 30000
-  /** Milliseconds an HTTP/2 connection (over TLS or h2c) with no open stream is kept. */
+  /** Milliseconds an HTTP/2 connection (over TLS or h2c) with no open stream is kept, and a response on one whose client takes nothing of it. */
   idleTimeout: i32 = 60000
   /** Milliseconds a cleartext HTTP/2 connection (`listenH2c`) has to send its 24-byte preface; after it, `idleTimeout` applies. */
   prefaceTimeout: i32 = 10000
@@ -1054,6 +1054,8 @@ export class HttpServerUnsent {
   pending: u8[] = []
   /** What is left of the file, closed when the request goes back. */
   file: HttpFileBody = new HttpFileBody()
+  /** When `expireAll` first saw an HTTP/2 response waiting with nothing taken since, 0 while it is not. */
+  since: i64 = 0
 }
 
 /**
@@ -1196,6 +1198,8 @@ export class HttpServer {
   private h2Open: boolean[]
   /** When a connection last had no stream open, 0 while it has one. */
   private h2IdleSince: i64[]
+  /** When a connection last took bytes of any response. */
+  private h2Moved: i64[]
   /**
    * Per entry: its stream, and its request, -1 for a free entry. Table `t`
    * is entries `[t * perConnection2, (t + 1) * perConnection2)`; there are
@@ -1350,6 +1354,7 @@ export class HttpServer {
     this.h2Gen = []
     this.h2Open = []
     this.h2IdleSince = []
+    this.h2Moved = []
     this.h2Streams = []
     this.h2Reqs = []
     this.h2Count = []
@@ -1578,6 +1583,7 @@ export class HttpServer {
       this.h2Gen.push(HTTP_SERVER_ZERO)
       this.h2Open.push(false)
       this.h2IdleSince.push(toI64(HTTP_SERVER_ZERO))
+      this.h2Moved.push(toI64(HTTP_SERVER_ZERO))
       this.h2Count.push(HTTP_SERVER_ZERO)
       this.h2Clear.push(false)
       this.h2Table.push(toI32(-1))
@@ -2664,7 +2670,7 @@ export class HttpServer {
     }
     const want: i32 = r.unsent.file.wants()
     if (toI32(r.unsent.pending.length) < want) {
-      r.unsent.pending = new Array<u8>(httpServerPendingSize(toI32(r.unsent.pending.length), toI64(want)))
+      r.unsent.pending = httpServerZeros(toI64(want), toU8(0))
     }
     r.pendingStart = 0
     r.pendingEnd = r.unsent.file.fill(r.unsent.pending)
@@ -2985,6 +2991,7 @@ export class HttpServer {
     }
     this.unlink(r)
     r.unsent.file.drop()
+    r.unsent.since = 0
     r.state = HTTP_SERVER_FREE
     this.free.push(r)
   }
@@ -3766,6 +3773,12 @@ export class HttpServer {
       }
       if (taken === H2_AGAIN) {
         return 0
+      }
+      const moved: i64[] = this.h2Moved
+      const s: i32 = r.slot
+      if (taken > 0 && s >= 0 && s < toI32(moved.length)) {
+        moved[s] = this.turnAt
+        r.unsent.since = 0
       }
     } else {
       const h3: Http3Server | null = this.h3
@@ -5082,6 +5095,9 @@ export class HttpServer {
     if (conn !== null && conn.settleCredit()) {
       wants = this.h2Flush(slot)
     }
+    if (conn !== null && conn.inputEnded && !conn.wantsWrite() && this.h2CutStuck(slot, conn)) {
+      wants = this.h2Flush(slot)
+    }
     if (!this.h2Holds(slot)) {
       this.h2Forget(slot)
       return
@@ -5095,6 +5111,45 @@ export class HttpServer {
     if (token <= 2147483647) {
       pollModify(this.loop, this.h2FdOf(slot), wants & (H1_WANT_READ | H1_WANT_WRITE), toI32(token))
     }
+  }
+
+  /**
+   * Resets each response on `slot` that still has bytes to send, once the
+   * client's input has ended and everything the windows allowed is out: no
+   * WINDOW_UPDATE can come, so the rest can never be sent. A response the
+   * program has yet to write is left to it. Whether any was reset.
+   */
+  private h2CutStuck(slot: i32, conn: Http2Connection): boolean {
+    let cut: boolean = false
+    const reqs: i32[] = this.h2Reqs
+    const end: i32 = this.h2End(slot)
+    for (let e: i32 = this.h2Base(slot); e >= 0 && e < end && e < toI32(reqs.length); e++) {
+      const r: HttpServerRequest | null = this.requestAt(reqs[e])
+      if (r !== null && this.waiting(r)) {
+        cut = this.h2CutOff(r, conn) || cut
+      }
+    }
+    return cut
+  }
+
+  /** Resets `r`'s stream and lets go of its response: false when `conn` has no room for the reset. */
+  private h2CutOff(r: HttpServerRequest, conn: Http2Connection): boolean {
+    const sent: i32 = conn.reset(toI32(r.stream), H2_CANCEL)
+    this.drop(r)
+    this.unlink(r)
+    if (r.streaming) {
+      this.requeue(r)
+    }
+    return sent !== H2_AGAIN
+  }
+
+  /** Whether `r`'s response has bytes the client has not taken. */
+  private waiting(r: HttpServerRequest): boolean {
+    return (
+      !r.hung &&
+      (r.state === HTTP_SERVER_FLUSHING ||
+        (r.state === HTTP_SERVER_STREAMING && r.pendingEnd !== r.pendingStart))
+    )
   }
 
   /** Pushes every response `slot` is sending: whether any moved a byte or ended. */
@@ -5444,9 +5499,10 @@ export class HttpServer {
 
   /**
    * Once a second: a body slower than `bodyTimeout` is cut off (its HTTP/1.1
-   * connection closed, its stream reset), an HTTP/2 connection with no
-   * stream for `idleTimeout` is closed, and stream tables of connections
-   * the carriers dropped are forgotten.
+   * connection closed, its stream reset), an HTTP/2 stream whose client has
+   * taken nothing of a waiting response for `idleTimeout` is reset, an HTTP/2
+   * connection with no stream for as long is closed, and stream tables of
+   * connections the carriers dropped are forgotten.
    */
   private expireAll(now: i64): void {
     for (const s of this.h1Slots) {
@@ -5515,6 +5571,11 @@ export class HttpServer {
           this.h2Close(s)
           return
         }
+      } else if (r !== null && e < toI32(streams.length) && this.h2Stalled(r, conn, now)) {
+        if (!this.h2CutOff(r, conn)) {
+          this.h2Close(s)
+          return
+        }
       }
     }
     const idleSince: i64[] = this.h2IdleSince
@@ -5524,6 +5585,33 @@ export class HttpServer {
       return
     }
     this.h2Settle(s)
+  }
+
+  /**
+   * Whether the client of `r`, on `conn`, has taken nothing of the bytes that
+   * wait for it for `idleTimeout`, counted from the pass that first saw them
+   * wait. While the stream's own window is open the wait is for the
+   * connection, so any stream of it that moves counts as progress.
+   */
+  private h2Stalled(r: HttpServerRequest, conn: Http2Connection, now: i64): boolean {
+    if (!this.waiting(r)) {
+      r.unsent.since = 0
+      return false
+    }
+    if (r.unsent.since === 0) {
+      r.unsent.since = now
+      return false
+    }
+    if (!httpServerPast(now, r.unsent.since, this.idleTimeout)) {
+      return false
+    }
+    const stream = conn.find(toI32(r.stream))
+    if (stream === null || stream.sendWindow <= 0) {
+      return true
+    }
+    const moved: i64[] = this.h2Moved
+    const s: i32 = r.slot
+    return s < 0 || s >= toI32(moved.length) || httpServerPast(now, moved[s], this.idleTimeout)
   }
 
   /** `expireAll` for HTTP/3 slot `s`. */

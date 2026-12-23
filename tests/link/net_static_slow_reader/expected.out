@@ -1,0 +1,56 @@
+PASS  the fixture is written
+PASS  HTTP/1.1: every unread file is answered
+PASS  HTTP/1.1: and they hold less than half of one
+PASS  HTTP/1.1: and are closed with their clients
+PASS  h2c: every unread file is answered
+PASS  h2c: and they hold less than half of one
+PASS  h2c: and are closed with their clients
+PASS  handler: every unread file is answered
+PASS  handler: and they hold less than half of one
+PASS  handler: and are closed with their clients
+PASS  HTTP/1.1: a file waiting for its client is open
+PASS  HTTP/1.1: read late, it arrives whole
+PASS  HTTP/1.1: and is closed, its connection kept
+PASS  HTTP/1.1: and then the connection
+PASS  HTTP/1.1: a second file is open
+PASS  HTTP/1.1: and closed when its client goes away
+PASS  HTTP/1.1: a file cut short is filled to its length with zeros
+PASS  HTTP/1.1: and closed
+PASS  h2c: a file waiting for its client is open
+PASS  h2c: read late, it arrives whole
+PASS  h2c: and is closed, its connection kept
+PASS  h2c: and then the connection
+PASS  h2c: a second file is open
+PASS  h2c: and closed when its client goes away
+PASS  h2c: a file cut short is filled to its length with zeros
+PASS  h2c: and closed
+PASS  handler: a file waiting for its client is open
+PASS  handler: read late, it arrives whole
+PASS  handler: and is closed, its connection kept
+PASS  handler: and then the connection
+PASS  handler: a second file is open
+PASS  handler: and closed when its client goes away
+PASS  handler: a file cut short is filled to its length with zeros
+PASS  handler: and closed
+PASS  h2c: the file of a stream is open
+PASS  h2c: and closed when the client resets it
+PASS  h2c: and then the connection
+PASS  HTTP/1.1: a file nobody reads is open
+PASS  HTTP/1.1: and closed after idleTimeout
+PASS  HTTP/1.1: with nothing left open
+PASS  h2c: a file nobody reads is open
+PASS  h2c: and closed after idleTimeout
+PASS  h2c: with nothing left open
+PASS  handler: a file nobody reads is open
+PASS  handler: and closed after idleTimeout
+PASS  handler: with nothing left open
+PASS  HTTP/1.1: a file is open when the server drains
+PASS  HTTP/1.1: it still arrives whole
+PASS  HTTP/1.1: and file and connection are closed
+PASS  h2c: a file is open when the server drains
+PASS  h2c: it still arrives whole
+PASS  h2c: and file and connection are closed
+PASS  handler: a file is open when the server drains
+PASS  handler: it still arrives whole
+PASS  handler: and file and connection are closed
+net static slow reader: 55 passed, 0 failed, 0 skipped

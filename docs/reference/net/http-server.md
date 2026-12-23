@@ -213,7 +213,7 @@ class HttpServerLimits
 | `altSvcMaxAge: i32` | Seconds a client may remember the Alt-Svc advertisement; 0 sends `alt-svc: clear`. |
 | `altSvcPort: i32` | The port Alt-Svc names; 0 names the HTTP/3 socket's own. |
 | `bodyTimeout: i32` | Milliseconds from a request's head to the end of its body. |
-| `idleTimeout: i32` | Milliseconds an HTTP/2 connection (over TLS or h2c) with no open stream is kept. |
+| `idleTimeout: i32` | Milliseconds an HTTP/2 connection (over TLS or h2c) with no open stream is kept, and a response on one whose client takes nothing of it. |
 | `jsonBytes: i32` | Bytes in the JSON scratch buffer. At least 256. |
 | `maxBody: i32` | The largest request body, in bytes; past it a request is answered 413. 0 to 2^30. |
 | `maxEvents: i32` | The most readiness events one `wait` takes. |
