@@ -5406,8 +5406,12 @@ anything it would not otherwise have.
   for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
   `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
   number's text (an integer's is a remainder),
-  and a number too long to decide fails. A length counts code points. A
-  pattern is compiled on each check and matched in time linear in the
+  and a number too long to decide fails. Those divisions share
+  `JsonLimits.maxMultipleOfSteps` over one input (16,777,216 digit steps by
+  default, and a fresh budget after `reset`); a value whose division would pass
+  what is left fails its `multipleOf`, and spends nothing. A length counts code
+  points. A pattern is compiled once per decoder, the first time that decoder
+  checks it, kept over `reset`, and matched in time linear in the
   string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
   and value is checked where the class is declared (NL2894 to NL2900, in the
