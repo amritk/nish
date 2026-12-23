@@ -34,7 +34,22 @@ import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
+import {
+  HANDLE_BUFFER,
+  HANDLE_COUNT,
+  HANDLE_LENT,
+  HANDLE_NULL_STRING,
+  HANDLE_SELF,
+  HANDLE_STRING,
+  HandleCall,
+  HandleClass,
+  HandleParam,
+  handleText,
+  indented,
+  isHandleMember,
+} from "./handles"
 import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
+import { Ownership, ownershipMarks } from "./ownership"
 
 /** How many macros one probe run evaluates. */
 const PROBE_BATCH: i32 = 64
@@ -821,6 +836,8 @@ class CRecord {
   declaredInHeader: boolean = false
   /** An incomplete struct the module writes as an opaque `declare class`. */
   opaque: boolean = false
+  /** The handle class that owns a pointer to it, as an index into `Importer.handles`, or -1. */
+  handle: i32 = -1
 
   constructor() {
     this.fieldNames = []
@@ -869,8 +886,17 @@ class CFunc {
   returnsNonNull: boolean = false
   /** The header's doc comment on it, as `docText` gives it, or empty. */
   doc: string = ""
+  /** What the header says of who frees its result and its parameters. */
+  own: Ownership
+  /** Why ownership keeps it from being bound, or empty. */
+  handleWhy: string = ""
+  /** Whether a handle class makes the calls of it, so the module keeps it to itself. */
+  handled: boolean = false
+  /** For an owned result with no handle class, what the module says of freeing it. */
+  ownedNote: string = ""
 
   constructor() {
+    this.own = new Ownership()
     this.paramNames = []
     this.paramTypes = []
   }
@@ -1190,7 +1216,20 @@ class Importer {
   /** Set when `word` met text the module cannot hold: `cImport` then writes nothing. */
   refusedEmit: boolean = false
 
+  /** Per `OwnershipAttr` of the JSON dump, in order, the function it is on. */
+  ownMarks: i32[]
+  /** The handle classes `decideHandles` makes. */
+  handles: HandleClass[]
+  /** The names, types and result `functionDecl` last wrote. */
+  lastNames: string[]
+  lastTypes: string[]
+  lastReturn: string = ""
+
   constructor(triple: string, headerAbs: string) {
+    this.ownMarks = []
+    this.handles = []
+    this.lastNames = []
+    this.lastTypes = []
     this.typedefs = new StringMap()
     this.typedefTypes = []
     this.typedefDocs = []
@@ -1616,6 +1655,44 @@ class Importer {
       answer = ast.next()
     }
     this.endDump(ast, answer, this.headerAbs)
+    this.readOwnership()
+  }
+
+  /**
+   * Reads what each `OwnershipAttr` the JSON dump counted says, which only
+   * clang's text dump spells. The two dumps list the same declarations in the
+   * same order, so the marks pair by position; a count that differs would pair
+   * a mark with another function, and stops the import.
+   */
+  readOwnership(): void {
+    if (this.failure.length > 0 || this.ownMarks.length === 0) {
+      return
+    }
+    const argv = this.clangArgs()
+    argv.push("-fsyntax-only")
+    argv.push("-fno-color-diagnostics")
+    argv.push("-Xclang")
+    argv.push("-ast-dump")
+    this.addSource(argv, this.headerAbs)
+    const run = this.clang(argv, "", false)
+    if (this.failure.length > 0) {
+      return
+    }
+    if (run.status !== 0) {
+      this.fail(`clang refused ${this.headerAbs}:\n${clangText(run.err)}`, 1)
+      return
+    }
+    const marks = ownershipMarks(clangText(run.out))
+    if (marks === null || marks.length !== this.ownMarks.length) {
+      this.fail(`cannot read the ownership attributes clang lists for ${this.headerAbs}`, 1)
+      return
+    }
+    for (let i = 0; i < marks.length && i < this.ownMarks.length; i++) {
+      const at = this.ownMarks[i]
+      if (at >= 0 && at < this.funcs.length) {
+        this.funcs[at].own.add(marks[i])
+      }
+    }
   }
 
   /** Reads the top-level declaration `node`, carrying the file and line state through it. */
@@ -2014,6 +2091,8 @@ class Importer {
           if (this.kindIs(child, "ReturnsNonNullAttr")) {
             // clang puts `returns_nonnull` on the declaration that spells it.
             first.returnsNonNull = true
+          } else if (this.kindIs(child, "OwnershipAttr")) {
+            this.ownMarks.push(seen)
           } else if (first.why.length === 0) {
             first.why = this.attrWhy(child)
           }
@@ -2045,6 +2124,8 @@ class Importer {
         f.noSymbol = true
       } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
         f.returnsNonNull = true
+      } else if (this.kindIs(child, "OwnershipAttr")) {
+        this.ownMarks.push(this.funcs.length)
       } else if (f.why.length === 0) {
         f.why = this.attrWhy(child)
       }
@@ -2465,6 +2546,9 @@ class Importer {
       return false
     }
     const r = this.records[index]
+    if (r.handle >= 0) {
+      return false
+    }
     if (r.fit === FIT_UNKNOWN) {
       r.fit = FIT_DECIDING
       r.why = this.whyNotClass(r)
@@ -3178,6 +3262,13 @@ class Importer {
       const f = this.funcs[index]
       for (let j = 0; j < this.doc.length(body); j++) {
         const key = this.doc.keyAt(body, j)
+        if (key === "return" && f.own.returns.length > 0) {
+          this.fail(
+            `overrides: the header marks \`${name}\`'s result \`ownership_returns\`, which "return" cannot change`,
+            1
+          )
+          return
+        }
         if (key === "return") {
           this.readReturnOverride(o, this.doc.at(body, j))
           const result = this.functionReturn(f, null)
@@ -3468,6 +3559,10 @@ class Importer {
     if (f.why.length > 0) {
       return `!${f.why}`
     }
+    if (f.handleWhy.length > 0) {
+      return `!${f.handleWhy}`
+    }
+    this.lastTypes = []
     const oi = useOverride ? this.overrideIndex.get(f.name, -1) : -1
     const o: FnOverride | null = oi >= 0 && oi < this.overrides.length ? this.overrides[oi] : null
     const params = new StringBuilder()
@@ -3531,16 +3626,19 @@ class Importer {
         params.add(", ")
       }
       const shown = i >= 0 && i < outNames.length ? outNames[i] : name
+      this.lastTypes.push(type)
       params.add(`${this.word(shown, AS_IDENT)}: ${type}`)
     }
     const ret = this.functionReturn(f, o)
     if (ret.startsWith("!")) {
       return `!returns ${ret.slice(1)}`
     }
+    this.lastNames = outNames
+    this.lastReturn = ret
     const owned =
       o !== null && o.returnMode === RETURN_OWNED
         ? `// The result is owned: free it with ${this.word(o.ownedBy, AS_IDENT)}.\n`
-        : ""
+        : f.ownedNote
     return `${owned}declare function ${this.word(f.name, AS_IDENT)}(${params.toText()}): ${ret}`
   }
 
@@ -3561,7 +3659,8 @@ class Importer {
     if (spelling.indexOf("(") >= 0) {
       return "!a function pointer"
     }
-    const mode = o === null ? RETURN_DEFAULT : o.returnMode
+    const asked = o === null ? RETURN_DEFAULT : o.returnMode
+    const mode = f.own.returns.length > 0 ? RETURN_OWNED : asked
     return this.returnType(this.resolve(spelling), mode, f.returnsNonNull)
   }
 
@@ -3706,6 +3805,7 @@ class Importer {
     }
     this.opaqueDecided = true
     this.decideNames()
+    this.decideHandles()
     const returned: boolean[] = []
     const named: boolean[] = []
     for (let i = 0; i < this.records.length; i++) {
@@ -3751,7 +3851,7 @@ class Importer {
           index,
           `\`${f.name}\` returns a pointer to a pointer to it, which only a \`CPtr\` can stand for`
         )
-      } else if (o !== null && o.returnMode === RETURN_OWNED) {
+      } else if (f.own.returns.length > 0 || (o !== null && o.returnMode === RETURN_OWNED)) {
         this.keepCPtr(index, `\`${f.name}\` returns it owned, and an owned result is a \`CPtr\``)
       } else if (index >= 0 && index < returned.length) {
         returned[index] = true
@@ -3780,6 +3880,7 @@ class Importer {
         !r.declaredInHeader ||
         r.complete ||
         r.isUnion ||
+        r.handle >= 0 ||
         r.className.length === 0 ||
         r.nameClash.length > 0
       ) {
@@ -3806,6 +3907,314 @@ class Importer {
         r.opaque = true
       }
     }
+  }
+
+  // ---- Handle classes ----
+
+  /** The struct `f`'s parameter `at` is a single pointer to, or -1. */
+  paramRecord(f: CFunc, at: i32): i32 {
+    if (at < 0 || at >= f.paramTypes.length) {
+      return -1
+    }
+    const t = this.resolve(f.paramTypes[at])
+    return t.pointers === 1 ? this.pointee(t) : -1
+  }
+
+  /** The handle class of the struct `f`'s parameter `at` points to, or -1. */
+  paramHandle(f: CFunc, at: i32): i32 {
+    const index = this.paramRecord(f, at)
+    return index >= 0 && index < this.records.length ? this.records[index].handle : -1
+  }
+
+  /** The struct an owned result of `f` is a single pointer to, or -1. */
+  ownedRecord(f: CFunc): i32 {
+    const spelling = this.returnSpelling(f)
+    if (spelling.indexOf("(") >= 0) {
+      return -1
+    }
+    const t = this.resolve(spelling)
+    return t.pointers === 1 ? this.pointee(t) : -1
+  }
+
+  /**
+   * The functions the module binds that free a `resource` and do nothing else
+   * with it: one parameter, marked `ownership_takes(resource, 1)`. `record` is
+   * the struct it must point to (a `void *` points to any), or -1 for any type.
+   */
+  freersOf(resource: string, record: i32): CFunc[] {
+    const found: CFunc[] = []
+    for (const f of this.funcs) {
+      if (f.own.frees(resource, 0) && f.paramTypes.length === 1 && this.whyNotDeclared(f).length === 0) {
+        const t = this.resolve(f.paramTypes[0])
+        if (record < 0 || this.paramRecord(f, 0) === record || (t.pointers === 1 && t.base === BASE_VOID)) {
+          found.push(f)
+        }
+      }
+    }
+    return found
+  }
+
+  /**
+   * Makes a handle class for each struct a bound function returns owned, as
+   * the header's `ownership_returns` says, and gives it the bound functions
+   * that take the struct as its methods. Runs once every name is settled and
+   * before any type is written, since a struct with a handle class is a
+   * `CPtr` in every declaration.
+   */
+  decideHandles(): void {
+    if (this.ownMarks.length === 0) {
+      return
+    }
+    for (const f of this.funcs) {
+      if (f.own.returns.length > 0 && this.whyNotDeclared(f).length === 0) {
+        const record = this.ownedRecord(f)
+        if (record >= 0 && record < this.records.length) {
+          f.handleWhy = this.makeHandle(f, record)
+        } else {
+          f.ownedNote = this.ownedNoteOf(f)
+        }
+      }
+    }
+    for (const f of this.funcs) {
+      if (!f.handled && this.whyNotDeclared(f).length === 0) {
+        f.handleWhy = this.handleUse(f)
+      }
+    }
+    // A class decided before now saw the struct without its handle: decide it again.
+    for (const r of this.records) {
+      r.fit = FIT_UNKNOWN
+      r.why = ""
+    }
+  }
+
+  /** The comment on an owned result that no struct names a class for. */
+  ownedNoteOf(f: CFunc): string {
+    const freers = this.freersOf(f.own.returns, -1)
+    const free = new StringBuilder()
+    for (const freer of freers) {
+      free.add(`${free.isEmpty() ? "" : " or "}${this.word(freer.name, AS_IDENT)}`)
+    }
+    return free.isEmpty()
+      ? "// The result is owned, and nothing the module binds is marked as freeing it.\n"
+      : `// The result is owned: free it with ${free.toText()}.\n`
+  }
+
+  /** Makes the handle class of struct `index` from its maker `f`, or says why it cannot. */
+  makeHandle(f: CFunc, index: i32): string {
+    if (index < 0 || index >= this.records.length) {
+      return "returns a struct the header does not name"
+    }
+    const r = this.records[index]
+    if (r.handle >= 0 && r.handle < this.handles.length) {
+      const first = this.handles[r.handle]
+      return `\`${first.maker.name}\` already makes the handle class \`${first.name}\`, which has one constructor`
+    }
+    const resource = f.own.returns
+    const freers = this.freersOf(resource, index)
+    if (freers.length === 0) {
+      return `returns an owned pointer, and no function the module binds is marked \`ownership_takes(${resource}, 1)\` with that pointer alone`
+    }
+    if (freers.length > 1) {
+      return `returns an owned pointer that \`${freers[0].name}\` and \`${freers[1].name}\` both free, and a handle has one; "allow" picks it`
+    }
+    const clash = this.handleNameWhy(r)
+    if (clash.length > 0) {
+      return `returns an owned pointer, which needs a handle class: ${clash}`
+    }
+    const maker = this.handleCall(f, -1)
+    if (maker.why.length > 0) {
+      return `makes a handle, but ${maker.why}`
+    }
+    this.classNames.add(r.className)
+    const free = freers[0]
+    const handle = new HandleClass(this.word(r.className, AS_IDENT), maker, this.word(free.name, AS_IDENT))
+    handle.doc = this.docComment(this.recordDoc(r))
+    handle.nullable = maker.result !== "CPtr"
+    r.handle = this.handles.length
+    this.handles.push(handle)
+    f.handled = true
+    free.handled = true
+    return ""
+  }
+
+  /** Why struct `r`'s name cannot be its handle class, or empty. */
+  handleNameWhy(r: CRecord): string {
+    if (r.nameClash.length > 0) {
+      return r.nameClash
+    }
+    if (r.inHeader && r.complete && !r.isUnion && r.className.length > 0) {
+      // `decideNames` gave it the name.
+      return ""
+    }
+    if (!isIdent(r.className)) {
+      return "the struct has no name that is an ASCII identifier"
+    }
+    if (isClassReserved(r.className)) {
+      return `its name \`${r.className}\` is a word or type Nish reserves`
+    }
+    if (this.fnNames.has(r.className)) {
+      return `the module gives \`${r.className}\` to the function \`${r.className}\``
+    }
+    return this.classNames.has(r.className)
+      ? `the module already gives \`${r.className}\` to another struct`
+      : ""
+  }
+
+  /**
+   * Gives `f` to the handle class of the first handle it takes, as a method,
+   * or says why it is not bound. Empty too for a function that takes none.
+   */
+  handleUse(f: CFunc): string {
+    const oi = this.overrideIndex.get(f.name, -1)
+    if (oi >= 0 && oi < this.overrides.length && this.overrides[oi].returnMode === RETURN_OWNED) {
+      const at = this.funcIndex.get(this.overrides[oi].ownedBy, -1)
+      if (at >= 0 && at < this.funcs.length) {
+        const freer = this.funcs[at]
+        // A method is as far out of reach as a free, whichever is decided first.
+        if (freer.handled || this.firstHandle(freer) >= 0) {
+          return `returns an owned pointer, and the module keeps \`${freer.name}\` for a handle class`
+        }
+      }
+    }
+    const self = this.firstHandle(f)
+    const owner = this.paramHandle(f, self)
+    if (owner < 0 || owner >= this.handles.length) {
+      return ""
+    }
+    const handle = this.handles[owner]
+    if (isHandleMember(f.name)) {
+      return `the handle class \`${handle.name}\` has a member \`${f.name}\` of its own`
+    }
+    const call = this.handleCall(f, self)
+    if (call.why.length > 0) {
+      return `takes the handle \`${handle.name}\`, but ${call.why}`
+    }
+    handle.methods.push(call)
+    f.handled = true
+    return ""
+  }
+
+  /** The first parameter of `f` that points to a struct with a handle class, or -1. */
+  firstHandle(f: CFunc): i32 {
+    let at = 0
+    while (at < f.paramTypes.length && this.paramHandle(f, at) < 0) {
+      at++
+    }
+    return at < f.paramTypes.length ? at : -1
+  }
+
+  /**
+   * The call a handle class makes of `f`, or its `why` when no method or
+   * constructor can make it. `self` is the parameter the class's own pointer
+   * goes to, or -1 for the constructor.
+   */
+  handleCall(f: CFunc, self: i32): HandleCall {
+    const call = new HandleCall()
+    const decl = this.functionDecl(f, true)
+    this.pendingOut = []
+    this.pendingLayout = false
+    if (decl.startsWith("!")) {
+      call.why = decl.slice(1)
+      return call
+    }
+    call.name = this.word(f.name, AS_IDENT)
+    call.result = this.lastReturn
+    call.doc = indented(this.docComment(f.doc))
+    const names = this.lastNames
+    const oi = this.overrideIndex.get(f.name, -1)
+    const o: FnOverride | null = oi >= 0 && oi < this.overrides.length ? this.overrides[oi] : null
+    const counters: i32[] = []
+    const shared: i32[] = []
+    for (const buffer of f.paramNames) {
+      const counter = this.countOf(f, o, buffer)
+      if (counter >= 0 && counters.indexOf(counter) >= 0) {
+        shared.push(counter)
+      }
+      counters.push(counter)
+    }
+    const types = this.lastTypes
+    let nullables = 0
+    if (self < 0 && types.indexOf("string | null") >= 0) {
+      call.why = "one of its strings may be null, which a constructor cannot check for"
+      return call
+    }
+    for (let i = 0; i < names.length && i < types.length; i++) {
+      const param = new HandleParam()
+      param.name = names[i]
+      param.type = types[i]
+      const shown = `its parameter \`${names[i]}\``
+      const counted = counters.indexOf(i)
+      const handle = this.paramHandle(f, i)
+      if (f.own.moves(i)) {
+        call.why = `${shown} is marked as taken, and only the \`[Symbol.dispose]\` of a handle gives its pointer away`
+      } else if (i === self) {
+        param.kind = HANDLE_SELF
+        param.nullable = handle >= 0 && handle < this.handles.length && this.handles[handle].nullable
+      } else if (handle >= 0 && self < 0) {
+        call.why = `${shown} is a handle, which the new one could outlive`
+      } else if (handle >= 0 && handle < this.handles.length) {
+        param.kind = HANDLE_LENT
+        param.type = this.handles[handle].name
+        param.nullable = this.handles[handle].nullable
+      } else if (shared.indexOf(i) >= 0) {
+        call.why = `${shown} counts two buffers, and a method passes one's length`
+      } else if (counted >= 0) {
+        param.kind = HANDLE_COUNT
+        param.buffer = counted < names.length ? names[counted] : ""
+        if (param.type !== "u32" && param.type !== "u64") {
+          call.why = `${shown} counts a buffer as a \`${param.type}\`, and a length is passed as a \`u32\` or \`u64\``
+        }
+      } else if (param.type.startsWith("CountedBy<")) {
+        param.kind = HANDLE_BUFFER
+        param.type = param.type.substring(10, param.type.indexOf(', "'))
+      } else if (param.type.endsWith("[]")) {
+        param.kind = HANDLE_BUFFER
+      } else if (param.type === "string") {
+        param.kind = HANDLE_STRING
+      } else if (param.type === "string | null") {
+        param.kind = HANDLE_NULL_STRING
+        nullables++
+      } else if (!isHandleScalar(param.type)) {
+        call.why = `${shown} is of type \`${param.type}\`, which no method of an exported class can take`
+      }
+      if (call.why.length > 0) {
+        return call
+      }
+      call.params.push(param)
+    }
+    if (nullables > 1) {
+      call.why = "two of its strings may be null, and a method can check for one"
+    } else if (
+      self >= 0 &&
+      call.result !== "void" &&
+      call.result !== "string" &&
+      call.result !== "string | null" &&
+      !isHandleScalar(call.result)
+    ) {
+      call.why = `its result is of type \`${call.result}\`, which no method can give back`
+    }
+    return call
+  }
+
+  /** Writes the handle classes to `out`, with the import their guards need, and claims their names. */
+  emitHandles(out: StringBuilder, names: StringMap, owners: string[]): void {
+    let misuse = "misuse"
+    while (this.fnNames.has(misuse) || this.classNames.has(misuse)) {
+      misuse = `${misuse}_`
+    }
+    const classes = new StringBuilder()
+    for (const handle of this.handles) {
+      classes.add(handleText(handle, misuse))
+      names.set(handle.name, owners.length)
+      owners.push(`the handle class \`${handle.name}\``)
+    }
+    const text = classes.toText()
+    if (text.indexOf(`      ${misuse}("`) >= 0) {
+      out.add(`import { ${misuse === "misuse" ? "" : "misuse as "}${misuse} } from "nish:panic"\n\n`)
+      names.set(misuse, owners.length)
+      owners.push("the import of `misuse`")
+    }
+    out.add(text)
   }
 
   /** The whole generated module. */
@@ -3850,13 +4259,15 @@ class Importer {
         } else {
           // Another module may import a function whose types are all its
           // own to pass: an out class or a class with fields stays here.
-          const exported = this.pendingOut.length === 0 && !this.pendingLayout
+          // One a handle class calls stays here too, or a caller could free
+          // the object under the handle.
+          const exported = this.pendingOut.length === 0 && !this.pendingLayout && !f.handled
           const at = decl.indexOf("declare function ")
           const shown =
             exported && at >= 0 && at <= decl.length
               ? `${decl.substring(0, at)}export ${decl.slice(at)}`
               : decl
-          functions.add(`${this.docComment(f.doc)}${shown}\n`)
+          functions.add(`${f.handled ? "" : this.docComment(f.doc)}${shown}\n`)
           names.set(f.name, owners.length)
           owners.push(`the function \`${f.name}\``)
           for (const item of this.pendingOut) {
@@ -3872,6 +4283,8 @@ class Importer {
       report.push(reportLine(this.varNames[i], "a variable, which the generator does not bind"))
       reportLines.push(this.varLines[i])
     }
+
+    this.emitHandles(out, names, owners)
 
     const outs: string[] = [
       "OutPtr",
@@ -3897,6 +4310,9 @@ class Importer {
     const done = new StringSet()
     for (let i = 0; i < this.records.length; i++) {
       const r = this.records[i]
+      if (r.handle >= 0) {
+        continue
+      }
       if (r.inHeader && r.complete && r.className.length > 0) {
         if (this.fits(i)) {
           this.emitClass(i, out, done)
@@ -3984,6 +4400,20 @@ class Importer {
     return out.toText()
   }
 }
+
+/** Whether `type` is a scalar a handle class's method can take and give back. */
+const isHandleScalar = (type: string): boolean =>
+  type === "i8" ||
+  type === "i16" ||
+  type === "i32" ||
+  type === "i64" ||
+  type === "u8" ||
+  type === "u16" ||
+  type === "u32" ||
+  type === "u64" ||
+  type === "f32" ||
+  type === "f64" ||
+  type === "boolean"
 
 /** Whether a path in `paths` holds what the module cannot carry. */
 const anyUnsafe = (paths: string[]): boolean => paths.some((path) => unsafePath(path))

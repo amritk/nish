@@ -64727,6 +64727,79 @@ export const main = (): i32 => {
       shown(tripRan)
     )
 
+    // WP99 S9: `owned.h`'s handle classes, compiled, linked with
+    // `tests/c-import/owned-impl.c` and run. Every handle is closed once, in
+    // the reverse of the order they were made, and one C gave no object is
+    // closed without a call and refused by a method that needs its pointer.
+    const ownedTs = path.join(cImportDir, "owned.ts")
+    const ownedGen = cImport(["owned.h", "--overrides", "owned.overrides.json", "-o", ownedTs])
+    check("c-import: owned.h is imported for the host", ownedGen.status === 0, shown(ownedGen))
+    const ownedRun = (flags, uses) => {
+      const dir = path.join(cImportDir, `owned-${flags}`)
+      fs.mkdirSync(dir, { recursive: true })
+      const entry = path.join(cImportDir, `owned-main-${flags}.ts`)
+      fs.writeFileSync(
+        entry,
+        `import { cell, file, image, node } from "./owned"
+
+export const main = (): i32 => {
+  using f = new file("abc", 1)
+  using g = new file("def", ${flags})
+${uses}
+  return 0
+}
+`
+      )
+      const compiled = spawnNish([entry, "-o", `${dir}/`], { encoding: "utf8" })
+      const exe = path.join(dir, "owned")
+      const built =
+        compiled.status === 0
+          ? spawnSync(
+              "bash",
+              [
+                path.join(root, "scripts", "build.sh"),
+                ...fs
+                  .readdirSync(dir)
+                  .filter((name) => name.endsWith(".ll"))
+                  .map((name) => path.join(dir, name)),
+                path.join(root, "runtime", "runtime.c"),
+                path.join(fixtures, "owned-impl.c"),
+                "-o",
+                exe,
+              ],
+              { cwd: root, encoding: "utf8", timeout: 120_000 }
+            )
+          : compiled
+      return built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 30_000 }) : built
+    }
+    const ownedOk = ownedRun(
+      1,
+      `  using i = new image(3, 4, "t")
+  using n = new node()
+  using c = new cell()
+  const b: u8[] = [1, 2, 3]
+  f.file_label(null)
+  f.file_label("x")
+  i.image_draw(f)
+  console.log(\`\${f.opened()} \${n.opened()} \${c.opened()}\`)
+  console.log(\`\${n.node_depth()} \${f.file_read(b)} \${f.file_write(b)} \${f.file_tag(2, "q")}\`)
+  console.log(\`\${f.file_copy(g)} \${f.file_error() ?? "none"} \${f.file_p(5, 6)} \${i.image_width()}\`)`
+    )
+    check(
+      "c-import: owned.h's handles are used through their methods and each closed once, last made first",
+      ownedOk.status === 0 &&
+        ownedOk.stdout ===
+          "open abc\nopen def\nlabel null\nlabel x\ndraw 3 a\ntrue true false\n7 3 12 115\n97100 none 56 3\n" +
+            "pool_free\nimage_free\nclose d\nclose a\n",
+      shown(ownedOk)
+    )
+    const ownedEmpty = ownedRun(0, "  console.log(`\${f.file_copy(g)}`)")
+    check(
+      "c-import: a method lent a handle C gave no object for is a misuse",
+      ownedEmpty.status === 1 && ownedEmpty.stderr.includes("file_copy: an empty handle"),
+      shown(ownedEmpty)
+    )
+
     // A count C writes back through a pointer is bound as an out class
     // (`OutU8` for `unsigned char *`, `OutU32` for `uint32_t *`); the module
     // compiles, links and reads back the count C wrote.

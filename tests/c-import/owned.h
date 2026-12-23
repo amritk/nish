@@ -1,0 +1,97 @@
+/* Owned results: the header's ownership attributes make a handle class. */
+#include <stddef.h>
+#include <stdint.h>
+#define OWNED(t) __attribute__((ownership_returns(t)))
+#define TAKES(t, n) __attribute__((ownership_takes(t, n)))
+#define HOLDS(t, n) __attribute__((ownership_holds(t, n)))
+
+/** One open file. */
+struct file;
+/** Opens the file at a path. */
+struct file *file_open(const char *path, int flags) OWNED(file);
+/** Closes it. */
+void file_close(struct file *f) TAKES(file, 1);
+/** Reads up to a buffer's length of bytes. */
+int file_read(struct file *f, uint8_t *into, size_t into_len);
+int file_write(struct file *f, const uint8_t *from, uint32_t from_len);
+void file_label(struct file *f, const char *label);
+int file_tag(int kind, struct file *f, const char *tag);
+int file_copy(struct file *to, struct file *from);
+const char *file_error(const struct file *f);
+/* A parameter named like the function, and like the method's own local. */
+int file_p(struct file *f, int file_p, int p);
+/* Lent back, not owned: still a pointer. */
+struct file *file_current(void);
+/* Reached through a pointer to a pointer: an out class, not a handle. */
+int file_try(struct file **out);
+
+/* Never null, and complete, so its class name was the struct's own. The free
+   returns a value, which the dispose drops. */
+typedef struct { int width; int height; } image;
+image *image_new(int width, int height, const char *title) OWNED(image) __attribute__((returns_nonnull));
+int image_free(image *i) TAKES(image, 1);
+int image_width(const image *i);
+void image_draw(image *i, struct file *to);
+
+/* A union, freed through a `void *` that frees a `node` too. */
+union cell { int i; double d; };
+union cell *cell_new(void) OWNED(pool);
+struct node;
+struct node *node_new(void) OWNED(pool);
+void pool_free(void *p) TAKES(pool, 1);
+int node_depth(struct node *n);
+
+/* No struct to name a class for: a comment says who frees it. */
+void *raw_alloc(size_t n) OWNED(raw);
+void raw_free(void *p) TAKES(raw, 1);
+void raw_drop(void *p) TAKES(raw, 1);
+char *text_dup(const char *s) OWNED(text);
+
+/* What a handle class cannot be made of, each with its reason. */
+struct lost;
+struct lost *lost_new(void) OWNED(lost);
+struct pair;
+struct pair *pair_new(void) OWNED(pair);
+void pair_free(struct pair *p) TAKES(pair, 1);
+void pair_free_now(struct pair *p) TAKES(pair, 1);
+struct arg;
+struct arg *arg_new(void *seed) OWNED(arg);
+void arg_free(struct arg *a) TAKES(arg, 1);
+struct opt;
+struct opt *opt_new(const char *name) OWNED(opt);
+void opt_free(struct opt *o) TAKES(opt, 1);
+/* A free with a second parameter frees nothing a dispose can. */
+struct two;
+struct two *two_new(void) OWNED(two);
+void two_free(struct two *t, int how) TAKES(two, 1);
+/* Its name is a function's, or a Nish word. */
+struct taken;
+struct taken *taken_new(void) OWNED(taken);
+void taken_free(struct taken *t) TAKES(taken, 1);
+int taken(void);
+struct string;
+struct string *string_new(void) OWNED(string);
+void string_free(struct string *s) TAKES(string, 1);
+struct string *string_other(void);
+
+/* A second maker, and methods a handle cannot have. */
+struct file *file_open_fd(int fd) OWNED(file);
+void file_adopt(struct file *f, struct file *child) TAKES(file, 2);
+void file_keep(struct file *f, struct file *child) HOLDS(file, 2);
+int ptr(struct file *f);
+int opened(struct file *f);
+void file_move(struct file *to, const uint8_t *a, const uint8_t *b, uint32_t n);
+void file_small(struct file *f, const uint8_t *a, uint8_t n);
+void file_user(struct file *f, void *user);
+void *file_data(struct file *f);
+int file_two(struct file *f, const char *a, const char *b);
+int file_stat(struct file *f, int *size);
+
+/* An override's owned result, freed by the function the class keeps. */
+struct file *file_dup(int fd);
+void file_finish(struct file *f);
+struct file *file_pipe(int fd);
+/* A handle over a handle could outlive it. */
+struct view;
+struct view *view_new(struct file *f) OWNED(view);
+void view_free(struct view *v) TAKES(view, 1);
