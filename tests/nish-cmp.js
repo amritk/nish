@@ -35048,6 +35048,45 @@ const DECLARED = [
     "HttpCompressor gains HTTP_ENCODER_SMALL and pickEncoder, so http-compress.ll gains the small encoder's branch in tryCompress and in tryCompressAnyway",
     { "tests/link/net_http_server_h2_stall/main.ts": ["http-compress.ll"] }
   ),
+  // WP109 S6 (#3764): `QuicStreams` gains two rings of slots and `QpackEncoder` a table for the date.
+  ...["std-net-qpack.ll", "std-net-qpack.h"].map((file) => ({
+    program: "bench/std-net-qpack.ts",
+    file,
+    changelog: "HTTP/3 send path",
+    why: "`QpackEncoder` gains the fields and methods of its date table, so it grows from 48 to 112 bytes, and the program that lays one out and its header move",
+  })),
+  ...[
+    ["bench/std-net-quic-streams.ts", ["std-net-quic-streams.ll", "std-net-quic-streams.h"]],
+    ["tests/link/net_quic_stream_ready/main.ts", ["checks.ll", "main.h"]],
+    ["tests/link/net_quic_stream_ready_f64/main.ts", ["checks.ll", "main.h"]],
+  ].flatMap(([program, files]) => [
+    ...files.map((file) => ({
+      program,
+      file,
+      changelog: "HTTP/3 send path",
+      why: "a program new in this change that lays out a `QuicStreams`: the reference's has no `QuicSlotRing` and neither of its two rings, so the structs, their header and the declarations differ",
+    })),
+    {
+      program,
+      file: "bytes.ll",
+      changelog: "equalBytes and compareBytes",
+      why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers since the reference, so the program's whole-module copy of nish/bytes gains their defines and strings and renumbers after them",
+    },
+  ]),
+  ...["tests/link/net_http3_file_date/main.ts", "tests/link/net_http3_file_date_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "HTTP/3 send path",
+    why: "the program calls `QpackEncoder.insertDate`, which the reference's nish/net/qpack does not declare, so only the candidate compiles it",
+  })),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "bench/std-net-quic-streams.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+      "tests/link/net_quic_stream_ready/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+      "tests/link/net_quic_stream_ready_f64/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+    }
+  ),
   ...[
     ["src/compile.ts", "constraints.ll"],
     ["src/compile.ts", "json-number.ll"],
