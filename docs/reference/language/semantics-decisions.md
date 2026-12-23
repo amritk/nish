@@ -1814,8 +1814,9 @@ constructor holds one as a function does. A run may end in a **forward**: a
 call, alone or as a `const`'s value, into another function's contract whose
 arguments are the holder's own parameters of the same type or literals, so
 that contract's comparisons become the holder's own. A task, a generator, a
-function with a default or rest parameter, and a window or fault guard hold
-no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
+function with a default or rest parameter, a generic function, a method with
+type parameters, any method or constructor of a generic class, and a window
+or fault guard hold no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
 site of its own, which no contract proof stands in for: a run that tests
 `q < 0` first proves it (`tests/link/caller_contract_shapes`), and without
 that test a caller's `q = -2147483647` leaves it, and the `panic`, the
@@ -1844,18 +1845,34 @@ callee's (`caller_contract_rest_overflow`)
   `caller_contract_const_unproven`). `p === C` is false
   where the range leaves `C` out or, for `C` 0 or -1, where a guard like
   `if (by === 0) { return … }` kept `p` off it, and `p !== C` only where `p`
-  is `C` itself (`tests/link/caller_contract_const_eq`). The callee's `panic` is held only
-  when every call into it is proven and it is not exported to a host
-  (`caller_contract_exported`), passed as a value or dispatched
-  (`caller_contract_value`, `caller_contract_value_std`): then it is listed
-  proven at its own line and a call answers for it only through its
-  `contract` site. A forward's own call is proven exactly when its holder's
-  `panic`s would be held, so a forward a host may call holds nothing
-  (`caller_contract_exported_forward`). One call nothing proves leaves the
-  `panic` the callee's, and every call reaches it as any call does
+  is `C` itself (`tests/link/caller_contract_const_eq`). A guard on a
+  number field is not carried to a call that passes the field:
+  `longer(b.w, b.h)` behind `if (b.w < 0 || b.h < 0) { return 0 }` is
+  unproven. Copy the fields into locals first, then guard and pass the locals
+  (`ofFields` and `ofLocals` in `tests/link/no_panic_contract_and_index`).
+  The callee's own `panic` is listed proven, at its own line, only when every
+  call into it is proven; a call then answers for it only through its
+  `contract` site. One call nothing proves leaves the `panic` the callee's own
+  unproven site, which that call reaches through a plain `call` site
   (`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`,
   and `caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its
-  caller chooses). No call into one hides outside a function: a module
+  caller chooses). Every other call is judged alone: one whose guard proves
+  the comparisons keeps its proven `contract` site and cannot reach the
+  `panic`, even beside the unproven one
+  (`tests/link/std_bytes_copy_held_mixed`). Three kinds of callee are not held
+  call by call. A function a host may call holds nothing, since no call in the
+  program proves the host's (`caller_contract_exported`). A function passed as
+  a value or dispatched is all or nothing: one unproven call, which a
+  dispatcher's always is, leaves every call reaching the `panic`
+  (`caller_contract_value`, `caller_contract_value_std`,
+  `std_bytes_copy_held_value`). A forward's target and every function whose
+  run ends in a forward to it are all or nothing together: one unproven call
+  of any of them leaves every call of each reaching the `panic`, a proven
+  direct call of the target included (`std_bytes_copy_held_forward`). A
+  forward's own call is proven exactly when its holder's `panic`s would be
+  held, so a forward a host may call holds nothing, and neither does its
+  target (`caller_contract_exported_forward`). No call into one hides outside
+  a function: a module
   constant's or a field's initializer is no proven call
   (`caller_contract_initializer`, `caller_contract_field`, and
   `caller_contract_field_new`, a field's `new` of a contract constructor), and a root cannot re-export a `std/` function
@@ -2024,8 +2041,19 @@ performance warning about the same check is not printed beside the error.
   library and a dependency are not in the scope — their author, not this one,
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
-  `tests/link/no_panic_transitive`). A call into a function that is itself in
-  the scope is not refused again: its own sites are.
+  `tests/link/no_panic_transitive`). A guard at the call can remove the site
+  where the callee's checks are held as its contract
+  (`tests/link/std_text_to_fixed_guarded`). Which checks are held, and which
+  guards prove them, is the `contract` entry of [Panic sites](#panic-sites):
+  repeating the callee's comparison is not always enough. For example,
+  `tests/link/no_panic_contract_and_index` guards each call with the
+  comparison its callee makes and has most of them refused,
+  `copy3` in `tests/link/std_bytes_copy_held_forward` guards a direct call of
+  `copyBytes`, which is refused because `copyBytes` is also a forward's target
+  and another call into it is unproven, and
+  `tests/link/no_panic_contract_exported` calls a function a host may call
+  too. A call into a function that is
+  itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles
   in an unlisted one (`tests/link/no_panic_module`,
@@ -2099,7 +2127,7 @@ performance warning about the same check is not printed beside the error.
   panic site the scope refuses but a guard's own, which its caller proves, so
   a module in the scope calls them freely. A call that reaches a site another module keeps is
   NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
-  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: … ``,
+  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in; … ``,
   because the function panics on more than 2^31 - 1 bytes. A program that
   makes such a call builds with `--allow-panics`. `tests/std-panics.json`
   counts the sites left, module by module, and names each function that keeps
@@ -2203,9 +2231,11 @@ listed function, fails; the record must exist and name the function.
 leading check of a caller [`contract`](#panic-sites), a
 [`window`](#panic-sites) guard or a [`fault`](#panic-sites) guard panics only
 when a call breaks it. A call into a window or fault guard is a `window` or
-`fault` site its caller proves or answers for, and so is a call into a
-caller contract while every call holds it; a caller that leaves the contract
-unproven reaches the `panic` through a plain `call` site instead.
+`fault` site its caller proves or answers for. A call that proves a caller
+contract is a `contract` site, unless its callee holds nothing or is all or
+nothing with an unproven call (the [`contract`](#panic-sites) entry lists
+both). Any other call into one reaches the `panic` through a plain `call`
+site instead.
 `--emit-panics` marks such a `panic` `"obligation": true` while it is not
 proven, and the section counts it once, in the file's `obligations` map, by
 module and function, instead of in `modules`, `kept` or `explicit`. The map is compared exactly,

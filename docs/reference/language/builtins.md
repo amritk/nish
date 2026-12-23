@@ -1646,8 +1646,15 @@ Reference: [`nish:region`](../nish-region.md).
 | `enter(r, f)`, `enterWith(r, arg, f)` | `f(root)` (or `f(root, arg)`), allocating in the region |
 | `free(r)` | gives the region's memory back; `r` and every copy of it are dead. Freeing a parent frees its children first, deepest first; freeing a child unlinks it from its parent |
 
-`f` is an arrow or a named function, and an arrow captures nothing (NL2335),
-so the ways into a region are its root, `arg` and module state. The checker
+`f` is an arrow or a named function, and an arrow captures nothing: a local, a
+parameter or `this` of the function around it, read or assigned, is NL2335 in
+each of the six calls that take one (`tests/link/region_capture_refused`,
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). Where
+`f` is an arrow, an arrow written inside it that is not itself given to one of
+the six reads none of `f`'s own locals either, as in any arrow inside an arrow
+(NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
+arrows read its locals as any function's do.
+So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
@@ -5408,8 +5415,12 @@ anything it would not otherwise have.
   for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
   `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
   number's text (an integer's is a remainder),
-  and a number too long to decide fails. A length counts code points. A
-  pattern is compiled on each check and matched in time linear in the
+  and a number too long to decide fails. Those divisions share
+  `JsonLimits.maxMultipleOfSteps` over one input (16,777,216 digit steps by
+  default, and a fresh budget after `reset`); a value whose division would pass
+  what is left fails its `multipleOf`, and spends nothing. A length counts code
+  points. A pattern is compiled once per decoder, the first time that decoder
+  checks it, kept over `reset`, and matched in time linear in the
   string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
   and value is checked where the class is declared (NL2894 to NL2900, in the

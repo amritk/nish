@@ -420,6 +420,11 @@ that list changed in one commit, the one in which the compiler first called the
 unit (WP38 S5's lowering). A program that never reaches a seam of
 `std/crypto/aes.ts` keeps none of it, by section GC.
 
+WP109 S10 allowed the unit up to 4,224 bytes for VAES and VPCLMULQDQ kernels.
+They were not written, so the ceiling stays at 2,816: AES-GCM was too small a
+share of `static-h2` and `json-tls` for a cipher twice as fast to pass their
+bands ([the measurement](BENCHMARKS.md#wp109-s10-how-much-of-a-tls-response-is-aes-gcm)).
+
 `runtime/sqlite/` is not one of these units and has no ceiling here: it is
 SQLite's amalgamation, vendored unedited, and `scripts/build.sh` compiles it
 only for a link whose IR declares an `sqlite3_*` or `nishsqlite_*` function.

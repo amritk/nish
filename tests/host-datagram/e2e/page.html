@@ -1,0 +1,170 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>nish/host/datagram, end to end</title>
+<script type="module">
+  // What check.mjs calls by page.evaluate: one game at a time on the real
+  // runtime, and waits that let its frames run.
+  import { startGame } from "/runtime/page-game.mjs";
+
+  const LONGEST = 1200;
+  /** Where an arriving datagram is taken to: past the longest one sent. */
+  const BACK = 2048;
+  let game = null;
+  let hash = null;
+  /** Every datagram an earlier `echoes` sent: a copy of one may still arrive. */
+  const before = [];
+
+  const bytes = (name, at = 0, n = game.module.layout[name].length) =>
+    new Uint8Array(game.module.memory.buffer, game.module.layout[name].at + at, n);
+
+  const until = async (ms, test) => {
+    const end = performance.now() + ms;
+    while (!test()) {
+      if (performance.now() > end) {
+        return false;
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    return true;
+  };
+
+  /** What the module says of its session. */
+  const said = () => ({
+    state: game.module.state(),
+    reason: game.module.closeReason(),
+    code: game.module.closeCode(),
+    maxSize: game.module.maxSize(),
+  });
+
+  /** Datagram `i` of a run: its number in the first byte, then a pattern of its own. */
+  const datagram = (i, n) => Uint8Array.from({ length: n }, (_, at) => (at === 0 ? i : (at * 31 + i * 7) & 0xff));
+
+  const same = (a, b) => a.length === b.length && a.every((x, at) => x === b[at]);
+
+  window.errors = [];
+  window.wire = {
+    /** Starts the game with the page's `datagram` options, ending the one before. */
+    async start(options, pin) {
+      game?.stop();
+      hash = Uint8Array.from(pin);
+      const canvas = document.body.appendChild(document.createElement("canvas"));
+      game = await startGame(canvas, "/game/game.wasm", {
+        seed: 1,
+        sound: false,
+        touch: false,
+        datagram: options,
+        onError: (e) => window.errors.push(String(e)),
+      });
+    },
+    /** Connects from the module and waits for the session to open or close. */
+    async dial(url, ms) {
+      const text = new TextEncoder().encode(url);
+      bytes("SCRATCH", 0, text.length).set(text);
+      bytes("HASH").set(hash);
+      if (!game.module.dial(text.length)) {
+        return { refused: true };
+      }
+      // The page takes the request before the next step, and until then the
+      // state is the last session's.
+      const request = new Int32Array(game.module.memory.buffer, game.module.layout.DATAGRAM_CTRL.at, 1);
+      await until(ms, () => request[0] === 0 && game.module.state() >= 2);
+      return said();
+    },
+    /** Waits for the session to close. */
+    async closed(ms) {
+      await until(ms, () => game.module.state() === 3);
+      return said();
+    },
+    /**
+     * Sends a datagram of each of `sizes` and answers the sizes that did not
+     * come back byte for byte in `ms`. One still missing is sent again every
+     * quarter second, because a datagram may be lost. `wrong` counts arrivals
+     * that are no datagram this or an earlier call sent.
+     */
+    async echoes(sizes, ms) {
+      const m = game.module;
+      const missing = new Map(sizes.map((n, i) => [i, datagram(i, n)]));
+      let wrong = 0;
+      let sent = -Infinity;
+      await until(ms, () => {
+        for (let n = m.take(BACK); n !== -1; n = m.take(BACK)) {
+          const back = bytes("SCRATCH", BACK, Math.max(n, 0));
+          if (n > 0 && same(datagram(back[0], sizes[back[0]] ?? 0), back)) {
+            missing.delete(back[0]);
+          } else if (!before.some((one) => same(one, back))) {
+            wrong++;
+          }
+        }
+        if (performance.now() - sent > 250) {
+          sent = performance.now();
+          for (const one of missing.values()) {
+            bytes("SCRATCH", 0, LONGEST).set(one);
+            m.put(0, one.length);
+          }
+        }
+        return missing.size === 0;
+      });
+      before.push(...sizes.map((n, i) => datagram(i, n)));
+      return { missing: [...missing.values()].map((one) => one.length), wrong };
+    },
+    /**
+     * Sends `each` datagrams from every one of `frames` frames whose own work
+     * takes `work` milliseconds: how many went out, how many came back, and
+     * how many the page dropped.
+     */
+    async slowFrames(frames, each, work) {
+      const m = game.module;
+      const size = 8;
+      const came = new Set();
+      const listen = () => {
+        for (let n = m.take(BACK); n !== -1; n = m.take(BACK)) {
+          const back = bytes("SCRATCH", BACK, Math.max(n, 0));
+          if (n === size && same(datagram(back[0], size), back)) {
+            came.add(back[0]);
+          }
+        }
+      };
+      const droppedBefore = m.dropped(0);
+      const sent = frames * each;
+      for (let i = 0; i < sent; ) {
+        await new Promise(requestAnimationFrame);
+        listen();
+        for (const end = i + each; i < end; i++) {
+          bytes("SCRATCH", 0, size).set(datagram(i, size));
+          m.put(0, size);
+        }
+        for (const end = performance.now() + work; performance.now() < end; );
+      }
+      await until(1000, () => (listen(), came.size === sent));
+      before.push(...Array.from({ length: sent }, (_, i) => datagram(i, size)));
+      return { sent, came: came.size, dropped: m.dropped(0) - droppedBefore };
+    },
+    /** Sends datagram `i` of an earlier `echoes` once more, so its copy comes late. */
+    repeat(i) {
+      bytes("SCRATCH", 0, before[i].length).set(before[i]);
+      game.module.put(0, before[i].length);
+    },
+    /** Sends the server the order to close until the session does. */
+    async order(ms) {
+      let sent = -Infinity;
+      await until(ms, () => {
+        if (game.module.state() === 2 && performance.now() - sent > 250) {
+          sent = performance.now();
+          bytes("SCRATCH", 0, 2).fill(0xff);
+          game.module.put(0, 2);
+        }
+        return game.module.state() === 3;
+      });
+      return said();
+    },
+    hangUp(code) {
+      game.module.hangUp(code);
+    },
+    stop() {
+      game?.stop();
+      game = null;
+    },
+  };
+  document.body.dataset.ready = "true";
+</script>
+<body></body>

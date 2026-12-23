@@ -6,12 +6,12 @@
 
 // std/gfx/audio.ts's tables: a sound's record is [start, length, rate] in
 // GFX_SOUND_POOL; a voice's is [play, sound, volume, pan, stopped, busy,
-// played, ended]; GFX_AUDIO is [sounds, samples, muted, plays, stops,
-// silent, loaded, asked], `asked` the stops gfxStopSound made since the last
-// turn.
-const AUDIO_VOICES = 16;
+// played, ended, rate, cutoff]; GFX_AUDIO is [sounds, samples, muted, plays,
+// stops, silent, loaded, asked, lowered], `asked` the stops gfxStopSound made
+// since the last turn and `lowered` 1 less the master volume.
+const AUDIO_VOICES = 24;
 const AUDIO_SOUND_WORDS = 3;
-const AUDIO_VOICE_WORDS = 8;
+const AUDIO_VOICE_WORDS = 10;
 const AUDIO_SOUNDS = 0;
 const AUDIO_MUTED = 2;
 const AUDIO_PLAYS = 3;
@@ -19,20 +19,45 @@ const AUDIO_STOPS = 4;
 const AUDIO_SILENT = 5;
 const AUDIO_LOADED = 6;
 const AUDIO_ASKED = 7;
+const AUDIO_LOWERED = 8;
+// The cutoff in Hz that means no filter.
+const AUDIO_OPEN = 20000;
+// The highest sum of the voices the limit takes; one past it is held there. A
+// WaveShaperNode clips its input to -1 to 1, so the master gain divides by it.
+const AUDIO_SUM = 4;
+// The limit leaves a sum alone up to the knee, and bends the rest into the room.
+const AUDIO_KNEE = 0.8;
+const AUDIO_ROOM = 0.2;
+// Points either side of 0 in the limit's curve. A multiple of 5, so that 0.8
+// falls on a point and the straight lines between points stay exact below it.
+const AUDIO_CURVE = 1000;
+
+/**
+ * The limit on the voices' sum, as nish-gfx.c's audio_limit: the sum itself up
+ * to 0.8, then a bend towards 1 that never reaches it.
+ */
+const curveOf = () =>
+  Float32Array.from({ length: 2 * AUDIO_CURVE + 1 }, (_, i) => {
+    const sum = ((i - AUDIO_CURVE) * AUDIO_SUM) / AUDIO_CURVE;
+    const over = Math.abs(sum) - AUDIO_KNEE;
+    return over > 0 ? Math.sign(sum) * (AUDIO_KNEE + (AUDIO_ROOM * over) / (over + AUDIO_ROOM)) : sum;
+  });
 
 /**
  * Plays std/gfx/audio.ts's voices with WebAudio, as std/gfx.ts's runner
  * plays them through SDL natively. The AudioContext is made on the first
  * `unlock()` (a pointer, key or pad press) and resumed on every later one
  * until it runs: a browser starts one suspended without a gesture. Each
- * sound gets one AudioBuffer, made on its first play; each play one source,
- * through the voice's gain and panner to a master gain that mute sets to 0.
+ * sound gets one AudioBuffer, made on its first play, and each voice one
+ * gain, low-pass filter and panner, made on its first and kept: a play makes
+ * only its source. The voices meet in a master gain, which mute sets to 0, and
+ * a soft limit on their sum.
  * `play()` runs at the top of each frame: a play is counted in GFX_AUDIO,
  * and counted silent when muted, before the first gesture, with no
  * AudioContext, or for a sound the browser refuses. A voice is busy for its
- * sound's length on `now()`'s clock, heard or not, so the voice table frees
- * the same with or without a context. A game that imports no nish/gfx/audio
- * keeps none of the tables, and `play()` does nothing.
+ * sound's length over its rate on `now()`'s clock, heard or not, so the voice
+ * table frees the same with or without a context. A game that imports no
+ * nish/gfx/audio keeps none of the tables, and `play()` does nothing.
  *
  * @param options - `storage()` giving the module's storage views, and for a
  *   check `Context` (an AudioContext class) and `now()` (milliseconds)
@@ -43,6 +68,7 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
   let master = null;
   const buffers = [];
   const sources = [];
+  const voices = [];
   const ends = new Array(AUDIO_VOICES).fill(0);
   const unlock = () => {
     if (context === null) {
@@ -53,8 +79,11 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       let made = null;
       try {
         made = new Made();
+        const limit = made.createWaveShaper();
+        limit.curve = curveOf();
+        limit.connect(made.destination);
         master = made.createGain();
-        master.connect(made.destination);
+        master.connect(limit);
       } catch {
         // No context this time; the next gesture tries again.
         master = null;
@@ -98,14 +127,33 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       // A source that never started or already ended has nothing to stop.
     }
   };
+  // `voice`'s nodes, made once: { gain, filter, out }, `out` its panner, or the
+  // master where the browser has none. The gain comes before the filter: what a
+  // replaced sound leaves in the filter is then heard at that sound's volume,
+  // not at the new one's.
+  const nodesOf = (voice) => {
+    if (voices[voice] === undefined) {
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      // In dB: a flat pass band, as nish-gfx.c's filter has.
+      filter.Q.value = -3.0103;
+      const gain = context.createGain();
+      const panner = context.createStereoPanner?.();
+      panner?.connect(master);
+      const out = panner ?? master;
+      filter.connect(out);
+      voices[voice] = { gain, filter, out };
+    }
+    return voices[voice];
+  };
   // Starts sound `id` on `voice`; whether it was heard.
-  const start = (s, voice, id, volume, pan, muted) => {
+  const start = (s, voice, id, volume, pan, rate, cutoff, muted) => {
     halt(voice);
     const at = id * AUDIO_SOUND_WORDS;
     if (!(id >= 0 && id < s.GFX_AUDIO[AUDIO_SOUNDS] && at + 2 < s.GFX_SOUND_TABLE.length)) {
       return false;
     }
-    ends[voice] = now() + (s.GFX_SOUND_TABLE[at + 1] * 1000) / s.GFX_SOUND_TABLE[at + 2] + 1;
+    ends[voice] = now() + (s.GFX_SOUND_TABLE[at + 1] * 1000) / (s.GFX_SOUND_TABLE[at + 2] * rate) + 1;
     if (muted || context === null || context.state !== "running") {
       return false;
     }
@@ -116,17 +164,20 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
     try {
       const source = context.createBufferSource();
       source.buffer = buffer;
-      const gain = context.createGain();
+      source.playbackRate.value = rate;
+      const { gain, filter, out } = nodesOf(voice);
       gain.gain.value = volume;
-      source.connect(gain);
-      if (typeof context.createStereoPanner === "function") {
-        const panner = context.createStereoPanner();
-        panner.pan.value = pan;
-        gain.connect(panner);
-        panner.connect(master);
-      } else {
-        gain.connect(master);
+      if (out !== master) {
+        out.pan.value = pan;
       }
+      gain.disconnect();
+      if (cutoff < AUDIO_OPEN) {
+        filter.frequency.value = cutoff;
+        gain.connect(filter);
+      } else {
+        gain.connect(out);
+      }
+      source.connect(gain);
       source.start();
       sources[voice] = source;
       return true;
@@ -143,14 +194,16 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
     }
     const muted = audio[AUDIO_MUTED] !== 0;
     if (master !== null) {
-      master.gain.value = muted ? 0 : 1;
+      // Held to 0 to 1, a NaN as 0, as the shim does: a gain that is not finite throws.
+      const level = 1 - audio[AUDIO_LOWERED];
+      master.gain.value = !muted && level > 0 ? Math.min(level, 1) / AUDIO_SUM : 0;
     }
     audio[AUDIO_LOADED] = audio[AUDIO_SOUNDS];
     audio[AUDIO_STOPS] += audio[AUDIO_ASKED];
     audio[AUDIO_ASKED] = 0;
     for (let voice = 0; voice < AUDIO_VOICES; voice++) {
       const at = voice * AUDIO_VOICE_WORDS;
-      if (at + 7 >= table.length) {
+      if (at + AUDIO_VOICE_WORDS > table.length) {
         return;
       }
       const seq = table[at];
@@ -163,7 +216,16 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
           table[at + 7] = seq;
           halt(voice);
         } else {
-          const heard = start(s, voice, table[at + 1], table[at + 2], table[at + 3], muted);
+          const heard = start(
+            s,
+            voice,
+            table[at + 1],
+            table[at + 2],
+            table[at + 3],
+            table[at + 8],
+            table[at + 9],
+            muted,
+          );
           audio[AUDIO_PLAYS] += 1;
           audio[AUDIO_SILENT] += heard ? 0 : 1;
         }
@@ -184,6 +246,7 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
     Promise.resolve(context?.close?.()).catch(() => {});
     context = null;
     master = null;
+    voices.length = 0;
   };
   return { unlock, play, close };
 };

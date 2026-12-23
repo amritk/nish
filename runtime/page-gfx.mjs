@@ -10,7 +10,8 @@
 // input goes into the GFX_INPUT ring as std/gfx/input.ts's records. What only
 // some programs need is a file of its own, imported when one does:
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
-// a module that links nish/gfx/audio, page-gfx-advice.mjs for a browser that
+// a module that links nish/gfx/audio, page-gfx-mesh.mjs for one that links
+// nish/gfx/mesh, page-gfx-advice.mjs for a browser that
 // cannot run the game, and what page-parts.mjs's table lists. Plain ECMAScript
 // importing only its siblings.
 //
@@ -100,7 +101,7 @@ const FRAME_OVERLAY = 6;
 
 // nish/gfx/pass's limits and records (std/gfx/pass.ts).
 const PASS_MAX_TARGETS = 8;
-const PASS_MAX_SHADERS = 16;
+const PASS_MAX_SHADERS = 32;
 const PASS_MAX_COMMANDS = 256;
 const PASS_MAX_DRAWS = 64;
 const PASS_MAX_TARGET_SIDE = 16384;
@@ -109,11 +110,17 @@ const PASS_TARGET_SCENE = 8;
 const PASS_FORMAT_RGBA8 = 0x16;
 const PASS_FORMAT_RGBA8_SRGB = 0x17;
 const PASS_FORMAT_RGBA16F = 0x28;
-// A shader's depth mode: GFX_DEPTH_OFF, GFX_DEPTH_TEST, GFX_DEPTH_TEST_WRITE.
-const PASS_DEPTH_OFF = 0;
-const PASS_DEPTH_TEST = 1;
-const PASS_DEPTH_TEST_WRITE = 2;
-const PASS_DEPTH_FORMAT = "depth24plus";
+// GFX_FORMAT_NONE: a target with a depth attachment and no colour.
+const PASS_FORMAT_NONE = 0x100;
+// The depth formats, GFX_FORMAT_DEPTH24 and GFX_FORMAT_DEPTH32F, by value.
+const PASS_DEPTH_FORMATS = { 0x2e: "depth24plus", 0x30: "depth32float" };
+// The GFX_COMPARE_* values, which are WGPUCompareFunction's. Null is one
+// gfxShaderFrom refuses (never and not-equal), so no shader's row has it.
+const PASS_COMPARES = [null, null, "less", "equal", "less-equal", "greater", null, "greater-equal", "always"];
+// What a shader that draws depth only has for a fragment stage where its
+// target has colour: a pipeline names its pass's attachments, so it has an
+// output, and a write mask of 0 keeps it from the target.
+const PASS_NO_COLOR_WGSL = "@fragment fn f() -> @location(0) vec4f { return vec4f(); }";
 // A draw's block: GFX_PASS_UNIFORM_FLOATS, `array<vec4<f32>, 8>` at its widest.
 const PASS_UNIFORM_FLOATS = 32;
 const PASS_SLOT_BYTES = 256;
@@ -121,10 +128,13 @@ const PASS_OP_PASS = 1;
 const PASS_OP_DRAW = 2;
 const PASS_OP_DISPATCH = 3;
 const PASS_OP_WRITE = 4;
+const PASS_OP_MESH = 5;
 // GFX_MAX_WRITE_FLOATS: the floats GFX_PASS_WRITES stages in one frame.
 const PASS_MAX_WRITE_FLOATS = 65536;
-const PASS_COMMAND_FLOATS = 9;
-const PASS_SHADER_INTS = 6;
+const PASS_COMMAND_FLOATS = 10;
+const PASS_SHADER_INTS = 18;
+// The row's compare, then whether it writes, its bias and its slope's bits.
+const PASS_SHADER_COMPARE = 14;
 const PASS_COMPUTE_INTS = 4;
 const PASS_MAX_COMPUTES = 8;
 const PASS_MAX_STORAGES = 8;
@@ -133,6 +143,9 @@ const PASS_MAX_INSTANCES = 4194304;
 const PASS_MAX_WORKGROUPS = 65535;
 const PASS_STORAGE_BINDING = 6;
 const PASS_COMPUTE_UNIFORM_BINDING = 8;
+// gfxFrameUniform's block, 256 floats every draw of a frame reads.
+const PASS_FRAME_BINDING = 7;
+const PASS_FRAME_BYTES = 1024;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
@@ -163,6 +176,10 @@ const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
 const PASS_WRITE_FLOATS = 20;
 const PASS_WRITES = 21;
+// The meshes declared, their vertex floats and index words, and the frame's
+// instance floats: page-gfx-mesh.mjs reads them.
+const PASS_MESHES = 22;
+const PASS_MESH_INSTANCE_FLOATS = 25;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -866,6 +883,7 @@ const passBeginFrame = (s, scale) => {
   st[PASS_PASSED] = 0;
   st[PASS_WRITE_FLOATS] = 0;
   st[PASS_WRITES] = 0;
+  st[PASS_MESH_INSTANCE_FLOATS] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
@@ -908,6 +926,7 @@ const passReset = (s, format, width, height) => {
   st[PASS_STORAGES] = 0;
   st[PASS_BYTES] = 0;
   st[PASS_GROUPS_BUILT] = 0;
+  st.fill(0, PASS_MESHES, PASS_MESH_INSTANCE_FLOATS);
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
@@ -948,17 +967,22 @@ const passFormat = (format, wide = false) => {
   return format === PASS_FORMAT_RGBA8_SRGB ? "rgba8unorm-srgb" : "rgba8unorm";
 };
 
-/** Whether declared target `t` of `s` has a depth attachment; the scene has none. */
-const passTargetDeep = (s, t) =>
-  Number.isInteger(t) &&
-  t >= 0 &&
-  t < PASS_MAX_TARGETS &&
-  t < s.GFX_PASS_STATE[PASS_TARGETS] &&
-  s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;
+/** Field `field` of declared target `t`'s row, or 0 for the scene and a target not declared. */
+const passTargetField = (s, t, field) =>
+  Number.isInteger(t) && t >= 0 && t < PASS_MAX_TARGETS && t < s.GFX_PASS_STATE[PASS_TARGETS]
+    ? (s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + field] ?? 0)
+    : 0;
+
+/** Target `t`'s depth format, or 0 for one with no depth attachment, which the scene never has. */
+const passTargetDepth = (s, t) => passTargetField(s, t, 4);
+
+/** Whether target `t` has no colour, so no draw reads it and no frame shows it. */
+const passColorless = (s, t) => passTargetField(s, t, 3) === PASS_FORMAT_NONE;
 
 /**
- * The targets `setup` declared, each `{ width, height, format, depth }`, or
- * null for one out of bounds.
+ * The targets `setup` declared, each `{ width, height, format, depth }` with
+ * the WebGPU names of its formats, null for an attachment it has not; or null
+ * for one out of bounds, or of no attachment at all.
  */
 const passTargets = (s) => {
   const out = [];
@@ -968,18 +992,21 @@ const passTargets = (s) => {
     const at = id * PASS_TARGET_FLOATS;
     const width = t[at];
     const height = t[at + 1];
+    const format = passColorless(s, id) ? null : passFormat(t[at + 3], true);
+    const depth = PASS_DEPTH_FORMATS[t[at + 4]] ?? null;
     const ok =
       width >= 1 &&
       height >= 1 &&
       width <= PASS_MAX_TARGET_SIDE &&
-      height <= PASS_MAX_TARGET_SIDE;
+      height <= PASS_MAX_TARGET_SIDE &&
+      (format !== null || depth !== null);
     out.push(
       ok
         ? {
             width: Math.floor(width),
             height: Math.floor(height),
-            format: passFormat(t[at + 3], true),
-            depth: t[at + 4] === 1,
+            format,
+            depth,
           }
         : null,
     );
@@ -993,15 +1020,20 @@ const passTargets = (s) => {
  * did not, the first bytes of why: gfxPassShaderBuilt. A WGSL error is the
  * shader's, caught in an error scope, not the device's.
  *
- * Each shader gets up to two pipelines: `flat` for a target with no depth
- * attachment, which only a GFX_DEPTH_OFF shader has, and `deep` for a
- * target with one, which a GFX_DEPTH_OFF shader has only when `setup`
- * declared a target with depth, and which then neither tests nor writes.
+ * A pipeline names the depth format of the passes it draws in. A shader that
+ * uses depth gets one, for its own format. One that does not gets one for a
+ * target with no depth, and one for each format `setup` declared a target
+ * with, which neither tests nor writes.
  *
- * @returns each shader's `{ flat, deep }`, or null for a dead one
+ * Shaders made from the same WGSL share its module. `meshes`, null for a game
+ * without nish/gfx/mesh, reads what a GfxShaderDesc adds, and refuses a row
+ * out of bounds, which leaves that shader dead.
+ *
+ * @returns each shader's pipelines by depth format, 0 for none, or null for a dead one
  */
-const buildPassShaders = async (device, storage, layout) => {
+const buildPassShaders = async (device, storage, layout, meshes) => {
   let s = storage();
+  const modules = new Map();
   const n = Math.min(
     PASS_MAX_SHADERS,
     Math.max(0, s.GFX_PASS_STATE[PASS_SHADERS]),
@@ -1011,56 +1043,74 @@ const buildPassShaders = async (device, storage, layout) => {
   const decoder = new TextDecoder();
   // Targets are declared before the first frame, so one answer holds for
   // every shader.
-  let anyDeep = false;
+  const depths = new Set([0]);
   for (let t = 0; t < PASS_MAX_TARGETS; t++) {
-    anyDeep ||= passTargetDeep(s, t);
+    const depth = passTargetDepth(s, t);
+    if (PASS_DEPTH_FORMATS[depth] !== undefined) depths.add(depth);
   }
+  let noColor = null;
   for (let id = 0; id < n; id++) {
     s = storage();
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
     const blend = passBlend(s.GFX_PASS_SHADERS[at + 4]);
-    const mode = s.GFX_PASS_SHADERS[at + 5];
-    const flat = mode !== PASS_DEPTH_TEST && mode !== PASS_DEPTH_TEST_WRITE;
-    const deepened = !flat || anyDeep;
-    // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
-    const code = decoder.decode(
-      Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
+    const own = s.GFX_PASS_SHADERS[at + 5];
+    const [compare, write, bias, slope] = s.GFX_PASS_SHADERS.slice(
+      at + PASS_SHADER_COMPARE,
+      at + PASS_SHADER_INTS,
     );
     let pipeline = null;
     let why = "";
     device.pushErrorScope("validation");
     try {
-      const module = device.createShaderModule({ code });
-      const info = await module.getCompilationInfo?.();
-      why = info?.messages?.find((m) => m.type === "error")?.message ?? "";
+      const { vertex = "vs", fragment = "fs", buffers = [], cullMode = "none" } = meshes?.shader(s, id) ?? {};
+      const source = `${start}:${end}`;
+      if (!modules.has(source)) {
+        // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
+        const code = decoder.decode(
+          Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
+        );
+        const made = device.createShaderModule({ code });
+        // Asked once a module: Chromium never answers a second ask.
+        const info = await made.getCompilationInfo?.();
+        modules.set(source, {
+          module: made,
+          error: info?.messages?.find((m) => m.type === "error")?.message ?? "",
+        });
+      }
+      const { module, error } = modules.get(source);
+      why = error;
       if (why === "") {
-        const make = (depthStencil) =>
-          device.createRenderPipelineAsync({
-            layout,
-            vertex: { module, entryPoint: "vs" },
-            fragment: {
-              module,
-              entryPoint: "fs",
-              targets: [
-                blend === null
-                  ? { format: passFormat(format, true) }
-                  : { format: passFormat(format, true), blend },
-              ],
-            },
-            primitive: { topology: "triangle-list" },
-            ...(depthStencil === null ? {} : { depthStencil }),
-          });
-        pipeline = {
-          flat: flat ? await make(null) : null,
-          deep: deepened
-            ? await make({
-                format: PASS_DEPTH_FORMAT,
-                depthCompare: flat ? "always" : "less",
-                depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,
-              })
-            : null,
-        };
+        const color = { format: passFormat(format, true) };
+        let stage = { module, entryPoint: fragment, targets: [blend === null ? color : { ...color, blend }] };
+        if (format === PASS_FORMAT_NONE) {
+          stage = undefined;
+        } else if (fragment === null) {
+          noColor ??= device.createShaderModule({ code: PASS_NO_COLOR_WGSL });
+          stage = { module: noColor, entryPoint: "f", targets: [{ ...color, writeMask: 0 }] };
+        }
+        pipeline = new Map();
+        for (const depth of own === 0 ? depths : [own]) {
+          // A format or a compare that is none of the module's has no name
+          // here, which createRenderPipeline refuses: the shader is dead.
+          const depthStencil = {
+            format: PASS_DEPTH_FORMATS[depth] ?? "",
+            depthCompare: own === 0 ? "always" : (PASS_COMPARES[compare] ?? ""),
+            depthWriteEnabled: own !== 0 && write === 1,
+            depthBias: own === 0 ? 0 : bias,
+            depthBiasSlopeScale: own === 0 ? 0 : new Float32Array(Int32Array.of(slope).buffer)[0],
+          };
+          pipeline.set(
+            depth,
+            await device.createRenderPipelineAsync({
+              layout,
+              vertex: { module, entryPoint: vertex, buffers },
+              primitive: { topology: "triangle-list", frontFace: "ccw", cullMode },
+              ...(stage && { fragment: stage }),
+              ...(depth !== 0 && { depthStencil }),
+            }),
+          );
+        }
       }
     } catch (e) {
       why = String(e?.message ?? e);
@@ -1293,10 +1343,12 @@ export const passStorageStages = (limits, stage) => {
  * Whether the frame's recorded passes can be drawn, as gfxPassesDrawable
  * answers natively: the frame ready, its counts in bounds, every target it
  * names declared, every shader it draws built, every uniform slot in the
- * block, and no draw sampling the target its own pass draws into. A frame
- * that cannot is marked not ready, which `gfxPassesReady` reads.
+ * block, and no draw sampling the target its own pass draws into. `meshes`
+ * answers for a mesh draw's own part and for which shaders take meshes, and
+ * without it no mesh can be drawn. A frame that cannot is marked not ready,
+ * which `gfxPassesReady` reads.
  */
-export const passesDrawable = (s, storages = 0) => {
+export const passesDrawable = (s, storages = 0, meshes = null) => {
   const st = s.GFX_PASS_STATE;
   const computes = st[PASS_COMPUTES];
   const commands = s.GFX_PASS_COMMANDS;
@@ -1316,7 +1368,8 @@ export const passesDrawable = (s, storages = 0) => {
     Number.isInteger(draws) &&
     draws >= 0 &&
     draws <= PASS_MAX_DRAWS &&
-    has(st[PASS_PRESENT]);
+    has(st[PASS_PRESENT]) &&
+    !passColorless(s, st[PASS_PRESENT]);
   let target = -1;
   for (let c = 0; ok && c < count; c++) {
     const at = c * PASS_COMMAND_FLOATS;
@@ -1324,7 +1377,7 @@ export const passesDrawable = (s, storages = 0) => {
     if (op === PASS_OP_PASS) {
       target = commands[at + 1];
       ok = has(target);
-    } else if (op === PASS_OP_DRAW) {
+    } else if (op === PASS_OP_DRAW || op === PASS_OP_MESH) {
       const shader = commands[at + 1];
       const slot = commands[at + 3];
       const instances = commands[at + 7];
@@ -1336,21 +1389,27 @@ export const passesDrawable = (s, storages = 0) => {
         shader < declared &&
         shader < PASS_MAX_SHADERS &&
         shaders[shader * PASS_SHADER_INTS + 3] === PASS_SHADER_BUILT &&
-        // A shader with a depth mode has no pipeline for a target with no
-        // depth attachment: gfxPassDraw's refusal, held here too.
-        (shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||
-          passTargetDeep(s, target)) &&
-        commands[at + 2] >= 1 &&
+        // A shader that uses depth has a pipeline for its own depth format
+        // alone, and one with no colour format for a target with no colour:
+        // gfxPassDraw's refusals, held here too.
+        (shaders[shader * PASS_SHADER_INTS + 5] === 0 ||
+          shaders[shader * PASS_SHADER_INTS + 5] === passTargetDepth(s, target)) &&
+        (shaders[shader * PASS_SHADER_INTS + 2] === PASS_FORMAT_NONE) === passColorless(s, target) &&
+        // A shader with a vertex layout draws meshes, and one without does not.
+        (op === PASS_OP_MESH
+          ? meshes !== null
+          : commands[at + 2] >= 1 && !meshes?.strided(shader)) &&
         Number.isInteger(slot) &&
         slot >= 0 &&
         slot < PASS_MAX_DRAWS &&
         Number.isInteger(instances) &&
         instances >= 1 &&
         instances <= PASS_MAX_INSTANCES &&
-        (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages));
+        (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages)) &&
+        (op === PASS_OP_DRAW || meshes.drawable(commands, at, st));
       for (let b = 4; ok && b < 7; b++) {
         const t = commands[at + b];
-        ok = t !== target && (t === -1 || has(t));
+        ok = t !== target && (t === -1 || has(t)) && !passColorless(s, t);
       }
     } else if (op === PASS_OP_DISPATCH) {
       const compute = commands[at + 1];
@@ -1479,7 +1538,21 @@ export const createGfxPasses = async ({
   game.setup?.();
   const made = [];
   let current = null;
+  let meshes = null;
+  const dropSized = () => {
+    current.scene.destroy();
+    for (const t of [...current.targets, ...current.depths]) {
+      t?.destroy();
+    }
+  };
   try {
+    if (game.layout?.GFX_MESH_INSTANCES !== undefined) {
+      const file = await import("./page-gfx-mesh.mjs").catch((cause) => {
+        throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
+      });
+      meshes = file.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
+      made.push(meshes);
+    }
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
     const target = (w, h, f) => {
       const t = device.createTexture({
@@ -1505,12 +1578,12 @@ export const createGfxPasses = async ({
       const depths = [];
       try {
         for (const t of passTargets(storage())) {
-          targets.push(t === null ? null : texture(t.width, t.height, t.format));
+          targets.push(t?.format ? texture(t.width, t.height, t.format) : null);
           depths.push(
             t?.depth
               ? device.createTexture({
                   size: [t.width, t.height],
-                  format: PASS_DEPTH_FORMAT,
+                  format: t.depth,
                   usage: tex.RENDER_ATTACHMENT,
                 })
               : null,
@@ -1526,12 +1599,6 @@ export const createGfxPasses = async ({
       return { scene, targets, depths };
     };
     current = sized(width, height);
-    const dropSized = () => {
-      current.scene.destroy();
-      for (const t of [...current.targets, ...current.depths]) {
-        t?.destroy();
-      }
-    };
     const placeholder = target(1, 1, "rgba8unorm");
     const visibility = stage.VERTEX | stage.FRAGMENT;
     const groupLayout = device.createBindGroupLayout({
@@ -1567,17 +1634,27 @@ export const createGfxPasses = async ({
           visibility: passStorageStages(device.limits, stage),
           buffer: { type: "read-only-storage" },
         },
+        {
+          binding: PASS_FRAME_BINDING,
+          visibility,
+          buffer: { type: "uniform", minBindingSize: PASS_FRAME_BYTES },
+        },
       ],
     });
     const layout = device.createPipelineLayout({
       bindGroupLayouts: [groupLayout],
     });
-    const shaders = await buildPassShaders(device, storage, layout);
+    const shaders = await buildPassShaders(device, storage, layout, meshes);
     const uniforms = device.createBuffer({
       size: PASS_MAX_DRAWS * PASS_SLOT_BYTES,
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(uniforms);
+    const frame = device.createBuffer({
+      size: PASS_FRAME_BYTES,
+      usage: usage.UNIFORM | usage.COPY_DST,
+    });
+    made.push(frame);
     const storagePlaceholder = device.createBuffer({
       size: PASS_STORAGE_PLACEHOLDER_BYTES,
       usage: usage.STORAGE,
@@ -1645,7 +1722,9 @@ export const createGfxPasses = async ({
       placeholder,
       groupLayout,
       shaders,
+      meshes,
       uniforms,
+      frame,
       storagePlaceholder,
       storages,
       computes,
@@ -1933,6 +2012,7 @@ export const createGfxRenderer = ({
         },
         { binding: 5, resource: passes.nearest },
         { binding: PASS_STORAGE_BINDING, resource: { buffer } },
+        { binding: PASS_FRAME_BINDING, resource: { buffer: passes.frame } },
       ],
     });
     groupKeys[4 * g] = b1;
@@ -2003,19 +2083,22 @@ export const createGfxRenderer = ({
   const replay = (encoder, s, from, to, active) => {
     const commands = s.GFX_PASS_COMMANDS;
     let pass = null;
-    // Whether the open pass has a depth attachment: it picks each draw's pipeline.
-    let deep = false;
+    // The open pass's depth format, 0 for none: it picks each draw's pipeline.
+    let depth = 0;
     for (let c = from; c < to; c++) {
       const at = c * PASS_COMMAND_FLOATS;
       if (commands[at] === PASS_OP_PASS) {
         pass?.end();
+        passes.meshes?.begin();
         const keep = commands[at + 2] === 1;
         const depthView = depthViews[commands[at + 1]] ?? null;
-        deep = depthView !== null;
+        depth = depthView === null ? 0 : passTargetDepth(s, commands[at + 1]);
+        const far = commands[at + 7];
+        const color = viewOf(commands[at + 1]);
         pass = encoder.beginRenderPass({
-          colorAttachments: [
+          colorAttachments: color === null ? [] : [
             {
-              view: viewOf(commands[at + 1]),
+              view: color,
               clearValue: {
                 r: commands[at + 3],
                 g: commands[at + 4],
@@ -2026,13 +2109,14 @@ export const createGfxRenderer = ({
               storeOp: "store",
             },
           ],
-          // nishgfx_pass_begin's twin: depth loads when colour loads, and
-          // a clear sets it to the far plane.
-          ...(deep
+          // nishgfx_pass_begin_depth's twin: depth loads when colour loads,
+          // and a clear sets it to gfxPassDepth's value, or 1 for one
+          // WebGPU would refuse the frame over, which gfxPassDepth never records.
+          ...(depthView !== null
             ? {
                 depthStencilAttachment: {
                   view: depthView,
-                  depthClearValue: 1,
+                  depthClearValue: far >= 0 && far <= 1 ? far : 1,
                   depthLoadOp: keep ? "load" : "clear",
                   depthStoreOp: "store",
                 },
@@ -2043,14 +2127,13 @@ export const createGfxRenderer = ({
         // the target the frame's scale draws, held to the target's size, so
         // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
         const t = commands[at + 1];
-        const made = t === PASS_TARGET_SCENE ? passes.scene : passes.targets[t];
+        const made = t === PASS_TARGET_SCENE ? passes.scene : (passes.targets[t] ?? passes.depths[t]);
         const w = Math.min(activeSide(s, t, active.width, false), made?.width ?? 0);
         const h = Math.min(activeSide(s, t, active.height, true), made?.height ?? 0);
         if (w >= 1 && h >= 1) pass.setViewport(0, 0, w, h, 0, 1);
-      } else if (pass !== null && commands[at] === PASS_OP_DRAW) {
-        const pipelines = passes.shaders[commands[at + 1]];
-        const pipeline = deep ? pipelines?.deep : pipelines?.flat;
-        if (pipeline === null || pipeline === undefined) {
+      } else if (pass !== null && (commands[at] === PASS_OP_DRAW || commands[at] === PASS_OP_MESH)) {
+        const pipeline = passes.shaders[commands[at + 1]]?.get(depth);
+        if (pipeline === undefined) {
           continue;
         }
         pass.setPipeline(pipeline);
@@ -2065,7 +2148,11 @@ export const createGfxRenderer = ({
           ),
           [commands[at + 3] * PASS_SLOT_BYTES],
         );
-        pass.draw(commands[at + 2], commands[at + 7]);
+        if (commands[at] === PASS_OP_MESH) {
+          passes.meshes.draw(pass, commands, at);
+        } else {
+          pass.draw(commands[at + 2], commands[at + 7]);
+        }
       }
     }
     pass?.end();
@@ -2238,7 +2325,7 @@ export const createGfxRenderer = ({
       pass.end();
     } else {
       const st = s.GFX_PASS_STATE;
-      const ready = passesDrawable(s, passes.storages.length);
+      const ready = passesDrawable(s, passes.storages.length, passes.meshes);
       st[PASS_GROUPS_BUILT] = 0;
       if (ready) {
         const draws = st[PASS_DRAWS];
@@ -2251,6 +2338,7 @@ export const createGfxRenderer = ({
             draws * PASS_SLOT_BYTES,
           );
         }
+        passes.meshes?.write(st, passes.frame);
         if (st[PASS_WRITES] > 0) {
           replayWrites(s, st[PASS_COMMANDS]);
         }

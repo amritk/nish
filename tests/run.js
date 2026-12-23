@@ -2107,6 +2107,7 @@ const LINK_READ_LATER = [
   ...TEXT_REFUSALS.map(([name]) => name),
   "std_compress_node",
   "std_gzip_into",
+  "std_gzip_small",
   "std_json_conformance",
   "std_json_tokenizer",
   "std_json_typed",
@@ -2279,7 +2280,7 @@ const DEALT_SECTIONS = {
   faultEval: { name: "the fault-eval section", selected: true, tail: true },
   sqliteWalFull: { name: "the sqlite_wal_full section", selected: true, tail: true },
   gfx: { name: "the gfx section", selected: true, tail: true },
-  hostSocket: { name: "the host-socket and game-net-chat sections", selected: true, tail: true },
+  hostSocket: { name: "the host-socket, host-datagram and game-net-chat sections", selected: true, tail: true },
   netReadSplit: { name: "the net_read_split section", selected: true, tail: true },
   jsonCoerceCorpus: { name: "the json-coerce-corpus section", selected: selects("json-coerce-corpus", "json_coerce") },
 }
@@ -15540,11 +15541,11 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
-  // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
-  // one a page's WebSocket drives and one that only answers unsupported; the
-  // .windows.ts twins, built only for the Windows triple no counted run targets)
-  // raises it with its line.
-  const EXEMPT_LINES = 39
+  // which run on std/gpu or stage what a runner draws; nish/host/socket's and
+  // nish/host/datagram's twins, one a page's WebSocket or WebTransport drives and
+  // one that only answers unsupported; the .windows.ts twins, built only for the
+  // Windows triple no counted run targets) raises it with its line.
+  const EXEMPT_LINES = 42
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -20376,12 +20377,18 @@ if (dealtHere("cryptoChecks")) {
   // WP48: the compact-class programs build for wasm32 too, where a link stays
   // a full 32-bit pointer (nothing to compress), and print what they print
   // natively.
+  // WP109 S9: wasm32 has no wide multiply, so the RSA signer takes its 32-bit
+  // loop there at every size; the NIST, Wycheproof and library vectors of
+  // tests/link/crypto_rsa_sign and tests/link/crypto_rsa_sign_interop answer
+  // for it at 2048, 3072 and 4096 bits, which natively take 64-bit digits.
   for (const [program, what, area] of [
     ["crypto_bcrypt", "the bcrypt vectors", "bcrypt"],
     ["crypto_bcrypt_batch", "the bcrypt batch", "bcrypt"],
     ["crypto_bcrypt_width", "the bcrypt widths", "bcrypt"],
     ["compact_modules", "the compact classes across modules", "compact"],
     ["compact_json", "the compact JSON round trip", "compact"],
+    ["crypto_rsa_sign", "the RSA signing vectors", "rsa"],
+    ["crypto_rsa_sign_interop", "the RSA signing vectors of NIST and other libraries", "rsa"],
   ]) {
     if (only && ![program, area, "wasi"].some((name) => name.includes(only))) {
       continue
@@ -21308,7 +21315,12 @@ if (dealtHere("cryptoChecks")) {
         .replace(/\nexport const /g, "\nconst ")
       const rsaDrifted = [
         "rsaSignReduce",
+        "montInverse64",
+        "columnCarry",
+        "montMul64",
+        "montSqr64",
         "rsaSignMontMul",
+        "montSqr",
         "rsaSignWindowStep",
         "rsaSignModAdd",
         "rsaSignModSub",
@@ -35255,11 +35267,11 @@ export const main = (): i32 => {
     // build's IR is `--compact off`'s byte for byte.
     const holderWant = {
       "json-doc":
-        "std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
+        "std/json-tokenizer.ts:686:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
       "zlib-each":
-        "std/compress/deflate.ts:922:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
+        "std/compress/deflate.ts:953:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:274:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:290:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -38471,7 +38483,7 @@ if (dealtHere("releaseChecks")) {
         verdicts.join(",")
       )
       const unnamed = unnamedStdSites("calls `std/net/handler.ts` code that reaches the `std/compress/gzip.ts` panic site no proof removes yet", [
-        "This call to `HttpHandler.wait` may panic: it reaches the `panic` site at std/compress/gzip.ts:97:5, outside the no-panic scope this call is in",
+        "This call to `HttpHandler.wait` may panic: it reaches the `panic` site at std/compress/gzip.ts:100:5, outside the no-panic scope this call is in",
         "This call to `HttpHandler.field` may panic: it reaches the `panic` site at std/net/handler.ts:1895:7, outside the no-panic scope this call is in",
         "This call to `Response.text` may panic: it reaches the `panic` site at std/bytes.ts:526:5, outside the no-panic scope this call is in",
         "`index` may panic here, and a module of this package, held to no panic by default",
@@ -51456,6 +51468,7 @@ if (!only || "game-page".includes(only)) {
   fs.copyFileSync(path.join(root, "runtime", "page-game.d.ts"), path.join(dir, "page-game.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-datagram.d.ts"), path.join(dir, "page-datagram.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -51518,6 +51531,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-parts.d.ts",
     "runtime/page-socket.mjs",
     "runtime/page-socket.d.ts",
+    "runtime/page-datagram.mjs",
+    "runtime/page-datagram.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
@@ -54925,6 +54940,36 @@ runGfxChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 runGfxWindowsChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 }
 
+/**
+ * Runs one of the scripts of tests/host-datagram, which print `ok <name>` or
+ * `not ok <name>\t<detail>` a check and then `checks: N`, and reports each line as a check of
+ * the section `name`. The count is pinned: a check that goes missing is caught.
+ */
+const relayDatagram = (name, script, args, ran, expected) => {
+  const res = spawnSync(process.execPath, [path.join(root, "tests", "host-datagram", ...script), ...args], {
+    cwd: root,
+    encoding: "utf8",
+    // Past every script's own deadlines, which name what hung.
+    timeout: 240000,
+    killSignal: "SIGKILL",
+  })
+  const lines = res.stdout.split("\n")
+  const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+  check(
+    `${name}: ${ran}`,
+    res.status === (results.every((line) => line.startsWith("ok ")) ? 0 : 1) &&
+      results.length === expected &&
+      lines.includes(`checks: ${expected}`),
+    shown(res)
+  )
+  for (const line of results) {
+    const ok = line.startsWith("ok ")
+    const rest = ok ? line.slice(3) : line.slice(7)
+    const tab = rest.indexOf("\t")
+    check(`${name}: ${tab < 0 ? rest : rest.slice(0, tab)}`, ok, tab < 0 ? "" : rest.slice(tab + 1))
+  }
+}
+
 if (dealtHere("hostSocket")) {
 // --- nish/host/socket and the page half that pumps it (WP102 S3) ---
 // tests/link/std_host_socket_wasm32/page-game.ts is a wasm game that only forwards the module's
@@ -55186,6 +55231,160 @@ if (!only || "host-socket-scope".includes(only)) {
   }
   const full = scoped(files)
   check("host-socket-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
+}
+
+// --- nish/host/datagram and the page half that pumps it (WP111 S11) ---
+// tests/link/std_host_datagram_wasm32/page-game.ts is a wasm game that only forwards the
+// module's functions; tests/host-datagram/page/check.mjs loads it, attaches
+// runtime/page-datagram.mjs over a stand-in WebTransport, and prints a line per check.
+if (!only || "host-datagram".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-datagram: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-datagram")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const compiled = spawnNish(
+      ["tests/link/std_host_datagram_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    check("host-datagram: a game over nish/host/datagram compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink(
+            [at("ll/page-game.ll"), at("ll/datagram.wasm32.ll"), at("ll/ring.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            ["-o", at("game.wasm"), "--profile", "wasm-host"]
+          )
+        : null
+    if (linked !== null && check("host-datagram: it links as a wasm-host module", linked.status === 0, shown(linked))) {
+      relayDatagram("host-datagram", ["page", "check.mjs"], [dir], "the checks ran to the end", 85)
+    }
+  }
+}
+
+// --- what nish/host/datagram costs a program that does not import it (WP111 S11) ---
+// Two wasm-host modules that differ by one import: the one without it has no datagram entry in
+// its layout, no datagram unit and no datagram export.
+if (!only || "host-datagram-size".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-datagram-size: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-datagram-size")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const body = (extra) => `const COUNT = new Int32Array(1)
+
+export const bump = (by: i32): i32 => {
+  COUNT[0] = COUNT[0] + by
+  return COUNT[0]${extra}
+}
+
+export const main = (): void => {}
+`
+    fs.writeFileSync(at("plain.ts"), body(""))
+    fs.writeFileSync(at("wired.ts"), `import { datagramState } from "nish/host/datagram"\n\n${body(" + datagramState()")}`)
+    /** Builds `dir/<name>.ts` as a wasm-host module: its units, its layout's entries, its exports and its memory's bytes, or the failed step. */
+    const built = async (name) => {
+      const compiled = spawnNish(
+        [at(`${name}.ts`), "--target", "wasm32", "--emit-dts", at(`${name}/${name}.d.ts`), "-o", `${at(`${name}-ll`)}/`],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (compiled.status !== 0) return { failed: shown(compiled) }
+      const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+      const linked = wasmHostLink(
+        [...units.map((file) => path.join(at(`${name}-ll`), file)), "runtime/runtime-wasm.c"],
+        ["-o", at(`${name}/${name}.wasm`), "--profile", "wasm-host"]
+      )
+      if (linked.status !== 0) return { failed: shown(linked) }
+      const loader = await import(pathToFileURL(at(`${name}/${name}.mjs`)).href)
+      const bytes = fs.readFileSync(at(`${name}/${name}.wasm`))
+      const loaded = loader.loadSync(bytes, {})
+      return {
+        units,
+        layout: Object.entries(loaded.layout).map(([entry, { length, stride }]) => ({ entry, bytes: length * stride })),
+        exports: WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map((entry) => entry.name),
+        memory: loaded.memory.buffer.byteLength,
+      }
+    }
+    const plain = await built("plain")
+    const wired = await built("wired")
+    if (
+      check(
+        "host-datagram-size: a module without the import and one with it both build as wasm-host",
+        plain.failed === undefined && wired.failed === undefined,
+        `${plain.failed ?? ""}${wired.failed ?? ""}`
+      )
+    ) {
+      // DATAGRAM_CTRL, _URL, _CERT, _OUT and _IN: 64 + 1,024 + 33 + 16,392 + 65,544.
+      const DATAGRAM_STORAGE_BYTES = 83057
+      const datagramOf = (module) => module.layout.filter(({ entry }) => entry.startsWith("DATAGRAM_"))
+      const stored = datagramOf(wired).reduce((sum, { bytes }) => sum + bytes, 0)
+      check(
+        `host-datagram-size: the module that imports nish/host/datagram lays out five DATAGRAM_ arrays, ${DATAGRAM_STORAGE_BYTES} bytes, in a memory that holds them`,
+        datagramOf(wired).length === 5 && stored === DATAGRAM_STORAGE_BYTES && wired.memory >= DATAGRAM_STORAGE_BYTES,
+        JSON.stringify(wired)
+      )
+      check(
+        "host-datagram-size: the module without the import has no DATAGRAM_ entry in its layout, no datagram unit and no datagram export",
+        datagramOf(plain).length === 0 &&
+          plain.units.join(",") === "plain.ll" &&
+          !plain.exports.some((name) => name.includes("DATAGRAM")) &&
+          wired.exports.some((name) => name.includes("DATAGRAM")),
+        JSON.stringify(plain)
+      )
+      check(
+        "host-datagram-size: and its memory is smaller than the other's by at least a page",
+        plain.memory + 65536 <= wired.memory,
+        `${plain.memory} and ${wired.memory} bytes`
+      )
+    }
+  }
+}
+
+// --- the security scope sees the datagram's files, and only a record's scope covers one (WP111 S11, #3116) ---
+if (!only || "host-datagram-scope".includes(only)) {
+  const scopeScript = path.join(root, "scripts", "security-scope.mjs")
+  const files = ["std/host/datagram.ts", "std/host/datagram.wasm32.ts", "runtime/page-datagram.mjs"]
+  /**
+   * Runs the scope check over a tree holding the datagram's files, a record whose scope has
+   * `rows`, and an index whose Areas row names `indexed`.
+   */
+  const scoped = (rows, indexed = []) => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-datagram-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) put(file, "")
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    put("docs/security/r.md", `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`)
+    const area = indexed.length === 0 ? "" : `| R | [r.md](r.md) | ${indexed.map((file) => `\`${file}\``).join(", ")} |\n`
+    put("docs/security/README.md", `## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n${area}\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n`)
+    const res = spawnSync("node", [scopeScript, "--root", tree], { encoding: "utf8", timeout: 60000 })
+    fs.rmSync(tree, { recursive: true, force: true })
+    return res
+  }
+  for (const missing of files) {
+    const res = scoped(files.filter((file) => file !== missing))
+    check(
+      `host-datagram-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+      res.status === 1 && res.stderr.includes(`${missing}: in no record's scope`) && files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+      shown(res)
+    )
+    const indexed = scoped(files.filter((file) => file !== missing), files)
+    check(
+      `host-datagram-scope: and still refuses ${missing} when the index's Areas row names it`,
+      indexed.status === 1 && indexed.stderr.includes(`${missing}: in no record's scope`),
+      shown(indexed)
+    )
+  }
+  const full = scoped(files)
+  check("host-datagram-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
 }
 
 // --- examples/game-net-chat: two players over one server (WP102 S5) ---
@@ -55596,7 +55795,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56854,12 +57053,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        "runtime/page-datagram.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -56917,12 +57118,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        "runtime/page-datagram.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -62808,6 +63011,28 @@ if (!only || "std_gzip_into".includes(only)) {
   }
 }
 
+// compressSmall's cross-check: `tests/link/std_gzip_small` (the link loop holds
+// its expected.out, the pinned sizes and the refusals) is run again with
+// `--emit`, and every member it prints, for each case in check.mjs's CASES,
+// must gunzip under Node's zlib to the input on its line. A missing case, a
+// member of another block type than its case names, or a repeat 32,768 bytes
+// back left unmatched fails it.
+if (!only || "std_gzip_small".includes(only)) {
+  const gzipSmallCheck = await import(pathToFileURL(path.join(linkDir, "std_gzip_small", "check.mjs")).href)
+  const exe = path.join(buildDir, "link", "std_gzip_small", "app")
+  if (HAS_CLANG && fs.existsSync(exe)) {
+    const emitted = spawnSync(exe, ["--emit"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 120_000 })
+    const judged = gzipSmallCheck.judge(String(emitted.stdout ?? ""))
+    check(
+      `link/std_gzip_small: each of the ${gzipSmallCheck.CASES.length} members compressSmall writes (stored, fixed and dynamic blocks, the 32 KB window's edge, 300 seeded inputs) gunzips to its input under Node's zlib`,
+      emitted.status === 0 && judged.lines === gzipSmallCheck.CASES.length && judged.problems.length === 0,
+      judged.problems.join("\n") || `${judged.lines} lines; ${shown(emitted)}`
+    )
+  } else {
+    skip("skipped: link/std_gzip_small: no native program to compress with")
+  }
+}
+
 // The Temporal cross-check: `tests/link/std_temporal` (the link loop holds its
 // expected.out, the native answers of nish/temporal) has every case answered
 // again by the engine's own `Temporal`, which must give the same line. It reads
@@ -66185,6 +66410,7 @@ if (!only || "schema".includes(only)) {
   const keywordTable = {
     read: {
       type: string,
+      "x-nish": { type: "string", "x-nish": { name: "b" } },
       properties: { type: "object", properties: { b: string } },
       required: { type: "object", properties: { b: string }, required: ["b"] },
       additionalProperties: record,
@@ -66235,14 +66461,12 @@ if (!only || "schema".includes(only)) {
       "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
       "additionalItems", "contains", "contentSchema", "minContains", "maxContains",
     ],
-    xNish: ["x-nish"],
     unknown: ["flavour"],
   }
   const keywordReasons = (key) => ({
     root: `\`${key}\` is read only at the root`,
     ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
     noForm: `\`${key}\` has no typed-JSON form`,
-    xNish: "`x-nish` is not read yet",
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
   const keywordMisses = []
@@ -66293,7 +66517,10 @@ if (!only || "schema".includes(only)) {
   // nullables and one `$ref` named twice. schema_unions decodes the tagged
   // unions unions.json writes. schema_discriminator decodes the OpenAPI
   // discriminator discriminator.json writes and the flat class all-of.json
-  // writes.
+  // writes. schema_coerce repairs what the classes `--coerce` writes from
+  // coerce.json read.
+  const beside = (file) =>
+    fs.existsSync(path.join(fixtures, file)) ? fs.readFileSync(path.join(fixtures, file), "utf8") : ""
   for (const [linkCase, input, module] of [
     ["schema_decode", "basic", "user"],
     ["schema_field_type", "basic", "user"],
@@ -66301,14 +66528,18 @@ if (!only || "schema".includes(only)) {
     ["schema_unions", "unions", "zoo"],
     ["schema_discriminator", "discriminator", "pets"],
     ["schema_discriminator", "all-of", "doc"],
+    ["schema_coerce", "coerce", "order"],
   ]) {
+    const flags = beside(`${input}.args`).split(/\s+/).filter(Boolean)
     const linked = schema(
-      [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],
+      [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check", ...flags],
       path.join(root, "tests", "link", linkCase)
     )
+    // The warnings are the fixture's own, which name the schema as it was given.
+    const warned = beside(`${input}.warn`)
     check(
       `schema: tests/link/${linkCase}/${module}.ts is what nish schema writes from tests/schema/${input}.json (--check exits 0)`,
-      linked.status === 0 && linked.stderr === "",
+      linked.status === 0 && linked.stderr.replaceAll(`../../schema/${input}.json`, `${input}.json`) === warned,
       shown(linked)
     )
   }
@@ -66447,7 +66678,7 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
     [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
-    [["in.json", "-o", "new.ts", "--coerce"], "--coerce lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--defs-only"], "--defs-only lands in a later stage of nish schema"],
     [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
@@ -67861,6 +68092,75 @@ if (!only || "playground-llvm".includes(only)) {
     survivors.length === 0,
     `survived (or did not apply): ${survivors.join(", ")}`
   )
+}
+
+// --- nish/host/datagram in a real browser, against a real server (WP111 S11) ---
+// tests/host-datagram/e2e/server.ts.txt is a native echo server on nish/net/webtransport and
+// game.ts.txt a page game over nish/host/datagram, kept as .txt as host-socket-e2e's are.
+// check.mjs serves page.html to headless Chromium, which dials the server by its
+// certificate's hash. This section is after the stop because only CI's shard 1 installs
+// Chromium, through the playground's Playwright: where that is installed a missing browser
+// fails here by name, and where it is not the section is a counted skip.
+if (!only || "host-datagram-e2e".includes(only)) {
+  const why = wasmHostTools()
+  const playgroundPackage = path.join(root, "playground", "package.json")
+  const hasPlaywright = (() => {
+    try {
+      createRequire(playgroundPackage).resolve("playwright")
+      return true
+    } catch {
+      return false
+    }
+  })()
+  if (why !== null) {
+    skip(`host-datagram-e2e: ${why}`)
+  } else if (!hasPlaywright) {
+    skip("host-datagram-e2e: no Playwright to drive Chromium (npm ci --prefix playground)")
+  } else {
+    const dir = path.join(buildDir, "host-datagram-e2e")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(path.join(dir, "src"), { recursive: true })
+    const at = (name) => path.join(dir, name)
+    /** Every `.ll` the compiler wrote into `dir/<name>`. */
+    const units = (name) =>
+      fs
+        .readdirSync(at(name))
+        .filter((file) => file.endsWith(".ll"))
+        .sort()
+        .map((file) => path.join(at(name), file))
+    for (const name of ["server.ts", "game.ts"]) {
+      fs.copyFileSync(path.join(root, "tests", "host-datagram", "e2e", `${name}.txt`), at(`src/${name}`))
+    }
+    const server = spawnNish([at("src/server.ts"), "--allow-panics", "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
+    const game = spawnNish(
+      [at("src/game.ts"), "--target", "wasm32", "--emit-dts", at("game/game.d.ts"), "-o", `${at("game-ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const compiled = check(
+      "host-datagram-e2e: the echo server compiles natively, and the game for wasm32",
+      server.status === 0 && game.status === 0,
+      shown(server) + shown(game)
+    )
+    const links = compiled
+      ? [
+          wasmHostLink([...units("server-ll"), "runtime/runtime.c"], ["-o", at("server"), "--profile", "speed"]),
+          wasmHostLink([...units("game-ll"), "runtime/runtime-wasm.c"], ["-o", at("game/game.wasm"), "--profile", "wasm-host"]),
+        ]
+      : []
+    if (
+      compiled &&
+      check(
+        "host-datagram-e2e: the server links natively and the game as wasm-host",
+        links.every((res) => res.status === 0),
+        links.map(shown).join("")
+      )
+    ) {
+      relayDatagram("host-datagram-e2e", ["e2e", "check.mjs"], [dir, playgroundPackage], "the checks ran to the end", 15)
+      // The same check under each mutant of runtime/page-datagram.mjs: the guard a check is
+      // cited for is removed in memory, and that check is the first to fail.
+      relayDatagram("host-datagram-e2e", ["e2e", "mutants.mjs"], [dir, playgroundPackage], "every page-datagram mutant was run", 7)
+    }
+  }
 }
 
 // WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
@@ -70792,6 +71092,77 @@ int main(int argc, char **argv) {
   }
 }
 
+// WP109 S3: the answers of one server turn share a write. `count.ts` plays a
+// client and the server in one process, and `count.c`, preloaded, counts the
+// process's sends and its changes to an epoll registration. A round is 16
+// requests on one connection, so the limits sit between one send a round and
+// one an answer, with room for a burst the kernel hands over in two pieces.
+// Nothing here fills a socket, so an HTTP connection never changes what it
+// waits for; the WebSocket carrier pauses its reads and resumes them.
+// LD_PRELOAD and epoll are Linux's; what the peer sees is checked everywhere,
+// by `link/net_http_server_flush` and `link/net_websocket_batch`.
+if (!only || "net_http_server_flush_count".includes(only)) {
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("net_http_server_flush_count: sends and epoll changes per turn (needs Linux and clang)")
+  } else {
+    const dir = path.join(buildDir, "net_http_server_flush_count")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const source = path.join(linkDir, "net_http_server_flush")
+    const exe = path.join(dir, "count")
+    const shim = path.join(dir, "count.so")
+    const cc = spawnSync(
+      "clang",
+      ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, path.join(source, "count.c"), "-ldl"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const built = spawnNish([path.join(source, "count.ts"), "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    if (cc.status !== 0 || built.status !== 0) {
+      check("net_http_server_flush_count: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
+    } else {
+      // `least` fails a counter that has stopped seeing the server's sends.
+      for (const [profile, what, least, sends, changes] of [
+        ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
+        ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
+        ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
+      ]) {
+        if (profile === "list") {
+          // Both ends of 1025 sockets, and a few of the process's own. `unlimited` is NaN, which is not under it.
+          const hard = spawnSync("bash", ["-c", "ulimit -H -n"], { encoding: "utf8" })
+          if (Number(hard.stdout) < 2100) {
+            skip(
+              `net_http_server_flush_count: ${what} (the hard descriptor limit here is ${hard.stdout.trim()}, under the 2100 it needs)`
+            )
+            continue
+          }
+        }
+        const ran = spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim },
+        })
+        const counts = /sends=(\d+) changes=(\d+)/.exec(ran.stderr ?? "")
+        check(
+          `net_http_server_flush_count: ${what} in ${least} to ${sends} sends and at most ${changes} epoll changes, with every answer in`,
+          ran.status === 0 &&
+            counts !== null &&
+            Number(counts[1]) >= least &&
+            Number(counts[1]) <= sends &&
+            Number(counts[2]) <= changes,
+          shown(ran)
+        )
+      }
+    }
+  }
+}
+
 // -- httparena: the placement harness ------------------------------------------
 //
 // bench/httparena/placement/report.mjs --check reads the committed samples and
@@ -70964,6 +71335,7 @@ if (selects("realtime-bench")) {
   const bench = (...args) =>
     spawnSync(process.execPath, [path.join(root, "bench/realtime/run.mjs"), ...args], {
       cwd: root,
+      env: { ...process.env, NISH },
       encoding: "utf8",
       timeout: 300000,
     })
@@ -70972,6 +71344,57 @@ if (selects("realtime-bench")) {
 
   const real = bench("--quick")
   check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
+
+  const { generatorTrouble, held, works } = await import(pathToFileURL(path.join(root, "bench/realtime/server/rig.mjs")).href)
+  const onTime = {
+    overrun: false,
+    sent: 100,
+    received: 100,
+    refused: 0,
+    unsent: 0,
+    unread: false,
+    generator: 0.8,
+    late: [[900, 100]],
+    trip: [[9000, 100]],
+  }
+  // One for each thing `held` asks, each with nothing else wrong.
+  const failing = [
+    { overrun: true },
+    { refused: 1 },
+    { received: 98 },
+    { late: [[1100, 100]] },
+    { trip: [[16000, 100]] },
+    // Six answers in a hundred had no new input, and are not timed.
+    { trip: [[9000, 94]] },
+  ]
+  const wrong = failing.filter((reading) => held({ ...onTime, ...reading }))
+  check(
+    "realtime-bench: a core holds the clients it answers within a tick, and not those it is late for",
+    held(onTime) && wrong.length === 0,
+    `on time: ${held(onTime)}, held but should not be: ${JSON.stringify(wrong)}`
+  )
+  const doubtful = [{ unread: true }, { generator: 0.81 }, { unsent: 1 }].filter(
+    (reading) => generatorTrouble({ ...onTime, ...reading }) === undefined
+  )
+  check(
+    "realtime-bench: a run is thrown out when its generator was busy, unread or could not send",
+    generatorTrouble(onTime) === undefined && doubtful.length === 0,
+    `on time: ${generatorTrouble(onTime)}, trusted but should not be: ${JSON.stringify(doubtful)}`
+  )
+  const broken = [{ trip: [] }, { received: 49 }].filter((reading) => works({ ...onTime, ...reading }))
+  check(
+    "realtime-bench: a server that does not answer is broken, and a slow one is not",
+    works({ ...onTime, ...failing[4], received: 98 }) && broken.length === 0,
+    `works but should not: ${JSON.stringify(broken)}`
+  )
+
+  const { deadlineOf } = await import(pathToFileURL(path.join(root, "bench/realtime/reading.mjs")).href)
+  const deadlines = [{}, { deadline: 600000 }, { deadline: 50 }].flatMap((row) => [deadlineOf(row, false), deadlineOf(row, true)])
+  check(
+    "realtime-bench: --quick cuts a long deadline, so a row that hangs is named before this suite stops the run",
+    deadlines.join() === "120000,60000,600000,60000,50,50",
+    deadlines.join()
+  )
 
   const good = bench("--rows", fixture("good"), "--rounds", "3")
   check(
@@ -71164,6 +71587,36 @@ if (selects("realtime-bench")) {
       late.status === 0 && late.stdout === "the row is over, and opens no more pages\n0\n",
       shown(late)
     )
+    // The scene the frame rows time, stopped as a lost device stops it. Its row has
+    // to end there: no more frames come, and the wait for them has no end of its own.
+    const stopping = fs.mkdtempSync(path.join(os.tmpdir(), "nish-stopped-scene-"))
+    try {
+      fs.mkdirSync(path.join(stopping, "rows"))
+      fs.writeFileSync(
+        path.join(stopping, "rows", "stops.mjs"),
+        `import { openScene } from ${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/scene.mjs")).href)}
+         export const rows = [{
+           id: "stops", name: "Stops", group: "frame", stage: "S3", timing: "nothing", deadline: 30000,
+           metrics: { frames: { unit: "frames", budget: 5 } },
+           measure: async ({ openPage }) => {
+             const { page, nextFrames, notMeasured } = await openScene(openPage)
+             if (notMeasured !== undefined) {
+               return { notMeasured }
+             }
+             await page.evaluate(() => window.scene.stop())
+             return { values: { frames: (await nextFrames(5)).length } }
+           },
+         }]`
+      )
+      const stopped = bench("--rows", stopping, "--rounds", "1")
+      check(
+        "realtime-bench: a row whose scene stops drawing fails by name, and does not wait for its frames",
+        stopped.status === 1 && prints(stopped, "- Stops: the scene stopped after 0 of 5 frames"),
+        shown(stopped)
+      )
+    } finally {
+      fs.rmSync(stopping, { recursive: true, force: true })
+    }
     const gpu = bench("--rows", fixture("browser"), "--rounds", "1", "--gpu")
     check(
       "realtime-bench: --gpu times every submit, from the page's thread and from a worker",
@@ -71211,7 +71664,7 @@ if (selects("realtime-bench")) {
 
 // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
 if (selects("gfx-page-scope")) {
-  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })

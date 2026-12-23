@@ -369,6 +369,12 @@ const launch = (gpu) => {
     // One software adapter everywhere, so that a GPU in the machine does not
     // move the CPU rows of one run against another's.
     args.push("--use-webgpu-adapter=swiftshader")
+    // And one that can show a canvas. The compositor has to be on the same
+    // software Vulkan, or the first frame drawn to a canvas loses the device.
+    // Each of the three is needed: `--use-angle=vulkan` asks for a window
+    // system's Vulkan, which headless Chromium 153 does not have, and its GPU
+    // process then falls back to one that cannot share the canvas.
+    args.push("--use-angle=swiftshader", "--use-vulkan=swiftshader", "--enable-features=Vulkan")
   }
   return within("Chromium starts", 60_000, () => playwright.chromium.launch({ args }))
 }
