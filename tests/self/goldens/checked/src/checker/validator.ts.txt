@@ -3680,8 +3680,9 @@ function isNumericIndexShape(expr: Node): boolean -> @isNumericIndexShape
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:14 isNumericIndexShape -> @isNumericIndexShape
-  callee +11:16 isNumericIndexShape -> @isNumericIndexShape
-  callee +11:57 isNumericIndexShape -> @isNumericIndexShape
+  callee +3:16 isNumericIndexShape -> @isNumericIndexShape
+  callee +20:16 isNumericIndexShape -> @isNumericIndexShape
+  callee +20:57 isNumericIndexShape -> @isNumericIndexShape
 function validate(ctx: CheckContext, node: Node): void -> @validate [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via visit

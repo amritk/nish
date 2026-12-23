@@ -10480,8 +10480,14 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](#forbidden-constructs-phase-0-validator): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](#forbidden-constructs-phase-0-validator). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that
+writes, `a[k = 1]`, `a[k++]` or `a[--k]`, is
+`Element access requires a numeric index` *(CLI only)*, as is a conditional one
+(`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`,
+`_not` and `_conditional` forms).
 
 ### Array literals
 
@@ -19489,13 +19495,14 @@ fragment `tests/run.js` matches and the case that proves it.
 | `x.prototype` | `` `.prototype` access is forbidden in Nish (no prototype chain) `` | `reject_prototype_access` |
 | `Object.assign/create/defineProperty/defineProperties/setPrototypeOf/getPrototypeOf` | `` `Object.assign` is forbidden in Nish (object layout is fixed at compile time) `` (and analogous) | `reject_object_assign`, `reject_object_define_property`, `reject_object_set_prototype` |
 | `o["x"]`, `` o[`x`] `` | `` String-keyed element access is forbidden in Nish; use `obj.name` (no dynamic property lookup) `` | `reject_string_key_access` |
-| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index` |
+| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index`, `reject_index_assignment` |
 | dynamic `import(...)` | `` Dynamic `import()` is forbidden in Nish (modules are resolved at compile time) `` | `reject_dynamic_import` |
 | `import.meta`, and a member access or a call through it (`import.foo` stays a syntax error, and `meta` is a name everywhere else: `tests/parser/names-meta.ts`) | `` `import.meta` is forbidden in Nish (a module has no runtime object; resolve paths at compile time) `` | `reject_import_meta`, `reject_import_meta_call` |
 
 "Numeric-shaped" index keys pass the validator (identifiers, numeric
-literals, parentheses, unary `+`/`-`, `+ - * / %` over those, calls,
-property and element access); the checker then requires a numeric type.
+literals, parentheses, unary `+`/`-`/`~`, `+ - * / %` and
+`& | ^ << >> >>>` over those, calls, property and element access); the checker
+then requires a numeric type.
 
 Each of these is parsed and refused by its rule, once: a module with several
 reports the first in source order (`reject_expr_forms_together`). `typeof`,

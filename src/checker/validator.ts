@@ -186,8 +186,10 @@ const isShapeMutation = (member: string): boolean =>
 
 /**
  * Whether an element-access key *looks* numeric. It is a syntactic test, not
- * a type test — Phase 0 has no types — so it accepts anything arithmetic and
- * refuses the shapes that could only be a property name.
+ * a type test — Phase 0 has no types — so it accepts anything arithmetic or
+ * bitwise and refuses the shapes that could only be a property name. A write
+ * (`k = 1`, `k++`) or a conditional is refused with them, also as an operand
+ * of a binary operator or of `~`.
  */
 const isNumericIndexShape = (expr: Node): boolean => {
   switch (expr.kind) {
@@ -204,6 +206,9 @@ const isNumericIndexShape = (expr: Node): boolean => {
     case NodeKind.Paren:
       return isNumericIndexShape(expr.children[0])
     case NodeKind.Unary:
+      if (expr.text === "~") {
+        return isNumericIndexShape(expr.children[0])
+      }
       return expr.text === "-" || expr.text === "+"
     case NodeKind.Binary:
       if (
@@ -211,7 +216,13 @@ const isNumericIndexShape = (expr: Node): boolean => {
         expr.text === "-" ||
         expr.text === "*" ||
         expr.text === "/" ||
-        expr.text === "%"
+        expr.text === "%" ||
+        expr.text === "&" ||
+        expr.text === "|" ||
+        expr.text === "^" ||
+        expr.text === "<<" ||
+        expr.text === ">>" ||
+        expr.text === ">>>"
       ) {
         return isNumericIndexShape(expr.children[0]) && isNumericIndexShape(expr.children[1])
       }

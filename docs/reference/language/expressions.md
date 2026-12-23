@@ -695,8 +695,14 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](forbidden-constructs-phase-0-validator.md): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](forbidden-constructs-phase-0-validator.md). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that
+writes, `a[k = 1]`, `a[k++]` or `a[--k]`, is
+`Element access requires a numeric index` *(CLI only)*, as is a conditional one
+(`reject_index_assignment`, and its `_postfix`, `_prefix`, `_left`, `_right`,
+`_not` and `_conditional` forms).
 
 ## Array literals
 
