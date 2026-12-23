@@ -34,11 +34,14 @@ const PROGRAM = `// tests/gfx/checks/audio.js writes and runs this program: nish
 // rules, one line a rule, then the counts an offscreen run reached.
 import { App, GFX_EXIT_NO_ADAPTER, runApp, stopApp } from "nish/gfx"
 import {
+  GFX_AUDIO,
   GFX_VOICE_TABLE,
   gfxAddSound,
+  gfxMasterVolume,
   gfxMute,
   gfxMuted,
   gfxPlaySound,
+  gfxPlaySoundWith,
   gfxSoundsPlayed,
   gfxSoundsSilent,
   gfxSoundsStopped,
@@ -55,31 +58,31 @@ const blank = (alpha: f64): void => {}
 /** One step of the run: each phase waits for the counts the last one's turn reached. */
 const step = (): void => {
   const phase: f64 = STATE[0]
-  if (phase === 0.0 && gfxSoundsPlayed() >= 16) {
+  if (phase === 0.0 && gfxSoundsPlayed() >= 24) {
     gfxStopSound(3)
     gfxStopSound(5)
     STATE[0] = 1.0
   } else if (phase === 1.0 && gfxSoundsStopped() >= 3) {
     STATE[1] = toF64(gfxPlaySound(0, 0.5, 0.0))
     STATE[0] = 2.0
-  } else if (phase === 2.0 && gfxSoundsPlayed() >= 17) {
+  } else if (phase === 2.0 && gfxSoundsPlayed() >= 25) {
     gfxMute(true)
     STATE[2] = toF64(gfxPlaySound(0, 0.5, 0.0))
     STATE[3] = gfxMuted() ? 1.0 : 0.0
     STATE[0] = 3.0
-  } else if (phase === 3.0 && gfxSoundsPlayed() >= 18) {
+  } else if (phase === 3.0 && gfxSoundsPlayed() >= 26) {
     gfxMute(false)
     let stopped: f64 = 0.0
-    for (let v: i32 = 0; v < 16; v++) {
+    for (let v: i32 = 0; v < 24; v++) {
       stopped = gfxStopSound(v) ? stopped + 1.0 : stopped
     }
     STATE[4] = stopped
     STATE[0] = 4.0
-  } else if (phase === 4.0 && gfxSoundsStopped() >= 19) {
+  } else if (phase === 4.0 && gfxSoundsStopped() >= 27) {
     // Sound 1 is one sample: its voice frees itself a turn or two later.
     STATE[5] = toF64(gfxPlaySound(1, 0.5, 0.0))
     STATE[0] = 5.0
-  } else if (phase === 5.0 && gfxSoundsPlayed() >= 19 && GFX_VOICE_TABLE[5] === 0.0) {
+  } else if (phase === 5.0 && gfxSoundsPlayed() >= 27 && GFX_VOICE_TABLE[5] === 0.0) {
     STATE[6] = 1.0
     STATE[0] = 6.0
     stopApp()
@@ -108,14 +111,32 @@ export const main = (): i32 => {
   const first = gfxPlaySound(0, 2.0, -5.0)
   const second = gfxPlaySound(0, -1.0, 0.0 / 0.0)
   const third = gfxPlaySound(0, 0.25, 5.0)
-  console.log(\`clamp \${first} \${GFX_VOICE_TABLE[2]} \${GFX_VOICE_TABLE[3]} \${second} \${GFX_VOICE_TABLE[10]} \${GFX_VOICE_TABLE[11]} \${third} \${GFX_VOICE_TABLE[18]} \${GFX_VOICE_TABLE[19]}\`)
-  for (let v: i32 = 3; v < 16; v++) {
+  console.log(\`clamp \${first} \${GFX_VOICE_TABLE[2]} \${GFX_VOICE_TABLE[3]} \${second} \${GFX_VOICE_TABLE[12]} \${GFX_VOICE_TABLE[13]} \${third} \${GFX_VOICE_TABLE[22]} \${GFX_VOICE_TABLE[23]}\`)
+  const nan: f64 = 0.0 / 0.0
+  gfxPlaySoundWith(0, 0.5, 0.0, 9.0, 5.0)
+  gfxPlaySoundWith(0, 0.5, 0.0, 0.1, 99999.0)
+  gfxPlaySoundWith(0, 0.5, 0.0, nan, nan)
+  gfxPlaySoundWith(0, 0.5, 0.0, 1.5, 800.0)
+  console.log(\`plain \${GFX_VOICE_TABLE[28]} \${GFX_VOICE_TABLE[29]}\`)
+  console.log(\`high low \${GFX_VOICE_TABLE[38]} \${GFX_VOICE_TABLE[39]}\`)
+  console.log(\`low high \${GFX_VOICE_TABLE[48]} \${GFX_VOICE_TABLE[49]}\`)
+  console.log(\`not numbers \${GFX_VOICE_TABLE[58]} \${GFX_VOICE_TABLE[59]}\`)
+  console.log(\`kept \${GFX_VOICE_TABLE[68]} \${GFX_VOICE_TABLE[69]}\`)
+  gfxMasterVolume(0.75)
+  const kept: f64 = GFX_AUDIO[8]
+  gfxMasterVolume(-1.0)
+  const under: f64 = GFX_AUDIO[8]
+  gfxMasterVolume(nan)
+  const none: f64 = GFX_AUDIO[8]
+  gfxMasterVolume(5.0)
+  console.log(\`master \${kept} \${under} \${none} \${GFX_AUDIO[8]}\`)
+  for (let v: i32 = 7; v < 24; v++) {
     gfxPlaySound(0, 0.5, 0.0)
   }
   console.log(\`voices full \${gfxPlaySound(0, 0.5, 0.0)}\`)
-  console.log(\`stop refused \${gfxStopSound(16)} \${gfxStopSound(-1)}\`)
-  const once = gfxStopSound(15)
-  console.log(\`stop twice \${once} \${gfxStopSound(15)}\`)
+  console.log(\`stop refused \${gfxStopSound(24)} \${gfxStopSound(-1)}\`)
+  const once = gfxStopSound(23)
+  console.log(\`stop twice \${once} \${gfxStopSound(23)}\`)
   console.log(\`reuse \${gfxPlaySound(0, 0.5, 0.0)}\`)
 
   const app = new App(blank)
@@ -151,20 +172,168 @@ const NATIVE_LINES = [
     "gfxPlaySound holds a volume of 2 to 1 and a pan of -5 to -1, a volume of -1 to 0 and a NaN pan to the middle, and a pan of 5 to 1 while keeping a volume of 0.25",
     "clamp 0 1 -1 1 0 0 2 0.25 1",
   ],
-  ["gfxPlaySound answers GFX_NO_VOICE with all 16 voices busy", "voices full -1"],
-  ["gfxStopSound refuses voice 16 and voice -1", "stop refused false false"],
+  ["gfxPlaySound answers GFX_NO_VOICE with all 24 voices busy", "voices full -1"],
+  ["gfxStopSound refuses voice 24 and voice -1", "stop refused false false"],
   ["gfxStopSound frees a busy voice once and refuses it free", "stop twice true false"],
-  ["gfxPlaySound gives the voice a stop freed", "reuse 15"],
+  ["gfxPlaySound gives the voice a stop freed", "reuse 23"],
+  ["gfxPlaySound plays at rate 1 with no filter", "plain 1 20000"],
+  ["gfxPlaySoundWith holds a rate of 9 to 4 and a cutoff of 5 Hz to 20", "high low 4 20"],
+  ["gfxPlaySoundWith holds a rate of 0.1 to 0.25 and a cutoff of 99999 Hz to 20000", "low high 0.25 20000"],
+  ["gfxPlaySoundWith takes a NaN rate as 1 and a NaN cutoff as no filter", "not numbers 1 20000"],
+  ["gfxPlaySoundWith keeps a rate of 1.5 and a cutoff of 800 Hz", "kept 1.5 800"],
+  ["gfxMasterVolume keeps 0.75, takes -1 and NaN as 0 and holds 5 to 1", "master 0.25 1 1 0"],
 ]
 
 // The run's lines: the same under any driver but the heard count.
 const RUN_LINES = [
   ["the step hook reaches its last phase", "phase 6"],
   [
-    "a stop frees voices 3 and 5 for the next plays, a muted play still takes a voice, and stopping all 16 counts 16",
-    "replay 3 muted play 5 1 stops all 16 after 0",
+    "a stop frees voices 3 and 5 for the next plays, a muted play still takes a voice, and stopping all 24 counts 24",
+    "replay 3 muted play 5 1 stops all 24 after 0",
   ],
   ["a voice whose one-sample sound has ended is free again with no stop", "freed 1"],
+]
+
+// What the SDL mix comes to, one tone at a time. Each step blocks for its
+// slice, as SDL's audio thread keeps real time and an offscreen run does not.
+// The peak nishgfx_audio_peak answers only rises, so the tones run from the
+// quietest to the loudest.
+const MIX_PROGRAM = `// tests/gfx/checks/audio.js writes and runs this program.
+import { App, runApp, stopApp } from "nish/gfx"
+import {
+  GFX_VOICES,
+  GFX_VOICE_TABLE,
+  gfxAddSound,
+  gfxMasterVolume,
+  gfxPlaySoundWith,
+  gfxSoundsPlayed,
+  gfxSoundsSilent,
+  gfxSoundsStopped,
+  gfxStopSound,
+} from "nish/gfx/audio"
+import { synthSilence } from "nish/synth"
+
+declare function nishgfx_audio_peak(): f64
+
+// The phase, where in it the run is, two clock readings, and the plays and
+// stops the runner is to reach before the phase moves on.
+const STATE = new Float64Array(6)
+
+/** Two seconds of a full-height sine at hz, silent for the first from seconds. */
+const sine = (hz: f64, rate: i32, from: f64): f64[] => {
+  const out = synthSilence(2.0, rate)
+  for (let i: i32 = 0; i < toI32(out.length); i++) {
+    const at: f64 = toF64(i) / toF64(rate) - from
+    out[i] = at > 0.0 ? Math.sin(2.0 * Math.PI * hz * at) : 0.0
+  }
+  return out
+}
+
+const blank = (alpha: f64): void => {}
+
+/** Milliseconds since some moment before the run. */
+const clock = (): f64 => toF64(monotonicNanos()) / 1000000.0
+
+const wait = (ms: f64): void => {
+  const until: f64 = clock() + ms
+  while (clock() < until) {
+  }
+}
+
+/** Starts the phase's tone. */
+const play = (phase: f64): void => {
+  gfxMasterVolume(phase === 0.0 ? 0.0 : phase === 3.0 ? 0.5 : 1.0)
+  if (phase === 0.0) {
+    gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 20000.0)
+  } else if (phase === 1.0) {
+    gfxPlaySoundWith(0, 0.4, 0.0, 1.0, 200.0)
+  } else if (phase === 2.0) {
+    gfxPlaySoundWith(2, 0.2, 0.0, 4.0, 20000.0)
+  } else if (phase === 3.0) {
+    gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 20000.0)
+  } else if (phase === 4.0) {
+    gfxPlaySoundWith(0, 0.4, 0.0, 1.0, 20000.0)
+  } else if (phase === 5.0) {
+    gfxPlaySoundWith(1, 0.6, 0.0, 1.0, 2000.0)
+  } else if (phase === 6.0) {
+    gfxPlaySoundWith(1, 0.75, 0.0, 1.0, 20000.0)
+  } else {
+    for (let v: i32 = 0; v < GFX_VOICES; v++) {
+      gfxPlaySoundWith(1, 1.0, 0.0, 1.0, 20000.0)
+    }
+  }
+}
+
+const step = (): void => {
+  const phase: f64 = STATE[0]
+  if (phase < 8.0 && STATE[1] === 0.0) {
+    play(phase)
+    STATE[4] = STATE[4] + (phase === 7.0 ? toF64(GFX_VOICES) : 1.0)
+    STATE[1] = 1.0
+  } else if (phase < 8.0 && STATE[1] === 1.0 && toF64(gfxSoundsPlayed()) >= STATE[4]) {
+    wait(600.0)
+    console.log(\`mix \${phase} \${nishgfx_audio_peak()}\`)
+    for (let v: i32 = 0; v < GFX_VOICES; v++) {
+      STATE[5] = gfxStopSound(v) ? STATE[5] + 1.0 : STATE[5]
+    }
+    STATE[1] = 2.0
+  } else if (phase < 8.0 && STATE[1] === 2.0 && toF64(gfxSoundsStopped()) >= STATE[5]) {
+    STATE[0] = phase + 1.0
+    STATE[1] = 0.0
+  } else if (phase === 8.0) {
+    // Voice 0 at its own speed and voice 1 at twice it, then the lowest and
+    // the highest rate a stream is given: 2,000 Hz and 384,000 Hz.
+    gfxPlaySoundWith(1, 0.1, 0.0, 1.0, 20000.0)
+    gfxPlaySoundWith(1, 0.1, 0.0, 2.0, 20000.0)
+    gfxPlaySoundWith(3, 0.1, 0.0, 0.25, 20000.0)
+    gfxPlaySoundWith(4, 0.1, 0.0, 4.0, 20000.0)
+    STATE[2] = clock()
+    STATE[0] = 9.0
+  } else if (phase === 9.0) {
+    wait(5.0)
+    const now: f64 = clock() - STATE[2]
+    if (STATE[3] === 0.0 && GFX_VOICE_TABLE[15] === 0.0) {
+      STATE[3] = now
+    }
+    if (GFX_VOICE_TABLE[5] === 0.0) {
+      console.log(\`ends \${now} \${STATE[3]}\`)
+      console.log(\`silent \${gfxSoundsSilent()}\`)
+      stopApp()
+    }
+  }
+}
+
+export const main = (): i32 => {
+  gfxAddSound(sine(6000.0, 48000, 0.0), 48000)
+  gfxAddSound(sine(100.0, 48000, 0.0), 48000)
+  // A second of silence, then a tone: at rate 4 it is heard in a quarter of one.
+  gfxAddSound(sine(100.0, 8000, 1.0), 8000)
+  gfxAddSound(synthSilence(0.1, 8000), 8000)
+  gfxAddSound(synthSilence(0.1, 96000), 96000)
+  const app = new App(blank)
+  app.offscreen = true
+  app.width = 16
+  app.height = 9
+  app.frames = 100000
+  app.fakeFrameMs = 1000.0 / 60.0
+  app.step = step
+  const status = runApp(app)
+  console.log(\`ran \${status}\`)
+  return status
+}
+`
+
+// What nishgfx_audio_peak answers after each phase of MIX_PROGRAM: within
+// 0.01 of the tone's own height wherever the limit is to leave it alone.
+const MIX_PEAKS = [
+  ["a tone at a master volume of 0, set before the device opened, is silent", 0, 0],
+  ["a 6,000 Hz tone at 0.4 through a 200 Hz low-pass stays under 0.05", 0, 0.05],
+  ["a tone a second into its sound is heard within 600 ms at rate 4", 0.19, 0.21],
+  ["a master volume of 0.5 halves a tone at 0.6", 0.29, 0.31],
+  ["the 6,000 Hz tone with no filter reaches 0.4", 0.39, 0.41],
+  ["a 100 Hz tone at 0.6 passes a 2,000 Hz low-pass whole", 0.59, 0.61],
+  ["a tone at 0.75 passes the limit unchanged", 0.74, 0.76],
+  ["24 voices at full volume peak over 0.95 and at or below 1.0", 0.95, 1],
 ]
 
 const GFX_SKIP =
@@ -186,11 +355,13 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   const file = path.join(dir, "audio.ts")
   fs.writeFileSync(file, PROGRAM)
   const exe = path.join(dir, "audio")
-  const linked = spawnSync(nish, [file, "--allow-panics", "--link", exe], {
-    cwd: root,
-    encoding: "utf8",
-    env: { ...process.env, NISH_GFX_PREFIX: prefix },
-  })
+  const link = (source, to) =>
+    spawnSync(nish, [source, "--allow-panics", "--link", to], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, NISH_GFX_PREFIX: prefix },
+    })
+  const linked = link(file, exe)
   const run = (driver) =>
     linked.status === 0
       ? spawnSync(exe, [], {
@@ -225,14 +396,48 @@ const nativeChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     )
   }
   check(
-    "gfx audio: under the dummy driver, 19 plays and 19 stops reach SDL and only the muted play is silent",
-    lines.includes("plays 19 stops 19 silent 1"),
+    "gfx audio: under the dummy driver, 27 plays and 27 stops reach SDL and only the muted play is silent",
+    lines.includes("plays 27 stops 27 silent 1"),
     `got: ${lines.join(" | ")}`
   )
   check(
-    "gfx audio: with no audio device, the same 19 plays and 19 stops are counted and all 19 are silent",
-    noneLines.includes("plays 19 stops 19 silent 19"),
+    "gfx audio: with no audio device, the same 27 plays and 27 stops are counted and all 27 are silent",
+    noneLines.includes("plays 27 stops 27 silent 27"),
     `got: ${noneLines.join(" | ")}`
+  )
+  const mix = path.join(dir, "mix")
+  fs.writeFileSync(`${mix}.ts`, MIX_PROGRAM)
+  const built = link(`${mix}.ts`, mix)
+  const mixed =
+    built.status === 0
+      ? spawnSync(mix, [], {
+          encoding: "utf8",
+          timeout: 120000,
+          env: { ...process.env, SDL_AUDIO_DRIVER: "dummy" },
+        })
+      : built
+  check("gfx audio: the native mix program links and runs to 0", mixed.status === 0, shown(mixed))
+  const heard = (mixed.stdout ?? "").split("\n").map((line) => line.split(" "))
+  const words = (name) =>
+    heard
+      .find((line) => line[0] === name)
+      ?.slice(1)
+      .map(Number) ?? []
+  MIX_PEAKS.forEach(([rule, low, high], phase) => {
+    const line = heard.find(([name, at]) => name === "mix" && at === String(phase))
+    const peak = Number(line?.[2] ?? Number.NaN)
+    check(`gfx audio: in SDL's mix, ${rule}`, peak >= low && peak <= high, `peak ${peak}`)
+  })
+  const [whole, half] = words("ends")
+  check(
+    "gfx audio: natively a 2 s sound at rate 2 frees its voice after 1 s, with the same sound at rate 1 still busy",
+    half >= 1000 && half < 1900 && whole >= 2000,
+    `rate 1 after ${whole} ms, rate 2 after ${half} ms`
+  )
+  check(
+    "gfx audio: SDL takes every play, one at 2,000 Hz and one at 384,000 Hz among them",
+    words("silent")[0] === 0,
+    shown(mixed)
   )
 }
 
@@ -308,12 +513,17 @@ const NATIVE_MUTANTS = [
   },
   {
     guard: "gfxPlaySound's highest volume",
-    edits: [["Math.min(volume, 1.0)", "Math.min(volume, PICKED ? 99.0 : 1.0)"]],
+    edits: [
+      [
+        "at + 2] = volume > 0.0 ? Math.min(volume, 1.0)",
+        "at + 2] = volume > 0.0 ? Math.min(volume, PICKED ? 99.0 : 1.0)",
+      ],
+    ],
     line: "clamp 0 1 -1 1 0 0 2 0.25 1",
   },
   {
     guard: "gfxPlaySound's lowest volume",
-    edits: [["volume > 0.0 ?", "volume > (PICKED ? -99.0 : 0.0) ?"]],
+    edits: [["at + 2] = volume > 0.0 ?", "at + 2] = volume > (PICKED ? -99.0 : 0.0) ?"]],
     line: "clamp 0 1 -1 1 0 0 2 0.25 1",
   },
   {
@@ -330,6 +540,46 @@ const NATIVE_MUTANTS = [
     guard: "gfxPlaySound's NaN pan",
     edits: [["pan === pan ?", "(PICKED || pan === pan) ?"]],
     line: "clamp 0 1 -1 1 0 0 2 0.25 1",
+  },
+  {
+    guard: "gfxPlaySoundWith's highest rate",
+    edits: [["0.25), 4.0)", "0.25), PICKED ? 99.0 : 4.0)"]],
+    line: "high low 4 20",
+  },
+  {
+    guard: "gfxPlaySoundWith's lowest rate",
+    edits: [["Math.max(rate, 0.25)", "Math.max(rate, PICKED ? 0.0 : 0.25)"]],
+    line: "low high 0.25 20000",
+  },
+  {
+    guard: "gfxPlaySoundWith's NaN rate",
+    edits: [["rate === rate ?", "(PICKED || rate === rate) ?"]],
+    line: "not numbers 1 20000",
+  },
+  {
+    guard: "gfxPlaySoundWith's lowest cutoff",
+    edits: [["Math.max(cutoffHz, 20.0)", "Math.max(cutoffHz, PICKED ? 0.0 : 20.0)"]],
+    line: "high low 4 20",
+  },
+  {
+    guard: "gfxPlaySoundWith's highest and NaN cutoff",
+    edits: [["cutoffHz < GFX_CUTOFF_OPEN ?", "(PICKED || cutoffHz < GFX_CUTOFF_OPEN) ?"]],
+    line: "low high 0.25 20000",
+  },
+  {
+    guard: "gfxMasterVolume's highest volume",
+    edits: [
+      [
+        "kept: f64 = volume > 0.0 ? Math.min(volume, 1.0)",
+        "kept: f64 = volume > 0.0 ? Math.min(volume, PICKED ? 99.0 : 1.0)",
+      ],
+    ],
+    line: "master 0.25 1 1 0",
+  },
+  {
+    guard: "gfxMasterVolume's lowest and NaN volume",
+    edits: [["kept: f64 = volume > 0.0 ?", "kept: f64 = PICKED || volume > 0.0 ?"]],
+    line: "master 0.25 1 1 0",
   },
 ]
 
@@ -400,7 +650,7 @@ const stubContext = (log) =>
     constructor() {
       this.state = "suspended"
       this.destination = { name: "destination" }
-      this.made = { gain: 0, panner: 0, source: 0 }
+      this.made = { gain: 0, panner: 0, source: 0, filter: 0, shaper: 0 }
       log.contexts++
       log.context = this
     }
@@ -431,6 +681,16 @@ const stubContext = (log) =>
       log.panners.push(node)
       return node
     }
+    createBiquadFilter() {
+      const node = this.node("filter", { type: "", frequency: { value: 350 }, Q: { value: 1 } })
+      log.filters.push(node)
+      return node
+    }
+    createWaveShaper() {
+      const node = this.node("shaper", { curve: null })
+      log.shapers.push(node)
+      return node
+    }
     createBuffer(channels, length, rate) {
       if (log.refuse) {
         throw new Error("NotSupportedError")
@@ -450,6 +710,7 @@ const stubContext = (log) =>
     createBufferSource() {
       const node = this.node("source", {
         buffer: null,
+        playbackRate: { value: 1 },
         started: 0,
         stopped: 0,
         start() {
@@ -464,13 +725,28 @@ const stubContext = (log) =>
     }
   }
 
+/** What a stubbed context records, empty. */
+const emptyLog = () => ({
+  contexts: 0,
+  resumes: 0,
+  context: null,
+  gains: [],
+  panners: [],
+  filters: [],
+  shapers: [],
+  buffers: [],
+  sources: [],
+  edges: [],
+  refuse: false,
+})
+
 // The module's tables as the page's storage views hold them, with two
 // sounds at 8000 Hz: sound 0, 1 s of 0.25 from sample 0, and sound 1, 2 s of
 // 0.5 from sample 8000.
 const tables = () => {
   const s = {
-    GFX_AUDIO: new Float64Array(8),
-    GFX_VOICE_TABLE: new Float64Array(16 * 8),
+    GFX_AUDIO: new Float64Array(9),
+    GFX_VOICE_TABLE: new Float64Array(24 * 10),
     GFX_SOUND_TABLE: new Float64Array(64 * 3),
     GFX_SOUND_POOL: new Float32Array(1048576),
   }
@@ -482,15 +758,16 @@ const tables = () => {
   return s
 }
 
-// What gfxPlaySound and gfxStopSound write, done on the page's tables.
-const playOn = (s, voice, id, volume, pan) => {
-  const at = voice * 8
+// What gfxPlaySoundWith and gfxStopSound write, done on the page's tables.
+const playOn = (s, voice, id, volume, pan, rate = 1, cutoff = 20000) => {
+  const at = voice * 10
   s.GFX_VOICE_TABLE[at] += 1
   s.GFX_VOICE_TABLE.set([id, volume, pan], at + 1)
   s.GFX_VOICE_TABLE[at + 5] = 1
+  s.GFX_VOICE_TABLE.set([rate, cutoff], at + 8)
 }
 const stopOn = (s, voice) => {
-  const at = voice * 8
+  const at = voice * 10
   s.GFX_VOICE_TABLE[at + 4] = s.GFX_VOICE_TABLE[at]
   s.GFX_VOICE_TABLE[at + 5] = 0
   s.GFX_AUDIO[7] += 1
@@ -499,17 +776,7 @@ const stopOn = (s, voice) => {
 // The page checks, under `create`, reported to `check`. Each check reads
 // only what it names, so one that answers false leaves the rest to run.
 const pageRun = (create, check) => {
-  const log = {
-    contexts: 0,
-    resumes: 0,
-    context: null,
-    gains: [],
-    panners: [],
-    buffers: [],
-    sources: [],
-    edges: [],
-    refuse: false,
-  }
+  const log = emptyLog()
   const s = tables()
   let clock = 1000
   const audio = create({
@@ -521,7 +788,13 @@ const pageRun = (create, check) => {
   const counts = () => [...s.GFX_AUDIO.slice(3, 6)]
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const shown = () =>
-    JSON.stringify({ counts: counts(), ...log, context: log.context?.state, buffers: log.buffers.length })
+    JSON.stringify({
+      counts: counts(),
+      ...log,
+      context: log.context?.state,
+      buffers: log.buffers.length,
+      shapers: log.shapers.length,
+    })
 
   playOn(s, 0, 0, 0.5, -0.25)
   audio.play()
@@ -568,10 +841,12 @@ const pageRun = (create, check) => {
       log.gains[1]?.gain.value === 0.75 &&
       log.panners[0]?.pan.value === 0.5 &&
       same(log.edges, [
-        ["gain0", "destination"],
-        ["source0", "gain1"],
+        ["shaper0", "destination"],
+        ["gain0", "shaper0"],
+        ["filter0", "gain1"],
         ["gain1", "panner0"],
         ["panner0", "gain0"],
+        ["source0", "gain1"],
       ]),
     shown()
   )
@@ -588,8 +863,8 @@ const pageRun = (create, check) => {
   stopOn(s, 2)
   audio.play()
   check(
-    "gfx audio: a page stop is counted and stops its source, and unmuting sets the master gain to 1",
-    same(counts(), [4, 1, 3]) && first?.stopped === 1 && master?.gain.value === 1,
+    "gfx audio: a page stop is counted and stops its source, and unmuting sets the master gain back to a quarter",
+    same(counts(), [4, 1, 3]) && first?.stopped === 1 && master?.gain.value === 0.25,
     shown()
   )
   playOn(s, 2, 1, 1, 0)
@@ -656,12 +931,12 @@ const pageRun = (create, check) => {
   // Voice 0's 1 s sound was played at 1000 ms: it ends at 2001.
   clock = 1999
   audio.play()
-  const busyBefore = s.GFX_VOICE_TABLE[0 * 8 + 5]
+  const busyBefore = s.GFX_VOICE_TABLE[5]
   clock = 2002
   audio.play()
   check(
     "gfx audio: a page voice stays busy until its 1 s sound ends and is freed after",
-    busyBefore === 1 && s.GFX_VOICE_TABLE[0 * 8 + 5] === 0,
+    busyBefore === 1 && s.GFX_VOICE_TABLE[5] === 0,
     JSON.stringify({ busyBefore, after: s.GFX_VOICE_TABLE[5] })
   )
   playOn(s, 8, 1, 1, 0)
@@ -676,6 +951,128 @@ const pageRun = (create, check) => {
   )
   audio.close()
 }
+
+const RATE_ENDS = "gfx audio: a page voice at rate 2 is freed in half its 2 s sound's time"
+const FILTERED =
+  "gfx audio: a page play below 20,000 Hz goes through its voice's low-pass filter at that cutoff, and one at 20,000 Hz goes round it"
+const PLAYED_AT = "gfx audio: a page play sets its source's playback rate"
+const POOLED =
+  "gfx audio: 1000 page plays over 24 voices make one filter, gain and panner a voice and nothing else but sources"
+const MASTERED = "gfx audio: the page's master volume scales the master gain, and mute still sets it to 0"
+const LIMITED =
+  "gfx audio: the page's limit is the sum itself up to 0.8, rises above it and stays below 1 at a sum of 4"
+const REMADE = "gfx audio: a page voice played after a close makes its nodes in the new context"
+
+// The page's per-voice nodes, rate, cutoff, master volume and limit, on a log
+// of their own. `names` are the seven checks' names above, in order.
+const pageVoices = (create, check, names) => {
+  const [rateEnds, filtered, playedAt, pooled, mastered, limited, remade] = names
+  const log = emptyLog()
+  const s = tables()
+  let clock = 1000
+  const audio = create({
+    storage: () => s,
+    // biome-ignore lint/style/useNamingConvention: createGfxAudio's own option, a constructor
+    Context: stubContext(log),
+    now: () => clock,
+  })
+  audio.unlock()
+  log.context.state = "running"
+  const into = (i) => log.edges.filter(([from]) => from === `source${i}`).map(([, to]) => to)
+
+  playOn(s, 0, 1, 1, 0, 2, 500)
+  audio.play()
+  const filter = log.filters[0]
+  const cutoff = filter?.frequency.value
+  clock = 1999
+  audio.play()
+  const busyBefore = s.GFX_VOICE_TABLE[5]
+  clock = 2002
+  audio.play()
+  check(
+    rateEnds,
+    busyBefore === 1 && s.GFX_VOICE_TABLE[5] === 0,
+    JSON.stringify({ busyBefore, after: s.GFX_VOICE_TABLE[5] })
+  )
+  playOn(s, 0, 1, 1, 0, 0.5, 20000)
+  audio.play()
+  check(
+    filtered,
+    filter?.type === "lowpass" &&
+      cutoff === 500 &&
+      into(0).join() === "filter0" &&
+      into(1).join() === "gain1",
+    JSON.stringify({ type: filter?.type, cutoff, edges: log.edges })
+  )
+  const rates = log.sources.map((source) => source.playbackRate.value)
+  check(playedAt, rates.join() === "2,0.5", JSON.stringify(rates))
+
+  for (let i = 0; i < 1000; i++) {
+    playOn(s, i % 24, i % 2, 1, 0, 1, i % 3 === 0 ? 20000 : 800)
+    audio.play()
+  }
+  const made = {
+    sources: log.sources.length,
+    filters: log.filters.length,
+    gains: log.gains.length,
+    panners: log.panners.length,
+    shapers: log.shapers.length,
+    buffers: log.buffers.length,
+    edges: log.edges.length,
+  }
+  // The master's two edges, three a voice, and one a play.
+  check(
+    pooled,
+    made.sources === 1002 &&
+      made.filters === 24 &&
+      made.gains === 25 &&
+      made.panners === 24 &&
+      made.shapers === 1 &&
+      made.buffers === 2 &&
+      made.edges === 2 + 24 * 3 + 1002,
+    JSON.stringify(made)
+  )
+
+  const master = log.gains[0]
+  s.GFX_AUDIO[8] = 0.5
+  audio.play()
+  const half = master?.gain.value
+  s.GFX_AUDIO[2] = 1
+  audio.play()
+  const muted = master?.gain.value
+  s.GFX_AUDIO[2] = 0
+  check(mastered, half === 0.125 && muted === 0, JSON.stringify({ half, muted }))
+
+  // The curve's first point is a sum of -4 and its last a sum of 4.
+  const curve = Array.from(log.shapers[0]?.curve ?? [])
+  const sumOf = (i) => (8 * i) / (curve.length - 1) - 4
+  const straight = curve.filter((v, i) => Math.abs(sumOf(i)) <= 0.8 && Math.abs(v - sumOf(i)) > 1e-6).length
+  const falls = curve.filter((v, i) => i > 0 && !(v > curve[i - 1])).length
+  check(
+    limited,
+    curve.length > 100 &&
+      curve.length % 2 === 1 &&
+      straight === 0 &&
+      falls === 0 &&
+      curve.at(-1) > 0.95 &&
+      curve.at(-1) < 1 &&
+      curve[0] === -curve.at(-1),
+    JSON.stringify({ points: curve.length, bent: straight, falls, first: curve[0], last: curve.at(-1) })
+  )
+
+  audio.close()
+  audio.unlock()
+  log.context.state = "running"
+  playOn(s, 0, 0, 1, 0)
+  audio.play()
+  check(
+    remade,
+    log.contexts === 2 && log.filters.length === 25 && log.panners.length === 25,
+    JSON.stringify({ contexts: log.contexts, filters: log.filters.length, panners: log.panners.length })
+  )
+  audio.close()
+}
+const VOICE_CHECKS = [RATE_ENDS, FILTERED, PLAYED_AT, POOLED, MASTERED, LIMITED, REMADE]
 
 // The page mutants: runtime/page-gfx-audio.mjs with one guard dropped, and the page
 // check each must answer false.
@@ -699,8 +1096,8 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page's master gain under mute",
-    was: "master.gain.value = muted ? 0 : 1;",
-    to: "master.gain.value = 1;",
+    was: "master.gain.value = muted ? 0 : (1 - audio[AUDIO_LOWERED]) / AUDIO_SUM;",
+    to: "master.gain.value = (1 - audio[AUDIO_LOWERED]) / AUDIO_SUM;",
     fails: "gfx audio: a page play while muted is counted and silent, and the master gain is 0",
   },
   {
@@ -716,9 +1113,9 @@ const PAGE_MUTANTS = [
     fails: "gfx audio: a page replay of a sound reuses the buffer made for it",
   },
   {
-    guard: "the page play's test for a stereo panner",
-    was: 'if (typeof context.createStereoPanner === "function") {',
-    to: "if (false) {",
+    guard: "the page voice's stereo panner",
+    was: "const panner = context.createStereoPanner?.();",
+    to: "const panner = undefined;",
     fails:
       "gfx audio: once the context runs, a page play starts its own sound's samples with its gain and pan through the master gain",
   },
@@ -731,8 +1128,8 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page play's stop of what its voice played",
-    was: "const start = (s, voice, id, volume, pan, muted) => {\n    halt(voice);",
-    to: "const start = (s, voice, id, volume, pan, muted) => {",
+    was: "const start = (s, voice, id, volume, pan, rate, cutoff, muted) => {\n    halt(voice);",
+    to: "const start = (s, voice, id, volume, pan, rate, cutoff, muted) => {",
     fails: "gfx audio: a page play on a busy voice stops the source the voice played",
   },
   {
@@ -745,13 +1142,15 @@ const PAGE_MUTANTS = [
     guard: "the page's stop",
     was: "if (stopped && table[at + 7] !== seq) {",
     to: "if (false) {",
-    fails: "gfx audio: a page stop is counted and stops its source, and unmuting sets the master gain to 1",
+    fails:
+      "gfx audio: a page stop is counted and stops its source, and unmuting sets the master gain back to a quarter",
   },
   {
     guard: "the page's count of the stops asked",
     was: "audio[AUDIO_STOPS] += audio[AUDIO_ASKED];",
     to: "audio[AUDIO_STOPS] += 0;",
-    fails: "gfx audio: a page stop is counted and stops its source, and unmuting sets the master gain to 1",
+    fails:
+      "gfx audio: a page stop is counted and stops its source, and unmuting sets the master gain back to a quarter",
   },
   {
     guard: "the page's silencing of a voice played and stopped in one turn",
@@ -810,9 +1209,63 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page close's drop of the context",
-    was: "    context = null;\n    master = null;\n  };\n  return { unlock, play, close };",
-    to: "  };\n  return { unlock, play, close };",
+    was: "    context = null;\n    master = null;\n    voices.length = 0;\n  };",
+    to: "    voices.length = 0;\n  };",
     fails: CLOSED,
+  },
+  {
+    guard: "the page close's drop of the voices' nodes",
+    was: "    voices.length = 0;\n",
+    to: "",
+    fails: REMADE,
+  },
+  {
+    guard: "the page voice's nodes made once",
+    was: "if (voices[voice] === undefined) {",
+    to: "if (true) {",
+    fails: POOLED,
+  },
+  {
+    guard: "the rate in the page voice's end time",
+    was: "(s.GFX_SOUND_TABLE[at + 2] * rate)",
+    to: "s.GFX_SOUND_TABLE[at + 2]",
+    fails: RATE_ENDS,
+  },
+  {
+    guard: "the page source's rate",
+    was: "      source.playbackRate.value = rate;\n",
+    to: "",
+    fails: PLAYED_AT,
+  },
+  {
+    guard: "the page play's route round the filter",
+    was: "if (cutoff < AUDIO_OPEN) {",
+    to: "if (true) {",
+    fails: FILTERED,
+  },
+  {
+    guard: "the page filter's cutoff",
+    was: "        filter.frequency.value = cutoff;\n",
+    to: "",
+    fails: FILTERED,
+  },
+  {
+    guard: "the page's master volume",
+    was: "(1 - audio[AUDIO_LOWERED]) / AUDIO_SUM",
+    to: "1 / AUDIO_SUM",
+    fails: MASTERED,
+  },
+  {
+    guard: "the bend of the page's limit",
+    was: "return over > 0 ? Math.sign(sum) * (0.8 + (0.2 * over) / (over + 0.2)) : sum;",
+    to: "return sum;",
+    fails: LIMITED,
+  },
+  {
+    guard: "the page limit's straight part",
+    was: "const over = Math.abs(sum) - 0.8;",
+    to: "const over = Math.abs(sum) - 0.7;",
+    fails: LIMITED,
   },
 ]
 
@@ -892,6 +1345,9 @@ class Context {
   createGain() {
     return { gain: { value: 1 }, connect: () => undefined }
   }
+  createWaveShaper() {
+    return { curve: null, connect: () => undefined }
+  }
 }
 const memory = new WebAssembly.Memory({ initial: 1 })
 const field = (i) => ({ at: i * 64, length: 16 })
@@ -902,7 +1358,7 @@ const layout = Object.fromEntries(
 )
 layout.GFX_INPUT = { at: 1024, length: 226 }
 // What has startGfx fetch the audio half, which owns the context.
-layout.GFX_AUDIO = { at: 2048, length: 8 }
+layout.GFX_AUDIO = { at: 2048, length: 9 }
 const game = {
   start: () => {},
   draw: () => {},
@@ -1057,12 +1513,16 @@ const stubContext = ${stubContext.toString()}
 const tables = ${tables.toString()}
 const playOn = ${playOn.toString()}
 const stopOn = ${stopOn.toString()}
+const emptyLog = ${emptyLog.toString()}
 const pageRun = ${pageRun.toString()}
+const pageVoices = ${pageVoices.toString()}
 const got = {}
+const check = (name, ok) => {
+  got[name] = ok
+}
 try {
-  pageRun(createGfxAudio, (name, ok) => {
-    got[name] = ok
-  })
+  pageRun(createGfxAudio, check)
+  pageVoices(createGfxAudio, check, ${JSON.stringify(VOICE_CHECKS)})
 } catch (e) {
   got.threw = String(e)
 }
@@ -1071,7 +1531,7 @@ console.log(JSON.stringify(got))
 
 /** The JSON line `script` printed run over `args`, or null with why. */
 export const runScript = (script, args) => {
-  const ran = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 60000 })
+  const ran = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 120000 })
   try {
     return { got: JSON.parse(ran.stdout.trim().split("\n").at(-1)), why: "" }
   } catch {
@@ -1081,6 +1541,7 @@ export const runScript = (script, args) => {
 
 const pageChecks = ({ check, buildDir }) => {
   pageRun(createGfxAudio, check)
+  pageVoices(createGfxAudio, check, VOICE_CHECKS)
   const dir = path.join(buildDir, "gfx-audio-page")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
@@ -1091,7 +1552,9 @@ const pageChecks = ({ check, buildDir }) => {
   const names = Object.keys(baseline.got ?? {})
   check(
     "gfx audio: the page run over an unedited copy of page-gfx-audio.mjs, in a process of its own, answers every check true",
-    baseline.got !== null && names.length === 14 && names.every((n) => baseline.got[n] === true),
+    baseline.got !== null &&
+      names.length === 14 + VOICE_CHECKS.length &&
+      names.every((n) => baseline.got[n] === true),
     baseline.got === null ? baseline.why : JSON.stringify(baseline.got)
   )
   PAGE_MUTANTS.forEach((m, i) => {
@@ -1102,6 +1565,84 @@ const pageChecks = ({ check, buildDir }) => {
       `gfx audio: a page mutant that drops ${m.guard} fails "${m.fails.replace("gfx audio: ", "")}"`,
       got !== null && got[m.fails] === false,
       got === null ? why : JSON.stringify(got)
+    )
+  })
+}
+
+// runtime/page-gfx-audio.mjs over a real browser's WebAudio, and copies of it
+// with one edit, rendered by tests/gfx/audio-page.mjs. Each edit names the
+// check its copy must answer false.
+const HEARD_LOW = "gfx audio: in Chromium, a 500 Hz cutoff keeps a sound's 200 Hz and takes its 6,000 Hz"
+const HEARD_OPEN = "gfx audio: in Chromium, a sound at 20,000 Hz keeps both its tones"
+const HEARD_FAST = "gfx audio: in Chromium, a 0.5 s sound at rate 2 is over in 0.25 s"
+const HEARD_PEAK = "gfx audio: in Chromium, 24 voices at full volume peak above 0.95 and at or below 1.0"
+const HEARD_ONE = "gfx audio: in Chromium, one voice below the limit is heard at its own level"
+const HEARD = [
+  [HEARD_OPEN, (h) => h.open.low > 0.1 && h.open.high > 0.1],
+  [HEARD_LOW, (h) => h.shut.low > 0.9 * h.open.low && h.shut.high < 0.02 * h.open.high],
+  [
+    HEARD_FAST,
+    (h) => h.length.plain > 0.49 && h.length.plain < 0.51 && h.length.fast > 0.24 && h.length.fast < 0.26,
+  ],
+  [HEARD_PEAK, (h) => h.crowd > 0.95 && h.crowd <= 1],
+  // Its samples' 0.5 over the panner's equal-power centre.
+  [HEARD_ONE, (h) => Math.abs(h.one - 0.5 * Math.SQRT1_2) < 0.002],
+]
+const HEARD_MUTANTS = [
+  {
+    guard: "the page play's filter",
+    was: "source.connect(filter);",
+    to: "source.connect(gain);",
+    fails: HEARD_LOW,
+  },
+  {
+    guard: "the page source's rate",
+    was: "      source.playbackRate.value = rate;\n",
+    to: "",
+    fails: HEARD_FAST,
+  },
+  {
+    guard: "the page's limit",
+    was: "master.connect(limit);",
+    to: "master.connect(made.destination);",
+    fails: HEARD_ONE,
+  },
+  {
+    guard: "the bend of the page's limit",
+    was: "return over > 0 ? Math.sign(sum) * (0.8 + (0.2 * over) / (over + 0.2)) : sum;",
+    to: "return sum;",
+    fails: HEARD_PEAK,
+  },
+]
+
+const browserChecks = ({ check, skip, buildDir }) => {
+  const dir = path.join(buildDir, "gfx-audio-browser")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const pages = [
+    writePage(dir, "page-none", [], "page-gfx-audio.mjs"),
+    ...HEARD_MUTANTS.map((m, i) => writePage(dir, `page-${i}`, [[m.was, m.to]], "page-gfx-audio.mjs")),
+  ]
+  const files = pages.map((page) => page.file)
+  const { got, why } = files.includes(null)
+    ? { got: null, why: pages.map((page) => page.why).join(" ") }
+    : runScript(path.join(import.meta.dirname, "..", "audio-page.mjs"), files)
+  if (got?.skip !== undefined) {
+    skip(`gfx audio: ${got.skip}, so the page's sounds are not rendered in a browser`)
+    return
+  }
+  const heard = got?.value ?? []
+  const shown = (i) => (got === null ? why : JSON.stringify(heard[i] ?? got))
+  for (const [name, holds] of HEARD) {
+    check(name, heard[0] !== undefined && holds(heard[0]), shown(0))
+  }
+  HEARD_MUTANTS.forEach((m, i) => {
+    const answer = heard[i + 1]
+    const holds = HEARD.find(([name]) => name === m.fails)[1]
+    check(
+      `gfx audio: a copy of the page without ${m.guard} fails "${m.fails.replace("gfx audio: ", "")}"`,
+      answer !== undefined && !holds(answer),
+      shown(i + 1)
     )
   })
 }
@@ -1143,5 +1684,6 @@ export default (helpers) => {
   nativeChecks(helpers)
   nativeMutants(helpers)
   pageChecks(helpers)
+  browserChecks(helpers)
   gestureChecks(helpers)
 }
