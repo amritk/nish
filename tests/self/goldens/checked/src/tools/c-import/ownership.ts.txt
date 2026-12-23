@@ -10,6 +10,14 @@ function some<OwnershipTake, (take) => ...>(xs: readonly OwnershipTake[], pred: 
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (take) => ... -> @Ownership.frees$arrow0
+function some<OwnershipTake, (take) => ...>(xs: readonly OwnershipTake[], pred: void): boolean -> @nish.some$$OwnershipTake$fn.23.Ownership.takesA$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: Ownership.takesA$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (take) => ... -> @Ownership.takesA$arrow0
 function some<OwnershipTake, (take) => ...>(xs: readonly OwnershipTake[], pred: void): boolean -> @nish.some$$OwnershipTake$fn.22.Ownership.moves$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Ownership.moves$arrow0
@@ -36,6 +44,7 @@ struct Ownership (class) size=16 align=8 exported
   constructor -> @Ownership.constructor
   method add -> @Ownership.add
   method frees -> @Ownership.frees
+  method takesA -> @Ownership.takesA
   method moves -> @Ownership.moves
 function OwnershipMark.constructor(this: OwnershipMark): void -> @OwnershipMark.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
@@ -68,6 +77,13 @@ function Ownership.frees(this: Ownership, resource: string, at: i32): boolean ->
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 some<OwnershipTake, (take) => ...> -> @nish.some$$OwnershipTake$fn.22.Ownership.frees$arrow0
+function Ownership.takesA(this: Ownership, resource: string): boolean -> @Ownership.takesA [exported method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: resource
+  calls: nish.some$$OwnershipTake$fn.23.Ownership.takesA$arrow0
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 some<OwnershipTake, (take) => ...> -> @nish.some$$OwnershipTake$fn.23.Ownership.takesA$arrow0
 function Ownership.moves(this: Ownership, at: i32): boolean -> @Ownership.moves [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at
@@ -100,16 +116,23 @@ function markOf(line: string): OwnershipMark | null -> @markOf
 function ownershipMarks(dump: string): OwnershipMark[] | null -> @ownershipMarks [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via markOf
-  calls: markOf nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new
+  calls: markOf nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 marks: OwnershipMark[] (const)
-  local +1:7 start: i32 (let)
-  local +3:11 nl: i32 (const)
-  local +4:11 end: i32 (const)
-  local +8:11 line: string (const)
-  local +10:13 mark: OwnershipMark | null (const)
-  callee +10:20 markOf -> @markOf
+  local +3:7 inFunction: boolean (let)
+  local +4:7 start: i32 (let)
+  local +6:11 nl: i32 (const)
+  local +7:11 end: i32 (const)
+  local +9:11 kind: i32 (const)
+  local +16:11 line: string (const)
+  local +18:13 mark: OwnershipMark | null (const)
+  callee +18:20 markOf -> @markOf
 function (take) => ...(take: OwnershipTake, at: i32, resource: string): boolean -> @Ownership.frees$arrow0
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer take: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function (take) => ...(take: OwnershipTake, resource: string): boolean -> @Ownership.takesA$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   pointer take: size=16 writesThrough=false captured=false

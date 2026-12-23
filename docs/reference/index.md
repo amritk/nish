@@ -14,7 +14,7 @@ The normative rules: what the compiler accepts and what it means.
 
 <scalar-card title="Builtins" icon="phosphor/regular/cube" href="builtins.md">
 
-The globals and the 12 `nish:` modules that come with the compiler.
+The globals and the 13 `nish:` modules that come with the compiler.
 
 </scalar-card>
 
@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 27 modules.
+Drawing into a frame of pixels and making short sounds: 29 modules.
 
 </scalar-card>
 
@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 63 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 27 modules.
+Hashes, ciphers, signatures, certificates and passwords: 28 modules.
 
 </scalar-card>
 
@@ -107,6 +107,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish:region`](nish-region.md) | Memory a program frees when it says so: an arena of its own, reached through a handle, so that what lives and dies together goes back with one `free` where the thread's arena would hold it until the program ends. |
 | [`nish:secret`](nish-secret.md) | Key material as an opaque value that the checker keeps from leaving the program by any road but one, and that is zeroed, with a store no optimiser may remove, before the function that made it lets go of it. |
 | [`nish:simd`](nish-simd.md) | Sixteen-byte vectors of one lane type, and the lane-wise operations on them, each lowered to target-independent LLVM vector IR. |
+| [`nish:string`](nish-string.md) | A string built piece by piece, whose bytes stay outside the arena. |
 | [`nish:term`](nish-term.md) | Terminal input for a full-screen program: read a key the moment it is pressed, wait for one with a timeout that doubles as a frame clock, and ask the terminal whether it is one, how big it is, and to stop echoing. |
 | [`nish:unsafe`](nish-unsafe.md) | Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, bytes copied out of and into C memory, and the errno a C call left. |
 
@@ -206,6 +207,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
+| [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
+| [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 
 ### Concurrency
 
@@ -320,6 +323,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/pki-roots-host.windows`](crypto/pki-roots-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `pki-roots-host.ts` (`docs/wp79-windows-target.md` §3.3). Windows has no `lstat` mode to ask and keeps its roots in the `ROOT` system store rather than in a bundle file, so both answers come from Win32 here. |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |
 | [`nish/crypto/pki`](crypto/pki.md) | Whether the certificate chain a TLS server sent leads to a root the program trusts and names the host it dialled: RFC 5280 §6 path validation and RFC 6125 §6 hostname matching, at the instant the caller gives. |
+| [`nish/crypto/public-suffix`](crypto/public-suffix.md) | Whether a domain name is a public suffix: a name such as `com` or `co.uk`, directly under which anyone may register a name of their own. |
 | [`nish/crypto/rsa-sign`](crypto/rsa-sign.md) | An RSA private key of 2048 to 4096 bits held as a `Secret`, and RSASSA-PSS signing with SHA-256 under it (RFC 8017 §8.1.1, the TLS 1.3 scheme `rsa_pss_rsae_sha256`), in constant-time arithmetic. |
 | [`nish/crypto/rsa`](crypto/rsa.md) | RSA signature verification: RSASSA-PKCS1-v1_5 and RSASSA-PSS over SHA-256, SHA-384 and SHA-512, under a public key read from its DER. |
 | [`nish/crypto/scram`](crypto/scram.md) | The arithmetic of a SCRAM-SHA-256 client, as RFC 5802 §3 defines it with SHA-256 for `H` and `HMAC` (RFC 7677 §3): |

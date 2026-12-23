@@ -337,15 +337,26 @@ const start = (wasm) => {
   // Without cross-origin isolation there is no shared memory: the program
   // still runs, and its first read fails in `Atomics.wait`.
   const Shared = crossOriginIsolated ? SharedArrayBuffer : ArrayBuffer
-  const control = new Shared(8)
+  const control = new Shared(12)
   const data = new Shared(STDIN_BYTES)
   typed = ""
   queued = []
-  reading = { state: new Int32Array(control), data: new Uint8Array(data), waiting: false }
-  runner = new Worker(new URL("./run-worker.js", import.meta.url), { type: "module" })
+  const state = new Int32Array(control)
+  reading = { state, data: new Uint8Array(data), waiting: false }
+  const worker = new Worker(new URL("./run-worker.js", import.meta.url), { type: "module" })
+  runner = worker
   runner.onmessage = ({ data: message }) => {
+    if (runner !== worker) {
+      // Posted before Stop ended the worker: a later Run must not show it.
+      return
+    }
     if (message.type === "out") {
-      terminal.write(message.stream === "stderr" ? `${RED}${message.text}${RESET}` : message.text)
+      // The program waits once too much output is still to be shown, so say
+      // when the terminal has taken this much of it (`worker/run.mjs`).
+      terminal.write(message.text, () => {
+        Atomics.sub(state, 2, message.cost)
+        Atomics.notify(state, 2)
+      })
     } else if (message.type === "stdin") {
       reading.waiting = true
       handOver()
@@ -364,7 +375,8 @@ const finish = (line, error) => {
   runner?.terminate()
   runner = null
   reading = null
-  terminal.write(`\r\n${DIM}${line}${RESET}\r\n`)
+  // Stop can end a program inside a coloured write.
+  terminal.write(`${RESET}\r\n${DIM}${line}${RESET}\r\n`)
   setStatus(line, error)
   setRunning(false)
 }

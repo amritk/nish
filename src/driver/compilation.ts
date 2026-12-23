@@ -95,6 +95,7 @@ import {
   nishModuleExports,
   REGION_SPECIFIER,
   SECRET_SPECIFIER,
+  STRING_SPECIFIER,
   unsafeModule,
 } from "../checker/nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
@@ -228,6 +229,9 @@ import {
   wasmTwinOf,
   windowsTwinOf,
 } from "../checker/std-modules"
+import { STRING_STD_SPECIFIER } from "../features/builder/builder"
+import { BUILDER_WASM_MESSAGE, builderFindings, threadMakerMessage } from "../features/builder/check"
+import { BUILDER_TEXT } from "../features/builder/module"
 import { twinMismatch } from "../features/module-storage/twins"
 import {
   HOST_IMPORT_MODULE,
@@ -247,6 +251,7 @@ import {
 import {
   allocationWarning,
   arenaMessage,
+  intrinsicName,
   escapeMessage,
   captureReachesDstMessage,
   parallelBodyOf,
@@ -564,6 +569,8 @@ export class Compilation {
   hostIdentities: StringSet
   /** The identity `nish/gfx/page` resolves to once a library module imports it, and empty before. */
   pageIdentity: string
+  /** The identity `nish:string`'s source resolves to once a module imports it, and empty before. */
+  builderIdentity: string
   /** The library's `std/` identity with a trailing `/`, once `isLibraryFile` first asks, and empty before. */
   stdPrefix: string
   /**
@@ -694,6 +701,7 @@ export class Compilation {
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
     this.pageIdentity = ""
+    this.builderIdentity = ""
     this.stdPrefix = ""
     this.hostRefused = false
     this.tzdataWaiting = []
@@ -1024,9 +1032,10 @@ export class Compilation {
     if (at >= 0) {
       return true
     }
+    const own = identity === this.builderIdentity
     const page = identity === this.pageIdentity
-    let text = PAGE_GFX_TEXT
-    if (!page) {
+    let text = own ? BUILDER_TEXT : PAGE_GFX_TEXT
+    if (!own && !page) {
       const loaded = readFileSync(path)
       if (loaded.isErr()) {
         // A root has no importer to point at, so this is not a diagnostic with a
@@ -1226,7 +1235,17 @@ export class Compilation {
         failedDecl = imp.decl
         continue
       }
-      const found = pageImport ? this.pageModule() : this.resolveImport(unit, identity, dir, imp.specifier)
+      const stringImport = imp.specifier === STRING_SPECIFIER
+      if (stringImport && isWasmBuild(this.opts)) {
+        checker.ctx.errorAtSpecifier(imp.decl, BUILDER_WASM_MESSAGE)
+        checker.ctx.errored = false
+        failedDecl = imp.decl
+        continue
+      }
+      const fileless = pageImport || stringImport
+      const found = fileless
+        ? this.filelessModule(imp.specifier)
+        : this.resolveImport(unit, identity, dir, imp.specifier)
       if (found.error.length > 0) {
         // At the module specifier, where stage0 points
         // (`imp.node.moduleSpecifier` in stage0's `src/compilation.ts`).
@@ -1245,7 +1264,7 @@ export class Compilation {
       }
       const target = found.path
       let missing = false
-      if (!pageImport) {
+      if (!fileless) {
         // The file's text is read only to see that it is there; the pass drops it.
         using _a = arena()
         missing = readFileSync(target).isErr()
@@ -1364,6 +1383,21 @@ export class Compilation {
     this.pageIdentity = this.identityOf(path)
     this.hostIdentities.add(this.pageIdentity)
     return { path, name: stdModuleName(PAGE_GFX_SPECIFIER), packageName: CLI, error: "" }
+  }
+
+  /**
+   * `nish:string`'s source: a library module with no file, whose text
+   * `discover` reads from `src/features/builder/module.ts`.
+   */
+  stringModule(): ResolvedModule {
+    const path = stdModulePath(this.libraryRoot(), STRING_STD_SPECIFIER)
+    this.builderIdentity = this.identityOf(path)
+    return { path, name: stdModuleName(STRING_STD_SPECIFIER), packageName: CLI, error: "" }
+  }
+
+  /** The library module with no file that `specifier` names: the gfx page's, or `nish:string`'s. */
+  filelessModule(specifier: string): ResolvedModule {
+    return specifier === PAGE_GFX_SPECIFIER ? this.pageModule() : this.stringModule()
   }
 
   /**
@@ -1530,6 +1564,15 @@ export class Compilation {
         name: "",
         packageName: "",
         error: `\`${REGION_STD_SPECIFIER}\` is the builtin module \`${REGION_SPECIFIER}\`: import \`Region\`, \`region\`, \`regionWith\`, \`child\`, \`childWith\`, \`enter\`, \`enterWith\` and \`free\` from \`${REGION_SPECIFIER}\``,
+      }
+      return spelled
+    }
+    if (specifier === STRING_STD_SPECIFIER) {
+      const spelled: ResolvedModule = {
+        path: "",
+        name: "",
+        packageName: "",
+        error: `\`${STRING_STD_SPECIFIER}\` is the builtin module \`${STRING_SPECIFIER}\`: import \`Builder\` and \`builder\` from \`${STRING_SPECIFIER}\``,
       }
       return spelled
     }
@@ -2013,9 +2056,11 @@ export class Compilation {
       return false
     }
     // A call to a rest parameter gathers its trailing arguments into an array
-    // node while it is checked (`gatherRest`), so the links are taken again.
+    // node while it is checked (`gatherRest`), and a field initializer that is
+    // not a literal becomes a statement of its constructor
+    // (`lowerFieldInitializers`), so the links are taken again.
     // A generic body is checked from the module that instantiates it, so one
-    // gathering module relinks every module.
+    // such module relinks every module.
     let gathered = false
     for (const unit of this.modules) {
       gathered = gathered || unit.checker.program.gathered
@@ -3679,6 +3724,7 @@ export class Compilation {
     this.checkScopes(facts)
     this.checkSecrets(facts)
     this.checkRegions(facts)
+    this.checkBuilders(facts)
     this.checkReferenceSites(facts)
     for (const unit of this.modules) {
       const program = unit.checker.program
@@ -3700,6 +3746,7 @@ export class Compilation {
         messages.push(sharedWriteMessage(program, this.table, sig, fn, facts, call.node))
         messages.push(bodyLockMessageFor(program, this.table, call.node, sig, fn, facts))
         messages.push(arenaMessage(sig, fn, facts))
+        messages.push(threadMakerMessage(intrinsicName(sig), fn, facts))
         messages.push(escapeMessage(program, this.table, sig, fn, facts, call.node))
         messages.push(
           reduceMessage(sig, fn, identity, program.source.text.substring(identity.start, identity.end))
@@ -3810,6 +3857,23 @@ export class Compilation {
           )
         }
         s = s + 1
+      }
+    }
+  }
+
+  /**
+   * `nish:string`: a builder's bytes are freed by the exits of the scopes on its
+   * own thread, so none may be made or used where another thread or an
+   * interleaved task opens and closes scopes of its own.
+   */
+  checkBuilders(facts: FactsTable): void {
+    if (this.builderIdentity.length === 0) {
+      return
+    }
+    const programs = this.modules.map((unit) => unit.checker.program)
+    for (const program of programs) {
+      for (const finding of builderFindings(programs, this.table, facts, program)) {
+        this.sink.report(program.source, finding.node.start, finding.node.end, finding.message)
       }
     }
   }
@@ -4032,6 +4096,7 @@ export class Compilation {
           messages.push(sharedWriteMessage(program, this.table, call.sig, fn, facts, call.node))
         }
         messages.push(arenaMessage(call.sig, fn, facts))
+        messages.push(threadMakerMessage(intrinsicName(call.sig), fn, facts))
         // The one with a fix: a scalar answer nothing stores gets a destination to store it in.
         const none: Edit[] = []
         const edits = isVoidSpawn(call.sig)
@@ -5076,7 +5141,7 @@ export class Compilation {
   /** The `--emit-arena` file: every allocation site and its placement (`arenaJson`). */
   arenaText(): string {
     const facts = this.analyze()
-    return arenaJson(this.analysisUnits, facts)
+    return arenaJson(this.analysisUnits, facts, this.table)
   }
 
   /**
@@ -5208,11 +5273,11 @@ export class Compilation {
   /**
    * WP32: the modules that write no `.ll` and are copied into each module that
    * uses them instead: `std/collections.ts`, once a module names `Map` or
-   * `Set`, `std/secret.ts`, once one imports `nish:secret`, and `std/math.ts`,
-   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`, and `std/failure.ts`,
-   * once one names `Error` or `Failure`. Each is
-   * checked like any module; what a module uses of it is emitted into that
-   * module (docs/wp32-map.md §4.1).
+   * `Set`, `std/secret.ts`, once one imports `nish:secret`, `nish:string`'s
+   * source, once one imports that, `std/math.ts`, once one calls `Math.atan2`,
+   * `Math.tan` or `Math.hypot`, and `std/failure.ts`, once one names `Error` or
+   * `Failure`. Each is checked like any module; what a module uses of it is
+   * emitted into that module (docs/wp32-map.md §4.1).
    */
   libraryUnits(units: AnalysisUnit[]): AnalysisUnit[] {
     const out: AnalysisUnit[] = []
@@ -5223,6 +5288,7 @@ export class Compilation {
         program.isCollections() ||
         program.isSecretLibrary() ||
         program.isRegionLibrary() ||
+        program.isBuilderLibrary() ||
         program.isMathLibrary() ||
         program.isFailure()
       ) {
