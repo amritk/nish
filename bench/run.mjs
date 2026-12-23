@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 95 programs, and the
+//     --instructions    count the instructions each of the 96 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1087,6 +1087,7 @@ const STD_COUNTED = [
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
+  { name: "std-net-static", what: "StaticFiles answering a cached file, as its .br and as itself" },
   {
     name: "pg-codec",
     what: "PgConnection Bind/Execute build and binary/text DataRow decode on canned bytes",
@@ -1235,6 +1236,10 @@ const STD_COUNTED = [
   {
     name: "std-ui-layout",
     what: "a wrapping page of 24 cards over nish/ui/layout: a title of another width and a frame a round, and the window's width one round in 16",
+  },
+  {
+    name: "std-ui-app",
+    what: "a column of 16 bound rows drawn by nish/ui/app: one dirty frame and three clean ones a round, and a key press one round in 16",
   },
   {
     name: "await-all-nowait",

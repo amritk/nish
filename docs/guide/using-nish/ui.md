@@ -7,8 +7,9 @@ frame redoes only that.
 
 `nish/ui/layout` works out where each box goes, by the rules of CSS flexbox.
 
-It has no window yet and draws nothing. What works today is the tree, its
-bindings, the marks and the layout, which is also what a test of a screen needs.
+Those three modules have no window of their own and draw nothing, which is also
+what a test of a screen needs. A fourth, `nish/ui/app`, gives the tree
+[a window](#a-tree-in-a-window), where your program draws the nodes itself.
 
 | You need | Reach for |
 | --- | --- |
@@ -20,6 +21,7 @@ bindings, the marks and the layout, which is also what a test of a screen needs.
 | boxes that share the room, wrap or line up | [the layout setters](#where-each-box-goes): `grow`, `flexWrap`, `itemsCenter` |
 | where a box ended up | [`x`, `y`, `w` and `h`](#where-each-box-goes) |
 | to end the bindings of a part of the screen | [a `Scope`](#ending-a-binding) |
+| a window that sleeps until something changes | [`UiApp`](#a-tree-in-a-window) from `nish/ui/app` |
 
 Every declaration is in the library reference, under
 [`nish/ui/node`](../../reference/ui/node.md),
@@ -311,3 +313,169 @@ means the width or height that is set. Those are also what a node starts with.
   same one.
 - **One thread, and the ordinary heap.** The compiler refuses `nish/ui/node` in a
   program that also imports `nish/threads` or `nish:region` (NL2768).
+
+## A tree in a window
+
+[`nish/ui/app`](../../reference/ui/app.md) runs a tree on the frame loop of
+[`nish/gfx`](gpu.md). A `UiApp` asks the loop for a frame when something changes,
+and its `draw` does what the frame needs. This program is a bar that the space
+key makes longer:
+
+<!-- nish:ok -->
+```ts window.ts
+import { App, runApp } from "nish/gfx";
+import { GFX_RUN_WAIT_EVENTS } from "nish/gfx/clock";
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite";
+import { Rt, Signal, signal } from "nish/signals";
+import { ACTION_PRESS, EVENT_KEY, KEY_SPACE, TermEvent } from "nish/term";
+import { UiApp } from "nish/ui/app";
+import { makeUi, Ui, UiNode } from "nish/ui/node";
+
+class Panel {
+  app: UiApp;
+  bar: UiNode;
+  wide: Signal<i32>;
+  batch: SpriteBatch;
+
+  constructor(app: UiApp, bar: UiNode, wide: Signal<i32>) {
+    this.app = app;
+    this.bar = bar;
+    this.wide = wide;
+    this.batch = new SpriteBatch(new Camera2D(160.0, 90.0));
+  }
+}
+
+const PANEL = new Array<Panel | null>(1);
+
+const onEvent = (event: TermEvent): void => {
+  const panel = PANEL[0];
+  if (panel !== null && event.type === EVENT_KEY && event.key === KEY_SPACE && event.action === ACTION_PRESS) {
+    panel.wide.set(panel.wide.peek() === 40 ? 80 : 40);
+  }
+};
+
+const paint = (_ui: Ui): void => {
+  const panel = PANEL[0];
+  if (panel !== null) {
+    const batch = panel.batch;
+    batch.count = 0;
+    batch.clear(0.1, 0.1, 0.1);
+    batch.rect(10.0, 10.0, toF64(panel.bar.widthPx), 20.0, 0.2, 0.8, 0.4, 1.0);
+    batch.end();
+  }
+};
+
+export const draw = (_alpha: f64): void => {
+  const panel = PANEL[0];
+  if (panel !== null) {
+    panel.app.draw();
+  }
+};
+
+export const start = (): i32 => {
+  const rt = new Rt();
+  const app = new UiApp(makeUi(rt));
+  const wide = signal(rt, 40);
+  const bar = app.ui.row().bindWidth(wide.ref);
+  app.painter = paint;
+  app.onEvent = onEvent;
+  PANEL[0] = new Panel(app, bar, wide);
+  const run = new App(draw);
+  run.mode = GFX_RUN_WAIT_EVENTS;
+  return runApp(run);
+};
+
+export const main = (): i32 => start();
+```
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish window.ts --link window
+./window
+```
+
+[Drawing with the GPU](gpu.md) says how to get the libraries it links and how to
+run a program in a web page, where the page calls the exported `start` and `draw`.
+
+- **`GFX_RUN_WAIT_EVENTS` lets the program sleep.** The loop then draws only when
+  a frame is asked for or an event arrives.
+- **`onEvent` is given each key, mouse and focus event**, before the frame is laid
+  out. So what the event changes is on the screen in that same frame. Nothing
+  finds the node under the mouse yet: compare `event.x` and `event.y` yourself.
+  They count in the window's pixels, not in the camera's units, and `UiApp.width`
+  and `UiApp.height` are the window's size in the same pixels. Read them in
+  `onEvent`: they are set just before it is called, so in `painter` they can be 0
+  or the size at an earlier event.
+- **`onEvent` is not given touches or gamepads.** A turn of the mouse wheel is
+  given as a press of a `MOUSE_WHEEL_*` button. How far it turned, `wheelX` and
+  `wheelY`, is not given.
+- **`painter` draws every node, each frame.** [`x`, `y`, `w` and `h`](#where-each-box-goes)
+  say where each one is. Nothing draws text yet, so the program does.
+  `ui.dirty.laidOut` and `ui.dirty.painted` are the nodes that changed, so keep
+  what you read from the others and read only those again.
+- **Keep one `Camera2D` and one `SpriteBatch`**, and set the batch's `count` to 0
+  to start a frame. A new camera for each frame keeps its memory until the
+  program ends.
+
+One frame does its work in this order: the events, the layout, the painter. A
+change the painter makes comes too late for its own frame, so it asks for the
+next one.
+
+### Over a game
+
+A game keeps the loop's own mode, which draws all the time. It draws itself first
+and calls `UiApp.draw` last, and the tree lands on top, in the same frame. Leave
+`onEvent` unset in a game that reads its own input: an event is read once, so the
+two would each see some of them.
+
+The repository has both kinds, for a window and for a page:
+[a todo list](https://github.com/amritk/nish/blob/main/examples/ui/todos.ts) that
+sleeps and [a health bar over a game](https://github.com/amritk/nish/blob/main/examples/ui/hud.ts).
+
+### Without a window
+
+A `UiApp` needs no window, so a test can draw its frames. `gfxTakeRedraw` answers
+whether a frame was asked for, and forgets it:
+
+<!-- nish:ok -->
+```ts frames.ts
+import { gfxTakeRedraw } from "nish/gfx/clock";
+import { Rt, signal } from "nish/signals";
+import { UiApp } from "nish/ui/app";
+import { makeUi, Ui } from "nish/ui/node";
+
+const paint = (ui: Ui): void => {
+  console.log(`laid out ${ui.dirty.laidOut.length}, painted ${ui.dirty.painted.length}`);
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const app = new UiApp(makeUi(rt));
+  const gap = signal(rt, 8);
+  app.ui.row().bindGap(gap.ref);
+  const label = app.ui.row();
+  app.painter = paint;
+  console.log(gfxTakeRedraw());  // true: the new nodes are owed a frame
+  app.draw();
+  console.log(gfxTakeRedraw());  // false: nothing changed, so the loop sleeps
+  gap.set(12);
+  label.opacity(0.5);
+  console.log(gfxTakeRedraw());  // true
+  console.log(gfxTakeRedraw());  // false: two changes ask for one frame
+  app.draw();
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run frames.ts
+true
+laid out 2, painted 0
+false
+true
+false
+laid out 1, painted 1
+```
+
+`draw` answers `false`, and does nothing, when the painter or `onEvent` calls it:
+that frame is being drawn already.
