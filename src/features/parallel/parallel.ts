@@ -1198,7 +1198,7 @@ export const CAPTURE_PARALLEL: i32 = 2
 /** A scope's task: the captures are handed over at the `spawn` and read at the join. */
 export const CAPTURE_TASK: i32 = 3
 /**
- * WP46: `nish:region`'s `region`, `regionWith`, `enter` and `enterWith`.
+ * WP46: `nish:region`'s `region`, `regionWith`, `enter`, `enterWith`, `child` and `childWith`.
  * Nothing, as `CAPTURE_NONE`, so nothing outside a region is in reach of the
  * code that allocates in it; the mode is its own so the refusal can say why.
  */

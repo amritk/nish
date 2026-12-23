@@ -4433,10 +4433,10 @@ function refuseSite(program: CheckedProgram, listed: boolean, facts: FactsTable,
   callee +13:87 SourceFile.columnOf -> @SourceFile.columnOf
   callee +14:5 DiagnosticSink.report -> @DiagnosticSink.report
   callee +18:63 panicKindName -> @panicKindName
-  callee +28:3 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +32:10 panicKindName -> @panicKindName
-  callee +32:60 scopeReason -> @scopeReason
-  callee +33:25 siteAdvice -> @siteAdvice
+  callee +29:3 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +33:10 panicKindName -> @panicKindName
+  callee +33:60 scopeReason -> @scopeReason
+  callee +34:25 siteAdvice -> @siteAdvice
 function scopeReason(listed: boolean): string -> @scopeReason
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat

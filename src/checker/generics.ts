@@ -3023,8 +3023,10 @@ const capturedMessage = (name: string): string =>
 const regionCapturedMessage = (name: string): string =>
   `The arrow uses \`${name}\`, which belongs to the function it is written in: an arrow given to \`region\`, ` +
   "`regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's " +
-  "top-level names, so nothing of the function around it is captured; pass what it reads as `regionWith`'s, " +
-  "`enterWith`'s or `childWith`'s argument, and answer a value it would assign, to be stored after the call"
+  "top-level names, so nothing of the function around it is captured; pass a value it reads as `regionWith`'s, " +
+  "`enterWith`'s or `childWith`'s argument, copied into the region where the region keeps it, and declare a " +
+  "function it reads at the top level; in place of an assignment, only `enter` and `enterWith` answer a value to " +
+  "store after the call, and only a number, a `boolean`, an `enum` or a `Region`"
 
 /** The refusal for an arrow of mode `mode`, which captures nothing, reading `name`. */
 export const noCaptureMessage = (mode: i32, name: string): string =>

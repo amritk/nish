@@ -1,1 +1,1 @@
-and answer a value it would assign, to be stored after the call
+in place of an assignment, only `enter` and `enterWith` answer a value to store after the call, and only a number, a `boolean`, an `enum` or a `Region`

@@ -5005,7 +5005,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-The arrow uses `extra`, which belongs to the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured; pass what it reads as `regionWith`'s, `enterWith`'s or `childWith`'s argument, and answer a value it would assign, to be stored after the call
+The arrow uses `extra`, which belongs to the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured; pass a value it reads as `regionWith`'s, `enterWith`'s or `childWith`'s argument, copied into the region where the region keeps it, and declare a function it reads at the top level; in place of an assignment, only `enter` and `enterWith` answer a value to store after the call, and only a number, a `boolean`, an `enum` or a `Region`
 ```
 
 [`nl2335_secret_expose_capture.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_secret_expose_capture.ts):
@@ -7303,7 +7303,7 @@ export const at = (xs: i32[], i: u64): i32 => xs[i];
 The message of an error contains:
 
 ```log
-…, outside the no-panic scope this call is in, where a proof here removes it only if the callee opens with checks on its own parameters (a caller contract): then guard this call with the same comparisons; otherwise call a function that cannot panic, or make the call from a module outside the scope…
+…, outside the no-panic scope this call is in; a guard here removes it where the callee is a caller contract, whose only panics are the comparisons of its own `i32` parameters it opens with, declared outside this package, never used as a value and proven at every call: copy the arguments into locals and compare those as it does; otherwise call a function that cannot panic, or make the call from a module outside the scope…
 ```
 
 [`nl2458_deny_panics_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2458_deny_panics_call.ts) (compiled with `--deny-panics`):
@@ -7317,7 +7317,7 @@ export const show = (x: f64, digits: i32): string => toFixed(x, digits);
 ```
 
 ```log
-This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5, outside the no-panic scope this call is in, where a proof here removes it only if the callee opens with checks on its own parameters (a caller contract): then guard this call with the same comparisons; otherwise call a function that cannot panic, or make the call from a module outside the scope: every module of this package is in it by default, and `--allow-panics` takes out the ones `noPanic` does not list
+This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5, outside the no-panic scope this call is in; a guard here removes it where the callee is a caller contract, whose only panics are the comparisons of its own `i32` parameters it opens with, declared outside this package, never used as a value and proven at every call: copy the arguments into locals and compare those as it does; otherwise call a function that cannot panic, or make the call from a module outside the scope: every module of this package is in it by default, and `--allow-panics` takes out the ones `noPanic` does not list
 ```
 
 ## NL2459
