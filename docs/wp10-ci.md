@@ -758,6 +758,15 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   run's own log instead, shard 1 goes from 929 to 857 s, 1,356 to 1,114 s and
   1,060 to 979 s, and on the second of those runners it is still the longest.
 
+  The `std/ui` programs (`ui_app_*`, `ui_bind_*`, `ui_layout_*` and
+  `ui_scenario_*`) ran in shard 1 only, and the ones for `std/ui/layout` took
+  them to 139 and 155 s in two runs of one pull request. Shard 1 of the second,
+  51438772599, was cancelled at its 25 minutes with no check failed. They are a
+  `tail` group now (`uiPrograms`), priced by hand at 150 s from those two logs.
+  `shardOne` stays at 594 s until the next refit, though it still counts the
+  `std/ui` programs its three runs had, so shard 1 is dealt less than its even
+  share rather than more.
+
   `nish-cmp` ran two programs at a time, the harness's default of one per two
   cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
   3,955 programs in a 4-core, 15 GB container (Intel Xeon at 2.30 GHz, both

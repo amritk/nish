@@ -352,6 +352,7 @@ const RECOGNIZERS = {
   hostSocket: /^host-socket: /,
   netReadSplit: /^net_read_split: /,
   jsonCoerceCorpus: /^json-coerce-corpus: /,
+  uiPrograms: /^ui: there are bindings and scenarios to run/,
 }
 /**
  * The check after the golden cases' own: a section before the link programs
@@ -381,6 +382,7 @@ const SHARD_ONE_STARTS = [
   /^par_map_vector: opt -O3 vectorises/,
   /^nish\/gfx\/mat4: no function allocates/,
   /^json_tok_lanes: the lane program/,
+  /^nish\/net\/sse: only the constructor/,
 ]
 /**
  * The steps after the suite that the `test` job's shard 1 ran until they moved

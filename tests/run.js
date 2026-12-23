@@ -2283,6 +2283,7 @@ const DEALT_SECTIONS = {
   hostSocket: { name: "the host-socket, host-datagram and game-net-chat sections", selected: true, tail: true },
   netReadSplit: { name: "the net_read_split section", selected: true, tail: true },
   jsonCoerceCorpus: { name: "the json-coerce-corpus section", selected: selects("json-coerce-corpus", "json_coerce") },
+  uiPrograms: { name: "the std/ui programs", selected: true, tail: true },
 }
 /**
  * The shard each link program runs in, and the shard each of `DEALT_SECTIONS`
@@ -55689,6 +55690,90 @@ if (dealtHere("jsonCoerceCorpus")) {
   }
 }
 
+// --- WP92 S3, S4 and S6: std/ui/node, std/ui/dirty, std/ui/app and std/ui/layout ---
+// Each `tests/cases/ui_app_*/`, `ui_bind_*/`, `ui_layout_*/` and `ui_scenario_*/` is one program, a directory
+// because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+// every module it brings in is given to llvm-as, and it prints the same in both
+// number modes, because a setter takes i32 pixels whatever a bare literal is.
+if (dealtHere("uiPrograms")) {
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => /^ui_(app|bind|layout|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  if (!only || "ui_app_ ui_bind_ ui_layout_ ui_scenario_".includes(only)) {
+    check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
+  }
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const out = path.join(buildDir, "ui", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const run = (mode) => {
+      const exe = path.join(out, `run-${mode}`)
+      const ll = path.join(out, mode)
+      const built = spawnNish([path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check(`${name}: compiles and links in ${mode} mode`, built.status === 0, shown(built))
+      check(
+        `${name}: no performance warning in ${mode} mode`,
+        built.status === 0 && !`${built.stdout}${built.stderr}`.includes("performance:"),
+        shown(built)
+      )
+      if (built.status !== 0) {
+        return null
+      }
+      if (HAS_LLVM_AS) {
+        const refused = fs
+          .readdirSync(ll, { recursive: true })
+          .filter((file) => file.endsWith(".ll"))
+          .map((file) => ({
+            file,
+            run: spawnSync("llvm-as", [path.join(ll, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+          }))
+          .filter((one) => one.run.status !== 0)
+        check(
+          `${name}: llvm-as accepts every module in ${mode} mode`,
+          refused.length === 0,
+          refused.map((one) => `${one.file}: ${shown(one.run)}`).join("\n")
+        )
+      } else {
+        skip(`${name}: llvm-as is not installed`)
+      }
+      return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    }
+    const ran = run("i32")
+    if (ran === null) {
+      continue
+    }
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "i32", "main.ll"), "utf8")))
+    const wanted = path.join(at, "expected.out")
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+      if (ran.status === 0) {
+        fs.writeFileSync(wanted, ran.stdout)
+      }
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "i32", "main.ll")}`
+    )
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+      shown(ran)
+    )
+    const wide = run("f64")
+    if (wide !== null) {
+      check(`${name}: prints the same in f64 mode`, wide.status === 0 && wide.stdout === ran.stdout, shown(wide))
+    }
+  }
+}
+
 // A filtered run's `tail` groups are shard 1's, and the line below names them.
 for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
   if (section.selected && SHARD !== sectionShard(key) && !(only && section.tail)) {
@@ -69884,90 +69969,6 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
         wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
       shown(wrong)
     )
-  }
-}
-
-// --- WP92 S3, S4 and S6: std/ui/node, std/ui/dirty, std/ui/app and std/ui/layout ---
-// Each `tests/cases/ui_app_*/`, `ui_bind_*/`, `ui_layout_*/` and `ui_scenario_*/` is one program, a directory
-// because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
-// every module it brings in is given to llvm-as, and it prints the same in both
-// number modes, because a setter takes i32 pixels whatever a bare literal is.
-{
-  const programs = fs
-    .readdirSync(casesDir)
-    .filter((name) => /^ui_(app|bind|layout|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
-    .filter((name) => !only || name.includes(only))
-  if (!only || "ui_app_ ui_bind_ ui_layout_ ui_scenario_".includes(only)) {
-    check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
-  }
-  for (const name of programs) {
-    const at = path.join(casesDir, name)
-    const out = path.join(buildDir, "ui", name)
-    fs.rmSync(out, { recursive: true, force: true })
-    fs.mkdirSync(out, { recursive: true })
-    const run = (mode) => {
-      const exe = path.join(out, `run-${mode}`)
-      const ll = path.join(out, mode)
-      const built = spawnNish([path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode], {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 300000,
-      })
-      check(`${name}: compiles and links in ${mode} mode`, built.status === 0, shown(built))
-      check(
-        `${name}: no performance warning in ${mode} mode`,
-        built.status === 0 && !`${built.stdout}${built.stderr}`.includes("performance:"),
-        shown(built)
-      )
-      if (built.status !== 0) {
-        return null
-      }
-      if (HAS_LLVM_AS) {
-        const refused = fs
-          .readdirSync(ll, { recursive: true })
-          .filter((file) => file.endsWith(".ll"))
-          .map((file) => ({
-            file,
-            run: spawnSync("llvm-as", [path.join(ll, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
-          }))
-          .filter((one) => one.run.status !== 0)
-        check(
-          `${name}: llvm-as accepts every module in ${mode} mode`,
-          refused.length === 0,
-          refused.map((one) => `${one.file}: ${shown(one.run)}`).join("\n")
-        )
-      } else {
-        skip(`${name}: llvm-as is not installed`)
-      }
-      return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
-    }
-    const ran = run("i32")
-    if (ran === null) {
-      continue
-    }
-    const golden = path.join(at, "expected.ll")
-    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "i32", "main.ll"), "utf8")))
-    const wanted = path.join(at, "expected.out")
-    if (process.env.UPDATE_GOLDENS) {
-      fs.writeFileSync(golden, `${ir}\n`)
-      if (ran.status === 0) {
-        fs.writeFileSync(wanted, ran.stdout)
-      }
-    }
-    check(
-      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
-      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
-      `${golden} differs from ${path.join(out, "i32", "main.ll")}`
-    )
-    check(
-      `${name}: exits 0 and prints expected.out`,
-      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
-      shown(ran)
-    )
-    const wide = run("f64")
-    if (wide !== null) {
-      check(`${name}: prints the same in f64 mode`, wide.status === 0 && wide.stdout === ran.stdout, shown(wide))
-    }
   }
 }
 
