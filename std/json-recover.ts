@@ -33,8 +33,9 @@
  * read is not in its object, and an element that is missing is not in its
  * array, so what follows it moves down one. A number that stops after its
  * point (`1.`) is `0`; one that stops in its exponent (`1e`) is the number
- * before the `e`. A bad escape leaves nothing behind, and an unclosed string
- * ends at its line's end.
+ * before the `e`. A bad escape leaves nothing behind, except that a backslash
+ * before a character outside the basic plane leaves that character's low
+ * surrogate. An unclosed string ends at its line's end.
  *
  * **A repeated key** has the last value it was given, at the place and with
  * the key range of its first member that has a value, as
@@ -73,7 +74,7 @@ import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import { JSON_TOK_ERR_TOTAL_LIMIT } from "nish/json-tokenizer"
 import { JSON_VALUE_ERR_VALUES, JsonDocument } from "nish/json-value"
 
-/** The text holds no value to read: it is empty, or starts with something no value starts with. */
+/** No value was read: the text is empty, or what it starts with, past any unknown words, is no value. */
 export const JSON_RECOVER_ERR_NO_VALUE: i32 = -50
 /** A word that is not `true`, `false` or `null`, or a character that starts nothing (jsonc's 1). */
 export const JSON_RECOVER_ERR_INVALID_SYMBOL: i32 = -51
@@ -198,6 +199,12 @@ export class JsonRecoverReader {
    * at `byteTop`.
    */
   private bytes: u8[]
+  /**
+   * Every byte value once, in order: a decoded byte is stored as a span of it.
+   * A string made of the decoded bytes would be memory for each one read,
+   * which a program that keeps one reader never gets back.
+   */
+  private everyByte: string = ""
 
   // One entry per syntax error, in the order of the text.
   private foundCode: i32[]
@@ -211,6 +218,8 @@ export class JsonRecoverReader {
   private keyLength: i32[]
   private keyStart: i32[]
   private keyEnd: i32[]
+  /** `1` for a key with an escape in it, whose bytes are not those of the text. */
+  private keyEscaped: i32[]
   /** The member's value, a handle, or `-1` for none. */
   private keyValue: i32[]
   /** The next key of the same object. */
@@ -272,6 +281,8 @@ export class JsonRecoverReader {
   /** Whether comments are accepted; `false` reports each one. */
   comments: boolean = false
   private numberBad: boolean = false
+  /** Whether the current string has an escape in it. */
+  private escaped: boolean = false
 
   /** A reader with the default settings. */
   constructor() {
@@ -286,6 +297,7 @@ export class JsonRecoverReader {
     this.keyLength = []
     this.keyStart = []
     this.keyEnd = []
+    this.keyEscaped = []
     this.keyValue = []
     this.keyNext = []
     this.keyTwice = []
@@ -298,6 +310,11 @@ export class JsonRecoverReader {
     this.items = []
     this.order = []
     this.spare = []
+    const all: u8[] = []
+    for (let b: i32 = 0; b < 256; b += 1) {
+      all.push(toU8(b))
+    }
+    this.everyByte = String.fromBytes(all, 0, 256)
   }
 
   /**
@@ -307,7 +324,9 @@ export class JsonRecoverReader {
    *
    * The time is that of the text's length, with a sort of each object's keys,
    * whatever the text holds: neither a repeated key nor an object of many keys
-   * costs a look at every member.
+   * costs a look at every member. The reader and the
+   * document keep the memory they grow to and use it again: a read takes none
+   * past what its text needs of them.
    *
    * @param text - the text to read, at most the document's
    *   `JsonLimits.maxTotalBytes`.
@@ -593,6 +612,7 @@ export class JsonRecoverReader {
     putInt(this.keyLength, k, lessOf(this.byteTop, this.keyBytes))
     putInt(this.keyStart, k, this.start)
     putInt(this.keyEnd, k, this.end)
+    putInt(this.keyEscaped, k, this.escaped ? 1 : 0)
     putInt(this.keyValue, k, JSON_RECOVER_NONE)
     putInt(this.keyNext, k, JSON_RECOVER_NONE)
     putInt(this.keyTwice, k, 0)
@@ -626,7 +646,13 @@ export class JsonRecoverReader {
     const at: i32 = doc.byteTop
     let v: i32 = JSON_RECOVER_NONE
     if (this.kind === JSON_RECOVER_QUOTE) {
-      const n: i32 = this.store(doc, this.keyBytes, this.byteTop)
+      const n: i32 = this.store(
+        doc,
+        this.escaped,
+        this.start,
+        this.keyBytes,
+        lessOf(this.byteTop, this.keyBytes)
+      )
       v = n < 0 ? JSON_TOK_ERR_TOTAL_LIMIT : doc.newStoredString(at, n)
     } else if (this.kind === JSON_RECOVER_NUMBER) {
       if (this.numberBad) {
@@ -642,15 +668,32 @@ export class JsonRecoverReader {
       return JSON_RECOVER_NONE
     }
     this.finish(doc, v, this.start)
-    this.next()
+    // Past a value the document has no room for, an error would be one after
+    // the read's end.
+    if (this.failed === 0) {
+      this.next()
+    }
     return v
   }
 
-  /** Stores `bytes[from, to)` in the document; how many there are, or `-1`. */
-  private store(doc: JsonDocument, from: i32, to: i32): i32 {
-    return from < 0 || to < from || to > toI32(this.bytes.length)
-      ? -1
-      : doc.storeText(String.fromBytes(this.bytes, from, to))
+  /**
+   * Stores a string of `n` bytes in the document and answers `n`, or `-1`: the
+   * text after the quote at `quote`, or `bytes` from `from` on when `escaped`.
+   */
+  private store(doc: JsonDocument, escaped: boolean, quote: i32, from: i32, n: i32): i32 {
+    if (!escaped) {
+      const at: i32 = plusOf(quote, 1)
+      return doc.copySpan(this.text, at, plusOf(at, n))
+    }
+    const { bytes } = this
+    const to: i32 = plusOf(from, n)
+    for (let i: i32 = from; i >= 0 && i < to && i < toI32(bytes.length); i += 1) {
+      const b: i32 = toI32(bytes[i])
+      if (doc.copySpan(this.everyByte, b, b + 1) < 0) {
+        return -1
+      }
+    }
+    return n
   }
 
   /** Gives `v` the range from `start` to the end of the current token, or ends the read with the code it is. */
@@ -716,14 +759,15 @@ export class JsonRecoverReader {
     while (k >= 0 && this.failed === 0) {
       const value: i32 = intAt(this.keyValue, k)
       if (value >= 0) {
-        const from: i32 = intAt(this.keyAt, k)
         const at: i32 = doc.byteTop
-        const length: i32 = this.store(doc, from, plusOf(from, intAt(this.keyLength, k)))
+        const start: i32 = intAt(this.keyStart, k)
+        const escaped: boolean = intAt(this.keyEscaped, k) === 1
+        const length: i32 = this.store(doc, escaped, start, intAt(this.keyAt, k), intAt(this.keyLength, k))
         const slot: i32 = length < 0 ? JSON_TOK_ERR_TOTAL_LIMIT : doc.append(x, doc.index(value), at, length)
         if (slot < 0) {
           this.failed = slot
         } else {
-          doc.keyRangeAt(slot, intAt(this.keyStart, k), intAt(this.keyEnd, k))
+          doc.keyRangeAt(slot, start, intAt(this.keyEnd, k))
         }
       }
       k = intAt(this.keyNext, k)
@@ -990,11 +1034,13 @@ export class JsonRecoverReader {
    */
   private scanString(at: i32): i32 {
     this.byteTop = this.keyBytes
+    this.escaped = false
     this.high = -1
     let i: i32 = at
     let c: i32 = byteAt(this.text, i)
     while (c >= 0 && c !== JSON_RECOVER_QUOTE && c !== 10 && c !== 13) {
       if (c === JSON_RECOVER_BACKSLASH) {
+        this.escaped = true
         i = this.scanEscape(plusOf(i, 1))
       } else {
         if (c < 32) {

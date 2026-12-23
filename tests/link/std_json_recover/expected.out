@@ -34,6 +34,7 @@ PASS  comments: a trailing comma is still one
 PASS  limits: a reader's errors
 PASS  limits: a text with no value
 PASS  limits: is an error at its end
+PASS  limits: a value after an unknown word is read
 PASS  limits: an error past the last has no code
 PASS  limits: nor one before the first
 PASS  limits: every error of a text
@@ -50,6 +51,8 @@ PASS  limits: one more
 PASS  limits: failed says which
 PASS  limits: and the reader still reads
 PASS  limits: with failed reset
+PASS  limits: a value too many before an unknown word
+PASS  limits: is the end, and the word is not read
 PASS  limits: keys with no value, as many as values
 PASS  limits: one more key
 PASS  limits: whatever object it is in
@@ -62,9 +65,15 @@ PASS  strings: a pair of escapes is one character
 PASS  strings: half a pair is its own three bytes
 PASS  strings: with no error
 PASS  strings: which the strict parser refuses
+PASS  strings: a bad escape leaves nothing
+PASS  strings: but before an emoji its low surrogate
 PASS  strings: bytes that are not UTF-8 stay
 PASS  strings: with no error either
 PASS  strings: and the strict parser refuses them
+PASS  memory: reads of plain strings and keys take none
+PASS  memory: nor of escaped ones
+PASS  memory: nor of numbers, words and bad tokens
+PASS  memory: nor of repeated keys
 PASS  names: every code's, and none for the others
 PASS  wide: 100,000 different keys are 100,000 members
 PASS  wide: and the missing brace the one error
@@ -72,4 +81,4 @@ PASS  wide: inside five seconds
 PASS  wide: 100,000 repeats of a key are its last value
 PASS  wide: and an error each but the first, and the brace
 PASS  wide: inside five seconds too
-std/json-recover: 74 passed, 0 failed, 0 skipped
+std/json-recover: 83 passed, 0 failed, 0 skipped

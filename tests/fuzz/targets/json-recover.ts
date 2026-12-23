@@ -4,11 +4,16 @@
  *
  * Byte 0 picks the mode and the rest is the text. Bit 0 accepts comments; bit
  * 1 keeps at most 4 errors; bit 2 holds nesting to 3 levels; bit 3 caps the
- * document at 16 values. Whatever the text, the read must end, every error
- * must have a name and a range inside the text, in the order of the text, and
- * every value and key a range inside its container's. A text the strict
- * parser accepts must read without a syntax error, to a tree that writes the
- * same text. A panic, or a check that disagrees, is a crash.
+ * document at 16 values; bit 4 caps the text at 32 bytes. Whatever the text,
+ * the read must end, every error must have a name and a range inside the text,
+ * in the order of the text, and every value and key a range inside its
+ * container's. A text the strict parser accepts must read without a syntax
+ * error, to a tree that writes the same text. One it refuses must have an
+ * error, except where this reader takes more: comments when they are accepted,
+ * half a surrogate pair, a vertical tab or form feed between tokens, and bytes
+ * past ASCII (other spaces, and strings that are not UTF-8). The strict parser
+ * runs with no limit on a string's or a number's length, as this reader has
+ * none. A panic, or a check that disagrees, is a crash.
  */
 import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import {
@@ -17,7 +22,7 @@ import {
   jsonRecoverErrorName,
   JsonRecoverReader,
 } from "nish/json-recover"
-import { JsonLimits } from "nish/json-tokenizer"
+import { JSON_TOK_ERR_SURROGATE, JSON_TOK_ERR_TOTAL_LIMIT, JsonLimits } from "nish/json-tokenizer"
 import {
   JSON_VALUE_ARRAY,
   JSON_VALUE_DUPLICATE_LAST,
@@ -87,6 +92,17 @@ const repeats = (reader: JsonRecoverReader, n: i32): i32 => {
   return found
 }
 
+/** Whether `text` is ASCII without the two control characters this reader takes as white space and JSON does not. */
+const plain = (text: string): boolean => {
+  for (let i: i32 = 0; i < toI32(text.length); i += 1) {
+    const c: i32 = text.charCodeAt(i)
+    if (c === 11 || c === 12 || c >= 128) {
+      return false
+    }
+  }
+  return true
+}
+
 export const fuzzOne = (data: u8[]): void => {
   if (toI32(data.length) < 2) {
     return
@@ -94,7 +110,11 @@ export const fuzzOne = (data: u8[]): void => {
   const mode: i32 = toI32(data[0])
   const text: string = String.fromBytes(data, 1, toI32(data.length))
   const n: i32 = toI32(text.length)
-  const doc: JsonDocument = new JsonDocument(new JsonLimits())
+  const limits: JsonLimits = new JsonLimits()
+  if ((mode & 16) !== 0) {
+    limits.maxTotalBytes = 32
+  }
+  const doc: JsonDocument = new JsonDocument(limits)
   const reader: JsonRecoverReader = new JsonRecoverReader()
   reader.comments = (mode & 1) !== 0
   if ((mode & 2) !== 0) {
@@ -107,6 +127,12 @@ export const fuzzOne = (data: u8[]): void => {
     doc.maxValues = 16
   }
   const root: i32 = reader.read(text, doc)
+  if ((mode & 16) !== 0 && n > 32) {
+    if (root !== JSON_TOK_ERR_TOTAL_LIMIT || reader.errorCount() !== 0) {
+      panic(`json-recover: ${root} for a text longer than maxTotalBytes`)
+    }
+    return
+  }
   const repeated: i32 = repeats(reader, n)
   if ((mode & 2) !== 0 && reader.errorCount() > 4) {
     panic("json-recover: more errors than maxErrors")
@@ -121,10 +147,17 @@ export const fuzzOne = (data: u8[]): void => {
   if ((mode & 14) !== 0) {
     return
   }
-  const strict: JsonDocument = new JsonDocument(new JsonLimits())
+  // This reader looks at the length of no string and no number, so the strict parser refuses none for it here.
+  const long: JsonLimits = new JsonLimits()
+  long.maxStringBytes = n
+  long.maxNumberBytes = n
+  const strict: JsonDocument = new JsonDocument(long)
   strict.duplicates = JSON_VALUE_DUPLICATE_LAST
   const same: JsonValue = strict.parseTextRanged(text)
   if (strict.failed !== 0) {
+    if ((mode & 1) === 0 && strict.failed !== JSON_TOK_ERR_SURROGATE && plain(text) && reader.errorCount() === 0) {
+      panic(`json-recover: no error in a text the strict parser refuses with ${strict.failed}: ${text}`)
+    }
     return
   }
   if (root < 0) {

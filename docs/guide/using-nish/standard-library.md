@@ -1899,7 +1899,9 @@ have to be reported.
 `JSON_RECOVER_ERR_*` constant, `jsonRecoverErrorName` its jsonc-parser name, and
 `errorStart(i)` and `errorEnd(i)` its range in bytes. One mistake can be two
 errors: `{"a":1,}` is `PropertyNameExpected` and then `ValueExpected`, both at
-the brace.
+the brace. And some texts the strict parser refuses have no error, as with
+jsonc-parser: a vertical tab, a form feed or a Unicode space between tokens is
+white space here, and a string need not be valid UTF-8.
 
 **The tree holds only what has a value.** `size` above is not in the object,
 and a missing array element is not in its array, so the ones after it move
@@ -1922,9 +1924,16 @@ way.
 **Two limits** are the reader's own. Arrays and objects nest at most
 `maxDepth` deep, which is 64 unless you set it lower. It cannot go higher; the
 container that is one too deep is the last error, `TooDeep`, unless `maxErrors`
-came first, and `read` answers `JSON_RECOVER_ERR_DEPTH`. jsonc-parser has no limit, so it reads documents this
-reader stops in. And `maxErrors`, 65,536 at first, is how many errors are kept.
-Those past it are counted in `dropped`, and the tree is the same.
+came first, and `read` answers `JSON_RECOVER_ERR_DEPTH`. jsonc-parser has no
+limit, so it reads documents this reader stops in. And `maxErrors`, 65,536 at
+first, is how many errors are kept. Those past it are counted in `dropped`, and
+the tree is the same. Of the document's own limits the reader keeps
+`maxTotalBytes` and `maxValues`; those on the length of one string or number
+and on the depth are not looked at.
+
+Keep one reader and one document for many texts. Both keep the memory they have
+grown to and use it again, so reading the same text again and again takes no
+more.
 
 `read` takes a `string`. Under Node, where a string is UTF-16, it expects one
 byte in each character, as `parseText` does. Its security record is

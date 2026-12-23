@@ -164,9 +164,10 @@ const inside = (text, errors) =>
 /**
  * `text` as both packages read it: `errors` with comments accepted, `strict`
  * with them refused, each `[name, offset, length]`; and `rows`, the tree.
- * `quirk` is set where `@stoplight/json` answers something else than its
+ * `quirk` is set where `@stoplight/json` answers other ranges than its
  * parser's events say, and only there is it allowed to: anywhere else this
- * throws, so that no document is recorded that the two do not agree on.
+ * throws, and everywhere where the two differ in an error's name or in the
+ * data, so that no document is recorded that they do not agree on.
  * `past` is set where jsonc-parser ended an error past the text, and with it
  * every container left open there, which are recorded as ending with the text.
  */
@@ -179,12 +180,12 @@ export const upstreamOf = ({ parseWithPointers, visit }, { name, text }) => {
     range: rangeOf(length, line, character),
   }))
   const got = diagnostics.map(({ code, message, range }) => ({ code: CODES[code] ?? message, range }))
-  const agrees =
-    isDeepStrictEqual(got, wanted) &&
-    (root === null
-      ? data === undefined
-      : JSON.stringify(sorted(data)) === JSON.stringify(sorted(dataOf(root))) && sameRanges(root, ast))
-  if (!agrees && !quirk) {
+  const sameData =
+    root === null ? data === undefined : JSON.stringify(sorted(data)) === JSON.stringify(sorted(dataOf(root)))
+  const codes = (list) => list.map(({ code }) => code)
+  const agrees = isDeepStrictEqual(got, wanted) && sameData && (root === null || sameRanges(root, ast))
+  const onlyRanges = sameData && isDeepStrictEqual(codes(got), codes(wanted))
+  if (!agrees && !(quirk && onlyRanges)) {
     const both = JSON.stringify({ got, wanted, data, root }, null, 1)
     throw new Error(`@stoplight/json does not answer what jsonc-parser reports for "${name}": ${both}`)
   }

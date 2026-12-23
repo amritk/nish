@@ -19,7 +19,7 @@ import { Suite } from "nish/testing";
 const WIDE: i32 = 100000;
 /**
  * Nanoseconds a wide object may take. It takes some 40 ms unoptimised, and a
- * look at every member for each key is five billion of them: minutes.
+ * look at every member for each key some 20 seconds or more even optimised.
  */
 const WIDE_NANOS: i64 = 5000000000;
 
@@ -124,6 +124,7 @@ const jcLimits = (t: Suite): void => {
   t.eqI32("limits: a reader's errors", reader.maxErrors, JSON_RECOVER_MAX_ERRORS);
   t.eqI32("limits: a text with no value", reader.read(" ", doc), JSON_RECOVER_ERR_NO_VALUE);
   t.eqStr("limits: is an error at its end", jcErrors(reader), "ValueExpected 1-1");
+  t.eqStr("limits: a value after an unknown word is read", jcTree(reader, doc, "x 1"), "1");
   t.ok("limits: an error past the last has no code", reader.errorCode(1) === 0 && reader.errorStart(1) === -1 && reader.errorEnd(1) === -1);
   t.ok("limits: nor one before the first", reader.errorCode(-1) === 0 && reader.errorStart(-1) === -1 && reader.errorEnd(-1) === -1);
   // Three repeats and two syntax errors: the first ones in the text are kept, whichever pass found them.
@@ -150,6 +151,10 @@ const jcLimits = (t: Suite): void => {
   t.eqI32("limits: failed says which", reader.failed, JSON_VALUE_ERR_VALUES);
   t.eqStr("limits: and the reader still reads", jcTree(reader, doc, "[1"), "[1]");
   t.eqI32("limits: with failed reset", reader.failed, 0);
+  doc.maxValues = 1;
+  t.eqI32("limits: a value too many before an unknown word", reader.read("[1,2 x", doc), JSON_VALUE_ERR_VALUES);
+  t.eqStr("limits: is the end, and the word is not read", jcErrors(reader), "");
+  doc.maxValues = 3;
   t.eqStr("limits: keys with no value, as many as values", jcTree(reader, doc, '{"a","b","c"}'), "{}");
   t.eqI32("limits: one more key", reader.read('{"a","b","c","d"}', doc), JSON_VALUE_ERR_VALUES);
   t.eqI32("limits: whatever object it is in", reader.read('[{"a","b"},{"c","d"}]', doc), JSON_VALUE_ERR_VALUES);
@@ -180,11 +185,33 @@ const jcStrings = (t: Suite): void => {
   t.eqStr("strings: half a pair is its own three bytes", jcBytes(reader, doc, '"\\ud800b"'), "237 160 128 98");
   t.eqStr("strings: with no error", jcErrors(reader), "");
   t.ok("strings: which the strict parser refuses", doc.parseText('"\\ud800b"') < 0);
+  t.eqStr("strings: a bad escape leaves nothing", jcBytes(reader, doc, '"a\\qb"'), "97 98");
+  t.eqStr("strings: but before an emoji its low surrogate", jcBytes(reader, doc, '"\\😀"'), "237 184 128");
   const raw: u8[] = [34, 255, 200, 34];
   const text = String.fromBytes(raw, 0, 4);
   t.eqStr("strings: bytes that are not UTF-8 stay", jcBytes(reader, doc, text), "255 200");
   t.eqStr("strings: with no error either", jcErrors(reader), "");
   t.ok("strings: and the strict parser refuses them", doc.parseText(text) < 0);
+};
+
+/** Whether a hundred more reads of `text`, by a reader and a document that know it, take no memory. */
+const jcFlat = (text: string): boolean => {
+  const doc = new JsonDocument(new JsonLimits());
+  const reader = new JsonRecoverReader();
+  reader.read(text, doc);
+  reader.read(text, doc);
+  const before = Arena.used();
+  for (let i: i32 = 0; i < 100; i += 1) {
+    reader.read(text, doc);
+  }
+  return Arena.used() === before;
+};
+
+const jcMemory = (t: Suite): void => {
+  t.ok("memory: reads of plain strings and keys take none", jcFlat('{"a":"plain","b":"two"'));
+  t.ok("memory: nor of escaped ones", jcFlat('{"\\n":"\\u00e9 x","\\ud83d\\ude00":"\\q"'));
+  t.ok("memory: nor of numbers, words and bad tokens", jcFlat('[true,false,null,nul,1.5,1.,1e,"open'));
+  t.ok("memory: nor of repeated keys", jcFlat('{"a":1,"a":2,"b":[3,4],"b":{}'));
 };
 
 const jcNames = (t: Suite): void => {
@@ -236,6 +263,7 @@ export const main = (): number => {
   jcComments(t);
   jcLimits(t);
   jcStrings(t);
+  jcMemory(t);
   jcNames(t);
   jcWide(t);
   return t.done();

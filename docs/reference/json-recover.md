@@ -93,8 +93,9 @@ A member whose value could not be
 read is not in its object, and an element that is missing is not in its
 array, so what follows it moves down one. A number that stops after its
 point (`1.`) is `0`; one that stops in its exponent (`1e`) is the number
-before the `e`. A bad escape leaves nothing behind, and an unclosed string
-ends at its line's end.
+before the `e`. A bad escape leaves nothing behind, except that a backslash
+before a character outside the basic plane leaves that character's low
+surrogate. An unclosed string ends at its line's end.
 
 </scalar-detail>
 
@@ -195,7 +196,7 @@ class JsonRecoverReader
 | `errorCount(): i32` | How many errors the last `read` kept. |
 | `errorEnd(i: i32): i32` | Where the text error `i` is about ends. |
 | `errorStart(i: i32): i32` | Where the text error `i` is about starts. |
-| `read(text: string, doc: JsonDocument): i32` | Clears `doc` and reads `text` into it, going on past every error. The errors are then in `errorCount` and the accessors after it, whatever the answer.<br><br>The time is that of the text's length, with a sort of each object's keys, whatever the text holds: neither a repeated key nor an object of many keys costs a look at every member. |
+| `read(text: string, doc: JsonDocument): i32` | Clears `doc` and reads `text` into it, going on past every error. The errors are then in `errorCount` and the accessors after it, whatever the answer.<br><br>The time is that of the text's length, with a sort of each object's keys, whatever the text holds: neither a repeated key nor an object of many keys costs a look at every member. The reader and the document keep the memory they grow to and use it again: a read takes none past what its text needs of them. |
 
 ## Limits
 
@@ -319,7 +320,7 @@ A `\u` without four hexadecimal digits after it (jsonc's 14).
 
 `JSON_RECOVER_ERR_NO_VALUE: i32`
 
-The text holds no value to read: it is empty, or starts with something no value starts with.
+No value was read: the text is empty, or what it starts with, past any unknown words, is no value.
 
 </scalar-card>
 
