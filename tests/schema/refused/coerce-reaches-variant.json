@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Order",
+  "x-nish": {
+    "coerce": true
+  },
+  "type": "object",
+  "properties": {
+    "pet": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "$ref": "#/$defs/Dog"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "pet"
+  ],
+  "$defs": {
+    "Address": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "city"
+      ]
+    },
+    "Marked": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "city"
+      ],
+      "x-nish": {
+        "coerce": true
+      }
+    },
+    "Cat": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "cat"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "x-nish": {
+        "coerce": true
+      }
+    },
+    "Dog": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "dog"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    }
+  }
+}

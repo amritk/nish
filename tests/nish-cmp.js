@@ -15698,6 +15698,50 @@ const GZIP_INTO_MOVES = [
   ["tests/link/web_frameworks_entry/main.ts", "main.d.ts", "STORE_DTS"],
   ["tests/link/web_frameworks_entry/main.ts", "main.mjs", "STORE_MJS"],
 ]
+/** The small-body gzip stage's release-note words: the squash subject carries them verbatim. */
+const GZIP_SMALL = "smaller gzip bodies for small responses"
+const GZIP_SMALL_WHY = {
+  GZIP_LL: "GzipCompressor gains compressSmall, so gzip.ll gains it and the declarations of Deflater.compressSmall, compressSmallRange and collectSmall, and the lines after them move",
+  HTTP_LL: "HttpCompressor gains HTTP_ENCODER_SMALL and pickEncoder, so http-compress.ll gains the small encoder's branch in tryCompress and in tryCompressAnyway",
+  CALLER_LL: "HttpCompressor gains pickEncoder, GzipCompressor gains compressSmall and Deflater gains compressSmall, compressSmallRange and collectSmall, so the module gains their declarations and the lines after them move",
+  DEFLATER_LL: "Deflater gains compressSmall, compressSmallRange and collectSmall, so the program gains their declarations and the lines after them move",
+  EXIT_METHOD: "the program calls GzipCompressor.compressSmall, which the seed's std/ does not have",
+  EXIT_EXPORT: "the program reaches HTTP_ENCODER_SMALL, which the seed's std/ does not export",
+}
+const GZIP_SMALL_MOVES = [
+  ["bench/serve-plain/main.ts", "gzip.ll", "GZIP_LL"],
+  ["bench/serve-plain/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["bench/std-compress-gzip.ts", "exit", "EXIT_METHOD"],
+  ["bench/std-net-static.ts", "gzip.ll", "GZIP_LL"],
+  ["bench/std-net-static.ts", "handler.ll", "CALLER_LL"],
+  ["bench/std-net-static.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_grpc_buffer/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_grpc_buffer/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_http1_commit_window/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_http1_commit_window/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_http1_commit_window/main.ts", "main.ll", "CALLER_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "handler.ll", "CALLER_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_http_server_flush/main.ts", "ws.ll", "CALLER_LL"],
+  ["tests/link/net_http_server_stream_freed/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_http_server_stream_freed/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_prefork_spread/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_prefork_spread/main.ts", "handler.ll", "CALLER_LL"],
+  ["tests/link/net_prefork_spread/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_proto_getsum/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_proto_getsum/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_serve_deadline_default/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_serve_deadline_default/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "handler.ll", "CALLER_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "http-compress.ll", "HTTP_LL"],
+  ["tests/link/net_websocket_batch/main.ts", "ws.ll", "CALLER_LL"],
+  ["tests/link/std_gzip_into/main.ts", "gzip.ll", "GZIP_LL"],
+  ["tests/link/std_gzip_small/main.ts", "exit", "EXIT_METHOD"],
+  ["tests/link/std_http_compress/main.ts", "exit", "EXIT_EXPORT"],
+  ["tests/link/wp68_be_load/main.ts", "main.ll", "DEFLATER_LL"],
+]
 /** The flip-real-names stage's release-note words, as in its subject. */
 const FLIP_REAL_NAMES = "Move src to the file bridges and flip the twelve real names to Result"
 
@@ -32112,6 +32156,22 @@ const DECLARED = [
     changelog: "page files loaded only when a program uses them",
     why: "std/gfx/sprite.ts gains the `GFX_SPRITES_USED` module storage word and `SpriteBatch`'s constructor stores 1 in it, so sprite.ll gains a global and that store, and the lines after them move",
   })),
+  // WP111 S10 (#3797): a voice carries a rate and a cutoff, and the mix a master volume and a soft limit.
+  // Compared only under `--no-sidecars`, as the entry above is.
+  ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "audio.ll",
+      changelog: "rate, low-pass and a soft limit in nish/gfx/audio",
+      why: "std/gfx/audio.ts gains gfxPlaySoundWith and gfxMasterVolume, GFX_VOICE_TABLE grows from 128 to 240 words for 24 voices of ten and GFX_AUDIO from 8 to 9 for the master volume, so the module's globals and every function that indexes them move",
+    },
+    {
+      program,
+      file: "gfx.ll",
+      changelog: "rate, low-pass and a soft limit in nish/gfx/audio",
+      why: "gfxPlayAudio in std/gfx.ts hands each voice's rate and cutoff to the native shim and sends the master volume with the mute, so the nishgfx_audio declarations and the voice pass move",
+    },
+  ]),
   // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
   ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
     program,
@@ -32888,6 +32948,12 @@ const DECLARED = [
     file,
     changelog: "tag a field compound assignment like a plain field access",
     why: "a compound assignment to a class field (src/codegen/classes.ts) now tags its load and store with the field's !tbaa, where the reference emits them untagged",
+  })),
+  ...GZIP_SMALL_MOVES.map(([program, file, why]) => ({
+    program,
+    file,
+    changelog: GZIP_SMALL,
+    why: GZIP_SMALL_WHY[why],
   })),
   ...GZIP_INTO_MOVES.map(([program, file, why]) => ({ program, file, changelog: GZIP_INTO, why: GZIP_INTO_WHY[why] })),
   {
@@ -34775,6 +34841,86 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP109 S3 (#3764): `HttpServer` keeps the connections it owes a send, so its struct and its slot's grow.
+  ...Object.entries({
+    "tests/link/net_http_server_flush/main.ts": [
+      "main.h",
+      "main.ll",
+      "net_http_server_ws_client.ll",
+      "net_http_server_ws_rig.ll",
+      "rig.ll",
+      "std_bytes.ll",
+    ],
+    "tests/link/net_websocket_batch/main.ts": [
+      "main.h",
+      "main.ll",
+      "net_http_server_flush_rig.ll",
+      "net_http_server_ws_client.ll",
+      "net_http_server_ws_rig.ll",
+      "std_bytes.ll",
+    ],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "send once per turn, not once per response",
+      why: "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers and whose modules lack exports added since",
+    }))
+  ),
+  // WP95 S3 (#2480): its rewritten std/net/tls-tcp.ts loop, in the two WP109 S3 programs that link nish/net/http2-tls.
+  ...["tests/link/net_http_server_flush/main.ts", "tests/link/net_websocket_batch/main.ts"].map((program) => ({
+    program,
+    file: "http2-tls.ll",
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+  })),
+  // WP68 S4 (#1963): the zlib.ll that change moved, in the same two programs.
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "tests/link/net_http_server_flush/main.ts": ["zlib.ll"],
+      "tests/link/net_websocket_batch/main.ts": ["zlib.ll"],
+    }
+  ),
+  // CRYPTO S4 (#832): the modules that change moved, in the same two programs.
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http_server_flush/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+      "tests/link/net_websocket_batch/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http_server_flush/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_websocket_batch/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
   // WP109 S5 (#3764): bench/std-net-static.ts is new, so it meets the std/ changes since the last release for the first time.
   {
     program: "bench/std-net-static.ts",
@@ -34835,6 +34981,84 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
+  ...[
+    ["src/compile.ts", "constraints.ll"],
+    ["src/compile.ts", "json-number.ll"],
+    ["src/compile.ts", "json-pointer.ll"],
+    ["src/compile.ts", "json-value.ll"],
+    ["src/compile.ts", "tools_schema_cli.ll"],
+    ["src/tools/schema/cli.ts", "cli.h"],
+    ["src/tools/schema/cli.ts", "cli.ll"],
+    ["src/tools/schema/cli.ts", "constraints.ll"],
+    ["src/tools/schema/cli.ts", "json-number.ll"],
+    ["src/tools/schema/cli.ts", "json-pointer.ll"],
+    ["src/tools/schema/cli.ts", "json-value.ll"],
+    ["src/tools/schema/constraints.ts", "constraints.h"],
+    ["src/tools/schema/constraints.ts", "constraints.ll"],
+    ["src/tools/schema/constraints.ts", "json-number.ll"],
+    ["src/tools/schema/constraints.ts", "json-pointer.ll"],
+    ["src/tools/schema/constraints.ts", "json-tokenizer.ll"],
+    ["src/tools/schema/constraints.ts", "json-value.ll"],
+    ["src/tools/schema/emit.ts", "constraints.ll"],
+    ["src/tools/schema/emit.ts", "emit.h"],
+    ["src/tools/schema/emit.ts", "json-number.ll"],
+    ["src/tools/schema/emit.ts", "json-pointer.ll"],
+    ["src/tools/schema/emit.ts", "json-value.ll"],
+    ["docs/cookbook/json-constraints.ts", "json-number.ll"],
+    ["docs/cookbook/json-constraints.ts", "json-tokenizer.ll"],
+    ["bench/par-json-lines.ts", "json-lines.ll"],
+    ["bench/std-json-constraints.ts", "json-number.ll"],
+    ["bench/std-json-constraints.ts", "json-tokenizer.ll"],
+    ["bench/std-json-lines.ts", "json-lines.ll"],
+    ["bench/std-json-pointer.ts", "json-pointer.ll"],
+    ["bench/std-json-pointer.ts", "json-value.ll"],
+    ["bench/std-json-pointer.ts", "std-json-pointer.h"],
+    ["bench/std-json-pointer.ts", "std-json-pointer.ll"],
+    ["tests/link/json_constraints/main.ts", "json-number.ll"],
+    ["tests/link/json_constraints/main.ts", "json-tokenizer.ll"],
+    ["tests/link/json_zero_cost/main.ts", "json-tokenizer.ll"],
+    ["tests/link/net_prefork_spread/main.ts", "json-tokenizer.ll"],
+    ["tests/link/net_prefork_spread/main.ts", "json-value.ll"],
+    ["tests/link/par_json_lines/main.ts", "json-lines.ll"],
+    ["tests/link/par_json_tokenizer/main.ts", "main.ll"],
+    ["tests/link/std_json_lines_deny_panics/main.ts", "json-lines.ll"],
+    ["tests/link/std_json_proven_stores/main.ts", "json-number.ll"],
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    ["tests/link/json_check_threads/main.ts", "bytes.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-constraints.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-number.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-tokenizer.ll"],
+    ["tests/link/json_check_threads/main.ts", "json-typed.ll"],
+    ["tests/link/json_check_threads/main.ts", "rows.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "bound the work a body chooses per constrained value",
+    why: "JsonLimits gains a multipleOf step budget, JsonTokenizer holds the state a constraint check needs, and nish/json-number reads a number's digits through a source type, so their struct lines, the JsonLimits stores and the numbering after them move",
+  })),
+  ...[
+    "tests/link/json_check_state/main.ts",
+    "tests/link/std_json_number/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "bound the work a body chooses per constrained value",
+    why: "the case reads the multipleOf step budget or the step count, which are new in this change, so the reference's nish/json-typed and nish/json-number do not export them",
+  })),
+  {
+    program: "tests/link/json_check_no_panic/main.ts",
+    file: "exit",
+    changelog: "bound the work a body chooses per constrained value",
+    why: "a case new in this change that decodes a coerced field with JsonCoerceDecoder, which the reference's nish/json-typed does not export",
+  },
+  // WP62 S4b (#3613): nish schema writes coerce classes, and a new case decodes with one.
+  {
+    program: "tests/link/schema_coerce/main.ts",
+    file: "exit",
+    changelog: "nish schema reads x-nish and writes coerce classes with --coerce",
+    why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export; both refuse its sidecars, so only the IR-only pass (--no-sidecars) compares it",
+  },
 ]
 
 /**

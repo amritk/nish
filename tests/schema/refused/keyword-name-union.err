@@ -1,0 +1,1 @@
+schema: refused/keyword-name-union.json: #/properties/a: class `boolean` is a name the language keeps for itself; --name #/properties/a=<Name> settles it
