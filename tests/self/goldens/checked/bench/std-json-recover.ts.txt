@@ -99,11 +99,13 @@ struct JsonRecoverReader (class) size=256 align=8 exported
   method errorCode -> @nish.JsonRecoverReader.errorCode
   method errorStart -> @nish.JsonRecoverReader.errorStart
   method errorEnd -> @nish.JsonRecoverReader.errorEnd
+  method settleOpen -> @nish.JsonRecoverReader.settleOpen
   method side -> @nish.JsonRecoverReader.side
   method listErrors -> @nish.JsonRecoverReader.listErrors
   method list -> @nish.JsonRecoverReader.list
   method report -> @nish.JsonRecoverReader.report
   method tree -> @nish.JsonRecoverReader.tree
+  method inArray -> @nish.JsonRecoverReader.inArray
   method closer -> @nish.JsonRecoverReader.closer
   method open -> @nish.JsonRecoverReader.open
   method member -> @nish.JsonRecoverReader.member
@@ -145,14 +147,15 @@ function JsonRecoverReader.read(this: JsonRecoverReader, text: string, doc: Json
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: text
-  calls: llvm.smax.i32 llvm.smin.i32 nish.JsonDocument.clear nish.JsonRecoverReader.listErrors nish.JsonRecoverReader.tree
-  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.tree#0 nish.JsonRecoverReader.listErrors#0
+  calls: llvm.smax.i32 llvm.smin.i32 nish.JsonDocument.clear nish.JsonRecoverReader.listErrors nish.JsonRecoverReader.settleOpen nish.JsonRecoverReader.tree
+  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.tree#0 nish.JsonRecoverReader.settleOpen#0 nish.JsonRecoverReader.listErrors#0
   pointer doc: size=248 writesThrough=true captured=false passedTo=nish.JsonDocument.clear#0 nish.JsonRecoverReader.tree#1
   stackSites=0 stackLocals=0
   callee -1:5 JsonDocument.clear -> @nish.JsonDocument.clear
   local +12:9 root: i32 (let)
   callee +16:14 JsonRecoverReader.tree -> @nish.JsonRecoverReader.tree
-  callee +18:5 JsonRecoverReader.listErrors -> @nish.JsonRecoverReader.listErrors
+  callee +18:5 JsonRecoverReader.settleOpen -> @nish.JsonRecoverReader.settleOpen
+  callee +19:5 JsonRecoverReader.listErrors -> @nish.JsonRecoverReader.listErrors
 function JsonRecoverReader.errorCount(this: JsonRecoverReader): i32 -> @nish.JsonRecoverReader.errorCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=256 writesThrough=false captured=false
@@ -169,29 +172,39 @@ function JsonRecoverReader.errorCode(this: JsonRecoverReader, i: i32): i32 -> @n
 function JsonRecoverReader.errorStart(this: JsonRecoverReader, i: i32): i32 -> @nish.JsonRecoverReader.errorStart [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
-  calls: nish.JsonRecoverReader.side nish.intAt
+  calls: nish.JsonRecoverReader.side
   pointer this: size=256 writesThrough=false captured=false passedTo=nish.JsonRecoverReader.side#0
   stackSites=0 stackLocals=0
-  callee +0:9 JsonRecoverReader.side -> @nish.JsonRecoverReader.side
-  callee +0:19 intAt -> @nish.intAt
+  callee +0:12 JsonRecoverReader.side -> @nish.JsonRecoverReader.side
 function JsonRecoverReader.errorEnd(this: JsonRecoverReader, i: i32): i32 -> @nish.JsonRecoverReader.errorEnd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
-  calls: nish.JsonRecoverReader.side nish.intAt
+  calls: nish.JsonRecoverReader.side
   pointer this: size=256 writesThrough=false captured=false passedTo=nish.JsonRecoverReader.side#0
   stackSites=0 stackLocals=0
-  callee +0:48 JsonRecoverReader.side -> @nish.JsonRecoverReader.side
-  callee +0:58 intAt -> @nish.intAt
-function JsonRecoverReader.side(this: JsonRecoverReader, at: i32, found: i32[], keys: i32[]): i32 -> @nish.JsonRecoverReader.side [exported method]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: at
+  callee +0:12 JsonRecoverReader.side -> @nish.JsonRecoverReader.side
+function JsonRecoverReader.settleOpen(this: JsonRecoverReader): void -> @nish.JsonRecoverReader.settleOpen [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonRecoverReader.settleRepeats
+  calls: nish.JsonRecoverReader.settleRepeats nish.intAt
+  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.settleRepeats#0
+  stackSites=0 stackLocals=0
+  local +0:14 d: i32 (let)
+  callee +2:7 JsonRecoverReader.settleRepeats -> @nish.JsonRecoverReader.settleRepeats
+  callee +2:26 intAt -> @nish.intAt
+  callee +2:52 intAt -> @nish.intAt
+function JsonRecoverReader.side(this: JsonRecoverReader, i: i32, found: i32[], keys: i32[]): i32 -> @nish.JsonRecoverReader.side [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
   calls: nish.intAt
   pointer this: size=256 writesThrough=false captured=false
   pointer found: size=0 writesThrough=false captured=false passedTo=nish.intAt#0
   pointer keys: size=0 writesThrough=false captured=false passedTo=nish.intAt#0
   stackSites=0 stackLocals=0
+  local +0:11 at: i32 (const)
   callee +0:21 intAt -> @nish.intAt
-  callee +0:44 intAt -> @nish.intAt
+  callee +1:21 intAt -> @nish.intAt
+  callee +1:44 intAt -> @nish.intAt
 function JsonRecoverReader.listErrors(this: JsonRecoverReader): void -> @nish.JsonRecoverReader.listErrors [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -248,13 +261,19 @@ function JsonRecoverReader.tree(this: JsonRecoverReader, doc: JsonDocument): i32
   callee +23:17 JsonRecoverReader.member -> @nish.JsonRecoverReader.member
   callee +28:9 JsonRecoverReader.report -> @nish.JsonRecoverReader.report
   callee +30:9 JsonRecoverReader.report -> @nish.JsonRecoverReader.report
-function JsonRecoverReader.closer(this: JsonRecoverReader): i32 -> @nish.JsonRecoverReader.closer [exported method]
+function JsonRecoverReader.inArray(this: JsonRecoverReader): boolean -> @nish.JsonRecoverReader.inArray [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.intAt nish.plusOf
   pointer this: size=256 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 intAt -> @nish.intAt
   callee +0:33 plusOf -> @nish.plusOf
+function JsonRecoverReader.closer(this: JsonRecoverReader): i32 -> @nish.JsonRecoverReader.closer [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.JsonRecoverReader.inArray
+  pointer this: size=256 writesThrough=false captured=false passedTo=nish.JsonRecoverReader.inArray#0
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonRecoverReader.inArray -> @nish.JsonRecoverReader.inArray
 function JsonRecoverReader.open(this: JsonRecoverReader): void -> @nish.JsonRecoverReader.open [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -273,8 +292,8 @@ function JsonRecoverReader.open(this: JsonRecoverReader): void -> @nish.JsonReco
 function JsonRecoverReader.member(this: JsonRecoverReader, doc: JsonDocument): i32 -> @nish.JsonRecoverReader.member [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.JsonRecoverReader.addKey nish.JsonRecoverReader.next nish.JsonRecoverReader.report nish.JsonRecoverReader.skip nish.intAt nish.plusOf nish.putInt
-  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.next#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.skip#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.addKey#0 nish.JsonRecoverReader.next#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.skip#0 nish.JsonRecoverReader.next#0
+  calls: nish.JsonRecoverReader.addKey nish.JsonRecoverReader.inArray nish.JsonRecoverReader.next nish.JsonRecoverReader.report nish.JsonRecoverReader.skip nish.intAt nish.plusOf nish.putInt
+  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.next#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.inArray#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.skip#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.addKey#0 nish.JsonRecoverReader.next#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.skip#0 nish.JsonRecoverReader.next#0
   pointer doc: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -23:11 d: i32 (const)
@@ -285,7 +304,7 @@ function JsonRecoverReader.member(this: JsonRecoverReader, doc: JsonDocument): i
   callee -17:7 JsonRecoverReader.next -> @nish.JsonRecoverReader.next
   callee -15:7 JsonRecoverReader.report -> @nish.JsonRecoverReader.report
   callee -13:5 putInt -> @nish.putInt
-  callee -12:9 intAt -> @nish.intAt
+  callee -12:9 JsonRecoverReader.inArray -> @nish.JsonRecoverReader.inArray
   callee -8:7 JsonRecoverReader.report -> @nish.JsonRecoverReader.report
   callee -7:7 JsonRecoverReader.skip -> @nish.JsonRecoverReader.skip
   callee -6:7 JsonRecoverReader.report -> @nish.JsonRecoverReader.report
@@ -332,18 +351,17 @@ function JsonRecoverReader.hold(this: JsonRecoverReader, value: i32): void -> @n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: value
-  calls: nish.JsonRecoverReader.report nish.JsonRecoverReader.skip nish.intAt nish.plusOf nish.putInt
-  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.skip#0
+  calls: nish.JsonRecoverReader.inArray nish.JsonRecoverReader.report nish.JsonRecoverReader.skip nish.intAt nish.plusOf nish.putInt
+  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.skip#0 nish.JsonRecoverReader.inArray#0
   stackSites=0 stackLocals=0
-  local -6:11 d: i32 (const)
-  callee -6:20 plusOf -> @nish.plusOf
   callee -4:7 JsonRecoverReader.report -> @nish.JsonRecoverReader.report
   callee -3:7 JsonRecoverReader.skip -> @nish.JsonRecoverReader.skip
-  callee -2:16 intAt -> @nish.intAt
+  callee -2:16 JsonRecoverReader.inArray -> @nish.JsonRecoverReader.inArray
   callee -1:7 putInt -> @nish.putInt
   callee +0:22 plusOf -> @nish.plusOf
   callee +2:7 putInt -> @nish.putInt
   callee +2:29 intAt -> @nish.intAt
+  callee +2:50 plusOf -> @nish.plusOf
 function JsonRecoverReader.scalar(this: JsonRecoverReader, doc: JsonDocument): i32 -> @nish.JsonRecoverReader.scalar [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonRecoverReader.store
@@ -386,14 +404,14 @@ function JsonRecoverReader.finish(this: JsonRecoverReader, doc: JsonDocument, v:
 function JsonRecoverReader.close(this: JsonRecoverReader, doc: JsonDocument): i32 -> @nish.JsonRecoverReader.close [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.JsonRecoverReader.closeArray nish.JsonRecoverReader.closeObject nish.JsonRecoverReader.finish nish.JsonRecoverReader.next nish.JsonRecoverReader.report nish.intAt nish.plusOf
-  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.closeArray#0 nish.JsonRecoverReader.closeObject#0 nish.JsonRecoverReader.finish#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.next#0
+  calls: nish.JsonRecoverReader.closeArray nish.JsonRecoverReader.closeObject nish.JsonRecoverReader.finish nish.JsonRecoverReader.inArray nish.JsonRecoverReader.next nish.JsonRecoverReader.report nish.intAt nish.plusOf
+  pointer this: size=256 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.inArray#0 nish.JsonRecoverReader.closeArray#0 nish.JsonRecoverReader.closeObject#0 nish.JsonRecoverReader.finish#0 nish.JsonRecoverReader.report#0 nish.JsonRecoverReader.next#0
   pointer doc: size=248 writesThrough=true captured=false passedTo=nish.JsonRecoverReader.closeArray#1 nish.JsonRecoverReader.closeObject#1 nish.JsonRecoverReader.finish#1
   stackSites=0 stackLocals=0
   local -6:11 d: i32 (const)
   callee -6:20 plusOf -> @nish.plusOf
   local -5:11 isArray: boolean (const)
-  callee -5:30 intAt -> @nish.intAt
+  callee -5:30 JsonRecoverReader.inArray -> @nish.JsonRecoverReader.inArray
   local -4:11 first: i32 (const)
   callee -4:24 intAt -> @nish.intAt
   local -3:11 v: i32 (const)
