@@ -44,7 +44,7 @@ const run = (at, text) => {
       fs.writeFileSync(file, content)
     }
     // The check takes its own parent directory as the repository, so it runs
-    // from a copy, beside the scripts/ it may import from.
+    // from a copy, with scripts/ where a relative import would look for it.
     fs.copyFileSync(path.join(root, CHECK), path.join(dir, CHECK))
     fs.symlinkSync(path.join(root, "scripts"), path.join(dir, "scripts"))
     return spawnSync(process.execPath, [path.join(dir, CHECK)], { cwd: dir, encoding: "utf8" })
@@ -91,8 +91,30 @@ const cases = [
   ],
   [
     "a URL between an unpaired backtick and one in the next block",
-    `- A stray \` here\n- ${BLOB}/docs/gone.md and \` there\n\nLast \``,
+    `- A stray \` here\n- ${BLOB}/docs/gone.md and \` there`,
     [gone(`${BLOB}/docs/gone.md`, { line: 2 })],
+  ],
+  ["a URL between escaped backticks", `\\\` ${BLOB}/docs/gone.md \\\``, [gone(`${BLOB}/docs/gone.md`)]],
+  [
+    "a URL between backtick runs of two lengths",
+    `- \`\` ${BLOB}/docs/gone.md \`\n- \` ${BLOB}/docs/gone.md \`\``,
+    [gone(`${BLOB}/docs/gone.md`), gone(`${BLOB}/docs/gone.md`, { line: 2 })],
+  ],
+  [
+    "a URL after a fence that holds a shorter one",
+    `\`\`\`\`md\n\`\`\`\n\`\`\`\`\n${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`, { line: 4 })],
+  ],
+  [
+    "a URL after a quote that leaves its fence open",
+    `> \`\`\`sh\n> curl\n${BLOB}/docs/gone.md`,
+    [gone(`${BLOB}/docs/gone.md`, { line: 3 })],
+  ],
+  ["a URL before a tag", `${BLOB}/docs/gone.md<br>`, [gone(`${BLOB}/docs/gone.md`)]],
+  [
+    "a missing file with a template in its fragment",
+    `${BLOB}/docs/gone.md#kept-{n}`,
+    [gone(`${BLOB}/docs/gone.md`)],
   ],
   [
     "a bracketed link, once",
@@ -130,8 +152,23 @@ const cases = [
   ["a code span holding a backtick", `Links as \`\`a \` ${BLOB}/docs/gone.md\`\`.`, []],
   ["a code span over two lines", `Links as \`curl\n${BLOB}/docs/gone.md\`.`, []],
   ["a fence", `\`\`\`sh\ncurl ${BLOB}/docs/gone.md\n\`\`\``, []],
+  ["a code span over an indented line", `- Links as \`curl\n  ${BLOB}/docs/gone.md\`.`, []],
+  ["a fence in a file with CRLF line ends", `\`\`\`sh\r\n${BLOB}/docs/gone.md\r\n\`\`\`\r\n`, []],
+  ["a fence in a quote", `> \`\`\`sh\n> curl ${BLOB}/docs/gone.md\n> \`\`\``, []],
+  ["a quoted fence line inside a fence", `\`\`\`md\n> \`\`\`\n${BLOB}/docs/gone.md\n\`\`\``, []],
+  ["a fence inside a longer one", `\`\`\`\`md\n\`\`\`\n${BLOB}/docs/gone.md\n\`\`\`\n\`\`\`\``, []],
+  ["a fence with an opening fence inside", `~~~\n~~~ts\n${BLOB}/docs/gone.md\n~~~`, []],
   ["a URL pinned to a commit", `${GITHUB}/blob/87923f3d1/docs/gone.md ${RAW}/87923f3d1/docs/gone.md`, []],
   ["a placeholder", `${BLOB}/<path>`, []],
+  ["templates", `${BLOB}/docs/gone-{name}.md ${BLOB}/docs/gone-$NAME.md ${BLOB}/docs/gone_(x).md`, []],
+  ["templates inside a name", `${BLOB}/docs/wp<N>-design.md ${BLOB}/docs/wp[N].md`, []],
+  ["a template in a fragment", `${BLOB}/docs/kept.md#kept-{n} ${BLOB}/docs/kept.md#kept-<n>`, []],
+  ["a percent sign", `${BLOB}/docs/gone%.md`, []],
+  [
+    "punctuation around a URL",
+    ["—and", "…", "”", "。", "}", "&nbsp;", "_", "~~", ", and", "'s"].map((end) => `${BLOB}/docs/kept.md${end}`).join("\n"),
+    [],
+  ],
   ["another repository's URL", "https://github.com/amritk/ai/blob/main/docs/gone.md", []],
 ]
 

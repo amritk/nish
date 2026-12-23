@@ -87,15 +87,30 @@ const files = ["README.md", "CHANGELOG.md", "std/README.md", "src/README.md", ..
   .filter((f) => fs.existsSync(f))
   .concat(listMarkdown(path.join(root, "docs")))
 
-/** Lines of a file with fenced code blocks blanked out (links inside them are not links). */
+/**
+ * Lines of a file with fenced code blocks blanked out (links inside them are
+ * not links). A fence closes at a bare run of its own character at least as
+ * long, so one inside a longer fence is text. One in a block quote ends with
+ * the quote, closed or not.
+ */
 const proseLines = (text) => {
-  let inFence = false
-  return text.split("\n").map((line) => {
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence
+  let open = null
+  return text.split(/\r?\n/).map((line) => {
+    const fence = /^\s*((?:>\s*)*)(`{3,}|~{3,})(.*)$/.exec(line)
+    if (open?.quoted && !/^\s*>/.test(line)) {
+      open = null
+    }
+    if (open === null) {
+      if (fence === null) {
+        return line
+      }
+      open = { quoted: fence[1] !== "", run: fence[2] }
       return ""
     }
-    return inFence ? "" : line
+    if (fence?.[2].startsWith(open.run) && fence[3].trim() === "" && (fence[1] !== "") === open.quoted) {
+      open = null
+    }
+    return ""
   })
 }
 
@@ -210,13 +225,17 @@ const REPO_URL = /^https:\/\/github\.com\/amritk\/nish\/(?:blob|tree)\/main\/([^
 // llms.txt links the same files by their raw URL, which is checked as the github.com one.
 const RAW_URL =
   /^https:\/\/(?:raw\.githubusercontent\.com\/amritk\/nish\/(?:refs\/heads\/)?|github\.com\/amritk\/nish\/raw\/(?:refs\/heads\/)?)main\//
-// One in running prose, which ends before trailing punctuation, as GitHub's autolink does,
-// and before the quote, bracket or table bar around it.
+// One in running prose. Its path is the characters this repository's file names use, less
+// a trailing `.` or `_`, so the punctuation or markup around a URL is not read as part of it. A path
+// that goes on with another character (`docs/{name}.md`, `docs/wp<N>.md`, `100%`) is not
+// judged, and neither is such a fragment.
 const BARE_REPO_URL =
-  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[^\s)<>"'`|\]*]*[^\s)<>"'`|\]*.,;:!?_~]/g
+  /https:\/\/(?:github\.com\/amritk\/nish\/(?:blob|tree|raw(?:\/refs\/heads)?)|raw\.githubusercontent\.com\/amritk\/nish(?:\/refs\/heads)?)\/main\/[\w./@+-]*[A-Za-z0-9/@+-](?![._]*(?:[A-Za-z0-9/@+{$(%-]|[<[]\w+[>\]][.-]))(?:\?[\w=&-]*)?(?:#[\p{L}\p{N}_-]*(?![\p{L}\p{N}_{$%<[-]))?/gu
 
-// A code span: a run of backticks up to the next run of the same length, in the same block.
-const CODE_SPAN = /(?<!`)(`+)(?!`)(?:(?!\n\s*(?:\n|[-*+]\s|\d+[.)]\s|#{1,6}\s|\|))[\s\S])*?(?<!`)\1(?!`)/g
+// A code span: a run of backticks up to the next run of the same length. It crosses a line
+// end only onto a line that starts with a letter, which cannot open a list, a table or any other
+// block, so a stray backtick does not hide the URLs of the blocks below it.
+const CODE_SPAN = /(?<![`\\])(`+)(?!`)(?:.|\n[ \t]*(?=[A-Za-z]))*?(?<!`)\1(?!`)/g
 /** Prose lines with their code spans blanked out, brackets around a span left standing. */
 const withoutCodeSpans = (lines) =>
   lines
