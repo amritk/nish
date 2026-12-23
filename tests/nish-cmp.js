@@ -1475,6 +1475,21 @@ const typedBuffers = () =>
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
 
+/** The changelog words of WP111 S1, an index written with `& | ^ << >> >>>` or `~`. */
+const INDEX_OPERATORS = "bitwise operators in an element index"
+const indexOperators = () =>
+  [
+    "tests/cases/arr_index_bitwise.ts",
+    "tests/cases/arr_index_bitwise_rebound.ts",
+    "tests/cases/arr_index_bitwise_rebound_compound.ts",
+    "tests/cases/arr_index_bitwise_rewritten.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: INDEX_OPERATORS,
+    why: "the program writes an index with a bitwise operator, which the reference refuses as a non-numeric index",
+  }))
+
 /** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
 const FAILURE_CORE = "the Error base, the error-type rule and the Failure core"
 const failureCore = () =>
@@ -19644,6 +19659,7 @@ const DECLARED = [
   ...scramModule(),
   ...protobufModule(),
   ...protoClasses(),
+  ...indexOperators(),
   ...typedBuffers(),
   ...udpBatch(),
   ...failureCore(),
