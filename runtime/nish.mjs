@@ -362,6 +362,9 @@ provide("arena", shim.arena);
 // that hands back the globals installed above: its functions are globals of this module either
 // way, and the import is what the compiler requires a program to write.
 // `nish:region` is answered by a module of its own, below.
+// `nish:string` is `runtime/core.mjs`, whose builder is a list of parts and one
+// `join`: the garbage collector frees it, where native code frees it at the
+// exit of the scope that made it.
 // `nish:simd` is `runtime/core.mjs`, whose vectors are typed arrays made once
 // and never written after, so `--emit-ts` output and a program run as it was
 // written share one implementation.
@@ -464,7 +467,7 @@ registerHooks({
     if (specifier === "nish:unsafe") {
       return { url: `data:text/javascript,${encodeURIComponent(unsafeSource)}`, shortCircuit: true };
     }
-    if (specifier === "nish:simd" || specifier === "nish:compact") {
+    if (specifier === "nish:simd" || specifier === "nish:compact" || specifier === "nish:string") {
       return next(new URL("./core.mjs", import.meta.url).href, context);
     }
     if (specifier === "nish:async") {

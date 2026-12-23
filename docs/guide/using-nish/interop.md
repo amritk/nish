@@ -998,10 +998,23 @@ An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
 returns stays valid until you call `nish_reset_arena()` or
 `nish_arena_release()`. The comment at the top of the header says how to pass
-a buffer of your own. A function that returns a `readonly T[]` returns a
-`const nish_array *`: the array may be a
-[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only memory, so
-the host must not write through it.
+a buffer of your own.
+
+A [string builder](../../reference/nish-string.md) keeps its text outside the
+arena. An exported function that builds with one frees it before it returns, if
+you built with `--emit-header`, `--emit-napi` or `--emit-napi-async` and nothing
+but the answer outlives the call. A function whose answer can hold a closure
+does not free it, because the closure may use the builder: a function that
+answers an `Error` is one if any `Error` class of the program has a closure
+field. Where the function does not free it, a C host calls `nish_builders_release(0)` where it
+calls `nish_reset_arena()`, or the text stays allocated until the program ends.
+Node has no such call: there, build the text in a function that answers the
+`string`, and nothing is left behind.
+
+A function that returns a `readonly T[]` returns a `const nish_array *`: the
+array may be a
+[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only
+memory, so the host must not write through it.
 
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See

@@ -65210,7 +65210,7 @@ const PREFORK_WORKERS_EXITED: i32 = -3 [exported]
 const PREFORK_UDP_MAX: i32 = 255
 const PREFORK_SIGTERM: i32 = 15
 const PREFORK_SIGKILL: i32 = 9
-struct PreforkConfig (class) size=56 align=8 exported
+struct PreforkConfig (class) size=64 align=8 exported
   field listenHost: string index=0 offset=0 initialized
   field workers: i32 index=1 offset=8 initialized
   field tickMs: i32 index=2 offset=12 initialized
@@ -65226,7 +65226,8 @@ struct PreforkConfig (class) size=56 align=8 exported
   field restart: boolean index=12 offset=52 initialized
   field supervisorChannels: boolean index=13 offset=53 initialized
   field pin: boolean index=14 offset=54 initialized
-  field listenUdp: boolean index=15 offset=55 initialized
+  field steer: boolean index=15 offset=55 initialized
+  field listenUdp: boolean index=16 offset=56 initialized
 struct PreforkSlot (class) size=24 align=8
   field at: i64 index=0 offset=0 initialized
   field pid: i32 index=1 offset=8 initialized
@@ -65389,7 +65390,7 @@ function preforkBindUdp(config: PreforkConfig, count: i32): i32[] -> @nish.prefo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.preforkFreePort
   calls: nish.preforkFreePort nish_array_grow nish_net_close nish_str_concat nish_str_from_i32 nish_udp_bind nish_write
-  pointer config: size=56 writesThrough=false captured=false
+  pointer config: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 host: string (const)
   local +1:9 out: i32[] (const)
@@ -65437,7 +65438,7 @@ function PreforkSupervisor.constructor(this: PreforkSupervisor, config: PreforkC
   escaping: config loop udp
   calls: nish.preforkArgs nish_alloc_struct nish_array_grow nish_platform nish_realpath_into nish_str_eq
   pointer this: size=88 writesThrough=true captured=false
-  pointer config: size=56 writesThrough=true captured=true
+  pointer config: size=64 writesThrough=true captured=true
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkArgs#0
   pointer udp: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -65636,7 +65637,7 @@ function PreforkSupervisor.stop(this: PreforkSupervisor, loop: i32, signals: i32
 function preforkInvalid(config: PreforkConfig): string -> @nish.preforkInvalid
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_platform nish_str_eq
-  pointer config: size=56 writesThrough=false captured=false
+  pointer config: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 channels: boolean (const)
 function preforkDiscard(buf: u8[], _index: i32, fd: i32, _events: i32): void -> @nish.preforkDiscard
@@ -65650,7 +65651,7 @@ function preforkWith(args: string[], config: PreforkConfig): i32 -> @nish.prefor
   sharedWrite: via nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard
   calls: nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard#0
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard#1
+  pointer config: size=64 writesThrough=true captured=true passedTo=nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard#1
   stackSites=1 stackLocals=1
   local +0:9 buf: u8[] (const)
   callee +1:10 preforkSupervise<u8[], preforkDiscard> -> @nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard
@@ -65659,7 +65660,7 @@ function tryPreforkWith(args: string[], config: PreforkConfig): Result<i32, stri
   sharedWrite: via nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard
   calls: nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard#0
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard#1
+  pointer config: size=64 writesThrough=true captured=true passedTo=nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard#1
   stackSites=1 stackLocals=1
   local +0:9 buf: u8[] (const)
   callee +1:10 preforkRun<u8[], preforkDiscard> -> @nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard
@@ -65687,7 +65688,7 @@ function preforkSupervise<u8[], preforkDiscard>(args: string[], config: PreforkC
   sharedWrite: via nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard
   calls: nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard nish_panic nish_str_concat
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard#0
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard#1
+  pointer config: size=64 writesThrough=true captured=true passedTo=nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard#1
   pointer state: size=0 writesThrough=true captured=false passedTo=nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard#2
   stackSites=0 stackLocals=0
   local +0:9 ran: Result<i32, string> (const)
@@ -65697,7 +65698,7 @@ function preforkRun<u8[], preforkDiscard>(args: string[], config: PreforkConfig,
   sharedWrite: via nish_set_cpu_affinity
   calls: nish.PreforkSupervisor.closeChannel nish.PreforkSupervisor.closeListeners nish.PreforkSupervisor.constructor nish.PreforkSupervisor.escalate nish.PreforkSupervisor.listen nish.PreforkSupervisor.reap nish.PreforkSupervisor.restart nish.PreforkSupervisor.stop nish.preforkBindUdp nish.preforkDiscard nish.preforkIndex nish.preforkInvalid nish.preforkRefuseCount nish.preforkWorkerCount nish_alloc_struct nish_array_grow nish_cpu_online nish_getenv nish_net_close nish_platform nish_poll_add nish_poll_create nish_poll_wait nish_read_signal nish_set_cpu_affinity nish_signal_fd nish_str_concat nish_str_eq nish_str_from_i32 nish_write
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkIndex#0 nish.PreforkSupervisor.constructor#2
-  pointer config: size=56 writesThrough=true captured=true passedTo=nish.preforkInvalid#0 nish.preforkBindUdp#0 nish.PreforkSupervisor.constructor#1
+  pointer config: size=64 writesThrough=true captured=true passedTo=nish.preforkInvalid#0 nish.preforkBindUdp#0 nish.PreforkSupervisor.constructor#1
   pointer state: size=0 writesThrough=true captured=false passedTo=nish.preforkDiscard#0
   stackSites=2 stackLocals=2
   local +0:9 invalid: string (const)

@@ -6,7 +6,8 @@
 // `nish/` beside them, so a `nish/x` import becomes a relative one and the
 // output needs nothing installed but the runtime. A `nish:` builtin import
 // becomes `nish/runtime`, the one package the output names, and so does
-// `nish:secret`, whose `std/secret.ts` is not written. Last comes
+// `nish:secret`, whose `std/secret.ts` is not written, and `nish:string`, whose
+// source is no file at all. Last comes
 // `entry.ts`, the launcher: it installs the Node host, calls `main` and exits
 // with what it answered, which a module cannot do for itself because Nish's
 // `main` is called, not run at load. An entry written as top-level code is
@@ -43,11 +44,17 @@ import { storageLayouts } from "../interop/wasm"
 import { StringSet } from "../support/map"
 import { Lexer } from "../syntax/lexer"
 import { scriptMain } from "../checker/script"
-import { isBuiltinSpecifier, REGION_SPECIFIER, SECRET_SPECIFIER } from "../checker/nish-modules"
+import {
+  isBuiltinSpecifier,
+  REGION_SPECIFIER,
+  SECRET_SPECIFIER,
+  STRING_SPECIFIER,
+} from "../checker/nish-modules"
 import { FLAG_ASYNC, FLAG_EXPORTED, FLAG_SCRIPT, Node, NodeKind } from "../syntax/nodes"
 import { ROOT_PACKAGE } from "../driver/packages"
 import { CheckedProgram } from "../checker/program"
 import { dirname, joinPath, normalizePath, relativePath, resolvePath } from "../support/paths"
+import { isBuilderModule } from "../features/builder/builder"
 import { isFailureModule, isMathModule } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
 import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER } from "../features/temporal/global"
@@ -145,6 +152,11 @@ const outputPathOf = (unit: ModuleUnit, base: string): string => {
   // `std/secret.ts` is the meaning of `nish:secret`, not its body: its `wipe`
   // is lowered natively and empty here, so the runtime's answers the import.
   if (unit.packageName === CLI && unit.name === "std/secret.ts") {
+    return ""
+  }
+  // `nish:string`'s bodies are intrinsics over the native builder; the
+  // runtime's `Builder` answers the import instead.
+  if (isBuilderModule(unit.packageName, unit.name)) {
     return ""
   }
   if (unit.packageName === CLI && unit.name.startsWith("std/")) {
@@ -489,9 +501,9 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
         walk.specifierTo.push(ASYNC_RUNTIME)
         continue
       }
-      // `nish:secret` has source behind it, but it is answered by the runtime
-      // like every other builtin module (`outputPathOf`).
-      if (isBuiltinSpecifier(stmt.text) || stmt.text === SECRET_SPECIFIER) {
+      // `nish:secret` and `nish:string` have source behind them, but the runtime
+      // answers them like every other builtin module (`outputPathOf`).
+      if (isBuiltinSpecifier(stmt.text) || stmt.text === SECRET_SPECIFIER || stmt.text === STRING_SPECIFIER) {
         walk.specifierFrom.push(stmt.text)
         walk.specifierTo.push(RUNTIME)
         continue

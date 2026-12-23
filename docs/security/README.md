@@ -211,6 +211,10 @@ the record that found it. The notes below the table name each such finding.
    `cpu.max` outside `/sys/fs/cgroup`, was fixed while answering a CodeQL
    alert on the same function. It is counted as a fixed Low: fixed
    0 / 3 / 25 / 23, and the Total moves by +1 Low.
+
+   RT-65, `nish:string`'s builder grown while another arena's builder stack
+   is current (WP56 S2), is a property checked and found to hold, and is not
+   counted.
 5. CLI-6 (Medium) was fixed in the runtime as RT-4. The compiler is built by
    the last release, so `nish` itself has the fix from 0.16.0. CLI-8 (Low)
    was left open by the CLI stage and fixed by #425 (for #386): the cache

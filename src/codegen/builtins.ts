@@ -145,7 +145,7 @@ const conversionIntrinsic = (table: TypeTable, from: i32, to: i32): string => {
  * signedness, narrow with `trunc`, and cross to or from a float with the
  * signed or unsigned form.
  */
-const emitConversion = (emitter: Emitter, value: string, from: i32, to: i32): string => {
+export const emitConversion = (emitter: Emitter, value: string, from: i32, to: i32): string => {
   if (from === to) {
     return value
   }

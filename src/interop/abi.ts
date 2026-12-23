@@ -27,6 +27,7 @@ import { analyzeFunctions, AnalysisUnit, FunctionFacts } from "../analysis/attri
 import { CLI } from "../driver/branding"
 import { Compilation, ModuleUnit } from "../driver/compilation"
 import { privateAbi } from "../codegen/result"
+import { firstHolder, holdsBuilder } from "../features/builder/check"
 import { signatureNamesHandle } from "../features/handles/handles"
 import { StringMap, StringSet } from "../support/map"
 import { ROOT_PACKAGE } from "../driver/packages"
@@ -1156,6 +1157,9 @@ export const acceptsSidecars = (
   if (!refuseUnions(compilation, fns, laysOut)) {
     ok = false
   }
+  if (!refuseBuilders(compilation, fns)) {
+    ok = false
+  }
   if (!refuseStringEnums(compilation, fns)) {
     ok = false
   }
@@ -1236,6 +1240,42 @@ const refuseUnions = (compilation: Compilation, fns: ExternalFunction[], laysOut
     return false
   }
   return true
+}
+
+/**
+ * Refuses a `Builder` in what a parameter or result of an external function
+ * holds, at any depth. Its bytes are freed by the exits of the compiled scopes
+ * around `builder()`, and a host opens none. True when there is none;
+ * otherwise the first is reported.
+ */
+const refuseBuilders = (compilation: Compilation, fns: ExternalFunction[]): boolean => {
+  if (compilation.builderIdentity.length === 0) {
+    return true
+  }
+  const table = compilation.table
+  const programs = compilation.modules.map((unit) => unit.checker.program)
+  // The loop only finds the first offender; the message is built once, after it.
+  let fn: ExternalFunction | null = null
+  let type = -1
+  for (const each of fns) {
+    const answer = each.sig.returnType
+    type = holdsBuilder(programs, table, answer) ? answer : firstHolder(programs, table, each.sig.paramTypes)
+    if (type >= 0) {
+      fn = each
+      break
+    }
+  }
+  if (fn === null) {
+    return true
+  }
+  const at = sigNameNode(fn.sig)
+  compilation.sink.report(
+    fn.unit.source,
+    at.start,
+    at.end,
+    `\`${fn.sig.sourceName}\` takes or answers a \`Builder\` (\`${table.typeName(type)}\`), which no host can make or free: export a function that answers its \`toString()\``
+  )
+  return false
 }
 
 /**

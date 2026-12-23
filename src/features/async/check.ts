@@ -547,6 +547,7 @@ export const checkAwaitAllDeclaration = (ctx: CheckContext, decl: Node, scope: S
       return null
     }
     recordAwait(ctx, callee, taken)
+    recordRegionCall(ctx.program.awaitedLanes, taken, callee)
     types.push(callee.returnType)
   }
   return types

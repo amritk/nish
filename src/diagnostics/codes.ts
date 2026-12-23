@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1104
+export const RULE_COUNT: i32 = 1112
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -253,6 +253,8 @@ const diagnosticRules = (): string[] => [
   "NL2902",
   "; a constructor or method is named after its class, so two classes that share a name anywhere in the program cannot both declare it, whether or not either is exported; rename one of the classes",
   "NL3022",
+  "` runs it interleaved with other tasks on one thread, where a scope's exit frees every builder made since it opened: make the builder where the task is started, and append what the task answers",
+  "NL2914",
   " and cannot be stored in an array element: a value that may be missing is never in memory; store a default with `??`, or bind it to a `const` and store it where `!== undefined` has narrowed it",
   "NL2365",
   "` builds an addon Node loads into its own process, which Nish does not own, so nothing keeps free the range its 32-bit links count from; build a C host with `--emit-header`, or drop the marker",
@@ -385,6 +387,8 @@ const diagnosticRules = (): string[] => [
   "NL2698",
   "` cannot be exported: the runtime moves the objects its elements point to between calls, so a page has no layout it could read; export a function that reads it instead",
   "NL2767",
+  "`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them",
+  "NL2916",
   " parameters, and Nish passes one, the element: JavaScript passes it again as the second, and the set itself as the third, which is the receiver the call already names",
   "NL2772",
   "`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value",
@@ -511,6 +515,8 @@ const diagnosticRules = (): string[] => [
   "NL2390",
   ": a field with no initializer has the default its constructor assigns once, unconditionally, as `[]`, `new Map()` or `new C()` with no arguments",
   "NL2883",
+  "` runs it on another thread, whose builders no scope of the caller frees: return the text as a `string` and append it to a builder of the caller",
+  "NL2913",
   " is a fixed-length array, `Record<integer<0, Hi>, T>` for C's `T name[Hi + 1]`: its key must be `integer<0, Hi>`, a range from 0 with Hi below ",
   "NL2813",
   "` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name",
@@ -579,6 +585,8 @@ const diagnosticRules = (): string[] => [
   "NL2824",
   "` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself",
   "NL2522",
+  "` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers",
+  "NL2918",
   "` read through a property path: a test of the tag narrows a variable, not a path, so copy the union into a local first and test that",
   "NL2558",
   "Only a top-level function or an arrow may be `async`: a method, a field or a constructor cannot, because a task never keeps a `this`",
@@ -627,6 +635,8 @@ const diagnosticRules = (): string[] => [
   "NL1068",
   "` an argument, which only `fs.read` and `fs.write` (a directory), `process.spawn` (a program) and `net` (a host) take: grant `",
   "NL3048",
+  "A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`",
+  "NL2912",
   "` cannot have a default or be a rest parameter: a call names the function it passes, and that is what instantiates the callee",
   "NL2604",
   "` is a `declare class`, which C lays out with a pointer-wide slot per link, so it cannot implement `Compact`; drop the marker",
@@ -701,6 +711,8 @@ const diagnosticRules = (): string[] => [
   "NL2492",
   "` is a function type, which may only annotate a parameter of a top-level function: a function is never a value in ",
   "NL2337",
+  "`), and a builder is used only by the thread and the task that made it: pass the `string` its `toString()` answers",
+  "NL2915",
   "`awaitAll` is awaited into one name per call: `const [a, b] = await awaitAll(f(x), g(y))`, from two to eight calls",
   "NL2647",
   "` returns a `Promise<T>`: only an async function or an `async` arrow is passed where the function type is awaited",
@@ -1025,6 +1037,8 @@ const diagnosticRules = (): string[] => [
   "NL2028",
   ": a `Result` is immutable once built (return a new `Ok(...)` or `Err(...)` instead)",
   "NL2270",
+  "`), which no host can make or free: export a function that answers its `toString()`",
+  "NL4022",
   " (an import names source this compiler reads, never a resource loaded at run time)",
   "NL1057",
   " is not well-formed JSON, so this compiler could not read an entry point out of it",
@@ -1664,6 +1678,8 @@ const diagnosticRules = (): string[] => [
   "NL2532",
   "` declares methods, and a call through `",
   "NL2906",
+  "`: import `Builder` and `builder` from `",
+  "NL2917",
   "`for...of` declares exactly one variable",
   "NL2134",
   "`indexOf` expects 1 or 2 arguments, got ",
