@@ -23,7 +23,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { passesDrawable, passStorageStages } from "../../../runtime/page-gfx.mjs"
-import { writePage } from "./audio.js"
+import { writePage, writePages } from "./audio.js"
 import { gfxPrefix } from "./game.js"
 import { gridDifference, gridOf, matchGrid, parseGrid } from "../grid.js"
 
@@ -1380,6 +1380,73 @@ const browserChecks = (helpers, nativeGrid) => {
       "gfx: tests/gfx/passes.ts was not drawn natively, so its browser grid is not matched against a native one"
     )
   }
+}
+
+/** The line that counts a run's frames: none was left undrawn, and `leftover` is the arena bytes a frame after the first left behind. */
+export const RAN = /^frames (\d+) unready 0 leftover 0$/
+
+/** The cell of a grid's text at a column and a row. */
+export const gridCell = (text, [column, row]) => text.split("\n")[row]?.split(" ")[column]
+
+/** The grid of a page's pixels, or null for one that was not read back whole. */
+const gridRead = (pixels) =>
+  pixels.length === WIDTH * GRID.rows * GRID.cell * 4 ? gridOf(pixels, WIDTH, GRID) : null
+
+/**
+ * Draws the page built in `dir` from tests/gfx/`file`.ts in Chromium, and
+ * holds what it drew to tests/gfx/grids/`file`.txt.
+ *
+ * @returns its grid, or null when it drew none
+ */
+export const browserGrid = (helpers, { label, file, dir, drawn = `tests/gfx/${file}.ts` }) => {
+  const { check, skip } = helpers
+  const answer = chromiumRead(helpers, dir)
+  if (answer.skip !== undefined || answer.adapter === false) {
+    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
+    skip(`${label}: ${why}, so tests/gfx/${file}.ts is not drawn in a browser`)
+    return null
+  }
+  const pixels = answer.pixels ?? []
+  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
+  const frames = RAN.exec((answer.answered ?? "").split("\n")[0])
+  check(
+    `${label}: in the browser, tests/gfx/${file}.ts runs with no error, and its frames leave the arena as they found it`,
+    answer.error === undefined &&
+      answer.running === true &&
+      (answer.errors ?? []).length === 0 &&
+      (answer.failures ?? []).length === 0 &&
+      frames !== null &&
+      Number(frames[1]) >= 5,
+    detail
+  )
+  const grid = gridRead(pixels)
+  const differs = grid === null ? "nothing was read back" : matchGrid(file, grid, TOLERANCE)
+  check(
+    `${label}: in the browser, ${drawn} reads back as tests/gfx/grids/${file}.txt`,
+    differs === null,
+    `${differs}\n${grid ?? detail}`
+  )
+  return grid
+}
+
+/** Each of `mutants` drawn by the page built in `dir` from tests/gfx/`file`.ts, whose cells read `grid`. */
+export const drawnMutants = (helpers, { file, dir, grid, mutants }) => {
+  const pages = path.join(helpers.buildDir, `gfx-${file}-drawn`)
+  fs.rmSync(pages, { recursive: true, force: true })
+  fs.mkdirSync(pages, { recursive: true })
+  mutants.forEach(({ guard, was, to, cells }, i) => {
+    const copy = writePages(pages, `page-${i}`, [[was, to]])
+    const answer = copy.file === null ? {} : chromiumRead(helpers, dir, copy.file)
+    const pixels = answer.pixels ?? []
+    const got = gridRead(pixels)
+    helpers.check(
+      `gfx ${file}: a page mutant that drops ${guard} changes cell${cells.length === 1 ? "" : "s"} ${cells.map((c) => c.join(",")).join(" and ")} of tests/gfx/${file}.ts in the browser`,
+      // A kill is a grid read back with each named cell another colour, not a
+      // page that failed to draw.
+      answer.running === true && got !== null && cells.every((c) => gridCell(got, c) !== gridCell(grid, c)),
+      `${copy.why}\n${got}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`
+    )
+  })
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.

@@ -1349,10 +1349,13 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
               return Err(overlaid)
             }
           }
-          gfxFillCamera(view, sx, sy)
-          const viewed = native.writeF32(gpu, cameraBuffer, toI32(0), view)
-          if (viewed !== null) {
-            return Err(viewed)
+          // Only the scene's own sprites read this one.
+          if (!direct) {
+            gfxFillCamera(view, sx, sy)
+            const viewed = native.writeF32(gpu, cameraBuffer, toI32(0), view)
+            if (viewed !== null) {
+              return Err(viewed)
+            }
           }
           const records = gfxUsedRecords()
           for (let c: i32 = 0; c < GFX_CHUNKS; c++) {
@@ -2519,7 +2522,7 @@ const targetDepthFormat = (i: i32): i32 => {
 const anyTargetHasDepth = (format: i32, samples: i32): boolean => {
   let any = false
   for (let i: i32 = 0; !any && i < GFX_MAX_TARGETS; i++) {
-    any = targetDepthFormat(i) === format && gfxPassTargetU32(i, toI32(6)) === toU32(samples)
+    any = targetDepthFormat(i) === format && targetSampleCount(i) === samples
   }
   return any
 }
@@ -3575,12 +3578,11 @@ class GfxPassKit {
     this.compare = on && d !== null ? nishgfx_sampler_create(d, toU32(NISHGFX_FILTER_COMPARE)) : null
     // A new texture reads zero, which would put everything in shadow: a pass
     // with no draw clears it to 1, the far side.
-    const e: NishGfxEncoder | null = d !== null ? nishgfx_encoder_create(d) : null
     const o = this.depth
     const v: NishGfxView | null = o !== null ? nishgfx_offscreen_view(o) : null
-    if (e !== null) {
-      const far: NishGfxPass | null =
-        v !== null ? nishgfx_pass_begin_depth(e, v, 0, 0.0, 0.0, 0.0, 0.0, 1.0) : null
+    const e: NishGfxEncoder | null = d !== null && v !== null ? nishgfx_encoder_create(d) : null
+    if (e !== null && v !== null) {
+      const far: NishGfxPass | null = nishgfx_pass_begin_depth(e, v, 0, 0.0, 0.0, 0.0, 0.0, 1.0)
       if (far !== null) {
         nishgfx_pass_end(far)
       }
@@ -4974,10 +4976,13 @@ class GfxWindowTarget {
  */
 const lastWindowPass = (at: i32): boolean => {
   const count: f64 = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
-  for (let c: i32 = 0; toF64(c) < count && c < GFX_MAX_COMMANDS; c++) {
+  if (at < 0 || at > GFX_PASS_LAST_COMMAND) {
+    return true
+  }
+  const next: i32 = at / GFX_COMMAND_FLOATS + 1
+  for (let c: i32 = next; c >= 0 && c < GFX_MAX_COMMANDS && toF64(c) < count; c++) {
     const later: i32 = c * GFX_COMMAND_FLOATS
     if (
-      later > at &&
       later >= 0 &&
       later + 1 < toI32(GFX_PASS_COMMANDS.length) &&
       GFX_PASS_COMMANDS[later] === toF64(GFX_OP_PASS) &&

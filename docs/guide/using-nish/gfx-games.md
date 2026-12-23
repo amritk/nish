@@ -831,8 +831,8 @@ A frame that draws into the window has these limits:
 - It is drawn at the window's full size, whatever `dynamicResolution` says. On a
   page, a lower `maxPixelRatio` draws fewer pixels. Natively that setting does
   nothing.
-- After a frame shown through the scene, the first one that draws into the window
-  can still draw its scaled targets at a `gfxPassScale()` below 1.
+- `gfxPassScale()` can still be below 1 in a frame that draws into the window, and
+  the scaled targets are then drawn at that scale.
 - Sprites and the overlay are drawn on top, and are not smoothed by the four
   samples.
 - The scene's texture still takes its memory.

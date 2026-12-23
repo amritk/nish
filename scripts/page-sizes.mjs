@@ -43,7 +43,7 @@ const CEILINGS = {
   "page-gfx-audio.mjs": 1826, // measured 1,773
   "page-gfx-mesh.mjs": 2343, // measured 2,275
   "page-gfx-sprite.mjs": 2404, // measured 2,334
-  "page-gfx.mjs": 25481, // measured 24,739
+  "page-gfx.mjs": 25473, // measured 24,732
   "page-gpu.mjs": 6072, // measured 5,896
   "page-parts.mjs": 698, // measured 678
   "page-socket.mjs": 2345, // measured 2,277

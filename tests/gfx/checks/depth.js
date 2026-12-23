@@ -16,17 +16,17 @@ import { spawnSync } from "node:child_process"
 import { passesDrawable } from "../../../runtime/page-gfx.mjs"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
 import {
-  chromiumRead,
+  browserGrid,
   draw,
+  drawnMutants,
   GRID,
   nativeRun,
   pageBuild,
   pass,
   storageOf,
   TOLERANCE,
-  WIDTH,
 } from "./passes.js"
-import { gridOf, matchGrid } from "../grid.js"
+import { matchGrid } from "../grid.js"
 
 // Each refusal's line of tests/gfx/depth-refuse.ts: a call the rule allows,
 // then the calls it refuses. A call inside a frame is two digits, its answer
@@ -107,15 +107,15 @@ const NATIVE_MUTANTS = [
   {
     guard: "gfxTargetDepth's colour",
     file: "pass.ts",
-    was: "return format === GFX_FORMAT_NONE ? toI32(-1) : declareTarget(width",
-    to: "return !PICKED && format === GFX_FORMAT_NONE ? toI32(-1) : declareTarget(width",
+    was: "return format === GFX_FORMAT_NONE\n    ? toI32(-1)\n    : declareTarget(width",
+    to: "return !PICKED && format === GFX_FORMAT_NONE\n    ? toI32(-1)\n    : declareTarget(width",
     line: "colourless by arguments 0 0 0 0",
   },
   {
     guard: "gfxTargetScaledDepth's colour",
     file: "pass.ts",
-    was: "return format === GFX_FORMAT_NONE ? toI32(-1) : declareTarget(1, 1, divisor",
-    to: "return !PICKED && format === GFX_FORMAT_NONE ? toI32(-1) : declareTarget(1, 1, divisor",
+    was: "return format === GFX_FORMAT_NONE\n    ? toI32(-1)\n    : declareTarget(1, 1, divisor",
+    to: "return !PICKED && format === GFX_FORMAT_NONE\n    ? toI32(-1)\n    : declareTarget(1, 1, divisor",
     line: "colourless by arguments 0 0 0 0",
   },
   {
@@ -442,10 +442,6 @@ ${answersOf("  replayRun(passesDrawable, records, check)")}`
   pageMutants(helpers, "gfx depth", dir, script, "page-gfx.mjs", REPLAY_CHECKS, REPLAY_MUTANTS)
 }
 
-// The line that counts a run's frames: none was left undrawn, and `leftover`
-// is the arena bytes a frame after the first left behind.
-const RAN = /^frames (\d+) unready 0 leftover 0$/
-
 /**
  * Whether rows 3 to 5, a scene drawn with a depth pre-pass and then the equal
  * compare, read as rows 6 to 8, the same scene drawn once.
@@ -490,40 +486,6 @@ const nativeChecks = (helpers) => {
   )
 }
 
-/** Each of DRAWN_MUTANTS drawn by the page built in `dir`, whose cells read `grid`. */
-const drawnMutants = (helpers, dir, grid) => {
-  const { check, root, buildDir } = helpers
-  const cell = (text, [column, row]) => text.split("\n")[row]?.split(" ")[column]
-  const pages = path.join(buildDir, "gfx-depth-drawn")
-  fs.rmSync(pages, { recursive: true, force: true })
-  fs.mkdirSync(pages, { recursive: true })
-  const source = fs.readFileSync(path.join(root, "runtime", "page-gfx.mjs"), "utf8")
-  DRAWN_MUTANTS.forEach(({ guard, was, to, cells }, i) => {
-    let detail = `${JSON.stringify(was)} is not in page-gfx.mjs exactly once`
-    let killed = false
-    if (source.split(was).length === 2) {
-      const file = path.join(pages, `page-${i}.mjs`)
-      fs.writeFileSync(
-        file,
-        source.replace(was, () => to)
-      )
-      const answer = chromiumRead(helpers, dir, file)
-      const pixels = answer.pixels ?? []
-      const drawn = pixels.length === WIDTH * GRID.rows * GRID.cell * 4
-      const got = drawn ? gridOf(pixels, WIDTH, GRID) : ""
-      detail = `${got}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`
-      // A kill is a grid read back with each named cell another colour, not a
-      // page that failed to draw.
-      killed = answer.running === true && drawn && cells.every((c) => cell(got, c) !== cell(grid, c))
-    }
-    check(
-      `gfx depth: a page mutant that drops ${guard} changes cell${cells.length === 1 ? "" : "s"} ${cells.map((c) => c.join(",")).join(" and ")} of tests/gfx/depth.ts in the browser`,
-      killed,
-      detail
-    )
-  })
-}
-
 const browserChecks = (helpers) => {
   const { has, check, skip } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
@@ -534,42 +496,21 @@ const browserChecks = (helpers) => {
   if (dir === null) {
     return
   }
-  const answer = chromiumRead(helpers, dir)
-  if (answer.skip !== undefined || answer.adapter === false) {
-    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-    skip(`gfx depth: ${why}, so tests/gfx/depth.ts is not drawn in a browser`)
+  const grid = browserGrid(helpers, {
+    label: "gfx depth",
+    file: "depth",
+    dir,
+    drawn: "each compare, write, bias, depth clear and depth-only draw",
+  })
+  if (grid === null) {
     return
   }
-  const pixels = answer.pixels ?? []
-  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
-  const frames = RAN.exec((answer.answered ?? "").split("\n")[0])
-  check(
-    "gfx depth: in the browser, tests/gfx/depth.ts runs with no error, and its frames leave the arena as they found it",
-    answer.error === undefined &&
-      answer.running === true &&
-      (answer.errors ?? []).length === 0 &&
-      (answer.failures ?? []).length === 0 &&
-      frames !== null &&
-      Number(frames[1]) >= 5,
-    detail
-  )
-  if (pixels.length !== WIDTH * GRID.rows * GRID.cell * 4) {
-    check("gfx depth: in the browser, tests/gfx/depth.ts reads back", false, detail)
-    return
-  }
-  const grid = gridOf(pixels, WIDTH, GRID)
-  const differs = matchGrid("depth", grid, TOLERANCE)
-  check(
-    "gfx depth: in the browser, each compare, write, bias, depth clear and depth-only draw reads back as tests/gfx/grids/depth.txt",
-    differs === null,
-    `${differs}\n${grid}`
-  )
   check(
     "gfx depth: in the browser, a depth pre-pass and an equal pass draw the grid one pass draws",
     sameScene(grid),
     grid
   )
-  drawnMutants(helpers, dir, grid)
+  drawnMutants(helpers, { file: "depth", dir, grid, mutants: DRAWN_MUTANTS })
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.

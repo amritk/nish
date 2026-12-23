@@ -23,19 +23,20 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { passesDrawable, readSettings } from "../../../runtime/page-gfx.mjs"
-import { gridOf, matchGrid } from "../grid.js"
+import { matchGrid } from "../grid.js"
 import { runScript, writePages } from "./audio.js"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
 import {
-  chromiumRead,
+  browserGrid,
+  gridCell,
   draw,
-  GRID,
+  drawnMutants,
   nativeRun,
   pageBuild,
   pass,
+  RAN,
   storageOf,
   TOLERANCE,
-  WIDTH,
 } from "./passes.js"
 
 /** What each line of tests/gfx/shadow-refuse.ts says, and what it shows. */
@@ -421,10 +422,6 @@ ${answersOf("  replayRun(passesDrawable, records, check)")}`
 
 /** The first line of a run that drew every frame and dropped every pass. */
 const ranAll = (frames) => `frames ${frames} unready 0 leftover 0`
-const RAN = /^frames (\d+) unready 0 leftover 0$/
-
-/** The cell of a grid's text at a column and a row. */
-const cell = (text, [column, row]) => text.split("\n")[row]?.split(" ")[column]
 
 /** Where shadow-scene.ts copies the edge that crosses the middle of a pixel. */
 const EDGE = { oneSample: [0, 3], fourSamples: [1, 3], window: [4, 3] }
@@ -437,7 +434,7 @@ const between = (text) => text !== undefined && text.split(",").every((v) => Num
  * four: only the second leaves a colour that is neither side's.
  */
 const edgeChecks = (check, where, grid, windowSamples) => {
-  const [one, four, own] = [EDGE.oneSample, EDGE.fourSamples, EDGE.window].map((at) => cell(grid, at))
+  const [one, four, own] = [EDGE.oneSample, EDGE.fourSamples, EDGE.window].map((at) => gridCell(grid, at))
   check(
     `gfx shadow: ${where}, an edge in a one-sample target is one of its two sides, and in a four-sample one lies strictly between`,
     one !== undefined && !between(one) && between(four),
@@ -787,59 +784,6 @@ const DRAWN_MUTANTS = [
   },
 ]
 
-const drawnMutants = (helpers, dir, grid) => {
-  const pages = path.join(helpers.buildDir, "gfx-shadow-drawn")
-  fs.rmSync(pages, { recursive: true, force: true })
-  fs.mkdirSync(pages, { recursive: true })
-  DRAWN_MUTANTS.forEach(({ guard, was, to, cells }, i) => {
-    const copy = writePages(pages, `page-${i}`, [[was, to]])
-    const answer = copy.file === null ? {} : chromiumRead(helpers, dir, copy.file)
-    const pixels = answer.pixels ?? []
-    const drawn = pixels.length === WIDTH * GRID.rows * GRID.cell * 4
-    const got = drawn ? gridOf(pixels, WIDTH, GRID) : ""
-    helpers.check(
-      `gfx shadow: a page mutant that drops ${guard} changes cells ${cells.map((c) => c.join(",")).join(" and ")} of tests/gfx/shadow.ts in the browser`,
-      // A kill is a grid read back with each named cell another colour, not a
-      // page that failed to draw.
-      answer.running === true && drawn && cells.every((c) => cell(got, c) !== cell(grid, c)),
-      `${copy.why}\n${got}\n${JSON.stringify({ ...answer, pixels: pixels.length })}`
-    )
-  })
-}
-
-/** Draws one built page in Chromium: its grid, or null when it drew none. */
-const browserGrid = (helpers, name, dir) => {
-  const { check, skip } = helpers
-  const answer = chromiumRead(helpers, dir)
-  if (answer.skip !== undefined || answer.adapter === false) {
-    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-    skip(`gfx shadow: ${why}, so tests/gfx/${name}.ts is not drawn in a browser`)
-    return null
-  }
-  const pixels = answer.pixels ?? []
-  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
-  const frames = RAN.exec((answer.answered ?? "").split("\n")[0])
-  check(
-    `gfx shadow: in the browser, tests/gfx/${name}.ts runs with no error, and its frames leave the arena as they found it`,
-    answer.error === undefined &&
-      answer.running === true &&
-      (answer.errors ?? []).length === 0 &&
-      (answer.failures ?? []).length === 0 &&
-      frames !== null &&
-      Number(frames[1]) >= 5,
-    detail
-  )
-  const drawn = pixels.length === WIDTH * GRID.rows * GRID.cell * 4
-  const grid = drawn ? gridOf(pixels, WIDTH, GRID) : null
-  const differs = drawn ? matchGrid(name, grid, TOLERANCE) : "nothing was read back"
-  check(
-    `gfx shadow: in the browser, tests/gfx/${name}.ts reads back as tests/gfx/grids/${name}.txt`,
-    differs === null,
-    `${differs}\n${grid ?? detail}`
-  )
-  return grid
-}
-
 const browserChecks = (helpers) => {
   const { has, check, skip } = helpers
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
@@ -854,14 +798,14 @@ const browserChecks = (helpers) => {
     return
   }
   windowChecks(helpers)
-  const shadowGrid = browserGrid(helpers, "shadow", shadow)
-  const windowGrid = browserGrid(helpers, "window", window)
+  const shadowGrid = browserGrid(helpers, { label: "gfx shadow", file: "shadow", dir: shadow })
+  const windowGrid = browserGrid(helpers, { label: "gfx shadow", file: "window", dir: window })
   if (windowGrid !== null) {
     edgeChecks(check, "in the browser, in a window with 1 sample", windowGrid, 1)
   }
   if (shadowGrid !== null) {
     edgeChecks(check, "in the browser, in a window with 4 samples", shadowGrid, 4)
-    drawnMutants(helpers, shadow, shadowGrid)
+    drawnMutants(helpers, { file: "shadow", dir: shadow, grid: shadowGrid, mutants: DRAWN_MUTANTS })
   }
 }
 

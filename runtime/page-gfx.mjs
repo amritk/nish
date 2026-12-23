@@ -1647,7 +1647,8 @@ export const createGfxPasses = async ({
       made.push(meshes);
     }
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
-    const target = (w, h, f, use = tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST) => {
+    const target = (w, h, f) => {
+      const use = tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST;
       const t = device.createTexture({ size: [w, h], format: f, usage: use });
       made.push(t);
       return t;
@@ -1704,7 +1705,7 @@ export const createGfxPasses = async ({
     const placeholder = target(1, 1, "rgba8unorm");
     // What binding 8 samples when no draw bound a depth: the far plane, which
     // shadows nothing.
-    const depthPlaceholder = target(1, 1, "depth32float", tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING);
+    const depthPlaceholder = target(1, 1, "depth32float");
     const clearing = device.createCommandEncoder();
     clearing
       .beginRenderPass({
@@ -1772,11 +1773,8 @@ export const createGfxPasses = async ({
     const layout = device.createPipelineLayout({
       bindGroupLayouts: [groupLayout],
     });
-    const shaders = await buildPassShaders(device, storage, layout, meshes, {
-      format: windowFormat,
-      samples: window.samples,
-      depth: window.depth,
-    });
+    const drawnWindow = { ...window, format: windowFormat };
+    const shaders = await buildPassShaders(device, storage, layout, meshes, drawnWindow);
     const uniforms = device.createBuffer({
       size: PASS_MAX_DRAWS * PASS_SLOT_BYTES,
       usage: usage.UNIFORM | usage.COPY_DST,
@@ -1861,7 +1859,7 @@ export const createGfxPasses = async ({
         this.generation++;
       },
       sceneFormat,
-      window: { ...window, format: windowFormat },
+      window: drawnWindow,
       placeholder,
       depthPlaceholder,
       groupLayout,

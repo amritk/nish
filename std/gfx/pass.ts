@@ -636,8 +636,16 @@ const gfxPassTargetKnown = (target: i32): boolean =>
 const targetColored = (target: i32): boolean =>
   gfxPassTargetKnown(target) && gfxPassTargetFormat(target) !== GFX_FORMAT_NONE
 
-/** Declares a target of `format` at `width` by `height`, with `divisor` 0 for a fixed one, and a depth attachment of `depth`, 0 for none. It has one sample and a depth no draw reads. */
-const declareTarget = (width: i32, height: i32, divisor: i32, format: i32, depth: i32): i32 => {
+/** Declares a target of `format` at `width` by `height`, with `divisor` 0 for a fixed one, a depth attachment of `depth`, 0 for none, that a draw may read when `sampled`, and `samples` a pixel. */
+const declareTarget = (
+  width: i32,
+  height: i32,
+  divisor: i32,
+  format: i32,
+  depth: i32,
+  sampled: boolean,
+  samples: i32
+): i32 => {
   const resolved: i32 = format === GFX_FORMAT_NONE && depth !== 0 ? format : gfxPassResolve(format)
   const n: f64 = GFX_PASS_STATE[GFX_PASS_TARGETS_AT]
   if (resolved < 0 || !(n >= 0.0) || n >= toF64(GFX_MAX_TARGETS)) {
@@ -656,8 +664,8 @@ const declareTarget = (width: i32, height: i32, divisor: i32, format: i32, depth
   GFX_PASS_TARGETS[at + 2] = toF64(divisor)
   GFX_PASS_TARGETS[at + 3] = toF64(resolved)
   GFX_PASS_TARGETS[at + 4] = toF64(depth)
-  GFX_PASS_TARGETS[at + 5] = 0.0
-  GFX_PASS_TARGETS[at + 6] = 1.0
+  GFX_PASS_TARGETS[at + 5] = sampled ? 1.0 : 0.0
+  GFX_PASS_TARGETS[at + 6] = toF64(samples)
   GFX_PASS_STATE[GFX_PASS_TARGETS_AT] = n + 1.0
   if (divisor > 0) {
     gfxPassSizeTarget(id)
@@ -699,7 +707,7 @@ export const gfxTarget = (width: i32, height: i32, format: i32): i32 => {
   if (width < 1 || height < 1 || width > GFX_MAX_TARGET_SIDE || height > GFX_MAX_TARGET_SIDE) {
     return -1
   }
-  return declareTarget(width, height, 0, format, 0)
+  return declareTarget(width, height, 0, format, 0, false, 1)
 }
 
 /**
@@ -718,7 +726,9 @@ export const gfxTargetDepth = (width: i32, height: i32, format: i32): i32 => {
   if (width < 1 || height < 1 || width > GFX_MAX_TARGET_SIDE || height > GFX_MAX_TARGET_SIDE) {
     return -1
   }
-  return format === GFX_FORMAT_NONE ? toI32(-1) : declareTarget(width, height, 0, format, GFX_FORMAT_DEPTH24)
+  return format === GFX_FORMAT_NONE
+    ? toI32(-1)
+    : declareTarget(width, height, 0, format, GFX_FORMAT_DEPTH24, false, 1)
 }
 
 /**
@@ -736,7 +746,7 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
   if (divisor < 1 || divisor > GFX_MAX_TARGET_SIDE) {
     return -1
   }
-  return declareTarget(1, 1, divisor, format, 0)
+  return declareTarget(1, 1, divisor, format, 0, false, 1)
 }
 
 /**
@@ -753,7 +763,9 @@ export const gfxTargetScaledDepth = (divisor: i32, format: i32): i32 => {
   if (divisor < 1 || divisor > GFX_MAX_TARGET_SIDE) {
     return -1
   }
-  return format === GFX_FORMAT_NONE ? toI32(-1) : declareTarget(1, 1, divisor, format, GFX_FORMAT_DEPTH24)
+  return format === GFX_FORMAT_NONE
+    ? toI32(-1)
+    : declareTarget(1, 1, divisor, format, GFX_FORMAT_DEPTH24, false, 1)
 }
 
 /**
@@ -826,18 +838,9 @@ export const gfxTargetWith = (desc: GfxTargetDesc): i32 => {
   ) {
     return -1
   }
-  const id: i32 = scaled
-    ? declareTarget(1, 1, desc.divisor, desc.format, depth)
-    : declareTarget(desc.width, desc.height, 0, desc.format, depth)
-  if (id < 0 || id >= GFX_MAX_TARGETS) {
-    return -1
-  }
-  const at: i32 = id * GFX_TARGET_FLOATS
-  if (at >= 0 && at + 6 < toI32(GFX_PASS_TARGETS.length)) {
-    GFX_PASS_TARGETS[at + 5] = desc.sampled ? 1.0 : 0.0
-    GFX_PASS_TARGETS[at + 6] = toF64(desc.samples)
-  }
-  return id
+  return scaled
+    ? declareTarget(1, 1, desc.divisor, desc.format, depth, desc.sampled, desc.samples)
+    : declareTarget(desc.width, desc.height, 0, desc.format, depth, desc.sampled, desc.samples)
 }
 
 /**
