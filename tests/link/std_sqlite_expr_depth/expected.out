@@ -1,0 +1,36 @@
+PASS  a view 99 deep
+PASS  a view 99 deep: SELECT a FROM o
+PASS  a view 99 deep: PRAGMA quick_check
+PASS  a partial index 99 deep
+PASS  a partial index 99 deep: SELECT a FROM t
+PASS  a partial index 99 deep: PRAGMA quick_check
+PASS  a generated column 99 deep
+PASS  a generated column 99 deep: SELECT b FROM o
+PASS  a generated column 99 deep: PRAGMA quick_check
+PASS  a statement 99 deep
+PASS  a view 101 deep
+PASS  a view 101 deep: SELECT a FROM o
+PASS  a view 101 deep: PRAGMA quick_check
+PASS  a partial index 101 deep
+PASS  a partial index 101 deep: SELECT a FROM t
+PASS  a partial index 101 deep: PRAGMA quick_check
+PASS  a generated column 101 deep
+PASS  a generated column 101 deep: SELECT b FROM o
+PASS  a generated column 101 deep: PRAGMA quick_check
+PASS  a statement 101 deep
+PASS  a view 200000 deep
+PASS  a view 200000 deep: SELECT a FROM o
+PASS  a view 200000 deep: PRAGMA quick_check
+PASS  a partial index 200000 deep
+PASS  a partial index 200000 deep: SELECT a FROM t
+PASS  a partial index 200000 deep: PRAGMA quick_check
+PASS  a generated column 200000 deep
+PASS  a generated column 200000 deep: SELECT b FROM o
+PASS  a generated column 200000 deep: PRAGMA quick_check
+PASS  a statement 200000 deep
+PASS  101 nested views
+PASS  99 nested views: SELECT a FROM v99
+PASS  99 nested views: PRAGMA quick_check
+PASS  101 nested views: SELECT a FROM v101
+PASS  101 nested views: PRAGMA quick_check
+std_sqlite_expr_depth: 35 passed, 0 failed, 0 skipped
