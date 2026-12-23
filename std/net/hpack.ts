@@ -385,7 +385,7 @@ const hpackEmpty = (bytes: u8[]): void => {
 }
 
 /** Shortens `bytes` to its first `kept`, zeroing what it drops, since the storage stays. */
-const hpackErase = (bytes: u8[], kept: i32): void => {
+const shortenZeroed = (bytes: u8[], kept: i32): void => {
   bytes.fill(0, kept)
   while (toI32(bytes.length) > 0 && toI32(bytes.length) > kept) {
     bytes.pop()
@@ -2097,9 +2097,9 @@ export class HpackRepeat {
     this.leave(fields)
     const last: i32 = toI32(this.valueEnds.length) - 1
     const octets: i32 = last >= 0 && last < toI32(this.valueEnds.length) ? this.valueEnds[last] : 0
-    hpackErase(this.octets, octets)
+    shortenZeroed(this.octets, octets)
     const encoded: i32 = last >= 0 && last < toI32(this.blockEnds.length) ? this.blockEnds[last] : 0
-    hpackErase(this.block, encoded)
+    shortenZeroed(this.block, encoded)
     this.open = true
   }
 
@@ -2147,7 +2147,7 @@ export class HpackRepeat {
 
   /** Keeps no field at all, leaving `block` to be sent; the next `cut` empties it. */
   forget(): void {
-    hpackErase(this.octets, 0)
+    shortenZeroed(this.octets, 0)
     this.leave(toU32(0))
     this.open = false
   }

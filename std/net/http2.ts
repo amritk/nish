@@ -1774,14 +1774,17 @@ export class Http2Connection {
    * same arguments are the ones `kept` holds. It changes nothing the block
    * depends on, so a caller may still decide not to send. A block that owes a
    * table size update repeats nothing: the update goes before its first field.
+   * `statusValue` spells `status` afterwards, for `encodeBlock` to encode.
    */
   private repeated(kept: HpackRepeat, status: i32, withDate: boolean, names: u8[][], values: u8[][]): u32 {
     let same: u32 = 0
+    if (status > 0) {
+      this.spellStatus(status)
+    }
     if (this.encoder.owedMinimum >= 0) {
       return same
     }
     if (status > 0) {
-      this.spellStatus(status)
       if (!kept.holds(same, this.statusName, this.statusValue)) {
         return same
       }
@@ -1805,7 +1808,8 @@ export class Http2Connection {
   /**
    * Makes `kept.block` the block of `:status`, or nothing for 0 (trailers),
    * then `date` when `withDate`, then `names`/`values`, encoding only what
-   * follows the first `same` fields, which `repeated` found there already.
+   * follows the first `same` fields, which `repeated` found there already, just
+   * before, from the same arguments.
    * Every field is a literal without indexing or one the static table holds,
    * so the dynamic table never moves and a field's bytes are the same in any
    * block. A sensitive field (`httpFieldSensitive`) ends what is kept.
@@ -1823,7 +1827,6 @@ export class Http2Connection {
     let at: u32 = 0
     if (status > 0) {
       if (at >= same) {
-        this.spellStatus(status)
         this.encoder.encodeField(kept.block, this.statusName, this.statusValue, HPACK_INDEX_WITHOUT, false)
         kept.keep(this.statusName, this.statusValue)
       }

@@ -50,5 +50,6 @@ PASS  the refusals left the next block as it was
 PASS  an open connection keeps its last head and trailers
 PASS  a closed one keeps no head
 PASS  nor trailers
+PASS  and the storage both were in is zeroed
 PASS  a restarted connection's first block
-hpack repeat: 53 passed, 0 failed, 0 skipped
+hpack repeat: 54 passed, 0 failed, 0 skipped

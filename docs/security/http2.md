@@ -189,7 +189,9 @@ its value is never compared with what a later response says, and it and every
 field after it are encoded each time. The octets of the last block, such a
 field's included, stay in the connection's memory until its next head, or its
 next trailers for a trailer block; closing or restarting the connection
-empties both, and what is dropped is zeroed. The checks on what the program
+empties both, and what is dropped is zeroed where it lies. A copy left behind
+when one of the arrays grew is not: growth stops at the connection's largest
+block. The checks on what the program
 writes are skipped only when every field of the head equals one that already
 passed them.
 

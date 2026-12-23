@@ -14,6 +14,7 @@ import { H2_INVALID, Http2Config } from "nish/net/http2";
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame";
 import { httpFieldBytes } from "nish/net/http-fields";
 import { HpackRepeat } from "nish/net/hpack";
+import { uncheckedGet } from "nish:unsafe";
 import { Suite } from "nish/testing";
 import { toHex } from "../crypto_x509/hex";
 import { Client, ZERO, getOf, namesOf, valuesOf } from "../net_http2/peer";
@@ -35,6 +36,19 @@ const put = (kept: HpackRepeat, name: string, value: string): void => {
 
 const holds = (kept: HpackRepeat, i: u32, name: string, value: string): boolean =>
   kept.holds(i, httpFieldBytes(name), httpFieldBytes(value));
+
+/**
+ * Whether the first `n` bytes of an emptied array's storage are zero. The
+ * storage outlives the bytes, and only an unchecked read reaches past the length.
+ */
+const zeroed = (emptied: u8[], n: i32): boolean => {
+  for (let k: i32 = 0; k < n; k++) {
+    if (toI32(uncheckedGet(emptied, k)) !== 0) {
+      return false;
+    }
+  }
+  return n > 0;
+};
 
 /** What `c` has to send, as hex, taken as a carrier takes it. */
 const sent = (c: Client): string => {
@@ -246,9 +260,12 @@ export const repeatChecks = (): i32 => {
   c.conn.writeTrailers(id, namesOf(ok), valuesOf(ok));
   const keeps: boolean = toI32(c.conn.headBlock.block.length) > 0 && toI32(c.conn.trailerBlock.block.length) > 0;
   t.ok("an open connection keeps its last head and trailers", keeps);
+  const headSize: i32 = toI32(c.conn.headBlock.block.length);
+  const trailerSize: i32 = toI32(c.conn.trailerBlock.block.length);
   c.conn.drop();
   t.ok("a closed one keeps no head", toI32(c.conn.headBlock.block.length) === 0);
   t.ok("nor trailers", toI32(c.conn.trailerBlock.block.length) === 0);
+  t.ok("and the storage both were in is zeroed", zeroed(c.conn.headBlock.block, headSize) && zeroed(c.conn.trailerBlock.block, trailerSize));
   c.conn.restart();
   c.open();
   sent(c);
