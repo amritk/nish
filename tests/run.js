@@ -2149,8 +2149,9 @@ const selects = (...words) => !only || words.some((word) => word.includes(only))
  * nothing its shard's steps do not need, since the deal cannot move it.
  *
  * `dealProblems` reads this file and fails on a section that would run in no
- * shard or in two. A section before the link programs that is not dealt runs in
- * all of them, and fails there too unless `EVERY_SHARD` names it.
+ * shard or in two. A section before the link programs that is neither dealt nor
+ * under `SHARD === 1` runs in all of them, so it fails there too unless
+ * `EVERY_SHARD` names it.
  */
 const DEALT_SECTIONS = {
   termIo: { name: "the nish/term-io section", selected: selects("term", "term-io", "break") },
@@ -2296,9 +2297,9 @@ const DEALT_SECTIONS = {
  * worth. `gate` is text only that section's header holds (its condition or its
  * loop's head; a bare block's whole text), so a second section under the same
  * gate is not covered by the entry, and an entry whose section is gone fails.
- * `seconds` is the longest it took in one shard of CI run 51420967973, to a
- * tenth, and may not pass `EVERY_SHARD_SECONDS`: a dearer section belongs in
- * `DEALT_SECTIONS`.
+ * `seconds` is a ceiling on what it took in any one shard of CI run
+ * 51420967973, read from the times between its log's lines, and may not pass
+ * `EVERY_SHARD_SECONDS`: a dearer section belongs in `DEALT_SECTIONS`.
  */
 const EVERY_SHARD_SECONDS = 1
 const EVERY_SHARD = {
@@ -2317,7 +2318,6 @@ const EVERY_SHARD = {
   netLoop: { gate: '"net_loop".includes(only)', seconds: 0.3 },
   tlsRecordSizeLimit: { gate: '"net_tls_record_size_limit".includes(only)', seconds: 0.1 },
   netWindowBounds: { gate: '"net_window_ bounds".includes(only)', seconds: 0.1 },
-  // These four and io_nish_import read cases only the shard that ran them has.
   constRefused: { gate: '"reject_const_refused_initializer"', seconds: 0.1 },
   hygieneHeld: { gate: '"reject_hygiene_held"', seconds: 0.1 },
   handleRefusals: { gate: '"reject_ffi_handle_arrow_using"', seconds: 0.1 },
@@ -11109,6 +11109,7 @@ const LINK_SERIAL = new Map([
 
 /** Every link program's modules go through this one, so a module two of them emit is read once. */
 const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
+
 /**
  * One link program from its compile to its last native run, with what it found
  * kept as steps, as section A's `runCase` keeps them, rather than printed:
@@ -11130,6 +11131,9 @@ const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: H
  *   compile the same recipe and a link reading an object always reads a whole
  *   one. scripts/build.sh's own scratch (`--runtime-from`) is a `mktemp -d`
  *   per link.
+ * - `linkVerifier`'s kept runs. They are keyed by a module's bytes and only a
+ *   success is reused (tests/verify-memo.js), so the order the programs finish
+ *   in moves no answer.
  * - The process. Nothing here changes `process.env` or the working
  *   directory; an environment a native run needs (`envWithThreads`) is a copy
  *   handed to that one spawn.
@@ -11246,7 +11250,11 @@ const runLinkProgram = async (name) => {
     const rejected = []
     for (const f of HAS_LLVM_AS ? wasmModules : []) {
       const verdict = await linkVerifier.verify(path.join(wasmDir, f))
-      rejected.push(...moduleChecks(name, f, verdict).flatMap(([, ok, stderr]) => (ok ? [] : [`${f}: ${stderr}`])))
+      for (const result of [verdict.as, verdict.opt]) {
+        if (result !== null && result.status !== 0) {
+          rejected.push(`${f}: ${result.stderr}`)
+        }
+      }
     }
     expect(
       `link/${name}: its wasm32 compile succeeds and llvm-as and opt -passes=verify accept its ${wasmModules.length} module(s)`,
@@ -11280,9 +11288,10 @@ const runLinkProgram = async (name) => {
       .map((f) => ({ file: f, ir: fs.readFileSync(path.join(outDir, f), "utf8") }))
     // A program that imports std/net is about a hundred modules, most of them
     // the bytes another program emitted too, which `linkVerifier` reads once a
-    // run. llvm-as and opt read each module alone, so they run `MODULE_JOBS` modules at a time; the
-    // checks are still made in module order, so the output is the sequential
-    // loop's. One at a time they were a fifth of the runtime-net job's wall clock.
+    // run. llvm-as and opt read each module alone, so they run `MODULE_JOBS`
+    // modules at a time; the checks are still made in module order, so the
+    // output is the sequential loop's. One at a time they were a fifth of the
+    // runtime-net job's wall clock.
     const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
     for (const [i, m] of modules.entries()) {
       if (fs.existsSync(side(m.file))) {
