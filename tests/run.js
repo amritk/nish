@@ -2149,7 +2149,8 @@ const selects = (...words) => !only || words.some((word) => word.includes(only))
  * nothing its shard's steps do not need, since the deal cannot move it.
  *
  * `dealProblems` reads this file and fails on a section that would run in no
- * shard or in two.
+ * shard or in two. A section before the link programs that is not dealt runs in
+ * all of them, and fails there too unless `EVERY_SHARD` names it.
  */
 const DEALT_SECTIONS = {
   termIo: { name: "the nish/term-io section", selected: selects("term", "term-io", "break") },
@@ -2288,6 +2289,42 @@ const DEALT_SECTIONS = {
   hostSocket: { name: "the host-socket, host-datagram and game-net-chat sections", selected: true, tail: true },
   netReadSplit: { name: "the net_read_split section", selected: true, tail: true },
   jsonCoerceCorpus: { name: "the json-coerce-corpus section", selected: selects("json-coerce-corpus", "json_coerce") },
+}
+/**
+ * The sections before the link programs that every shard runs: those about the
+ * run or the shard itself, and those that cost less than dealing them is
+ * worth. `gate` is text only that section's header holds (its condition or its
+ * loop's head; a bare block's whole text), so a second section under the same
+ * gate is not covered by the entry, and an entry whose section is gone fails.
+ * `seconds` is the longest it took in one shard of CI run 51420967973, to a
+ * tenth, and may not pass `EVERY_SHARD_SECONDS`: a dearer section belongs in
+ * `DEALT_SECTIONS`.
+ */
+const EVERY_SHARD_SECONDS = 1
+const EVERY_SHARD = {
+  seed: { gate: "seed.error !== undefined", seconds: 0 },
+  compilerUnderTest: { gate: "the compiler under test: the seed (", seconds: 0 },
+  nativeRunLimit: { gate: '"native run limit".includes(only)', seconds: 0.5 },
+  panicOracle: { gate: "panicOracle(", seconds: 0 },
+  panicOracleFloor: { gate: "only === undefined", seconds: 0 },
+  netTcpConnect: { gate: '"net_tcp_connect".includes(only)', seconds: 0.4 },
+  netSetOption: { gate: '"net_set_option".includes(only)', seconds: 0.3 },
+  spawnFds: { gate: '"spawn_fds".includes(only)', seconds: 0.1 },
+  misuse: { gate: '"misuse".includes(only)', seconds: 0.3 },
+  fileWasmStubs: { gate: '"file_wasm_stubs".includes(only)', seconds: 0.3 },
+  netUdp: { gate: '"net_udp".includes(only)', seconds: 0.7 },
+  netDualStack: { gate: '"net_dual_stack".includes(only)', seconds: 0.1 },
+  netLoop: { gate: '"net_loop".includes(only)', seconds: 0.3 },
+  tlsRecordSizeLimit: { gate: '"net_tls_record_size_limit".includes(only)', seconds: 0.1 },
+  netWindowBounds: { gate: '"net_window_ bounds".includes(only)', seconds: 0.1 },
+  // These four and io_nish_import read cases only the shard that ran them has.
+  constRefused: { gate: '"reject_const_refused_initializer"', seconds: 0.1 },
+  hygieneHeld: { gate: '"reject_hygiene_held"', seconds: 0.1 },
+  handleRefusals: { gate: '"reject_ffi_handle_arrow_using"', seconds: 0.1 },
+  computedSkip: { gate: '"reject_computed_skip".includes(only)', seconds: 0.1 },
+  nishImport: { gate: 'selectedCases.includes("io_nish_import")', seconds: 0.1 },
+  portability: { gate: '"portability".includes(only)', seconds: 0.5 },
+  arenaRemoved: { gate: '"arena_removed".includes(only)', seconds: 0.1 },
 }
 /**
  * The shard each link program runs in, and the shard each of `DEALT_SECTIONS`
@@ -55540,11 +55577,20 @@ if (SHARD > 1) {
  *   through another name for either is not seen.
  * - A declaration every shard passes, the delegations and the stop call neither
  *   `check` nor `skip`. One made through a named helper is not seen.
+ *
+ * Before the delegation, where every shard passes too, a section that calls
+ * `check` or `skip` is dealt, has `SHARD === 1` as a plain `&&` operand and no
+ * `else`, or is the one section an `EVERY_SHARD` entry's gate names, and every
+ * entry names one. A section whose checks are all made through a helper
+ * declared outside it is not seen there either.
+ *
+ * `early` holds the problems before the delegation, `late` the rest.
  */
 const dealProblems = (text) => {
   const ts = require("typescript")
   const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
   const problems = []
+  const early = []
   const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
   const conjuncts = (node) => {
     const inner = ts.skipParentheses(node)
@@ -55578,13 +55624,14 @@ const dealProblems = (text) => {
     }
   }
 
-  const table = file.statements
-    .filter(ts.isVariableStatement)
-    .flatMap((s) => [...s.declarationList.declarations])
-    .find((d) => d.name.getText(file) === "DEALT_SECTIONS")?.initializer
+  const tableOf = (name) =>
+    file.statements
+      .filter(ts.isVariableStatement)
+      .flatMap((s) => [...s.declarationList.declarations])
+      .find((d) => d.name.getText(file) === name)?.initializer?.properties ?? []
   const keys = new Map()
   const names = new Set()
-  for (const entry of table?.properties ?? []) {
+  for (const entry of tableOf("DEALT_SECTIONS")) {
     const key = entry.name.getText(file)
     const name = entry.initializer.properties.find((p) => p.name.getText(file) === "name")?.initializer.getText(file)
     if (keys.has(key) || names.has(name)) {
@@ -55598,7 +55645,55 @@ const dealProblems = (text) => {
   const from = ifOn("irDelegated > 0")
   const stop = ifOn("SHARD > 1")
   if (keys.size === 0 || from < 0 || stop < from) {
-    return ["DEALT_SECTIONS, `if (irDelegated > 0)` and the `if (SHARD > 1)` stop are not where they were"]
+    return { early, late: ["DEALT_SECTIONS, `if (irDelegated > 0)` and the `if (SHARD > 1)` stop are not where they were"] }
+  }
+
+  const everyShard = tableOf("EVERY_SHARD").map((entry) => {
+    const field = (name) => entry.initializer.properties.find((p) => p.name.getText(file) === name)?.initializer
+    return { entry, gate: field("gate")?.text, seconds: Number(field("seconds")?.getText(file)), sections: [] }
+  })
+  const isShardOne = (statement) =>
+    ts.isIfStatement(statement) &&
+    statement.elseStatement === undefined &&
+    conjuncts(statement.expression).some((c) => c.getText(file) === "SHARD === 1")
+  /** What says when a section runs: an `if` or a loop up to its body, any other statement whole. */
+  const headerOf = (statement) => {
+    const body = statement.thenStatement ?? statement.statement
+    return body === undefined ? statement.getText(file) : text.slice(statement.getStart(file), body.getStart(file))
+  }
+  for (const statement of file.statements.slice(0, from)) {
+    const declares = isDeclaration(statement)
+    const checks = []
+    walk(statement, (node) => isCheck(node) && checks.push(node), declares ? isNamedFunction : undefined)
+    if (checks.length === 0) {
+      continue
+    }
+    if (declares) {
+      early.push(`${at(checks[0])}: a check in a declaration every shard reaches, so all of them run it`)
+      continue
+    }
+    if (isShardOne(statement) || (ts.isIfStatement(statement) && conjuncts(statement.expression).some(isDealt))) {
+      continue
+    }
+    const header = headerOf(statement)
+    const naming = everyShard.filter(({ gate }) => gate && header.includes(gate))
+    for (const { sections } of naming) {
+      sections.push(at(statement))
+    }
+    if (naming.length !== 1) {
+      early.push(
+        `${at(statement)}: a section before the link programs that every shard runs, and ${naming.length} EVERY_SHARD entries name it: deal it in DEALT_SECTIONS, or name it once with its cost if it is cheap`
+      )
+    }
+  }
+  for (const { entry, seconds, sections } of everyShard) {
+    const key = entry.name.getText(file)
+    if (sections.length !== 1) {
+      early.push(`${at(entry)}: EVERY_SHARD's ${key} names ${sections.length} sections, not one: ${sections.join(", ")}`)
+    }
+    if (!(seconds <= EVERY_SHARD_SECONDS)) {
+      early.push(`${at(entry)}: EVERY_SHARD's ${key} costs ${seconds} s in each shard, over ${EVERY_SHARD_SECONDS}: deal it`)
+    }
   }
 
   const allowed = new Set()
@@ -55654,7 +55749,7 @@ const dealProblems = (text) => {
       problems.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
     }
   })
-  return problems
+  return { early, late: problems }
 }
 
 // Two of CI's checks run in a job other than the one that used to make them,
@@ -55669,8 +55764,13 @@ if (selects("ci-scope", "ci.yml")) {
   // Every section runs in exactly one shard, read from this file's text and
   // from the deal this run made.
   {
-    const problems = dealProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
-    check("the shards' deal: every section after the link programs runs in one shard", problems.length === 0, problems.join("\n"))
+    const { early, late } = dealProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+    check("the shards' deal: every section after the link programs runs in one shard", late.length === 0, late.join("\n"))
+    check(
+      "the shards' deal: every section before the link programs is dealt, or is a cheap one EVERY_SHARD names",
+      early.length === 0,
+      early.join("\n")
+    )
     const astray = Object.entries(DEALT_SECTIONS)
       .filter(([, section]) => section.selected)
       .map(([key]) => [key, sectionShard(key)])
@@ -55712,12 +55812,52 @@ if (selects("ci-scope", "ci.yml")) {
       ["a check in the stop", whole.replace("summarise()", 'check("c", true); summarise()')],
       ["a file with no stop", whole.replace("SHARD > 1", "SHARD > 2")],
     ]
-    const missed = wrong.filter(([, text]) => dealProblems(text).length === 0).map(([name]) => name)
-    const refused = sound.flatMap(([name, text]) => dealProblems(text).map((p) => `${name}: ${p}`))
+    /** What each specimen gets wrong: a sound one's problems, and the unsound ones that have none of `kind`. */
+    const misread = (soundFiles, unsound, kind) => {
+      const missed = unsound.filter(([, text]) => dealProblems(text)[kind].length === 0).map(([name]) => `not seen: ${name}`)
+      const refused = soundFiles.flatMap(([name, text]) => Object.values(dealProblems(text)).flat().map((p) => `${name}: ${p}`))
+      return [...refused, ...missed]
+    }
+    const wrongLate = misread(sound, wrong, "late")
     check(
       `the shards' deal: ${sound.length} sound files have no problem and each of ${wrong.length} unsound ones does`,
-      refused.length === 0 && missed.length === 0,
-      `${refused.join("\n")}\nnot seen: ${missed.join(", ")}`
+      wrongLate.length === 0,
+      wrongLate.join("\n")
+    )
+
+    const every = (entries) => `const EVERY_SHARD = { ${entries} }\n`
+    const cheap = every('c: { gate: "wants(c)", seconds: 0.5 }')
+    const blockC = 'if (wants(c)) { check("c", true) }\n'
+    const listed = cheap + blockC + whole
+    const undealt = 'if (wants(d)) { check("d", true) }\n'
+    const soundEarly = [
+      ["a section EVERY_SHARD names", listed],
+      ["a loop EVERY_SHARD names", listed.replace("if (wants(c))", "for (const n of wants(c))")],
+      ["a section of shard 1", 'if (SHARD === 1 && wanted) { check("d", true) }\n' + listed],
+      ["a dealt section", listed.replace(blockB, "").replace(split, 'if (dealtHere("b")) { check("b", true) }\n' + split)],
+      ["a named helper that checks", 'const helper = () => { check("d", true) }\n' + listed],
+      ["a statement with no check", "if (wants(d)) { prepare() }\n" + listed],
+    ]
+    const wrongEarly = [
+      ["a section no entry names", undealt + listed],
+      ["a section that only skips", undealt.replace('check("d", true)', 'skip("d")') + listed],
+      ["a section that checks in a function of its own", 'if (wants(d)) { const f = () => check("d", true); f() }\n' + listed],
+      ["a gate named only in a section's body", undealt.replace("check(", "wants(c); check(") + cheap + whole],
+      ["a second section under a named gate", blockC + listed],
+      ["an entry with no section", cheap + whole],
+      ["a section two entries name", listed.replace(" }\n", ', d: { gate: "wants(", seconds: 0 } }\n')],
+      ["an entry with no gate", listed.replace('gate: "wants(c)", ', "")],
+      ["an entry with no cost", listed.replace(", seconds: 0.5", "")],
+      ["an entry too dear to run in every shard", listed.replace("0.5", "17")],
+      ["a section of shard 1 or a filter's", undealt.replace("wants(d)", "SHARD === 1 || wanted") + listed],
+      ["a section of shard 1 with an else", undealt.replace("wants(d)", "SHARD === 1").replace("\n", " else { rest() }\n") + listed],
+      ["a check in a declaration", 'const d = check("d", true)\n' + listed],
+    ]
+    const wronglyRead = misread(soundEarly, wrongEarly, "early")
+    check(
+      `the shards' deal: ${soundEarly.length} sound files with a section before the link programs have no problem and each of ${wrongEarly.length} unsound ones does`,
+      wronglyRead.length === 0,
+      wronglyRead.join("\n")
     )
   }
   const on = (files, extra = {}) =>
