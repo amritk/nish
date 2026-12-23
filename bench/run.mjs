@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 96 programs, and the
+//     --instructions    count the instructions each of the 97 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1009,6 +1009,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-tls13", family: "handshake", kernel: "tls13" },
   { name: "crypto-x509-parse", family: "x509", kernel: "x509-parse" },
   { name: "crypto-mlkem768-decaps", family: "kem", kernel: "mlkem768-decaps" },
+  { name: "crypto-mldsa65-verify", family: "mldsa", kernel: "mldsa65-verify" },
   { name: "crypto-jwt-verify", family: "jwt-verify", kernel: "verify", main: "jwt-verify/main.ts" },
 ]
 

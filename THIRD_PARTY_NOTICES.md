@@ -424,6 +424,23 @@ imports the file.
 Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_wycheproof_p384/LICENSE-wycheproof.
 ```
 
+### `tests/link/crypto_mldsa/LICENSE-wycheproof`
+
+More of [Project Wycheproof](https://github.com/C2SP/wycheproof)'s test
+vectors, under the same Apache License, Version 2.0, with its own copy of the
+licence text beside them. `wycheproof.ts` in
+[`tests/link/crypto_mldsa/`](tests/link/crypto_mldsa/) holds the ML-DSA-65
+verification cases, and `sample.ts` the first of them, rewritten from upstream's
+JSON as Nish source by `generate.mjs` beside them; each names the upstream file
+and commit it was taken from and says what was changed, as the licence's section
+4 asks of a modified file. `specs/fips204-mldsa.md` carries some of the same
+cases as rows, which `specs/fips204-mldsa.xml`, `contracts/fips204-mldsa.json`
+and `test/spec/fips204-mldsa.ts` repeat.
+
+```notice
+Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_mldsa/LICENSE-wycheproof.
+```
+
 ### `std/crypto/LICENSE-crypt_blowfish`
 
 [crypt_blowfish](https://www.openwall.com/crypt/) 1.3, written by Solar

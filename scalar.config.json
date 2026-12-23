@@ -3541,6 +3541,21 @@
                           ]
                         }
                       },
+                      "/mldsa": {
+                        "type": "page",
+                        "title": "mldsa",
+                        "filepath": "docs/reference/crypto/mldsa.md",
+                        "head": {
+                          "title": "mldsa · Nish",
+                          "meta": [{ "property": "og:title", "content": "mldsa" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/mldsa"
+                            }
+                          ]
+                        }
+                      },
                       "/mlkem": {
                         "type": "page",
                         "title": "mlkem",
