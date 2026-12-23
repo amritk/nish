@@ -16,9 +16,9 @@ function grow<boolean>(xs: boolean[], n: i32): boolean[] -> @nish.grow$bool [exp
 import grow from "nish/array" -> generic function grow
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: via nish_print
   calls: nish.grow$bool nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32
-  stackSites=0 stackLocals=0
-  local -3:9 bs: boolean[] (const)
-  callee -2:3 grow<boolean> -> @nish.grow$bool
-  callee +2:3 grow<boolean> -> @nish.grow$bool
+  stackSites=1 stackLocals=1
+  local +0:9 bs: boolean[] (const)
+  callee +1:3 grow<boolean> -> @nish.grow$bool
+  callee +5:3 grow<boolean> -> @nish.grow$bool

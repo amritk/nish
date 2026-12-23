@@ -3821,7 +3821,7 @@ function collectBoundConversions(program: CheckedProgram, parents: ParentTable, 
   calls: ParentTable.parentOf StringSet.add collectBoundConversions isBuiltinConversion nish_panic_index nish_str_eq
   pointer program: size=1016 writesThrough=false captured=false passedTo=isBuiltinConversion#0 collectBoundConversions#0
   pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0 collectBoundConversions#1
-  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 isBuiltinConversion#1
   pointer out: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 StringSet.add#0 collectBoundConversions#3
   stackSites=0 stackLocals=0
   local +0:9 named: boolean (const)

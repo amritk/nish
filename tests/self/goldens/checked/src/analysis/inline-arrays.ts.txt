@@ -3948,7 +3948,7 @@ function returnedOf(program: CheckedProgram, table: TypeTable, sig: FunctionSig,
   pointer table: size=184 writesThrough=false captured=false passedTo=allocationOf#1 allocationOf#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=allocationOf#2 allocationOf#2
   pointer body: size=40 writesThrough=true captured=true passedTo=declarationOf#1 onlyIndexed#1
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrap#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrap#0 allocationOf#3
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrap -> @unwrap

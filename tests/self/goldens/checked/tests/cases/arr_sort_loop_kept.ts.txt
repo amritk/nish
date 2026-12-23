@@ -651,7 +651,7 @@ function compared(shelf: Shelf): i32 -> @compared
   sharedWrite: via nish.sortWith$$Row$fn.15.compared$arrow0
   calls: Row.constructor nish.sortWith$$Row$fn.15.compared$arrow0 nish_alloc_struct nish_panic_index nish_panic_overflow
   pointer shelf: size=16 writesThrough=false captured=false passedTo=compared$arrow0#2
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   local +0:12 i: i32 (let)
   local +1:11 rows: Row[] (const)
   callee +1:19 new Row -> @Row.constructor
@@ -729,9 +729,9 @@ function storeAnswer(shelf: Shelf): void -> @storeAnswer
   local -1:11 held: i32[] (const)
   callee -1:18 same -> @same
 function total(count: i32): i32 -> @total
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow same
-  stackSites=0 stackLocals=0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_panic_overflow same
+  stackSites=1 stackLocals=1
   local +0:7 sum: i32 (let)
   local +1:12 i: i32 (let)
   local +2:11 xs: i32[] (const)
@@ -765,7 +765,7 @@ function elementKept(shelf: Shelf): i32 -> @elementKept
   sharedWrite: +0:5
   calls: Row.constructor nish.sortWith$$Row$fn.18.elementKept$arrow0 nish.sortWith$$Row$fn.18.elementKept$arrow1 nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow
   pointer shelf: size=16 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   local -3:12 i: i32 (let)
   local -2:11 rows: Row[] (const)
   callee -2:19 new Row -> @Row.constructor

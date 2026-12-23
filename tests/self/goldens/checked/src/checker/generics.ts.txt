@@ -4094,7 +4094,7 @@ function expandingAncestor(ctx: CheckContext, from: Instantiation | null, templa
   pointer ctx: size=464 writesThrough=false captured=false passedTo=growingChainArgument#0
   pointer from: size=240 writesThrough=true captured=true
   pointer template: size=64 writesThrough=false captured=false passedTo=chainArguments#0
-  pointer args: size=0 writesThrough=true captured=true passedTo=chainArguments#1
+  pointer args: size=0 writesThrough=true captured=true passedTo=chainArguments#1 growingChainArgument#3
   stackSites=0 stackLocals=0
   local +0:9 wanted: i32[] (const)
   callee +0:18 chainArguments -> @chainArguments

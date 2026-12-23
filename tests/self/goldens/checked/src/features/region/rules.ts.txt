@@ -4255,7 +4255,7 @@ function RegionWalk.origin(this: RegionWalk, expr: Node): i32 -> @RegionWalk.ori
   sharedWrite: via RegionWalk.identOrigin
   calls: RegionWalk.callOrigin RegionWalk.handedTo RegionWalk.identOrigin RegionWalk.join RegionWalk.lentIn RegionWalk.origin RegionWalk.typeOf isAssignmentOperator isCopied joinOrigin literalValues nish_panic_index nish_str_eq unwrapParens
   pointer this: size=160 writesThrough=true captured=false passedTo=RegionWalk.typeOf#0 RegionWalk.identOrigin#0 RegionWalk.origin#0 RegionWalk.lentIn#0 RegionWalk.handedTo#0 RegionWalk.lentIn#0 RegionWalk.origin#0 RegionWalk.join#0 RegionWalk.origin#0 RegionWalk.origin#0 RegionWalk.origin#0 RegionWalk.origin#0 RegionWalk.origin#0 RegionWalk.join#0 RegionWalk.callOrigin#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 RegionWalk.typeOf#1 RegionWalk.identOrigin#1 RegionWalk.handedTo#1 literalValues#0 RegionWalk.callOrigin#1
   stackSites=0 stackLocals=0
   local +0:11 e: Node (const)
   callee +0:15 unwrapParens -> @unwrapParens
@@ -4597,7 +4597,7 @@ function RegionWalk.visitBuiltin(this: RegionWalk, node: Node, handed: Node[]): 
   sharedWrite: via RegionWalk.visit
   calls: RegionWalk.noteAlias RegionWalk.origin RegionWalk.report RegionWalk.store RegionWalk.typeOf RegionWalk.visit RegionWalk.visitArguments arrayMethodName builtinNameOf growthMessage isCopied isResizeCall lentMessage mayBeOuter methodReceiver nish_panic_index nish_str_concat nish_str_eq storesText textOf
   pointer this: size=160 writesThrough=true captured=false passedTo=RegionWalk.visit#0 RegionWalk.visitArguments#0 RegionWalk.origin#0 RegionWalk.origin#0 RegionWalk.report#0 RegionWalk.origin#0 RegionWalk.report#0 RegionWalk.report#0 RegionWalk.typeOf#0 RegionWalk.noteAlias#0 RegionWalk.origin#0 RegionWalk.store#0 RegionWalk.origin#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=RegionWalk.visitArguments#1 methodReceiver#0 isResizeCall#2 builtinNameOf#1 RegionWalk.report#1 arrayMethodName#2 RegionWalk.report#1 RegionWalk.report#1 RegionWalk.store#3
+  pointer node: size=40 writesThrough=true captured=true passedTo=RegionWalk.visitArguments#1 methodReceiver#0 RegionWalk.origin#1 textOf#1 textOf#1 storesText#2 isResizeCall#2 builtinNameOf#1 RegionWalk.report#1 arrayMethodName#2 RegionWalk.report#1 RegionWalk.report#1 RegionWalk.store#3
   pointer handed: size=0 writesThrough=false captured=false passedTo=RegionWalk.visitArguments#2
   stackSites=0 stackLocals=0
   callee +0:5 RegionWalk.visit -> @RegionWalk.visit

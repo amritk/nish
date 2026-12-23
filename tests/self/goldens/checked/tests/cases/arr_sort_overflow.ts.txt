@@ -180,7 +180,7 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
   calls: nish.sortWith$i32$fn.10.difference nish.sortWith$i32$fn.7.ordered nish_arena_mark nish_arena_release nish_print show
-  stackSites=0 stackLocals=0
+  stackSites=2 stackLocals=2
   local +0:9 safe: i32[] (const)
   callee +1:15 show -> @show
   callee +1:20 sortWith<i32, ordered> -> @nish.sortWith$i32$fn.7.ordered

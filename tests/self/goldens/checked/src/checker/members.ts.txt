@@ -4673,7 +4673,7 @@ function iteratorPlaceReason(ctx: CheckContext, access: Node, call: boolean): st
   sharedWrite: via ParentTable.constructor
   calls: ParentTable.constructor linkedParent nish_panic_index nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer access: size=40 writesThrough=false captured=false passedTo=linkedParent#1
+  pointer access: size=40 writesThrough=false captured=false passedTo=linkedParent#1 linkedParent#1 linkedParent#1 linkedParent#1
   stackSites=1 stackLocals=1
   local +0:9 parents: ParentTable (const)
   callee +0:19 new ParentTable -> @ParentTable.constructor

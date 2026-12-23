@@ -3932,7 +3932,7 @@ function RecordIndex.sideOf(this: RecordIndex, expr: Node): Side | null -> @Reco
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Side.constructor StringSet.has inlineArrayElement nish_alloc_struct nish_panic_index nish_str_eq referenceRoot sourceLocal unwrapParens
   pointer this: size=80 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 inlineArrayElement#2 Side.constructor#4 Side.constructor#4 referenceRoot#0 Side.constructor#4
   stackSites=0 stackLocals=0
   local +0:11 inner: Node (const)
   callee +0:19 unwrapParens -> @unwrapParens
@@ -3951,7 +3951,7 @@ function RecordIndex.literalSide(this: RecordIndex, literal: Node): Side | null 
   escaping: literal
   calls: ParentTable.parentOf RecordIndex.sideOf Side.constructor StringSet.has inlineArrayElement nish_alloc_struct nish_panic_index nish_str_eq
   pointer this: size=80 writesThrough=false captured=false passedTo=RecordIndex.sideOf#0
-  pointer literal: size=40 writesThrough=true captured=true passedTo=inlineArrayElement#2 Side.constructor#4 ParentTable.parentOf#1
+  pointer literal: size=40 writesThrough=true captured=true passedTo=inlineArrayElement#2 Side.constructor#4 ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:11 walk: PortabilityWalk (const)
   local +1:11 elem: string (const)
@@ -3970,7 +3970,7 @@ function RecordIndex.addCopy(this: RecordIndex, value: Node, into: Side | null):
   sharedWrite: +0:7
   calls: CopySite.constructor RecordIndex.canonical StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat unwrapParens
   pointer this: size=80 writesThrough=false captured=false passedTo=RecordIndex.canonical#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 CopySite.constructor#1
   pointer into: size=40 writesThrough=true captured=true passedTo=CopySite.constructor#3
   stackSites=0 stackLocals=0
   local -6:11 source: Node (const)
@@ -3986,7 +3986,7 @@ function RecordIndex.indexCopy(this: RecordIndex, node: Node): void -> @RecordIn
   sharedWrite: via RecordIndex.addCopy
   calls: RecordIndex.addCopy RecordIndex.literalSide RecordIndex.sideOf isPushCall methodReceiver nish_panic_index slotStoreArray storesInlineElements
   pointer this: size=80 writesThrough=false captured=false passedTo=RecordIndex.sideOf#0 RecordIndex.addCopy#0 RecordIndex.literalSide#0 RecordIndex.addCopy#0 RecordIndex.addCopy#0 RecordIndex.sideOf#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=methodReceiver#0 isPushCall#2 storesInlineElements#2 RecordIndex.literalSide#1 slotStoreArray#2
+  pointer node: size=40 writesThrough=true captured=true passedTo=methodReceiver#0 storesInlineElements#2 RecordIndex.sideOf#1 isPushCall#2 storesInlineElements#2 RecordIndex.literalSide#1 slotStoreArray#2 RecordIndex.sideOf#1
   stackSites=0 stackLocals=0
   local +0:11 walk: PortabilityWalk (const)
   local +1:11 receiver: Node | null (const)
@@ -4200,7 +4200,7 @@ function repeatingLoop(walk: PortabilityWalk, node: Node, decl: Node | null): No
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf isInside isLoop
   pointer walk: size=56 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 isLoop#0 isInside#1 ParentTable.parentOf#1
   pointer decl: size=40 writesThrough=false captured=false passedTo=isInside#0
   stackSites=0 stackLocals=0
   local +0:7 found: Node | null (let)
@@ -4238,8 +4238,8 @@ function unseenBy(index: RecordIndex, copy: CopySite, source: Side, write: Node,
   pointer index: size=80 writesThrough=false captured=false passedTo=writesRecordLocal#0 RecordIndex.readAfter#0 writesThrough#0 RecordIndex.readAfter#0 RecordIndex.readAfter#0
   pointer copy: size=24 writesThrough=false captured=false
   pointer source: size=40 writesThrough=false captured=false passedTo=RecordIndex.readAfter#1
-  pointer write: size=40 writesThrough=false captured=false passedTo=repeatingLoop#1 writesRecordLocal#1 RecordIndex.readAfter#2 writesThrough#1 RecordIndex.readAfter#2 RecordIndex.readAfter#2
-  pointer decl: size=40 writesThrough=false captured=false passedTo=repeatingLoop#2
+  pointer write: size=40 writesThrough=false captured=false passedTo=repeatingLoop#1 RecordIndex.readAfter#3 RecordIndex.readAfter#3 RecordIndex.readAfter#3 writesRecordLocal#1 RecordIndex.readAfter#2 writesThrough#1 RecordIndex.readAfter#2 RecordIndex.readAfter#2
+  pointer decl: size=40 writesThrough=false captured=false passedTo=repeatingLoop#2 RecordIndex.readAfter#3 RecordIndex.readAfter#3 RecordIndex.readAfter#3
   stackSites=0 stackLocals=0
   local +0:9 loop: Node | null (const)
   callee +0:16 repeatingLoop -> @repeatingLoop
@@ -4253,7 +4253,7 @@ function writesRecordLocal(index: RecordIndex, write: Node, local: Local): boole
   sharedWrite: via RecordIndex.argumentEffectOf
   calls: RecordIndex.argumentEffectOf callArguments namesLocal unwrapParens writtenRecord
   pointer index: size=80 writesThrough=false captured=false passedTo=namesLocal#0 namesLocal#0 RecordIndex.argumentEffectOf#0
-  pointer write: size=40 writesThrough=false captured=false passedTo=writtenRecord#0 callArguments#0 RecordIndex.argumentEffectOf#1
+  pointer write: size=40 writesThrough=false captured=false passedTo=writtenRecord#0 namesLocal#1 callArguments#0 RecordIndex.argumentEffectOf#1
   pointer local: size=64 writesThrough=false captured=false passedTo=namesLocal#2 namesLocal#2
   stackSites=0 stackLocals=0
   callee +0:12 namesLocal -> @namesLocal

@@ -3876,7 +3876,7 @@ function checkNewError(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @che
   sharedWrite: +0:3
   calls: CheckContext.errorType CheckedProgram.grewNodes Node.constructor callTemplate causeLocal checkExpression madeNode nish_alloc_struct nish_panic_index nish_str_eq notErrorMessage
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 callTemplate#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 madeNode#1 callTemplate#1
+  pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 madeNode#1 checkExpression#1 CheckContext.errorType#1 callTemplate#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 callTemplate#3
   stackSites=0 stackLocals=0
   local -40:9 callee: Node (const)

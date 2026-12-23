@@ -3423,7 +3423,7 @@ function p256Mac(k: u8[], a: u8[], b: u8[], c: u8[], d: u8[]): u8[] -> @nish.p25
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorbed
   calls: nish.Sha256.digest nish.p256PadBlock nish.p256WipeHash nish.sha256Absorbed nish.wipe$arr.u8
-  pointer k: size=0 writesThrough=false captured=false passedTo=nish.p256PadBlock#0 nish.p256PadBlock#0
+  pointer k: size=0 writesThrough=false captured=false passedTo=nish.p256PadBlock#0 nish.sha256Absorbed#0 nish.wipe$arr.u8#0 nish.p256PadBlock#0 nish.sha256Absorbed#0 nish.wipe$arr.u8#0
   pointer a: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorbed#1
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorbed#2
   pointer c: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorbed#3
@@ -3572,7 +3572,7 @@ function p256Ecdh(priv: Secret<u8[]>, peerPoint: u8[]): Secret<u8[]> | null -> @
   sharedWrite: via nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.20.nish.p256EcdhExposed
   calls: nish.ditEnter nish.ditLeave nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.20.nish.p256EcdhExposed nish.secret$arr.u8
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.20.nish.p256EcdhExposed#0
-  pointer peerPoint: size=0 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.20.nish.p256EcdhExposed#1
+  pointer peerPoint: size=0 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.20.nish.p256EcdhExposed#1 nish.secret$arr.u8#0
   stackSites=0 stackLocals=0
   local +0:9 entered: boolean (const)
   callee +0:28 ditEnter -> @nish.ditEnter
@@ -3789,7 +3789,7 @@ function p256SignSha256(priv: Secret<u8[]>, msg: u8[]): u8[] | null -> @nish.p25
   sharedWrite: via nish.p256Sign
   calls: nish.p256Sign nish.sha256
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.p256Sign#0
-  pointer msg: size=0 writesThrough=false captured=false passedTo=nish.sha256#0
+  pointer msg: size=0 writesThrough=false captured=false passedTo=nish.sha256#0 nish.p256Sign#1
   stackSites=0 stackLocals=0
   callee +0:79 p256Sign -> @nish.p256Sign
   callee +0:94 sha256 -> @nish.sha256
@@ -3798,7 +3798,7 @@ function p256VerifySha256(pub: u8[], msg: u8[], sig: u8[]): boolean -> @nish.p25
   sharedWrite: via nish.p256Verify
   calls: nish.p256Verify nish.sha256
   pointer pub: size=0 writesThrough=false captured=false passedTo=nish.p256Verify#0
-  pointer msg: size=0 writesThrough=false captured=false passedTo=nish.sha256#0
+  pointer msg: size=0 writesThrough=false captured=false passedTo=nish.sha256#0 nish.p256Verify#1
   pointer sig: size=0 writesThrough=false captured=false passedTo=nish.p256Verify#2
   stackSites=0 stackLocals=0
   callee +0:3 p256Verify -> @nish.p256Verify

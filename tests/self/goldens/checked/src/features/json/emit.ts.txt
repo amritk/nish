@@ -5142,7 +5142,7 @@ function emitJsonDecodeInto(emitter: Emitter, part: JsonPart, f: JsonField, targ
   calls: Emitter.llvm IRFunction.emit IRFunction.emitValue jsonCallMethod jsonMapValue jsonObjectType jsonRequestPart jsonStore jsonValueClass jsonValueMap nish_str_concat
   pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.llvm#0 jsonStore#0 jsonCallMethod#0 jsonRequestPart#0 jsonValueClass#0 jsonRequestPart#0 jsonValueMap#0 jsonMapValue#0 jsonValueClass#0 jsonRequestPart#0 jsonStore#0
   pointer part: size=56 writesThrough=false captured=false passedTo=jsonRequestPart#4 jsonRequestPart#4 jsonRequestPart#4
-  pointer f: size=64 writesThrough=true captured=true passedTo=jsonValueClass#1 jsonValueMap#1 jsonMapValue#1 jsonValueClass#1 jsonRequestPart#3
+  pointer f: size=64 writesThrough=true captured=true passedTo=jsonValueClass#1 jsonValueMap#1 jsonMapValue#1 jsonRequestPart#3 jsonValueClass#1 jsonRequestPart#3
   pointer place: size=40 writesThrough=false captured=false passedTo=jsonStore#1 jsonStore#1
   stackSites=1 stackLocals=0
   local +0:9 valueType: string (const)
@@ -5756,7 +5756,7 @@ function emitJsonEncodeValue(emitter: Emitter, part: JsonPart, f: JsonField, val
   calls: Emitter.llvm IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock emitJsonEncodeEnum jsonBranch jsonCallMethod jsonCallSig jsonEncodeHelper jsonHelper jsonMapValue jsonObjectType jsonRequestPart jsonScalarMethod jsonValueClass jsonValueMap nish_str_concat
   pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.llvm#0 jsonCallSig#0 jsonHelper#0 jsonCallMethod#0 emitJsonEncodeEnum#0 jsonRequestPart#0 jsonRequestPart#0 jsonValueClass#0 jsonRequestPart#0 jsonValueMap#0 jsonMapValue#0 jsonValueClass#0 jsonRequestPart#0 jsonBranch#0 jsonCallMethod#0
   pointer part: size=56 writesThrough=false captured=false passedTo=jsonHelper#1 emitJsonEncodeEnum#1 jsonRequestPart#4 jsonRequestPart#4 jsonRequestPart#4 jsonRequestPart#4
-  pointer f: size=64 writesThrough=true captured=true passedTo=jsonEncodeHelper#0 jsonRequestPart#3 jsonValueClass#1 jsonValueMap#1 jsonMapValue#1 jsonValueClass#1 jsonRequestPart#3
+  pointer f: size=64 writesThrough=true captured=true passedTo=jsonEncodeHelper#0 jsonRequestPart#3 jsonValueClass#1 jsonValueMap#1 jsonMapValue#1 jsonRequestPart#3 jsonValueClass#1 jsonRequestPart#3
   stackSites=3 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 valueType: string (const)

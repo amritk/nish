@@ -3841,7 +3841,7 @@ function checkLabeled(ctx: CheckContext, stmt: Node, scope: Scope): boolean -> @
   calls: CheckContext.popLoop CheckContext.pushLoop Scope.adopt Scope.child SwitchFrame.constructor checkDo checkFor checkForOf checkStatements checkSwitch checkWhile joinExits localsAssignedIn nish_alloc_struct nish_array_grow nish_panic_index snapshotExit
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkWhile#0 checkDo#0 checkFor#0 checkForOf#0 checkSwitch#0 localsAssignedIn#0 CheckContext.pushLoop#0 checkStatements#0 CheckContext.popLoop#0 snapshotExit#0 joinExits#0
   pointer stmt: size=40 writesThrough=false captured=false
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkWhile#2 checkDo#2 checkFor#2 checkForOf#2 checkSwitch#2 localsAssignedIn#2 SwitchFrame.constructor#2 Scope.child#0 Scope.adopt#0 joinExits#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkWhile#2 checkDo#2 checkFor#2 checkForOf#2 checkSwitch#2 localsAssignedIn#2 SwitchFrame.constructor#2 Scope.child#0 checkStatements#2 Scope.adopt#1 snapshotExit#2 Scope.adopt#0 joinExits#2
   stackSites=1 stackLocals=0
   local -20:9 target: Node (const)
   local -19:9 label: string (const)
@@ -3870,7 +3870,7 @@ function checkBlock(ctx: CheckContext, block: Node, scope: Scope): boolean -> @c
   calls: Scope.adopt Scope.child checkStatements
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkStatements#0
   pointer block: size=40 writesThrough=false captured=false
-  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 Scope.adopt#0
+  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 checkStatements#2 Scope.adopt#1 Scope.adopt#0
   stackSites=0 stackLocals=0
   local +0:9 inner: Scope (const)
   callee +0:17 Scope.child -> @Scope.child
@@ -4185,7 +4185,7 @@ function checkIf(ctx: CheckContext, stmt: Node, scope: Scope): boolean -> @check
   calls: Scope.adopt Scope.child Scope.constructor captureNarrowings checkCondition checkStatement joinArms joinTested lateAssigned localsAssignedIn narrow nish_panic_index recordGuardFusion takeArm testedIn
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkCondition#0 localsAssignedIn#0 localsAssignedIn#0 narrow#0 checkStatement#0 recordGuardFusion#0 narrow#0 narrow#0 lateAssigned#0 joinArms#0 joinTested#0 checkStatement#0 lateAssigned#0 joinArms#0 joinTested#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=recordGuardFusion#1 lateAssigned#1 lateAssigned#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkCondition#2 localsAssignedIn#2 localsAssignedIn#2 captureNarrowings#1 Scope.child#0 captureNarrowings#2 Scope.child#0 narrow#2 lateAssigned#2 joinArms#2 joinTested#3 lateAssigned#2 Scope.adopt#0 takeArm#2 Scope.adopt#0 takeArm#2 joinArms#2 joinTested#3
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkCondition#2 localsAssignedIn#2 localsAssignedIn#2 captureNarrowings#1 Scope.child#0 narrow#2 checkStatement#2 captureNarrowings#1 lateAssigned#4 testedIn#0 lateAssigned#4 Scope.adopt#1 testedIn#0 captureNarrowings#2 Scope.child#0 narrow#2 captureNarrowings#1 testedIn#1 checkStatement#2 captureNarrowings#1 Scope.adopt#1 testedIn#1 narrow#2 lateAssigned#2 joinArms#2 joinTested#3 lateAssigned#2 Scope.adopt#0 takeArm#2 Scope.adopt#0 takeArm#2 joinArms#2 joinTested#3
   stackSites=7 stackLocals=5
   callee +0:3 checkCondition -> @checkCondition
   local +1:9 otherwise: Node (const)
@@ -4299,7 +4299,7 @@ function checkWhile(ctx: CheckContext, stmt: Node, scope: Scope, label: string):
   calls: CheckContext.popLoop CheckContext.pushLoop Scope.adopt Scope.child checkCondition checkStatement clearNarrowingsAssignedIn flowBegin flowEnd flowHead flowNoteBack heldAcross narrow nish_panic_index
   pointer ctx: size=464 writesThrough=true captured=true passedTo=flowBegin#0 heldAcross#0 clearNarrowingsAssignedIn#0 flowHead#0 checkCondition#0 narrow#0 CheckContext.pushLoop#0 checkStatement#0 flowNoteBack#0 CheckContext.popLoop#0 flowEnd#0
   pointer stmt: size=40 writesThrough=true captured=true passedTo=flowBegin#1 heldAcross#1 clearNarrowingsAssignedIn#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 clearNarrowingsAssignedIn#2 Scope.adopt#0 flowHead#2 flowHead#3 checkCondition#2 Scope.child#0 Scope.adopt#0 flowEnd#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 Scope.adopt#1 Scope.adopt#1 clearNarrowingsAssignedIn#2 Scope.adopt#0 flowHead#2 flowHead#3 checkCondition#2 Scope.child#0 narrow#2 checkStatement#2 flowNoteBack#1 Scope.adopt#0 flowEnd#2
   stackSites=0 stackLocals=0
   local +0:9 flow: LoopFlow (const)
   callee +0:16 flowBegin -> @flowBegin
@@ -4326,7 +4326,7 @@ function checkDo(ctx: CheckContext, stmt: Node, scope: Scope, label: string): bo
   calls: CheckContext.popLoop CheckContext.pushLoop Scope.adopt Scope.child checkCondition checkStatement clearNarrowingsAssignedIn flowBegin flowDoCondition flowEnd flowHead flowNoteBack heldAcross nish_panic_index
   pointer ctx: size=464 writesThrough=true captured=true passedTo=flowBegin#0 heldAcross#0 clearNarrowingsAssignedIn#0 flowHead#0 CheckContext.pushLoop#0 checkStatement#0 flowNoteBack#0 CheckContext.popLoop#0 flowDoCondition#0 checkCondition#0 flowEnd#0
   pointer stmt: size=40 writesThrough=true captured=true passedTo=flowBegin#1 heldAcross#1 clearNarrowingsAssignedIn#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 clearNarrowingsAssignedIn#2 Scope.adopt#0 flowHead#2 flowHead#3 Scope.child#0 Scope.adopt#0 flowDoCondition#2 checkCondition#2 flowEnd#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 Scope.adopt#1 Scope.adopt#1 clearNarrowingsAssignedIn#2 Scope.adopt#0 flowHead#2 flowHead#3 Scope.child#0 checkStatement#2 flowNoteBack#1 Scope.adopt#0 flowDoCondition#2 checkCondition#2 flowEnd#2
   stackSites=0 stackLocals=0
   local +0:9 flow: LoopFlow (const)
   callee +0:16 flowBegin -> @flowBegin
@@ -4353,7 +4353,7 @@ function checkFor(ctx: CheckContext, stmt: Node, scope: Scope, label: string): b
   calls: CheckContext.popLoop CheckContext.pushLoop Scope.adopt Scope.child checkCondition checkExpression checkStatement checkVariableList clearNarrowingsAssignedIn flowBegin flowEnd flowForUpdate flowHead flowNoteBack flowUpdated heldAcross keySteadyVariables narrow nish_panic_index
   pointer ctx: size=464 writesThrough=true captured=true passedTo=flowBegin#0 heldAcross#0 clearNarrowingsAssignedIn#0 checkVariableList#0 keySteadyVariables#0 checkExpression#0 flowHead#0 checkCondition#0 narrow#0 CheckContext.pushLoop#0 checkStatement#0 flowNoteBack#0 CheckContext.popLoop#0 flowForUpdate#0 checkExpression#0 flowUpdated#0 flowEnd#0
   pointer stmt: size=40 writesThrough=true captured=true passedTo=flowBegin#1 heldAcross#1 clearNarrowingsAssignedIn#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 clearNarrowingsAssignedIn#2 Scope.adopt#0 Scope.child#0 flowHead#2 Scope.adopt#0 flowEnd#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 Scope.adopt#1 Scope.adopt#1 clearNarrowingsAssignedIn#2 Scope.adopt#0 Scope.child#0 checkVariableList#2 checkExpression#2 flowHead#3 checkCondition#2 Scope.child#0 narrow#2 checkStatement#2 flowNoteBack#1 Scope.child#0 flowForUpdate#2 checkExpression#2 flowUpdated#2 flowHead#2 Scope.adopt#0 flowEnd#2
   stackSites=1 stackLocals=0
   local -31:9 flow: LoopFlow (const)
   callee -31:16 flowBegin -> @flowBegin
@@ -4394,7 +4394,7 @@ function checkForOf(ctx: CheckContext, stmt: Node, scope: Scope, label: string):
   calls: CheckContext.compatAllows CheckContext.error CheckContext.errorFeature CheckContext.popLoop CheckContext.pushLoop Scope.adopt Scope.child TypeTable.isArray TypeTable.refOf TypeTable.typeName checkChannelWalk checkCollectionWalk checkExpression checkStatement clearNarrowingsAssignedIn declareLocal declareSlots elementOrigin elementSpelling flowBegin flowEnd flowHead flowNoteBack heldAcross keySteadyVariables nish_panic_index nish_str_concat patternOf patternReceiverFits typedArraySpelling
   pointer ctx: size=464 writesThrough=true captured=true passedTo=flowBegin#0 heldAcross#0 clearNarrowingsAssignedIn#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 checkExpression#0 CheckContext.compatAllows#0 CheckContext.errorFeature#0 checkChannelWalk#0 checkCollectionWalk#0 CheckContext.error#0 elementOrigin#0 CheckContext.error#0 patternReceiverFits#0 declareLocal#0 declareSlots#0 typedArraySpelling#0 keySteadyVariables#0 flowHead#0 CheckContext.pushLoop#0 checkStatement#0 flowNoteBack#0 CheckContext.popLoop#0 flowEnd#0
   pointer stmt: size=40 writesThrough=true captured=true passedTo=flowBegin#1 heldAcross#1 clearNarrowingsAssignedIn#1 checkChannelWalk#1 checkCollectionWalk#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 clearNarrowingsAssignedIn#2 Scope.adopt#0 checkExpression#2 Scope.child#0 elementOrigin#2 typedArraySpelling#2 flowHead#2 Scope.adopt#0 flowEnd#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=flowBegin#2 heldAcross#2 Scope.adopt#1 Scope.adopt#1 clearNarrowingsAssignedIn#2 Scope.adopt#0 checkExpression#2 Scope.child#0 declareLocal#1 declareSlots#2 flowHead#3 Scope.child#0 checkStatement#2 flowNoteBack#1 elementOrigin#2 typedArraySpelling#2 flowHead#2 Scope.adopt#0 flowEnd#2
   stackSites=1 stackLocals=0
   local -28:9 flow: LoopFlow (const)
   callee -28:16 flowBegin -> @flowBegin
@@ -4576,7 +4576,7 @@ function refuseDeclarator(ctx: CheckContext, owner: Node, decl: Node): void -> @
   calls: CheckContext.error awaitPatternMessage awaitsInitializer isAwaitAllShape nish_panic_index nish_str_concat patternOf refusePattern
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 awaitPatternMessage#0 refusePattern#0 CheckContext.error#0
   pointer owner: size=40 writesThrough=false captured=false
-  pointer decl: size=40 writesThrough=false captured=false passedTo=isAwaitAllShape#0 patternOf#0 CheckContext.error#1 awaitsInitializer#0 CheckContext.error#1 awaitPatternMessage#1
+  pointer decl: size=40 writesThrough=false captured=false passedTo=isAwaitAllShape#0 patternOf#0 awaitPatternMessage#2 refusePattern#1 CheckContext.error#1 awaitsInitializer#0 CheckContext.error#1 awaitPatternMessage#1
   stackSites=0 stackLocals=0
   local +0:9 awaitAll: boolean (const)
   callee +0:87 isAwaitAllShape -> @isAwaitAllShape
@@ -4703,7 +4703,7 @@ function checkSwitch(ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   calls: CheckContext.compatAllows CheckContext.error CheckContext.errorFeature CheckContext.popLoop CheckContext.pushLoop Scope.child Scope.clearNarrowing Scope.constructor SwitchFrame.constructor TypeTable.isEnum TypeTable.typeName addLocals captureNarrowings checkCaseLabel checkExpression checkStatements checkStringCaseLabel enumVariable holdUnnamedMembers isInteger joinExits labelledMembers localsAssignedIn memberSetOf membersOfSet narrowAfterSwitch narrowClause nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat snapshotExit switchCovered tagVariable unionTagRead withoutMembers
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 localsAssignedIn#0 CheckContext.compatAllows#0 CheckContext.errorFeature#0 CheckContext.error#0 memberSetOf#0 tagVariable#0 enumVariable#0 checkCaseLabel#0 CheckContext.error#0 checkStringCaseLabel#0 checkCaseLabel#0 memberSetOf#0 CheckContext.error#0 narrowClause#0 CheckContext.pushLoop#0 checkStatements#0 CheckContext.popLoop#0 snapshotExit#0 localsAssignedIn#0 narrowClause#0 switchCovered#0 unionTagRead#0 withoutMembers#0 membersOfSet#0 labelledMembers#0 snapshotExit#0 holdUnnamedMembers#0 narrowAfterSwitch#0 joinExits#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=holdUnnamedMembers#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 localsAssignedIn#2 SwitchFrame.constructor#2 captureNarrowings#1 tagVariable#2 enumVariable#2 checkCaseLabel#2 checkStringCaseLabel#2 checkCaseLabel#2 captureNarrowings#2 Scope.clearNarrowing#0 Scope.child#0 localsAssignedIn#2 captureNarrowings#2 Scope.child#0 narrowAfterSwitch#1 joinExits#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 localsAssignedIn#2 SwitchFrame.constructor#2 captureNarrowings#1 tagVariable#2 enumVariable#2 checkCaseLabel#2 checkStringCaseLabel#2 checkCaseLabel#2 captureNarrowings#2 Scope.clearNarrowing#0 Scope.child#0 narrowClause#1 checkStatements#2 snapshotExit#2 localsAssignedIn#2 captureNarrowings#2 Scope.child#0 narrowClause#1 switchCovered#1 snapshotExit#2 narrowAfterSwitch#1 joinExits#2
   stackSites=7 stackLocals=6
   local -6:9 discriminant: i32 (const)
   callee -6:24 checkExpression -> @checkExpression
@@ -4813,7 +4813,7 @@ function unionTagRead(ctx: CheckContext, node: Node): i32 -> @unionTagRead
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isUnion TypeTable.tagNameOf isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0
   stackSites=0 stackLocals=0
   local +0:9 read: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -4881,7 +4881,7 @@ function narrowClause(ctx: CheckContext, clauseScope: Scope, tagged: Local | nul
   pointer tagged: size=64 writesThrough=true captured=true passedTo=narrowSwitched#2 narrowSwitched#2
   pointer held: size=64 writesThrough=true captured=true passedTo=narrowSwitched#3 narrowSwitched#3
   pointer clauses: size=0 writesThrough=false captured=false passedTo=labelledMembers#1
-  pointer group: size=0 writesThrough=true captured=false passedTo=withoutMembers#2 narrowSwitched#4
+  pointer group: size=0 writesThrough=true captured=false passedTo=withoutMembers#2 narrowSwitched#4 narrowSwitched#4
   stackSites=0 stackLocals=0
   callee +0:5 narrowSwitched -> @narrowSwitched
   callee +5:7 withoutMembers -> @withoutMembers
@@ -4896,7 +4896,7 @@ function narrowAfterSwitch(ctx: CheckContext, scope: Scope, tagged: Local | null
   pointer tagged: size=64 writesThrough=true captured=true passedTo=narrowSwitched#2 narrowSwitched#2
   pointer held: size=64 writesThrough=true captured=true passedTo=narrowSwitched#3 narrowSwitched#3
   pointer clauses: size=0 writesThrough=false captured=false passedTo=labelledMembers#1
-  pointer reaching: size=0 writesThrough=true captured=false passedTo=withoutMembers#2 narrowSwitched#4
+  pointer reaching: size=0 writesThrough=true captured=false passedTo=withoutMembers#2 narrowSwitched#4 narrowSwitched#4
   stackSites=0 stackLocals=0
   callee +0:5 narrowSwitched -> @narrowSwitched
   callee +5:7 withoutMembers -> @withoutMembers

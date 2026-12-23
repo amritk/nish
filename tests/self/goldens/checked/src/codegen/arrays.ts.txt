@@ -5310,7 +5310,7 @@ function emitStoreReceiver(emitter: Emitter, receiver: Node, rhs: Node): StoreRe
   sharedWrite: via Emitter.typeOf
   calls: Emitter.declareType Emitter.emitExpression Emitter.typeOf StoreReceiver.constructor cArrayField emitArrayBase emitBoundsCheck emitIndex inlineStruct loadElement mayResize nish_alloc_struct nish_panic_index nish_str_eq unwrapParens
   pointer emitter: size=480 writesThrough=true captured=false passedTo=inlineStruct#0 Emitter.typeOf#0 mayResize#0 Emitter.typeOf#0 Emitter.declareType#0 emitArrayBase#0 emitIndex#0 emitBoundsCheck#0 loadElement#0 inlineStruct#0 Emitter.typeOf#0 mayResize#0 Emitter.emitExpression#0
-  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 Emitter.emitExpression#1
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 Emitter.typeOf#1 Emitter.typeOf#1 emitBoundsCheck#3 Emitter.typeOf#1 Emitter.emitExpression#1
   pointer rhs: size=40 writesThrough=false captured=false passedTo=mayResize#1 mayResize#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)

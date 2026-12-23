@@ -3773,7 +3773,7 @@ function stringFindings(walk: PortabilityWalk, node: Node, out: PortabilityFindi
   sharedWrite: via proveSliceBounds
   calls: Trail.constructor followValue isProvablyAscii needleSpan nish_alloc_struct parameterIndex proveSliceBounds sliceFinding sourceKind sourceReceiver
   pointer walk: size=56 writesThrough=true captured=true passedTo=sliceFinding#0 sourceKind#0 isProvablyAscii#0 Trail.constructor#1 needleSpan#0 parameterIndex#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=sliceFinding#1 sourceKind#1 sourceReceiver#0 Trail.constructor#2 needleSpan#1 sourceReceiver#0 followValue#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=sliceFinding#1 sourceKind#1 sourceReceiver#0 isProvablyAscii#1 Trail.constructor#2 needleSpan#1 sourceReceiver#0 parameterIndex#1 followValue#1
   pointer out: size=0 writesThrough=true captured=true passedTo=sliceFinding#2 Trail.constructor#5
   stackSites=1 stackLocals=0
   callee +0:5 proveSliceBounds -> @proveSliceBounds
@@ -3878,7 +3878,7 @@ function isProvablyAscii(walk: PortabilityWalk, expr: Node, assumed: Local[]): b
   sharedWrite: +0:3
   calls: asciiConstant hostWritesOf isAsciiText isNumeric isProvablyAscii nish_array_grow nish_panic_index nish_str_eq sourceLocal unwrapParens writesOf
   pointer walk: size=56 writesThrough=false captured=false passedTo=isProvablyAscii#0 isProvablyAscii#0 isProvablyAscii#0 isProvablyAscii#0 isProvablyAscii#0 asciiConstant#0 writesOf#0 hostWritesOf#0 isProvablyAscii#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 asciiConstant#1
   pointer assumed: size=0 writesThrough=true captured=false passedTo=isProvablyAscii#2 isProvablyAscii#2 isProvablyAscii#2 isProvablyAscii#2 isProvablyAscii#2 isProvablyAscii#2
   stackSites=1 stackLocals=1
   local -38:9 e: Node (const)
@@ -3957,7 +3957,7 @@ function asciiValue(walk: PortabilityWalk, expr: Node): string | null -> @asciiV
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: asciiConstant asciiValue isAsciiText nish_panic_index unwrapParens writesOf
   pointer walk: size=56 writesThrough=false captured=false passedTo=asciiConstant#0 writesOf#0 asciiValue#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 asciiConstant#1
   stackSites=1 stackLocals=1
   local +0:9 e: Node (const)
   callee +0:13 unwrapParens -> @unwrapParens
@@ -4139,7 +4139,7 @@ function followIntoCaller(trail: Trail, value: Node, holder: Local | null, there
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via isProvablyAscii
   calls: Trail.derive Trail.report followValue isProvablyAscii nish_panic_index parallelRoleOf parameterIndex
-  pointer trail: size=80 writesThrough=false captured=false passedTo=Trail.derive#0 Trail.derive#0 Trail.report#0 Trail.derive#0
+  pointer trail: size=80 writesThrough=false captured=false passedTo=Trail.derive#0 followValue#0 Trail.derive#0 followValue#0 Trail.report#0 Trail.derive#0 Trail.report#0
   pointer value: size=40 writesThrough=true captured=true passedTo=Trail.report#1
   pointer holder: size=64 writesThrough=false captured=false passedTo=Trail.report#2
   pointer there: size=56 writesThrough=true captured=true passedTo=isProvablyAscii#0 parameterIndex#0 Trail.derive#1 Trail.derive#1 Trail.derive#1
@@ -4185,7 +4185,7 @@ function followThroughBinary(trail: Trail, binary: Node, at: Node, value: Node, 
   sharedWrite: via storeInto
   calls: PortabilityWalk.textOf Trail.report holdsOffset isArithmetic isComparison isCursor isNumberLiteral loopOf meetsLiteral nish_panic_index nish_str_concat nish_str_eq numberValue sourceReceiver storeInto
   pointer trail: size=80 writesThrough=true captured=true passedTo=storeInto#0 Trail.report#0 Trail.report#0 Trail.report#0
-  pointer binary: size=40 writesThrough=true captured=true passedTo=loopOf#1
+  pointer binary: size=40 writesThrough=true captured=true passedTo=loopOf#1 isCursor#2
   pointer at: size=40 writesThrough=false captured=false
   pointer value: size=40 writesThrough=true captured=true passedTo=storeInto#2 Trail.report#1 Trail.report#1 Trail.report#1
   pointer holder: size=64 writesThrough=false captured=false passedTo=storeInto#3 Trail.report#2 Trail.report#2 Trail.report#2
@@ -4264,8 +4264,8 @@ function isSameString(walk: PortabilityWalk, receiver: Node, bound: Node | null)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: PortabilityWalk.textOf nish_arena_mark nish_arena_release nish_panic_index nish_str_eq sourceLocal unwrapParens
   pointer walk: size=56 writesThrough=false captured=false passedTo=PortabilityWalk.textOf#0 PortabilityWalk.textOf#0
-  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer bound: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 PortabilityWalk.textOf#1
+  pointer bound: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 PortabilityWalk.textOf#1
   stackSites=0 stackLocals=0
   local +0:9 a: Node (const)
   callee +0:13 unwrapParens -> @unwrapParens
@@ -4296,7 +4296,7 @@ function followIntoPlace(trail: Trail, parent: Node, at: Node, value: Node, hold
   sharedWrite: via Trail.report
   calls: Trail.report enclosingArrow followLocal followOutOfArrow followOutOfFunction nish_panic_index
   pointer trail: size=80 writesThrough=true captured=true passedTo=Trail.report#0 followOutOfArrow#0 followOutOfFunction#0 Trail.report#0 Trail.report#0 followLocal#0
-  pointer parent: size=40 writesThrough=false captured=false passedTo=enclosingArrow#1
+  pointer parent: size=40 writesThrough=false captured=false passedTo=enclosingArrow#1 followOutOfArrow#1
   pointer at: size=40 writesThrough=false captured=false
   pointer value: size=40 writesThrough=true captured=true passedTo=Trail.report#1 followOutOfArrow#2 followOutOfFunction#1 Trail.report#1 Trail.report#1
   pointer holder: size=64 writesThrough=true captured=true passedTo=Trail.report#2 followOutOfArrow#3 followOutOfFunction#2 Trail.report#2 Trail.report#2
@@ -4313,7 +4313,7 @@ function enclosingArrow(walk: PortabilityWalk, node: Node): Node | null -> @encl
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf
   pointer walk: size=56 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:7 at: Node | null (let)
   callee +0:12 ParentTable.parentOf -> @ParentTable.parentOf
@@ -4323,7 +4323,7 @@ function followOutOfArrow(trail: Trail, arrow: Node, value: Node, holder: Local 
   sharedWrite: via followFrom
   calls: ParentTable.parentOf Trail.report followFrom isMapEntry nish_panic_index parallelRoleOf
   pointer trail: size=80 writesThrough=true captured=true passedTo=followFrom#0 Trail.report#0
-  pointer arrow: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer arrow: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 followFrom#2
   pointer value: size=40 writesThrough=true captured=true passedTo=followFrom#1 Trail.report#1
   pointer holder: size=64 writesThrough=true captured=true passedTo=followFrom#3 Trail.report#2
   stackSites=0 stackLocals=0
@@ -4379,7 +4379,7 @@ function holdsOffset(walk: PortabilityWalk, expr: Node, throughLocals: boolean):
   escaping: throughLocals
   calls: holdsOffset isArithmetic nish_panic_index sourceKind unwrapParens writesOf
   pointer walk: size=56 writesThrough=false captured=false passedTo=sourceKind#0 holdsOffset#0 holdsOffset#0 writesOf#0 holdsOffset#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 sourceKind#1
   stackSites=1 stackLocals=1
   local +0:9 e: Node (const)
   callee +0:13 unwrapParens -> @unwrapParens

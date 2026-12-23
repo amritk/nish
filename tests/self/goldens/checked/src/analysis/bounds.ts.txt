@@ -4644,7 +4644,7 @@ function offsetIndex(ctx: CheckContext, expr: Node): Offset | null -> @offsetInd
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Offset.constructor checksOverflow indexLocal literalValue nish_alloc_struct nish_panic_index nish_str_eq unwrapBoundsParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=indexLocal#0 indexLocal#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 checksOverflow#2
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4669,7 +4669,7 @@ function minusLiteral(ctx: CheckContext, expr: Node): MinusLiteral | null -> @mi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: MinusLiteral.constructor checksOverflow literalValue nish_alloc_struct nish_panic_index nish_str_eq unwrapBoundsParens
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 checksOverflow#2
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4695,7 +4695,7 @@ function convertedRange(walk: BoundsWalk, expr: Node): DeclaredRange | null -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: DeclaredRange.constructor builtinAnswerTop isBuiltinToI32 nish_alloc_struct nish_panic_index unsignedRange unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=unsignedRange#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinToI32#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4711,7 +4711,7 @@ function unsignedRange(walk: BoundsWalk, expr: Node): DeclaredRange | null -> @u
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: DeclaredRange.constructor TypeTable.declaredRange constantValue intBits isUnsigned nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq unsignedRange unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=constantValue#0 unsignedRange#0 unsignedRange#0 constantValue#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 constantValue#1
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 e: Node (const)
@@ -4756,7 +4756,7 @@ function lengthOf(walk: BoundsWalk, expr: Node): Local | null -> @src_analysis_b
   sharedWrite: via holderOf
   calls: holderOf isBuiltinToI32 nish_panic_index nish_str_eq unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=holderOf#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinToI32#1
   stackSites=0 stackLocals=0
   local +0:7 e: Node (let)
   callee +0:11 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4768,7 +4768,7 @@ function exactArrayLengthOf(walk: BoundsWalk, expr: Node): Local | null -> @exac
   sharedWrite: via holderOf
   calls: TypeTable.isArray holderOf isBuiltinToI32 nish_panic_index nish_str_eq unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=holderOf#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinToI32#1
   stackSites=0 stackLocals=0
   local +0:7 e: Node (let)
   callee +0:11 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4781,7 +4781,7 @@ function unsignedIndexOf(ctx: CheckContext, expr: Node): Local | null -> @unsign
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isBuiltinConversion localOf nish_panic_index unwrapBoundsParens
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinConversion#1 localOf#1
   stackSites=0 stackLocals=0
   local +0:7 e: Node (let)
   callee +0:11 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4793,7 +4793,7 @@ function unsignedLengthOf(walk: BoundsWalk, expr: Node): Local | null -> @unsign
   sharedWrite: via src_analysis_bounds$.lengthOf
   calls: isBuiltinConversion nish_panic_index src_analysis_bounds$.lengthOf unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=src_analysis_bounds$.lengthOf#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinConversion#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4822,7 +4822,7 @@ function constantValue(walk: BoundsWalk, expr: Node): i32 -> @constantValue
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: convertedConstant fixedLength isInteger literalValue nish_panic_index nish_str_eq unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 literalValue#0 convertedConstant#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4863,7 +4863,7 @@ function declaredValueRange(ctx: CheckContext, expr: Node): DeclaredRange | null
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ConstInfo.intIsExact DeclaredRange.constructor TypeTable.declaredRange isInteger literalValue nish_alloc_struct nish_panic_index nish_str_eq unwrapBoundsParens
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 literalValue#0
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -4999,7 +4999,7 @@ function widenedLocal(walk: BoundsWalk, expr: Node): Local | null -> @widenedLoc
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: indexLocal isBuiltinConversion nish_panic_index unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinConversion#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -5009,7 +5009,7 @@ function productCapOf(walk: BoundsWalk, expr: Node): i32 -> @productCapOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isBuiltinConversion nish_panic_index nish_panic_overflow unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinConversion#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -5025,7 +5025,7 @@ function orderFacts(walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   pointer walk: size=216 writesThrough=false captured=false passedTo=constantValue#0 constantValue#0 src_analysis_bounds$.lengthOf#0 src_analysis_bounds$.lengthOf#0 src_analysis_bounds$.lengthOf#0 unsignedLengthOf#0 productFactors#0 productCapOf#0 exactLengthOf#0
   pointer state: size=208 writesThrough=false captured=false passedTo=holdersAbove#0 knownBelow#0 holdersAbove#0 knownBelow#0 holdersAbove#0 maxIndexOf#0 maxIndexOf#0 holdersAbove#0
   pointer lo: size=40 writesThrough=true captured=true passedTo=indexLocal#1 constantValue#1 offsetIndex#1 unsignedIndexOf#1 productFactors#1 exactLengthOf#1 squaredLocal#1
-  pointer hi: size=40 writesThrough=true captured=true passedTo=indexLocal#1 constantValue#1 src_analysis_bounds$.lengthOf#1 minusLiteral#1 unwrapBoundsParens#0 unsignedLengthOf#1 productCapOf#1
+  pointer hi: size=40 writesThrough=true captured=true passedTo=indexLocal#1 constantValue#1 src_analysis_bounds$.lengthOf#1 minusLiteral#1 unwrapBoundsParens#0 checksOverflow#2 unsignedLengthOf#1 productCapOf#1
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 out: Fact[] (const)
@@ -5190,7 +5190,7 @@ function conditionFacts(walk: BoundsWalk, state: State, cond: Node): ConditionFa
   calls: ConditionFacts.constructor concatFacts conditionFacts disequalityFacts equalityFacts exitFactsAt exitOfCall factsFrom nish_alloc_struct nish_panic_index nish_str_eq nulFreeFacts orderFacts survivingFacts unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=conditionFacts#0 exitOfCall#0 exitFactsAt#0 exitFactsAt#0 conditionFacts#0 conditionFacts#0 survivingFacts#0 conditionFacts#0 conditionFacts#0 survivingFacts#0 equalityFacts#0 disequalityFacts#0 disequalityFacts#0 equalityFacts#0 orderFacts#0 nulFreeFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 orderFacts#0 nulFreeFacts#0
   pointer state: size=208 writesThrough=false captured=false passedTo=conditionFacts#1 conditionFacts#1 conditionFacts#1 conditionFacts#1 conditionFacts#1 disequalityFacts#1 disequalityFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1 orderFacts#1
-  pointer cond: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer cond: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 exitOfCall#1 exitFactsAt#1 exitFactsAt#1
   stackSites=0 stackLocals=0
   local +0:9 expr: Node (const)
   callee +0:16 unwrapBoundsParens -> @unwrapBoundsParens
@@ -5361,7 +5361,7 @@ function impliesNonNegative(walk: BoundsWalk, state: State, expr: Node): boolean
   calls: constantValue convertedRange impliesNonNegative isIndexType knownNonNegative localOf nish_panic_index nish_str_eq src_analysis_bounds$.lengthOf unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=constantValue#0 src_analysis_bounds$.lengthOf#0 convertedRange#0 impliesNonNegative#0 impliesNonNegative#0
   pointer state: size=208 writesThrough=false captured=false passedTo=knownNonNegative#0 impliesNonNegative#1 impliesNonNegative#1
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 constantValue#1 src_analysis_bounds$.lengthOf#1 convertedRange#1 localOf#1
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 e: Node (const)
@@ -5383,7 +5383,7 @@ function initialiserFacts(walk: BoundsWalk, state: State, v: Local, init: Node):
   pointer walk: size=216 writesThrough=false captured=false passedTo=nulFreeText#0 impliesNonNegative#0 src_analysis_bounds$.lengthOf#0 convertedRange#0 exactArrayLengthOf#0 differenceFacts#0 rangeFacts#0 differenceFacts#0 src_analysis_bounds$.lengthOf#0
   pointer state: size=208 writesThrough=false captured=false passedTo=nulFreeText#1 impliesNonNegative#1 differenceFacts#1 rangeFacts#1 differenceFacts#1
   pointer v: size=64 writesThrough=true captured=true passedTo=Fact.constructor#2 Fact.constructor#2 Fact.constructor#2 Fact.constructor#2 Fact.constructor#2 Fact.constructor#2 Fact.constructor#3 initialiserArrayFacts#1 differenceFacts#2 rangeFacts#2 sameBase#2 Fact.constructor#3 differenceFacts#2 Fact.constructor#2
-  pointer init: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer init: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 writesSomething#0 nulFreeText#2 impliesNonNegative#2 literalValue#0 src_analysis_bounds$.lengthOf#1 convertedRange#1 initialiserArrayFacts#2 indexLocal#1 rangeFacts#3 offsetIndex#1
   stackSites=0 stackLocals=0
   local -6:9 ctx: CheckContext (const)
   local -5:9 out: Fact[] (const)
@@ -5694,7 +5694,7 @@ function sizeAtCall(ctx: CheckContext, sig: FunctionSig, body: Node, size: Node,
   pointer ctx: size=464 writesThrough=false captured=false passedTo=declaredValueRange#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.isCompileTime#0
   pointer body: size=40 writesThrough=false captured=false passedTo=declarationsOf#0 writesName#0
-  pointer size: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer size: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 literalValue#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
@@ -5735,7 +5735,7 @@ function returnedLength(ctx: CheckContext, value: Node): i32 -> @returnedLength
   sharedWrite: via gatherReturns
   calls: FunctionSig.body KeepScan.constructor KeepTrail.constructor TypeTable.isArray builtLength declarationsOf gatherReturns nish_alloc_struct nish_panic_index nish_str_eq returnsOfName soleConstInitialiser unwrapBoundsParens usesKeepLength
   pointer ctx: size=464 writesThrough=true captured=true passedTo=builtLength#0 KeepScan.constructor#1 builtLength#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 builtLength#4 builtLength#4
   stackSites=2 stackLocals=1
   local +0:9 call: Node (const)
   callee +0:16 unwrapBoundsParens -> @unwrapBoundsParens
@@ -5799,7 +5799,7 @@ function nulFreeText(walk: BoundsWalk, state: State, expr: Node): boolean -> @nu
   calls: TypeTable.baseOf isNumeric keepsNul knownExcludes localOf nish_arena_mark nish_arena_release nish_panic_index nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nulFreeText unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=nulFreeText#0 nulFreeText#0 nulFreeText#0 nulFreeText#0
   pointer state: size=208 writesThrough=false captured=false passedTo=knownExcludes#0 nulFreeText#1 nulFreeText#1 nulFreeText#1 nulFreeText#1
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 localOf#1
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 e: Node (const)
@@ -5931,7 +5931,7 @@ function isQuietBound(walk: BoundsWalk, expr: Node): boolean -> @isQuietBound
   sharedWrite: via src_analysis_bounds$.lengthOf
   calls: constantValue isQuietBound nish_panic_index nish_str_eq src_analysis_bounds$.lengthOf unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=src_analysis_bounds$.lengthOf#0 constantValue#0 isQuietBound#0 isQuietBound#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 src_analysis_bounds$.lengthOf#1 constantValue#1
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapBoundsParens -> @unwrapBoundsParens
@@ -5964,7 +5964,7 @@ function exactLengthOf(walk: BoundsWalk, expr: Node): Local | null -> @exactLeng
   sharedWrite: via holderOf
   calls: holderOf isBuiltinToI32 nish_panic_index nish_str_eq unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=holderOf#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 isBuiltinToI32#1
   stackSites=0 stackLocals=0
   local +0:7 e: Node (let)
   callee +0:11 unwrapBoundsParens -> @unwrapBoundsParens
@@ -6065,7 +6065,7 @@ function provesWindow(walk: BoundsWalk, state: State, w: Local, off: Node, len: 
   pointer state: size=208 writesThrough=false captured=false passedTo=impliesNonNegative#1 impliesNonNegative#1 provesWithin#1 provesCount#1 knownWindow#0 impliesNonNegative#1 provesWithin#1 provesOrdered#1
   pointer w: size=64 writesThrough=false captured=false passedTo=provesWithin#3 provesCount#2 knownWindow#3 provesWithin#3
   pointer off: size=40 writesThrough=true captured=true passedTo=isQuietBound#1 impliesNonNegative#2 constantValue#1 provesCount#3 indexLocal#1 provesOrdered#2
-  pointer len: size=40 writesThrough=true captured=true passedTo=isQuietBound#1 impliesNonNegative#2 provesWithin#2 constantValue#1 indexLocal#1 impliesNonNegative#2 unwrapBoundsParens#0
+  pointer len: size=40 writesThrough=true captured=true passedTo=isQuietBound#1 impliesNonNegative#2 provesWithin#2 constantValue#1 indexLocal#1 impliesNonNegative#2 unwrapBoundsParens#0 checksOverflow#2
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   callee +1:8 isQuietBound -> @isQuietBound
@@ -6222,7 +6222,7 @@ function noteGuardedWindow(walk: BoundsWalk, state: State, expr: Node): void -> 
   calls: Fact.constructor addFact constantValue holderOf indexLocal nish_panic_index quietFrom unwrapBoundsParens windowArgsFit
   pointer walk: size=216 writesThrough=false captured=false passedTo=holderOf#0 constantValue#0
   pointer state: size=208 writesThrough=false captured=false passedTo=addFact#0 addFact#0 addFact#0 addFact#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 quietFrom#1
   stackSites=4 stackLocals=0
   local +0:9 call: Node (const)
   callee +0:16 unwrapBoundsParens -> @unwrapBoundsParens
@@ -6762,8 +6762,8 @@ function walkOperands(walk: BoundsWalk, state: State, expr: Node): void -> @walk
   sharedWrite: via walkExpression
   calls: SliceStart.constructor addFacts applyAssignment applyCallEffects applyDecrement atomicArgumentsStill callsNothing cloneState conditionFacts copyInto exitFactsAt exitOfCall forgetCallEffects forgetPathsThrough holderOf intersect isArrayPop isAtomicElementCall isAwait isCallerContract isCharCodeAt isParallelMapInto isReadCBytes isSliceCall isSlotSpawn isSubstringCall judge judgeArrayLength judgeClampBound judgeForeignStrings judgeLength judgeOverflow judgeParallelLength judgePop judgeRangeCheck judgeSliceBound judgeVectorAccess lazyResultMethod lengthHolder localOf nish_panic_index nish_panic_overflow nish_str_eq noteCallSite noteProof provesPrecondition quietArguments recordPassedCheck unwrapBoundsParens vectorAccessLanes walkArgument walkBinary walkExpression writesLocal
   pointer walk: size=216 writesThrough=true captured=false passedTo=walkExpression#0 walkExpression#0 judge#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 walkArgument#0 judge#0 judgeSliceBound#0 judgeClampBound#0 holderOf#0 recordPassedCheck#0 judge#0 judge#0 judgeParallelLength#0 judgeVectorAccess#0 judgePop#0 judgeRangeCheck#0 judgeForeignStrings#0 judgeLength#0 noteCallSite#0 applyCallEffects#0 exitOfCall#0 exitFactsAt#0 walkArgument#0 judgeArrayLength#0 provesPrecondition#0 noteProof#0 applyCallEffects#0 walkBinary#0 walkExpression#0 conditionFacts#0 walkExpression#0 walkExpression#0 walkExpression#0 forgetCallEffects#0 judgeOverflow#0 forgetPathsThrough#0 applyAssignment#0 applyDecrement#0 walkExpression#0
-  pointer state: size=208 writesThrough=true captured=false passedTo=walkExpression#1 walkExpression#1 judge#1 walkExpression#1 walkExpression#1 cloneState#0 copyInto#0 intersect#0 forgetCallEffects#1 walkArgument#1 judge#1 judgeSliceBound#1 judgeClampBound#1 recordPassedCheck#1 judge#1 judge#1 judgeParallelLength#1 judgeVectorAccess#1 judgePop#1 judgeRangeCheck#1 judgeForeignStrings#1 judgeLength#1 noteCallSite#1 applyCallEffects#1 addFacts#0 walkArgument#1 judgeArrayLength#1 provesPrecondition#1 applyCallEffects#1 walkBinary#1 walkExpression#1 conditionFacts#1 cloneState#0 cloneState#0 copyInto#0 walkExpression#1 forgetCallEffects#1 judgeOverflow#1 forgetPathsThrough#1 applyAssignment#1 applyDecrement#1 walkExpression#1
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer state: size=208 writesThrough=true captured=false passedTo=walkExpression#1 walkExpression#1 judge#1 walkExpression#1 walkExpression#1 cloneState#0 walkExpression#1 intersect#1 copyInto#1 copyInto#0 intersect#0 copyInto#1 forgetCallEffects#1 walkArgument#1 judge#1 judgeSliceBound#1 judgeClampBound#1 recordPassedCheck#1 judge#1 judge#1 judgeParallelLength#1 judgeVectorAccess#1 judgePop#1 judgeRangeCheck#1 judgeForeignStrings#1 judgeLength#1 noteCallSite#1 applyCallEffects#1 addFacts#0 walkArgument#1 judgeArrayLength#1 provesPrecondition#1 applyCallEffects#1 walkBinary#1 walkExpression#1 conditionFacts#1 cloneState#0 addFacts#0 walkExpression#1 intersect#0 copyInto#1 cloneState#0 addFacts#0 walkExpression#1 intersect#1 copyInto#1 copyInto#0 walkExpression#1 forgetCallEffects#1 judgeOverflow#1 forgetPathsThrough#1 applyAssignment#1 applyDecrement#1 walkExpression#1
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 judge#2 lazyResultMethod#1 isSliceCall#1 isSubstringCall#1 isAtomicElementCall#1 judge#2 judgeSliceBound#2 atomicArgumentsStill#0 isCharCodeAt#1 judge#2 isSlotSpawn#1 judge#2 isParallelMapInto#1 judgeParallelLength#2 vectorAccessLanes#2 judgeVectorAccess#2 isArrayPop#1 judgePop#2 judgeRangeCheck#2 judgeForeignStrings#2 isReadCBytes#1 judgeLength#2 callsNothing#1 noteCallSite#2 applyCallEffects#2 exitOfCall#1 exitFactsAt#1 judgeArrayLength#2 noteProof#1 applyCallEffects#2 walkBinary#2 isAwait#0 judgeOverflow#2
   stackSites=1 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 e: Node (const)
@@ -7035,7 +7035,7 @@ function freshLength(walk: BoundsWalk, value: Node): i32 -> @freshLength
   sharedWrite: via collectEffects
   calls: Effects.constructor TypeTable.isArray collectEffects literalValue nish_panic_index unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=collectEffects#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 collectEffects#1
   stackSites=1 stackLocals=1
   local +0:9 ctx: CheckContext (const)
   local +1:9 e: Node (const)
@@ -7066,7 +7066,7 @@ function walkBinary(walk: BoundsWalk, state: State, expr: Node): void -> @walkBi
   sharedWrite: via walkExpression
   calls: Effects.constructor Fact.constructor addFact addFacts applyAssignment applyDecrement cloneState collectEffects conditionFacts copyInto forgetAcross forgetPathsRecord forgetPathsThrough intersect isBoundsAssignment isDecrement isOptionalChain judge judgeDivision judgeOverflow literalValue localOf nish_panic_index nish_str_eq pathHolder rebindsAccess recordStoreType storedLength unwrapBoundsParens unwrapParens walkExpression
   pointer walk: size=216 writesThrough=true captured=false passedTo=walkExpression#0 forgetAcross#0 walkExpression#0 walkExpression#0 conditionFacts#0 walkExpression#0 walkExpression#0 walkExpression#0 judgeOverflow#0 judgeDivision#0 walkExpression#0 walkExpression#0 judge#0 walkExpression#0 judgeOverflow#0 judgeDivision#0 walkExpression#0 collectEffects#0 rebindsAccess#0 judge#0 forgetPathsRecord#0 walkExpression#0 walkExpression#0 judgeOverflow#0 judgeDivision#0 forgetPathsThrough#0 storedLength#0 pathHolder#0 walkExpression#0 judgeOverflow#0 judgeDivision#0 applyDecrement#0 applyAssignment#0 applyDecrement#0 applyAssignment#0
-  pointer state: size=208 writesThrough=true captured=false passedTo=cloneState#0 forgetAcross#1 walkExpression#1 cloneState#0 copyInto#0 intersect#0 conditionFacts#1 cloneState#0 copyInto#0 intersect#0 walkExpression#1 walkExpression#1 judgeOverflow#1 judgeDivision#1 walkExpression#1 walkExpression#1 judge#1 walkExpression#1 judgeOverflow#1 judgeDivision#1 walkExpression#1 judge#1 forgetPathsRecord#1 walkExpression#1 walkExpression#1 judgeOverflow#1 judgeDivision#1 forgetPathsThrough#1 addFact#0 walkExpression#1 judgeOverflow#1 judgeDivision#1 applyDecrement#1 applyAssignment#1 applyDecrement#1 applyAssignment#1
+  pointer state: size=208 writesThrough=true captured=false passedTo=cloneState#0 walkExpression#1 forgetAcross#1 walkExpression#1 cloneState#0 walkExpression#1 intersect#1 copyInto#1 copyInto#0 intersect#0 copyInto#1 conditionFacts#1 cloneState#0 addFacts#0 walkExpression#1 intersect#1 copyInto#1 copyInto#0 intersect#0 copyInto#1 walkExpression#1 walkExpression#1 judgeOverflow#1 judgeDivision#1 walkExpression#1 walkExpression#1 judge#1 walkExpression#1 judgeOverflow#1 judgeDivision#1 walkExpression#1 judge#1 forgetPathsRecord#1 walkExpression#1 walkExpression#1 judgeOverflow#1 judgeDivision#1 forgetPathsThrough#1 addFact#0 walkExpression#1 judgeOverflow#1 judgeDivision#1 applyDecrement#1 applyAssignment#1 applyDecrement#1 applyAssignment#1
   pointer expr: size=40 writesThrough=true captured=true passedTo=judgeOverflow#2 judgeDivision#2 judgeOverflow#2 judgeDivision#2 judgeOverflow#2 judgeDivision#2 judgeOverflow#2 judgeDivision#2
   stackSites=2 stackLocals=1
   local +0:9 ctx: CheckContext (const)
@@ -7219,7 +7219,7 @@ function noteStoredField(ctx: CheckContext, target: Node, effects: Effects): voi
   sharedWrite: +0:5
   calls: nish_array_grow nish_str_eq recordStoreType unwrapBoundsParens
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 recordStoreType#2
   pointer effects: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:9 t: Node (const)
@@ -7322,7 +7322,7 @@ function walkBoundsStatement(walk: BoundsWalk, state: State, stmt: Node): boolea
   escaping: state
   calls: accumulatorFacts addFacts breakJoin cloneState closeLabel conditionFacts continueJoin copyInto forgetAcross intersect isOptionalChain labelTarget nish_array_grow nish_panic_index nish_panic_overflow noteExit noteGuardedWindow noteReturn openLabel takeLabel terminatesControlFlow walkBoundsStatement walkDeclaration walkExpression
   pointer walk: size=216 writesThrough=true captured=false passedTo=walkBoundsStatement#0 walkDeclaration#0 walkExpression#0 forgetAcross#0 walkExpression#0 noteGuardedWindow#0 walkExpression#0 conditionFacts#0 walkBoundsStatement#0 walkBoundsStatement#0 walkBoundsStatement#0 openLabel#0 walkBoundsStatement#0 closeLabel#0 takeLabel#0 accumulatorFacts#0 forgetAcross#0 walkExpression#0 conditionFacts#0 openLabel#0 walkBoundsStatement#0 closeLabel#0 breakJoin#0 takeLabel#0 forgetAcross#0 openLabel#0 walkBoundsStatement#0 closeLabel#0 continueJoin#0 walkExpression#0 takeLabel#0 walkDeclaration#0 walkExpression#0 accumulatorFacts#0 forgetAcross#0 walkExpression#0 conditionFacts#0 openLabel#0 walkBoundsStatement#0 closeLabel#0 continueJoin#0 breakJoin#0 walkExpression#0 takeLabel#0 walkExpression#0 forgetAcross#0 openLabel#0 walkBoundsStatement#0 closeLabel#0 noteReturn#0 walkExpression#0 noteExit#0 labelTarget#0 labelTarget#0 walkExpression#0 takeLabel#0 walkExpression#0 forgetAcross#0 openLabel#0 walkBoundsStatement#0 closeLabel#0 forgetAcross#0 walkExpression#0
-  pointer state: size=208 writesThrough=true captured=true passedTo=walkBoundsStatement#1 walkDeclaration#1 cloneState#0 forgetAcross#1 walkExpression#1 noteGuardedWindow#1 walkExpression#1 conditionFacts#1 cloneState#0 cloneState#0 copyInto#0 copyInto#0 copyInto#0 walkBoundsStatement#1 walkBoundsStatement#1 copyInto#0 accumulatorFacts#1 forgetAcross#1 addFacts#0 walkExpression#1 cloneState#0 conditionFacts#1 breakJoin#1 forgetAcross#1 cloneState#0 walkDeclaration#1 walkExpression#1 accumulatorFacts#1 forgetAcross#1 addFacts#0 walkExpression#1 cloneState#0 conditionFacts#1 breakJoin#1 walkExpression#1 forgetAcross#1 cloneState#0 noteReturn#1 walkExpression#1 noteExit#1 cloneState#0 cloneState#0 cloneState#0 cloneState#0 walkExpression#1 walkExpression#1 forgetAcross#1 cloneState#0 forgetAcross#1 walkExpression#1
+  pointer state: size=208 writesThrough=true captured=true passedTo=walkBoundsStatement#1 walkDeclaration#1 cloneState#0 walkExpression#1 forgetAcross#1 walkExpression#1 noteGuardedWindow#1 walkExpression#1 conditionFacts#1 cloneState#0 addFacts#0 walkBoundsStatement#1 copyInto#1 intersect#0 copyInto#1 cloneState#0 addFacts#0 walkBoundsStatement#1 copyInto#1 intersect#1 copyInto#1 copyInto#0 copyInto#0 copyInto#0 walkBoundsStatement#1 walkBoundsStatement#1 copyInto#0 accumulatorFacts#1 forgetAcross#1 addFacts#0 walkExpression#1 cloneState#0 addFacts#0 addFacts#0 walkBoundsStatement#1 conditionFacts#1 breakJoin#1 forgetAcross#1 cloneState#0 walkBoundsStatement#1 continueJoin#1 walkExpression#1 walkDeclaration#1 walkExpression#1 accumulatorFacts#1 forgetAcross#1 addFacts#0 walkExpression#1 cloneState#0 addFacts#0 addFacts#0 walkBoundsStatement#1 continueJoin#1 walkExpression#1 conditionFacts#1 breakJoin#1 walkExpression#1 forgetAcross#1 cloneState#0 walkBoundsStatement#1 noteReturn#1 walkExpression#1 noteExit#1 cloneState#0 cloneState#0 cloneState#0 cloneState#0 walkExpression#1 walkExpression#1 forgetAcross#1 cloneState#0 walkBoundsStatement#1 forgetAcross#1 walkExpression#1
   pointer stmt: size=40 writesThrough=false captured=false passedTo=accumulatorFacts#2 forgetAcross#2 forgetAcross#2 accumulatorFacts#2 forgetAcross#2 forgetAcross#2 forgetAcross#2 forgetAcross#2
   stackSites=0 stackLocals=0
   local -58:16 inner: Node (const)
@@ -7719,7 +7719,7 @@ function valueRange(walk: BoundsWalk, state: State, expr: Node, type: i32): Inte
   calls: ConstInfo.intIsExact Interval.constructor TypeTable.baseOf TypeTable.declaredRange anyLiteral builtinAnswerTop callRange checkedArithmeticType combinedRange constantValue convertedRange dividedRange identityConversionOf isI64MinLiteral localOf localRange maskedRange nish_alloc_struct nish_panic_index nish_str_eq src_analysis_bounds$.lengthOf typeMax typeMin unwrapBoundsParens valueRange widenedRange
   pointer walk: size=216 writesThrough=false captured=false passedTo=constantValue#0 src_analysis_bounds$.lengthOf#0 convertedRange#0 valueRange#0 widenedRange#0 maskedRange#0 dividedRange#0 valueRange#0 valueRange#0 valueRange#0 valueRange#0 valueRange#0 callRange#0
   pointer state: size=208 writesThrough=false captured=false passedTo=valueRange#1 widenedRange#1 localRange#0 maskedRange#1 dividedRange#1 valueRange#1 valueRange#1 valueRange#1 valueRange#1 valueRange#1 callRange#1
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 anyLiteral#0 isI64MinLiteral#0 constantValue#1 src_analysis_bounds$.lengthOf#1 convertedRange#1 identityConversionOf#2 valueRange#2 widenedRange#2 localOf#1 maskedRange#2 dividedRange#2 checkedArithmeticType#2 checkedArithmeticType#2 builtinAnswerTop#2 callRange#2
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 e: Node (const)
@@ -7828,7 +7828,7 @@ function gatherReturn(walk: BoundsWalk, state: State, expr: Node): void -> @gath
   calls: TypeTable.baseOf TypeTable.isResult TypeTable.okOf calledPayload keepGathering nish_array_grow nish_panic_index nish_str_eq payloadParameter resultConstructor unwrapBoundsParens valueRange writesAnyLocal
   pointer walk: size=216 writesThrough=true captured=false passedTo=valueRange#0 calledPayload#0 keepGathering#0 payloadParameter#0 keepGathering#0 valueRange#0
   pointer state: size=208 writesThrough=false captured=false passedTo=valueRange#1 valueRange#1
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 writesAnyLocal#1 resultConstructor#2 calledPayload#1 payloadParameter#1 valueRange#2
   stackSites=0 stackLocals=0
   local -8:9 summary: ReturnSummary | null (const)
   local -4:9 ctx: CheckContext (const)
@@ -7924,7 +7924,7 @@ function payloadRange(walk: BoundsWalk, state: State, arg: Node, type: i32): Int
   calls: Interval.constructor calledPayload nish_alloc_struct nish_panic_index nish_str_eq resultConstructor typeMax typeMin unwrapBoundsParens valueRange
   pointer walk: size=216 writesThrough=false captured=false passedTo=valueRange#0 calledPayload#0
   pointer state: size=208 writesThrough=false captured=false passedTo=valueRange#1
-  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 resultConstructor#2 calledPayload#1
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
   local +1:9 e: Node (const)
@@ -8018,7 +8018,7 @@ function passBound(walk: BoundsWalk, state: State, loop: Node, effects: Effects)
   calls: TypeTable.baseOf contains containsKind indexLocal literalValue maxIndexOf minValueOf nish_panic_index nish_panic_overflow nish_str_eq src_analysis_bounds$.conjunctsOf src_analysis_bounds$.loopBody src_analysis_bounds$.loopCondition src_analysis_bounds$.stepsByOne stepsEveryPass writesVariable
   pointer walk: size=216 writesThrough=false captured=false
   pointer state: size=208 writesThrough=false captured=false passedTo=maxIndexOf#0 maxIndexOf#0 minValueOf#0
-  pointer loop: size=40 writesThrough=false captured=false passedTo=src_analysis_bounds$.loopCondition#0 src_analysis_bounds$.loopBody#0 src_analysis_bounds$.loopBody#0
+  pointer loop: size=40 writesThrough=false captured=false passedTo=src_analysis_bounds$.loopCondition#0 src_analysis_bounds$.conjunctsOf#0 src_analysis_bounds$.loopBody#0 stepsEveryPass#1 src_analysis_bounds$.loopBody#0 containsKind#0
   pointer effects: size=72 writesThrough=false captured=false passedTo=writesVariable#0
   stackSites=1 stackLocals=1
   local +0:9 ctx: CheckContext (const)
@@ -8165,7 +8165,7 @@ function accumulatorFacts(walk: BoundsWalk, state: State, loop: Node): LoopFacts
   calls: Effects.constructor LoopFacts.constructor accumulatedRange collectEffects collectSteps nish_alloc_struct nish_panic_index passBound src_analysis_bounds$.loopBody src_analysis_bounds$.loopCondition writesVariable
   pointer walk: size=216 writesThrough=false captured=false passedTo=collectEffects#0 passBound#0 collectSteps#0 collectEffects#0 collectEffects#0
   pointer state: size=208 writesThrough=false captured=false passedTo=passBound#1 accumulatedRange#0 accumulatedRange#0
-  pointer loop: size=40 writesThrough=false captured=false passedTo=src_analysis_bounds$.loopCondition#0 collectEffects#1 passBound#2 src_analysis_bounds$.loopBody#0
+  pointer loop: size=40 writesThrough=false captured=false passedTo=src_analysis_bounds$.loopCondition#0 collectEffects#1 collectEffects#1 passBound#2 src_analysis_bounds$.loopBody#0 collectSteps#1
   stackSites=3 stackLocals=3
   local +0:9 out: LoopFacts (const)
   callee +0:15 new LoopFacts -> @LoopFacts.constructor
@@ -8535,8 +8535,8 @@ function noteExit(walk: BoundsWalk, state: State, value: Node): void -> @noteExi
   sharedWrite: +0:3
   calls: addFacts cloneState conditionFacts exitFactsOf meetExit nish_panic_index unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=exitFactsOf#0 conditionFacts#0 exitFactsOf#0 exitFactsOf#0
-  pointer state: size=208 writesThrough=false captured=false passedTo=exitFactsOf#1 conditionFacts#1 cloneState#0 cloneState#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer state: size=208 writesThrough=false captured=false passedTo=exitFactsOf#1 conditionFacts#1 cloneState#0 addFacts#0 exitFactsOf#1 cloneState#0 addFacts#0 exitFactsOf#1
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 conditionFacts#2
   stackSites=0 stackLocals=0
   local -5:9 exits: ExitFacts | null (const)
   local -1:9 out: EntryFacts (const)
@@ -8798,7 +8798,7 @@ function arithmeticSiteFacts(walk: BoundsWalk, state: State, arg: Node, type: i3
   calls: TypeTable.baseOf identityConversionOf nish_panic_index nish_panic_overflow unwrapBoundsParens valueRange writesAnyLocal
   pointer walk: size=216 writesThrough=false captured=false passedTo=valueRange#0
   pointer state: size=208 writesThrough=false captured=false passedTo=valueRange#1
-  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 identityConversionOf#2 unwrapBoundsParens#0 writesAnyLocal#1 valueRange#2
   pointer out: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -13:9 ctx: CheckContext (const)
@@ -8840,7 +8840,7 @@ function argumentRoot(walk: BoundsWalk, arg: Node, fields: string[], links: i32[
   sharedWrite: via declaredPathType
   calls: declaredPathType nish_panic_index unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false
-  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 declaredPathType#1
   pointer fields: size=0 writesThrough=true captured=false passedTo=declaredPathType#2
   pointer links: size=0 writesThrough=true captured=false passedTo=declaredPathType#3
   stackSites=0 stackLocals=0

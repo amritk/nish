@@ -4157,7 +4157,7 @@ function lendsStorage(ctx: CheckContext, call: Node, i: i32, arg: Node): boolean
   calls: CheckContext.error isHostWindow lendableParameter lentParamStays nish_panic_index nish_str_concat storageHoldsRecords storageNamed unwrapParens
   pointer ctx: size=464 writesThrough=true captured=true passedTo=storageNamed#0 storageHoldsRecords#0 lendableParameter#0 lentParamStays#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false
-  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 CheckContext.error#1
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 storageNamed#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
   local +1:9 info: ConstInfo | null (const)
@@ -4221,7 +4221,7 @@ function lentQueueStays(ctx: CheckContext, queue: LendQueue): boolean -> @lentQu
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via lentUsesStay
   calls: capturedByArrow homeContext lentUsesStay
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=homeContext#0 lentUsesStay#0
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=homeContext#0 lentUsesStay#1 lentUsesStay#0
   pointer queue: size=24 writesThrough=false captured=false passedTo=lentUsesStay#8
   stackSites=0 stackLocals=0
   local +0:7 k: i32 (let)

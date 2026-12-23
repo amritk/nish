@@ -3928,6 +3928,9 @@ const USE_ESCAPE: i32 = 1
 const USE_ARGUMENT: i32 = 2 [exported]
 const USE_READ: i32 = 3 [exported]
 const USE_WRITE: i32 = 4 [exported]
+const ANSWER_DROPPED: i32 = 0
+const ANSWER_RETURNED: i32 = 1
+const ANSWER_KEPT: i32 = 2
 const STANCE_WRITES_NONE: i32 = 0
 const STANCE_WRITES_SLOTS: i32 = 1
 const STANCE_WRITES_REACH: i32 = 2
@@ -3944,30 +3947,34 @@ struct AnalysisUnit (class) size=16 align=8 exported
   field program: CheckedProgram index=0 offset=0
   field parents: ParentTable index=1 offset=8
   constructor -> @AnalysisUnit.constructor
-struct PointerParamFacts (class) size=88 align=8 exported
+struct PointerParamFacts (class) size=112 align=8 exported
   field name: string index=0 offset=0
   field passedToCallees: string[] index=1 offset=8
   field passedToIndices: i32[] index=2 offset=16
   field passedToFacts: FunctionFacts | null[] index=3 offset=24
-  field handedBack: i32[] index=4 offset=32
-  field size: i32 index=5 offset=40
-  field align: i32 index=6 offset=44
-  field writesThrough: boolean index=7 offset=48
-  field writesShared: boolean index=8 offset=49
-  field captured: boolean index=9 offset=50
-  field outlives: boolean index=10 offset=51
-  field keptPast: boolean index=11 offset=52
-  field writesReach: boolean index=12 offset=53
-  field writesDeep: boolean index=13 offset=54
-  field keptInThis: boolean index=14 offset=55
-  field polluted: boolean index=15 offset=56
-  field elementsFree: boolean index=16 offset=57
-  field storesReach: boolean index=17 offset=58
-  field leaks: boolean index=18 offset=59
-  field leaksVia: string[] index=19 offset=64
-  field leaksViaAt: i32[] index=20 offset=72
-  field leaksViaFacts: FunctionFacts | null[] index=21 offset=80
+  field answerDropped: i32[] index=4 offset=32
+  field answerReturned: i32[] index=5 offset=40
+  field answerUses: i32[] index=6 offset=48
+  field answerSources: i32[] index=7 offset=56
+  field size: i32 index=8 offset=64
+  field align: i32 index=9 offset=68
+  field writesThrough: boolean index=10 offset=72
+  field writesShared: boolean index=11 offset=73
+  field captured: boolean index=12 offset=74
+  field outlives: boolean index=13 offset=75
+  field keptPast: boolean index=14 offset=76
+  field writesReach: boolean index=15 offset=77
+  field writesDeep: boolean index=16 offset=78
+  field keptInThis: boolean index=17 offset=79
+  field polluted: boolean index=18 offset=80
+  field elementsFree: boolean index=19 offset=81
+  field storesReach: boolean index=20 offset=82
+  field leaks: boolean index=21 offset=83
+  field leaksVia: string[] index=22 offset=88
+  field leaksViaAt: i32[] index=23 offset=96
+  field leaksViaFacts: FunctionFacts | null[] index=24 offset=104
   constructor -> @PointerParamFacts.constructor
+  method handsOn -> @PointerParamFacts.handsOn
 struct CallSite (class) size=32 align=8 exported
   field callee: string index=0 offset=0
   field flow: i32 index=1 offset=8
@@ -4169,7 +4176,7 @@ struct ParamUse (class) size=24 align=8 exported
   field callee: FunctionSig | null index=1 offset=8
   field index: i32 index=2 offset=16
   constructor -> @ParamUse.constructor
-struct FactCollector (class) size=72 align=8
+struct FactCollector (class) size=88 align=8
   field unit: AnalysisUnit index=0 offset=0
   field table: TypeTable index=1 offset=8
   field opts: Options index=2 offset=16
@@ -4180,6 +4187,8 @@ struct FactCollector (class) size=72 align=8
   field declBuckets: Node[][] index=7 offset=56
   field siteOrder: i32 index=8 offset=64
   field declsGathered: boolean index=9 offset=68
+  field followed: StringMap index=10 offset=72
+  field followedFrom: StringMap index=11 offset=80
   constructor -> @FactCollector.constructor
   method declarationOf -> @FactCollector.declarationOf
   method paramRef -> @FactCollector.paramRef
@@ -4192,7 +4201,9 @@ struct FactCollector (class) size=72 align=8
   method escapeParam -> @FactCollector.escapeParam
   method answerParam -> @FactCollector.answerParam
   method noteUse -> @FactCollector.noteUse
-  method answersNothingKept -> @FactCollector.answersNothingKept
+  method noteUseFrom -> @FactCollector.noteUseFrom
+  method answerUse -> @FactCollector.answerUse
+  method valueUse -> @FactCollector.valueUse
   method handsStringElement -> @FactCollector.handsStringElement
   method pushedOntoJoinedParts -> @FactCollector.pushedOntoJoinedParts
   method isStackOwned -> @FactCollector.isStackOwned
@@ -4329,8 +4340,20 @@ function AnalysisUnit.constructor(this: AnalysisUnit, program: CheckedProgram, p
 function PointerParamFacts.constructor(this: PointerParamFacts, name: string, size: i32, align: i32): void -> @PointerParamFacts.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: align name size
-  pointer this: size=88 writesThrough=true captured=false
+  pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function PointerParamFacts.handsOn(this: PointerParamFacts, edge: i32): boolean -> @PointerParamFacts.handsOn [exported method]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: edge
+  calls: FunctionFacts.pointerParamAt
+  pointer this: size=112 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 at: i32 (let)
+  local +2:13 use: i32 (const)
+  local +6:13 source: i32 (const)
+  local +10:13 g: FunctionFacts | null (const)
+  local +11:13 target: PointerParamFacts | null (const)
+  callee +11:68 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
 function CallSite.constructor(this: CallSite, callee: string, flow: i32, escapes: boolean, node: Node): void -> @CallSite.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: callee escapes flow node
@@ -4545,7 +4568,7 @@ function argumentUse(callee: FunctionSig, index: i32): ParamUse -> @argumentUse
 function boundParamIndex(call: Node, callee: FunctionSig, arg: Node): i32 -> @boundParamIndex
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: methodReceiver nish_panic_index unwrapParens
-  pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0 unwrapParens#0
   pointer callee: size=336 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4566,7 +4589,7 @@ function keepsWrittenArgument(unit: AnalysisUnit, table: TypeTable, call: Node):
   calls: ParentTable.parentOf TypeTable.isResult nish_panic_index nish_str_eq
   pointer unit: size=16 writesThrough=false captured=false
   pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isResult#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer call: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isResult -> @TypeTable.isResult
   local +3:9 access: Node | null (const)
@@ -4644,7 +4667,7 @@ function callHolding(unit: AnalysisUnit, ref: Node, callee: FunctionSig): Node |
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.isAsync ParentTable.parentOf nish_panic_index widestAnswer
   pointer unit: size=16 writesThrough=false captured=false passedTo=widestAnswer#0
-  pointer ref: size=40 writesThrough=true captured=true passedTo=widestAnswer#1
+  pointer ref: size=40 writesThrough=true captured=true passedTo=widestAnswer#1 ParentTable.parentOf#1 ParentTable.parentOf#1
   pointer callee: size=336 writesThrough=false captured=false passedTo=FunctionSig.isAsync#0
   stackSites=0 stackLocals=0
   callee +0:7 FunctionSig.isAsync -> @FunctionSig.isAsync
@@ -4660,7 +4683,7 @@ function classifyPatternUse(unit: AnalysisUnit, table: TypeTable, decl: Node): P
   calls: ParentTable.parentOf classifyUse nish_panic_index patternNamesEnd patternNamesStart use
   pointer unit: size=16 writesThrough=false captured=false passedTo=classifyUse#0
   pointer table: size=184 writesThrough=false captured=false passedTo=classifyUse#1
-  pointer decl: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer decl: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 patternNamesEnd#0 patternNamesStart#0
   stackSites=0 stackLocals=0
   local +0:9 list: Node | null (const)
   callee +0:16 ParentTable.parentOf -> @ParentTable.parentOf
@@ -4680,7 +4703,7 @@ function classifyMemberUse(unit: AnalysisUnit, table: TypeTable, access: Node): 
   calls: ParentTable.parentOf argumentUse arrayMethodName isArrayWriteMethod isAssignmentTarget isInlineField isStringMethodCall nish_panic_index nish_str_eq resultMethodName use
   pointer unit: size=16 writesThrough=false captured=false
   pointer table: size=184 writesThrough=false captured=false passedTo=arrayMethodName#1 resultMethodName#1 isInlineField#1
-  pointer access: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 isInlineField#2 isAssignmentTarget#1
+  pointer access: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 arrayMethodName#2 resultMethodName#2 isStringMethodCall#1 ParentTable.parentOf#1 isAssignmentTarget#0 isAssignmentTarget#1 isAssignmentTarget#0 isInlineField#2 isAssignmentTarget#1
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
   local +1:9 above: Node | null (const)
@@ -4756,7 +4779,7 @@ function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, n
   calls: ParentTable.parentOf TypeTable.sharedWithTask argumentUse arrayMethodName builtinArgumentLetters builtinNameOf constructorOf indexInList intrinsicType isAppendOfText isPushCall isResultConstructorCall isSimdLoad isSpawnCall isSpawnedTask isWrittenArgument keepsWrittenArgument methodReceiver nish_panic_index nish_panic_overflow nish_str_eq resultMethodName storesInlineElements use
   pointer unit: size=16 writesThrough=false captured=false passedTo=isSpawnedTask#0 keepsWrittenArgument#0
   pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 isPushCall#1 storesInlineElements#1 isResultConstructorCall#1 keepsWrittenArgument#1 arrayMethodName#1 resultMethodName#1 constructorOf#1
-  pointer list: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 indexInList#0 indexInList#0
+  pointer list: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 isSpawnedTask#1 isPushCall#2 methodReceiver#0 storesInlineElements#2 isResultConstructorCall#2 isSpawnCall#1 builtinArgumentLetters#1 keepsWrittenArgument#2 builtinNameOf#1 arrayMethodName#2 resultMethodName#2 intrinsicType#1 indexInList#0 indexInList#0
   pointer node: size=40 writesThrough=false captured=false passedTo=indexInList#1 indexInList#1
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
@@ -4871,7 +4894,7 @@ function pushedOnto(unit: AnalysisUnit, table: TypeTable, expr: Node): Local | n
   calls: ParentTable.parentOf isPushCall nish_panic_index unwrapParens
   pointer unit: size=16 writesThrough=false captured=false
   pointer table: size=184 writesThrough=false captured=false passedTo=isPushCall#1
-  pointer expr: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer expr: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 ParentTable.parentOf#1 isPushCall#2
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
   local +1:7 list: Node | null (let)
@@ -4916,7 +4939,7 @@ function isPartsUse(unit: AnalysisUnit, table: TypeTable, ref: Node): boolean ->
   calls: ParentTable.parentOf isJoinCall isPushCall nish_panic_index nish_str_eq
   pointer unit: size=16 writesThrough=false captured=false
   pointer table: size=184 writesThrough=false captured=false passedTo=isPushCall#1 isJoinCall#1
-  pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isPushCall#2 isJoinCall#2
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)
   local +1:9 access: Node | null (const)
@@ -4972,7 +4995,7 @@ function enclosingBlock(unit: AnalysisUnit, decl: Node): Node | null -> @src_ana
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf
   pointer unit: size=16 writesThrough=false captured=false
-  pointer decl: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer decl: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:7 node: Node | null (let)
   callee +0:27 ParentTable.parentOf -> @ParentTable.parentOf
@@ -5082,18 +5105,20 @@ function isPointerParam(table: TypeTable, type: i32): boolean -> @isPointerParam
   callee +4:44 TypeTable.resultAllScalar -> @TypeTable.resultAllScalar
   callee +6:10 TypeTable.isStruct -> @TypeTable.isStruct
   callee +6:35 TypeTable.isArray -> @TypeTable.isArray
-function answersScalar(table: TypeTable, sig: FunctionSig): boolean -> @answersScalar
+function takesArray(table: TypeTable, callee: FunctionSig, index: i32): boolean -> @takesArray [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isScalarArgument
-  pointer table: size=184 writesThrough=false captured=false passedTo=isScalarArgument#0
-  pointer sig: size=336 writesThrough=false captured=false
+  escaping: index
+  calls: TypeTable.isArray TypeTable.stripNull
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isArray#0 TypeTable.stripNull#0
+  pointer callee: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:32 isScalarArgument -> @isScalarArgument
+  callee +0:53 TypeTable.isArray -> @TypeTable.isArray
+  callee +0:67 TypeTable.stripNull -> @TypeTable.stripNull
 function FactCollector.constructor(this: FactCollector, unit: AnalysisUnit, table: TypeTable, opts: Options, sig: FunctionSig, facts: FunctionFacts, known: FactsTable | null): void -> @FactCollector.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: facts known opts sig table unit
   calls: StringMap.constructor nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   pointer unit: size=16 writesThrough=true captured=true
   pointer table: size=184 writesThrough=true captured=true
   pointer opts: size=256 writesThrough=true captured=true
@@ -5102,11 +5127,13 @@ function FactCollector.constructor(this: FactCollector, unit: AnalysisUnit, tabl
   pointer known: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:22 new StringMap -> @StringMap.constructor
+  callee +3:21 new StringMap -> @StringMap.constructor
+  callee +4:25 new StringMap -> @StringMap.constructor
 function FactCollector.declarationOf(this: FactCollector, body: Node, local: Local): Node | null -> @FactCollector.declarationOf [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: StringMap.get gatherDeclarations nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   pointer body: size=40 writesThrough=true captured=true passedTo=gatherDeclarations#1
   pointer local: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5118,7 +5145,7 @@ function FactCollector.declarationOf(this: FactCollector, body: Node, local: Loc
 function FactCollector.paramRef(this: FactCollector, node: Node): string -> @FactCollector.paramRef [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 local: Local | null (const)
@@ -5128,7 +5155,7 @@ function FactCollector.noteSite(this: FactCollector, node: Node, kind: i32, prov
   sharedWrite: +0:7
   escaping: callee kind proven
   calls: Options.recordsPanics PanicSite.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=PanicSite.constructor#1
   stackSites=0 stackLocals=0
   callee -1:9 Options.recordsPanics -> @Options.recordsPanics
@@ -5138,14 +5165,14 @@ function FactCollector.orderSites(this: FactCollector, from: i32, to: i32): void
   sharedWrite: +0:7
   escaping: from
   calls: nish_panic_index nish_panic_overflow
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:9 k: i32 (let)
 function FactCollector.noteCall(this: FactCollector, node: Node, callee: FunctionSig): void -> @FactCollector.noteCall [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteSite
   calls: FactCollector.noteContractBreak FactCollector.noteSite faultLiteralProven faultProven isArraySliceInstance isAtomicArrayMethod isCallerContract isFaultGuard isSpawnEntry isVoidSpawn isWindowGuard nish_panic_index parallelRoleOf seedsHashKey
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteContractBreak#0 FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteContractBreak#0 FactCollector.noteSite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteSite#1 faultProven#2 faultLiteralProven#2 FactCollector.noteSite#1 FactCollector.noteSite#1 FactCollector.noteContractBreak#1 FactCollector.noteSite#1
   pointer callee: size=336 writesThrough=true captured=true passedTo=isSpawnEntry#0 isVoidSpawn#0 isArraySliceInstance#0 parallelRoleOf#0 isAtomicArrayMethod#0 seedsHashKey#1 isWindowGuard#0 isFaultGuard#0 faultProven#3 faultLiteralProven#3 isCallerContract#0 FactCollector.noteContractBreak#2
   stackSites=0 stackLocals=0
@@ -5186,7 +5213,7 @@ function FactCollector.noteContractBreak(this: FactCollector, node: Node, callee
   sharedWrite: +0:7
   escaping: faultHeld windowHeld
   calls: ContractBreak.constructor contractViolation isCallerContract nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=contractViolation#2 ContractBreak.constructor#1
   pointer callee: size=336 writesThrough=true captured=true passedTo=isCallerContract#0 contractViolation#3
   stackSites=0 stackLocals=0
@@ -5199,7 +5226,7 @@ function FactCollector.noteCaptures(this: FactCollector, arrow: Node, lifted: Fu
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via captureTarget
   calls: FactCollector.noteCaptured arrowCallee captureTarget nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteCaptured#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteCaptured#0
   pointer arrow: size=40 writesThrough=true captured=true passedTo=arrowCallee#2
   pointer lifted: size=336 writesThrough=true captured=true passedTo=captureTarget#1
   stackSites=0 stackLocals=0
@@ -5214,7 +5241,7 @@ function FactCollector.noteCaptured(this: FactCollector, source: Local, target: 
   sharedWrite: +0:7
   escaping: via
   calls: ArgEdge.constructor DirtMark.constructor FactCollector.escapeParam FactCollector.localPathAt FactCollector.ownEdge FunctionFacts.pointerParam MemPath.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.escapeParam#0 FactCollector.localPathAt#0 FactCollector.ownEdge#0 FactCollector.escapeParam#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.escapeParam#0 FactCollector.localPathAt#0 FactCollector.ownEdge#0 FactCollector.escapeParam#0
   pointer source: size=64 writesThrough=true captured=true passedTo=FactCollector.localPathAt#1
   pointer target: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5236,7 +5263,7 @@ function FactCollector.escapeParam(this: FactCollector, name: string): void -> @
   sharedWrite: +0:7
   escaping: name
   calls: FactCollector.answerParam FunctionFacts.pointerParam
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.answerParam#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.answerParam#0
   stackSites=0 stackLocals=0
   callee -3:5 FactCollector.answerParam -> @FactCollector.answerParam
   local -2:11 pointer: PointerParamFacts | null (const)
@@ -5246,52 +5273,97 @@ function FactCollector.answerParam(this: FactCollector, name: string): void -> @
   sharedWrite: +0:7
   escaping: name
   calls: FunctionFacts.pointerParam StringSet.add
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -4:5 StringSet.add -> @StringSet.add
   callee -3:5 StringSet.add -> @StringSet.add
   local -2:11 pointer: PointerParamFacts | null (const)
   callee -2:21 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
 function FactCollector.noteUse(this: FactCollector, name: string, ref: Node): void -> @FactCollector.noteUse [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via FactCollector.noteUseFrom
   escaping: name
-  calls: FactCollector.answerParam FactCollector.answersNothingKept FactCollector.escapeParam FactCollector.handsStringElement FactCollector.isReturned FactCollector.pushedOntoJoinedParts FunctionFacts.pointerParam StringSet.add classifyUse nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pushedOntoJoinedParts#0 FactCollector.isReturned#0 FactCollector.answerParam#0 FactCollector.escapeParam#0 FactCollector.answersNothingKept#0 FactCollector.handsStringElement#0
-  pointer ref: size=40 writesThrough=true captured=true passedTo=classifyUse#2 FactCollector.pushedOntoJoinedParts#1 FactCollector.isReturned#1 FactCollector.answersNothingKept#1 FactCollector.handsStringElement#1
+  calls: FactCollector.noteUseFrom
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteUseFrom#0
+  pointer ref: size=40 writesThrough=true captured=true passedTo=FactCollector.noteUseFrom#2
   stackSites=0 stackLocals=0
-  local -19:11 found: ParamUse (const)
-  callee -19:19 classifyUse -> @classifyUse
-  local -18:11 pointer: PointerParamFacts | null (const)
-  callee -18:21 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
-  callee -16:11 FactCollector.pushedOntoJoinedParts -> @FactCollector.pushedOntoJoinedParts
-  callee -13:11 FactCollector.isReturned -> @FactCollector.isReturned
-  callee -12:9 FactCollector.answerParam -> @FactCollector.answerParam
-  callee -10:9 FactCollector.escapeParam -> @FactCollector.escapeParam
-  local -3:13 callee: FunctionSig | null (const)
-  callee -1:13 FactCollector.answersNothingKept -> @FactCollector.answersNothingKept
-  callee +4:18 StringSet.add -> @StringSet.add
-  callee +8:9 StringSet.add -> @StringSet.add
-  callee +14:12 FactCollector.handsStringElement -> @FactCollector.handsStringElement
-function FactCollector.answersNothingKept(this: FactCollector, ref: Node, callee: FunctionSig): boolean -> @FactCollector.answersNothingKept [method]
+  callee +0:5 FactCollector.noteUseFrom -> @FactCollector.noteUseFrom
+function FactCollector.noteUseFrom(this: FactCollector, name: string, ref: Node, source: i32): void -> @FactCollector.noteUseFrom [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via classifyUse
-  calls: FactCollector.isReturned answersScalar callHolding classifyUse
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.isReturned#0
-  pointer ref: size=40 writesThrough=true captured=true passedTo=callHolding#1
-  pointer callee: size=336 writesThrough=false captured=false passedTo=callHolding#2 answersScalar#1
+  sharedWrite: +0:9
+  escaping: name source
+  calls: FactCollector.answerParam FactCollector.answerUse FactCollector.escapeParam FactCollector.handsStringElement FactCollector.isReturned FactCollector.pushedOntoJoinedParts FunctionFacts.pointerParam StringSet.add callHolding classifyUse nish_array_grow takesArray
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pushedOntoJoinedParts#0 FactCollector.isReturned#0 FactCollector.answerParam#0 FactCollector.escapeParam#0 FactCollector.answerUse#0 FactCollector.handsStringElement#0
+  pointer ref: size=40 writesThrough=true captured=true passedTo=classifyUse#2 FactCollector.pushedOntoJoinedParts#1 FactCollector.isReturned#1 callHolding#1 FactCollector.answerUse#2 FactCollector.handsStringElement#1
   stackSites=0 stackLocals=0
-  local +0:11 call: Node | null (const)
-  callee +0:18 callHolding -> @callHolding
-  callee +4:9 answersScalar -> @answersScalar
-  local +7:11 kind: i32 (const)
-  callee +7:18 classifyUse -> @classifyUse
-  callee +8:76 FactCollector.isReturned -> @FactCollector.isReturned
+  local -20:11 found: ParamUse (const)
+  callee -20:19 classifyUse -> @classifyUse
+  local -19:11 pointer: PointerParamFacts | null (const)
+  callee -19:21 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
+  callee -17:11 FactCollector.pushedOntoJoinedParts -> @FactCollector.pushedOntoJoinedParts
+  callee -14:11 FactCollector.isReturned -> @FactCollector.isReturned
+  callee -13:9 FactCollector.answerParam -> @FactCollector.answerParam
+  callee -11:9 FactCollector.escapeParam -> @FactCollector.escapeParam
+  local -4:13 callee: FunctionSig | null (const)
+  local -2:15 call: Node | null (const)
+  callee -2:22 callHolding -> @callHolding
+  local -1:15 place: i32 (const)
+  local +6:15 answer: i32 (const)
+  callee +6:54 FactCollector.answerUse -> @FactCollector.answerUse
+  callee +7:42 takesArray -> @takesArray
+  callee +12:18 StringSet.add -> @StringSet.add
+  callee +16:9 StringSet.add -> @StringSet.add
+  callee +22:12 FactCollector.handsStringElement -> @FactCollector.handsStringElement
+function FactCollector.answerUse(this: FactCollector, name: string, call: Node, callee: FunctionSig, index: i32, place: i32): i32 -> @FactCollector.answerUse [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via FactCollector.valueUse
+  escaping: index name place
+  calls: FactCollector.valueUse TypeTable.stripNull nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.valueUse#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.valueUse#2
+  pointer callee: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 sameType: boolean (const)
+  callee +2:7 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +2:58 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +3:12 FactCollector.valueUse -> @FactCollector.valueUse
+function FactCollector.valueUse(this: FactCollector, name: string, node: Node, follow: boolean, source: i32): i32 -> @FactCollector.valueUse [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via classifyUse
+  escaping: name source
+  calls: FactCollector.isReturned FactCollector.noteUseFrom FactCollector.valueUse FunctionSig.body ParentTable.parentOf StringMap.get StringMap.set classifyUse collectRefs llvm.smax.i32 namedInArrow nish_panic_index nish_str_concat nish_str_from_i32 widestAnswer
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isReturned#0 FactCollector.noteUseFrom#0 FactCollector.valueUse#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.isReturned#1 classifyUse#2 FactCollector.noteUseFrom#2 widestAnswer#1 ParentTable.parentOf#1
+  stackSites=1 stackLocals=1
+  callee +0:9 FactCollector.isReturned -> @FactCollector.isReturned
+  local +3:11 found: ParamUse (const)
+  callee +3:19 classifyUse -> @classifyUse
+  local +4:11 kind: i32 (const)
+  callee +9:7 FactCollector.noteUseFrom -> @FactCollector.noteUseFrom
+  local +12:11 decl: Node | null (const)
+  callee +12:18 ParentTable.parentOf -> @ParentTable.parentOf
+  callee +12:45 widestAnswer -> @widestAnswer
+  local +16:11 program: CheckedProgram (const)
+  local +17:11 local: Local | null (const)
+  local +18:11 body: Node | null (const)
+  callee +18:18 FunctionSig.body -> @FunctionSig.body
+  callee +19:44 namedInArrow -> @namedInArrow
+  local +25:11 key: string (const)
+  local +26:11 from: i32 (const)
+  callee +26:18 StringMap.get -> @StringMap.get
+  callee +28:32 StringMap.get -> @StringMap.get
+  callee +30:5 StringMap.set -> @StringMap.set
+  local +31:11 refs: Node[] (const)
+  callee +32:5 collectRefs -> @collectRefs
+  local +33:9 use: i32 (let)
+  local +34:16 ref: Node (const)
+  callee +35:27 FactCollector.valueUse -> @FactCollector.valueUse
+  callee +37:5 StringMap.set -> @StringMap.set
 function FactCollector.handsStringElement(this: FactCollector, ref: Node): boolean -> @FactCollector.handsStringElement [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf nish_panic_index
-  pointer this: size=72 writesThrough=false captured=false
-  pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer this: size=88 writesThrough=false captured=false
+  pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:11 access: Node | null (const)
   callee +0:20 ParentTable.parentOf -> @ParentTable.parentOf
@@ -5302,7 +5374,7 @@ function FactCollector.pushedOntoJoinedParts(this: FactCollector, ref: Node): bo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via collectRefs
   calls: FactCollector.declarationOf FunctionSig.body TypeTable.isArray TypeTable.refOf collectRefs isJoinedParts pushedOnto
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.declarationOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.declarationOf#0
   pointer ref: size=40 writesThrough=false captured=false passedTo=pushedOnto#2
   stackSites=1 stackLocals=1
   local +0:11 parts: Local | null (const)
@@ -5318,8 +5390,8 @@ function FactCollector.pushedOntoJoinedParts(this: FactCollector, ref: Node): bo
 function FactCollector.isStackOwned(this: FactCollector, expr: Node): boolean -> @FactCollector.isStackOwned [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionFacts.holdsStackObject FunctionFacts.isStackSite nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=false captured=false
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer this: size=88 writesThrough=false captured=false
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 FunctionFacts.isStackSite#1
   stackSites=0 stackLocals=0
   local +0:11 e: Node (const)
   callee +0:15 unwrapParens -> @unwrapParens
@@ -5330,13 +5402,13 @@ function FactCollector.noteSharedWrite(this: FactCollector, node: Node): void ->
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: node
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function FactCollector.initialisesThis(this: FactCollector, receiver: Node): boolean -> @FactCollector.initialisesThis [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: unwrapParens
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   callee +0:36 unwrapParens -> @unwrapParens
@@ -5344,7 +5416,7 @@ function FactCollector.noteArrayWrite(this: FactCollector, node: Node, receiver:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.notePastWrite
   calls: FactCollector.isStackOwned FactCollector.notePastWrite FactCollector.noteSlotWrite
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.notePastWrite#0 FactCollector.isStackOwned#0 FactCollector.noteSlotWrite#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.notePastWrite#0 FactCollector.isStackOwned#0 FactCollector.noteSlotWrite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.notePastWrite#1 FactCollector.noteSlotWrite#1
   pointer receiver: size=40 writesThrough=true captured=true passedTo=FactCollector.isStackOwned#1 FactCollector.noteSlotWrite#2
   stackSites=0 stackLocals=0
@@ -5355,7 +5427,7 @@ function FactCollector.notePastWrite(this: FactCollector, node: Node): void -> @
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: FactCollector.noteSharedWrite
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSharedWrite#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.noteSharedWrite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSharedWrite#1
   stackSites=0 stackLocals=0
   callee -1:5 FactCollector.noteSharedWrite -> @FactCollector.noteSharedWrite
@@ -5364,9 +5436,9 @@ function FactCollector.noteSlotWrite(this: FactCollector, node: Node, receiver: 
   sharedWrite: +0:9
   escaping: node
   calls: FactCollector.notePastWrite FactCollector.noteSharedWrite FactCollector.pathOf FactCollector.pointerParamOf FactCollector.privateArrayOf nish_array_grow unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.privateArrayOf#0 FactCollector.pathOf#0 FactCollector.pointerParamOf#0 FactCollector.noteSharedWrite#0 FactCollector.notePastWrite#0 FactCollector.noteSharedWrite#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.privateArrayOf#0 FactCollector.pathOf#0 FactCollector.pointerParamOf#0 FactCollector.noteSharedWrite#0 FactCollector.notePastWrite#0 FactCollector.noteSharedWrite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSharedWrite#1 FactCollector.notePastWrite#1 FactCollector.noteSharedWrite#1
-  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 FactCollector.privateArrayOf#1 FactCollector.pathOf#1 FactCollector.pointerParamOf#1
   stackSites=0 stackLocals=0
   local -4:11 e: Node (const)
   callee -4:15 unwrapParens -> @unwrapParens
@@ -5384,8 +5456,8 @@ function FactCollector.notePointerStore(this: FactCollector, receiver: Node | nu
   sharedWrite: +0:7
   escaping: type
   calls: FactCollector.isStackOwned FactCollector.pathOf FactCollector.privateArrayOf MemPath.constructor isScalarArgument nish_alloc_struct nish_array_grow unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.privateArrayOf#0 FactCollector.isStackOwned#0 FactCollector.pathOf#0
-  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.privateArrayOf#0 FactCollector.isStackOwned#0 FactCollector.pathOf#0
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 FactCollector.privateArrayOf#1 FactCollector.isStackOwned#1 FactCollector.pathOf#1
   stackSites=0 stackLocals=0
   callee -4:22 isScalarArgument -> @isScalarArgument
   callee +0:33 new MemPath -> @MemPath.constructor
@@ -5397,7 +5469,7 @@ function FactCollector.notePointerStore(this: FactCollector, receiver: Node | nu
 function FactCollector.elementTypeOf(this: FactCollector, receiver: Node | null): i32 -> @FactCollector.elementTypeOf [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray TypeTable.refOf nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   local +0:11 type: i32 (const)
@@ -5408,7 +5480,7 @@ function FactCollector.pathOf(this: FactCollector, expr: Node): MemPath -> @Fact
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via FactCollector.pathFrom
   calls: FactCollector.pathFrom
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=FactCollector.pathFrom#1
   stackSites=0 stackLocals=0
   callee +0:12 FactCollector.pathFrom -> @FactCollector.pathFrom
@@ -5417,7 +5489,7 @@ function FactCollector.pathFrom(this: FactCollector, e: Node, depth: i32): MemPa
   sharedWrite: via FactCollector.pathFrom
   escaping: depth
   calls: FactCollector.localPathAt FactCollector.pathFrom FactCollector.plainArguments FactCollector.pointerParamOf FactCollector.readBackPath FactCollector.returnedPath MemPath.constructor nish_alloc_struct nish_panic_index nish_str_concat
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0 FactCollector.pathFrom#0 FactCollector.pathFrom#0 FactCollector.pointerParamOf#0 FactCollector.readBackPath#0 FactCollector.returnedPath#0 FactCollector.plainArguments#0 FactCollector.pointerParamOf#0 FactCollector.localPathAt#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0 FactCollector.pathFrom#0 FactCollector.pathFrom#0 FactCollector.pointerParamOf#0 FactCollector.readBackPath#0 FactCollector.returnedPath#0 FactCollector.plainArguments#0 FactCollector.pointerParamOf#0 FactCollector.localPathAt#0
   pointer e: size=40 writesThrough=false captured=false passedTo=FactCollector.pointerParamOf#1 FactCollector.readBackPath#1 FactCollector.returnedPath#1 FactCollector.plainArguments#1 FactCollector.pointerParamOf#1
   stackSites=0 stackLocals=0
   callee +0:14 FactCollector.pathFrom -> @FactCollector.pathFrom
@@ -5447,7 +5519,7 @@ function FactCollector.pathFrom(this: FactCollector, e: Node, depth: i32): MemPa
 function FactCollector.plainArguments(this: FactCollector, e: Node): boolean -> @FactCollector.plainArguments [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactCollector.isPlainValue nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0
   pointer e: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 types: i32[] (const)
@@ -5460,7 +5532,7 @@ function FactCollector.localPathAt(this: FactCollector, local: Local, depth: i32
   sharedWrite: +0:5
   escaping: depth
   calls: FactCollector.resolveLocal LocalPath.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.resolveLocal#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.resolveLocal#0
   pointer local: size=64 writesThrough=true captured=true passedTo=FactCollector.resolveLocal#1 LocalPath.constructor#1
   stackSites=0 stackLocals=0
   local -6:16 seen: LocalPath (const)
@@ -5471,7 +5543,7 @@ function FactCollector.resolveLocal(this: FactCollector, local: Local, depth: i3
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via FactCollector.ownKeyOf
   calls: FactCollector.declarationOf FactCollector.elementPath FactCollector.ownKeyOf FactCollector.pathFrom FunctionSig.body MemPath.constructor ParentTable.parentOf nish_alloc_struct nish_panic_index nish_panic_overflow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.ownKeyOf#0 FactCollector.declarationOf#0 FactCollector.elementPath#0 FactCollector.pathFrom#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.ownKeyOf#0 FactCollector.declarationOf#0 FactCollector.elementPath#0 FactCollector.pathFrom#0
   pointer local: size=64 writesThrough=true captured=true passedTo=FactCollector.ownKeyOf#1 FactCollector.declarationOf#2
   stackSites=0 stackLocals=0
   local +0:11 key: string (const)
@@ -5493,8 +5565,8 @@ function FactCollector.elementPath(this: FactCollector, iterable: Node, depth: i
   sharedWrite: via FactCollector.pathFrom
   escaping: depth
   calls: FactCollector.isCollectionType FactCollector.pathFrom MemPath.constructor TypeTable.isArray nish_alloc_struct nish_panic_index nish_str_concat unwrapParens walkTable
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isCollectionType#0 FactCollector.pathFrom#0
-  pointer iterable: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isCollectionType#0 FactCollector.pathFrom#0
+  pointer iterable: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 walkTable#0 FactCollector.pathFrom#1
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
   local +1:11 e: Node (const)
@@ -5512,7 +5584,7 @@ function FactCollector.isCollectionType(this: FactCollector, type: i32): boolean
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf isCollectionStruct
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 info: StructInfo | null (const)
   callee +0:37 TypeTable.isStruct -> @TypeTable.isStruct
@@ -5524,8 +5596,8 @@ function FactCollector.readBackPath(this: FactCollector, call: Node, depth: i32)
   sharedWrite: via FactCollector.pathFrom
   escaping: depth
   calls: FactCollector.pathFrom MemPath.constructor isCollectionStruct isMapRoute nish_alloc_struct nish_panic_index nish_str_concat tableReceiver
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=tableReceiver#1
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=tableReceiver#1 FactCollector.pathFrom#1
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
   local +1:11 callee: FunctionSig | null (const)
@@ -5541,7 +5613,7 @@ function FactCollector.returnedPath(this: FactCollector, call: Node, depth: i32)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via FactCollector.pathFrom
   calls: FactCollector.pathFrom MemPath.constructor nish_alloc_struct nish_panic_index nish_panic_overflow returnedParameter
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pathFrom#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 callee: FunctionSig | null (const)
@@ -5555,7 +5627,7 @@ function FactCollector.ownKeyOf(this: FactCollector, local: Local): string -> @F
   sharedWrite: +0:5
   escaping: local
   calls: FactCollector.declarationOf FactCollector.isWipedFreshSecret FactCollector.noteFreshInit FactCollector.noteStore FunctionSig.body nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.declarationOf#0 FactCollector.isWipedFreshSecret#0 FactCollector.noteFreshInit#0 FactCollector.noteStore#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.declarationOf#0 FactCollector.isWipedFreshSecret#0 FactCollector.noteFreshInit#0 FactCollector.noteStore#0
   pointer local: size=64 writesThrough=true captured=true passedTo=FactCollector.declarationOf#2 FactCollector.isWipedFreshSecret#1
   stackSites=0 stackLocals=0
   local -15:11 at: i32 (const)
@@ -5574,7 +5646,7 @@ function FactCollector.isWipedFreshSecret(this: FactCollector, local: Local, ini
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via collectRefs
   calls: FunctionSig.body ParentTable.parentOf collectRefs nish_panic_index secretRoleOf unwrapParens
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false passedTo=collectRefs#2
   pointer init: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -5600,7 +5672,7 @@ function FactCollector.noteFreshInit(this: FactCollector, key: string, init: Nod
   sharedWrite: +0:13
   escaping: key
   calls: CheckedProgram.struct DirtMark.constructor FactCollector.noteImplicitInit FactCollector.noteMade FactCollector.noteStore FactCollector.valueOf TypeTable.isStruct TypeTable.nameOf constructorOf intrinsicType nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteStore#0 FactCollector.noteStore#0 FactCollector.noteStore#0 FactCollector.valueOf#0 FactCollector.noteImplicitInit#0 FactCollector.noteMade#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteStore#0 FactCollector.noteStore#0 FactCollector.noteStore#0 FactCollector.valueOf#0 FactCollector.noteImplicitInit#0 FactCollector.noteMade#0
   pointer init: size=40 writesThrough=false captured=false passedTo=intrinsicType#1
   stackSites=0 stackLocals=0
   local -27:11 program: CheckedProgram (const)
@@ -5632,7 +5704,7 @@ function FactCollector.noteMade(this: FactCollector, mark: DirtMark, ctor: Funct
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: FactCollector.valueOf nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.valueOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.valueOf#0
   pointer mark: size=72 writesThrough=true captured=false
   pointer ctor: size=336 writesThrough=false captured=false
   pointer args: size=0 writesThrough=false captured=false
@@ -5644,7 +5716,7 @@ function FactCollector.noteMade(this: FactCollector, mark: DirtMark, ctor: Funct
 function FactCollector.freshCallee(this: FactCollector, v: Node): string -> @FactCollector.freshCallee [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactCollector.isPlainValue FunctionSig.foreign nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0
   pointer v: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
@@ -5659,7 +5731,7 @@ function FactCollector.noteReturnsFresh(this: FactCollector, body: Node): void -
   sharedWrite: +0:5
   escaping: body
   calls: FactCollector.isFreshAnswer FunctionSig.foreign nish_array_grow returnsAndBindings
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isFreshAnswer#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isFreshAnswer#0
   pointer body: size=40 writesThrough=true captured=true passedTo=returnsAndBindings#0 FactCollector.isFreshAnswer#1
   stackSites=2 stackLocals=2
   local -18:11 sig: FunctionSig (const)
@@ -5676,9 +5748,9 @@ function FactCollector.isFreshAnswer(this: FactCollector, body: Node, e: Node, c
   sharedWrite: +0:9
   escaping: depth
   calls: CheckedProgram.struct FactCollector.areFreshAnswers FactCollector.declarationOf FactCollector.isFreshAnswer FactCollector.isPlainValue FunctionSig.foreign TypeTable.isArray TypeTable.isStruct TypeTable.nameOf TypeTable.refOf constructorOf implicitCtors intrinsicType isFreshArrayLocal nish_array_grow nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.areFreshAnswers#0 FactCollector.areFreshAnswers#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isPlainValue#0 FactCollector.declarationOf#0 FactCollector.areFreshAnswers#0
-  pointer body: size=40 writesThrough=true captured=true passedTo=FactCollector.areFreshAnswers#1 FactCollector.areFreshAnswers#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.declarationOf#1 FactCollector.areFreshAnswers#1
-  pointer e: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.areFreshAnswers#0 FactCollector.areFreshAnswers#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isFreshAnswer#0 FactCollector.isPlainValue#0 FactCollector.declarationOf#0 FactCollector.areFreshAnswers#0
+  pointer body: size=40 writesThrough=true captured=true passedTo=FactCollector.areFreshAnswers#1 FactCollector.areFreshAnswers#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.isFreshAnswer#1 FactCollector.declarationOf#1 isFreshArrayLocal#2 FactCollector.areFreshAnswers#1
+  pointer e: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 intrinsicType#1
   pointer calls: size=0 writesThrough=true captured=false passedTo=FactCollector.areFreshAnswers#3 FactCollector.areFreshAnswers#3 FactCollector.isFreshAnswer#3 FactCollector.isFreshAnswer#3 FactCollector.isFreshAnswer#3 FactCollector.areFreshAnswers#3
   pointer ctors: size=0 writesThrough=true captured=false passedTo=implicitCtors#1 FactCollector.areFreshAnswers#4 FactCollector.areFreshAnswers#4 FactCollector.isFreshAnswer#4 FactCollector.isFreshAnswer#4 FactCollector.isFreshAnswer#4 FactCollector.areFreshAnswers#4
   stackSites=0 stackLocals=0
@@ -5717,7 +5789,7 @@ function FactCollector.areFreshAnswers(this: FactCollector, body: Node, parts: N
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.isFreshAnswer
   calls: FactCollector.isFreshAnswer
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isFreshAnswer#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isFreshAnswer#0
   pointer body: size=40 writesThrough=true captured=true passedTo=FactCollector.isFreshAnswer#1
   pointer parts: size=0 writesThrough=false captured=false
   pointer calls: size=0 writesThrough=true captured=false passedTo=FactCollector.isFreshAnswer#3
@@ -5730,7 +5802,7 @@ function FactCollector.noteImplicitInit(this: FactCollector, key: string, info: 
   sharedWrite: +0:7
   escaping: key
   calls: DirtMark.constructor implicitCtors nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer info: size=224 writesThrough=false captured=false passedTo=implicitCtors#0
   stackSites=1 stackLocals=1
   local -7:11 ctors: string[] (const)
@@ -5742,7 +5814,7 @@ function FactCollector.noteSlotStore(this: FactCollector, slot: MemPath, value: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactCollector.noteStore FactCollector.valueOf ParamStore.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteStore#0 FactCollector.valueOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteStore#0 FactCollector.valueOf#0
   pointer slot: size=24 writesThrough=false captured=false
   pointer value: size=40 writesThrough=true captured=true passedTo=FactCollector.noteStore#3 FactCollector.valueOf#1
   stackSites=0 stackLocals=0
@@ -5755,8 +5827,8 @@ function FactCollector.noteStore(this: FactCollector, key: string, steps: string
   sharedWrite: +0:5
   escaping: key steps
   calls: DirtMark.constructor FactCollector.noteMade FactCollector.valueOf TypeTable.isStruct constructorOf intrinsicType nish_alloc_struct nish_array_grow nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.valueOf#0 FactCollector.noteMade#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=FactCollector.valueOf#1 unwrapParens#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.valueOf#0 FactCollector.noteMade#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=FactCollector.valueOf#1 unwrapParens#0 intrinsicType#1
   stackSites=0 stackLocals=0
   local -28:11 desc: ValueDesc (const)
   callee -28:18 FactCollector.valueOf -> @FactCollector.valueOf
@@ -5776,7 +5848,7 @@ function FactCollector.isPlainValue(this: FactCollector, type: i32): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isMaybe TypeTable.isRanged TypeTable.refOf TypeTable.stripNull isScalarArgument
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 table: TypeTable (const)
   local +1:9 t: i32 (let)
@@ -5790,7 +5862,7 @@ function FactCollector.valueOf(this: FactCollector, value: Node): ValueDesc -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: via FactCollector.describe
   calls: FactCollector.describe ValueDesc.constructor nish_alloc_struct
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.describe#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.describe#0
   pointer value: size=40 writesThrough=true captured=true passedTo=FactCollector.describe#1
   stackSites=0 stackLocals=0
   local +0:11 desc: ValueDesc (const)
@@ -5800,8 +5872,8 @@ function FactCollector.describe(this: FactCollector, value: Node, desc: ValueDes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: FactCollector.describe FactCollector.freshCallee FactCollector.isPlainValue FactCollector.pathOf TypeTable.isArray TypeTable.isStruct constructorOf intrinsicType nish_array_grow nish_panic_index nish_str_eq unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.freshCallee#0 FactCollector.pathOf#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.describe#0 FactCollector.freshCallee#0 FactCollector.pathOf#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 intrinsicType#1 FactCollector.freshCallee#1 FactCollector.pathOf#1
   pointer desc: size=56 writesThrough=true captured=false passedTo=FactCollector.describe#2 FactCollector.describe#2 FactCollector.describe#2 FactCollector.describe#2 FactCollector.describe#2 FactCollector.describe#2 FactCollector.describe#2 FactCollector.describe#2
   stackSites=0 stackLocals=0
   local -16:11 program: CheckedProgram (const)
@@ -5834,8 +5906,8 @@ function FactCollector.noteOwnStore(this: FactCollector, node: Node): void -> @F
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteSlotStore
   calls: FactCollector.noteSlotStore FactCollector.pathOf MemPath.constructor arrayMethodName isAssignmentOperator methodReceiver nish_panic_index nish_str_concat nish_str_eq unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteSlotStore#0 FactCollector.pathOf#0 FactCollector.pathOf#0 FactCollector.noteSlotStore#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=arrayMethodName#2 methodReceiver#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteSlotStore#0 FactCollector.pathOf#0 FactCollector.pathOf#0 FactCollector.noteSlotStore#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=arrayMethodName#2 methodReceiver#0 FactCollector.pathOf#1
   stackSites=1 stackLocals=1
   callee +0:42 isAssignmentOperator -> @isAssignmentOperator
   local +1:13 target: Node (const)
@@ -5857,7 +5929,7 @@ function FactCollector.noteEscape(this: FactCollector, node: Node): void -> @Fac
   sharedWrite: +0:7
   escaping: node
   calls: DirtMark.constructor FactCollector.followsUse FactCollector.isPlainValue FactCollector.pathOf ParentTable.parentOf nish_alloc_struct nish_array_grow nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.followsUse#0 FactCollector.pathOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.followsUse#0 FactCollector.pathOf#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.pathOf#1
   stackSites=0 stackLocals=0
   local -36:11 program: CheckedProgram (const)
@@ -5874,8 +5946,8 @@ function FactCollector.noteEscape(this: FactCollector, node: Node): void -> @Fac
 function FactCollector.followsUse(this: FactCollector, parent: Node, at: Node): boolean -> @FactCollector.followsUse [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf fusedCalleesOf isAssignmentOperator isCollectionStruct keepsArguments nish_panic_index nish_str_eq tableReceiver
-  pointer this: size=72 writesThrough=false captured=false
-  pointer parent: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer this: size=88 writesThrough=false captured=false
+  pointer parent: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 fusedCalleesOf#2 tableReceiver#1 keepsArguments#1
   pointer at: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
@@ -5894,7 +5966,7 @@ function FactCollector.followsUse(this: FactCollector, parent: Node, at: Node): 
 function FactCollector.privateArrayOf(this: FactCollector, e: Node): PrivateArray | null -> @FactCollector.privateArrayOf [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer e: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 local: Local | null (const)
@@ -5902,7 +5974,7 @@ function FactCollector.privateArrayOf(this: FactCollector, e: Node): PrivateArra
 function FactCollector.pointerParamOf(this: FactCollector, e: Node): PointerParamFacts | null -> @FactCollector.pointerParamOf [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactCollector.paramRef FunctionFacts.pointerParam
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.paramRef#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.paramRef#0
   pointer e: size=40 writesThrough=false captured=false passedTo=FactCollector.paramRef#1
   stackSites=0 stackLocals=0
   local +0:11 param: string (const)
@@ -5912,7 +5984,7 @@ function FactCollector.findPrivateArrays(this: FactCollector, node: Node): void 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.notePrivateArray
   calls: FactCollector.findPrivateArrays FactCollector.notePrivateArray nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.notePrivateArray#0 FactCollector.findPrivateArrays#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.notePrivateArray#0 FactCollector.findPrivateArrays#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:18 decl: Node (const)
@@ -5923,8 +5995,8 @@ function FactCollector.findPrivateArrays(this: FactCollector, node: Node): void 
 function FactCollector.isReturned(this: FactCollector, ref: Node): boolean -> @FactCollector.isReturned [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf widestAnswer
-  pointer this: size=72 writesThrough=false captured=false
-  pointer ref: size=40 writesThrough=true captured=true passedTo=widestAnswer#1
+  pointer this: size=88 writesThrough=false captured=false
+  pointer ref: size=40 writesThrough=true captured=true passedTo=widestAnswer#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:11 parent: Node | null (const)
   callee +0:20 ParentTable.parentOf -> @ParentTable.parentOf
@@ -5933,7 +6005,7 @@ function FactCollector.notePrivateArray(this: FactCollector, local: Local, decl:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: ArgEdge.constructor FactCollector.callAround FactCollector.heldByOf FactCollector.holdArray FactCollector.isReturned FactCollector.ownEdge FactCollector.ownKeyOf FunctionSig.body MemPath.constructor PrivateArray.constructor TypeTable.refOf classifyUse collectRefs inlineElementStruct isFreshArrayLocal namedInArrow nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isReturned#0 FactCollector.ownKeyOf#0 FactCollector.ownEdge#0 FactCollector.callAround#0 FactCollector.holdArray#0 FactCollector.heldByOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isReturned#0 FactCollector.ownKeyOf#0 FactCollector.ownEdge#0 FactCollector.callAround#0 FactCollector.holdArray#0 FactCollector.heldByOf#0
   pointer local: size=64 writesThrough=true captured=true passedTo=isFreshArrayLocal#1 namedInArrow#2 collectRefs#2 PrivateArray.constructor#1 FactCollector.ownKeyOf#1
   pointer decl: size=40 writesThrough=false captured=false passedTo=isFreshArrayLocal#2
   stackSites=3 stackLocals=3
@@ -5973,8 +6045,8 @@ function FactCollector.notePrivateArray(this: FactCollector, local: Local, decl:
 function FactCollector.callAround(this: FactCollector, ref: Node): Node | null -> @FactCollector.callAround [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: ParentTable.parentOf
-  pointer this: size=72 writesThrough=false captured=false
-  pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer this: size=88 writesThrough=false captured=false
+  pointer ref: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 ParentTable.parentOf#1
   stackSites=0 stackLocals=0
   local +0:9 at: Node | null (let)
   callee +0:27 ParentTable.parentOf -> @ParentTable.parentOf
@@ -5985,15 +6057,15 @@ function FactCollector.holdArray(this: FactCollector, key: string, holder: strin
   sharedWrite: +0:9
   escaping: holder
   calls: nish_str_eq
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:16 edge: ArgEdge (const)
 function FactCollector.noteArguments(this: FactCollector, call: Node, callee: FunctionSig): void -> @FactCollector.noteArguments [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: FactCollector.heldByOf FactCollector.noteArgument FactCollector.noteArgumentList FactCollector.noteTableStores FactCollector.noteWholeReach FactCollector.valueOf isCollectionStruct methodReceiver nish_array_grow nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteArgumentList#0 FactCollector.heldByOf#0 FactCollector.noteWholeReach#0 FactCollector.noteTableStores#0 FactCollector.noteArgument#0 FactCollector.valueOf#0 FactCollector.noteArgumentList#0 FactCollector.noteArgumentList#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.heldByOf#1 methodReceiver#0 FactCollector.noteTableStores#1
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteArgumentList#0 FactCollector.heldByOf#0 FactCollector.noteWholeReach#0 FactCollector.noteTableStores#0 FactCollector.noteArgument#0 FactCollector.valueOf#0 FactCollector.noteArgumentList#0 FactCollector.noteArgumentList#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.heldByOf#1 methodReceiver#0 FactCollector.noteWholeReach#2 FactCollector.noteTableStores#2 FactCollector.noteArgument#2 FactCollector.noteTableStores#1
   pointer callee: size=336 writesThrough=false captured=false passedTo=FactCollector.noteArgumentList#1 FactCollector.noteArgument#1 FactCollector.noteArgumentList#1 FactCollector.noteArgumentList#1
   stackSites=0 stackLocals=0
   local -5:13 first: i32 (const)
@@ -6024,7 +6096,7 @@ function FactCollector.heldByOf(this: FactCollector, call: Node): string -> @Fac
   sharedWrite: via FactCollector.ownKeyOf
   escaping: call
   calls: FactCollector.ownKeyOf ParentTable.parentOf nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.ownKeyOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.ownKeyOf#0
   pointer call: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:9 at: Node (let)
@@ -6037,7 +6109,7 @@ function FactCollector.noteArgumentList(this: FactCollector, callee: FunctionSig
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteArgument
   calls: FactCollector.noteArgument nish_panic_overflow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteArgument#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteArgument#0
   pointer callee: size=336 writesThrough=false captured=false passedTo=FactCollector.noteArgument#1
   pointer args: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -6048,9 +6120,9 @@ function FactCollector.noteArgument(this: FactCollector, callee: FunctionSig, ar
   sharedWrite: +0:5
   escaping: index
   calls: ArgEdge.constructor FactCollector.ownEdge FactCollector.pathOf FactCollector.pointerParamOf FactCollector.privateArrayOf FunctionSig.isCompileTime MemPath.constructor isScalarArgument nish_alloc_struct nish_array_grow nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.privateArrayOf#0 FactCollector.pointerParamOf#0 FactCollector.pathOf#0 FactCollector.ownEdge#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.privateArrayOf#0 FactCollector.pointerParamOf#0 FactCollector.pathOf#0 FactCollector.ownEdge#0
   pointer callee: size=336 writesThrough=false captured=false passedTo=FunctionSig.isCompileTime#0
-  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 FactCollector.privateArrayOf#1 FactCollector.pointerParamOf#1 FactCollector.pathOf#1
   stackSites=0 stackLocals=0
   local -15:11 e: Node (const)
   callee -15:15 unwrapParens -> @unwrapParens
@@ -6071,7 +6143,7 @@ function FactCollector.noteLeak(this: FactCollector, node: Node): void -> @FactC
   sharedWrite: +0:5
   escaping: node
   calls: FactCollector.isPlainValue FactCollector.keepsNamed FactCollector.pathOf FunctionFacts.pointerParam ParentTable.parentOf nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.pathOf#0 FactCollector.keepsNamed#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.pathOf#0 FactCollector.keepsNamed#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.pathOf#1 FactCollector.keepsNamed#1
   stackSites=0 stackLocals=0
   local -42:11 k: NodeKind (const)
@@ -6094,11 +6166,11 @@ function FactCollector.keepsNamed(this: FactCollector, node: Node, at: Node, par
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.callKeeps
   calls: FactCollector.callKeeps ParentTable.parentOf nish_panic_index nish_str_eq
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.callKeeps#0 FactCollector.callKeeps#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.callKeeps#0 FactCollector.callKeeps#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.callKeeps#2 FactCollector.callKeeps#2
   pointer at: size=40 writesThrough=false captured=false
-  pointer parent: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1
-  pointer pointer: size=88 writesThrough=false captured=false passedTo=FactCollector.callKeeps#3 FactCollector.callKeeps#3
+  pointer parent: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 FactCollector.callKeeps#1 ParentTable.parentOf#1 FactCollector.callKeeps#1
+  pointer pointer: size=112 writesThrough=false captured=false passedTo=FactCollector.callKeeps#3 FactCollector.callKeeps#3
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
   local +1:11 pk: NodeKind (const)
@@ -6114,10 +6186,10 @@ function FactCollector.callKeeps(this: FactCollector, call: Node, arg: Node, poi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactCollector.isPlainValue FactCollector.meetsArgument FactCollector.pathOf FactCollector.typesMeet FunctionSig.body boundParamIndex methodReceiver nish_array_grow nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.pathOf#0 FactCollector.typesMeet#0 FactCollector.meetsArgument#0 FactCollector.meetsArgument#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=FactCollector.pathOf#1 boundParamIndex#0 methodReceiver#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.pathOf#0 FactCollector.typesMeet#0 FactCollector.meetsArgument#0 FactCollector.meetsArgument#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=FactCollector.pathOf#1 boundParamIndex#0 methodReceiver#0 unwrapParens#0 FactCollector.meetsArgument#1
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 boundParamIndex#2 FactCollector.meetsArgument#2 FactCollector.meetsArgument#2
-  pointer pointer: size=88 writesThrough=false captured=false
+  pointer pointer: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -16:11 program: CheckedProgram (const)
   local -15:11 callee: FunctionSig | null (const)
@@ -6140,7 +6212,7 @@ function FactCollector.meetsArgument(this: FactCollector, other: Node, arg: Node
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.pointerArgument
   calls: FactCollector.pointerArgument FactCollector.typesMeet nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pointerArgument#0 FactCollector.typesMeet#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pointerArgument#0 FactCollector.typesMeet#0
   pointer other: size=40 writesThrough=true captured=true passedTo=FactCollector.pointerArgument#1 unwrapParens#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
@@ -6153,7 +6225,7 @@ function FactCollector.typesMeet(this: FactCollector, a: i32, b: i32): boolean -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
   calls: FactCollector.isPlainValue FactCollector.reachedTypes TypeTable.stripNull
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0
   stackSites=2 stackLocals=2
   callee +0:15 FactCollector.isPlainValue -> @FactCollector.isPlainValue
   callee +0:33 TypeTable.stripNull -> @TypeTable.stripNull
@@ -6167,7 +6239,7 @@ function FactCollector.reachedTypes(this: FactCollector, from: i32, out: i32[]):
   sharedWrite: +0:5
   escaping: from
   calls: CheckedProgram.struct FactCollector.isCollectionType FactCollector.isPlainValue FactCollector.reachedTypes TypeTable.errOf TypeTable.kindOf TypeTable.nameOf TypeTable.refOf TypeTable.stripNull nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0 FactCollector.isCollectionType#0 FactCollector.reachedTypes#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0 FactCollector.reachedTypes#0 FactCollector.isCollectionType#0 FactCollector.reachedTypes#0
   pointer out: size=0 writesThrough=true captured=false passedTo=FactCollector.reachedTypes#2 FactCollector.reachedTypes#2 FactCollector.reachedTypes#2 FactCollector.reachedTypes#2
   stackSites=0 stackLocals=0
   local -8:11 table: TypeTable (const)
@@ -6192,7 +6264,7 @@ function FactCollector.pointerArgument(this: FactCollector, e: Node): boolean ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.pathOf
   calls: FactCollector.isPlainValue FactCollector.pathOf nish_panic_index unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.pathOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isPlainValue#0 FactCollector.pathOf#0
   pointer e: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 FactCollector.pathOf#1
   stackSites=0 stackLocals=0
   callee +0:8 FactCollector.isPlainValue -> @FactCollector.isPlainValue
@@ -6202,8 +6274,8 @@ function FactCollector.visit(this: FactCollector, node: Node): void -> @FactColl
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: CheckedProgram.floatRemainderOf FactCollector.addCallee FactCollector.addUserCallee FactCollector.collectArrayFacts FactCollector.collectClassFacts FactCollector.collectDivisionFacts FactCollector.collectIdentifierBuiltinFacts FactCollector.collectNamespacePropertyFacts FactCollector.collectOverflowFacts FactCollector.collectRangeFacts FactCollector.collectResultFacts FactCollector.collectStringFacts FactCollector.noteCall FactCollector.noteCaptured FactCollector.noteCaptures FactCollector.noteEscape FactCollector.noteLeak FactCollector.noteOwnStore FactCollector.notePastWrite FactCollector.noteTableStores FactCollector.noteUse FactCollector.noteWholeReach FactCollector.orderSites FactCollector.paramRef FactCollector.visit StringSet.add TypeTable.isMaybe callsClosure fusedCalleesOf isChannelReader isCountedLoop methodReceiver nish_panic_index tableReceiver valueReaderOf walkMethodsOf walkTable
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteLeak#0 FactCollector.noteCaptures#0 FactCollector.noteCaptured#0 FactCollector.addUserCallee#0 FactCollector.noteCall#0 FactCollector.noteWholeReach#0 FactCollector.noteTableStores#0 FactCollector.addCallee#0 FactCollector.noteCall#0 FactCollector.notePastWrite#0 FactCollector.addUserCallee#0 FactCollector.noteCall#0 FactCollector.noteWholeReach#0 FactCollector.addUserCallee#0 FactCollector.addUserCallee#0 FactCollector.noteCall#0 FactCollector.noteWholeReach#0 FactCollector.paramRef#0 FactCollector.noteUse#0 FactCollector.collectStringFacts#0 FactCollector.noteOwnStore#0 FactCollector.noteEscape#0 FactCollector.collectClassFacts#0 FactCollector.collectResultFacts#0 FactCollector.collectArrayFacts#0 FactCollector.collectDivisionFacts#0 FactCollector.collectOverflowFacts#0 FactCollector.collectRangeFacts#0 FactCollector.collectNamespacePropertyFacts#0 FactCollector.collectIdentifierBuiltinFacts#0 FactCollector.orderSites#0 FactCollector.visit#0 FactCollector.orderSites#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteLeak#1 FactCollector.noteCaptures#1 isCountedLoop#2 fusedCalleesOf#2 tableReceiver#1 FactCollector.addUserCallee#2 FactCollector.noteCall#1 FactCollector.noteTableStores#1 FactCollector.addCallee#2 FactCollector.noteCall#1 FactCollector.notePastWrite#1 FactCollector.addUserCallee#2 FactCollector.noteCall#1 methodReceiver#0 CheckedProgram.floatRemainderOf#1 FactCollector.addUserCallee#2 FactCollector.addUserCallee#2 FactCollector.noteCall#1 FactCollector.paramRef#1 FactCollector.noteUse#2 FactCollector.collectStringFacts#1 FactCollector.noteOwnStore#1 FactCollector.noteEscape#1 FactCollector.collectClassFacts#1 FactCollector.collectResultFacts#1 FactCollector.collectArrayFacts#1 FactCollector.collectDivisionFacts#1 FactCollector.collectOverflowFacts#1 FactCollector.collectRangeFacts#1 FactCollector.collectNamespacePropertyFacts#1 FactCollector.collectIdentifierBuiltinFacts#1
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteLeak#0 FactCollector.noteCaptures#0 FactCollector.noteCaptured#0 FactCollector.addUserCallee#0 FactCollector.noteCall#0 FactCollector.noteWholeReach#0 FactCollector.noteTableStores#0 FactCollector.addCallee#0 FactCollector.noteCall#0 FactCollector.notePastWrite#0 FactCollector.addUserCallee#0 FactCollector.noteCall#0 FactCollector.noteWholeReach#0 FactCollector.addUserCallee#0 FactCollector.addUserCallee#0 FactCollector.noteCall#0 FactCollector.noteWholeReach#0 FactCollector.paramRef#0 FactCollector.noteUse#0 FactCollector.collectStringFacts#0 FactCollector.noteOwnStore#0 FactCollector.noteEscape#0 FactCollector.collectClassFacts#0 FactCollector.collectResultFacts#0 FactCollector.collectArrayFacts#0 FactCollector.collectDivisionFacts#0 FactCollector.collectOverflowFacts#0 FactCollector.collectRangeFacts#0 FactCollector.collectNamespacePropertyFacts#0 FactCollector.collectIdentifierBuiltinFacts#0 FactCollector.orderSites#0 FactCollector.visit#0 FactCollector.orderSites#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteLeak#1 FactCollector.noteCaptures#1 isCountedLoop#2 fusedCalleesOf#2 tableReceiver#1 FactCollector.noteWholeReach#2 FactCollector.noteTableStores#2 FactCollector.addUserCallee#2 FactCollector.noteCall#1 FactCollector.noteTableStores#1 FactCollector.addCallee#2 FactCollector.noteCall#1 FactCollector.notePastWrite#1 FactCollector.addUserCallee#2 FactCollector.noteCall#1 methodReceiver#0 FactCollector.noteWholeReach#2 CheckedProgram.floatRemainderOf#1 FactCollector.addUserCallee#2 FactCollector.addUserCallee#2 FactCollector.noteCall#1 FactCollector.paramRef#1 FactCollector.noteUse#2 FactCollector.collectStringFacts#1 FactCollector.noteOwnStore#1 FactCollector.noteEscape#1 FactCollector.collectClassFacts#1 FactCollector.collectResultFacts#1 FactCollector.collectArrayFacts#1 FactCollector.collectDivisionFacts#1 FactCollector.collectOverflowFacts#1 FactCollector.collectRangeFacts#1 FactCollector.collectNamespacePropertyFacts#1 FactCollector.collectIdentifierBuiltinFacts#1
   stackSites=0 stackLocals=0
   local -28:11 program: CheckedProgram (const)
   callee -27:5 FactCollector.noteLeak -> @FactCollector.noteLeak
@@ -6271,7 +6343,7 @@ function FactCollector.addUserCallee(this: FactCollector, callee: string, site: 
   sharedWrite: via StringSet.add
   escaping: callee
   calls: FactCollector.addComposedCallee StringSet.add
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.addComposedCallee#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.addComposedCallee#0
   pointer site: size=40 writesThrough=true captured=true passedTo=FactCollector.addComposedCallee#2
   stackSites=0 stackLocals=0
   callee +0:5 StringSet.add -> @StringSet.add
@@ -6281,7 +6353,7 @@ function FactCollector.noteWholeReach(this: FactCollector, callee: string, recei
   sharedWrite: +0:5
   escaping: callee
   calls: ArgEdge.constructor FactCollector.pathOf MemPath.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pathOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pathOf#0
   pointer receiver: size=40 writesThrough=false captured=false passedTo=FactCollector.pathOf#1
   stackSites=0 stackLocals=0
   local -1:11 path: MemPath (const)
@@ -6292,7 +6364,7 @@ function FactCollector.noteTableStores(this: FactCollector, call: Node, receiver
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.pathOf
   calls: FactCollector.noteSlotStore FactCollector.pathOf MemPath.constructor keepsArguments nish_panic_index nish_str_concat
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.pathOf#0 FactCollector.noteSlotStore#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.pathOf#0 FactCollector.noteSlotStore#0
   pointer call: size=40 writesThrough=false captured=false passedTo=keepsArguments#1
   pointer receiver: size=40 writesThrough=false captured=false passedTo=FactCollector.pathOf#1
   stackSites=2 stackLocals=1
@@ -6309,7 +6381,7 @@ function FactCollector.ownEdge(this: FactCollector, edge: ArgEdge): ArgEdge -> @
   sharedWrite: +0:7
   escaping: edge
   calls: DirtMark.constructor nish_alloc_struct nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer edge: size=80 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -1:13 mark: DirtMark (const)
@@ -6319,7 +6391,7 @@ function FactCollector.addComposedCallee(this: FactCollector, callee: string, si
   sharedWrite: +0:7
   escaping: callee site
   calls: StringSet.add nish_array_grow
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer site: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -2:5 StringSet.add -> @StringSet.add
@@ -6327,7 +6399,7 @@ function FactCollector.noteInitializers(this: FactCollector, info: StructInfo, s
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactCollector.addComposedCallee FactCollector.noteInitializers FactCollector.noteSite StringSet.add isCallerContract
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.addComposedCallee#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteInitializers#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.addComposedCallee#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteInitializers#0
   pointer info: size=224 writesThrough=false captured=false
   pointer site: size=40 writesThrough=true captured=true passedTo=FactCollector.addComposedCallee#2 FactCollector.noteInitializers#2
   stackSites=0 stackLocals=0
@@ -6345,7 +6417,7 @@ function FactCollector.noteHandleClose(this: FactCollector, node: Node): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   calls: FunctionFacts.offerCapability StringSet.add openedHandle ownedCloses
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=openedHandle#2 FunctionFacts.offerCapability#3
   stackSites=0 stackLocals=0
   local +0:11 info: StructInfo | null (const)
@@ -6359,7 +6431,7 @@ function FactCollector.addCallee(this: FactCollector, callee: FunctionSig, call:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.addComposedCallee
   calls: FactCollector.addCallees FactCollector.addComposedCallee FactCollector.elementTypeOf FactCollector.noteArguments FactCollector.notePointerStore FactCollector.noteSite FactCollector.noteSlotWrite FunctionFacts.offerCapability FunctionSig.foreign StringSet.add TypeTable.isFnRef TypeTable.isNullable TypeTable.isOpaque TypeTable.isReadonlyArray TypeTable.stripNull foreignBufferCount foreignBufferCountProven foreignCountConversion foreignResultCallees foreignStringCallees foreignStringIsNulFree hostFunction hostWindowProven layoutClass lentBuffer nish_panic_index pageModuleFunction panicTailCallees unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.addCallees#0 FactCollector.noteSite#0
   pointer callee: size=336 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 FactCollector.noteArguments#2 pageModuleFunction#0 hostFunction#0 lentBuffer#1 hostFunction#0 foreignBufferCount#1 foreignCountConversion#0 foreignBufferCount#1
   pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.addComposedCallee#2 FactCollector.noteArguments#1 FunctionFacts.offerCapability#3 FactCollector.noteSlotWrite#1 FactCollector.noteSlotWrite#1 FactCollector.noteSlotWrite#1 hostWindowProven#2 foreignBufferCountProven#2 FactCollector.noteSite#1 FactCollector.noteSite#1
   stackSites=6 stackLocals=5
@@ -6431,7 +6503,7 @@ function FactCollector.noteBuiltin(this: FactCollector, name: string, call: Node
   sharedWrite: +0:7
   escaping: name
   calls: FunctionFacts.offerCapability builtinCapability isBuiltinFunction isResultConstructor listenFlagsMayRing nish_exit nish_str_at nish_str_eq unlabelledBuiltinError
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer call: size=40 writesThrough=true captured=true passedTo=FunctionFacts.offerCapability#3 listenFlagsMayRing#1
   stackSites=0 stackLocals=0
   local -17:11 label: i32 (const)
@@ -6445,7 +6517,7 @@ function FactCollector.addCallees(this: FactCollector, names: string[]): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: StringSet.add nish_str_eq
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer names: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -3:16 name: string (const)
@@ -6454,7 +6526,7 @@ function FactCollector.noteWorld(this: FactCollector, node: Node, symbols: strin
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: isNumericLiteral isPureRuntime nish_panic_index nish_str_concat nish_str_eq
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   pointer symbols: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -6467,7 +6539,7 @@ function FactCollector.collectStringFacts(this: FactCollector, node: Node): void
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactCollector.addCallees FactCollector.noteBuiltin FactCollector.noteBuiltinSite FactCollector.noteSite FactCollector.noteWorld FactCollector.noteWrittenArguments FunctionFacts.isStackSite StringSet.add builtinCalleesNamed dottedName isAppendedTemplate isStringMethodCall isTemplateExpression isTemporalStaticCall nish_panic_index nish_str_eq receiverIsValue stringConstructCallees stringifyCallee templateParts
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.noteBuiltin#0 FactCollector.noteBuiltinSite#0 FactCollector.noteWrittenArguments#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.noteBuiltin#0 FactCollector.noteBuiltinSite#0 FactCollector.noteWrittenArguments#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.noteSite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=isTemporalStaticCall#1 builtinCalleesNamed#3 FactCollector.noteWorld#1 FactCollector.noteBuiltin#2 FactCollector.noteBuiltinSite#1 FactCollector.noteWrittenArguments#1 FunctionFacts.isStackSite#1 isStringMethodCall#1 FactCollector.noteSite#1 FactCollector.noteSite#1 isTemplateExpression#0 isAppendedTemplate#2 templateParts#0
   stackSites=0 stackLocals=0
   local -6:11 program: CheckedProgram (const)
@@ -6509,8 +6581,8 @@ function FactCollector.collectClassFacts(this: FactCollector, node: Node): void 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: CheckedProgram.struct FactCollector.addComposedCallee FactCollector.initialisesThis FactCollector.isStackOwned FactCollector.noteArguments FactCollector.noteCall FactCollector.noteHandleClose FactCollector.noteInitializers FactCollector.notePointerStore FactCollector.noteSlotWrite FunctionFacts.isStackSite ParentTable.parentOf StringSet.add TypeTable.isStruct TypeTable.isUnion TypeTable.nameOf TypeTable.stripNull constructorOf intrinsicType isAssignmentTarget isGuardedAccess nish_panic_index nish_str_eq storedType
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isStackOwned#0 FactCollector.isStackOwned#0 FactCollector.initialisesThis#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.noteCall#0 FactCollector.noteInitializers#0 FactCollector.noteHandleClose#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=ParentTable.parentOf#1 isAssignmentTarget#1 isGuardedAccess#2 storedType#2 intrinsicType#1 FunctionFacts.isStackSite#1 intrinsicType#1 FactCollector.addComposedCallee#2 FactCollector.noteArguments#1 FactCollector.noteCall#1 FactCollector.noteInitializers#2 FactCollector.noteHandleClose#1 FunctionFacts.isStackSite#1
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isStackOwned#0 FactCollector.isStackOwned#0 FactCollector.initialisesThis#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.noteCall#0 FactCollector.noteInitializers#0 FactCollector.noteHandleClose#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=ParentTable.parentOf#1 isAssignmentTarget#0 FactCollector.noteSlotWrite#1 storedType#1 isAssignmentTarget#1 isGuardedAccess#2 storedType#2 intrinsicType#1 FunctionFacts.isStackSite#1 intrinsicType#1 FactCollector.addComposedCallee#2 FactCollector.noteArguments#1 FactCollector.noteCall#1 FactCollector.noteInitializers#2 FactCollector.noteHandleClose#1 FunctionFacts.isStackSite#1
   stackSites=0 stackLocals=0
   local -7:11 program: CheckedProgram (const)
   local -6:11 table: TypeTable (const)
@@ -6552,7 +6624,7 @@ function FactCollector.collectResultFacts(this: FactCollector, node: Node): void
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: FactCollector.addCallees FactCollector.isStackOwned FactCollector.noteSite FunctionFacts.isStackSite FunctionSig.resultAbi ParentTable.parentOf StringSet.add TypeTable.isResult TypeTable.passesResultByValue expectTailCallees isResultConstructorCall nish_panic_index nish_str_eq resultMethodName
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.isStackOwned#0 FactCollector.addCallees#0 FactCollector.isStackOwned#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.noteSite#0 FactCollector.isStackOwned#0 FactCollector.addCallees#0 FactCollector.isStackOwned#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FunctionFacts.isStackSite#1 resultMethodName#2 FactCollector.noteSite#1 isResultConstructorCall#2 FunctionFacts.isStackSite#1 ParentTable.parentOf#1
   stackSites=1 stackLocals=1
   local -14:11 program: CheckedProgram (const)
@@ -6583,7 +6655,7 @@ function FactCollector.collectArrayFacts(this: FactCollector, node: Node): void 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactCollector.collectMethodFacts FactCollector.isArrayValued FactCollector.noteArrayWrite FactCollector.notePointerStore FactCollector.noteSite FunctionFacts.isStackSite StringSet.add arrayMethodName callsAnything isAssignmentOperator isGuardedAccess newArrayLengthChecked nish_panic_index nish_str_eq panicTailCallees storedType unwrapParens
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.isArrayValued#0 FactCollector.noteSite#0 FactCollector.isArrayValued#0 FactCollector.isArrayValued#0 FactCollector.noteSite#0 FactCollector.collectMethodFacts#0 FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.isArrayValued#0 FactCollector.noteSite#0 FactCollector.isArrayValued#0 FactCollector.isArrayValued#0 FactCollector.noteSite#0 FactCollector.collectMethodFacts#0 FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.noteSite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1 FactCollector.isArrayValued#1 FunctionFacts.isStackSite#1 FactCollector.noteSite#1 arrayMethodName#2 FactCollector.collectMethodFacts#1 FactCollector.noteArrayWrite#1 storedType#1 FactCollector.noteSite#1
   stackSites=1 stackLocals=1
   local -3:11 program: CheckedProgram (const)
@@ -6618,7 +6690,7 @@ function FactCollector.collectArrayFacts(this: FactCollector, node: Node): void 
 function FactCollector.isArrayValued(this: FactCollector, expr: Node): boolean -> @FactCollector.isArrayValued [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray nish_panic_index
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 type: i32 (const)
@@ -6627,8 +6699,8 @@ function FactCollector.collectMethodFacts(this: FactCollector, call: Node, metho
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactCollector.elementTypeOf FactCollector.noteArrayWrite FactCollector.notePointerStore FactCollector.noteSite StringSet.add TypeTable.isArray TypeTable.refOf methodReceiver nish_panic_index nish_str_eq
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.noteArrayWrite#0 FactCollector.noteSite#0 FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0 FactCollector.noteSite#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteArrayWrite#1 methodReceiver#0 methodReceiver#0 FactCollector.noteArrayWrite#1 methodReceiver#0 FactCollector.noteSite#1 FactCollector.noteArrayWrite#1 methodReceiver#0 methodReceiver#0 methodReceiver#0 FactCollector.noteSite#1 methodReceiver#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.noteArrayWrite#0 FactCollector.noteSite#0 FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0 FactCollector.noteSite#0
+  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.noteArrayWrite#1 methodReceiver#0 FactCollector.noteArrayWrite#2 methodReceiver#0 FactCollector.notePointerStore#1 FactCollector.noteArrayWrite#1 methodReceiver#0 FactCollector.noteArrayWrite#2 FactCollector.noteSite#1 FactCollector.noteArrayWrite#1 methodReceiver#0 FactCollector.noteArrayWrite#2 methodReceiver#0 FactCollector.notePointerStore#1 methodReceiver#0 FactCollector.elementTypeOf#1 FactCollector.noteSite#1 methodReceiver#0
   stackSites=0 stackLocals=0
   callee +1:7 FactCollector.noteArrayWrite -> @FactCollector.noteArrayWrite
   callee +1:33 methodReceiver -> @methodReceiver
@@ -6660,7 +6732,7 @@ function FactCollector.collectDivisionFacts(this: FactCollector, node: Node): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   calls: FactCollector.noteSite StringSet.add TypeTable.baseOf isInteger nish_panic_index nish_str_eq
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=FactCollector.noteSite#1
   stackSites=0 stackLocals=0
   local +0:11 op: string (const)
@@ -6674,7 +6746,7 @@ function FactCollector.collectOverflowFacts(this: FactCollector, node: Node): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   calls: FactCollector.noteSite StringSet.add checksOverflow nish_panic_index
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=checksOverflow#2 FactCollector.noteSite#1
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
@@ -6686,7 +6758,7 @@ function FactCollector.collectRangeFacts(this: FactCollector, node: Node): void 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.addCallees
   calls: FactCollector.addCallees FactCollector.noteSite TypeTable.entryIsFree TypeTable.isRanged nish_panic_index panicTailCallees rangedStoreOf
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.noteSite#0
   pointer node: size=40 writesThrough=true captured=true passedTo=rangedStoreOf#2 FactCollector.noteSite#1 FactCollector.noteSite#1
   stackSites=1 stackLocals=1
   local +0:11 program: CheckedProgram (const)
@@ -6707,7 +6779,7 @@ function FactCollector.collectNamespacePropertyFacts(this: FactCollector, node: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: StringSet.add dottedName nish_panic_index nish_str_eq receiverIsValue
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=88 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=dottedName#0
   stackSites=0 stackLocals=0
   local -15:9 name: string (let)
@@ -6720,7 +6792,7 @@ function FactCollector.noteBuiltinSite(this: FactCollector, call: Node, name: st
   sharedWrite: via FactCollector.noteSite
   escaping: name
   calls: FactCollector.noteSite builtinPanicKind isSimdAccess nish_panic_index readCBytesChecked
-  pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
+  pointer this: size=88 writesThrough=false captured=false passedTo=FactCollector.noteSite#0
   pointer call: size=40 writesThrough=true captured=true passedTo=readCBytesChecked#3 FactCollector.noteSite#1
   stackSites=0 stackLocals=0
   local +0:11 kind: i32 (const)
@@ -6733,7 +6805,7 @@ function FactCollector.noteWrittenArguments(this: FactCollector, call: Node): vo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.noteArrayWrite
   calls: FactCollector.elementTypeOf FactCollector.noteArrayWrite FactCollector.notePointerStore builtinArgumentLetters isWrittenArgument nish_panic_index
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteArrayWrite#0 FactCollector.notePointerStore#0 FactCollector.elementTypeOf#0
   pointer call: size=40 writesThrough=true captured=true passedTo=builtinArgumentLetters#1 FactCollector.noteArrayWrite#1
   stackSites=0 stackLocals=0
   local +0:11 letters: string (const)
@@ -6749,7 +6821,7 @@ function FactCollector.collectIdentifierBuiltinFacts(this: FactCollector, node: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactCollector.addCallees FactCollector.noteBuiltin FactCollector.noteBuiltinSite FactCollector.noteWorld FactCollector.noteWrittenArguments StringSet.add builtinCalleesNamed builtinNameOf identifierBuiltinCallees identifierBuiltinCalleesNamed isArenaCall isExecutorCall isSimdLoad nish_panic_index nish_str_eq nish_str_index_of nish_str_index_of_from spawnsShared
-  pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteBuiltinSite#0 FactCollector.noteBuiltinSite#0 FactCollector.noteBuiltin#0 FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.noteWrittenArguments#0
+  pointer this: size=88 writesThrough=true captured=false passedTo=FactCollector.noteBuiltinSite#0 FactCollector.noteBuiltinSite#0 FactCollector.noteBuiltin#0 FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.noteWrittenArguments#0
   pointer node: size=40 writesThrough=true captured=true passedTo=spawnsShared#2 FactCollector.noteBuiltinSite#1 FactCollector.noteBuiltinSite#1 builtinNameOf#1 FactCollector.noteBuiltin#2 identifierBuiltinCalleesNamed#2 builtinCalleesNamed#3 FactCollector.noteWorld#1 identifierBuiltinCallees#2 FactCollector.noteWorld#1 isArenaCall#1 FactCollector.noteWrittenArguments#1 builtinNameOf#1
   stackSites=0 stackLocals=0
   local -7:11 imported: string (const)
@@ -6801,11 +6873,11 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=520
   sharedWrite: +0:7
   escaping: nodeCount
-  calls: FactCollector.addCallees FactCollector.addUserCallee FactCollector.constructor FactCollector.findPrivateArrays FactCollector.noteInitializers FactCollector.noteReturnsFresh FactCollector.noteSite FactCollector.visit FunctionFacts.constructor FunctionFacts.pointerParam FunctionSig.body FunctionSig.foreign FunctionSig.suspends Options.recordsPanics PanicSite.constructor PointerParamFacts.constructor StringSet.add StringSet.has StructInfo.allocatingInitializer TypeTable.isRanged TypeTable.stripNull answersScalar applyStance builderRoleIn checksRangesInPrologue filledByC initialisesFields isArraySliceInstance isAtomicArrayMethod isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isFaultGuard isLockMethod isMapRoute isPointerParam isRegionEntry isRegionIntrinsic isShmSource isShmWindowIntrinsic isSpawnEntry isThreadsModule isWindowGuard jsonRouteOf markAtomic markBuilderIntrinsic markChannelSend markDit markJsonRoute markLock markMapRoute markParallelEntry markRegionIntrinsic markShmWindow markWipe maxEffect nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq panicTailCallees pointerAlign rootsHoldNoPointer routeCalleesOf secretRoleOf structSize
+  calls: FactCollector.addCallees FactCollector.addUserCallee FactCollector.constructor FactCollector.findPrivateArrays FactCollector.noteInitializers FactCollector.noteReturnsFresh FactCollector.noteSite FactCollector.visit FunctionFacts.constructor FunctionFacts.pointerParam FunctionSig.body FunctionSig.foreign FunctionSig.suspends Options.recordsPanics PanicSite.constructor PointerParamFacts.constructor StringSet.add StringSet.has StructInfo.allocatingInitializer TypeTable.isRanged TypeTable.stripNull applyStance builderRoleIn checksRangesInPrologue filledByC initialisesFields isArraySliceInstance isAtomicArrayMethod isAtomicMethod isBuilderIntrinsic isChannelSend isDitToggle isFaultGuard isLockMethod isMapRoute isPointerParam isRegionEntry isRegionIntrinsic isScalarArgument isShmSource isShmWindowIntrinsic isSpawnEntry isThreadsModule isWindowGuard jsonRouteOf markAtomic markBuilderIntrinsic markChannelSend markDit markJsonRoute markLock markMapRoute markParallelEntry markRegionIntrinsic markShmWindow markWipe maxEffect nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq panicTailCallees pointerAlign rootsHoldNoPointer routeCalleesOf secretRoleOf structSize
   pointer unit: size=16 writesThrough=true captured=true passedTo=FactCollector.constructor#1
-  pointer table: size=184 writesThrough=true captured=true passedTo=structSize#1 pointerAlign#1 rootsHoldNoPointer#1 answersScalar#0 isPointerParam#0 structSize#1 TypeTable.stripNull#0 pointerAlign#1 markJsonRoute#1 isPointerParam#0 filledByC#1 TypeTable.stripNull#0 FactCollector.constructor#2 checksRangesInPrologue#0 TypeTable.isRanged#0 markMapRoute#0 routeCalleesOf#0
+  pointer table: size=184 writesThrough=true captured=true passedTo=structSize#1 pointerAlign#1 rootsHoldNoPointer#1 isScalarArgument#0 isPointerParam#0 structSize#1 TypeTable.stripNull#0 pointerAlign#1 markJsonRoute#1 isPointerParam#0 filledByC#1 TypeTable.stripNull#0 FactCollector.constructor#2 checksRangesInPrologue#0 TypeTable.isRanged#0 markMapRoute#0 routeCalleesOf#0
   pointer opts: size=256 writesThrough=true captured=true passedTo=structSize#2 structSize#2 Options.recordsPanics#0 Options.recordsPanics#0 FactCollector.constructor#3 checksRangesInPrologue#1
-  pointer sig: size=336 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 answersScalar#1 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 isDitToggle#1 FunctionSig.suspends#0
+  pointer sig: size=336 writesThrough=true captured=true passedTo=isChannelSend#0 jsonRouteOf#0 isArraySliceInstance#0 isAtomicArrayMethod#0 isWindowGuard#0 isFaultGuard#0 rootsHoldNoPointer#2 jsonRouteOf#0 markJsonRoute#2 isChannelSend#0 isAtomicMethod#0 isAtomicArrayMethod#0 isRegionIntrinsic#1 isBuilderIntrinsic#1 builderRoleIn#1 isShmWindowIntrinsic#1 FunctionSig.foreign#0 filledByC#2 FactCollector.constructor#4 FunctionSig.body#0 initialisesFields#0 checksRangesInPrologue#2 isRegionEntry#0 isSpawnEntry#0 isMapRoute#0 markMapRoute#1 routeCalleesOf#1 secretRoleOf#0 isLockMethod#0 isDitToggle#1 FunctionSig.suspends#0
   pointer memory: size=104 writesThrough=false captured=false
   pointer known: size=24 writesThrough=true captured=true passedTo=FactCollector.constructor#6
   stackSites=3 stackLocals=3
@@ -6824,7 +6896,7 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   callee -180:23 structSize -> @structSize
   callee -179:23 pointerAlign -> @pointerAlign
   callee -154:43 rootsHoldNoPointer -> @rootsHoldNoPointer
-  callee -146:25 answersScalar -> @answersScalar
+  callee -146:54 isScalarArgument -> @isScalarArgument
   local -145:7 i: i32 (let)
   local -143:11 type: i32 (const)
   callee -142:9 isPointerParam -> @isPointerParam
@@ -6943,7 +7015,7 @@ function applyParamStance(pp: PointerParamFacts, stance: ParamStance): void -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: internalError nish_arena_mark nish_arena_release nish_exit nish_str_concat nish_str_from_i32
-  pointer pp: size=88 writesThrough=true captured=false
+  pointer pp: size=112 writesThrough=true captured=false
   pointer stance: size=12 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -4:7 internalError -> @internalError
@@ -7658,7 +7730,7 @@ function visitFacts(graph: FactGraph, fi: i32, f: FunctionFacts): boolean -> @vi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fi
-  calls: FunctionFacts.pointerParamAt answersForeign composeArguments keepsAnything nish_panic_overflow propagateCallee settleKeeps
+  calls: FunctionFacts.pointerParamAt PointerParamFacts.handsOn answersForeign composeArguments keepsAnything nish_panic_index nish_panic_overflow propagateCallee settleKeeps
   pointer graph: size=56 writesThrough=false captured=false
   pointer f: size=520 writesThrough=true captured=false passedTo=propagateCallee#0 composeArguments#0 settleKeeps#0
   stackSites=0 stackLocals=0
@@ -7675,17 +7747,18 @@ function visitFacts(graph: FactGraph, fi: i32, f: FunctionFacts): boolean -> @vi
   local +5:11 callee: FunctionFacts | null (const)
   local +30:14 pp: PointerParamFacts (const)
   local +31:9 i: i32 (let)
-  local +33:13 g: FunctionFacts | null (const)
-  local +34:11 writes: boolean (let)
-  local +35:11 shared: boolean (let)
-  local +36:11 captures: boolean (let)
-  local +37:11 outlives: boolean (let)
-  local +38:11 kept: boolean (let)
-  local +39:11 reach: boolean (let)
-  local +40:11 deep: boolean (let)
-  local +41:11 stores: boolean (let)
-  local +43:15 target: PointerParamFacts | null (const)
-  callee +43:24 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  callee +33:12 PointerParamFacts.handsOn -> @PointerParamFacts.handsOn
+  local +37:13 g: FunctionFacts | null (const)
+  local +38:11 writes: boolean (let)
+  local +39:11 shared: boolean (let)
+  local +40:11 captures: boolean (let)
+  local +41:11 outlives: boolean (let)
+  local +42:11 kept: boolean (let)
+  local +43:11 reach: boolean (let)
+  local +44:11 deep: boolean (let)
+  local +45:11 stores: boolean (let)
+  local +47:15 target: PointerParamFacts | null (const)
+  callee +47:24 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
 function propagateCallee(f: FunctionFacts, calleeFacts: FunctionFacts | null, rt: RuntimeFunction | null, callee: string, whole: boolean): boolean -> @propagateCallee
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -8021,7 +8094,7 @@ function reachesForeignAt(f: FunctionFacts, root: string, a: string, b: string):
 function leaksNow(pp: PointerParamFacts, depth: i32): boolean -> @leaksNow
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionFacts.pointerParamAt leaksNow
-  pointer pp: size=88 writesThrough=false captured=false
+  pointer pp: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 g: FunctionFacts | null (const)
@@ -8119,7 +8192,7 @@ function keepsArguments(program: CheckedProgram, call: Node): boolean -> @keepsA
 function walkTable(iterable: Node): Node -> @walkTable
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: methodReceiver unwrapParens
-  pointer iterable: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer iterable: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 methodReceiver#0
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapParens -> @unwrapParens

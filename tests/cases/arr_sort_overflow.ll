@@ -142,54 +142,54 @@ forof.end:
 define noundef i32 @nish_main() #1 {
 entry:
   %safe.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %arr.data = alloca [4 x i32], align 8
   %wide.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr.1 = alloca %struct.nish_array, align 8
+  %arr.data.1 = alloca [2 x i32], align 8
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call i8* @nish_alloc_struct(i64 24)
-  %1 = bitcast i8* %0 to %struct.nish_array*
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
-  store i64 4, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
-  store i64 4, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %4 = call i8* @nish_alloc_struct(i64 16)
-  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 2
-  store i8* %4, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %6 = bitcast i8* %4 to i32*
-  %7 = getelementptr inbounds i32, i32* %6, i64 0
-  store i32 2147483647, i32* %7, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  %8 = getelementptr inbounds i32, i32* %6, i64 1
-  store i32 -1, i32* %8, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  %9 = getelementptr inbounds i32, i32* %6, i64 2
-  store i32 0, i32* %9, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  %10 = getelementptr inbounds i32, i32* %6, i64 3
-  store i32 -2147483648, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  store %struct.nish_array* %1, %struct.nish_array** %safe.addr, align 8
-  %11 = load %struct.nish_array*, %struct.nish_array** %safe.addr, align 8
-  %12 = call %struct.nish_array* @nish.sortWith$i32$fn.7.ordered(%struct.nish_array* %11)
-  %13 = call i64 @nish_arena_mark()
-  %14 = call i8* @show(%struct.nish_array* %12)
-  %15 = call i8* @nish_arena_keep(i64 %13, i8* %14)
-  call void @nish_print(i8* %15)
-  %16 = call i8* @nish_alloc_struct(i64 24)
-  %17 = bitcast i8* %16 to %struct.nish_array*
-  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 0
-  store i64 2, i64* %18, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 1
-  store i64 2, i64* %19, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %20 = call i8* @nish_alloc_struct(i64 8)
-  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 2
-  store i8* %20, i8** %21, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %22 = bitcast i8* %20 to i32*
-  %23 = getelementptr inbounds i32, i32* %22, i64 0
-  store i32 2147483647, i32* %23, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  %24 = getelementptr inbounds i32, i32* %22, i64 1
-  store i32 -2, i32* %24, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  store %struct.nish_array* %17, %struct.nish_array** %wide.addr, align 8
-  %25 = load %struct.nish_array*, %struct.nish_array** %wide.addr, align 8
-  %26 = call %struct.nish_array* @nish.sortWith$i32$fn.10.difference(%struct.nish_array* %25)
-  %27 = call i64 @nish_arena_mark()
-  %28 = call i8* @show(%struct.nish_array* %26)
-  %29 = call i8* @nish_arena_keep(i64 %27, i8* %28)
-  call void @nish_print(i8* %29)
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 4, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 4, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %2 = bitcast [4 x i32]* %arr.data to i8*
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %2, i8** %3, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %4 = bitcast i8* %2 to i32*
+  %5 = getelementptr inbounds i32, i32* %4, i64 0
+  store i32 2147483647, i32* %5, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %6 = getelementptr inbounds i32, i32* %4, i64 1
+  store i32 -1, i32* %6, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %7 = getelementptr inbounds i32, i32* %4, i64 2
+  store i32 0, i32* %7, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %8 = getelementptr inbounds i32, i32* %4, i64 3
+  store i32 -2147483648, i32* %8, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %safe.addr, align 8
+  %9 = load %struct.nish_array*, %struct.nish_array** %safe.addr, align 8
+  %10 = call %struct.nish_array* @nish.sortWith$i32$fn.7.ordered(%struct.nish_array* %9)
+  %11 = call i64 @nish_arena_mark()
+  %12 = call i8* @show(%struct.nish_array* %10)
+  %13 = call i8* @nish_arena_keep(i64 %11, i8* %12)
+  call void @nish_print(i8* %13)
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
+  store i64 2, i64* %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
+  store i64 2, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %16 = bitcast [2 x i32]* %arr.data.1 to i8*
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
+  store i8* %16, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %18 = bitcast i8* %16 to i32*
+  %19 = getelementptr inbounds i32, i32* %18, i64 0
+  store i32 2147483647, i32* %19, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %20 = getelementptr inbounds i32, i32* %18, i64 1
+  store i32 -2, i32* %20, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  store %struct.nish_array* %arr.hdr.1, %struct.nish_array** %wide.addr, align 8
+  %21 = load %struct.nish_array*, %struct.nish_array** %wide.addr, align 8
+  %22 = call %struct.nish_array* @nish.sortWith$i32$fn.10.difference(%struct.nish_array* %21)
+  %23 = call i64 @nish_arena_mark()
+  %24 = call i8* @show(%struct.nish_array* %22)
+  %25 = call i8* @nish_arena_keep(i64 %23, i8* %24)
+  call void @nish_print(i8* %25)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

@@ -4047,7 +4047,7 @@ function keepsCause(ctx: CheckContext, expr: Node, locals: Local[]): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType causeParameter keepsCause nish_panic_index nish_str_eq readsError unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=readsError#0 readsError#0 keepsCause#0 keepsCause#0 keepsCause#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 readsError#1
   pointer locals: size=0 writesThrough=false captured=false passedTo=readsError#2 readsError#2 keepsCause#2 keepsCause#2 keepsCause#2
   stackSites=0 stackLocals=0
   local +0:9 at: Node (const)
@@ -4089,8 +4089,8 @@ function keptCauseIn(ctx: CheckContext, value: Node, want: i32, scope: Scope): v
   escaping: want
   calls: CheckContext.error CheckedProgram.localText DiagnosticSink.reportFix Scope.child contextFix errNarrowed isResultConstructorCall keepsCause keptCauseIn mayBeErr narrow nish_panic_index nish_str_concat nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=true captured=false passedTo=narrow#0 keptCauseIn#0 narrow#0 keptCauseIn#0 errNarrowed#0 keepsCause#0 contextFix#0 CheckContext.error#0
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 Scope.child#0 errNarrowed#1 contextFix#5
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isResultConstructorCall#2 contextFix#1 CheckContext.error#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 narrow#2 keptCauseIn#3 Scope.child#0 narrow#2 keptCauseIn#3 errNarrowed#1 contextFix#5
   stackSites=0 stackLocals=0
   local +0:9 call: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens

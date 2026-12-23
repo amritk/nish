@@ -4000,7 +4000,7 @@ function typedArraySpelling(ctx: CheckContext, expr: Node, scope: Scope): string
   sharedWrite: via newMapSpelling
   calls: CheckedProgram.struct Scope.lookup StructInfo.field TypeTable.nameOf TypeTable.stripNull eitherSpelling elementSpelling genericCallSpelling mapReadSpelling newMapSpelling nish_panic_index nish_str_concat nish_str_eq typedArrayElement typedArraySpelling unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=newMapSpelling#0 mapReadSpelling#0 genericCallSpelling#0 typedArraySpelling#0 typedArraySpelling#0 typedArraySpelling#0 typedArraySpelling#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 newMapSpelling#1 mapReadSpelling#1 genericCallSpelling#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 mapReadSpelling#2 genericCallSpelling#3 typedArraySpelling#2 typedArraySpelling#2 typedArraySpelling#2 typedArraySpelling#2
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
@@ -4654,7 +4654,7 @@ function RefWalk.overwrite(this: RefWalk, node: Node): void -> @RefWalk.overwrit
   escaping: node
   calls: ElementRef.reachedBy StringSet.has inlineArrayElement nish_arena_mark nish_arena_release referenceRoot slotStoreArray
   pointer this: size=88 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=true captured=true passedTo=slotStoreArray#2
+  pointer node: size=40 writesThrough=true captured=true passedTo=slotStoreArray#2 inlineArrayElement#2 referenceRoot#0
   stackSites=0 stackLocals=0
   local -10:11 array: Node | null (const)
   callee -10:19 slotStoreArray -> @slotStoreArray
@@ -4849,7 +4849,7 @@ function RefWalk.referencesOf(this: RefWalk, local: Local, value: Node, out: Ele
   calls: ElementRef.constructor RefWalk.aliasesOf RefWalk.referencesOf elementSource inlineArrayElement nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq referenceRoot rootText sourceLocal unwrapParens
   pointer this: size=88 writesThrough=false captured=false passedTo=RefWalk.aliasesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0 RefWalk.referencesOf#0
   pointer local: size=64 writesThrough=true captured=true passedTo=ElementRef.constructor#1 RefWalk.aliasesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1 RefWalk.referencesOf#1
-  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer value: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 elementSource#2 inlineArrayElement#2 referenceRoot#0 rootText#2
   pointer out: size=0 writesThrough=true captured=false passedTo=RefWalk.aliasesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3 RefWalk.referencesOf#3
   stackSites=0 stackLocals=0
   local -12:11 inner: Node (const)

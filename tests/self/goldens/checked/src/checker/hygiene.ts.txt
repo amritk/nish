@@ -3990,8 +3990,8 @@ function sameValue(program: CheckedProgram, a: Node, b: Node): boolean -> @sameV
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hygieneUnwrap isPure mentionsVariable sameShape
   pointer program: size=1016 writesThrough=false captured=false passedTo=sameShape#0
-  pointer a: size=40 writesThrough=true captured=true passedTo=isPure#0 mentionsVariable#0 hygieneUnwrap#0
-  pointer b: size=40 writesThrough=true captured=true passedTo=isPure#0 hygieneUnwrap#0
+  pointer a: size=40 writesThrough=true captured=true passedTo=isPure#0 mentionsVariable#0 hygieneUnwrap#0 sameShape#1
+  pointer b: size=40 writesThrough=true captured=true passedTo=isPure#0 hygieneUnwrap#0 sameShape#2
   stackSites=0 stackLocals=0
   callee +0:3 isPure -> @isPure
   callee +0:16 isPure -> @isPure
@@ -4165,7 +4165,7 @@ function negated(ctx: CheckContext, condition: Node): string -> @negated
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.textOf hygieneUnwrap nish_panic_index nish_str_concat nish_str_eq oppositeComparison
   pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0 oppositeComparison#0 CheckContext.textOf#0 CheckContext.textOf#0 CheckContext.textOf#0 CheckContext.textOf#0
-  pointer condition: size=40 writesThrough=true captured=true passedTo=hygieneUnwrap#0 CheckContext.textOf#1 CheckContext.textOf#1
+  pointer condition: size=40 writesThrough=true captured=true passedTo=hygieneUnwrap#0 oppositeComparison#1 CheckContext.textOf#1 CheckContext.textOf#1
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
   callee +0:16 hygieneUnwrap -> @hygieneUnwrap

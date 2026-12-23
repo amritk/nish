@@ -4283,7 +4283,7 @@ function foreignOpenOrNull(walk: HandleWalk, arm: Node): boolean -> @foreignOpen
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: foreignOpen unwrapParens
   pointer walk: size=112 writesThrough=false captured=false passedTo=foreignOpen#0
-  pointer arm: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer arm: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 foreignOpen#1
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -4454,7 +4454,7 @@ function namedAdmitted(walk: HandleWalk, node: Node, type: i32, depth: i32): boo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType HandleWalk.isAdmitted HandleWalk.parent TypeTable.stripNull climbParens nish_panic_index nish_panic_overflow nish_str_eq outermost sinkAt src_features_handles_handles$.indexIn unwrapParens
   pointer walk: size=112 writesThrough=false captured=false passedTo=climbParens#0 HandleWalk.parent#0 HandleWalk.parent#0 outermost#0 HandleWalk.isAdmitted#0 HandleWalk.parent#0 sinkAt#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=outermost#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=outermost#1 HandleWalk.isAdmitted#1 src_features_handles_handles$.indexIn#1 src_features_handles_handles$.indexIn#1
   stackSites=0 stackLocals=0
   local +0:9 up: i32 (const)
   callee +0:14 climbParens -> @climbParens
@@ -4512,7 +4512,7 @@ function walkValues(walk: HandleWalk, node: Node, depth: i32): void -> @walkValu
   escaping: depth node
   calls: HandleFinding.constructor HandleWalk.derivedAt assignedTo checkDerivedUse checkFieldRead checkOwnedWrite childWrite freshAdmitted handleOf handleValueMessage isTypeNode namedAdmitted nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow ownedMember resultAdmitted resultHandleOf sourceLocal unwrapParens walkValues
   pointer walk: size=112 writesThrough=false captured=false passedTo=ownedMember#0 assignedTo#0 checkOwnedWrite#0 checkFieldRead#0 HandleWalk.derivedAt#0 checkDerivedUse#0 freshAdmitted#0 namedAdmitted#0 childWrite#0 resultAdmitted#0 walkValues#0 walkValues#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=ownedMember#1 assignedTo#1 checkOwnedWrite#2 checkFieldRead#1 checkDerivedUse#1 freshAdmitted#1 namedAdmitted#1 childWrite#1 resultAdmitted#1 HandleFinding.constructor#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=ownedMember#1 assignedTo#1 checkOwnedWrite#1 checkOwnedWrite#2 checkFieldRead#1 checkDerivedUse#1 freshAdmitted#1 namedAdmitted#1 childWrite#1 resultAdmitted#1 HandleFinding.constructor#1
   stackSites=0 stackLocals=0
   callee -53:7 isTypeNode -> @isTypeNode
   local -50:9 program: CheckedProgram (const)

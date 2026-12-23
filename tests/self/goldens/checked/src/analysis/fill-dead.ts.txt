@@ -3764,7 +3764,7 @@ function storesEverySlot(block: Node, k: i32, a: string, length: Node): boolean 
   escaping: a
   calls: nish_panic_index nish_panic_overflow nish_str_eq onlyStatement src_analysis_fill_dead$.assigns src_analysis_fill_dead$.isName src_analysis_fill_dead$.mentions src_analysis_fill_dead$.stepsByOne unwrapParens
   pointer block: size=40 writesThrough=false captured=false
-  pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 src_analysis_fill_dead$.isName#0
   stackSites=0 stackLocals=0
   local +0:9 loop: Node (const)
   local +4:9 init: Node (const)
@@ -3819,8 +3819,8 @@ function enclosingBlock(node: Node, target: Node): Node | null -> @src_analysis_
 function fillIsOverwritten(fn: Node, target: Node): boolean -> @fillIsOverwritten [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: declaringIndex nish_panic_index nish_panic_overflow src_analysis_fill_dead$.enclosingBlock storesEverySlot
-  pointer fn: size=40 writesThrough=true captured=true passedTo=src_analysis_fill_dead$.enclosingBlock#0
-  pointer target: size=40 writesThrough=false captured=false passedTo=src_analysis_fill_dead$.enclosingBlock#1 declaringIndex#1
+  pointer fn: size=40 writesThrough=true captured=true passedTo=src_analysis_fill_dead$.enclosingBlock#0 declaringIndex#0 storesEverySlot#0
+  pointer target: size=40 writesThrough=false captured=false passedTo=src_analysis_fill_dead$.enclosingBlock#1 declaringIndex#0 storesEverySlot#0 declaringIndex#1
   stackSites=0 stackLocals=0
   local +0:9 block: Node | null (const)
   callee +0:17 enclosingBlock -> @src_analysis_fill_dead$.enclosingBlock

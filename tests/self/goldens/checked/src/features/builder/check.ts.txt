@@ -3783,7 +3783,7 @@ function isAppendedTemplate(program: CheckedProgram, parents: ParentTable, templ
   calls: ParentTable.parentOf isTemplateAppend
   pointer program: size=1016 writesThrough=false captured=false passedTo=isTemplateAppend#0
   pointer parents: size=8 writesThrough=false captured=false passedTo=ParentTable.parentOf#0 ParentTable.parentOf#0
-  pointer template: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  pointer template: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 isTemplateAppend#1
   stackSites=0 stackLocals=0
   local +0:9 list: Node | null (const)
   callee +0:16 ParentTable.parentOf -> @ParentTable.parentOf

@@ -3841,7 +3841,7 @@ function admitCoalesceChain(ctx: CheckContext, chain: Node): void -> @admitCoale
   escaping: chain
   calls: CheckContext.compatAllows CheckContext.error CheckContext.errorFeature admissibleLink admitChain carriedElement finalElementLink hasElementLink nish_panic_index optionalIndexForbidden
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.compatAllows#0 admitChain#0 CheckContext.errorFeature#0
-  pointer chain: size=40 writesThrough=true captured=true passedTo=carriedElement#0 admitChain#1 hasElementLink#0 admissibleLink#0
+  pointer chain: size=40 writesThrough=true captured=true passedTo=carriedElement#0 CheckContext.error#1 admitChain#1 hasElementLink#0 admissibleLink#0
   stackSites=0 stackLocals=0
   local +0:9 carried: Node | null (const)
   callee +0:19 carriedElement -> @carriedElement
@@ -3860,7 +3860,7 @@ function admitStatementChain(ctx: CheckContext, chain: Node): void -> @admitStat
   sharedWrite: via CheckContext.error
   calls: CheckContext.compatAllows CheckContext.error CheckContext.errorFeature admissibleLink admitChain carriedElement chainWithoutDefault finalElementLink optionalIndexForbidden
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.compatAllows#0 admitChain#0 CheckContext.errorFeature#0
-  pointer chain: size=40 writesThrough=true captured=true passedTo=carriedElement#0 admitChain#1 admissibleLink#0
+  pointer chain: size=40 writesThrough=true captured=true passedTo=carriedElement#0 CheckContext.error#1 admitChain#1 admissibleLink#0 CheckContext.errorFeature#1
   stackSites=0 stackLocals=0
   local +0:9 carried: Node | null (const)
   callee +0:19 carriedElement -> @carriedElement

@@ -4087,7 +4087,7 @@ function fitsWhereRead(ctx: CheckContext, info: ConstInfo, node: Node, value: Co
   calls: nish_str_concat reject unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0
   pointer info: size=112 writesThrough=false captured=false passedTo=reject#1
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 reject#2
   pointer value: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 at: Node (const)

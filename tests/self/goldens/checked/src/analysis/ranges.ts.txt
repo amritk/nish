@@ -4304,7 +4304,7 @@ function noteStore(program: CheckedProgram, ctx: CheckContext, target: Node, sca
   calls: nish_array_grow nish_str_eq recordStoreType unwrapBoundsParens
   pointer program: size=1016 writesThrough=false captured=false passedTo=recordStoreType#0
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 recordStoreType#2
   pointer scan: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:9 t: Node (const)

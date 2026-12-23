@@ -3936,7 +3936,7 @@ function flowConstEnum(ctx: CheckContext, f: LoopFlow, node: Node): i32 -> @flow
   calls: CheckedProgram.enumNamed EnumInfo.hasMember Scope.lookup isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer f: size=192 writesThrough=false captured=false
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -4037,7 +4037,7 @@ function flowStructOf(ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): S
   calls: CheckedProgram.struct Scope.lookup StructInfo.field TypeTable.isStruct TypeTable.nameOf TypeTable.stripNull flowStructOf isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowStructOf#0
   pointer f: size=192 writesThrough=false captured=false passedTo=flowStructOf#1
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -4061,8 +4061,8 @@ function flowKnown(ctx: CheckContext, f: LoopFlow, k: i32, node: Node, s: i32[],
   calls: CheckContext.signature Scope.lookup StructInfo.field StructInfo.method TypeTable.enumBase TypeTable.isEnumMemberType TypeTable.memberValue TypeTable.stripNull TypeTable.tagEnumOf TypeTable.tagNameOf flowCond flowConstDecl flowConstEnum flowConstValue flowDomainBit flowDomainOf flowIndex flowKnown flowMemberBit flowStructOf flowWant isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowWant#0 flowConstEnum#0 flowConstValue#0 flowKnown#0 flowCond#0 flowKnown#0 flowCond#0 flowKnown#0 flowKnown#0 CheckContext.signature#0 flowStructOf#0 flowMemberBit#0 flowStructOf#0 flowMemberBit#0
   pointer f: size=192 writesThrough=false captured=false passedTo=flowWant#1 flowConstEnum#1 flowDomainBit#0 flowKnown#1 flowCond#1 flowKnown#1 flowCond#1 flowKnown#1 flowIndex#0 flowDomainOf#0 flowConstDecl#0 flowKnown#1 flowDomainBit#0 flowDomainBit#0 flowStructOf#1 flowMemberBit#1 flowIndex#0 flowDomainOf#0 flowStructOf#1 flowMemberBit#1
-  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer s: size=0 writesThrough=true captured=true passedTo=flowCond#3 flowCond#3 flowKnown#4
+  pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 flowConstEnum#2 flowConstValue#1 isOptionalChain#0
+  pointer s: size=0 writesThrough=true captured=true passedTo=flowCond#3 flowKnown#4 flowCond#3 flowKnown#4 flowKnown#4
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
   callee +0:16 unwrapParens -> @unwrapParens
@@ -4189,7 +4189,7 @@ function flowCond(ctx: CheckContext, f: LoopFlow, cond: Node, s: i32[], whenTrue
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowCond#0 flowCond#0 flowCond#0 flowCond#0 flowCond#0 flowEquality#0
   pointer f: size=192 writesThrough=false captured=false passedTo=flowCond#1 flowCond#1 flowCond#1 flowCond#1 flowCond#1 flowJoin#0 flowEquality#1
   pointer cond: size=40 writesThrough=false captured=false passedTo=flowEquality#2
-  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowCond#3 flowCond#3 flowCond#3 flowCond#3 flowEquality#3
+  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowCond#3 flowCond#3 flowCond#3 flowCond#3 flowJoin#2 flowCond#3 flowJoin#1 flowEquality#3
   stackSites=0 stackLocals=0
   callee +0:7 flowDead -> @flowDead
   callee +4:12 flowCond -> @flowCond
@@ -4226,7 +4226,7 @@ function flowExec(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] -
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowExec#0 flowValueBits#0 flowExec#0 flowCond#0 flowCond#0 flowExec#0 flowNested#0 flowSwitch#0
   pointer f: size=192 writesThrough=true captured=false passedTo=flowExec#1 flowIndex#0 flowValueBits#1 flowJoin#0 flowJoin#0 flowExec#1 flowCond#1 flowCond#1 flowJoin#0 flowExec#1 flowJoin#0 flowNested#1 flowSwitch#1
   pointer node: size=40 writesThrough=true captured=true passedTo=flowNested#2 flowSwitch#2
-  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowValueBits#4 flowSet#0 flowJoin#2 flowJoin#2 flowCond#3 flowCond#3 flowNested#3 flowSwitch#3
+  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowValueBits#4 flowSet#0 flowJoin#2 flowJoin#2 flowCond#3 flowExec#3 flowDead#0 flowJoin#1 flowDead#0 flowDead#0 flowJoin#1 flowCond#3 flowJoin#2 flowExec#3 flowDead#0 flowDead#0 flowJoin#2 flowNested#3 flowSwitch#3
   stackSites=0 stackLocals=0
   callee -18:7 flowDead -> @flowDead
   local -15:9 kind: NodeKind (const)
@@ -4264,7 +4264,7 @@ function flowSubject(ctx: CheckContext, f: LoopFlow, subject: Node, s: i32[]): i
   calls: TypeTable.stripNull TypeTable.tagNameOf flowIndex isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer f: size=192 writesThrough=false captured=false passedTo=flowIndex#0 flowIndex#0
-  pointer subject: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer subject: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0
   pointer s: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
@@ -4298,7 +4298,7 @@ function flowSwitch(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowSubject#0 flowLabelBits#0 flowLabelBits#0 flowExec#0
   pointer f: size=192 writesThrough=true captured=false passedTo=flowSubject#1 flowLabelBits#1 flowLabelBits#1 flowExec#1 flowJoin#0 flowJoin#0 flowJoin#0
   pointer node: size=40 writesThrough=false captured=false
-  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowSubject#3 flowSet#0 flowSet#0 flowSet#0 flowJoin#2
+  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowSubject#3 flowSet#0 flowSet#0 flowSet#0 flowJoin#2 flowJoin#2
   stackSites=0 stackLocals=0
   callee -4:7 flowDead -> @flowDead
   local -1:9 breaks: i32[] (const)
