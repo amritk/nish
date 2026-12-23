@@ -69530,4 +69530,129 @@ if (selects("page-sizes")) {
   )
 }
 
+// ---- realtime-bench: the harness behind WP111's budgets ----------------------
+//
+// bench/realtime/run.mjs is read by a person, so what is checked here is that it
+// can be believed: known samples give the known median, band and verdict, a row
+// that fails is named and turns the exit status, and the GPU timer reaches the
+// thread that draws. The real rows run once, to see that they answer; a shared
+// runner's timing is not a gate.
+if (selects("realtime-bench")) {
+  const bench = (...args) =>
+    spawnSync(process.execPath, [path.join(root, "bench/realtime/run.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+  const fixture = (name) => path.join(root, "bench/realtime/fixtures", name)
+  const prints = (run, ...lines) => lines.every((line) => run.stdout.split("\n").includes(line))
+
+  const real = bench("--quick")
+  check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
+
+  const good = bench("--rows", fixture("good"), "--rounds", "3")
+  check(
+    "realtime-bench: a metric prints its median, range and band beside its budget",
+    prints(
+      good,
+      "| Counter | calls | 3.5 calls | 1 to 6 | 1 | 3 calls | OVER |",
+      "| Counter | held | 20 clients | 20 to 20 | 0 | at least 10 clients |  |",
+      "| Counter | open | 1 ms | 1 to 1 | 0 | set later |  |"
+    ),
+    shown(good)
+  )
+  check(
+    "realtime-bench: a row over its budget is named and does not fail the run",
+    good.status === 0 && prints(good, "- Counter, calls: the budget is 3 calls"),
+    shown(good)
+  )
+  check(
+    "realtime-bench: candidates get a line each, and a timing thrown away is counted",
+    prints(
+      good,
+      "| Race, left | time | 1 ms | 1 to 1 | 0 | 5 ms |  |",
+      "| Race, right | time | 2 ms | 2 to 2 | 0 | 5 ms |  |",
+      "- Race, right: 2 of 6 timings thrown away: the generator ran out of CPU"
+    ),
+    shown(good)
+  )
+  check(
+    "realtime-bench: a row with no reading says why",
+    prints(
+      good,
+      "- Never: no such machine",
+      "- Gpu: it needs --gpu",
+      "- Empty (empty), filled by S2. Budget: time 5 ms"
+    ),
+    shown(good)
+  )
+
+  const bad = bench("--rows", fixture("bad"), "--rounds", "2")
+  check(
+    "realtime-bench: a row that fails is named and exits 1, and the others still print",
+    bad.status === 1 &&
+      prints(
+        bad,
+        "| Works | time | 1 ms | 1 to 1 | 0 | 5 ms |  |",
+        "- Throws: it broke",
+        "- Late: late answers: no answer within 50 ms",
+        "- Gap: no number for time"
+      ),
+    shown(bad)
+  )
+  check(
+    "realtime-bench: a malformed row is refused by name",
+    prints(
+      bad,
+      "- rows/broken.mjs, unbudgeted: metric time needs a budget, or budget: null and a budgetFrom",
+      "- rows/broken.mjs, works: another row is already called works",
+      "- rows/nothing.mjs: it exports no list called rows"
+    ),
+    shown(bad)
+  )
+
+  const only = bench("--rows", fixture("good"), "--only", "server", "--quick")
+  check(
+    "realtime-bench: --only runs one group, and --quick reaches the row",
+    only.status === 0 && prints(only, "- Race, left: ran left quickly") && !only.stdout.includes("Counter"),
+    shown(only)
+  )
+  for (const [label, args] of [
+    ["an --only that names nothing", ["--only", "nothing"]],
+    ["an unknown flag", ["--fast"]],
+    ["--rounds 0", ["--rounds", "0"]],
+  ]) {
+    const refused = bench("--rows", fixture("good"), ...args)
+    check(`realtime-bench: ${label} exits 2`, refused.status === 2 && refused.stdout === "", shown(refused))
+  }
+
+  const { hasPlaywright } = await import(pathToFileURL(path.join(root, "bench/realtime/page.mjs")).href)
+  if (hasPlaywright()) {
+    const page = bench("--rows", fixture("browser"), "--rounds", "1")
+    check(
+      "realtime-bench: a page is served cross-origin isolated, and what it downloads is listed",
+      page.status === 0 && prints(page, "| Isolated | files | 2 files | 2 to 2 | 0 | 2 files |  |"),
+      shown(page)
+    )
+    const gpu = bench("--rows", fixture("browser"), "--rounds", "1", "--gpu")
+    check(
+      "realtime-bench: --gpu times every submit, from the page's thread and from a worker",
+      gpu.status === 0 &&
+        prints(
+          gpu,
+          "| Page | submits | 3 submits | 3 to 3 | 0 | 3 submits |  |",
+          "| Worker | submits | 3 submits | 3 to 3 | 0 | 3 submits |  |"
+        ),
+      shown(gpu)
+    )
+    check(
+      "realtime-bench: a software adapter gives no GPU time",
+      /^- Software: the adapter .* is software; the row needs a GPU$/m.test(gpu.stdout),
+      shown(gpu)
+    )
+  } else {
+    skip("realtime-bench: the browser checks need Playwright (npm ci --prefix playground)")
+  }
+}
+
 summarise()
