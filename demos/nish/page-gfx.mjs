@@ -3250,6 +3250,9 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     throw e;
   }
   lending.present = renderer.lend;
+  // A game that made its SpriteBatch in `start` has the file on its way now,
+  // not after its first frame.
+  renderer.ready(game.views().storage);
 
   let loop = null;
   // Set once the listeners are on; stop() may run before then.

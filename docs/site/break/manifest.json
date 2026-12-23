@@ -10,7 +10,7 @@
     "examples/break-web/shell.mjs": "5873f1113a2f30741aab79e723188afdc530b6d9bb06963254d71999d28d4b06",
     "runtime/page-frame.mjs": "cb953a3a715022015671e0a1fcbf1b87eb7a34f705bf5462ab60da55de4fc174",
     "runtime/page-game.mjs": "428494f58a5b351d217d42b83dc59ac990ff99cb21248fe2e737ba20f42344de",
-    "runtime/page-parts.mjs": "f25038d021f090f8b0e4329858d8bc4f2205201eaefc3b3c5478c262d9b7eaa1",
+    "runtime/page-parts.mjs": "bf91899734f1b86326129f5d06744eb02b3f1762d94b6b72d451f212b58b889d",
     "runtime/page-socket.mjs": "17df201b599a24388039be0cac4b4f54c61f3c0a578460e4e3b651d45dab3e29",
     "runtime/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "runtime/runtime-wasm.c": "303f7e2e04eba75cb599b58413268690412ab7efc06a2c07e3800d5cb209a05a",
@@ -41,7 +41,7 @@
     "shell.mjs": "d3d055556be6351e9b515d2af6063d531c02ac8875d7cc7ed70b1f5dfe8195ff",
     "nish/page-game.mjs": "428494f58a5b351d217d42b83dc59ac990ff99cb21248fe2e737ba20f42344de",
     "nish/page-frame.mjs": "cb953a3a715022015671e0a1fcbf1b87eb7a34f705bf5462ab60da55de4fc174",
-    "nish/page-parts.mjs": "f25038d021f090f8b0e4329858d8bc4f2205201eaefc3b3c5478c262d9b7eaa1",
+    "nish/page-parts.mjs": "bf91899734f1b86326129f5d06744eb02b3f1762d94b6b72d451f212b58b889d",
     "nish/page-socket.mjs": "17df201b599a24388039be0cac4b4f54c61f3c0a578460e4e3b651d45dab3e29",
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd"
   }

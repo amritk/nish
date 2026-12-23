@@ -1,7 +1,9 @@
 // The page files a module's storage asks for, one entry a part. A `std/`
 // module with a page half keeps storage under names of its own, and the
-// generated loader's `layout` names every module's storage, so a name there
-// says the program imports that module. nish/page/gfx and nish/page/game load
+// generated loader's `layout` names every module's storage, so storage
+// of that name asks for the part. A program that keeps storage of the same name
+// itself asks for it too, and the part's file refuses what it cannot use.
+// nish/page/gfx and nish/page/game load
 // the parts a module needs through here, and a page whose module needs none
 // requests none of their files. A new part is an entry in `PARTS`; neither
 // page names one.
