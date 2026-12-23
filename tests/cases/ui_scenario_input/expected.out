@@ -1,0 +1,19 @@
+PASS  nothing typed into an empty text marks nothing
+PASS  a key marks the text and its box, not the page
+PASS  and edits the text of the app
+PASS  the app writing what is there marks nothing
+PASS  nor does moving the cursor
+PASS  typing replaces the selection
+PASS  a text that fits does not scroll
+PASS  one more letter scrolls it to the cursor
+PASS  the end of a text that is not ASCII
+PASS  backspace takes a character of four bytes
+PASS  of three
+PASS  and of two
+PASS  a position inside a character goes to its start
+PASS  a longer text scrolls to its cursor
+PASS  a shorter one scrolls back to its end
+PASS  and takes the cursor with it
+PASS  down to nothing
+PASS  typing does not move the arena
+ui_scenario_input: 18 passed, 0 failed, 0 skipped
