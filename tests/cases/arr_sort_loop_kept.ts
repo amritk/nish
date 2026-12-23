@@ -79,49 +79,79 @@ const compared = (shelf: Shelf): i32 => {
   return shelf.kept[0].key * 100 + shelf.kept[1].key * 10 + shelf.kept[2].key
 }
 
-/** `noted` returns its parameter and stores it as well: the answer is dropped. */
-const noted = (all: i32[][], xs: i32[]): i32[] => {
-  all.push(xs)
+/**
+ * `noted` returns its parameter and stores it as well, so what the caller does
+ * with the answer does not say how long the array lasts. A field is assigned,
+ * not an array pushed to: a callee that grows older memory settles it alone.
+ */
+const noted = (shelf: Shelf, xs: i32[], keeps: boolean): i32[] => {
+  if (keeps) shelf.last = xs
   return xs
 }
-const storedAndReturned = (): i32 => {
-  const all: i32[][] = []
+const storedAndReturned = (shelf: Shelf): i32 => {
+  let sum = 0
   for (let i = 0; i < 4; i++) {
     const xs = [i + 5, i]
-    noted(all, xs)
+    sum += noted(shelf, xs, i === 1)[0]
   }
-  return all[0][0] * 1000 + all[0][1] * 100 + all[1][0] * 10 + all[1][1]
+  return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
 }
 
 /** The same, one call further from the store. */
-const relayed = (all: i32[][], xs: i32[]): i32[] => {
-  return noted(all, xs)
+const relayed = (shelf: Shelf, xs: i32[], keeps: boolean): i32[] => {
+  return noted(shelf, xs, keeps)
 }
-const storedFurther = (): i32 => {
-  const all: i32[][] = []
+const storedFurther = (shelf: Shelf): i32 => {
+  let sum = 0
   for (let i = 0; i < 4; i++) {
     const xs = [i + 5, i]
-    relayed(all, xs)
+    sum += relayed(shelf, xs, i === 1)[0]
   }
-  return all[0][0] * 1000 + all[0][1] * 100 + all[1][0] * 10 + all[1][1]
+  return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
 }
 
-/** `either` returns one parameter and stores what a call answered with the other. */
+/** `either` returns its parameter, and stores what a call answered with it. */
 const same = (xs: i32[]): i32[] => {
   return xs
 }
-const either = (all: i32[][], xs: i32[]): i32[] => {
+const either = (shelf: Shelf, xs: i32[], keeps: boolean): i32[] => {
   const held = same(xs)
-  all.push(held)
+  if (keeps) shelf.last = held
   return xs
 }
-const storedByName = (): i32 => {
-  const all: i32[][] = []
+const storedByName = (shelf: Shelf): i32 => {
+  let sum = 0
   for (let i = 0; i < 4; i++) {
     const xs = [i + 5, i]
-    either(all, xs)
+    sum += either(shelf, xs, i === 1)[0]
   }
-  return all[0][0] * 1000 + all[0][1] * 100 + all[1][0] * 10 + all[1][1]
+  return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
+}
+
+/** `same` keeps nothing, and the caller stores its answer. */
+const answerStored = (shelf: Shelf): i32 => {
+  let sum = 0
+  for (let i = 0; i < 4; i++) {
+    const xs = [i + 5, i]
+    const held = same(xs)
+    if (i === 1) shelf.last = held
+    sum += xs[0]
+  }
+  return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
+}
+
+/** `same` keeps nothing, and the caller returns its answer. */
+const pick = (want: i32): i32[] => {
+  for (let i = 0; i < 4; i++) {
+    const xs = [i + 5, i]
+    if (i === want) return same(xs)
+  }
+  return [0, 0]
+}
+const answerReturned = (): i32 => {
+  const first = pick(1)
+  const second = pick(2)
+  return first[0] * 1000 + first[1] * 100 + second[0] * 10 + second[1]
 }
 
 /** The answer is read, and an element read out of it, or looped over, is kept. */
@@ -143,9 +173,11 @@ export const main = (): i32 => {
   console.log(passedOn())
   console.log(carried())
   console.log(compared(new Shelf()))
-  console.log(storedAndReturned())
-  console.log(storedFurther())
-  console.log(storedByName())
+  console.log(storedAndReturned(new Shelf()))
+  console.log(storedFurther(new Shelf()))
+  console.log(storedByName(new Shelf()))
+  console.log(answerStored(new Shelf()))
+  console.log(answerReturned())
   console.log(elementKept(new Shelf()))
   return 0
 }
