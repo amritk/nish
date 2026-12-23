@@ -8395,7 +8395,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Regex.setBounds
   escaping: from text want
-  calls: nish.Regex.dfaForward nish.Regex.dfaInit nish.Regex.dfaInner nish.Regex.dfaReverse nish.Regex.findPrefix nish.Regex.setBounds nish.Regex.vm nish_str_eq
+  calls: nish.Regex.dfaForward nish.Regex.dfaInit nish.Regex.dfaInner nish.Regex.dfaReverse nish.Regex.findPrefix nish.Regex.setBounds nish.Regex.vm nish.stopAt nish_str_eq
   pointer this: size=520 writesThrough=true captured=false passedTo=nish.Regex.findPrefix#0 nish.Regex.setBounds#0 nish.Regex.dfaInit#0 nish.Regex.dfaInner#0 nish.Regex.setBounds#0 nish.Regex.vm#0 nish.Regex.dfaForward#0 nish.Regex.dfaForward#0 nish.Regex.dfaReverse#0 nish.Regex.setBounds#0 nish.Regex.vm#0 nish.Regex.vm#0
   stackSites=0 stackLocals=0
   local +0:11 len: i32 (const)
@@ -8408,6 +8408,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   callee +24:22 Regex.dfaInner -> @nish.Regex.dfaInner
   callee +30:11 Regex.setBounds -> @nish.Regex.setBounds
   callee +35:16 Regex.vm -> @nish.Regex.vm
+  callee +35:49 stopAt -> @nish.stopAt
   local +39:15 e: i32 (const)
   callee +39:24 Regex.dfaForward -> @nish.Regex.dfaForward
   local +44:15 e: i32 (const)
@@ -8416,6 +8417,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   callee +49:26 Regex.dfaReverse -> @nish.Regex.dfaReverse
   callee +51:13 Regex.setBounds -> @nish.Regex.setBounds
   callee +55:20 Regex.vm -> @nish.Regex.vm
+  callee +55:43 stopAt -> @nish.stopAt
   callee +60:12 Regex.vm -> @nish.Regex.vm
 function Regex.setBounds(this: Regex, s: i32, e: i32): void -> @nish.Regex.setBounds [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -8716,6 +8718,13 @@ function regexEscape(text: string): string -> @nish.regexEscape [exported]
   local +6:11 c: i32 (const)
   callee +25:18 regexSpan -> @nish.regexSpan
   callee +34:14 regexSpan -> @nish.regexSpan
+function stopAt(text: string, from: i32, e: i32): i32 -> @nish.stopAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: e from text
+  calls: nish.regexByteAt
+  stackSites=0 stackLocals=0
+  local +0:9 b: i32 (const)
+  callee +0:18 regexByteAt -> @nish.regexByteAt
 module std/text.ts [package nish]
 import bitmask from "nish:simd" -> builtin bitmask
 import eq from "nish:simd" -> builtin eq

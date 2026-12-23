@@ -5412,7 +5412,7 @@ export class Regex {
         return true
       }
       if (e >= 0) {
-        return this.vm(text, this.dBegin, want, e)
+        return this.vm(text, this.dBegin, want, stopAt(text, from, e))
       }
     } else if (this.dOk) {
       if (want === REGEX_WANT_NONE) {
@@ -5432,7 +5432,7 @@ export class Regex {
             return true
           }
           if (s >= 0) {
-            return this.vm(text, s, want, e)
+            return this.vm(text, s, want, stopAt(text, from, e))
           }
         }
       }
@@ -5457,7 +5457,7 @@ export class Regex {
    * the leftmost-first match's first `want` slots in `mslots`. `want` is 0 to
    * learn only whether there is a match, 2 for its bounds, or every group's;
    * any slots bring the marks along, which decide the match that comes first.
-   * With `end` not negative, only the match that runs from `from` to `end`.
+   * With `end` not negative, only one that starts at `from`, read no further than `end`.
    */
   private vm(text: string, from: i32, want: i32, end: i32): boolean {
     const ns: i32 = want > 0 && this.width > this.groupSlots() ? this.width : want
@@ -6092,4 +6092,15 @@ export const regexEscape = (text: string): string => {
   }
   parts.push(regexSpan(text, lit, n))
   return parts.join("")
+}
+
+/**
+ * Where `vm` may stop for a search from byte `from` whose match the DFA ends
+ * at `e`: there, or at the text's end when `from` is inside a character. An
+ * assertion then reads the character's first bytes in the VM and not in the
+ * DFA, so the two can end the match apart, and the VM's answer is the one kept.
+ */
+const stopAt = (text: string, from: i32, e: i32): i32 => {
+  const b: i32 = regexByteAt(text, from)
+  return b >= 0x80 && b < 0xc0 ? toI32(text.length) : e
 }

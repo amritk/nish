@@ -726,8 +726,7 @@ and its record says what fuzzing found. Each TLS, QUIC, HTTP/1, WebSocket,
 HPACK, X.509, JSON and URL target has run for 30 minutes from its seed corpus
 in every `fuzz.yml` run since 2026-10-30, and the JWT target in every run
 since 2026-11-07, and none found a crash, sanitizer report, timeout or OOM.
-The regex target has timed out repeatedly, on inputs that iterate every match
-(REGEX-9, [regex.md](regex.md)).
+The regex target has timed out repeatedly (REGEX-9, [regex.md](regex.md)).
 CI replays every corpus on each PR and runs each target for 30 minutes weekly.
 RT-21 was found building the runtime for the harness, not by a target.
 

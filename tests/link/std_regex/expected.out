@@ -154,6 +154,10 @@ PASS  exec from an offset
 PASS  exec from an offset: text
 PASS  exec past the last match
 PASS  exec past the last match leaves the match alone
+PASS  exec from inside a word character
+PASS  exec from inside a word character: end
+PASS  exec from inside a line separator
+PASS  exec from inside a line separator: group
 PASS  replace: the first match
 PASS  replaceAll
 PASS  replaceAll: numbered groups
@@ -320,7 +324,7 @@ PASS  case folding past 100000 ranges
 PASS  1025 groups
 PASS  500 groups compile
 PASS  a backtrack stack past the slot table
-regex: 322 passed, 0 failed, 0 skipped
+regex: 326 passed, 0 failed, 0 skipped
 PASS  nested counted repeats: test costs in proportion to the text
 PASS  nested counted repeats: exec costs in proportion to the text
 PASS  nested counted repeats: exec costs in proportion to the copies

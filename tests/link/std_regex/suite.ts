@@ -257,6 +257,11 @@ export const runSuite = (): i32 => {
   t.eqStr("exec from an offset: text", from.text(), "cd")
   t.ok("exec past the last match", !words.exec("ab cd", toI32(5), from))
   t.eqStr("exec past the last match leaves the match alone", from.text(), "cd")
+  // From inside a character, where only an assertion reads the bytes behind.
+  t.ok("exec from inside a word character", compile("[^x](?:\\b|..)(z)?", "iu").exec("\u017fab", toI32(1), from))
+  t.eqI32("exec from inside a word character: end", from.end(), toI32(4))
+  t.ok("exec from inside a line separator", compile("[^x]{1,2}(?:^(a))?", "m").exec("\u2028a", toI32(1), from))
+  t.eqI32("exec from inside a line separator: group", from.groupStart(toI32(1)), toI32(3))
 
   // --- replace ---------------------------------------------------------------
   t.eqStr("replace: the first match", words.replace("a b c", "<$&>"), "<a> b c")
