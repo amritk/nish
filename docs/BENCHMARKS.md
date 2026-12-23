@@ -8613,3 +8613,104 @@ same CPU, with 5 interleaved rounds:
 Without the index, `builder.ts` and `today.ts` meet G1: neither peak differs
 between 1,000 and 8,000 files. `naive.ts` still misses it, by 0.13 MB with a
 band of 0.00. Wall time is listed for scale and no gate reads it.
+
+## WP109 S10: how much of a TLS response is AES-GCM
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+WP109 S10 planned wider AES-GCM kernels (VAES and VPCLMULQDQ) in
+`runtime/runtime-aes.c`, and first asked whether a faster cipher could move
+`static-h2` past its band. In these runs it could not, so the kernels were not
+written.
+
+The question is one of share. The placement run above gives `static-h2` a band
+of 18.6% and `json-tls` one of 13.0%. By Amdahl's law a cipher twice as fast
+passes 18.6% only if AES-GCM is at least 31.4% of the time, and a cipher that
+costs nothing only from 15.7%. For `json-tls` the two are 23.0% and 11.5%.
+
+**The run:** 2026-12-23, `main` at `c01db586`, Intel(R) Xeon(R) Processor @
+2.30GHz, 4 CPUs, with VAES and VPCLMULQDQ present and unused. The server is
+`bench/httparena/main.ts` built with
+`nish -g --allow-panics --profile speed --link`, against a byte-identical copy
+of itself. There were 5 interleaved rounds with the order of the two swapped
+each round, and every response was a 2xx. The client is h2load (nghttp2
+1.59.0). `perf record -a -e cpu-clock -F 999` sampled the whole machine, and
+"AES-GCM" is the samples in the kernels of `runtime/runtime-aes.c`.
+
+- **One worker:** the server on CPU 0 and h2load on CPUs 1 to 3,
+  `-c 32 -m 32 -t 2`. The share is of the server's CPU time.
+- **Four workers:** the server and h2load share CPUs 0 to 3, as the placement
+  run's did, `-c 256 -m 32 -t 4`, or `--h1 -c 512 -t 4` for `json-tls`. The
+  share is of the server's and h2load's CPU time together, because a cycle
+  saved in one is only a part of what the two compete for.
+- **Encodings:** "br, gzip" sends `accept-encoding: br;q=1, gzip;q=0.8`, and
+  "none" sends no such header, so each file goes out whole.
+
+Each cell is a median and its spread. The band is the largest gap in one round
+between the two copies, the larger rate over the smaller, less 1.
+
+| shape | encodings | side | requests/s | band | AES-GCM, % |
+| --- | --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | server | 16,277 (14,291 to 24,410) | 28.7% | 10.26 (7.83 to 13.35) |
+| | | its copy | 18,333 (16,626 to 20,140) | | 10.71 (9.30 to 12.72) |
+| `static-h2`, four workers | br, gzip | server | 46,661 (36,601 to 50,746) | 41.1% | 6.57 (6.40 to 7.58) |
+| | | its copy | 42,428 (35,957 to 45,756) | | 6.85 (6.68 to 7.31) |
+| `static-h2`, one worker | none | server | 12,911 (10,057 to 15,661) | 40.4% | 15.47 (13.96 to 16.29) |
+| | | its copy | 12,203 (10,042 to 14,301) | | 16.75 (15.22 to 19.34) |
+| `static-h2`, four workers | none | server | 19,464 (14,393 to 25,306) | 77.3% | 9.10 (8.09 to 9.77) |
+| | | its copy | 23,554 (22,580 to 25,514) | | 8.79 (8.46 to 9.06) |
+| `json-tls`, four workers | none | server | 53,867 (48,952 to 65,733) | 32.2% | 1.30 (1.18 to 1.62) |
+| | | its copy | 62,046 (55,698 to 64,725) | | 1.17 (1.10 to 1.51) |
+
+What the largest share seen in each shape would allow, which is arithmetic from
+the share and not a measurement:
+
+| shape | encodings | largest share | cipher twice as fast | cipher free |
+| --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | 13.35% | 1.07x | 1.15x |
+| `static-h2`, four workers | br, gzip | 7.58% | 1.04x | 1.08x |
+| `static-h2`, one worker | none | 19.34% | 1.11x | 1.24x |
+| `static-h2`, four workers | none | 9.77% | 1.05x | 1.11x |
+| `json-tls`, four workers | none | 1.62% | 1.01x | 1.02x |
+
+A cipher twice as fast stays inside the band in every row. A free one passes it
+in one row only, a single worker that sends every file whole.
+
+What this run does not show:
+
+- The files are stand-ins, random bytes at sizes chosen for this run and not
+  HttpArena's: 14 with a `.br` of 3 to 20 KB and 6 `.woff2` of 22 to 45 KB,
+  about 17 KB on the wire per request with encodings and 39 KB without. Larger
+  files raise the AES-GCM share.
+- The plan put AES-GCM at about 32% of `static-h2`, 11% of `static-h3` and 8%
+  of `json-tls`. The shares here are lower, and the cause of the difference was
+  not looked for. At 32%, a cipher twice as fast would give 1.19x, level with
+  the band.
+- `static-h3` was not run. At the plan's 11% share a cipher twice as fast gives
+  1.06x, and its band in the placement run is 28.1%.
+- One machine was measured, with h2load run directly and not through
+  HttpArena's `benchmark.sh`.
+
+### The two array clears in a record's seal
+
+`seal` in `std/net/tls/record.ts` and `aesGcmSeal` in `std/crypto/aes.ts` each
+clear a new array and then fill it. S10 also asked whether either clear could
+go. Both stay, because neither replacement gained time past the band.
+
+Median ns per `TlsRecordProtection.seal` with AES-128-GCM, 9 rounds in shuffled
+order on the same CPU model, `taskset -c 1`, `--profile speed`. Every side
+produced the same checksum:
+
+| side | 64 B | 1,400 B | 16,384 B |
+| --- | ---: | ---: | ---: |
+| `main` | 186 (154 to 226) | 623 (567 to 819) | 5,969 (5,267 to 7,670) |
+| its copy | 164 (154 to 233) | 599 (568 to 862) | 5,612 (5,239 to 8,123) |
+| `plaintext` made by `data.slice` when the record has no padding | 160 (153 to 204) | 592 (556 to 706) | 5,518 (5,336 to 6,057) |
+| `out` made by `withCapacity(plaintext, sealed)` and encrypted in place | 174 (166 to 207) | 625 (575 to 845) | 5,815 (5,337 to 8,117) |
+
+The largest gap in one round between `main` and its copy was 49.4%, 38.4% and
+36.7% at the three sizes. By cachegrind, the `slice` side ran 3.5% fewer
+instructions over the whole program and the `withCapacity` side 0.2% more. The
+`slice` side also needs a second path, since a padded record relies on the
+zeroes, and it copies one byte past the caller's window before writing the
+content type over it. The `withCapacity` side would leave plaintext, not
+zeroes, in the output if the cipher ever returned without writing.
