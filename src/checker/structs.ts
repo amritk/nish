@@ -2364,6 +2364,20 @@ export const noteStructTypes = (table: TypeTable, type: i32, out: i32[]): void =
     }
     return
   }
+  // A call through a reference hands over its parameters and hands back its
+  // result, so this module may read the layout of each.
+  if (table.isFnRef(type)) {
+    for (const param of table.fnRefParamsOf(type)) {
+      noteStructTypes(table, param, out)
+    }
+    noteStructTypes(table, table.fnRefResultOf(type), out)
+    return
+  }
+  // Below, `refOf` is a type. A range keeps its low bound there instead, and
+  // following that as a type would note whichever struct has that number.
+  if (table.isRanged(type)) {
+    return
+  }
   const inner = table.refOf(type)
   if (inner >= 0) {
     noteStructTypes(table, inner, out)
