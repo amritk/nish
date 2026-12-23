@@ -12,6 +12,7 @@ PASS  gzip split into one-byte chunks is decoded
 PASS  deflate split into one-byte chunks is decoded
 PASS  two gzip members split into one-byte chunks are decoded
 PASS  a gzip header with every optional field is read
+PASS  a gzip header as long as the decoder's input is read
 PASS  gzip that ends with the connection is decoded
 PASS  a gzip body longer than the decoder's window is decoded
 PASS  a zlib body longer than the decoder's window is decoded
@@ -50,6 +51,7 @@ PASS  a gzip body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
 PASS  a zlib body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
 PASS  a run of empty gzip members decodes to an empty body
 PASS  gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
+PASS  a maxBodyBytes past what one array holds still decodes
 PASS  a negative maxBodyBytes refuses a gzip body
 PASS  and a zlib one
 PASS  and a raw deflate one
@@ -59,4 +61,4 @@ PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and
 PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
 PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and Arena.used() is flat
 PASS  the server stops
-content coding, async: 61 passed, 0 failed
+content coding, async: 63 passed, 0 failed

@@ -178,6 +178,7 @@ export async function main(): Promise<i32> {
   await gives(tally, base, "/chunked-zlib", on, SHORT, "deflate split into one-byte chunks is decoded")
   await gives(tally, base, "/chunked-members", on, SHORT + SHORT, "two gzip members split into one-byte chunks are decoded")
   await gives(tally, base, "/named", on, SHORT, "a gzip header with every optional field is read")
+  await gives(tally, base, "/full-name", on, SHORT, "a gzip header as long as the decoder's input is read")
   await gives(tally, base, "/until-close", on, SHORT, "gzip that ends with the connection is decoded")
   const long: u8[] = longBody()
   const longText: string = String.fromBytes(long, 0, toI32(long.length))
@@ -242,6 +243,9 @@ export async function main(): Promise<i32> {
   await gives(tally, base, "/empty-members", sent, "", "a run of empty gzip members decodes to an empty body")
   sent.options.maxBodyBytes = 1000
   await gives(tally, base, "/empty-members", sent, tooLarge, "gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE")
+  const wide: RequestInit = decoding()
+  wide.options.maxBodyBytes = 4294967296
+  await gives(tally, base, "/gzip", wide, SHORT, "a maxBodyBytes past what one array holds still decodes")
   const negative: RequestInit = decoding()
   negative.options.maxBodyBytes = -1
   await gives(tally, base, "/gzip", negative, tooLarge, "a negative maxBodyBytes refuses a gzip body")

@@ -144,6 +144,7 @@ PASS  two gzip members split into one-byte chunks are decoded
 PASS  a gzip header with every optional field is read
 PASS  and so is one split into one-byte chunks
 PASS  and one with a file name alone, split the same way
+PASS  a gzip header as long as the decoder's input is read
 PASS  a gzip body longer than the decoder's window is decoded
 PASS  a zlib body longer than the decoder's window is decoded
 PASS  a raw deflate body longer than the decoder's window is decoded
@@ -208,9 +209,9 @@ PASS  and a gzip body that ends with the connection
 PASS  a negative maxBodyBytes refuses a chunked gzip body read in pieces
 PASS  and a chunked deflate one
 PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: Arena.used() does not move in read or in readAll
+PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: Arena.used() is the same after read and after readAll
 PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: Arena.used() does not move in read or in readAll
+PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: Arena.used() is the same after read and after readAll
 PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll
-PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: Arena.used() does not move in read or in readAll
-content coding: 90 passed, 0 failed
+PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: Arena.used() is the same after read and after readAll
+content coding: 91 passed, 0 failed

@@ -244,12 +244,17 @@ decode gzip and deflate. The checks named here are lines of
 `link/net_http_fetch`'s `expected.out`, from `tests/link/net_http_fetch/coding.ts`;
 `link/net_fetch_async_coding` runs most of the same answers (`coded.ts`)
 through the async `fetch`. Checked only on the `fetchSync` side, whose decoder
-the async one shares: the coding's name in another case, a gzip body that is
-not gzip at all, a gzip member that copies from the one before it, a second
-member cut short and the cap across members, a gzip trailer and a zlib stream
-cut short, a deflate body of one byte, the response's fields left as sent, the
-code's name, a decode after a refusal, and that the arena does not move while a
-bomb is refused (the async case checks only that it is flat after).
+the async one shares: a gzip body given as sent when `decodeContent` is off, the
+coding's name in another case, a raw deflate body whose first byte could open a
+zlib header, a gzip header split into one-byte chunks, a gzip body that is not
+gzip at all, a gzip member after one longer than the window, a member that
+copies from the one before it, a second member cut short and the cap across
+members, a gzip trailer and a zlib stream cut short, a deflate body of one byte,
+a negative `maxBodyBytes` on a body with no `Content-Length`, a cap lowered
+between fetches, the answer to a HEAD labelled gzip, the response's fields left
+as sent, the code's name, and a decode after a refusal. The arena checks of both
+compare `Arena.used()` before a bomb and after its refusal: they show that a
+refusal keeps nothing, not how high the arena went on the way.
 
 - **Off changes nothing.** `without decodeContent no Accept-Encoding is sent`,
   `without decodeContent a gzip body is given as it was sent` and `without
@@ -293,9 +298,12 @@ bomb is refused (the async case checks only that it is flat after).
   decoder's window`). A gzip header is refused for a wrong checksum, a reserved
   flag, a method other than DEFLATE, a wrong first byte, and an end inside its
   extra field or file name (`a gzip header with a wrong checksum is
-  HTTP_E_PROTOCOL` and the five lines after it), and for being longer than the decoder's 16 KiB of input (`a
-  gzip header longer than the decoder's input is HTTP_E_PROTOCOL`), so a name
-  with no end is not read for ever. Bytes `read` answered before
+  HTTP_E_PROTOCOL` and the five lines after it), and for being longer than the decoder's 16 KiB of input, to the byte
+  (`a gzip header as long as the decoder's input is read`, `a gzip header longer
+  than the decoder's input is HTTP_E_PROTOCOL`), so a name with no end is not
+  read for ever. Only the async run of the second fails without that test:
+  `fetchSync` then takes the full buffer for the end of the body, and answers
+  the same code. Bytes `read` answered before
   the fault was reached have already gone to the program, as with any body
   that fails part way; a raw deflate body has no checksum, so a changed byte in
   one can decode to other content unseen.
@@ -310,7 +318,9 @@ bomb is refused (the async case checks only that it is flat after).
   at its `Content-Length`, or at the first encoded byte of one that has none,
   before the decoder is fed (`a negative maxBodyBytes refuses a gzip body`, `and
   a deflate one`, `a negative maxBodyBytes refuses a chunked gzip body read in
-  pieces`, `and a chunked deflate one`). That limit holds for the bytes as
+  pieces`, `and a chunked deflate one`). The decoder's own limit would answer
+  those with the same code; the parser's alone answers the async `and one with no
+  Content-Encoding`. That limit holds for the bytes as
   sent, whatever they decode to: `gzip that decodes to nothing but is sent past
   maxBodyBytes is HTTP_E_BODY_TOO_LARGE`.
 - **A redirect's own body is drained as it was sent**, so a coding on a hop
@@ -602,8 +612,9 @@ given. Two clamps run under the checks, but no check can tell that they are
 there. The clamp of a negative cap in `HttpClientDecoder.begin` changes no
 answer, because the parser's limit refuses a body before any of it reaches the
 decoder, and an empty body never feeds it. The clamp of a larger cap to
-`HTTP_CLIENT_ASYNC_BODY_MAX` in the async client's `httpClientDecoderFor` shows
-only on a decoded body near 2 GB. No check reaches the `reader === null`
+`HTTP_CLIENT_ASYNC_BODY_MAX` in the async client's `httpClientDecoderFor`, taken
+by `a maxBodyBytes past what one array holds still decodes`, shows only on a
+decoded body near 2 GB. No check reaches the `reader === null`
 fallbacks in `HttpClientDecoder.room` and `HttpClientDecoder.read`, because the
 first `feed` builds the reader, or the `crc === null` answer,
 `GZIP_ERR_HEADER`, in `HttpClientInflater.gzipHeader` and the same test in its

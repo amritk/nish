@@ -143,9 +143,9 @@ const both = (t: Checks, client: FetchSyncClient, path: string, want: string, wh
 };
 
 /**
- * How far `Arena.used()` rose while `path` was read to its refusal, or -1 when
- * it was not refused as too large. Nothing is given back before the scope ends,
- * so a body gathered past the limit would show here.
+ * How much higher `Arena.used()` stands once `path` was read to its refusal, or
+ * -1 when it was not refused as too large. What `readAll` gathered is given back
+ * when it returns, so this shows what a refusal keeps and not how high it went.
  */
 const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: boolean): i64 => {
   const before: i64 = Arena.used();
@@ -181,7 +181,7 @@ const bombChecks = (t: Checks, client: FetchSyncClient, path: string, what: stri
     console.log(`  ${path}: read grew the arena by ${read}, readAll by ${all}, ${kept} kept`);
   }
   t.check(read >= 0 && all >= 0, `${what} is HTTP_E_BODY_TOO_LARGE through read and readAll`);
-  t.check(read === 0 && all === 0 && kept === 0, `${what}: Arena.used() does not move in read or in readAll`);
+  t.check(read === 0 && all === 0 && kept === 0, `${what}: Arena.used() is the same after read and after readAll`);
 };
 
 export const codingClient = (port: string): i32 => {
@@ -221,6 +221,7 @@ export const codingClient = (port: string): i32 => {
   both(t, client, "/named", SHORT, "a gzip header with every optional field is read");
   both(t, client, "/chunked-named", SHORT, "and so is one split into one-byte chunks");
   both(t, client, "/chunked-name", SHORT, "and one with a file name alone, split the same way");
+  both(t, client, "/full-name", SHORT, "a gzip header as long as the decoder's input is read");
   const long: u8[] = longBody();
   const longText: string = String.fromBytes(long, 0, toI32(long.length));
   both(t, client, "/long-gzip", longText, "a gzip body longer than the decoder's window is decoded");
