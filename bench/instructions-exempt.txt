@@ -57,3 +57,4 @@ std/pair.ts: a two-field value type with no loop of its own; no counted program 
 std/region.ts: the source of the nish:region builtin module; no counted program imports nish:region
 std/sqlite.ts: drives the native SQLite library on a database file, which no counted program opens
 std/testing.ts: the runner of Nish test suites, whose count is the suites it runs, not its own code
+std/ui/app.ts: runs a std/ui tree on a std/gfx runner's frames and hands it the window's events; no counted program opens a window or reads its input, and tests/cases/ui_app_frame pins what a frame does

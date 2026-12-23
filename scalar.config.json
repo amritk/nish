@@ -2126,6 +2126,21 @@
                         "type": "group",
                         "title": "ui",
                         "children": {
+                          "/app": {
+                            "type": "page",
+                            "title": "app",
+                            "filepath": "docs/reference/ui/app.md",
+                            "head": {
+                              "title": "app · Nish",
+                              "meta": [{ "property": "og:title", "content": "app" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/app"
+                                }
+                              ]
+                            }
+                          },
                           "/dirty": {
                             "type": "page",
                             "title": "dirty",
