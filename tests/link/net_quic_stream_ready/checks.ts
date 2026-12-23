@@ -124,6 +124,89 @@ export const quicStreamReadyChecks = (): i32 => {
   lost.chunkLost(n64(80), n64(0), n32(100), true);
   t.eqStr("a chunk acknowledged and then declared lost sends nothing", packet(lost, n32(1200)), "");
 
+  // A stream sent whole has left the ring. What it lost goes before the new
+  // bytes of the others, which could take a buffer's worth each first.
+  const behind: QuicStreams = openTable(WIDE, WIDE);
+  write(behind, n64(80), n32(100), true);
+  packet(behind, n32(1200));
+  write(behind, n64(4), n32(4000), true);
+  write(behind, n64(8), n32(4000), true);
+  packet(behind, n32(1000));
+  behind.chunkLost(n64(80), n64(0), n32(100), true);
+  const again: string = packet(behind, n32(1000));
+  t.ok("a lost chunk goes before the new bytes of the streams that were waiting", again.startsWith("80:100+ 4:") && frames(again) === 2);
+
+  const order: QuicStreams = openTable(WIDE, WIDE);
+  write(order, n64(4), n32(100), true);
+  write(order, n64(8), n32(100), true);
+  write(order, n64(12), n32(100), true);
+  packet(order, n32(1200));
+  order.chunkLost(n64(4), n64(0), n32(100), true);
+  order.chunkLost(n64(8), n64(0), n32(100), true);
+  order.chunkLost(n64(12), n64(0), n32(100), true);
+  t.eqStr("streams that lost a chunk are resent in the order they lost it", packet(order, n32(1200)), "4:100+ 8:100+ 12:100+");
+
+  // Stream 80 loses the same bytes again and again. That must not start the
+  // turn of stream 40 over, which is refilled as it sends, or 4 never gets one.
+  const again80: QuicStreams = openTable(WIDE, WIDE);
+  write(again80, n64(80), n32(10), true);
+  packet(again80, n32(1200));
+  write(again80, n64(40), n32(4096), false);
+  write(again80, n64(4), n32(10), true);
+  let given: i64 = n64(0);
+  let waited: i32 = n32(0);
+  for (let i: i32 = n32(0); i < 20; i += 1) {
+    const text: string = packet(again80, n32(1000));
+    if (text.startsWith("4:") || text.indexOf(" 4:") >= 0) {
+      break;
+    }
+    if (again80.lastId === 40) {
+      const length: i32 = again80.lastLength;
+      again80.chunkAcked(n64(40), given, length, false);
+      write(again80, n64(40), length, false);
+      given += toI64(length);
+    }
+    again80.chunkLost(n64(80), n64(0), n32(10), true);
+    waited += 1;
+  }
+  t.eqI32("a stream that keeps losing its bytes does not renew the turn of the one it goes before", waited, n32(5));
+
+  // All that was lost is acknowledged before it is resent: the packet takes the new bytes.
+  const late: QuicStreams = openTable(WIDE, WIDE);
+  write(late, n64(80), n32(100), false);
+  packet(late, n32(1200));
+  late.chunkLost(n64(80), n64(0), n32(100), false);
+  late.chunkAcked(n64(80), n64(0), n32(100), false);
+  write(late, n64(80), n32(30), true);
+  t.eqStr("a chunk acknowledged before its resend leaves the packet to the stream's new bytes", packet(late, n32(1200)), "80:30+");
+
+  // A stream out of credit steps aside for the one behind it, in the same packet.
+  const aside: QuicStreams = openTable(n64(20), WIDE);
+  aside.onMaxStreamData(n64(8), n64(200));
+  write(aside, n64(12), n32(50), true);
+  write(aside, n64(8), n32(50), true);
+  t.eqStr("a stream out of its own credit lets the next one send", packet(aside, n32(1200)), "12:20 8:50+");
+  // The connection's credit runs out under stream 16. Stream 12 waits behind it
+  // for credit too, and what it then loses needs none.
+  const spent: QuicStreams = openTable(WIDE, n64(30));
+  write(spent, n64(12), n32(20), false);
+  packet(spent, n32(1200));
+  write(spent, n64(16), n32(30), false);
+  t.eqStr("a stream takes what is left of the connection's credit", packet(spent, n32(1200)), "16:10");
+  write(spent, n64(12), n32(5), false);
+  spent.chunkLost(n64(12), n64(0), n32(20), false);
+  t.eqStr("and lets lost bytes behind it go, which need none", packet(spent, n32(1200)), "12:20");
+
+  // Out of credit for new bytes, a stream keeps its turn while it has lost ones to send.
+  const owing: QuicStreams = openTable(n64(600), WIDE);
+  write(owing, n64(40), n32(700), false);
+  packet(owing, n32(1200));
+  write(owing, n64(4), n32(50), true);
+  owing.chunkLost(n64(40), n64(0), n32(600), false);
+  packet(owing, n32(400));
+  const rest: string = packet(owing, n32(400));
+  t.ok("a stream out of credit sends all it lost before the next one", rest.startsWith("40:") && frames(rest) === 2);
+
   // A credit in the way must not lose the stream's turn: nothing else would put it back.
   const credit: QuicStreams = openTable(n64(20), WIDE);
   write(credit, n64(12), n32(50), true);

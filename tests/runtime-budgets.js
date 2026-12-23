@@ -1687,17 +1687,18 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * `QuicConnection`'s ephemeral key holds the ML-KEM draw after the x25519
  * scalar, `TLS_SERVER_EPHEMERAL_SIZE` (64) bytes where it held 32.
  *
- * Moved to **111,696 bytes** (+168) by the ring of streams to send (WP109 S6):
- * the stream table keeps one `i32` a stream slot, the ring's header and its
- * three counts, so a packet looks only at the streams that have something to
- * send. The mark on each stream takes padding the object already had.
+ * Moved to **111,880 bytes** (+352) by the two rings of streams to send (WP109
+ * S6): the stream table keeps one for what a stream has yet to send and one for
+ * what it lost, each an `i32` a stream slot with its header and counts, so a
+ * packet looks only at the streams that have something to send. The mark on each
+ * stream takes padding the object already had.
  *
- * Moved to **113,048 bytes** (+1,352) by the QPACK table that holds the `date`
+ * Moved to **113,232 bytes** (+1,352) by the QPACK table that holds the `date`
  * (WP109 S6): the encoder keeps, for 128 sections the client has yet to
  * acknowledge, the stream each is on (`i64`) and the row it names (`u8`), a copy
  * of the last date, a use count for each of the three rows, and its counters.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 113048
+export const HTTP3_SERVER_SLOT_BYTES = 113232
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from

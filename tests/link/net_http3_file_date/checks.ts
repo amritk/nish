@@ -6,7 +6,8 @@
 // HEADERS frames as they went out. `tests/link/net_http3_file_date_f64` runs
 // every check again under `--number-mode f64`.
 import { Suite } from "nish/testing";
-import { H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER, h3PutSettings } from "nish/net/http3-frame";
+import { H3_REQUEST } from "nish/net/http3";
+import { H3_CLOSED_CRITICAL_STREAM, H3_NO_ERROR, H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER, h3PutSettings } from "nish/net/http3-frame";
 import {
   QPACK_DECODER_STREAM_ERROR,
   QPACK_OK,
@@ -17,6 +18,8 @@ import {
 } from "nish/net/qpack";
 import { bytesOf, fromHex, textOf, toHex } from "../crypto_x509/hex";
 import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, H3Peer, h3Cat, h3Config, h3Connect, h3Hex, h3Varint } from "../net_http3/peer";
+import { quicPushConnectionClose, quicPushStream, quicPushStreamError } from "nish/net/quic-frame";
+import { qcExchange, qcShort } from "../net_quic_conn/client";
 import { n32, n64 } from "../net_quic_frame/typed";
 
 /** The server's QPACK encoder stream: its second unidirectional stream. */
@@ -280,6 +283,35 @@ const connectionChecks = (t: Suite): void => {
   t.ok("with the connection open", full.closeCode < 0);
   got(full, n64(8), n32(0));
   t.eqI32("until there is room", toI32(full.stream(SERVER_ENCODER).data.length), n32(32776));
+
+  // The insert is due while the program answers, before the connection reads
+  // that the client stopped the stream it goes on.
+  const stopped: H3Peer = connected(n64(4096));
+  got(stopped, n64(0), n32(0));
+  const none: string[] = [];
+  const request: u8[] = stopped.headers("GET", "/hello", none, none);
+  const both: u8[] = [];
+  quicPushStream(both, n64(4), n64(0), request, n32(0), toI32(request.length), true);
+  quicPushStreamError(both, SERVER_ENCODER, n64(0), n64(-1));
+  stopped.packet(both);
+  stopped.settle();
+  t.eqStr("a client that stops the encoder stream as an insert is due closes it: H3_CLOSED_CRITICAL_STREAM", h3Hex(stopped.closeCode), h3Hex(H3_CLOSED_CRITICAL_STREAM));
+
+  // A request already read, answered after the client closed the connection:
+  // the close is the client's, not an error of this side's.
+  const gone: H3Peer = connected(n64(4096));
+  got(gone, n64(0), n32(0));
+  const late: u8[] = [];
+  quicPushStream(late, n64(4), n64(0), request, n32(0), toI32(request.length), true);
+  qcExchange(gone.conn, gone.c, qcShort(gone.c, late));
+  t.eqI32("a request is waiting for its response", gone.h3.next(), H3_REQUEST);
+  const bye: u8[] = [];
+  const reason: u8[] = [];
+  quicPushConnectionClose(bye, true, H3_NO_ERROR, n64(0), reason);
+  qcExchange(gone.conn, gone.c, qcShort(gone.c, bye));
+  const before: i64 = gone.h3.errorCode;
+  gone.h3.respond(n64(4), n32(200), gone.names, gone.values, false);
+  t.eqStr("a date due once the client has closed the connection is no error of this side's", h3Hex(gone.h3.errorCode), h3Hex(before));
 
   const off: H3Peer = connected(n64(0));
   for (let id: i64 = 0; id < 16; id += 4) {

@@ -10,6 +10,14 @@ PASS  a stream with all of it in flight is not looked for
 PASS  a lost chunk makes its stream ready again, once
 PASS  and then it is idle
 PASS  a chunk acknowledged and then declared lost sends nothing
+PASS  a lost chunk goes before the new bytes of the streams that were waiting
+PASS  streams that lost a chunk are resent in the order they lost it
+PASS  a stream that keeps losing its bytes does not renew the turn of the one it goes before
+PASS  a chunk acknowledged before its resend leaves the packet to the stream's new bytes
+PASS  a stream out of its own credit lets the next one send
+PASS  a stream takes what is left of the connection's credit
+PASS  and lets lost bytes behind it go, which need none
+PASS  a stream out of credit sends all it lost before the next one
 PASS  a stream sends up to its credit
 PASS  and nothing past it
 PASS  a MAX_STREAM_DATA resumes it
@@ -23,4 +31,4 @@ PASS  a stream reset while it waits sends no STREAM frame
 PASS  100 streams ready at once each send once a round
 PASS  a table put back for another peer has nothing to send
 PASS  and the same slot sends for the new one
-quic streams ready to send: 25 passed, 0 failed, 0 skipped
+quic streams ready to send: 33 passed, 0 failed, 0 skipped

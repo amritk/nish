@@ -343,12 +343,13 @@ const H3_SKIP_TYPE: i64 = -1
 /** A reserved frame type (0x1f * 0 + 0x21) the connection pads a stream's send buffer with to be told when it drains. */
 const H3_FILLER_TYPE: i32 = 0x21
 
+/** The room a date's QPACK instructions are given on the encoder stream; `QpackEncoder.insertDate` writes at most 34 bytes. */
+const H3_DATE_ROOM: i64 = 64
+
 /** Typed constants, since a bare literal is an `f64` under `--number-mode f64`. */
 const H3_ZERO: i32 = 0
 const H3_ONE: i32 = 1
 
-/** The room a date's QPACK instructions are given on the encoder stream; `QpackEncoder.insertDate` writes at most 34 bytes. */
-const H3_DATE_ROOM: i64 = 64
 const H3_NONE: i64 = -1
 const H3_NONE32: i32 = -1
 const H3_STATUS_TOO_LARGE: i32 = 431
@@ -2807,14 +2808,23 @@ export class Http3Connection {
     }
     const k: i32 = this.quic.streams.slotOf(this.ownEncoder)
     const slots: QuicStream[] = this.quic.streams.slots
-    if (k < 0 || k >= toI32(slots.length) || slots[k].room() < H3_DATE_ROOM) {
+    // A connection that is closing takes no bytes, nor does a stream the
+    // client stopped: `ownStream` closes the connection for that once its
+    // event is read.
+    if (
+      this.quic.state !== QUIC_STATE_CONNECTED ||
+      k < 0 ||
+      k >= toI32(slots.length) ||
+      slots[k].stopCode >= 0 ||
+      slots[k].room() < H3_DATE_ROOM
+    ) {
       return
     }
     const out: u8[] = this.encoded
     http3Empty(out)
     this.encoder.insertDate(out)
     if (!this.writeWhole(this.ownEncoder, out, toI32(out.length))) {
-      this.fail(H3_INTERNAL_ERROR) // never: `room` answered for more than it holds
+      this.fail(H3_INTERNAL_ERROR) // never: the connection is up, and the stream has the room and was not stopped
     }
   }
 

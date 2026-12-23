@@ -1351,9 +1351,6 @@ export class QpackEncoder {
     if (this.held) {
       return false
     }
-    if (this.inserted < toI64(rows)) {
-      return true
-    }
     const row: i32 = this.rowOf(this.inserted)
     return (
       this.inserted - this.known < toI64(rows) &&
@@ -1665,8 +1662,9 @@ export class QpackEncoder {
           )
         }
         if ((b & max) < max) {
-          if (!this.instruct(toI64(b & max))) {
-            return this.failed
+          const status: i64 = this.instruct(toI64(b & max))
+          if (status !== QPACK_OK) {
+            return status
           }
         } else {
           this.pendingId = toI64(max)
@@ -1691,8 +1689,9 @@ export class QpackEncoder {
         this.pendingId = QPACK_MAX_INTEGER - room
         if ((b & 128) === 0) {
           this.pendingShift = -1
-          if (!this.instruct(this.pendingId)) {
-            return this.failed
+          const status: i64 = this.instruct(this.pendingId)
+          if (status !== QPACK_OK) {
+            return status
           }
         } else {
           this.pendingShift = shift + 7
@@ -1702,25 +1701,20 @@ export class QpackEncoder {
     return QPACK_OK
   }
 
-  /** Acts on the instruction being read, whose integer is `value`; false once it is refused. */
-  private instruct(value: i64): boolean {
+  /** Acts on the instruction being read, whose integer is `value`: `QPACK_OK`, or the status that refuses it. */
+  private instruct(value: i64): i64 {
     if (this.reading === QPACK_READING_ACKNOWLEDGMENT) {
-      if (!this.release(value)) {
-        this.refuse(QPACK_REASON_ACKNOWLEDGMENT)
-        return false
-      }
-      return true
+      return this.release(value) ? QPACK_OK : this.refuse(QPACK_REASON_ACKNOWLEDGMENT)
     }
     if (this.reading === QPACK_READING_INCREMENT) {
       if (value <= 0 || value > this.inserted - this.known) {
-        this.refuse(QPACK_REASON_INCREMENT)
-        return false
+        return this.refuse(QPACK_REASON_INCREMENT)
       }
       this.known += value
-      return true
+      return QPACK_OK
     }
     this.cancelled(value)
-    return true
+    return QPACK_OK
   }
 
   /**
