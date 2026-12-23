@@ -146,7 +146,7 @@ app.post = (alpha) => {
   hooked = scaleNow()
   sides = sidesNow()
   if (!wanted.skips?.includes(frame)) {
-    game.post(alpha)
+    game.post?.(alpha)
   }
 }
 
@@ -191,4 +191,4 @@ try {
 } catch (e) {
   threw = String(e?.stack ?? e)
 }
-console.log(JSON.stringify({ configured, pipelines, frames, errors, threw, counts: game.counts(), unknown: game.unknown?.() }))
+console.log(JSON.stringify({ configured, pipelines, frames, errors, threw, counts: game.counts?.(), unknown: game.unknown?.() }))
