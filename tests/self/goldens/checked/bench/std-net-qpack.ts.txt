@@ -292,6 +292,7 @@ const QPACK_REASON_LIMIT: i32 = 13 [exported]
 const QPACK_COUNT_MAX: i32 = 2147483647
 const QPACK_STATIC_DATE: i32 = 6
 const QPACK_DATE_LENGTH: i32 = 29
+const QPACK_DATES_MAX: i64 = 1073741824
 const QPACK_DATE_ENTRY: i32 = 65
 const QPACK_DATE_ROWS: i32 = 3
 const QPACK_SECTIONS: i32 = 128
@@ -656,16 +657,17 @@ function QpackEncoder.reset(this: QpackEncoder): void -> @nish.QpackEncoder.rese
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QpackEncoder.allowCapacity(this: QpackEncoder, capacity: i64): void -> @nish.QpackEncoder.allowCapacity [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish_panic_div nish_panic_overflow
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  local -3:11 entry: i64 (const)
+  local -2:11 overhead: i64 (const)
   local -1:11 fits: i64 (const)
 function QpackEncoder.wantsDate(this: QpackEncoder, date: u8[]): boolean -> @nish.QpackEncoder.wantsDate [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.QpackEncoder.isLatest nish.QpackEncoder.rowOf nish_panic_overflow
+  calls: nish.QpackEncoder.isLatest nish.QpackEncoder.rowOf
   pointer this: size=112 writesThrough=true captured=false passedTo=nish.QpackEncoder.isLatest#0 nish.QpackEncoder.rowOf#0
   pointer date: size=0 writesThrough=false captured=false passedTo=nish.QpackEncoder.isLatest#1
   stackSites=0 stackLocals=0
@@ -673,15 +675,19 @@ function QpackEncoder.wantsDate(this: QpackEncoder, date: u8[]): boolean -> @nis
   callee -3:10 QpackEncoder.isLatest -> @nish.QpackEncoder.isLatest
   local -2:13 latest: u8[] (const)
   local -1:16 i: i32 (let)
-  local +9:11 row: i32 (const)
-  callee +9:22 QpackEncoder.rowOf -> @nish.QpackEncoder.rowOf
+  local +9:11 inserted: i64 (const)
+  local +9:23 known: i64 (const)
+  local +14:11 row: i32 (const)
+  callee +14:22 QpackEncoder.rowOf -> @nish.QpackEncoder.rowOf
 function QpackEncoder.insertDate(this: QpackEncoder, out: u8[]): void -> @nish.QpackEncoder.insertDate [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.qpackPushInteger nish.qpackPushString nish.qpackStringLength nish_panic_overflow
+  calls: nish.qpackPushInteger nish.qpackPushString nish.qpackStringLength
   pointer this: size=112 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.qpackPushInteger#0 nish.qpackPushInteger#0 nish.qpackPushString#1
   stackSites=0 stackLocals=0
+  local -13:11 inserted: i64 (const)
+  local -13:23 rows: i32 (const)
   callee -7:7 qpackPushInteger -> @nish.qpackPushInteger
   local -5:11 zero: i32 (const)
   local -4:11 coded: i32 (const)
@@ -689,7 +695,7 @@ function QpackEncoder.insertDate(this: QpackEncoder, out: u8[]): void -> @nish.Q
   callee -2:5 qpackPushInteger -> @nish.qpackPushInteger
   callee -1:5 qpackPushString -> @nish.qpackPushString
 function QpackEncoder.holdsDate(this: QpackEncoder, date: u8[], streamId: i64): boolean -> @nish.QpackEncoder.holdsDate [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: streamId
   calls: nish.QpackEncoder.isLatest nish.QpackEncoder.placeOf
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.QpackEncoder.isLatest#0 nish.QpackEncoder.placeOf#0
@@ -699,14 +705,14 @@ function QpackEncoder.holdsDate(this: QpackEncoder, date: u8[], streamId: i64): 
   local +3:11 place: i32 (const)
   callee +3:24 QpackEncoder.placeOf -> @nish.QpackEncoder.placeOf
 function QpackEncoder.beginDatedSection(this: QpackEncoder, out: u8[]): void -> @nish.QpackEncoder.beginDatedSection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.qpackPushInteger nish_array_grow nish_panic_overflow
+  calls: nish.qpackPushInteger nish_array_grow
   pointer this: size=112 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.qpackPushInteger#0
   stackSites=0 stackLocals=0
-  local -3:11 wrap: i64 (const)
-  local -2:11 count: i64 (const)
+  local -7:11 wrap: i64 (const)
+  local -7:19 inserted: i64 (const)
   callee -1:5 qpackPushInteger -> @nish.qpackPushInteger
 function QpackEncoder.encodeHeldDate(this: QpackEncoder, out: u8[]): void -> @nish.QpackEncoder.encodeHeldDate [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -716,16 +722,18 @@ function QpackEncoder.encodeHeldDate(this: QpackEncoder, out: u8[]): void -> @ni
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QpackEncoder.sentDatedSection(this: QpackEncoder, streamId: i64): void -> @nish.QpackEncoder.sentDatedSection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
   escaping: streamId
-  calls: nish.QpackEncoder.placeOf nish.QpackEncoder.rowOf nish_panic_overflow
+  calls: nish.QpackEncoder.placeOf nish.QpackEncoder.rowOf
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.QpackEncoder.placeOf#0 nish.QpackEncoder.rowOf#0
   stackSites=0 stackLocals=0
-  local -9:11 place: i32 (const)
-  callee -9:24 QpackEncoder.placeOf -> @nish.QpackEncoder.placeOf
-  local -8:11 row: i32 (const)
-  callee -8:22 QpackEncoder.rowOf -> @nish.QpackEncoder.rowOf
+  local -13:11 place: i32 (const)
+  callee -13:24 QpackEncoder.placeOf -> @nish.QpackEncoder.placeOf
+  local -12:11 inserted: i64 (const)
+  local -11:11 row: i32 (const)
+  callee -11:37 QpackEncoder.rowOf -> @nish.QpackEncoder.rowOf
+  local -2:13 uses: i32 (const)
 function QpackEncoder.isLatest(this: QpackEncoder, date: u8[]): boolean -> @nish.QpackEncoder.isLatest [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=112 writesThrough=false captured=false
@@ -734,26 +742,26 @@ function QpackEncoder.isLatest(this: QpackEncoder, date: u8[]): boolean -> @nish
   local +0:11 latest: u8[] (const)
   local +6:11 i: i32 (let)
 function QpackEncoder.rowOf(this: QpackEncoder, count: i64): i32 -> @nish.QpackEncoder.rowOf [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_div
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 rows: i32 (const)
+  local +0:11 rows: i64 (const)
 function QpackEncoder.placeOf(this: QpackEncoder, streamId: i64): i32 -> @nish.QpackEncoder.placeOf [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_div
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local +0:11 sections: i64 (const)
 function QpackEncoder.release(this: QpackEncoder, streamId: i64): boolean -> @nish.QpackEncoder.release [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: streamId
-  calls: nish.QpackEncoder.placeOf nish_panic_overflow
+  calls: nish.QpackEncoder.placeOf
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.QpackEncoder.placeOf#0
   stackSites=0 stackLocals=0
   local -9:11 place: i32 (const)
   callee -9:24 QpackEncoder.placeOf -> @nish.QpackEncoder.placeOf
   local +1:11 row: i32 (const)
+  local +3:13 uses: i32 (const)
 function QpackEncoder.beginSection(this: QpackEncoder, out: u8[]): void -> @nish.QpackEncoder.beginSection [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -813,7 +821,7 @@ function QpackEncoder.encodeLine(this: QpackEncoder, out: u8[], name: u8[], name
   callee +32:7 qpackPushString -> @nish.qpackPushString
   callee +34:5 qpackPushString -> @nish.qpackPushString
 function QpackEncoder.receiveDecoderStream(this: QpackEncoder, buf: u8[], off: i32, len: i32): i64 -> @nish.QpackEncoder.receiveDecoderStream [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: len off
   calls: nish.QpackEncoder.instruct nish.QpackEncoder.refuse
@@ -837,18 +845,23 @@ function QpackEncoder.receiveDecoderStream(this: QpackEncoder, buf: u8[], off: i
   local +39:17 status: i64 (const)
   callee +39:31 QpackEncoder.instruct -> @nish.QpackEncoder.instruct
 function QpackEncoder.instruct(this: QpackEncoder, value: i64): i64 -> @nish.QpackEncoder.instruct [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: value
-  calls: nish.QpackEncoder.cancelled nish.QpackEncoder.refuse nish.QpackEncoder.release nish_panic_overflow
-  pointer this: size=112 writesThrough=true captured=false passedTo=nish.QpackEncoder.release#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.cancelled#0
+  calls: nish.QpackEncoder.cancelled nish.QpackEncoder.refuse nish.QpackEncoder.release
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.QpackEncoder.release#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.cancelled#0
   stackSites=0 stackLocals=0
-  callee -6:14 QpackEncoder.release -> @nish.QpackEncoder.release
-  callee -6:47 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
+  callee -14:14 QpackEncoder.release -> @nish.QpackEncoder.release
+  callee -14:47 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
+  local -11:13 inserted: i64 (const)
+  local -11:25 known: i64 (const)
+  callee -8:16 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
+  local -5:13 room: i64 (const)
+  local -4:13 left: i64 (const)
   callee -2:16 QpackEncoder.refuse -> @nish.QpackEncoder.refuse
   callee +3:5 QpackEncoder.cancelled -> @nish.QpackEncoder.cancelled
 function QpackEncoder.cancelled(this: QpackEncoder, streamId: i64): void -> @nish.QpackEncoder.cancelled [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: streamId
   calls: nish.QpackEncoder.release

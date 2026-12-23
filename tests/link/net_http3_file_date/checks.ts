@@ -17,9 +17,11 @@ import {
   QpackEncoder,
 } from "nish/net/qpack";
 import { bytesOf, fromHex, textOf, toHex } from "../crypto_x509/hex";
-import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, H3Peer, h3Cat, h3Config, h3Connect, h3Hex, h3Varint } from "../net_http3/peer";
+import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, H3Peer, h3Cat, h3Config, h3Connect, h3Hello, h3Hex, h3Varint } from "../net_http3/peer";
 import { quicPushConnectionClose, quicPushStream, quicPushStreamError } from "nish/net/quic-frame";
-import { qcExchange, qcShort } from "../net_quic_conn/client";
+import { TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule";
+import { CLIENT_SCID, QcClient, qcConnect, qcDrain, qcExchange, qcShort } from "../net_quic_conn/client";
+import { fixedEntropy } from "../net_quic_conn_replay/server";
 import { n32, n64 } from "../net_quic_frame/typed";
 
 /** The server's QPACK encoder stream: its second unidirectional stream. */
@@ -208,9 +210,8 @@ const firstOf = (bytes: u8[], count: i32): u8[] => {
   return out;
 };
 
-/** A connected pair whose client allows a table of `capacity`, with every stream open. */
-const connected = (capacity: i64): H3Peer => {
-  const p: H3Peer = h3Connect(new H3Limits(), h3Config());
+/** Opens the client's streams on `p`, allowing a table of `capacity`, and gives the server a date. */
+const opened = (p: H3Peer, capacity: i64): H3Peer => {
   const ids: i64[] = [H3_SETTINGS_QPACK_MAX_TABLE_CAPACITY];
   const values: i64[] = [capacity];
   const buf: u8[] = new Array<u8>(64);
@@ -221,6 +222,22 @@ const connected = (capacity: i64): H3Peer => {
   p.settle();
   p.h3.date = dateAt(n32(1));
   return p;
+};
+
+/** A connected pair whose client allows a table of `capacity`, with every stream open. */
+const connected = (capacity: i64): H3Peer => opened(h3Connect(new H3Limits(), h3Config()), capacity);
+
+/** The next client of `p`'s slot, connected the same way once its QUIC and HTTP/3 connections start again. */
+const nextClient = (p: H3Peer, capacity: i64): H3Peer => {
+  p.conn.reset(fixedEntropy());
+  p.h3.restart();
+  const c = new QcClient(TLS_AES_128_GCM_SHA256, fromHex(CLIENT_SCID));
+  qcConnect(p.conn, c, h3Hello(new H3Limits()));
+  const next = new H3Peer(p.conn, p.h3, c);
+  next.serve();
+  qcDrain(p.conn, c);
+  next.absorb();
+  return opened(next, capacity);
 };
 
 /** GETs `/hello` on `id` and answers the first `count` bytes of the response, as hex. */
@@ -312,6 +329,44 @@ const connectionChecks = (t: Suite): void => {
   const before: i64 = gone.h3.errorCode;
   gone.h3.respond(n64(4), n32(200), gone.names, gone.values, false);
   t.eqStr("a date due once the client has closed the connection is no error of this side's", h3Hex(gone.h3.errorCode), h3Hex(before));
+
+  // A request too large, its response stopped in the same packet: the 431
+  // never leaves, so the only date the table holds must not wait for it.
+  const never: H3Peer = connected(n64(65));
+  got(never, n64(0), n32(0));
+  got(never, n64(4), n32(0));
+  never.send(CLIENT_DECODER, fromHex("01"), false);
+  const past: string[] = ["x-big"];
+  const letters: u8[] = new Array<u8>(20000);
+  letters.fill(97);
+  const wide: string[] = [textOf(letters)];
+  const large: u8[] = never.headers("GET", "/hello", past, wide);
+  const most: i32 = toI32(large.length) - n32(100);
+  never.send(n64(8), firstOf(large, most), false);
+  never.settle();
+  const last: u8[] = [];
+  quicPushStreamError(last, n64(8), n64(0), n64(-1));
+  quicPushStream(last, n64(8), toI64(most), large, most, n32(100), true);
+  never.packet(last);
+  never.settle();
+  t.ok("a request too large whose response the client stopped is answered with nothing", never.h3.tooLarge === 1 && never.stream(n64(8)).data.length === 0);
+  const held: i32 = toI32(never.stream(SERVER_ENCODER).data.length);
+  never.h3.date = dateAt(n32(2));
+  got(never, n64(12), n32(0));
+  got(never, n64(16), n32(0));
+  t.ok("and the table's only date makes way for the next", toI32(never.stream(SERVER_ENCODER).data.length) > held);
+
+  const slot: H3Peer = connected(n64(4096));
+  got(slot, n64(0), n32(0));
+  got(slot, n64(4), n32(0));
+  slot.send(CLIENT_DECODER, fromHex("01"), false);
+  t.ok("a client that holds the date", got(slot, n64(8), n32(6)).slice(4) === "0200d980");
+  const next: H3Peer = nextClient(slot, n64(4096));
+  got(next, n64(0), n32(0));
+  t.eqStr("the next client of its slot is sent it as a literal", next.response(n64(0)).fields, "date: Fri, 16 Oct 2026 08:11:01 GMT; content-type: text/plain; server: nish");
+  t.eqStr("with nothing inserted", toHex(next.stream(SERVER_ENCODER).data), "02");
+  got(next, n64(4), n32(0));
+  t.ok("and gets a table of its own with the second response", toHex(next.stream(SERVER_ENCODER).data).startsWith("023fa401c6"));
 
   const off: H3Peer = connected(n64(0));
   for (let id: i64 = 0; id < 16; id += 4) {

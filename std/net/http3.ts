@@ -2924,8 +2924,10 @@ export class Http3Connection {
       toI64(encoded)
     )
     this.quic.streamWrite(id, this.scratch, H3_ZERO, hp, false)
-    this.quic.streamWrite(id, out, H3_ZERO, encoded, fin)
-    if (named) {
+    const taken: i32 = this.quic.streamWrite(id, out, H3_ZERO, encoded, fin)
+    // A section the client stopped the stream of never reaches it, so no
+    // acknowledgment would come to free the date it names.
+    if (named && taken === encoded) {
       this.encoder.sentDatedSection(id)
     }
     this.mark(k, H3_FLAG_HEADERS_SENT)

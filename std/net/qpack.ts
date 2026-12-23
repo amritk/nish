@@ -203,6 +203,9 @@ const QPACK_STATIC_DATE: i32 = 6
 /** How many bytes an HTTP date has in the form `HttpDate` writes, the only value `insertDate` takes. */
 const QPACK_DATE_LENGTH: i32 = 29
 
+/** How many dates one connection inserts at most: a new one comes each second, so no connection gets there. */
+const QPACK_DATES_MAX: i64 = 1073741824
+
 /** What one date costs the dynamic table: `date`, its value and the overhead of an entry (§3.2.1). */
 const QPACK_DATE_ENTRY: i32 = 65
 
@@ -1316,12 +1319,15 @@ export class QpackEncoder {
    * @param capacity The peer's setting, 0 when it sent none.
    */
   allowCapacity(capacity: i64): void {
-    if (this.rows > 0) {
+    // HTTP/3 reads a setting as 0 to 2^62 - 1, so neither bound of `capacity` ever returns.
+    if (this.rows > 0 || capacity < 0 || capacity > QPACK_MAX_INTEGER) {
       return
     }
-    const fits: i64 = capacity / toI64(QPACK_DATE_ENTRY)
+    const entry: i64 = toI64(QPACK_DATE_ENTRY)
+    const overhead: i64 = toI64(QPACK_FIELD_OVERHEAD)
+    const fits: i64 = capacity / entry
     this.rows = fits < toI64(QPACK_DATE_ROWS) ? toI32(fits) : QPACK_DATE_ROWS
-    this.wrap = (capacity / toI64(QPACK_FIELD_OVERHEAD)) * 2
+    this.wrap = (capacity / overhead) << toI64(1)
   }
 
   /**
@@ -1351,13 +1357,13 @@ export class QpackEncoder {
     if (this.held) {
       return false
     }
-    const row: i32 = this.rowOf(this.inserted)
-    return (
-      this.inserted - this.known < toI64(rows) &&
-      row >= 0 &&
-      row < toI32(this.uses.length) &&
-      this.uses[row] === 0
-    )
+    const { inserted, known } = this
+    // The peer never knows of more dates than were inserted (`instruct`): never taken.
+    if (known < 0 || inserted < known) {
+      return false
+    }
+    const row: i32 = this.rowOf(inserted)
+    return inserted - known < toI64(rows) && row >= 0 && row < toI32(this.uses.length) && this.uses[row] === 0
   }
 
   /**
@@ -1369,15 +1375,20 @@ export class QpackEncoder {
    * @param out The buffer to append them to.
    */
   insertDate(out: u8[]): void {
-    if (this.inserted === 0) {
-      qpackPushInteger(out, 32, 31, toU64(this.rows * QPACK_DATE_ENTRY))
+    const { inserted, rows } = this
+    // `wantsDate` answered true, so the table has rows, and dates come one a second: never taken.
+    if (rows <= 0 || rows > QPACK_DATE_ROWS || inserted < 0 || inserted >= QPACK_DATES_MAX) {
+      return
+    }
+    if (inserted === 0) {
+      qpackPushInteger(out, 32, 31, toU64(rows * QPACK_DATE_ENTRY))
     }
     const zero: i32 = 0
     const coded: i32 = qpackStringLength(this.huffman, this.latest, zero, QPACK_DATE_LENGTH, true)
     // `1 T index(6+)`, with T set for the static table.
     qpackPushInteger(out, 192, 63, toU64(QPACK_STATIC_DATE))
     qpackPushString(this.huffman, out, 0, 128, 127, this.latest, zero, QPACK_DATE_LENGTH, coded)
-    this.inserted += 1
+    this.inserted = inserted + 1
     this.held = true
   }
 
@@ -1404,9 +1415,13 @@ export class QpackEncoder {
    * @param out The buffer the section is being written to.
    */
   beginDatedSection(out: u8[]): void {
-    const wrap: i64 = this.wrap
-    const count: i64 = wrap > 0 ? this.inserted % wrap : toI64(0)
-    qpackPushInteger(out, 0, 255, toU64(count + 1))
+    const { wrap, inserted } = this
+    // `holdsDate` answered true, so the table is on and has a date: never taken.
+    if (wrap <= 0 || inserted < 0) {
+      return
+    }
+    // `insertDate` keeps `inserted` below `QPACK_DATES_MAX`, and so the count: the `u64` sum is exact.
+    qpackPushInteger(out, 0, 255, toU64(inserted % wrap) + toU64(1))
     out.push(0)
   }
 
@@ -1426,7 +1441,9 @@ export class QpackEncoder {
    */
   sentDatedSection(streamId: i64): void {
     const place: i32 = this.placeOf(streamId)
-    const row: i32 = this.rowOf(this.inserted - 1)
+    const inserted: i64 = this.inserted
+    const row: i32 = inserted > 0 ? this.rowOf(inserted - 1) : -1
+    // A place holds one section, so a row's uses never pass `QPACK_SECTIONS`.
     if (
       place >= 0 &&
       place < toI32(this.waiting.length) &&
@@ -1434,9 +1451,12 @@ export class QpackEncoder {
       row >= 0 &&
       row < toI32(this.uses.length)
     ) {
-      this.waiting[place] = streamId
-      this.waitingRow[place] = toU8(row)
-      this.uses[row] = this.uses[row] + 1
+      const uses: i32 = this.uses[row]
+      if (uses >= 0 && uses < QPACK_SECTIONS) {
+        this.waiting[place] = streamId
+        this.waitingRow[place] = toU8(row)
+        this.uses[row] = uses + 1
+      }
     }
   }
 
@@ -1461,13 +1481,14 @@ export class QpackEncoder {
 
   /** The row that holds the date inserted after `count` others; -1 while the table is off. */
   private rowOf(count: i64): i32 {
-    const rows: i32 = this.rows
-    return rows > 0 && count >= 0 ? toI32(count % toI64(rows)) : -1
+    const rows: i64 = toI64(this.rows)
+    return rows > 0 && count >= 0 ? toI32(count % rows) : -1
   }
 
   /** Request stream `streamId`'s place among the waiting sections. */
   private placeOf(streamId: i64): i32 {
-    return streamId >= 0 ? toI32((streamId / 4) % toI64(QPACK_SECTIONS)) : -1
+    const sections: i64 = toI64(QPACK_SECTIONS)
+    return streamId >= 0 ? toI32((streamId / 4) % sections) : -1
   }
 
   /** Frees the section `streamId` waits with, and answers whether it had one. */
@@ -1483,8 +1504,11 @@ export class QpackEncoder {
     }
     this.waiting[place] = -1
     const row: i32 = toI32(this.waitingRow[place])
-    if (row < toI32(this.uses.length) && this.uses[row] > 0) {
-      this.uses[row] = this.uses[row] - 1
+    if (row < toI32(this.uses.length)) {
+      const uses: i32 = this.uses[row]
+      if (uses > 0) {
+        this.uses[row] = uses - 1
+      }
     }
     return true
   }
@@ -1707,10 +1731,18 @@ export class QpackEncoder {
       return this.release(value) ? QPACK_OK : this.refuse(QPACK_REASON_ACKNOWLEDGMENT)
     }
     if (this.reading === QPACK_READING_INCREMENT) {
-      if (value <= 0 || value > this.inserted - this.known) {
+      const { inserted, known } = this
+      // `known` never passes `inserted`, so only the test of `value` refuses here.
+      if (value <= 0 || known < 0 || inserted < 0 || inserted < known) {
         return this.refuse(QPACK_REASON_INCREMENT)
       }
-      this.known += value
+      // How many dates the peer still lacks, before this increment and after it.
+      const room: i64 = inserted - known
+      const left: i64 = room < 0 ? -1 : room - value
+      if (left < 0) {
+        return this.refuse(QPACK_REASON_INCREMENT)
+      }
+      this.known = inserted - left
       return QPACK_OK
     }
     this.cancelled(value)

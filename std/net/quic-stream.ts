@@ -855,11 +855,17 @@ export class QuicStream {
    */
   queued: boolean = false
   /**
-   * Whether the slot is in the table's ring of streams to send. It belongs to
-   * the slot, not the stream, so `open` leaves it as it is.
+   * Whether the slot is in the table's ring of streams with new bytes to
+   * send. It belongs to the slot, not the stream, so `open` leaves it as it is.
    * @internal Read in quic-stream.ts outside the class.
    */
   sendQueued: boolean = false
+  /**
+   * The same for the ring of streams with something to send that needs no
+   * credit. A slot may be in both.
+   * @internal Read in quic-stream.ts outside the class.
+   */
+  freeQueued: boolean = false
 
   /**
    * A slot for buffers of `bufferSize` bytes, holding none: each side starts as `none`, the table's
@@ -913,14 +919,33 @@ export class QuicStream {
    * @internal Read in quic-stream.ts outside the class.
    */
   wantsToSend(): boolean {
-    if (this.sendState === QUIC_SEND_NONE || this.sendState >= QUIC_SEND_DATA_RECVD) {
-      return false
-    }
+    return this.hasUnsent() || this.sendsFree()
+  }
+
+  /** Whether the send side is open, neither reset nor all acknowledged. */
+  private sends(): boolean {
+    return this.id >= 0 && this.sendState !== QUIC_SEND_NONE && this.sendState < QUIC_SEND_DATA_RECVD
+  }
+
+  /**
+   * Whether it has bytes never sent, which take credit.
+   * @internal Read in quic-stream.ts outside the class.
+   */
+  hasUnsent(): boolean {
+    return this.sends() && this.sendNext < this.sendEnd
+  }
+
+  /**
+   * Whether it has something to send that needs no credit: lost bytes, a lost
+   * FIN, or a FIN not sent yet with no bytes left before it.
+   * @internal Read in quic-stream.ts outside the class.
+   */
+  sendsFree(): boolean {
     return (
-      this.resendLow >= 0 ||
-      this.resendFin ||
-      this.sendNext < this.sendEnd ||
-      (this.finQueued && !this.finSent)
+      this.sends() &&
+      (this.resendLow >= 0 ||
+        this.resendFin ||
+        (this.finQueued && !this.finSent && this.sendNext >= this.sendEnd))
     )
   }
 
@@ -1057,7 +1082,8 @@ class QuicSlotRing {
     if (count <= 0 || head < 0 || head >= size) {
       return
     }
-    this.head = (head + 1) % size
+    const next: i32 = head + 1
+    this.head = next < size ? next : 0
     this.count = count - 1
   }
 }
@@ -1082,19 +1108,21 @@ export class QuicStreams {
    */
   private free: i32[]
   /**
-   * The streams that have something to send, in turn: a packet looks only at
-   * these, however many streams are open and idle. A slot joins at the back
-   * when it is written, and keeps the front for as long as its turn lasts
-   * (`readyTurn`), from one packet into the next. Its turn over, it leaves,
-   * or goes to the back again while it has more. One that waits for credit
-   * stays too, and each packet looks at it.
+   * The streams with new bytes to send, in turn: a packet looks only at
+   * these and at `lost`'s, however many streams are open and idle. A slot
+   * joins at the back when it is written, and keeps the front for as long as
+   * its turn lasts (`readyTurn`), from one packet into the next, also while
+   * the connection has no credit. Its turn over, it leaves, or goes to the
+   * back again while it has more. One that waits for its own credit goes to
+   * the back too, and each packet looks at it.
    */
   private ready: QuicSlotRing
   /**
-   * The streams that lost bytes with no place in `ready`, the first to lose
-   * them first. They go before `ready`, which would send a buffer's worth of
-   * new bytes from each stream ahead before what the peer has waited for the
-   * longest, and take nothing from the turn of the stream at its front.
+   * The streams with something to send that needs no credit, first in first
+   * out: lost bytes, a lost FIN, or a FIN with no bytes left before it. They
+   * go before `ready`, which would send a buffer's worth of new bytes from
+   * each stream ahead before what the peer has waited for the longest. A
+   * stream with new bytes as well keeps its place and its turn there.
    */
   private lost: QuicSlotRing
   /**
@@ -1175,7 +1203,7 @@ export class QuicStreams {
   freeCount: i32 = 0
   /** How many streams of `ready` this packet has not looked at yet. */
   private readyLeft: i32 = 0
-  /** The bytes the stream at the front may still send before the others get their turn. */
+  /** The new bytes the stream at the front of `ready` may still send before the others get their turn. */
   private readyTurn: i32 = 0
   /** Whether the last `putNextChunk` carried the FIN, for the packet's record. */
   lastFin: boolean = false
@@ -1407,6 +1435,7 @@ export class QuicStreams {
       stream.id = -1
       stream.queued = false
       stream.sendQueued = false
+      stream.freeQueued = false
     }
     // Slot 0 on top, so a fresh connection fills the table in order.
     const count: i32 = toI32(this.slots.length)
@@ -1442,7 +1471,6 @@ export class QuicStreams {
     this.streamsBlockedUniAt = -1
     this.ready.clear()
     this.lost.clear()
-    this.readyLeft = 0
     this.readyTurn = this.bufferSize
     this.streamOwes = false
     this.maxDataOwed = false
@@ -1672,39 +1700,23 @@ export class QuicStreams {
   }
 
   /**
-   * Puts slot `k` at the back of `ring`, one of the two of streams to send,
-   * unless it is in either already: a slot is in one ring at most, once, so
-   * neither overflows.
+   * Puts slot `k` where what it has to send belongs: `ready` for new bytes,
+   * `lost` for what needs no credit. A mark for each keeps the slot in either
+   * at most once, so neither overflows.
    */
-  private queueSend(ring: QuicSlotRing, k: i32): void {
-    if (k >= 0 && k < toI32(this.slots.length) && !this.slots[k].sendQueued) {
-      this.slots[k].sendQueued = true
-      ring.push(k)
-    }
-  }
-
-  /** Ends the turn of slot `k`, which leaves the front of `ring`, for the back of `ready` if it has more to send. */
-  private endTurn(ring: QuicSlotRing, k: i32): void {
-    ring.pop()
+  private queueSend(k: i32): void {
     if (k < 0 || k >= toI32(this.slots.length)) {
-      return // never: `k` came out of the ring
+      return
     }
     const stream: QuicStream = this.slots[k]
-    stream.sendQueued = false
-    if (stream.id >= 0 && stream.wantsToSend()) {
-      this.queueSend(this.ready, k)
+    if (stream.hasUnsent() && !stream.sendQueued) {
+      stream.sendQueued = true
+      this.ready.push(k)
     }
-  }
-
-  /** Whether `stream` can send now: something lost, a FIN, or new bytes that both credits allow. */
-  private canSend(stream: QuicStream): boolean {
-    return (
-      stream.wantsToSend() &&
-      (stream.resendLow >= 0 ||
-        stream.resendFin ||
-        stream.sendNext >= stream.sendEnd ||
-        (stream.sendNext < stream.sendLimit && this.sendTotal < this.sendMaxData))
-    )
+    if (stream.sendsFree() && !stream.freeQueued) {
+      stream.freeQueued = true
+      this.lost.push(k)
+    }
   }
 
   /** Puts slot `k` on the free stack. */
@@ -2219,7 +2231,7 @@ export class QuicStreams {
     }
     if (n > 0 || stream.finQueued) {
       stream.sendState = QUIC_SEND_SEND
-      this.queueSend(this.ready, k)
+      this.queueSend(k)
     }
     return n
   }
@@ -2410,13 +2422,20 @@ export class QuicStreams {
         break
       }
       const stream: QuicStream = this.slots[k]
-      const next: i32 = stream.id >= 0 && stream.wantsToSend() ? this.putResend(stream, buf, at, end) : at
-      if (stream.id < 0 || !stream.wantsToSend() || (stream.resendLow < 0 && !stream.resendFin)) {
-        const waiting: i32 = this.ready.count
-        this.endTurn(this.lost, k)
-        // Its new bytes may still go in this packet, which would else go
-        // empty when all it lost was acknowledged since (H3-7).
-        this.readyLeft += this.ready.count - waiting
+      let next: i32 = at
+      if (stream.sendsFree()) {
+        next = this.putResend(stream, buf, at, end)
+        // Nothing lost is left, or it was all acknowledged since: a FIN not sent yet, alone.
+        if (next === at && stream.sendsFree() && stream.resendLow < 0 && !stream.resendFin) {
+          next = this.putNew(stream, k, buf, at, end)
+        }
+      }
+      if (!stream.sendsFree()) {
+        // Any new bytes it has are in `ready`, and may still go in this
+        // packet, which would else go empty when all it lost was
+        // acknowledged since (H3-7).
+        this.lost.pop()
+        stream.freeQueued = false
       } else if (next === at) {
         return at // the packet is full
       }
@@ -2431,36 +2450,33 @@ export class QuicStreams {
       }
       const stream: QuicStream = this.slots[k]
       let next: i32 = at
-      // A stream done, reset or closed since it was queued only leaves the ring.
-      if (stream.id >= 0 && stream.wantsToSend()) {
-        if (stream.resendLow >= 0 || stream.resendFin) {
-          next = this.putResend(stream, buf, at, end)
-        }
-        // A resend range acknowledged in full since it was queued is
-        // cleared with nothing written: the new bytes go in its place
-        // (H3-7), rather than a packet with none while they wait.
-        if (next === at && stream.resendLow < 0 && !stream.resendFin) {
-          next = this.putNew(stream, k, buf, at, end)
-        }
-        // The packet is full. The stream keeps the front, so it starts the
-        // next packet: sent to the back, it could wait behind a long stream
-        // that fills every packet.
-        if (next === at && this.canSend(stream)) {
+      if (stream.hasUnsent()) {
+        next = this.putNew(stream, k, buf, at, end)
+        // The packet is full, or the connection's credit is spent, which
+        // holds back every stream here. The stream keeps the front and what
+        // is left of its turn: sent to the back, it could wait behind a long
+        // stream that fills every packet, and that one, given credit a
+        // little at a time, would start a whole turn with each.
+        if (next === at && stream.sendNext < stream.sendLimit) {
           this.readyLeft = 0
           break
         }
       }
       if (next > at) {
-        this.readyTurn = this.readyTurn - this.lastLength
+        this.readyTurn = quicStreamSub(this.readyTurn, this.lastLength)
       }
       // One stream at a time, not a packet from each in turn: that would
       // finish them all late, and cut their last bytes into packets that
       // are not full, which cannot leave in one segmented send. A turn is
-      // a buffer's worth, so a stream refilled as it sends cannot hold
-      // the others back.
-      if (next === at || this.readyTurn <= 0 || !this.canSend(stream)) {
-        this.endTurn(this.ready, k)
-        this.readyLeft -= 1
+      // a buffer's worth of new bytes, so a stream refilled as it sends
+      // cannot hold the others back. One that waits for its own credit gives
+      // its turn up, and one done, reset or closed since it was queued only
+      // leaves the ring.
+      if (this.readyTurn <= 0 || !stream.hasUnsent() || stream.sendNext >= stream.sendLimit) {
+        this.ready.pop()
+        stream.sendQueued = false
+        this.queueSend(k)
+        this.readyLeft = quicStreamSub(this.readyLeft, 1)
         this.readyTurn = this.bufferSize
       }
       if (next > at) {
@@ -2853,9 +2869,7 @@ export class QuicStreams {
     if (k >= 0 && k < toI32(this.slots.length)) {
       const stream: QuicStream = this.slots[k]
       stream.resend(offset, length, fin)
-      if (stream.wantsToSend()) {
-        this.queueSend(this.lost, k)
-      }
+      this.queueSend(k)
     }
   }
 

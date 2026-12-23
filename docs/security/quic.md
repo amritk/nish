@@ -372,21 +372,35 @@ twins) are unchanged, byte for byte, with all of it in.
   each in a slot of its own.
 - **An open, idle stream costs a packet's data nothing**
   (`net_quic_stream_ready` and its `_f64` twin). `putNextChunk` takes the
-  streams that may have something to send from a ring (`ready`), one `i32` a
-  slot, and a mark on each stream (`sendQueued`) keeps it in one ring at most,
-  once, so neither ring can overflow. It looked at every slot before, so a
-  client that held its limit of streams open and idle made each packet cost a
-  walk of the table. The stream at the front keeps its turn until it has
-  nothing to send, waits for credit, or has sent a buffer's worth
-  (`readyTurn`); then the next one gets it, so a long response cannot hold the
-  others back for more than that. A stream that lost a chunk after it left
-  `ready` goes to a second ring (`lost`), which is sent first, in the order the
-  streams lost them, and takes nothing from the turn of the stream at the front
-  of `ready`: a client that keeps one stream losing cannot renew another's turn.
+  streams that may have something to send from two rings, one `i32` a slot
+  each: `ready` for the streams with bytes never sent, and `lost` for what
+  needs no credit, which is lost bytes, a lost FIN, or a FIN with no bytes left
+  before it. A slot may be in both. A mark on the stream for each ring
+  (`sendQueued`, `freeQueued`) keeps it there at most once, so neither ring can
+  overflow. The code looked at every slot before, so a client that held its
+  limit of streams open and idle made each packet cost a walk of the table.
+- **A long response cannot hold the others' new bytes back for more than one
+  turn** (`net_quic_stream_ready`). The stream at the front of `ready` keeps its
+  turn until it has no new bytes, has spent its own credit, or has sent a
+  buffer's worth (`readyTurn`) and the rest of the frame that passes it; then
+  the next one gets it. A stream therefore waits for at most one turn of each
+  stream ahead of it. That holds too when the client gives the connection's
+  credit a little at a time: the stream at the front keeps what is left of its
+  turn while the connection has none, where it first went to the back of the
+  ring and began a whole turn with the next credit. It bounds bytes, not time:
+  a client that gives the connection no credit stops all its new bytes.
+
+  `lost` is sent first, in the order the streams joined it, also when the
+  stream still has its place in `ready`, and takes nothing from the turn of the
+  stream at the front of `ready`. What goes from it is outside the bound above:
+  a client whose ACKs keep leaving packets out makes the server resend their
+  bytes before any new ones, as fast as the congestion window allows. It slows
+  its own connection only.
 
   What still grows with the streams, each bounded by the table's slots: a
-  stream that waits for credit stays in the ring, so a client that gives none
-  makes each packet look once at every stream it holds back;
+  stream that waits for its own credit stays in `ready`, so a client that gives
+  its streams none makes each packet look once at every one of them (a
+  connection out of credit stops at the first stream that could send);
   `putNextControl` walks the slots while some stream may owe a control frame
   (`streamOwes`); and `bufferBlocked` walks them when it is asked.
 - **Flow control works both ways** (`flow.ts`): a stream takes exactly its

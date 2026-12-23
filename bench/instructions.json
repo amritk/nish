@@ -54,7 +54,7 @@
     "std-net-dns-message": { "n": 5000, "instructions": 87099307, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "std-net-http2-frame": { "n": 1000, "instructions": 145238210, "commit": "73c416345", "valgrind": "valgrind-3.26.0" },
     "std-net-static": { "n": 1000, "instructions": 14525494, "commit": "90cb86d7", "valgrind": "valgrind-3.22.0" },
-    "std-net-quic-streams": { "n": 150000, "instructions": 192685163, "commit": "cabcfc17", "valgrind": "valgrind-3.22.0" },
+    "std-net-quic-streams": { "n": 150000, "instructions": 208370937, "commit": "048a1231a", "valgrind": "valgrind-3.22.0" },
     "pg-codec": { "n": 2000, "instructions": 164594686, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "pg-carrier": { "n": 1500, "instructions": 83901487, "commit": "6434a43c", "valgrind": "valgrind-3.26.0" },
     "std-compress-deflate": { "n": 2, "instructions": 162300111, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },

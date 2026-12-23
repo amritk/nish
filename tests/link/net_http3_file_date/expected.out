@@ -72,6 +72,12 @@ PASS  until there is room
 PASS  a client that stops the encoder stream as an insert is due closes it: H3_CLOSED_CRITICAL_STREAM
 PASS  a request is waiting for its response
 PASS  a date due once the client has closed the connection is no error of this side's
+PASS  a request too large whose response the client stopped is answered with nothing
+PASS  and the table's only date makes way for the next
+PASS  a client that holds the date
+PASS  the next client of its slot is sent it as a literal
+PASS  with nothing inserted
+PASS  and gets a table of its own with the second response
 PASS  a client that allows no table gets nothing on the encoder stream
 PASS  and every date as a literal
-http3 date table: 76 passed, 0 failed, 0 skipped
+http3 date table: 82 passed, 0 failed, 0 skipped

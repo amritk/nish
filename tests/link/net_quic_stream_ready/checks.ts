@@ -60,6 +60,13 @@ const write = (s: QuicStreams, id: i64, length: i32, fin: boolean): void => {
   s.write(id, bytes, n32(0), length, fin);
 };
 
+/** Acknowledges the last chunk, which stream `id` sent, and writes as many bytes again: a stream that never runs out. */
+const refill = (s: QuicStreams, id: i64): void => {
+  const length: i32 = s.lastLength;
+  s.chunkAcked(id, s.lastOffset, length, false);
+  write(s, id, length, false);
+};
+
 /** Every check of this directory. */
 export const quicStreamReadyChecks = (): i32 => {
   const t = new Suite("quic streams ready to send");
@@ -136,6 +143,30 @@ export const quicStreamReadyChecks = (): i32 => {
   const again: string = packet(behind, n32(1000));
   t.ok("a lost chunk goes before the new bytes of the streams that were waiting", again.startsWith("80:100+ 4:") && frames(again) === 2);
 
+  // The same for a stream that still has new bytes, and so waits in the ring
+  // behind nine others: what it lost does not wait for a turn of each.
+  const midway: QuicStreams = openTable(WIDE, WIDE);
+  for (let id: i64 = 0; id < 40; id += 4) {
+    write(midway, id, n32(4000), false);
+  }
+  packet(midway, n32(1200));
+  const lostAt: i64 = toI64(midway.lastLength);
+  refill(midway, n64(0));
+  let turn: i32 = n32(1);
+  while (turn < 10 && frames(packet(midway, n32(1200))) === 1 && midway.lastId === 0) {
+    turn += 1;
+  }
+  t.ok("a stream with new bytes left gave way to the next", turn < 10 && midway.lastId === 4);
+  midway.chunkLost(n64(0), lostAt, n32(500), false);
+  const resent: string = packet(midway, n32(1200));
+  t.ok("what it lost goes in the next packet, not after a turn of all the others", resent.startsWith("0:500 4:"));
+  let rounds: i32 = 0;
+  while (rounds < 60 && (rounds === 0 || midway.lastId !== 0)) {
+    packet(midway, n32(1200));
+    rounds += 1;
+  }
+  t.ok("and its new bytes still wait for their turn", rounds > 25 && rounds < 60);
+
   const order: QuicStreams = openTable(WIDE, WIDE);
   write(order, n64(4), n32(100), true);
   write(order, n64(8), n32(100), true);
@@ -196,6 +227,37 @@ export const quicStreamReadyChecks = (): i32 => {
   write(spent, n64(12), n32(5), false);
   spent.chunkLost(n64(12), n64(0), n32(20), false);
   t.eqStr("and lets lost bytes behind it go, which need none", packet(spent, n32(1200)), "12:20");
+
+  // The client gives the connection 500 bytes a packet, and the first stream
+  // spends them all each time. That does not renew its turn: after a buffer's
+  // worth, nine packets, the credit goes to the next stream.
+  const thin: QuicStreams = openTable(WIDE, n64(0));
+  for (let id: i64 = 0; id < 12; id += 4) {
+    write(thin, id, n32(4096), false);
+  }
+  let whose: string = "";
+  for (let i: i32 = n32(1); i <= 36; i += 1) {
+    thin.onMaxData(toI64(i) * 500);
+    packet(thin, n32(1200));
+    if (i % 9 === 1) {
+      whose = `${whose} ${thin.lastId}`;
+    }
+    refill(thin, thin.lastId);
+  }
+  t.eqStr("a stream that spends the connection's credit each time does not hold back the others", whose, " 0 4 8 0");
+
+  // A FIN with no bytes needs no credit, so a stream that waits for some does not hold it back.
+  const ending: QuicStreams = openTable(WIDE, n64(30));
+  write(ending, n64(8), n32(10), false);
+  packet(ending, n32(1200));
+  write(ending, n64(4), n32(50), false);
+  t.eqStr("a stream spends the rest of the connection's credit", packet(ending, n32(1200)), "4:20");
+  write(ending, n64(8), n32(0), true);
+  t.eqStr("a FIN alone goes past it, with no credit", packet(ending, n32(1200)), "8:0+");
+  t.eqStr("once", packet(ending, n32(1200)), "");
+  write(ending, n64(12), n32(0), true);
+  t.eqStr("but not into a packet with no room for it", packet(ending, n32(2)), "");
+  t.eqStr("and it goes in the next", packet(ending, n32(1200)), "12:0+");
 
   // Out of credit for new bytes, a stream keeps its turn while it has lost ones to send.
   const owing: QuicStreams = openTable(n64(600), WIDE);
@@ -260,6 +322,46 @@ export const quicStreamReadyChecks = (): i32 => {
   t.eqStr("a table put back for another peer has nothing to send", packet(full, n32(1200)), "");
   write(full, n64(4), n32(3), false);
   t.eqStr("and the same slot sends for the new one", packet(full, n32(1200)), "4:3");
+
+  // What the old peer left in either ring, or of a turn, is not there for the new one.
+  const spare: QuicStreams = openTable(WIDE, WIDE);
+  write(spare, n64(396), n32(10), false);
+  spare.reset();
+  openAll(spare, WIDE, WIDE);
+  write(spare, n64(4), n32(3), false);
+  write(spare, n64(396), n32(5), false);
+  t.eqStr("a stream that waited at the reset has no place kept in the turns", packet(spare, n32(1200)), "4:3 396:5");
+  spare.chunkLost(n64(396), n64(0), n32(5), false);
+  spare.reset();
+  openAll(spare, WIDE, WIDE);
+  write(spare, n64(4), n32(0), true);
+  write(spare, n64(396), n32(0), true);
+  t.eqStr("nor one among the resends", packet(spare, n32(1200)), "4:0+ 396:0+");
+  write(spare, n64(8), n32(4096), false);
+  packet(spare, n32(4090));
+  spare.reset();
+  openAll(spare, WIDE, WIDE);
+  write(spare, n64(8), n32(4000), false);
+  write(spare, n64(4), n32(10), false);
+  packet(spare, n32(1000));
+  t.ok("and the first stream has a whole turn, not what the last peer's left", packet(spare, n32(1000)).startsWith("8:"));
+
+  // However often a stream is written or loses, it takes one place in each ring, which holds one for every stream.
+  const often: QuicStreams = openTable(WIDE, WIDE);
+  for (let i: i32 = 0; i < 150; i += 1) {
+    write(often, n64(4), n32(1), false);
+  }
+  write(often, n64(396), n32(5), false);
+  t.eqStr("150 writes to a stream take one place in the turns", packet(often, n32(1200)), "4:150 396:5");
+  for (let i: i32 = 0; i < 150; i += 1) {
+    often.chunkLost(n64(4), toI64(i), n32(1), false);
+  }
+  often.chunkLost(n64(396), n64(4), n32(1), false);
+  t.eqStr("and 150 losses one among the resends", packet(often, n32(1200)), "4:150 396:1");
+  often.chunkLost(n64(396), n64(4), n32(1), false);
+  write(often, n64(0), n32(5), false);
+  t.eqStr("new bytes do not go ahead of a resend that does not fit", packet(often, n32(5)), "");
+  t.eqStr("which starts the next packet", packet(often, n32(1200)), "396:1 0:5");
 
   return t.done();
 };

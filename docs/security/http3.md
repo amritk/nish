@@ -230,7 +230,8 @@ is H3_CLOSED; a head past the client's SETTINGS_MAX_FIELD_SECTION_SIZE (as
 §4.2.2 counts it) or past a stream's buffer is H3_TOO_LARGE.
 
 `set-cookie`, `cookie`, `authorization` and `proxy-authorization` go as
-never-indexed literals (RFC 9204 §7.1.3), and the encoder never inserts.
+never-indexed literals (RFC 9204 §7.1.3) and never enter the encoder's dynamic
+table: the server's own `date` is the only field it inserts.
 
 **Back-pressure** (`net_http3`): a 200,000-byte POST in DATA frames of 50,000
 bytes reaches the program at most 16,384 bytes at a time while the client
