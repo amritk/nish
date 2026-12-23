@@ -14926,15 +14926,19 @@ The sort costs one scratch array of `n` elements, allocated once at full size
 after it fills every slot before one is read) from the function's arena and
 released before `sortWith` returns, so a sort leaves `Arena.used()` where it was
 (`arr_sort_edge`). A loop that makes an array, sorts it and drops the answer or
-only reads it, directly or through a `const`, keeps its per-pass scope, and so
-does one that calls a function whose `return` names its own parameter, or which
-sorts its parameter and answers a number or a boolean (`arr_sort_loop`). A pass whose answer is returned, stored, assigned to a
-variable from outside the loop, handed to a function that keeps it, or handed
-on, at once or through a `const`, to a second sort or another function that
-returns it, releases nothing. Neither does one that keeps an object it read out
-of the answer, one whose comparator keeps an element (`arr_sort_loop_kept`), or
-one that calls a function which sorts its parameter and names the answer, even
-only to read it. The scratch is
+only reads it, directly or through a `const`, gives the array back at the end of
+each pass (`arr_sort_loop`), and an array small enough for the stack stays there
+(`arr_sort_loop_stack`). A call to a function or a constructor that sorts its
+parameter is the same when what it answers is not the array: a number, a ranged
+integer, a boolean, an enum, a string literal, another parameter's field, or an
+object that stored only a number (`arr_sort_loop_answer`). A pass whose answer
+is returned, stored, captured, assigned to a variable declared with `let`, or
+handed to a function that keeps or returns it for longer than the pass, gives
+nothing back (`arr_sort_loop_answer_kept`). Neither does one that keeps an
+object, a string or a nested array it read out of the answer, or one whose
+comparator keeps an element (`arr_sort_loop_kept`). `e.wrap(code, message)`
+keeps `e` as the new error's `cause`, so a loop that wraps an error gives
+neither back, even when it drops the answer. The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts
 runs of 32 from the scratch into the array, then bottom-up passes merge pairs
 of runs back and forth between the two. A pair already in order (the last of

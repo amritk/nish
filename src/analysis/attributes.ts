@@ -258,11 +258,14 @@ export class PointerParamFacts {
   /** `passedToCallees` resolved in the table being propagated, `null` for a callee not in it (`FactGraph`). */
   passedToFacts: (FunctionFacts | null)[]
   /**
-   * The places in `passedToCallees` whose call answers nothing this function
-   * keeps: its result is a scalar, dropped, only read, or returned
-   * (`answersNothingKept`). A place not listed is taken to keep what its callee returns.
+   * The places in `passedToCallees` whose call's answer this function drops or
+   * only reads (`answerDropped`), and those whose answer it does nothing with
+   * but return (`answerReturned`). A callee that hands the pointer back hands
+   * it to that answer alone, so the first keep nothing of it and the second
+   * only return it. A place in neither is taken to keep what its callee answers.
    */
-  handedBack: i32[]
+  answerDropped: i32[]
+  answerReturned: i32[]
   /** `sizeof` of the pointee, for `dereferenceable`; 0 when it is not emitted (arrays). */
   size: i32
   /** The alignment the pointer is guaranteed to have; see `pointerAlign`. */
@@ -365,7 +368,8 @@ export class PointerParamFacts {
     this.passedToCallees = []
     this.passedToIndices = []
     this.passedToFacts = []
-    this.handedBack = []
+    this.answerDropped = []
+    this.answerReturned = []
     this.elementsFree = false
     this.storesReach = false
     this.leaks = false
@@ -1696,6 +1700,11 @@ const widestAnswer = (unit: AnalysisUnit, ref: Node): Node => {
   }
 }
 
+/** What a function does with a call's answer, the least it keeps first (`FactCollector.answerUse`). */
+const ANSWER_DROPPED: i32 = 0
+const ANSWER_RETURNED: i32 = 1
+const ANSWER_KEPT: i32 = 2
+
 /**
  * The call of `callee` that `ref` itself is an argument or the receiver of,
  * through parentheses, a ternary arm or a `??`. Null for anything else,
@@ -2422,10 +2431,6 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   return table.isStruct(inner) || table.isArray(inner)
 }
 
-/** Whether what `sig` answers is nothing, or a value that cannot name memory. */
-const answersScalar = (table: TypeTable, sig: FunctionSig): boolean =>
-  sig.returnType === T_VOID || isScalarArgument(table, sig.returnType)
-
 class FactCollector {
   unit: AnalysisUnit
   table: TypeTable
@@ -2444,6 +2449,8 @@ class FactCollector {
   /** The next `PanicSite.order`: how many sites the walk has put in evaluation order. */
   siteOrder: i32
   declsGathered: boolean
+  /** `valueUse` of each local followed so far, by the parameter and its declaration's node id. */
+  followed: StringMap
 
   constructor(
     unit: AnalysisUnit,
@@ -2463,6 +2470,7 @@ class FactCollector {
     this.declNames = new StringMap()
     this.declBuckets = []
     this.declsGathered = false
+    this.followed = new StringMap()
   }
 
   /**
@@ -2731,8 +2739,12 @@ class FactCollector {
       // structs and arrays are resolved by the fixpoint against the callee.
       const callee = found.callee
       if (pointer !== null && callee !== null) {
-        if (this.answersNothingKept(ref, callee)) {
-          pointer.handedBack.push(pointer.passedToCallees.length)
+        const call = callHolding(this.unit, ref, callee)
+        const answer = call === null ? ANSWER_KEPT : this.answerUse(name, call, callee, found.index)
+        if (answer === ANSWER_DROPPED) {
+          pointer.answerDropped.push(pointer.passedToCallees.length)
+        } else if (answer === ANSWER_RETURNED) {
+          pointer.answerReturned.push(pointer.passedToCallees.length)
         }
         pointer.passedToCallees.push(callee.name)
         pointer.passedToIndices.push(found.index)
@@ -2753,20 +2765,58 @@ class FactCollector {
   }
 
   /**
-   * Whether the call of `callee` that `ref` is an argument of answers nothing
-   * this function keeps: the result is a scalar, dropped, only read, or
-   * returned.
+   * What this function does with the answer of `call`, whose argument `index`
+   * is a pointer the callee may hand back: an `ANSWER_` constant. A local is
+   * followed only where the answer has the argument's own type, which is what
+   * one handed back as it is has; any other stays kept. Where that answer is
+   * itself an argument, it is one more use of the parameter `name`.
    */
-  answersNothingKept(ref: Node, callee: FunctionSig): boolean {
-    const call = callHolding(this.unit, ref, callee)
-    if (call === null) {
-      return false
+  answerUse(name: string, call: Node, callee: FunctionSig, index: i32): i32 {
+    const sameType =
+      index < callee.paramTypes.length &&
+      this.table.stripNull(callee.paramTypes[index]) === this.table.stripNull(callee.returnType)
+    return this.valueUse(name, call, sameType)
+  }
+
+  /** `answerUse` of the value `node`, joined over every use of the local it initialises when `follow`. */
+  valueUse(name: string, node: Node, follow: boolean): i32 {
+    if (this.isReturned(node)) {
+      return ANSWER_RETURNED
     }
-    if (answersScalar(this.table, callee)) {
-      return true
+    const found = classifyUse(this.unit, this.table, node)
+    const kind = found.kind
+    if (kind === USE_NONE || kind === USE_READ || kind === USE_WRITE) {
+      return ANSWER_DROPPED
     }
-    const kind = classifyUse(this.unit, this.table, call).kind
-    return kind === USE_NONE || kind === USE_READ || kind === USE_WRITE || this.isReturned(call)
+    if (follow && kind === USE_ARGUMENT && found.callee !== null) {
+      this.noteUse(name, node)
+      return ANSWER_DROPPED
+    }
+    const decl = this.unit.parents.parentOf(widestAnswer(this.unit, node))
+    if (!follow || kind !== USE_ESCAPE || decl === null || decl.kind !== NodeKind.VarDecl) {
+      return ANSWER_KEPT
+    }
+    const program = this.unit.program
+    const local = program.nodeLocals[decl.id]
+    const body = this.sig.body()
+    if (local === null || body === null || namedInArrow(program, body, local, false)) {
+      return ANSWER_KEPT
+    }
+    // Once for each local, or a chain that names each one twice doubles the
+    // walk at every link.
+    const key = `${name} ${decl.id}`
+    const seen = this.followed.get(key, -1)
+    if (seen >= 0) {
+      return seen
+    }
+    const refs: Node[] = []
+    collectRefs(program, body, local, refs)
+    let use = ANSWER_DROPPED
+    for (const ref of refs) {
+      use = Math.max(use, this.valueUse(name, ref, true))
+    }
+    this.followed.set(key, use)
+    return use
   }
 
   /**
@@ -5335,7 +5385,7 @@ const collectStatedFacts = (
   }
   facts.allocatesItself = facts.allocates
   facts.sourceName = sig.sourceName
-  facts.returnsScalar = answersScalar(table, sig)
+  facts.returnsScalar = sig.returnType === T_VOID || isScalarArgument(table, sig.returnType)
   let i = 0
   while (i < sig.paramNames.length) {
     const type = sig.paramTypes[i]
@@ -7258,8 +7308,11 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
           writes = target.writesThrough
           shared = target.writesShared
           captures = target.captured
-          outlives = target.outlives
-          kept = target.keptPast || (outlives && !pp.keptPast && pp.handedBack.indexOf(i) < 0)
+          // A callee that only hands the pointer back leaves it reachable
+          // through the call's answer and nowhere else.
+          kept = target.keptPast
+          outlives = target.outlives && (kept || pp.answerDropped.indexOf(i) < 0)
+          kept = kept || (outlives && pp.answerReturned.indexOf(i) < 0)
           reach = target.writesReach
           deep = target.writesDeep
           stores = target.storesReach

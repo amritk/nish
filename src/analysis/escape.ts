@@ -1058,12 +1058,12 @@ class EscapeAnalysis {
    * result is. Null, which leaves `argumentOutcome`'s answer, unless the
    * result stays in this frame under fixed bindings: one returned, stored,
    * assigned to a `let` or handed to something that keeps it says the value
-   * is kept. A scalar answer cannot name the value, so where it goes does not
-   * matter. A listing's elements and a `Result`'s payload are not followed
+   * is kept. A listing's elements and a `Result`'s payload are not followed
    * through a call here.
    *
-   * Never `stable`: the result is a second name for the value, and a stack
-   * slot is only given to one whose every name is checked for a tail call.
+   * The value may still be a stack slot: the result is a second name for it,
+   * held no longer than the first, and a call handed any pointer is never a
+   * tail call (`marksTailCall`), so no callee outlives the slot it names.
    */
   answeredOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
     const callee = found.callee
@@ -1082,13 +1082,8 @@ class EscapeAnalysis {
     if (call === null) {
       return null
     }
-    if (g.returnsScalar) {
-      return new Outcome(FLOW_LOCAL, false, false)
-    }
     const result = this.valueOutcome(call, visiting)
-    return result.flow === FLOW_LOCAL && result.stable && !result.escapes
-      ? new Outcome(FLOW_LOCAL, false, false)
-      : null
+    return result.flow === FLOW_LOCAL && result.stable && !result.escapes ? result : null
   }
 
   /**
