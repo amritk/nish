@@ -6,25 +6,32 @@
 // each message in two parts, the second only once the program has read the
 // first and been told `GRPC_MORE`, so each one is split:
 //
-//   1. a 600-byte message on a fresh buffer gets a buffer of 600, not the
-//      1 KiB growth starts from: never past the declared length;
+//   1. a 600-byte message on a fresh buffer gets the 1 KiB growth starts from;
 //   2. a call declaring 50000 bytes that sends 3000 and is cancelled leaves
 //      a buffer of 4096, which the next 600-byte message reads from: the
 //      buffer doubled to what came, not to what the prefix declared;
-//   3. a 65536-byte message (`GRPC_KEEP`) leaves its buffer for the next
-//      call, and one of 65537 lets it go, so the call after that starts
-//      over at 600.
+//   3. a message of any size leaves its buffer for the next call, and a
+//      message one byte past the buffer doubles it, up to `maxMessage`;
+//   4. `CALLS` calls on one connection, at a fixed 100 KiB and again with
+//      each message a byte longer than the last, raise the resident set by
+//      no more than `CEILING`: the slot's buffer is allocated a few times,
+//      not once a call. The resident set is Linux's VmRSS; elsewhere both
+//      readings are 0, the ceiling holds trivially, and the case says on
+//      stderr that it skipped. The length of the buffer each call read is
+//      checked on every platform.
 //
 // The buffer is the gRPC layer's, the same over every carrier, so h2c alone
 // carries it.
 import { netAddress, netLocalPort, netRead, netWrite, tcpConnect, tcpListen } from "nish:net"
+import { platform } from "nish:process"
 import { Suite } from "nish/testing"
 import { GRPC_CALL, GRPC_END, GRPC_MESSAGE, GRPC_MORE, GRPC_OK, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { H2_FLAG_END_STREAM, http2WriteData } from "nish/net/http2-frame"
 import { Http2Config } from "nish/net/http2"
 import { RouteHandle, Router, RouterLimits } from "nish/net/router"
-import { FrameLog, NO_PAD, Wire, ZERO } from "../net_http2/peer"
+import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
+import { filler, FrameLog, NO_PAD, Wire, ZERO } from "../net_http2/peer"
 
 /** What `netRead` answers when nothing is waiting. */
 const WOULD_BLOCK: i32 = -11
@@ -35,10 +42,25 @@ const TURNS: i32 = 2000
 /** The largest DATA frame the client sends: inside the default SETTINGS_MAX_FRAME_SIZE. */
 const PIECE: i32 = 16000
 
-/** `GRPC_KEEP` in `std/net/grpc.ts`: the largest buffer a call keeps for the next. */
-const KEEP: i32 = 65536
+/** A buffer size growth reaches by doubling, so a message of it fills the buffer and one a byte longer outgrows it. */
+const FULL: i32 = 65536
 
-/** The stream window the server gives, so a message past `KEEP` goes in two parts with no wait for credit. */
+/** The longest message the server reads, which no doubling from 1 KiB lands on. */
+const MOST: i32 = 200000
+
+/** How many calls each run of many makes. */
+const CALLS: i32 = 300
+
+/** The messages of the run at one size. */
+const SAME: i32 = 102400
+
+/** The first message of the run of rising sizes: past `FULL`, and a byte longer each call. */
+const RISING: i32 = 70000
+
+/** The most a run may add to the resident set, in KiB. */
+const CEILING: i64 = 16384
+
+/** The stream window the server gives, so half of a message goes out with no wait for credit. */
 const WINDOW: i32 = 262144
 
 /** RST_STREAM CANCEL. */
@@ -67,7 +89,7 @@ class BufferRig {
     this.h = new HttpServer(limits, router)
     this.h.streamBody(route)
     const grpcLimits = new GrpcLimits()
-    grpcLimits.maxMessage = 200000
+    grpcLimits.maxMessage = MOST
     this.grpc = new GrpcServer(this.h, grpcLimits)
     const config = new Http2Config()
     config.initialWindowSize = WINDOW
@@ -123,6 +145,8 @@ class BufferClient {
   wire: Wire
   log: FrameLog
   buf: u8[]
+  /** `PIECE` message bytes, sent again for every frame so the client's own memory stays flat. */
+  bytes: u8[]
   fd: i32 = -1
   closed: boolean = false
 
@@ -131,6 +155,7 @@ class BufferClient {
     this.wire = new Wire()
     this.log = new FrameLog()
     this.buf = new Array<u8>(16384)
+    this.bytes = filler(PIECE)
   }
 
   /** Connects and sends the preface and SETTINGS; false when the connect failed. */
@@ -150,9 +175,14 @@ class BufferClient {
   /** Sends what `wire` holds, turning the server's loop while the socket is full. */
   flush(): void {
     const bytes: u8[] = this.wire.take()
+    this.write(bytes, toI32(bytes.length))
+  }
+
+  /** Sends `bytes[0, n)`, turning the server's loop while the socket is full. */
+  private write(bytes: u8[], n: i32): void {
     let sent: i32 = 0
-    for (let turn: i32 = 0; turn < TURNS && sent < toI32(bytes.length); turn++) {
-      const w: i32 = netWrite(this.fd, bytes, sent, toI32(bytes.length) - sent)
+    for (let turn: i32 = 0; turn < TURNS && sent < n; turn++) {
+      const w: i32 = netWrite(this.fd, bytes, sent, n - sent)
       if (w > 0) {
         sent = sent + w
       } else {
@@ -185,13 +215,18 @@ class BufferClient {
 
   /** Sends `n` more message bytes on `stream`, ending it when `end`, and flushes them. */
   more(stream: i32, n: i32, end: boolean): void {
+    this.flush()
     let left: i32 = n
     while (left > PIECE) {
-      this.wire.dataN(stream, PIECE, 0)
+      this.data(stream, PIECE, 0)
       left = left - PIECE
     }
-    this.wire.dataN(stream, left, end ? H2_FLAG_END_STREAM : 0)
-    this.flush()
+    this.data(stream, left, end ? H2_FLAG_END_STREAM : 0)
+  }
+
+  /** Sends one DATA frame of `n` message bytes, at most `PIECE`. */
+  private data(stream: i32, n: i32, flags: i32): void {
+    this.write(this.wire.scratch, http2WriteData(this.wire.scratch, ZERO, stream, this.bytes, ZERO, n, flags, NO_PAD))
   }
 
   /** Turns the server's loop until the program has been told `GRPC_MORE` more than `seen` times; false when it never was. */
@@ -232,17 +267,54 @@ class BufferClient {
   }
 }
 
-export const main = (): i32 => {
-  const t = new Suite("grpc buffer")
-  const rig = new BufferRig()
-  const c = new BufferClient(rig)
-  t.ok("an h2c connection to a server holding one request", c.connect())
+/** A client connected to a new server, past its settings; `t` reports the connect as `name`. */
+const connected = (t: Suite, name: string): BufferClient => {
+  const c = new BufferClient(new BufferRig())
+  t.ok(name, c.connect())
   for (let turn: i32 = 0; turn < 20; turn++) {
     c.turn()
   }
+  return c
+}
+
+/**
+ * `CALLS` calls on a new server's one connection, the first of `first` bytes
+ * and each `step` longer than the one before. Every message must be read from
+ * the one buffer, `size` long, and the run must stay under `CEILING`.
+ */
+const many = (t: Suite, name: string, first: i32, step: i32, size: i32): void => {
+  const c: BufferClient = connected(t, `${name}: connected`)
+  // One small call first, so what the first call of a server sets up is not counted.
+  const warm: i32 = c.split(toI32(1), toI32(600))
+  const before: i64 = rssKib()
+  let stream: i32 = 3
+  let length: i32 = first
+  let read: i32 = 0
+  for (let k: i32 = 0; k < CALLS; k++) {
+    if (c.split(stream, length) === size) {
+      read = read + 1
+    }
+    stream = stream + 2
+    length = length + step
+  }
+  const after: i64 = rssKib()
+  if (platform !== "linux") {
+    console.error(`resident set: skipped, not measured on ${platform} (no VmRSS)`)
+  } else {
+    console.error(`${name}: ${after - before} KiB over ${CALLS} calls`)
+  }
+  t.ok(`${name}: a small call first (got ${warm})`, warm === 1024)
+  t.ok(`${name}: ${CALLS} calls read from a buffer of ${size} (got ${read})`, read === CALLS)
+  t.ok(`${name}: the resident set rose by at most ${CEILING} KiB`, before >= 0 && after >= 0 && after - before <= CEILING)
+}
+
+export const main = (): i32 => {
+  const t = new Suite("grpc buffer")
+  const c: BufferClient = connected(t, "an h2c connection to a server holding one request")
+  const rig: BufferRig = c.rig
 
   const fresh: i32 = c.split(toI32(1), toI32(600))
-  t.ok(`a 600-byte message split on a fresh buffer: a buffer of 600, not 1024 (got ${fresh})`, fresh === 600)
+  t.ok(`a 600-byte message split on a fresh buffer: a buffer of 1024 (got ${fresh})`, fresh === 1024)
 
   const finished: i32 = rig.finished
   const ended: i32 = rig.ended
@@ -255,15 +327,19 @@ export const main = (): i32 => {
   const after: i32 = c.split(toI32(5), toI32(600))
   t.ok(`the next 600-byte message reads the cancelled call's buffer: 4096, doubled to the 3000 bytes that came, not the 50000 declared (got ${after})`, after === 4096)
 
-  const atKeep: i32 = c.split(toI32(7), KEEP)
-  t.ok(`a ${KEEP}-byte message split: a buffer of its declared length (got ${atKeep})`, atKeep === KEEP)
-  const kept: i32 = c.split(toI32(9), toI32(600))
-  t.ok(`a buffer of GRPC_KEEP bytes is kept: the next 600-byte message reads it (got ${kept})`, kept === KEEP)
+  const full: i32 = c.split(toI32(7), FULL)
+  t.ok(`a ${FULL}-byte message split: a buffer of ${FULL} (got ${full})`, full === FULL)
+  const past: i32 = c.split(toI32(9), FULL + 1)
+  t.ok(`a ${FULL + 1}-byte message split: the buffer doubled, not one byte longer (got ${past})`, past === FULL * 2)
+  const kept: i32 = c.split(toI32(11), toI32(600))
+  t.ok(`the next 600-byte message reads the ${FULL * 2}-byte buffer the call before it left (got ${kept})`, kept === FULL * 2)
+  const most: i32 = c.split(toI32(13), FULL * 2 + 1)
+  t.ok(`a ${FULL * 2 + 1}-byte message split: a buffer of maxMessage, ${MOST}, not double (got ${most})`, most === MOST)
+  const last: i32 = c.split(toI32(15), toI32(600))
+  t.ok(`the next 600-byte message reads the ${MOST}-byte buffer (got ${last})`, last === MOST)
 
-  const past: i32 = c.split(toI32(11), KEEP + 1)
-  t.ok(`a ${KEEP + 1}-byte message split: a buffer of its declared length (got ${past})`, past === KEEP + 1)
-  const dropped: i32 = c.split(toI32(13), toI32(600))
-  t.ok(`a buffer past GRPC_KEEP is let go: the next 600-byte message starts over at 600 (got ${dropped})`, dropped === 600)
+  many(t, `calls of ${SAME} bytes`, SAME, toI32(0), FULL * 2)
+  many(t, `calls from ${RISING} bytes, each a byte longer`, RISING, toI32(1), FULL * 2)
 
   return t.done()
 }

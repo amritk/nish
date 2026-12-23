@@ -7136,9 +7136,9 @@ std/json-value.ts:249:7: layout: JsonValueRanges (std): 3 no saving that pays: J
 std/json-value.ts:292:14: layout: JsonDocument (std): 2 no link, 248 → 248 bytes
 std/json-tokenizer.ts:183:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes
-std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
-std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
-std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
+std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
 std/net/handler.ts:309:14: layout: HttpRequest (std): 2 no link, 160 → 160 bytes
 std/net/handler.ts:791:14: layout: HttpHandler (std): 2 no link, 304 → 304 bytes
@@ -13463,9 +13463,9 @@ std/json-value.ts:249:7: layout: JsonValueRanges (std): 3 no saving that pays: J
 std/json-value.ts:292:14: layout: JsonDocument (std): 2 no link, 248 → 248 bytes
 std/json-tokenizer.ts:183:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes
-std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
-std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
-std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
+std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
 std/net/handler.ts:309:14: layout: HttpRequest (std): 2 no link, 160 → 160 bytes
 std/net/handler.ts:791:14: layout: HttpHandler (std): 2 no link, 304 → 304 bytes
@@ -15538,9 +15538,9 @@ tests/link/net_tls_record_common/bytes.ts:60:14: layout: Opened: 2 no link, 16 �
 tests/link/net_tls_record_common/bytes.ts:126:14: layout: Splitter: 2 no link, 4 → 4 bytes
 tests/link/net_tls_record_common/client.ts:79:14: layout: ClientKeys: 2 no link, 64 → 64 bytes
 tests/link/net_grpc/rig.ts:62:14: layout: GrpcRig: 3 no saving, 144 → 144 bytes
-std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
-std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
-std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
+std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
 std/net/http-server.ts:224:14: layout: HttpServerLimits (std): 2 no link, 56 → 56 bytes
 std/net/http-server.ts:274:14: layout: HttpServerRequest (std): 3 no saving, 224 → 224 bytes
 std/net/http-server.ts:1053:7: layout: HttpServerH1Slot (std): 2 no link, 56 → 56 bytes
@@ -15585,12 +15585,12 @@ std/net/protobuf.ts:635:14: layout: ProtoWriter (std): 3 no saving that pays: Gr
 explain-layout: 0 of 181 classes compact
 
 == tests/link/net_grpc_buffer/main.ts
-tests/link/net_grpc_buffer/main.ts:48:7: layout: BufferRig: 3 no saving, 56 → 56 bytes
-tests/link/net_grpc_buffer/main.ts:121:7: layout: BufferClient: 2 no link, 40 → 40 bytes
+tests/link/net_grpc_buffer/main.ts:70:7: layout: BufferRig: 1 native: a declare function, so a C library is in the link, 56 → 56 bytes
+tests/link/net_grpc_buffer/main.ts:143:7: layout: BufferClient: 1 native: a declare function, so a C library is in the link, 48 → 48 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
-std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
-std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
-std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving that pays: BufferRig saves 56 → 48, not GrpcServer itself, 104 → 104 bytes
+std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving that pays: BufferRig saves 56 → 48, not GrpcServer itself, 104 → 104 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
 std/net/handler.ts:309:14: layout: HttpRequest (std): 2 no link, 160 → 160 bytes
 std/net/handler.ts:791:14: layout: HttpHandler (std): 2 no link, 304 → 304 bytes
@@ -15887,9 +15887,9 @@ tests/link/net_tls_record_common/bytes.ts:60:14: layout: Opened: 2 no link, 16 �
 tests/link/net_tls_record_common/bytes.ts:126:14: layout: Splitter: 2 no link, 4 → 4 bytes
 tests/link/net_tls_record_common/client.ts:79:14: layout: ClientKeys: 2 no link, 64 → 64 bytes
 tests/link/net_grpc/rig.ts:62:14: layout: GrpcRig: 3 no saving, 144 → 144 bytes
-std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
-std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
-std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
+std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
 std/net/handler.ts:309:14: layout: HttpRequest (std): 2 no link, 160 → 160 bytes
 std/net/handler.ts:791:14: layout: HttpHandler (std): 2 no link, 304 → 304 bytes
@@ -38977,9 +38977,9 @@ std/json-value.ts:249:7: layout: JsonValueRanges (std): 3 no saving that pays: J
 std/json-value.ts:292:14: layout: JsonDocument (std): 2 no link, 248 → 248 bytes
 std/json-tokenizer.ts:183:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:630:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes
-std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
-std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
-std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
+std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving, 104 → 104 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
 std/net/handler.ts:309:14: layout: HttpRequest (std): 2 no link, 160 → 160 bytes
 std/net/handler.ts:791:14: layout: HttpHandler (std): 2 no link, 304 → 304 bytes
@@ -39182,9 +39182,9 @@ tests/link/net_proto_getsum/main.ts:87:7: layout: GeneratedClient: 2 no link, 40
 std/secret.ts:18:14: layout: Secret<u8[]> (std): 3 no saving that pays: TlsSecretPool saves 96 → 56, not Secret<u8[]> itself, 8 → 8 bytes
 std/secret.ts:18:14: layout: Secret<u64[]> (std): 3 no saving, 8 → 8 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
-std/net/grpc.ts:155:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
-std/net/grpc.ts:229:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
-std/net/grpc.ts:262:14: layout: GrpcServer (std): 3 no saving that pays: GeneratedSum saves 32 → 24, not GrpcServer itself, 104 → 104 bytes
+std/net/grpc.ts:153:14: layout: GrpcLimits (std): 2 no link, 8 → 8 bytes
+std/net/grpc.ts:227:7: layout: GrpcCall (std): 2 no link, 56 → 56 bytes
+std/net/grpc.ts:260:14: layout: GrpcServer (std): 3 no saving that pays: GeneratedSum saves 32 → 24, not GrpcServer itself, 104 → 104 bytes
 std/net/handler.ts:219:14: layout: HandlerLimits (std): 2 no link, 40 → 40 bytes
 std/net/handler.ts:309:14: layout: HttpRequest (std): 2 no link, 160 → 160 bytes
 std/net/handler.ts:791:14: layout: HttpHandler (std): 2 no link, 304 → 304 bytes
