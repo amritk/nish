@@ -1461,8 +1461,8 @@ const udpBatch = () =>
 
 /** The changelog words of WP111 S16's mark a message in `udpSendBatch`. */
 const UDP_BATCH_ECN = "udpSendBatch takes an ECN mark a message"
-const udpBatchEcn = () =>
-  [
+const udpBatchEcn = () => [
+  ...[
     "tests/cases/net_udp_batch.ts",
     "tests/cases/net_udp_batch_gso.ts",
     "docs/cookbook/builtin-net-udp-batch.ts",
@@ -1471,7 +1471,13 @@ const udpBatchEcn = () =>
     file: "exit",
     changelog: UDP_BATCH_ECN,
     why: "the program passes `udpSendBatch` the `ecns` array, which the seed's declaration does not take, so the seed refuses the call for its number of arguments",
-  }))
+  })),
+  {
+    file: "http3-server.ll",
+    changelog: UDP_BATCH_ECN,
+    why: "std/net/http3-server.ts queues every slot's datagrams into one marked `udpSendBatch` and sends them one at a time where the platform refuses the batch, so the module every importer writes gains `queue`, `drain` and `http3ServerSendBatch`; no other corpus module has this file name",
+  },
+]
 
 /** The changelog words of WP89 S2, typed arrays a declared C function borrows. */
 const TYPED_BUFFERS = "numeric typed arrays as buffers a declared C function borrows"
