@@ -310,7 +310,7 @@ loop-push std/cli-flags.ts 4
 loop-push std/crypto/bcrypt-batch.ts 3
 loop-push std/crypto/bcrypt.ts 2
 loop-push std/crypto/jwt.ts 1
-loop-push std/crypto/pki.ts 2
+loop-push std/crypto/pki.ts 1
 loop-push std/crypto/rsa.ts 4
 loop-push std/crypto/x509-random.ts 1
 loop-push std/crypto/x509.ts 4
