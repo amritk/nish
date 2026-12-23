@@ -154,8 +154,6 @@ export class App {
   adapter: string
   /** Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. */
   fakeFrameMs: f64
-  /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
-  pixels: u8[]
   /** The lowest scale dynamic resolution draws at: 0.5 by default. */
   minScale: f64
   /** The highest scale dynamic resolution draws at: 1 by default. */
@@ -171,6 +169,8 @@ export class App {
    * when it first sizes the canvas and on every resize.
    */
   maxPixelRatio: f64
+  /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
+  pixels: u8[]
   /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
   draw: GfxFrameHook
   /** Called `stepsPerSecond` times a second, or never when null. */

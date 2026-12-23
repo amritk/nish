@@ -168,6 +168,10 @@ export class GfxShaderDesc {
    * only: it writes the target's depth and leaves its colour as it was.
    */
   fragment: string
+  /** @internal The attributes kept, as `GFX_MESH_ATTRIBUTES` holds them. */
+  attributes: i32[]
+  /** What is added to each fragment's depth per unit of the triangle's depth slope. */
+  depthBiasSlope: f64
   /**
    * The format of the targets it draws into, as `gfxShader` takes it,
    * `GFX_FORMAT_WINDOW` for the window, or `GFX_FORMAT_NONE` for targets with
@@ -187,16 +191,12 @@ export class GfxShaderDesc {
   depthFormat: i32
   /** The compare that keeps a fragment, a `GFX_COMPARE_*` value. */
   depthCompare: i32
-  /** Whether a kept fragment's depth becomes the target's. */
-  depthWrite: boolean
   /**
    * What is added to each fragment's depth, in the smallest steps the depth
    * format tells apart. Positive is away from the viewer, and in reversed
    * depth towards them.
    */
   depthBias: i32
-  /** What is added to each fragment's depth per unit of the triangle's depth slope. */
-  depthBiasSlope: f64
   /**
    * The samples of the targets it draws into, 1 or 4: `GfxTargetDesc.samples`.
    * A shader of `GFX_FORMAT_WINDOW` leaves it at 1 and draws with
@@ -211,8 +211,8 @@ export class GfxShaderDesc {
   instanceStride: i32
   /** @internal The attributes asked for, which may be more than are kept. */
   count: i32
-  /** @internal The attributes kept, as `GFX_MESH_ATTRIBUTES` holds them. */
-  attributes: i32[]
+  /** Whether a kept fragment's depth becomes the target's. */
+  depthWrite: boolean
 
   /**
    * Describes a shader over `wgsl` with every other option at its default.
