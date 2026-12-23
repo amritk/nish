@@ -98,6 +98,10 @@ cases/arr_header_hoist_record_class added after R6: no rewriter to freeze it wit
 cases/arr_header_hoist_record_class_root added after R6: no rewriter to freeze it with
 cases/arr_header_hoist_record_store added after R6: no rewriter to freeze it with
 cases/arr_header_hoist_record_view added after R6: no rewriter to freeze it with
+cases/arr_index_bitwise added after R6: no rewriter to freeze it with
+cases/arr_index_bitwise_rebound added after R6: no rewriter to freeze it with
+cases/arr_index_bitwise_rebound_compound added after R6: no rewriter to freeze it with
+cases/arr_index_bitwise_rewritten added after R6: no rewriter to freeze it with
 cases/arr_map added after R6: no rewriter to freeze it with
 cases/arr_map_f64 added after R6: no rewriter to freeze it with
 cases/arr_map_template added after R6: no rewriter to freeze it with

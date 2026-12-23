@@ -51545,6 +51545,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-game.mjs",
     "runtime/page-game.d.ts",
     "runtime/page-frame.mjs",
+    "runtime/page-parts.mjs",
+    "runtime/page-parts.d.ts",
     "runtime/page-socket.mjs",
     "runtime/page-socket.d.ts",
     "runtime/page.mjs",
@@ -55625,7 +55627,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56881,11 +56883,26 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        // ... which it reaches through the table of parts;
+        // tests/gfx/checks/parts.js mutates both.
+        "runtime/page-parts.mjs",
+        "tests/gfx/checks/parts.js",
+        "tests/gfx/checks/page-files.js",
+        "tests/gfx/start-parts.mjs",
+        "tests/gfx/start-game-parts.mjs",
+        "runtime/page-game.mjs",
+        "runtime/page-frame.mjs",
+        "tests/gfx/start-files.mjs",
+        "tests/gfx/sprites-used.ts",
+        "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -56929,11 +56946,26 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        "runtime/page-gfx-advice.mjs",
+        "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
         // tests/gfx/checks/socket.js mutates the page around it.
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        // ... which it reaches through the table of parts;
+        // tests/gfx/checks/parts.js mutates both.
+        "runtime/page-parts.mjs",
+        "tests/gfx/checks/parts.js",
+        "tests/gfx/checks/page-files.js",
+        "tests/gfx/start-parts.mjs",
+        "tests/gfx/start-game-parts.mjs",
+        "runtime/page-game.mjs",
+        "runtime/page-frame.mjs",
+        "tests/gfx/start-files.mjs",
+        "tests/gfx/sprites-used.ts",
+        "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -71029,7 +71061,7 @@ if (selects("page-sizes")) {
   check(
     "page-sizes: a file's size with imports counts each file it always loads, once",
     column(real, "page-gfx.mjs", 2) ===
-      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-socket.mjs", 1),
+      column(real, "page-gfx.mjs", 1) + column(real, "page.mjs", 1) + column(real, "page-parts.mjs", 1),
     shown(real)
   )
   // Hex digests, because gzip would fold a repeated line away.
@@ -71366,6 +71398,25 @@ if (selects("realtime-bench")) {
     )
   } else {
     skip("realtime-bench: the browser checks need Playwright (npm ci --prefix playground)")
+  }
+}
+
+// --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
+if (selects("gfx-page-scope")) {
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+    fs.writeFileSync(path.join(tree, rel), text)
+  }
+  for (const file of files) put(file, "")
+  // The directories the script walks without asking whether they are there.
+  for (const walked of ["std/net", "std/crypto", "std/host"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+  put("docs/security/README.md", "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n")
+  const res = spawnSync("node", [path.join(root, "scripts", "security-scope.mjs"), "--root", tree], { encoding: "utf8" })
+  fs.rmSync(tree, { recursive: true, force: true })
+  for (const file of files) {
+    check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
 }
 

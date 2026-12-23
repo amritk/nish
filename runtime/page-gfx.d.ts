@@ -6,7 +6,8 @@
  * WebGPU, and key, pointer, touch and gamepad input read into the module's
  * input ring (docs/guide/using-nish/gfx-games.md).
  */
-import type { SocketOptions, SocketPump } from "./page-socket.js";
+import type { PageParts } from "./page-parts.js";
+import type { SocketOptions } from "./page-socket.js";
 
 /** Draw a frame every display refresh. */
 export declare const GFX_RUN_CONTINUOUS: 0;
@@ -199,6 +200,15 @@ export interface GfxLoopOptions {
     part: number,
     active: { readonly width: number; readonly height: number },
   ) => void;
+  /**
+   * Asked after `draw`, before `render`: a promise holds the frame until it
+   * settles, drawing it then, and null draws it now. Every frame is drawn at
+   * once by default.
+   *
+   * @param storage - the storage views after `draw`
+   * @returns what the frame waits for, or null
+   */
+  readonly ready?: (storage: Record<string, ArrayLike<number>>) => Promise<unknown> | null;
   /** Runs at the top of every frame callback, due or not. */
   readonly poll?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
@@ -234,8 +244,8 @@ export interface GfxLoopOptions {
    * @returns a promise of the work's end
    */
   readonly workDone?: (() => PromiseLike<unknown>) | null;
-  /** The pump of the game's socket, run once around each frame's steps and update; none by default. */
-  readonly socket?: SocketPump | null;
+  /** The page parts the game needs (`loadParts` of `nish/page/parts`), run once around each frame's steps and update; none by default. */
+  readonly parts?: PageParts | null;
   /** Above 0, every frame's time in milliseconds, for tests: a number, or a function asked once a frame. */
   readonly frameMs?: number | (() => number);
   /**
@@ -520,10 +530,10 @@ export declare function adapterNameOf(info: unknown): string | null;
 /** Why a page cannot run a nish/gfx game: a page served over plain http, no WebGPU, no adapter answering it, or no device opened on the adapter. */
 export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no-device";
 
-/** The browser family `gfxUnsupportedAdvice` words its advice for. */
+/** The browser family `gfxUnsupportedAdvice` (`nish/page/gfx-advice`) words its advice for. */
 export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
 
-/** What `gfxSupport` answers. */
+/** What `gfxSupport` answers. `advice` is "" on a refusal whose `page-gfx-advice.mjs` did not load, so a page keeps a sentence of its own to fall back on. */
 export type GfxSupport =
   | { readonly ok: true; readonly reason: ""; readonly adapter: string | null; readonly advice: "" }
   | { readonly ok: false; readonly reason: GfxUnsupportedReason; readonly adapter: null; readonly advice: string };
@@ -538,23 +548,12 @@ export type GfxSupport =
 export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
 
 /**
- * What a page tells its viewer when a nish/gfx game cannot run: what is
- * missing, then what the viewer can do about it in the browser `userAgent`
- * names.
- *
- * @param reason - why the game cannot run
- * @param userAgent - the page's `navigator.userAgent`
- * @returns one or two sentences, or "" for any other reason
- */
-export declare function gfxUnsupportedAdvice(reason: GfxUnsupportedReason, userAgent: string): string;
-
-/**
  * Whether this page can run a nish/gfx game, asked before any module is
  * fetched: it requests an adapter and a device as `startGfx` does, then
  * destroys the device.
  *
  * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
- * @returns whether it can, why not, the adapter's name, and the viewer's advice
+ * @returns whether it can, why not, the adapter's name, and the viewer's advice, "" when its file did not load
  */
 export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string; secure?: boolean }): Promise<GfxSupport>;
 
@@ -597,7 +596,7 @@ export interface GfxGame {
  * @param canvas - the canvas to draw on; its backing size becomes the app's
  * @param wasmUrl - the module's URL, read against the page's base URL
  * @param options - the loader, its imports, the GPU, the workers, the error callback
- * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
+ * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer, "" when that file did not load), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
  */
 export declare function startGfx(canvas: HTMLCanvasElement, wasmUrl: string | URL, options?: GfxOptions): Promise<GfxGame>;
 
@@ -613,7 +612,7 @@ export interface GfxRendererOptions {
   readonly memory: WebAssembly.Memory;
   /** The module's storage layout by name, as its loader returns it. */
   readonly layout: Record<string, unknown>;
-  /** The frames in flight: the vertex buffer holds this many frames. */
+  /** The frames in flight: the sprites' instance buffer holds this many frames. */
   readonly framesInFlight: number;
   /** What `createGfxPasses` made, for a game that draws its own passes; null by default. */
   readonly passes?: GfxPasses | null;
@@ -633,12 +632,25 @@ export interface GfxRenderer {
     part: number,
     active?: { readonly width: number; readonly height: number } | null,
   ): void;
+  /**
+   * Imports what draws sprites once the game has made a `SpriteBatch`:
+   * `createGfxLoop`'s `ready`.
+   *
+   * @param storage - the storage views after `draw`
+   * @returns the import a frame with sprites waits for, or null for a frame that can be drawn now
+   */
+  ready(storage: Record<string, ArrayLike<number>>): Promise<unknown> | null;
   /** Destroys the buffers and textures it made. */
   destroy(): void;
 }
 
 /**
  * Makes the buffers, textures and pipeline `nish/gfx` draws with on `device`.
+ * What draws sprites is imported once a game uses them: a `render` called
+ * before it has loaded draws the frame without its sprites; once it has failed
+ * to load, a `render` of a frame with sprites throws the failure. A page that runs its own `createGfxLoop`
+ * passes the renderer's `ready` as the loop's, or a game that draws only on
+ * request shows no sprites until its next frame.
  *
  * @param options - the device, context, format, memory, layout and frames in flight
  * @returns the renderer

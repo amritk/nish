@@ -1475,6 +1475,21 @@ const typedBuffers = () =>
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
 
+/** The changelog words of WP111 S1, an index written with `& | ^ << >> >>>` or `~`. */
+const INDEX_OPERATORS = "bitwise operators in an element index"
+const indexOperators = () =>
+  [
+    "tests/cases/arr_index_bitwise.ts",
+    "tests/cases/arr_index_bitwise_rebound.ts",
+    "tests/cases/arr_index_bitwise_rebound_compound.ts",
+    "tests/cases/arr_index_bitwise_rewritten.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: INDEX_OPERATORS,
+    why: "the program writes an index with a bitwise operator, which the reference refuses as a non-numeric index",
+  }))
+
 /** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
 const FAILURE_CORE = "the Error base, the error-type rule and the Failure core"
 const failureCore = () =>
@@ -19644,6 +19659,7 @@ const DECLARED = [
   ...scramModule(),
   ...protobufModule(),
   ...protoClasses(),
+  ...indexOperators(),
   ...typedBuffers(),
   ...udpBatch(),
   ...failureCore(),
@@ -32081,6 +32097,14 @@ const DECLARED = [
       why: "std/gpu/sys.ts declares the shim's depth bindings (nishgfx_pipeline_desc_depth and the deep offscreen target), so the module's declarations move; seen only under --no-sidecars",
     },
   ]),
+  // WP111 S15 (#3817): the page downloads its sprite file only for a program that made a `SpriteBatch`.
+  // Compared only under `--no-sidecars`: both compilers refuse the sidecar builds of these benches.
+  ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "sprite.ll",
+    changelog: "page files loaded only when a program uses them",
+    why: "std/gfx/sprite.ts gains the `GFX_SPRITES_USED` module storage word and `SpriteBatch`'s constructor stores 1 in it, so sprite.ll gains a global and that store, and the lines after them move",
+  })),
   // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
   ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
     program,
