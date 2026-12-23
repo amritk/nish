@@ -56463,6 +56463,111 @@ if (selects("ci-scope", "ci.yml")) {
   )
 }
 
+// tests/verify-memo.js: the link programs' modules go through `llvm-as` and
+// `opt` once per distinct content. A shared answer that should have been a run
+// is a check that did not run, so what makes two modules one is pinned here
+// with a spawn that counts, and the real tools read the refused module.
+if (selects("verify-memo")) {
+  const scratch = path.join(buildDir, "verify-memo-check")
+  fs.rmSync(scratch, { recursive: true, force: true })
+  const put = (rel, text) => {
+    const file = path.join(scratch, rel)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, text)
+    return file
+  }
+  const good = "define i32 @f() {\n  ret i32 0\n}\n"
+  const bad = good.replace("ret i32 0", "ret i64 0")
+  /** Programs that each emit `module.ll`, checked side by side or in turn: what was started and what they print. */
+  const verifyAll = async (dir, texts, width, run) => {
+    const spawns = []
+    const verifier = openVerifier({
+      run: (cmd, args, opts) => {
+        spawns.push([cmd, ...args].join(" "))
+        return run(cmd, args, opts)
+      },
+      llvmAs: true,
+      opt: true,
+    })
+    const programs = texts.map((text, i) => ({ name: `p${i}`, file: put(path.join(dir, `p${i}`, "module.ll"), text) }))
+    const checks = await pool(programs, width, async ({ name, file }) =>
+      moduleChecks(name, "module.ll", await verifier.verify(file))
+    )
+    return { spawns, checks, programs }
+  }
+  const accepts = async () => ({ status: 0, stdout: "", stderr: "" })
+  const labels = (n) =>
+    Array.from({ length: n }, (_, i) => [
+      `link/p${i}: llvm-as accepts module.ll`,
+      `link/p${i}: opt -passes=verify accepts module.ll`,
+    ])
+  const passes = ({ checks }, n) =>
+    JSON.stringify(checks.map((c) => c.map(([label]) => label))) === JSON.stringify(labels(n)) &&
+    checks.flat().every(([, ok]) => ok)
+
+  const inTurn = await verifyAll("in-turn", [good, good], 1, accepts)
+  const sideBySide = await verifyAll("side-by-side", [good, good], 2, accepts)
+  check(
+    "verify-memo: two programs that emit the same module start llvm-as and opt once each, in turn or side by side, and each prints both checks",
+    [inTurn, sideBySide].every((r) => r.spawns.length === 2 && passes(r, 2)),
+    JSON.stringify([inTurn, sideBySide], null, 2)
+  )
+  const oneByte = await verifyAll("one-byte", [good, good.replace("i32 0", "i32 1")], 1, accepts)
+  check(
+    "verify-memo: a module one byte different, under the same file name, starts both tools again",
+    oneByte.spawns.length === 4 && passes(oneByte, 2),
+    JSON.stringify(oneByte, null, 2)
+  )
+
+  // Each refusal is told by the program's own path, which only its own run prints.
+  const ownRefusals = ({ checks, programs }) =>
+    checks.every((c, i) => c.length === 2 && c.every(([, ok, detail]) => !ok && detail.includes(programs[i].file)))
+  const refuses = async (cmd, args) => ({ status: 1, stdout: "", stderr: `${cmd}: ${args.at(-1)}: refused` })
+  const refused = [await verifyAll("refused", [bad, bad, bad], 1, refuses), await verifyAll("refused", [bad, bad, bad], 3, refuses)]
+  check(
+    "verify-memo: a refused module is reported under every program that emits it, from that program's own copy",
+    refused.every(ownRefusals),
+    JSON.stringify(refused, null, 2)
+  )
+  const seen = new Set()
+  const diesOnce = async (cmd) => {
+    const first = !seen.has(cmd)
+    seen.add(cmd)
+    return { status: first ? null : 0, stdout: "", stderr: "" }
+  }
+  const died = await verifyAll("died", [good, good, good], 1, diesOnce)
+  check(
+    "verify-memo: a tool that died is run again for the next program, and that run's success is the one kept",
+    died.spawns.length === 4 &&
+      JSON.stringify(died.checks.map((c) => c.map(([, ok]) => ok))) ===
+        JSON.stringify([
+          [false, false],
+          [true, true],
+          [true, true],
+        ]),
+    JSON.stringify(died, null, 2)
+  )
+  if (HAS_LLVM_AS && HAS_OPT) {
+    const real = await verifyAll("real", [good, bad, good, bad], 4, spawnAsync)
+    const [p0, p1, p2, p3] = real.checks
+    check(
+      "verify-memo: llvm-as and opt accept a sound module and refuse a broken one under each program that emits it",
+      [...p0, ...p2].every(([, ok]) => ok) &&
+        ownRefusals({ checks: [p1, p3], programs: [real.programs[1], real.programs[3]] }),
+      JSON.stringify(real, null, 2)
+    )
+  } else {
+    skip("verify-memo: llvm-as or opt not installed, so neither read a refused module")
+  }
+
+  const direct = runLinkProgram.toString().match(/"(llvm-as|opt)"/g) ?? []
+  check(
+    "verify-memo: no link program starts llvm-as or opt but through the memo",
+    direct.length === 0 && runLinkProgram.toString().includes("linkVerifier.verify("),
+    direct.join(", ")
+  )
+}
+
 // tests/link-results.js: a pull request's `test` shard replays a link
 // program whose every input matches a run in which all its checks passed.
 // A replay that should have been a build is a check that did not run, so
