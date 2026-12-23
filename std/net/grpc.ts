@@ -473,9 +473,9 @@ export class GrpcServer {
    * The array that holds the message `call` or `next` found last: `r.body`,
    * or the call's own buffer for a message `next` copied out of pieces.
    * Read only `[messageStart(r) .. messageEnd(r))`: that buffer may be longer
-   * than the message, with an earlier call's bytes in the rest. Copy what
-   * must outlive the call, because the next call on the same request index
-   * writes over it.
+   * than the message, with an earlier message's or call's bytes in the rest.
+   * The next `next` writes over it, and so does a later call, so copy what
+   * must last longer.
    * @param r a call `call` answered `GRPC_CALL` for, or `next` answered `GRPC_MESSAGE` for
    * @returns the array whose `[messageStart(r) .. messageEnd(r))` is the message
    */
