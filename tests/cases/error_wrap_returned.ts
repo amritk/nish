@@ -114,10 +114,8 @@ const churn = (): i32 => {
   return kept
 }
 
-const shown = (e: Error): string => {
-  const c = e.cause
-  return c === null ? `${e.name}: ${e.message}` : `${e.name}: ${e.message} <- ${c.message}`
-}
+/** Reads the error and every cause it holds, through `errorChain`: `tsc` has `cause` as `unknown`. */
+const shown = (e: Error): string => errorChain(e).join(" <- ")
 
 export const main = (): i32 => {
   const madeWrapped = wrapped(5)

@@ -37415,6 +37415,13 @@ if (dealtHere("releaseChecks")) {
         "`wrap`/`wrapPublic` on a `string` in a generic is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
       ],
       [
+        "error_wrap_returned.ts",
+        // The same divergence as failure_core_wrap: the case returns what
+        // `wrap` and `wrapPublic` answer on a class error and on a string,
+        // the receivers the call itself makes the cause of its answer.
+        "`wrap`/`wrapPublic` on a class error or a `string` is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
         "failure_core_generic_from.ts",
         // WP67 S1: nish refuses a union bound (`<E extends Error | string>`),
         // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
@@ -71246,22 +71253,16 @@ if (selects("gathered-guard")) {
     "features/failure/failure.ts query": { via: "callTemplate" },
     "features/failure/failure.ts rewrite": { via: "callTemplate" },
     "features/fnrefs/places.ts Builder.node": fresh,
-    "features/fnrefs/places.ts resolveReferences": "runs after the links are taken again, and the arguments stay in the list they were in",
-    "features/fnrefs/places.ts shapeReferenceCalls": "moves a reference between the callee and the argument list, and the arguments stay in that list",
+    "features/fnrefs/places.ts resolveReferences": "takes the links of every module again itself, after its last rewrite",
+    "features/fnrefs/places.ts shapeReferenceCalls": "runs after the analyses that read the links: `emitTypeScript` calls it to write the program, then again to put each call back",
     "features/module-storage/host.ts asWindow": parsed,
     "features/module-storage/host.ts dropRefused": parsed,
     "features/module-storage/host.ts markHostFunctions": parsed,
   }
   const mutators = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"])
-  const bare = (node) => {
-    while (ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node)) node = node.expression
-    return node
-  }
+  // The node under any parentheses, `!`, `as`, `satisfies` or `<T>`.
+  const bare = (node) => ts.skipOuterExpressions(node)
   const isChildren = (node) => ts.isPropertyAccessExpression(bare(node)) && bare(node).name.text === "children"
-  const isAssignment = (node) =>
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-    node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
   /** The name of the function `node` is, as `name` or `Class.method`; "" for any other node and for an unnamed function. */
   const functionName = (node) => {
     if (ts.isFunctionDeclaration(node)) return node.name.text
@@ -71270,8 +71271,14 @@ if (selects("gathered-guard")) {
     if (ts.isArrowFunction(node) && ts.isVariableDeclaration(node.parent)) return node.parent.name.getText()
     return ""
   }
-  /** Each function of `text` by name: the lines that write a node's children, whether it sets the flag, and what it calls. */
-  const functionsOf = (file, text) => {
+  /**
+   * Each function of `text` by name: the lines that write a node's children,
+   * whether it sets the flag, and what it calls. It reads spellings, not
+   * types, so it does not see a write through a destructured `children`, a
+   * local given the array after its declaration, or a helper handed the array;
+   * nor does it ask that the flag is set on every path to the write.
+   */
+  const analyse = (file, text) => {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
     const found = new Map()
     const walk = (node, name) => {
@@ -71282,9 +71289,9 @@ if (selects("gathered-guard")) {
       const holds = (target) => isChildren(target) || (ts.isIdentifier(bare(target)) && fn.locals.has(bare(target).text))
       if (ts.isVariableDeclaration(node) && node.initializer && isChildren(node.initializer)) fn.locals.add(node.name.getText())
       let writes = false
-      if (isAssignment(node)) {
+      if (ts.isAssignmentExpression(node)) {
         const left = bare(node.left)
-        writes = isChildren(left) || (ts.isElementAccessExpression(left) && holds(left.expression))
+        writes = isChildren(left) || (ts.isPropertyAccessExpression(left) && left.name.text === "length" && holds(left.expression)) || (ts.isElementAccessExpression(left) && holds(left.expression))
         if (ts.isPropertyAccessExpression(left) && left.name.text === "gathered" && node.right.kind === ts.SyntaxKind.TrueKeyword) fn.sets = true
       } else if (ts.isCallExpression(node)) {
         const callee = bare(node.expression)
@@ -71296,6 +71303,12 @@ if (selects("gathered-guard")) {
     }
     walk(source, "(module)")
     return found
+  }
+  // Each check below changes one file at most, so a text is read once.
+  const analysed = new Map()
+  const functionsOf = (file, text) => {
+    if (!analysed.has(text)) analysed.set(text, analyse(file, text))
+    return analysed.get(text)
   }
   /** The writes in `modules` (path to text) that neither set the flag nor are on `list`, and the entries of `list` nothing needs. */
   const problems = (modules, list) => {
@@ -71343,6 +71356,8 @@ if (selects("gathered-guard")) {
     "n.children = kept",
     "n.children[0] = m",
     "n.children.push(m)",
+    "(n.children as Node[]).push(m)",
+    "n.children.length = 0",
     "n.children[1].children.splice(0, 1)",
     "const kids = n.children\n  kids[0] = m",
     "const kids = n.children\n  kids.push(m)",

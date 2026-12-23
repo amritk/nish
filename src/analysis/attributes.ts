@@ -257,6 +257,12 @@ export class PointerParamFacts {
   passedToIndices: i32[]
   /** `passedToCallees` resolved in the table being propagated, `null` for a callee not in it (`FactGraph`). */
   passedToFacts: (FunctionFacts | null)[]
+  /**
+   * The places in `passedToCallees` whose call answers nothing this function
+   * keeps: its result is dropped, only read, or returned (`handsBack`). A
+   * place not listed is taken to keep what its callee returns.
+   */
+  handedBack: i32[]
   /** `sizeof` of the pointee, for `dereferenceable`; 0 when it is not emitted (arrays). */
   size: i32
   /** The alignment the pointer is guaranteed to have; see `pointerAlign`. */
@@ -282,6 +288,14 @@ export class PointerParamFacts {
    * still the caller's alone once the call has returned.
    */
   outlives: boolean
+  /**
+   * `outlives` for a reason other than being what the function returns:
+   * stored, aliased, captured, or handed to a callee that keeps it. A
+   * parameter that outlives the call without this is reachable afterwards
+   * only through the call's own result, so escape analysis asks what the
+   * caller does with that result (`answeredOutcome`).
+   */
+  keptPast: boolean
   /**
    * WP29: the function writes memory reachable from the pointer, its own slots
    * or anything deeper, directly or via a callee (fixpoint). `writesThrough`
@@ -343,6 +357,7 @@ export class PointerParamFacts {
     this.writesShared = false
     this.captured = false
     this.outlives = false
+    this.keptPast = false
     this.writesReach = false
     this.writesDeep = false
     this.keptInThis = false
@@ -350,6 +365,7 @@ export class PointerParamFacts {
     this.passedToCallees = []
     this.passedToIndices = []
     this.passedToFacts = []
+    this.handedBack = []
     this.elementsFree = false
     this.storesReach = false
     this.leaks = false
@@ -1661,6 +1677,45 @@ export const classifyUse = (unit: AnalysisUnit, table: TypeTable, ref: Node): Pa
 }
 
 /**
+ * The call of `callee` that `ref` itself is an argument or the receiver of,
+ * through parentheses, a ternary arm or a `??`. Null for anything else,
+ * including a `new` and an argument reached through an element or a local,
+ * which the caller takes as a pointer the callee keeps. An `async` callee is
+ * null too: what holds its result is the `await` around the call, which the
+ * walks of a use read as an operator that keeps nothing.
+ */
+export const callHolding = (unit: AnalysisUnit, ref: Node, callee: FunctionSig): Node | null => {
+  if (callee.isAsync()) {
+    return null
+  }
+  let node = ref
+  for (;;) {
+    const parent = unit.parents.parentOf(node)
+    if (parent === null) {
+      return null
+    }
+    const arm = parent.kind === NodeKind.Conditional && parent.children[0] !== node
+    if (
+      parent.kind === NodeKind.Paren ||
+      arm ||
+      (parent.kind === NodeKind.Binary && parent.text === "??")
+    ) {
+      node = parent
+      continue
+    }
+    if (parent.kind !== NodeKind.List && parent.kind !== NodeKind.Member) {
+      return null
+    }
+    const call = unit.parents.parentOf(parent)
+    if (call === null || call.kind !== NodeKind.Call) {
+      return null
+    }
+    const called = unit.program.nodeCallees[call.id]
+    return called !== null && called === callee ? call : null
+  }
+}
+
+/**
  * `const { x, y }: P = p`: the hidden receiver holds `p` only for the names
  * the parser declared after it in the same list, each `recv.key` or
  * `recv[i]`, so `p` is used as those reads use the receiver: read, written
@@ -2627,6 +2682,15 @@ class FactCollector {
   }
 
   escapeParam(name: string): void {
+    this.answerParam(name)
+    const pointer = this.facts.pointerParam(name)
+    if (pointer !== null) {
+      pointer.keptPast = true
+    }
+  }
+
+  /** `name` is returned as it is: an escape, but one only the call's result reaches (`keptPast`). */
+  answerParam(name: string): void {
     this.facts.escaping.add(name)
     this.facts.keptOutright.add(name)
     const pointer = this.facts.pointerParam(name)
@@ -2646,7 +2710,11 @@ class FactCollector {
       if (this.pushedOntoJoinedParts(ref)) {
         return
       }
-      this.escapeParam(name)
+      if (this.isReturned(ref)) {
+        this.answerParam(name)
+      } else {
+        this.escapeParam(name)
+      }
       return
     }
     if (found.kind === USE_ARGUMENT) {
@@ -2654,6 +2722,9 @@ class FactCollector {
       // structs and arrays are resolved by the fixpoint against the callee.
       const callee = found.callee
       if (pointer !== null && callee !== null) {
+        if (this.handsBack(ref, callee)) {
+          pointer.handedBack.push(pointer.passedToCallees.length)
+        }
         pointer.passedToCallees.push(callee.name)
         pointer.passedToIndices.push(found.index)
       } else if (this.facts.escaping.add(name) && callee !== null) {
@@ -2670,6 +2741,19 @@ class FactCollector {
         pointer.writesShared = true
       }
     }
+  }
+
+  /**
+   * Whether the call of `callee` that `ref` is an argument of answers nothing
+   * this function keeps: the result is dropped, only read, or returned.
+   */
+  handsBack(ref: Node, callee: FunctionSig): boolean {
+    const call = callHolding(this.unit, ref, callee)
+    if (call === null) {
+      return false
+    }
+    const kind = classifyUse(this.unit, this.table, call).kind
+    return kind === USE_NONE || kind === USE_READ || kind === USE_WRITE || this.isReturned(call)
   }
 
   /**
@@ -5614,6 +5698,7 @@ const applyParamStance = (pp: PointerParamFacts, stance: ParamStance): void => {
   }
   if (stance.keeps >= STANCE_KEEPS_PAST) {
     pp.outlives = true
+    pp.keptPast = true
   }
   if (stance.pollutes) {
     pp.polluted = true
@@ -7009,6 +7094,7 @@ const sameParams = (f: FunctionFacts, g: FunctionFacts): boolean => {
       a.writesShared !== b.writesShared ||
       a.captured !== b.captured ||
       a.outlives !== b.outlives ||
+      a.keptPast !== b.keptPast ||
       a.writesReach !== b.writesReach ||
       a.writesDeep !== b.writesDeep ||
       a.keptInThis !== b.keptInThis ||
@@ -7166,6 +7252,7 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
       let shared = true
       let captures = true
       let outlives = true
+      let kept = true
       let reach = true
       let deep = true
       let stores = true
@@ -7176,6 +7263,7 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
           shared = target.writesShared
           captures = target.captured
           outlives = target.outlives
+          kept = target.keptPast || (outlives && pp.handedBack.indexOf(i) < 0)
           reach = target.writesReach
           deep = target.writesDeep
           stores = target.storesReach
@@ -7213,6 +7301,10 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
       }
       if (outlives && !pp.outlives) {
         pp.outlives = true
+        changed = true
+      }
+      if (kept && !pp.keptPast) {
+        pp.keptPast = true
         changed = true
       }
       i = i + 1

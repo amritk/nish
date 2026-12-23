@@ -25,6 +25,7 @@
 // `NodeKind.List` that holds it, which `attributes.ts` handles for both of us.
 
 import {
+  callHolding,
   classifyUse,
   constructorOf,
   AnalysisUnit,
@@ -1016,7 +1017,8 @@ class EscapeAnalysis {
       return new Outcome(FLOW_LOCAL, true, false)
     }
     if (found.kind === USE_ARGUMENT) {
-      return this.argumentOutcome(found.callee, found.index)
+      const kept = this.argumentOutcome(found.callee, found.index)
+      return kept.escapes ? (this.answeredOutcome(expr, found, visiting) ?? kept) : kept
     }
     // Held by a local of this frame, as `x = <expr>` is below: not a fixed
     // binding, and kept past the pass that pushed it, but not reachable by
@@ -1047,6 +1049,42 @@ class EscapeAnalysis {
       return followed
     }
     return new Outcome(FLOW_LEAKS, true, held.escapes)
+  }
+
+  /**
+   * `f(<expr>)` where `f` keeps the parameter only by returning it
+   * (`PointerParamFacts.keptPast`): once the call is over the value is
+   * reachable only through the call's result, so it is as local as that
+   * result is. Null, which leaves `argumentOutcome`'s answer, unless the
+   * result stays in this frame under fixed bindings: one returned, stored,
+   * assigned to a `let` or handed to something that keeps it says the value
+   * is kept. A listing's elements and a `Result`'s payload are not followed
+   * through a call here.
+   *
+   * Never `stable`: the result is a second name for the value, and a stack
+   * slot is only given to one whose every name is checked for a tail call.
+   */
+  answeredOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
+    const callee = found.callee
+    if (callee === null || this.listing || this.carriesPayload || isSpawnEntry(callee)) {
+      return null
+    }
+    const g = this.facts.get(callee.name)
+    if (g === null) {
+      return null
+    }
+    const pointer = g.pointerParamAt(found.index)
+    if (pointer === null || !pointer.outlives || pointer.keptPast) {
+      return null
+    }
+    const call = callHolding(this.unit, expr, callee)
+    if (call === null || this.flowTarget(call).isReturn) {
+      return null
+    }
+    const result = this.valueOutcome(call, visiting)
+    return result.flow === FLOW_LOCAL && result.stable && !result.escapes
+      ? new Outcome(FLOW_LOCAL, false, false)
+      : null
   }
 
   /**
