@@ -834,7 +834,9 @@ An ordinary target takes four samples too, with `GfxTargetDesc.samples = 4` and
 the same `samples` on each shader that draws into it. Its colour can be bound
 and presented as usual. Its depth cannot be `sampled`.
 
-`runApp` answers 1 for a `windowSamples` or `windowDepth` it does not know.
+`runApp` answers 1 for a `windowSamples` or `windowDepth` it does not know. A
+native program then opens no window. A page still runs, with one sample in place
+of the unknown count and no depth in place of the unknown format.
 `gfxTargetWith` and `gfxShaderFrom` answer -1 for `samples` other than 1 or 4,
 and `gfxTargetWith` for `sampled` with no depth or with four samples.
 `gfxBindDepth` answers false, and the frame is not ready, for a target that is

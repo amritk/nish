@@ -387,7 +387,8 @@ export const appScheduler = (app: App): FrameScheduler =>
  * @param app the game
  * @returns 0 when it ran and closed, `GFX_EXIT_NO_ADAPTER` when no GPU
  * adapter answers, or 1 when the GPU failed, after printing why, or for a
- * `windowSamples` or `windowDepth` no window takes
+ * `windowSamples` or `windowDepth` no window takes: the page still runs, with
+ * one sample or no depth in its place
  */
 export const runApp = (app: App): i32 => {
   // The page runs the loop once `start` returns: only the settings go to it.

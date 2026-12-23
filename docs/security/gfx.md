@@ -1386,8 +1386,9 @@ place of the scene. All of these are the program's own numbers; none comes from
 outside it. They are checked because a pipeline whose format, samples or depth
 are not its pass's, and a depth read by the pass that writes it, are validation
 errors the program would meet frames later. `std/gfx/pass.ts` and
-`std/gfx/mesh.ts` refuse one when the program asks, `runApp` refuses the three
-fields before it makes a window, and the page reads each command again before
+`std/gfx/mesh.ts` refuse one when the program asks, natively `runApp` refuses
+an unknown sample count or format before it makes a window, and a page takes one
+sample or no depth instead (`readSettings`) and reads each command again before
 it draws the frame. Every check below is `gfx shadow: …` in
 `tests/gfx/checks/shadow.js`, over `tests/gfx/shadow-refuse.ts` for the program's
 half and the shipped `passesDrawable` for the page's.
@@ -1396,7 +1397,7 @@ half and the shipped `passesDrawable` for the page's.
 | --- | --- | --- |
 | A target and a shader have one sample or four | `gfxTargetWith`, `gfxPassShaderSamples` (`std/gfx/pass.ts`), `gfxShaderFrom` (`std/gfx/mesh.ts`) | "a target has one sample or four", "a shader has one sample or four", "the samples of a shader that is not there, or of no known count, are not written" |
 | A `sampled` target has a depth and one sample | `gfxTargetWith` (`std/gfx/pass.ts`) | "a sampled target has a depth and one sample" |
-| The window has one sample or four and a known depth format or none | `gfxWindowKnown` (`std/gfx/clock.ts`), asked by `runApp`, and `gfxPassWindow` (`std/gfx/pass.ts`) again for the depth | "the window's options are the two sample counts and the known depth formats", "the window's size is at least one, and its depth a known format or none" |
+| The window has one sample or four and a known depth format or none | `gfxWindowKnown` (`std/gfx/clock.ts`), asked by `runApp`, and `gfxPassWindow` (`std/gfx/pass.ts`) again for the depth; a page's `readSettings` (`runtime/page-gfx.mjs`) | "the window's options are the two sample counts and the known depth formats", "a page takes one sample for an unknown count, and no depth for an unknown format", "the window's size is at least one, and its depth a known format or none" |
 | A shader for the window names no samples of its own | `gfxShaderFrom` (`std/gfx/mesh.ts`) | "a shader for the window names no samples of its own" |
 | A frame's first pass into the window clears it | `gfxPass` (`std/gfx/pass.ts`), `passesDrawable` (`runtime/page-gfx.mjs`) | "a pass into the window is recorded, unless its first one keeps"; on the page "the page does not draw a frame with a first window pass that keeps" |
 | A frame that draws into the window neither draws into the scene, samples it nor presents a target, in either order | `gfxPass`, `gfxBind`, `gfxPassPresent` (`std/gfx/pass.ts`), `passesDrawable` (`runtime/page-gfx.mjs`) | "a window pass after the scene is used is refused", "the scene used after a window pass is refused", "the window is never sampled or presented"; on the page the frames with "the scene drawn before the window", "the scene sampled by a window's draw" and "a target presented after a window pass" |

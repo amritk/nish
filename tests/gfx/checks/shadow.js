@@ -22,7 +22,7 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
-import { passesDrawable } from "../../../runtime/page-gfx.mjs"
+import { passesDrawable, readSettings } from "../../../runtime/page-gfx.mjs"
 import { gridOf, matchGrid } from "../grid.js"
 import { runScript, writePages } from "./audio.js"
 import { answersOf, pageMutants, refusalRun } from "./meshes.js"
@@ -780,8 +780,41 @@ const browserChecks = (helpers) => {
   }
 }
 
+/** GFX_APP's slots for a window's samples, depth format and sRGB view. */
+const WINDOW_SLOTS = [16, 17, 18]
+
+/** What a page takes from an `App`'s window fields, which `runApp` alone refuses. */
+const settingsCheck = (check) => {
+  const takes = (values) => {
+    const app = new Float64Array(19)
+    for (const [i, slot] of WINDOW_SLOTS.entries()) {
+      app[slot] = values[i]
+    }
+    const { windowSamples, windowDepth, windowSrgb } = readSettings(app)
+    return [windowSamples, windowDepth, windowSrgb]
+  }
+  const got = [
+    [4, 0x30, 1],
+    [1, 0x2e, 0],
+    [2, 0x2f, 2],
+    [Number.NaN, Number.NaN, Number.NaN],
+  ].map(takes)
+  const wanted = [
+    [4, 0x30, true],
+    [1, 0x2e, false],
+    [1, 0, false],
+    [1, 0, false],
+  ]
+  check(
+    "gfx shadow: a page takes one sample for an unknown count, and no depth for an unknown format",
+    same(got, wanted),
+    JSON.stringify(got)
+  )
+}
+
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
+  settingsCheck(helpers.check)
   replayChecks(helpers)
   refusalRun(helpers, {
     label: "gfx shadow",
