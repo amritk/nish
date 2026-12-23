@@ -254,7 +254,7 @@ export class Http2TlsServer {
    * at most the pass's length. An instant earlier than the last one given, or
    * than the last `expire`, can make `expire` close a slot late.
    *
-   * @internal Called by `HttpServer.wait` in std/net/http-server.ts.
+   * @internal Called by `HttpServer.waitSigned` in std/net/http-server.ts.
    * @param now The current time in `monotonicNanos`, or 0 to read the clock at
    *   each stamp again, as a server never ticked does.
    */

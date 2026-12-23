@@ -71370,12 +71370,13 @@ if (selects("gfx-page-scope")) {
 // WP109 S4: a turn reads the clock once before its wait and once after it, and
 // its HTTP/2 connections over TLS take their stamps from those. `count.ts`
 // plays the clients and the server in one process, and `count.c`, preloaded,
-// counts the process's reads. An idle wait is two; the reading this replaced
-// made it three. A round of `records` still costs two reads a connection in
-// `Http2TlsServer`'s `TlsTcpServer`; the two that `Http2TlsServer` made
-// beside them were a thousand more over the run.
-// What the program sends between turns is stamped by the clock, not by the
-// turn before: `records` falls a thousand short of `least` when it is not.
+// counts the process's reads. An idle wait is two; reading the clock again
+// after the sends of a turn that sent nothing makes it three. A round of
+// `records` costs two reads a connection in `Http2TlsServer`'s `TlsTcpServer`
+// and one for the answer the program sends between turns, which is stamped by
+// the clock and not by the turn before: `records` falls a thousand short of
+// `least` when it is not. The request read inside the turn takes the turn's
+// instant: a read of its own puts `records` a thousand up, past `most`.
 // A turn that sends what the last one left measures its wait after that send,
 // so the wait still ends at the nearest deadline. `h1` has each send take
 // 400 ms by the clock the server reads, with the next sweep at most a second
