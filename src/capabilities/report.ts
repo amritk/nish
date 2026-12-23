@@ -301,20 +301,6 @@ export class DependencyReach {
   }
 }
 
-/**
- * What the program calls the package `unit` is in: the name it was imported
- * by, which is the one the root can grant, or the one its path spells when it
- * was only ever reached by path. They differ for an aliased package.
- */
-const dependencyName = (compilation: Compilation, unit: ModuleUnit): string => {
-  for (const copy of compilation.packageCopies) {
-    if (copy.realDir === unit.packageDir) {
-      return copy.name
-    }
-  }
-  return unit.packageName
-}
-
 /** The program's dependencies, with no set yet: read off the modules alone, so asking costs no analysis. */
 export const dependencyPackages = (compilation: Compilation): DependencyReach => {
   const reach = new DependencyReach()
@@ -326,7 +312,7 @@ export const dependencyPackages = (compilation: Compilation): DependencyReach =>
       reach.dirs.indexOf(unit.packageDir) < 0
     ) {
       order.push(reach.names.length)
-      reach.names.push(dependencyName(compilation, unit))
+      reach.names.push(unit.packageName)
       reach.dirs.push(unit.packageDir)
       reach.masks.push(0)
     }

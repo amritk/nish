@@ -34980,12 +34980,6 @@ const DECLARED = [
     why: "the root grants the package by the name it is installed under, and the seed looks for the name in its manifest",
   },
   {
-    program: "tests/link/caps_same_name_two_grants/main.ts",
-    file: "exit",
-    changelog: "grants follow the package directory",
-    why: "one directory is granted under two names, and the seed takes the grant of the name its path spells",
-  },
-  {
     program: "tests/link/caps_same_name_lock_row/main.ts",
     file: "exit",
     changelog: "grants follow the package directory",
