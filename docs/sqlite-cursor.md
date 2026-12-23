@@ -1294,10 +1294,11 @@ to 0.05 s slower in both profiles, and is under 0.35 s in both.
 squash. The row was taken again from commits `main` holds, with
 `node scripts/sqlite-link-cost.mjs --base abadc9f9 --head 14084446 --rounds 6`.
 Before is `abadc9f9`, the parent of `9996c9b1` (#1801), which changed the
-adapter; after is `14084446`, `main` when it was measured. Six interleaved
-rounds of one cold and two cached links a side, on an Intel(R) Xeon(R)
-Processor @ 2.10GHz with 4 cores; seconds, median (min–max). The band is the
-gap between the medians of the before side and a copy of it:
+adapter; after is `14084446`, `main` when it was measured. Their compilers were
+built by nish 0.42.0 and 0.74.0. Six interleaved rounds of one cold and two
+cached links a side, on an Intel(R) Xeon(R) Processor @ 2.10GHz with 4 cores;
+seconds, median (min–max). The band is the gap between the medians of the
+before side and a copy of it:
 
 | Profile | Link | Before | Before, copy | After | After − before | A-vs-A band |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1316,9 +1317,9 @@ both the two sides' ranges overlap.
 
 Against the row above, both cold medians left the spread of its after runs
 (2.72–2.81 s debug, 26.73–28.0 s speed), and both are below it: 1.86 s and
-24.19 s. The before side is lower than the older before by about as much, and
-the older run did not record its CPU, so this is no evidence that the link got
-cheaper. Compare sides within one table only.
+24.19 s. This is no evidence that the link got cheaper: the two before sides are
+different commits (`4d0faa4b` there, `abadc9f9` here), and the older run did not
+record its CPU. Compare sides within one table only.
 
 `bench/sqlite/run.mjs` before (`4d0faa4b`) and after (`3765b270`), median
 ns per call over 12 rounds. The bench reads only through the VDBE (prepared

@@ -85,10 +85,30 @@ const git = (args, cwd = ROOT) => {
 }
 const commitOf = (rev) => git(["rev-parse", "--verify", `${rev}^{commit}`])
 
-/** Runs `cmd` without blocking the other side's build, and gives its status and output. */
+/** The process groups `run` has going, stopped when this process ends for any reason. */
+const running = new Set()
+process.on("exit", () => {
+  for (const pid of running) {
+    try {
+      process.kill(-pid, "SIGTERM")
+    } catch {
+      // The group ended between its last process exiting and "close".
+    }
+  }
+})
+process.on("SIGINT", () => process.exit(130))
+process.on("SIGTERM", () => process.exit(143))
+
+/**
+ * Runs `cmd` without blocking the other side's build, and gives its status and
+ * output. It leads a process group, so stopping it stops what it started.
+ */
 const run = (cmd, args, options) =>
   new Promise((resolve) => {
-    const child = spawn(cmd, args, { ...options, stdio: ["ignore", "pipe", "pipe"] })
+    const child = spawn(cmd, args, { ...options, detached: true, stdio: ["ignore", "pipe", "pipe"] })
+    if (child.pid !== undefined) {
+      running.add(child.pid)
+    }
     let out = ""
     child.stdout.on("data", (d) => {
       out += d
@@ -97,7 +117,10 @@ const run = (cmd, args, options) =>
       out += d
     })
     child.on("error", (e) => resolve({ status: -1, out: String(e) }))
-    child.on("close", (status) => resolve({ status, out }))
+    child.on("close", (status) => {
+      running.delete(child.pid)
+      resolve({ status, out })
+    })
   })
 
 /** A worktree of `sha` at `build/sqlite-link-cost/<sha8>-<suffix>`, made unless it is there already. */
@@ -109,8 +132,8 @@ const worktree = (sha, suffix) => {
     }
     return dir
   }
-  git(["worktree", "prune"])
-  git(["worktree", "add", "--quiet", "--detach", dir, sha])
+  // --force: a directory removed by hand leaves its worktree registered, and add refuses the path.
+  git(["worktree", "add", "--quiet", "--force", "--detach", dir, sha])
   return dir
 }
 
@@ -120,15 +143,21 @@ const fetchSeed = async (dir, named) => {
   const [major, minor] = version.split(".").map(Number)
   const lower = Array.from({ length: Math.min(SEED_STEPS, minor) }, (_, i) => `${major}.${minor - 1 - i}.0`)
   const candidates = named === undefined ? [version, ...lower] : [named]
+  const tried = []
   let said = ""
   for (const candidate of candidates) {
+    tried.push(candidate)
     const r = await run("sh", ["scripts/fetch-seed.sh", candidate], { cwd: dir })
     if (r.status === 0) {
       return candidate
     }
     said += r.out
+    // install.sh's words for a version with no release; a network failure must not pick another seed.
+    if (!r.out.includes("publishes no SHA256SUMS")) {
+      break
+    }
   }
-  return fail(`no seed for ${dir} among ${candidates.join(", ")}; name one with --base-seed\n${said}`)
+  return fail(`no seed for ${dir} from ${tried.join(", ")}; name one with --base-seed\n${said}`)
 }
 
 /** Builds `dir/build/nish` from its own src/, as `npm run build` does, unless an earlier run did. */
@@ -146,6 +175,12 @@ const buildCompiler = async (dir, named) => {
   if (r.status !== 0) {
     fail(`scripts/bootstrap.sh failed in ${dir}:\n${r.out.slice(-4000)}`)
   }
+}
+
+/** What the seed in `dir`, which built its compiler, says its version is. */
+const seedOf = (dir) => {
+  const r = spawnSync(path.join(dir, "build", "seed", "bin", "nish"), ["--version"], { encoding: "utf8" })
+  return r.status === 0 ? r.stdout.trim() : "an unknown seed"
 }
 
 const baseSha = commitOf(opts.base)
@@ -166,13 +201,13 @@ const cacheHome = (side, profile) => path.join(scratch, `${path.basename(side.di
 
 /** The cache entries that hold SQLite's objects, known by the key text each entry keeps. */
 const sqliteEntries = (side, profile) => {
-  const root = path.join(cacheHome(side, profile), "nish", "runtime")
-  if (!fs.existsSync(root)) {
+  const runtimeCache = path.join(cacheHome(side, profile), "nish", "runtime")
+  if (!fs.existsSync(runtimeCache)) {
     return []
   }
   return fs
-    .readdirSync(root)
-    .map((name) => path.join(root, name))
+    .readdirSync(runtimeCache)
+    .map((name) => path.join(runtimeCache, name))
     .filter((entry) => {
       const key = path.join(entry, "key")
       return fs.existsSync(key) && /^sqlite-objects$/m.test(fs.readFileSync(key, "utf8"))
@@ -243,7 +278,9 @@ const figures = (xs, digits) =>
 const signed = (x, digits) => `${x < 0 ? "−" : "+"}${Math.abs(x).toFixed(digits)}`
 
 console.log(`CPU: ${cpuModel()}${pinnedTo()}`)
-console.log(`Before: ${baseSha}\nAfter: ${headSha}`)
+console.log(
+  `Before: ${baseSha}, built by ${seedOf(base.dir)}\nAfter: ${headSha}, built by ${seedOf(head.dir)}`
+)
 console.log(
   `${opts.rounds} interleaved rounds of one cold and ${CACHED_LINKS} cached links a side; seconds, median (min–max)\n`
 )
