@@ -5425,7 +5425,10 @@ export const main = (): i32 => {
   is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
   and `nish/net/http-server`, leaves a proven call proven
-  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`). A
+  program that forwards to `copyBytes` or passes it as a value makes it all or
+  nothing instead (`std_bytes_copy_held_forward`, `std_bytes_copy_held_value`;
+  the [`contract`](semantics-decisions.md#panic-sites) entry of Panic sites).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers

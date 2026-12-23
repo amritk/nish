@@ -18,6 +18,7 @@ std/gfx/actions.ts: pure action bindings over a std/gfx runner's input; no count
 std/gfx/audio.ts: pure sound and voice tables a std/gfx runner plays; no counted program plays a sound
 std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
 std/gfx/mat4.ts: pure 4x4 matrix arithmetic into a caller-owned array for a 3D camera; no counted program draws in 3D, and tests/link/gfx_mat4 pins every function's values
+std/gfx/mesh.ts: pure mesh, shader-descriptor and draw recording for a std/gfx runner to replay on a GPU device; no counted program draws a mesh
 std/gfx/pass.ts: pure pass, target and shader recording for a std/gfx runner to replay on a GPU device; no counted program records a pass
 std/gfx/sprite.ts: pure sprite, atlas and camera staging for a std/gfx runner to draw; no counted program draws sprites
 std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture
@@ -34,6 +35,8 @@ std/gpu/sys.ts: generated declarations of the runtime/gfx GPU binding, which nee
 std/gpu/texture.ts: creates textures, samplers and bind groups through the runtime/gfx binding, which needs a GPU device to run
 std/gpu/texture.wasm32.ts: the wasm32 twin of std/gpu/texture.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/web.ts: declarations of the page's WebGPU host imports, read only for their signatures under --host by a --target wasm32 build, never compiled as a body
+std/host/datagram.ts: the native twin of std/host/datagram.wasm32.ts, whose calls answer DATAGRAM_UNSUPPORTED with no session behind them; a count of it measures no datagram work, and tests/link/std_host_datagram pins its answers
+std/host/datagram.wasm32.ts: the wasm32 twin of std/host/datagram.ts, built only for --target wasm32 and driven by runtime/page-datagram.mjs's WebTransport, which a native counted run cannot load
 std/host/socket.ts: the native twin of std/host/socket.wasm32.ts, whose calls answer SOCKET_UNSUPPORTED with no connection behind them; a count of it measures no socket work, and tests/link/std_host_socket pins its answers
 std/host/socket.wasm32.ts: the wasm32 twin of std/host/socket.ts, built only for --target wasm32 and driven by nish/page/socket's WebSocket, which a native counted run cannot load
 std/net/dns-host.windows.ts: the Windows twin of std/net/dns-host.ts, built only for --target x86_64-w64-windows-gnu and reading GetNetworkParams through Win32; no counted program builds for the Windows triple
