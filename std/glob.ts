@@ -509,6 +509,16 @@ class GlobTable {
     this.fail(GLOB_TOO_LARGE)
   }
 
+  /** Counts `n` characters read in spelling out braces: false once they pass the cap. */
+  charge(n: i32): boolean {
+    this.spelled = advance(this.spelled, n)
+    if (this.spelled > GLOB_MAX_STATES) {
+      this.tooLarge()
+      return false
+    }
+    return true
+  }
+
   state(op: i32, a: i32, b: i32): i32 {
     if (this.dry) {
       return 0
@@ -2335,9 +2345,7 @@ class GlobMini {
     const kind: i32 = slotOf(this.kind, node, 0)
     const value: i32 = slotOf(this.value, node, 0)
     const next: i32 = slotOf(this.next, node, 0)
-    this.table.spelled = advance(this.table.spelled, 1)
-    if (this.table.spelled > GLOB_MAX_STATES) {
-      this.table.tooLarge()
+    if (!this.table.charge(1)) {
       return false
     }
     if (kind === NODE_FORK) {
@@ -2366,9 +2374,7 @@ class GlobMini {
       dropCode(codes)
       // A word is copied whole, so its length counts and not only its nodes: many
       // words may share a long start.
-      this.table.spelled = advance(this.table.spelled, toI32(codes.length))
-      if (this.table.spelled > GLOB_MAX_STATES) {
-        this.table.tooLarge()
+      if (!this.table.charge(toI32(codes.length))) {
         return false
       }
       this.words.push(codes.map((c: i32): i32 => c))
@@ -2815,21 +2821,22 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
     dots = advance(dots, 2)
   }
   text = text.substring(dots)
+  // Behind a second `./` a pattern has a slash, so neither shortcut is for it.
+  // Picomatch takes one `./` off before it looks for a `!`, so one behind a
+  // second is a character.
+  const once: boolean = dots < 4
   const table: GlobTable = new GlobTable()
   let parser: GlobFast = new GlobFast(table, codesOf(text))
   let alts: GlobItem[][] = []
   let negated: boolean = false
   const short: GlobItem[] | null = parser.shortForm(text)
-  // Behind a second `./` a pattern has a slash, so neither shortcut is for it.
-  if (short !== null && dots < 4) {
+  if (short !== null && once) {
     alts.push(short)
-  } else if (dots < 4 && parser.isPlain()) {
+  } else if (once && parser.isPlain()) {
     alts.push(parser.plain())
   } else {
     let start: i32 = 0
-    // Picomatch takes one `./` off before it looks for a `!`, so one behind a
-    // second `./` is a character.
-    while (dots < 4 && byteAt(text, start) === CHAR_BANG && byteAt(text, advance(start, 1)) !== CHAR_OPEN) {
+    while (once && byteAt(text, start) === CHAR_BANG && byteAt(text, advance(start, 1)) !== CHAR_OPEN) {
       negated = !negated
       start = advance(start, 1)
     }
@@ -3190,11 +3197,11 @@ class GlobWalk {
     const full: string = resolved(this.root, pattern)
     // Asked before a `./` goes: the `!` of `./!a.ts` is part of a name.
     const dynamic: boolean = isDynamic(text)
-    // A `..` behind a wildcard is no step back over a directory: only a file
-    // that the text itself reaches is named by a pattern.
-    const spelled: string = pattern.startsWith("/") ? pattern : `${this.root}/${pattern}`
     const literal = realpathSync(full)
     if (literal.isOk() && !isDirectorySync(full)) {
+      // A `..` behind a wildcard is no step back over a directory: only a file
+      // that the text itself reaches is named by a pattern.
+      const spelled: string = pattern.startsWith("/") ? pattern : `${this.root}/${pattern}`
       const reached: string = dynamic ? realpathSync(spelled).unwrapOr("") : literal.value
       if (reached === literal.value) {
         this.keep(pattern, full)

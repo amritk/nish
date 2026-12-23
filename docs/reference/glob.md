@@ -105,14 +105,21 @@ the pattern has its plain reading here:
 - `\d`, `\w`, `\s` and `\x41` are the texts `d`, `w`, `s` and `x41`.
   fast-glob passes them on as escapes of a regular expression.
 - A class matches no `/`, whatever it names. fast-glob lets `[![:alpha:]]`
-  match one, and lets a class with such a name behind a `**` match no `.`.
+  match one, and does not match the path `.` with a class that has such a
+  name and stands behind a `**`.
 - A `*` or `?` straight before a `]`, `)` or `|` that closes nothing, and a
   `[` with no `]` behind a wildcard or a class, are matched in the order they
   are written. minimatch swaps the first two and matches nothing with the
   last.
+- Text is matched as it is written wherever it stands. fast-glob loses the
+  first piece of a run of text behind three stars or more, as in
+  `***(a|b).js`, reads the first `|` or `+` of a run as an operator, as in
+  `b||**` and `++`, and matches nothing with quoted text behind a `**` and
+  before more text, as in `**"a"b`.
 - A negation inside a group leaves out what it names and no more: `@(!(a)|b)`
   matches everything but `a`. minimatch has it look ahead to the rest of the
-  group as well, so there it leaves out all that starts with an `a` or a `b`.
+  group as well, so there it leaves out all that starts with an `a` or a `b`,
+  but for `b` itself.
 - `?(a)!(a|b)?(a)`, `+(a)!(a)!(a)` and `*()!(a)?()` match what is left once
   the negations are taken off, and a group with a negation in it that is
   never closed, as in `*(!(a)`, is text. minimatch matches nothing with any.
@@ -120,8 +127,8 @@ the pattern has its plain reading here:
   and `(`. minimatch reads it as text.
 - An escape holds for one character, so `a\@*` is `a@` and then anything.
   minimatch reads the `*` behind an escaped `@` as text too.
-- A `**` under `matchBase` does not match a path of nothing but slashes, as
-  it does in minimatch.
+- A `**` under `matchBase` does not match a path of two or more slashes and
+  nothing else, as it does in minimatch.
 
 ## What a match costs
 
