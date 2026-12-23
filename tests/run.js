@@ -51121,6 +51121,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-game.mjs",
     "runtime/page-game.d.ts",
     "runtime/page-frame.mjs",
+    "runtime/page-parts.mjs",
+    "runtime/page-parts.d.ts",
     "runtime/page-socket.mjs",
     "runtime/page-socket.d.ts",
     "runtime/page.mjs",
@@ -55191,7 +55193,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56452,6 +56454,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        // ... which it reaches through the table of parts;
+        // tests/gfx/checks/parts.js mutates both.
+        "runtime/page-parts.mjs",
+        "tests/gfx/checks/parts.js",
+        "tests/gfx/start-parts.mjs",
+        "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",
@@ -56494,6 +56502,12 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/checks/socket.js",
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
+        // ... which it reaches through the table of parts;
+        // tests/gfx/checks/parts.js mutates both.
+        "runtime/page-parts.mjs",
+        "tests/gfx/checks/parts.js",
+        "tests/gfx/start-parts.mjs",
+        "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
         "tests/gfx/checks/bench.js",

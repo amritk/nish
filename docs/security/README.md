@@ -79,7 +79,7 @@ the record that found it. The notes below the table name each such finding.
 | One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 6 / 2 | 0 / 0 / 0 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
 | The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) in `runtime/runtime-wasm.c` and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 2 |
-| `nish/host/socket` and its page half | [host-socket.md](host-socket.md) | `std/host/socket.wasm32.ts`, `std/host/socket.ts`, `runtime/page-socket.mjs`, `runtime/page-socket.d.ts`; where `startGame` in `runtime/page-game.mjs` and `startGfx` and `createGfxLoop` in `runtime/page-gfx.mjs` attach and run the pump | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 3 |
+| `nish/host/socket` and its page half | [host-socket.md](host-socket.md) | `std/host/socket.wasm32.ts`, `std/host/socket.ts`, `runtime/page-socket.mjs`, `runtime/page-socket.d.ts`, `runtime/page-parts.mjs`, `runtime/page-parts.d.ts`; where `startGame` in `runtime/page-game.mjs` and `startGfx` and `createGfxLoop` in `runtime/page-gfx.mjs` attach and run the pump | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 3 |
 | Async executor | [async.md](async.md) | `runtime/runtime-async.c`, its `WSAPoll` wait on Windows included; the emitted driver and `awaitAll`'s lanes (`src/features/async/emit.ts`); what a spawned task may share (`src/features/async/check.ts`, `src/features/region/rules.ts`); `nish_region_adopt` and `nish_region_lane` in `runtime/runtime-region.c` and the carved chunks they leave in `runtime/runtime.c` | 0 / 1 / 9 / 4 | 0 / 0 / 1 / 3 |
 | Update notice, `nish upgrade` and `nish/release` | [release.md](release.md) | `std/release.ts`, `src/driver/upgrade.ts`; `noticeSuppressed`, `selfPath`, `upgrade` and `cachedTool` in `src/compile.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 2 |
 | Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
@@ -735,7 +735,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 ## Not yet audited
 
 Files of the attacker-facing surface (`std/net/**/*.ts`, `std/crypto/*.ts`,
-`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-socket.mjs`, `std/host/socket*.ts`, `std/credential.ts`) that no record's `## Scope` table names
+`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-parts.mjs`, `runtime/page-socket.mjs`, `std/host/socket*.ts`, `std/credential.ts`) that no record's `## Scope` table names
 yet.
 `node scripts/security-scope.mjs` (run by `npm test` and CI) fails on a file
 of that surface that is in no scope and not listed here, and on a row here
@@ -826,7 +826,8 @@ bytes, since #427 closed CG-3.
 
 For contributors. A new attacker-facing file — a `std/net` or `std/crypto`
 module, a `runtime/*.c` file, a page runtime that reads the network
-(`runtime/page-socket.mjs` with `std/host/socket*.ts`), or a builtin or
+(`runtime/page-socket.mjs` with `runtime/page-parts.mjs` and
+`std/host/socket*.ts`), or a builtin or
 `nish:` module that reads the
 network, the terminal or another process — lands with its record and its row
 in the tables above, in the same pull request. The record states its scope,

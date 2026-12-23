@@ -7,8 +7,9 @@
 // GFX_INSTANCES, GFX_RUNS, GFX_FRAME, GFX_FRAMEBUFFER and, when the module
 // links nish/gfx/texture, GFX_TEXELS and GFX_TEXTURES drawn with the page's WebGPU and the shader std/gfx.ts
 // draws with. Key, pointer, touch and gamepad input goes into the GFX_INPUT
-// ring as std/gfx/input.ts's records. Plain ECMAScript importing only its
-// sibling page.mjs.
+// ring as std/gfx/input.ts's records. What only some programs need is a part
+// page-parts.mjs loads when the module's layout asks for it. Plain ECMAScript
+// importing only its siblings.
 //
 // Every browser object (`requestAnimationFrame`, `navigator`, `fetch`,
 // `WebAssembly`, `ResizeObserver`, `addEventListener`) is read from
@@ -16,7 +17,7 @@
 // drives the loop under Node with a fake clock and a fake frame callback.
 
 import { ringOver } from "./page.mjs";
-import { attachSocket } from "./page-socket.mjs";
+import { loadParts } from "./page-parts.mjs";
 
 /** Draw a frame every display refresh (`GFX_RUN_CONTINUOUS`). */
 export const GFX_RUN_CONTINUOUS = 0;
@@ -528,7 +529,7 @@ export const createGfxLoop = ({
   cancelFrame = (h) => globalThis.cancelAnimationFrame(h),
   hooks = false,
   workDone = null,
-  socket = null,
+  parts = null,
   frameMs = 0,
   size = null,
   now = () => globalThis.performance?.now?.() ?? Date.now(),
@@ -603,7 +604,7 @@ export const createGfxLoop = ({
         }
         lastFrameAt = nowMs;
         lastSteps = steps;
-        socket?.beforeStep();
+        parts?.beforeStep();
         for (let i = 0; i < steps; i++) {
           if (hasStep) {
             game.step();
@@ -613,7 +614,7 @@ export const createGfxLoop = ({
         if (hasUpdate) {
           game.update(sched.clock.frameMs / 1000);
         }
-        socket?.afterStep();
+        parts?.afterStep();
         // gfxBeginFrame: no sprites, no framebuffer, the clear colour kept.
         let s = storage();
         s.GFX_RUNS[0] = 0;
@@ -3420,15 +3421,17 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       throw new TypeError(`nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`);
     }
   }
-  // A game that imports nish/host/socket has its storage: the page pumps one
-  // WebSocket for it around each frame. It is attached here, where a refused
-  // layout leaves nothing to release; no WebSocket is made before the game
-  // asks for one.
-  const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
+  // What the game's imports need of the page (a WebSocket for
+  // nish/host/socket), made here, where a refused layout leaves no worker or
+  // device to release.
+  const parts = await loadParts(game, options);
   // The workers run before start(): a game may run its first pieces there.
   const { workers, stacks } =
     threading.workers > 0 && game.threads !== undefined
-      ? await startWorkers(threading.module, threading.memory, game.threads, threading.workers)
+      ? await startWorkers(threading.module, threading.memory, game.threads, threading.workers).catch((e) => {
+          parts.close();
+          throw e;
+        })
       : { workers: [], stacks: [] };
   const threads = {
     count: 1 + workers.length,
@@ -3436,6 +3439,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     stacks,
   };
   const ending = () => {
+    parts.close();
     for (const worker of workers) {
       worker.terminate();
     }
@@ -3548,14 +3552,13 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     }
     listeners.length = 0;
     audio.close();
-    socket?.close();
+    ending();
     observer?.disconnect?.();
     if (canvas.style !== undefined) {
       [canvas.style.width, canvas.style.height] = pinned;
     }
     renderer.destroy();
     device.destroy();
-    ending();
   };
   // The error is reported even when stop() throws.
   const fail = (e) => {
@@ -3573,7 +3576,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     game,
     render: renderer.render,
     hooks,
-    socket,
+    parts,
     poll: () => {
       input.flush();
       input.pollPads();

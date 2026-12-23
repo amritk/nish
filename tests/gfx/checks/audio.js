@@ -984,28 +984,36 @@ running.stop?.()
 console.log(JSON.stringify(out))
 `
 
-const PAGE_FILE = path.join(import.meta.dirname, "..", "..", "..", "runtime", "page-gfx.mjs")
-/** page-gfx.mjs's imports of its siblings, each `[the line, what it imports, the file]`. */
-const PAGE_IMPORTS = [
-  ['import { ringOver } from "./page.mjs";', "ringOver", "page.mjs"],
-  ['import { attachSocket } from "./page-socket.mjs";', "attachSocket", "page-socket.mjs"],
-]
+const RUNTIME = path.join(import.meta.dirname, "..", "..", "..", "runtime")
+
+/** A page file's import of a sibling, static or on demand. */
+const SIBLING = /(from |import\()"\.\/(page[\w-]*\.mjs)"/g
 
 /**
- * runtime/page-gfx.mjs with `edits` applied, written to `dir` as `name`.mjs
- * with its sibling imports made absolute; the file, or why it could not be.
+ * The text of runtime/`source` with `edits` applied and its sibling imports
+ * made absolute, so it loads from anywhere; or why it could not be. An edit
+ * names the file's own text, imports included.
  */
-export const writePage = (dir, name, edits) => {
-  let text = fs.readFileSync(PAGE_FILE, "utf8")
-  const imports = PAGE_IMPORTS.map(([was, what, from]) => [
-    was,
-    `import { ${what} } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(PAGE_FILE), from)).href)};`,
-  ])
-  for (const [was, to] of [...imports, ...edits]) {
+export const pageText = (edits, source = "page-gfx.mjs") => {
+  let text = fs.readFileSync(path.join(RUNTIME, source), "utf8")
+  for (const [was, to] of edits) {
     if (text.split(was).length !== 2) {
-      return { file: null, why: `${JSON.stringify(was)} is not in page-gfx.mjs exactly once` }
+      return { text: null, why: `${JSON.stringify(was)} is not in ${source} exactly once` }
     }
     text = text.replace(was, () => to)
+  }
+  text = text.replace(
+    SIBLING,
+    (_, lead, file) => `${lead}${JSON.stringify(pathToFileURL(path.join(RUNTIME, file)).href)}`
+  )
+  return { text, why: "" }
+}
+
+/** `pageText` written to `dir` as `name`.mjs; the file, or why it could not be. */
+export const writePage = (dir, name, edits, source) => {
+  const { text, why } = pageText(edits, source)
+  if (text === null) {
+    return { file: null, why }
   }
   const file = path.join(dir, `${name}.mjs`)
   fs.writeFileSync(file, text)

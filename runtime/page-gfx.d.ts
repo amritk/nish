@@ -6,7 +6,8 @@
  * WebGPU, and key, pointer, touch and gamepad input read into the module's
  * input ring (docs/guide/using-nish/gfx-games.md).
  */
-import type { SocketOptions, SocketPump } from "./page-socket.js";
+import type { PageParts } from "./page-parts.js";
+import type { SocketOptions } from "./page-socket.js";
 
 /** Draw a frame every display refresh. */
 export declare const GFX_RUN_CONTINUOUS: 0;
@@ -234,8 +235,8 @@ export interface GfxLoopOptions {
    * @returns a promise of the work's end
    */
   readonly workDone?: (() => PromiseLike<unknown>) | null;
-  /** The pump of the game's socket, run once around each frame's steps and update; none by default. */
-  readonly socket?: SocketPump | null;
+  /** The page parts the game needs (`nish/runtime/page-parts.mjs`), run once around each frame's steps and update; none by default. */
+  readonly parts?: PageParts | null;
   /** Above 0, every frame's time in milliseconds, for tests: a number, or a function asked once a frame. */
   readonly frameMs?: number | (() => number);
   /**
