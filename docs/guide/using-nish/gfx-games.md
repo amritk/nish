@@ -544,6 +544,7 @@ counter-clockwise on the target faces the viewer: `GFX_CULL_BACK` skips the
 triangles that face away, which is half of a closed shape, and
 `GFX_CULL_FRONT` skips the ones that face the viewer. The descriptor's
 `format`, `blend` and `depth` take the values `gfxShaderDepth` takes, and
+`format` also takes `GFX_FORMAT_NONE`, for a shader that draws depth alone.
 `vertex` and `fragment` name the entries, `vs` and `fs` unless you set them.
 Two descriptors with the same WGSL share one compiled module, so a source can
 hold several pairs of entries.
@@ -559,7 +560,7 @@ vertex layout or that did not compile, and for instances past
 `GFX_MESH_INSTANCES`.
 
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
-in 20 draws.
+in 40 draws, each of its 20 meshes once for depth and once for colour.
 
 ### Depth formats and a depth pre-pass
 
@@ -665,12 +666,15 @@ shaders with `format = GFX_FORMAT_NONE` and `fragment = ""`. It cannot be bound
 or presented.
 
 `gfxTargetWith` and `gfxShaderFrom` answer -1 for a format or compare they do
-not know, for a compare, write or bias with no `depthFormat`, and for a shader
-with neither a fragment entry nor depth. `gfxPassDepth` answers false, and the
+not know, for a compare, write or bias with no `depthFormat`, for a
+`depthFormat` in a descriptor that also sets `depth`, and for a shader with
+neither a fragment entry nor depth. `gfxPassDepth` answers false, and the
 frame is not ready, for a value outside 0 to 1, for a target with no depth, for
 a pass opened with `GFX_LOAD_KEEP`, and after the pass's first draw. A draw is
 refused in the same way when the shader has a depth format that is not its
-target's. A shader with no depth format draws into any target of its colour
+target's. The older `depth` field stands for 24-bit depth: a shader that sets it
+to anything but `GFX_DEPTH_OFF` draws only into a `GFX_FORMAT_DEPTH24` target. A
+shader with no `depthFormat` and `depth` off draws into any target of its colour
 format, with depth or without, and neither tests nor writes that depth.
 
 ## Compute on the GPU

@@ -101,6 +101,7 @@ import {
   gfxDrawInstanced,
   gfxPass,
   gfxPassBeginFrame,
+  gfxPassCompareKnown,
   gfxPassComputeBuilt,
   gfxPassComputeEntry,
   gfxPassComputeSource,
@@ -212,6 +213,12 @@ Opens a pass into `target`: the draws that follow, until the next `gfxPass`, dra
 <scalar-card title="gfx​Pass​Begin​Frame" icon="phosphor/regular/function" href="#gfxpassbeginframe">
 
 For a runner: begins a frame's recording, with nothing recorded, the scene presented, the frame ready, and the uniform block and bindings cleared.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Compare​Known" icon="phosphor/regular/function" href="#gfxpasscompareknown">
+
+For `nish/gfx/mesh` and this module: whether `compare` is a `GFX_COMPARE_*` value.
 
 </scalar-card>
 
@@ -791,6 +798,27 @@ the fraction of each side of the scene the frame draws
 
 </scalar-field>
 
+### gfxPassCompareKnown
+
+For `nish/gfx/mesh` and this module: whether `compare` is a `GFX_COMPARE_*`
+value.
+
+```ts
+const gfxPassCompareKnown: (compare: i32) => boolean
+```
+
+<scalar-field name="compare" type="i32" required>
+
+the number asked about
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+whether one of the six has it
+
+</scalar-field>
+
 ### gfxPassComputeBuilt
 
 For a runner: records whether `compute` built, and for one that did not,
@@ -1183,7 +1211,8 @@ the device's message, ended by a 0 or by its length
 
 For `nish/gfx/mesh` and this module: sets what declared shader `id` does
 with the depth of its target. A shader with no depth format keeps the
-values that neither test nor write.
+values that neither test nor write, and so does one given a compare or a
+slope that the native backend and a page both refuse to build.
 
 ```ts
 const gfxPassShaderDepthState: (
@@ -1203,7 +1232,7 @@ the shader's id; a bad one does nothing
 
 <scalar-field name="compare" type="i32" required>
 
-a `GFX_COMPARE_*` value
+a `GFX_COMPARE_*` value; another does nothing
 
 </scalar-field>
 
@@ -1221,7 +1250,7 @@ the constant depth bias
 
 <scalar-field name="slope" type="i32" required>
 
-the `f32` bits of the slope-scaled one
+the `f32` bits of the slope-scaled one; an infinity or a NaN does nothing
 
 </scalar-field>
 

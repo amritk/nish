@@ -3283,7 +3283,8 @@ Depth24Plus (0x2e) or Depth32Float (0x30)
 
 <scalar-field name="compare" type="u32" required>
 
-the WGPUCompareFunction, 1 (never) to 8 (always)
+the WGPUCompareFunction, 2 (less) to 8 (always) but not 6
+(not-equal): the six nish/gfx names
 
 </scalar-field>
 

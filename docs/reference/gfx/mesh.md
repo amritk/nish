@@ -283,7 +283,7 @@ class GfxShaderDesc
 | `depthBias: i32` | What is added to each fragment's depth, in the smallest steps the depth format tells apart. Positive is away from the viewer, and in reversed depth towards them. |
 | `depthBiasSlope: f64` | What is added to each fragment's depth per unit of the triangle's depth slope. |
 | `depthCompare: i32` | The compare that keeps a fragment, a `GFX_COMPARE_*` value. |
-| `depthFormat: i32` | The depth format of the targets it draws into, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. The four fields below it are read only with one. |
+| `depthFormat: i32` | The depth format of the targets it draws into, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. `depthCompare`, `depthWrite`, `depthBias` and `depthBiasSlope` need one: without it, a value other than their default is refused. |
 | `depthWrite: boolean` | Whether a kept fragment's depth becomes the target's. |
 | `format: i32` | The format of the targets it draws into, as `gfxShader` takes it, or `GFX_FORMAT_NONE` for targets with no colour, which takes a shader with no `fragment`. |
 | `fragment: string` | The name of the `@fragment` entry, or "" for a shader that draws depth only: it writes the target's depth and leaves its colour as it was. |

@@ -1122,8 +1122,8 @@ static int is_depth_format(uint32_t format) {
 
 int32_t nishgfx_pipeline_desc_depth_state(NishGfxPipelineDesc *d, uint32_t format, uint32_t compare, uint32_t write,
                                           int32_t bias, float slope) {
-  if (d == NULL || !is_depth_format(format) || compare < WGPUCompareFunction_Never ||
-      compare > WGPUCompareFunction_Always || !(slope - slope == 0.0f))
+  if (d == NULL || !is_depth_format(format) || compare < WGPUCompareFunction_Less ||
+      compare == WGPUCompareFunction_NotEqual || compare > WGPUCompareFunction_Always || !(slope - slope == 0.0f))
     return -1;
   d->depth_format = (WGPUTextureFormat)format;
   d->depth_compare = (WGPUCompareFunction)compare;

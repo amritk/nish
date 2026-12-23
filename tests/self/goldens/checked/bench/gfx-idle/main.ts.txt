@@ -5125,11 +5125,16 @@ function gfxShaderDepth(wgsl: string, colorFormat: i32, blend: i32, depth: i32):
   local +0:9 id: i32 (const)
   callee +0:14 gfxPassDeclareShader -> @nish.gfxPassDeclareShader
   callee +1:3 gfxPassShaderDepthState -> @nish.gfxPassShaderDepthState
+function gfxPassCompareKnown(compare: i32): boolean -> @nish.gfxPassCompareKnown [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function gfxPassShaderDepthState(id: i32, compare: i32, write: boolean, bias: i32, slope: i32): void -> @nish.gfxPassShaderDepthState [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: bias compare slope
+  calls: nish.gfxPassCompareKnown
   stackSites=0 stackLocals=0
+  callee -12:43 gfxPassCompareKnown -> @nish.gfxPassCompareKnown
   local -5:9 at: i32 (const)
   local -4:9 to: i32 (const)
 function gfxPassDeclareShader(wgsl: string, colorFormat: i32, blend: i32, depth: i32): i32 -> @nish.gfxPassDeclareShader [exported]
@@ -5532,7 +5537,6 @@ function gfxPassComputeEntry(compute: i32): string -> @nish.gfxPassComputeEntry 
   local +3:9 at: i32 (const)
   callee +5:7 gfxPassBytesText -> @nish.gfxPassBytesText
 module std/gfx/mesh.ts [package nish]
-import GFX_COMPARE_ALWAYS from "nish/gfx/pass" -> const GFX_COMPARE_ALWAYS
 import GFX_COMPARE_LESS from "nish/gfx/pass" -> const GFX_COMPARE_LESS
 import GFX_DEPTH_OFF from "nish/gfx/pass" -> const GFX_DEPTH_OFF
 import GFX_DEPTH_TEST_WRITE from "nish/gfx/pass" -> const GFX_DEPTH_TEST_WRITE
@@ -5552,6 +5556,7 @@ import GFX_SHADER_CULL_AT from "nish/gfx/pass" -> const GFX_SHADER_CULL_AT
 import GFX_SHADER_ENTRIES_AT from "nish/gfx/pass" -> const GFX_SHADER_ENTRIES_AT
 import GFX_SHADER_INTS from "nish/gfx/pass" -> const GFX_SHADER_INTS
 import GFX_SHADER_LAYOUT_AT from "nish/gfx/pass" -> const GFX_SHADER_LAYOUT_AT
+import gfxPassCompareKnown from "nish/gfx/pass" -> function @nish.gfxPassCompareKnown
 import gfxPassCopyBytes from "nish/gfx/pass" -> function @nish.gfxPassCopyBytes
 import gfxPassDraw from "nish/gfx/pass" -> function @nish.gfxPassDraw
 import gfxPassRefuse from "nish/gfx/pass" -> function @nish.gfxPassRefuse
@@ -5655,11 +5660,11 @@ function layoutOk(desc: GfxShaderDesc): boolean -> @nish.layoutOk
   local +26:11 bit: i32 (const)
 function depthOk(desc: GfxShaderDesc): boolean -> @nish.depthOk
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+  calls: nish.gfxPassCompareKnown nish_str_eq
   pointer desc: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 none: boolean (const)
-  local +17:9 compare: i32 (const)
+  callee +19:5 gfxPassCompareKnown -> @nish.gfxPassCompareKnown
 function gfxShaderFrom(desc: GfxShaderDesc): i32 -> @nish.gfxShaderFrom [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

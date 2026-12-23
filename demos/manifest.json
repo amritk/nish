@@ -2,9 +2,9 @@
   "demos": [
     {
       "name": "fluid",
-      "raw": 71388,
-      "gzip": 33730,
-      "gzipSha256": "c25c969213914106151520676f28fed6d65b062ffbb46687e075e9f42ef180bc"
+      "raw": 71424,
+      "gzip": 33755,
+      "gzipSha256": "8a4c5f4253176424c40010cd0f662524e218275b336b7c73c31e0a82f225bbdc"
     },
     {
       "name": "raytrace",
@@ -14,21 +14,21 @@
     },
     {
       "name": "nave",
-      "raw": 69343,
-      "gzip": 34433,
-      "gzipSha256": "e5abc6c2ed78b3ace0d3c38265f96b8ee06783d9203d4a65dd52a959151075e2"
+      "raw": 69379,
+      "gzip": 34455,
+      "gzipSha256": "47015ebd9bbaa2802452788bd572a148472ce6e943b76178103bddca383cd62e"
     },
     {
       "name": "arena",
-      "raw": 94842,
-      "gzip": 42581,
-      "gzipSha256": "d81a229a0b1f9b7c749abc93ffc602e490fff7487578cda3ab22a9d5857761c4"
+      "raw": 94883,
+      "gzip": 42685,
+      "gzipSha256": "44aef0154caedf2bba020655e341f1f060641f0eccc19d46501c7d4b2235319e"
     },
     {
       "name": "trails",
-      "raw": 98632,
-      "gzip": 43925,
-      "gzipSha256": "55652ff5b081682190bb090a60b33860ae77488e0513a009f5a191711e48496b"
+      "raw": 98673,
+      "gzip": 43967,
+      "gzipSha256": "96a98adb4fb4266057564343fccc9f217369dbcf1cdf05e73ccefd9eb59a86bb"
     }
   ],
   "inputs": {
@@ -87,8 +87,8 @@
     "std/gfx/framebuffer.ts": "410aa3eece040402ce86888e22eea3b3dc80b3c4e7fab2b9333d43167e5cbdc7",
     "std/gfx/input.ts": "1673f8b81b5fd8b78eaf49c82512f26dca40a4735fa62b5bcee8ad377154eff3",
     "std/gfx/mat4.ts": "c84ea41ee2b9955bf8b092111edcf3e53d564843a314905bbc9a75f9f93e739e",
-    "std/gfx/mesh.ts": "966df4646011f13eadcc7c7e8f4b0b82004ab3f98ea70739131d8337e0698b60",
-    "std/gfx/pass.ts": "a6034a3b9009a3104cea4e13a8746f3c054d2c381c61846b4e2a6eb14cae7c77",
+    "std/gfx/mesh.ts": "caf62f5849c14a8f89f5691466f919ca4ea687b661743748bb56821201f25a87",
+    "std/gfx/pass.ts": "1e8c53df5769dd929a18e33026c1635a0030df1a666d4be6c5b5805875567a08",
     "std/gfx/scale.ts": "ca14a22f6a9ecea8ce08cc1bbff35f72d10797faf2315297ee2b5664bb26524a",
     "std/gfx/sprite.ts": "f3691dc800bb4ceb1b0d8dd947707b949f9904f2016a74f16d2ac16184a1c7ad",
     "std/gfx/texture.ts": "656dec6a446b2589b087f5c334d19f85dd555bf580adc2c354e987e782e319d6",
@@ -97,7 +97,7 @@
     "std/gpu/context.ts": "67acbae55f609a7bd652bc1af3340d6a2e3eeeab666399448cb76d31007799ca",
     "std/gpu/frame.ts": "7b7b77af9be611cb621c6468016d4bfa4e0b174ae054c9d31224dbaa72293c64",
     "std/gpu/pipeline.ts": "8879f4251cd3de7d82674a2b0aa0fe3a8b0f2563fb4d8964c93a4af5daea96ec",
-    "std/gpu/sys.ts": "b1c85f24ab5bf8e90282e1b5cc2f2dc09e20737ed03037ad6aa162c17ebd0b96",
+    "std/gpu/sys.ts": "1d336565d6fa89b9bdf27d83b356694ed869c871b1a5af5e086e9cbf2f9d944b",
     "std/gpu/texture.ts": "4e6cfc2b1ebf602e197acaa1ce58ecb9fb30c9ae3a3fb9306c63763ffcf15d4c",
     "std/host/ring.ts": "a190a66d267bf9c60e9c65391d386b9537634169375dc7058f3e754a02a78b56",
     "std/input.ts": "3f8c9ab34f172ad387160339f8f2ce35b22f944f02e617c2d26982396563cdc7",
@@ -108,12 +108,12 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "4aaf1e7637742fc1d83589a27542017a2aaa2447074230f0b9ff054efc33e486",
-    "fluid.html": "523c8e8fc31c51289abdeea60eab562066124082a337a753fe6acd4685bd7b4b",
-    "raytrace.html": "413bd43a41cb3d75eb2055d9392e9ae60d527db18d3be45517705d66ddac3f42",
-    "nave.html": "5e9c6dd603572f3cc44fda6ff33184e899fd88756f7a20c0396b4082b719dfb6",
-    "arena.html": "d04f4fa0207291b227d6bd34e38cccd5a54fc01d3d911816650cbd67d8118494",
-    "trails.html": "131c8a23d8f2a735de1391926406c43d5abd4d9c1fab0ab5ecaab458a4d3a601",
+    "index.html": "9c414bdaff9a04ebc25497169949180566fd700f8dcebcabf1d6a9cd42096091",
+    "fluid.html": "d3dd87408aeefc6f05b467bd8393d9a322ed3dad37c59c705b72152bc57bae4a",
+    "raytrace.html": "30823cec17eafefc389af5372067771c4c34a0775a0cc46ce3737c8f004ba313",
+    "nave.html": "8bba514db11b491d8aa692937556d66f3db06c78707d0bcd4cec3512f01f0a72",
+    "arena.html": "d64585e6100e686d8a2c54babe27d3e0d3deb12c651eccf30b70d0ac07904661",
+    "trails.html": "af53f7abacc25cb20615a4c3e5786339c496689774733e3b03daa19ccfc4e513",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "c5764968005a3a6aa99085fa758970dcfaad7924e577fcc53f6b4873a0b0ab07",
@@ -131,15 +131,15 @@
     "nish/page-parts.mjs": "bf91899734f1b86326129f5d06744eb02b3f1762d94b6b72d451f212b58b889d",
     "nish/page-socket.mjs": "17df201b599a24388039be0cac4b4f54c61f3c0a578460e4e3b651d45dab3e29",
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
-    "fluid.wasm": "91d00b8407fa31f2291b00d64d294fbea8861733db414ad18f9bfa4d2e72e188",
+    "fluid.wasm": "b943efb7920a81dc2e7c52476bcadee55adb554ece514ab0760707238cca3af6",
     "fluid.mjs": "bd7a32d6eb44001a63b6ebf7e6db50c8b306a792b4ff395f3f12c750987921f0",
     "raytrace.wasm": "37125f33f2bdb3e503e80663b5c9bfecd3358fb19c6ba1898cf09a5c9a4768fd",
     "raytrace.mjs": "24b2d6efed8f7300e672e7690e2e201f5c1071d2b24e750988b68680a37b18a8",
-    "nave.wasm": "d08ff022c8a74df33e63489e6df9231e69d8924375f871ae2579004c33dda8ef",
+    "nave.wasm": "1289f29acf58fdc81cb15f5fb49d1cb522144cf2d95bcc9c0f1df90c66785523",
     "nave.mjs": "0f1de5ad60390ca4ee7e729d2e8d33b4ecb5200b1d40820ab3aba13315cf02d2",
-    "arena.wasm": "316e82d05ef78509fcc00030a77ba775587892cc775ace6dc6f4a706e2cbaf23",
+    "arena.wasm": "f933c8a0b10ed280d3f548b035d85a212e8df890c3b992c92fd8e880d8ea9ba6",
     "arena.mjs": "d82df5940e3286254e9cc9418d2e09bc14debd2f3fc91683e52951153cb8b394",
-    "trails.wasm": "13f563f84622d579d6496f47549d76d765a9134e2365e11ec60993cde7d9238f",
+    "trails.wasm": "aad9dd036eb6d54687617f2129c761e68726690a1fb5a26d956a25ca8c1b25b6",
     "trails.mjs": "b03b320d2330d98e00dc7473f8a9c8e3ed28c7f0aeba2650a532ff94814ef683"
   }
 }

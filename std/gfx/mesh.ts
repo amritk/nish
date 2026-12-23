@@ -40,7 +40,6 @@
  * them.
  */
 import {
-  GFX_COMPARE_ALWAYS,
   GFX_COMPARE_LESS,
   GFX_DEPTH_OFF,
   GFX_DEPTH_TEST_WRITE,
@@ -60,6 +59,7 @@ import {
   GFX_SHADER_ENTRIES_AT,
   GFX_SHADER_INTS,
   GFX_SHADER_LAYOUT_AT,
+  gfxPassCompareKnown,
   gfxPassCopyBytes,
   gfxPassDraw,
   gfxPassRefuse,
@@ -177,8 +177,9 @@ export class GfxShaderDesc {
   depth: i32
   /**
    * The depth format of the targets it draws into, `GFX_FORMAT_DEPTH24` or
-   * `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. The four fields
-   * below it are read only with one.
+   * `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. `depthCompare`,
+   * `depthWrite`, `depthBias` and `depthBiasSlope` need one: without it, a
+   * value other than their default is refused.
    */
   depthFormat: i32
   /** The compare that keeps a fragment, a `GFX_COMPARE_*` value. */
@@ -331,12 +332,9 @@ const depthOk = (desc: GfxShaderDesc): boolean => {
       !(none && desc.depth === GFX_DEPTH_OFF)
     )
   }
-  const compare: i32 = desc.depthCompare
   return (
     desc.depth === GFX_DEPTH_OFF &&
-    compare >= GFX_COMPARE_LESS &&
-    compare <= GFX_COMPARE_ALWAYS &&
-    compare !== 6 && // WGPUCompareFunction_NotEqual, which has no name here
+    gfxPassCompareKnown(desc.depthCompare) &&
     desc.depthBiasSlope >= -MAX_SLOPE &&
     desc.depthBiasSlope <= MAX_SLOPE
   )

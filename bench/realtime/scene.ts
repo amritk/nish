@@ -117,8 +117,9 @@ const FACES: readonly f64[] = [
 ]
 
 // [0] the target, [1] the shader of the depth alone, [2] the instances of the
-// last frame built, [3] the shader of the colour.
-const IDS = new Int32Array(4)
+// last frame built, [3] the shader of the colour, [4] and [5] the draws the
+// last frame recorded with each of them.
+const IDS = new Int32Array(6)
 // The box, then the parts.
 const MESHES = new Int32Array(8)
 // Each draw's first instance and its count, the groups and then the parts.
@@ -454,25 +455,27 @@ export const draw = (alpha: f64): void => {
   STATE[1] = STATE[1] + 1.0
 }
 
-/** Records draw `slot` with `shader`, if anything of it is in view, in the colour at `at` of `table`. */
-const drawSlot = (shader: i32, slot: i32, mesh: i32, table: readonly f64[], at: i32): void => {
+/** Records draw `slot` with `shader`, if anything of it is in view, in the colour at `at` of `table`: 1 if it did. */
+const drawSlot = (shader: i32, slot: i32, mesh: i32, table: readonly f64[], at: i32): i32 => {
   if (slot < 0 || slot >= DRAWS || at < 0 || at > 100 || DRAW_COUNT[slot] === 0) {
-    return
+    return 0
   }
   gfxUniform(0, look(table, at))
   gfxUniform(1, look(table, at + 1))
   gfxUniform(2, look(table, at + 2))
-  gfxDrawMesh(shader, mesh, DRAW_FIRST[slot], DRAW_COUNT[slot])
+  return gfxDrawMesh(shader, mesh, DRAW_FIRST[slot], DRAW_COUNT[slot]) ? toI32(1) : toI32(0)
 }
 
-/** Records everything in view with `shader`. */
-const drawScene = (shader: i32): void => {
+/** Records everything in view with `shader`, and answers the draws recorded. */
+const drawScene = (shader: i32): i32 => {
+  let draws: i32 = 0
   for (let group: i32 = 0; group < GROUPS; group++) {
-    drawSlot(shader, group, MESHES[0], GROUP_LOOK, group * 6 + 3)
+    draws = draws + drawSlot(shader, group, MESHES[0], GROUP_LOOK, group * 6 + 3)
   }
   for (let part: i32 = 0; part < PARTS; part++) {
-    drawSlot(shader, GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9)
+    draws = draws + drawSlot(shader, GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9)
   }
+  return draws
 }
 
 /** Builds and draws a frame into the target with depth, and presents it. */
@@ -489,8 +492,8 @@ export const post = (alpha: f64): void => {
   gfxFrameUniform(19, 0.35)
   gfxPass(IDS[0], GFX_LOAD_CLEAR, 0.55, 0.7, 0.85, 1.0)
   gfxPassDepth(0.0)
-  drawScene(IDS[1])
-  drawScene(IDS[3])
+  IDS[4] = drawScene(IDS[1])
+  IDS[5] = drawScene(IDS[3])
   gfxPassPresent(IDS[0])
 }
 
@@ -509,14 +512,6 @@ export const start = (): i32 => {
   return runApp(app)
 }
 
-/** The frames drawn, those not ready, and the last one's draws and instances. */
-export const counts = (): string => {
-  let draws: i32 = 0
-  for (let i: i32 = 0; i < DRAWS; i++) {
-    if (DRAW_COUNT[i] > 0) {
-      draws = draws + 1
-    }
-  }
-  // Each is drawn twice, its depth and then its colour.
-  return `frames ${STATE[1]} unready ${STATE[2]} draws ${toF64(draws) * 2.0} instances ${IDS[2]}`
-}
+/** The frames drawn, those not ready, and the last one's draws, of the depth and of the colour, and instances. */
+export const counts = (): string =>
+  `frames ${STATE[1]} unready ${STATE[2]} draws ${IDS[4]} and ${IDS[5]} instances ${IDS[2]}`

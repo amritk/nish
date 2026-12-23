@@ -29,12 +29,16 @@ import {
   GFX_FORMAT_SCENE,
   GFX_LOAD_CLEAR,
   GFX_LOAD_KEEP,
+  GFX_PASS_SHADERS,
+  GFX_SHADER_COMPARE_AT,
+  GFX_SHADER_INTS,
   GFX_TARGET_SCENE,
   GfxTargetDesc,
   gfxBind,
   gfxDraw,
   gfxPass,
   gfxPassBeginFrame,
+  gfxPassDeclareShader,
   gfxPassDepth,
   gfxPassesReady,
   gfxPassPresent,
@@ -42,6 +46,7 @@ import {
   gfxPassSceneFormat,
   gfxPassSceneSize,
   gfxPassShaderBuilt,
+  gfxPassShaderDepthState,
   gfxShader,
   gfxShaderDepth,
   gfxTarget,
@@ -135,6 +140,22 @@ const entered = (format: i32, fragment: string, mode: i32, depthFormat: i32): i3
   return gfxShaderFrom(s)
 }
 
+/** Whether this depth state replaces the one a shader is declared with, which writes no depth and has no bias. */
+const stated = (compare: i32, slope: i32): i32 => {
+  const id = gfxPassDeclareShader(WGSL, GFX_FORMAT_SCENE, GFX_BLEND_NONE, GFX_FORMAT_DEPTH32F)
+  gfxPassShaderDepthState(id, compare, true, 3, slope)
+  const to: i32 = id * GFX_SHADER_INTS + GFX_SHADER_COMPARE_AT
+  if (id < 0 || to < 0 || to + 3 >= toI32(GFX_PASS_SHADERS.length)) {
+    return -1
+  }
+  const kept: boolean =
+    GFX_PASS_SHADERS[to] === GFX_COMPARE_ALWAYS &&
+    GFX_PASS_SHADERS[to + 1] === 0 &&
+    GFX_PASS_SHADERS[to + 2] === 0 &&
+    GFX_PASS_SHADERS[to + 3] === 0
+  return kept ? toI32(0) : toI32(1)
+}
+
 /** Declares and refuses shaders. */
 const shaders = (): void => {
   fresh()
@@ -147,6 +168,8 @@ const shaders = (): void => {
   console.log(`mode ${ok(moded(GFX_DEPTH_TEST_WRITE, 0))} ${ok(moded(3, 0))} ${ok(moded(-1, 0))} ${ok(moded(GFX_DEPTH_TEST, GFX_FORMAT_DEPTH32F))}`)
   console.log(`depth only ${ok(entered(GFX_FORMAT_NONE, "", GFX_DEPTH_OFF, GFX_FORMAT_DEPTH32F))} ${ok(entered(GFX_FORMAT_SCENE, "", GFX_DEPTH_TEST_WRITE, 0))} ${ok(entered(GFX_FORMAT_SCENE, "", GFX_DEPTH_OFF, 0))} ${ok(entered(GFX_FORMAT_NONE, "fs", GFX_DEPTH_OFF, GFX_FORMAT_DEPTH32F))}`)
   console.log(`colourless shader by arguments ${ok(gfxShaderDepth(WGSL, GFX_FORMAT_NONE, GFX_BLEND_NONE, GFX_DEPTH_TEST))}`)
+  const inf: i32 = f32ToBits(toF32(huge))
+  console.log(`state written ${stated(GFX_COMPARE_LESS, 0)} ${stated(GFX_COMPARE_ALWAYS, f32ToBits(toF32(-1.0e38)))} ${stated(0, 0)} ${stated(1, 0)} ${stated(NOT_EQUAL, 0)} ${stated(9, 0)} ${stated(GFX_COMPARE_LESS, inf)} ${stated(GFX_COMPARE_LESS, f32ToBits(toF32(-huge)))} ${stated(GFX_COMPARE_LESS, f32ToBits(toF32(nan)))}`)
 }
 
 /** Starts a frame and a pass over `target`. */

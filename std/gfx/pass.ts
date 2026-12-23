@@ -767,15 +767,28 @@ export const gfxShaderDepth = (wgsl: string, colorFormat: i32, blend: i32, depth
 }
 
 /**
+ * For `nish/gfx/mesh` and this module: whether `compare` is a `GFX_COMPARE_*`
+ * value.
+ *
+ * @param compare the number asked about
+ * @returns whether one of the six has it
+ */
+export const gfxPassCompareKnown = (compare: i32): boolean =>
+  compare >= GFX_COMPARE_LESS &&
+  compare <= GFX_COMPARE_ALWAYS &&
+  compare !== 6 // WGPUCompareFunction_NotEqual, which has no name here
+
+/**
  * For `nish/gfx/mesh` and this module: sets what declared shader `id` does
  * with the depth of its target. A shader with no depth format keeps the
- * values that neither test nor write.
+ * values that neither test nor write, and so does one given a compare or a
+ * slope that the native backend and a page both refuse to build.
  *
  * @param id the shader's id; a bad one does nothing
- * @param compare a `GFX_COMPARE_*` value
+ * @param compare a `GFX_COMPARE_*` value; another does nothing
  * @param write whether a kept fragment's depth becomes the target's
  * @param bias the constant depth bias
- * @param slope the `f32` bits of the slope-scaled one
+ * @param slope the `f32` bits of the slope-scaled one; an infinity or a NaN does nothing
  */
 export const gfxPassShaderDepthState = (
   id: i32,
@@ -784,7 +797,11 @@ export const gfxPassShaderDepthState = (
   bias: i32,
   slope: i32
 ): void => {
-  if (id < 0 || id >= GFX_MAX_SHADERS) {
+  if (id < 0 || id >= GFX_MAX_SHADERS || !gfxPassCompareKnown(compare)) {
+    return
+  }
+  // Every exponent bit set is an infinity or a NaN.
+  if ((slope & 0x7f800000) === 0x7f800000) {
     return
   }
   const at: i32 = id * GFX_SHADER_INTS

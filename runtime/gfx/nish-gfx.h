@@ -646,7 +646,8 @@ int32_t nishgfx_pipeline_desc_depth(NishGfxPipelineDesc *desc, uint32_t mode);
  *
  * @param desc the builder
  * @param format Depth24Plus (0x2e) or Depth32Float (0x30)
- * @param compare the WGPUCompareFunction, 1 (never) to 8 (always)
+ * @param compare the WGPUCompareFunction, 2 (less) to 8 (always) but not 6
+ *   (not-equal): the six nish/gfx names
  * @param write nonzero for a kept fragment to store its depth
  * @param bias a constant added to a fragment's depth, in the format's
  *   smallest steps
