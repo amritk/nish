@@ -229,7 +229,7 @@ check is named by its exact string.
 - **Depth is bounded** (`:454`; a chain of merges past `YAML_JSON_MERGE_HOPS`
   is the same code, `:595`): "depth: 65 deep is refused", "depth:
   at the one too deep", "depth: 64 deep loads".
-- **`.inf`, `-.inf` and `.nan` are refused** with `YAML_JSON_ERR_NOT_FINITE`
+- **`.inf`, `-.inf` and `.nan` are refused by default** with `YAML_JSON_ERR_NOT_FINITE`
   at the scalar (`:497`; "not finite: ${cases[i]} is refused", "not finite:
   ${cases[i]} at its node"; and "not finite: a quoted or tagged one is a
   string"), and an over-long hex or octal integer with
