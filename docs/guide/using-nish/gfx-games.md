@@ -1431,7 +1431,7 @@ pitch, far off or behind a wall:
 ```ts
 import { gfxMasterVolume, gfxPlaySoundWith } from "nish/gfx/audio"
 
-// Behind a wall: quieter, and only what is under 600 Hz comes through.
+// Behind a wall: quieter, and muffled, fading out the more it is above 600 Hz.
 gfxPlaySoundWith(COIN, 0.5, 0.3, 1.0, 600.0)
 // An octave up, so over in half the time, with no filter.
 gfxPlaySoundWith(COIN, 0.8, 0.0, 2.0, 20000.0)
@@ -1457,7 +1457,8 @@ rate, or until `gfxStopSound` frees it.
 Many loud sounds at once do not clip. The voices are added up, and a sum up to
 0.8 is left as it is; above that it is bent so that it never reaches 1. A sound in the centre is
 about 0.7 as loud on a page as natively, because the browser pans by power, so
-the same mix starts to bend a little later there.
+the same mix starts to bend a little later there. A filtered sound rings on for
+a moment after its last sample on a page, and stops at it natively.
 
 `gfxMute(true)` silences every sound, playing or to come, without changing
 what plays: a voice a muted play takes stays busy for the sound's length.

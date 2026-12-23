@@ -686,8 +686,14 @@ const stubContext = (log) =>
       return {
         name,
         ...fields,
+        // The names of what it is joined to now; log.edges keeps every join.
+        to: [],
         connect(to) {
+          this.to.push(to?.name)
           log.edges.push([name, to?.name])
+        },
+        disconnect() {
+          this.to = []
         },
       }
     }
@@ -863,9 +869,9 @@ const pageRun = (create, check) => {
       same(log.edges, [
         ["shaper0", "destination"],
         ["gain0", "shaper0"],
-        ["filter0", "gain1"],
-        ["gain1", "panner0"],
         ["panner0", "gain0"],
+        ["filter0", "panner0"],
+        ["gain1", "panner0"],
         ["source0", "gain1"],
       ]),
     shown()
@@ -981,12 +987,15 @@ const POOLED =
 const MASTERED = "gfx audio: the page's master volume scales the master gain, and mute still sets it to 0"
 const LIMITED =
   "gfx audio: the page's limit is the sum itself up to 0.8, rises above it and stays below 1 at a sum of 4"
+const REUSED =
+  "gfx audio: a second page play on a voice sets its own volume, pan and cutoff, and leaves the filter when it has none"
+const HELD = "gfx audio: a master volume in the page's table that is not finite is held to 0 to 1, a NaN as 0"
 const REMADE = "gfx audio: a page voice played after a close makes its nodes in the new context"
 
 // The page's per-voice nodes, rate, cutoff, master volume and limit, on a log
-// of their own. `names` are the seven checks' names above, in order.
+// of their own. `names` are the nine checks' names above, in order.
 const pageVoices = (create, check, names) => {
-  const [rateEnds, filtered, playedAt, pooled, mastered, limited, remade] = names
+  const [rateEnds, filtered, playedAt, pooled, mastered, limited, remade, reused, held] = names
   const log = emptyLog()
   const s = tables()
   let clock = 1000
@@ -998,10 +1007,17 @@ const pageVoices = (create, check, names) => {
   })
   audio.unlock()
   log.context.state = "running"
-  const into = (i) => log.edges.filter(([from]) => from === `source${i}`).map(([, to]) => to)
+  // Voice 0's volume, pan and cutoff now, and where its gain leads.
+  const voice0 = () => [
+    log.gains[1]?.gain.value,
+    log.panners[0]?.pan.value,
+    log.filters[0]?.frequency.value,
+    log.gains[1]?.to.join(),
+  ]
 
   playOn(s, 0, 1, 1, 0, 2, 500)
   audio.play()
+  const through = voice0()[3]
   const filter = log.filters[0]
   const cutoff = filter?.frequency.value
   clock = 1999
@@ -1020,12 +1036,31 @@ const pageVoices = (create, check, names) => {
     filtered,
     filter?.type === "lowpass" &&
       cutoff === 500 &&
-      into(0).join() === "filter0" &&
-      into(1).join() === "gain1",
+      through === "filter0" &&
+      voice0()[3] === "panner0" &&
+      log.sources.every((source) => source.to.join() === "gain1"),
     JSON.stringify({ type: filter?.type, cutoff, edges: log.edges })
   )
   const rates = log.sources.map((source) => source.playbackRate.value)
   check(playedAt, rates.join() === "2,0.5", JSON.stringify(rates))
+
+  // Each differs from the play before it in all three, and the last has no filter.
+  const second = [
+    [0.25, -0.5, 900],
+    [0.75, 0.5, 300],
+    [0.5, 0.25, 20000],
+  ].map(([volume, pan, hz]) => {
+    playOn(s, 0, 1, volume, pan, 1, hz)
+    audio.play()
+    return voice0().join()
+  })
+  check(
+    reused,
+    second[0] === "0.25,-0.5,900,filter0" &&
+      second[1] === "0.75,0.5,300,filter0" &&
+      second[2] === "0.5,0.25,300,panner0",
+    JSON.stringify(second)
+  )
 
   for (let i = 0; i < 1000; i++) {
     playOn(s, i % 24, i % 2, 1, 0, 1, i % 3 === 0 ? 20000 : 800)
@@ -1040,16 +1075,16 @@ const pageVoices = (create, check, names) => {
     buffers: log.buffers.length,
     edges: log.edges.length,
   }
-  // The master's two edges, three a voice, and one a play.
+  // The master's two edges, two a voice, and two a play.
   check(
     pooled,
-    made.sources === 1002 &&
+    made.sources === 1005 &&
       made.filters === 24 &&
       made.gains === 25 &&
       made.panners === 24 &&
       made.shapers === 1 &&
       made.buffers === 2 &&
-      made.edges === 2 + 24 * 3 + 1002,
+      made.edges === 2 + 24 * 2 + 2 * 1005,
     JSON.stringify(made)
   )
 
@@ -1061,7 +1096,15 @@ const pageVoices = (create, check, names) => {
   audio.play()
   const muted = master?.gain.value
   s.GFX_AUDIO[2] = 0
+  // What gfxMasterVolume never writes, but a program can.
+  const odd = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY].map((lowered) => {
+    s.GFX_AUDIO[8] = lowered
+    audio.play()
+    return master?.gain.value
+  })
+  s.GFX_AUDIO[8] = 0
   check(mastered, half === 0.125 && muted === 0, JSON.stringify({ half, muted }))
+  check(held, odd.join() === "0,0,0.25", JSON.stringify(odd.map(String)))
 
   // The curve's first point is a sum of -4 and its last a sum of 4.
   const curve = Array.from(log.shapers[0]?.curve ?? [])
@@ -1092,7 +1135,7 @@ const pageVoices = (create, check, names) => {
   )
   audio.close()
 }
-const VOICE_CHECKS = [RATE_ENDS, FILTERED, PLAYED_AT, POOLED, MASTERED, LIMITED, REMADE]
+const VOICE_CHECKS = [RATE_ENDS, FILTERED, PLAYED_AT, POOLED, MASTERED, LIMITED, REMADE, REUSED, HELD]
 
 // The page mutants: runtime/page-gfx-audio.mjs with one guard dropped, and the page
 // check each must answer false.
@@ -1116,8 +1159,8 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page's master gain under mute",
-    was: "master.gain.value = muted ? 0 : (1 - audio[AUDIO_LOWERED]) / AUDIO_SUM;",
-    to: "master.gain.value = (1 - audio[AUDIO_LOWERED]) / AUDIO_SUM;",
+    was: "!muted && level > 0",
+    to: "level > 0",
     fails: "gfx audio: a page play while muted is counted and silent, and the master gain is 0",
   },
   {
@@ -1271,9 +1314,39 @@ const PAGE_MUTANTS = [
   },
   {
     guard: "the page's master volume",
-    was: "(1 - audio[AUDIO_LOWERED]) / AUDIO_SUM",
-    to: "1 / AUDIO_SUM",
+    was: "const level = 1 - audio[AUDIO_LOWERED];",
+    to: "const level = 1;",
     fails: MASTERED,
+  },
+  {
+    guard: "the hold on the page's master volume",
+    was: "!muted && level > 0 ? Math.min(level, 1) / AUDIO_SUM : 0;",
+    to: "muted ? 0 : level / AUDIO_SUM;",
+    fails: HELD,
+  },
+  {
+    guard: "a reused page voice's own volume",
+    was: "gain.gain.value = volume;",
+    to: "gain.gain.value = gain.first ??= volume;",
+    fails: REUSED,
+  },
+  {
+    guard: "a reused page voice's own pan",
+    was: "out.pan.value = pan;",
+    to: "out.pan.value = out.first ??= pan;",
+    fails: REUSED,
+  },
+  {
+    guard: "a reused page voice's own cutoff",
+    was: "filter.frequency.value = cutoff;",
+    to: "filter.frequency.value = filter.first ??= cutoff;",
+    fails: REUSED,
+  },
+  {
+    guard: "a reused page voice's leaving of its last route",
+    was: "      gain.disconnect();\n",
+    to: "",
+    fails: REUSED,
   },
   {
     guard: "the bend of the page's limit",
@@ -1598,7 +1671,11 @@ const HEARD_FAST = "gfx audio: in Chromium, a 0.5 s sound at rate 2 is over in 0
 const HEARD_PEAK = "gfx audio: in Chromium, 24 voices at full volume peak above 0.95 and below 0.99"
 const HEARD_ONE =
   "gfx audio: in Chromium, a centred voice at 0.5 is heard at 0.354, as the limit leaves it alone"
+const HEARD_TAIL =
+  "gfx audio: in Chromium, a filtered sound at 0.01 replaced by silence at 1 leaves nothing above 0.02"
 const HEARD = [
+  // Something is left, so the voice did play up to its replacement.
+  [HEARD_TAIL, (h) => h.tail > 0.0001 && h.tail < 0.02],
   [HEARD_OPEN, (h) => h.open.low > 0.1 && h.open.high > 0.1],
   [HEARD_LOW, (h) => h.shut.low > 0.9 * h.open.low && h.shut.high < 0.02 * h.open.high],
   [
@@ -1612,9 +1689,15 @@ const HEARD = [
 const HEARD_MUTANTS = [
   {
     guard: "the page play's filter",
-    was: "source.connect(filter);",
-    to: "source.connect(gain);",
+    was: "gain.connect(filter);",
+    to: "gain.connect(out);",
     fails: HEARD_LOW,
+  },
+  {
+    guard: "the page volume's place before the filter",
+    was: "        gain.connect(filter);\n      } else {\n        gain.connect(out);\n      }\n      source.connect(gain);\n",
+    to: "        filter.disconnect();\n        filter.connect(gain);\n        source.connect(filter);\n      } else {\n        source.connect(gain);\n      }\n      gain.connect(out);\n",
+    fails: HEARD_TAIL,
   },
   {
     guard: "the page source's rate",

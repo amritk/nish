@@ -49,7 +49,7 @@ const curveOf = () =>
  * `unlock()` (a pointer, key or pad press) and resumed on every later one
  * until it runs: a browser starts one suspended without a gesture. Each
  * sound gets one AudioBuffer, made on its first play, and each voice one
- * low-pass filter, gain and panner, made on its first and kept: a play makes
+ * gain, low-pass filter and panner, made on its first and kept: a play makes
  * only its source. The voices meet in a master gain, which mute sets to 0, and
  * a soft limit on their sum.
  * `play()` runs at the top of each frame: a play is counted in GFX_AUDIO,
@@ -127,8 +127,10 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       // A source that never started or already ended has nothing to stop.
     }
   };
-  // `voice`'s nodes, made once: { filter, gain, panner }, joined in that order
-  // to the master, `panner` undefined where the browser has none.
+  // `voice`'s nodes, made once: { gain, filter, out }, `out` its panner, or the
+  // master where the browser has none. The gain comes before the filter: what a
+  // replaced sound leaves in the filter is then heard at that sound's volume,
+  // not at the new one's.
   const nodesOf = (voice) => {
     if (voices[voice] === undefined) {
       const filter = context.createBiquadFilter();
@@ -136,13 +138,11 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       // In dB: a flat pass band, as nish-gfx.c's filter has.
       filter.Q.value = -3.0103;
       const gain = context.createGain();
-      filter.connect(gain);
       const panner = context.createStereoPanner?.();
-      if (panner !== undefined) {
-        gain.connect(panner);
-      }
-      (panner ?? gain).connect(master);
-      voices[voice] = { filter, gain, panner };
+      panner?.connect(master);
+      const out = panner ?? master;
+      filter.connect(out);
+      voices[voice] = { gain, filter, out };
     }
     return voices[voice];
   };
@@ -165,17 +165,19 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = rate;
-      const { filter, gain, panner } = nodesOf(voice);
+      const { gain, filter, out } = nodesOf(voice);
       gain.gain.value = volume;
-      if (panner !== undefined) {
-        panner.pan.value = pan;
+      if (out !== master) {
+        out.pan.value = pan;
       }
+      gain.disconnect();
       if (cutoff < AUDIO_OPEN) {
         filter.frequency.value = cutoff;
-        source.connect(filter);
+        gain.connect(filter);
       } else {
-        source.connect(gain);
+        gain.connect(out);
       }
+      source.connect(gain);
       source.start();
       sources[voice] = source;
       return true;
@@ -192,7 +194,9 @@ export const createGfxAudio = ({ storage, Context, now = () => globalThis.perfor
     }
     const muted = audio[AUDIO_MUTED] !== 0;
     if (master !== null) {
-      master.gain.value = muted ? 0 : (1 - audio[AUDIO_LOWERED]) / AUDIO_SUM;
+      // Held to 0 to 1, a NaN as 0, as the shim does: a gain that is not finite throws.
+      const level = 1 - audio[AUDIO_LOWERED];
+      master.gain.value = !muted && level > 0 ? Math.min(level, 1) / AUDIO_SUM : 0;
     }
     audio[AUDIO_LOADED] = audio[AUDIO_SOUNDS];
     audio[AUDIO_STOPS] += audio[AUDIO_ASKED];

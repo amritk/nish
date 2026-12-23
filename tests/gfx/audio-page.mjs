@@ -11,20 +11,26 @@ import { inChromium } from "./chromium.js"
 // `url`: the levels of a two-tone sound's 200 Hz and 6,000 Hz with no filter
 // (`open`) and with a 500 Hz cutoff (`shut`), how many seconds a 0.5 s sound
 // lasts at rate 1 and at rate 2 (`length`), the peak of 24 voices at full
-// volume (`crowd`), and that of one voice of 0.5 (`one`).
+// volume (`crowd`), that of one voice of 0.5 (`one`), and that of a voice from
+// where a faint sound cut off at 200 Hz gives way to silence at full volume
+// (`tail`).
 const hear = async (url) => {
   const { createGfxAudio } = await import(url)
   const RATE = 48000
   const LENGTH = RATE / 2
   const tone = (hz, i) => Math.sin((2 * Math.PI * hz * i) / RATE)
-  // Sound 0 is the two tones, sound 1 a square wave of 1, sound 2 one of 0.5.
+  // Sound 0 is the two tones, sound 1 a square wave of 1, sound 2 one of 0.5,
+  // sound 3 silence.
   const sounds = [
     (i) => 0.4 * tone(200, i) + 0.4 * tone(6000, i),
     (i) => (i % 480 < 240 ? 1 : -1),
     (i) => (i % 480 < 240 ? 0.5 : -0.5),
+    () => 0,
   ]
-  // The left channel of a second of `plays`, each [sound, rate, cutoff].
-  const render = async (plays) => {
+  // The left channel of a second of `plays`, each [sound, rate, cutoff, volume],
+  // a voice each from 0, and of `after` the same way from `SWAP` seconds.
+  const SWAP = 0.1
+  const render = async (plays, after = []) => {
     const s = {
       GFX_AUDIO: new Float64Array(9),
       GFX_VOICE_TABLE: new Float64Array(24 * 10),
@@ -38,9 +44,11 @@ const hear = async (url) => {
         s.GFX_SOUND_POOL[id * LENGTH + i] = sample(i)
       }
     })
-    plays.forEach(([sound, rate, cutoff], voice) => {
-      s.GFX_VOICE_TABLE.set([1, sound, 1, 0, 0, 1, 0, 0, rate, cutoff], voice * 10)
-    })
+    const ask = (seq, asked) =>
+      asked.forEach(([sound, rate, cutoff, volume = 1], voice) => {
+        s.GFX_VOICE_TABLE.set([seq, sound, volume, 0, 0, 1, seq - 1, 0, rate, cutoff], voice * 10)
+      })
+    ask(1, plays)
     const offline = new OfflineAudioContext(2, RATE, RATE)
     // An offline context stays suspended until it renders, which the page
     // reads as a browser that has seen no gesture.
@@ -54,6 +62,13 @@ const hear = async (url) => {
     })
     audio.unlock()
     audio.play()
+    if (after.length > 0) {
+      offline.suspend(SWAP).then(() => {
+        ask(2, after)
+        audio.play()
+        return offline.resume()
+      })
+    }
     return (await offline.startRendering()).getChannelData(0)
   }
   const peak = (samples) => samples.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
@@ -76,6 +91,7 @@ const hear = async (url) => {
     length: { plain: seconds(one), fast: seconds(await render([[2, 2, 20000]])) },
     crowd: peak(await render(new Array(24).fill([1, 1, 20000]))),
     one: peak(one),
+    tail: peak((await render([[1, 1, 200, 0.01]], [[3, 1, 20000]])).slice(SWAP * RATE)),
   }
 }
 
