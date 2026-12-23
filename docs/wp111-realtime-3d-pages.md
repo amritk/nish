@@ -474,7 +474,8 @@ System calls are more than the fifth of the time that the plan set for racing
 
 **What this does not show.** The 1 ms budget for p99 lateness is still missed at every size
 here. The clients a core holds did not move either: at 48 clients, five
-rounds in eleven met both limits for the batch and for both copies of the server before it.
+rounds in eleven met both limits for the batch, against four or five for the copies of the
+server before it.
 Section 8 left open whether its path and build, chosen on one process, hold
 for a process a group. These races took that set-up as given and did not run
 it again. Everything ran on one virtual machine over loopback, so the gain on a

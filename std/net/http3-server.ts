@@ -189,6 +189,9 @@ const H3_SERVER_FLIGHT_BYTES: i32 = QUIC_LISTENER_FLIGHT_MAX * QUIC_CONN_DATAGRA
  */
 const H3_SERVER_BATCH: i32 = 8
 
+/** The bytes of a full batch's addresses. */
+const H3_SERVER_BATCH_ADDRESSES: i32 = H3_SERVER_BATCH * H3_SERVER_ADDRESS
+
 /** Index entries per slot: its local connection IDs, then the client's original DCID. */
 const H3_SERVER_KEYS: i32 = QUIC_CONN_LOCAL_CIDS + 1
 
@@ -933,7 +936,7 @@ export class Http3Server {
     this.batchLens = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
     this.batchSegs = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
     this.batchEcns = http3ServerFilled(H3_SERVER_BATCH, H3_SERVER_ZERO)
-    this.batchTo = new Array<u8>(H3_SERVER_BATCH * H3_SERVER_ADDRESS)
+    this.batchTo = new Array<u8>(H3_SERVER_BATCH_ADDRESSES)
     this.batchOne = new Array<u8>(H3_SERVER_ADDRESS)
     this.batchToOffs = []
     for (let i: i32 = 0; i < H3_SERVER_BATCH; i++) {
@@ -1536,33 +1539,34 @@ export class Http3Server {
     if (step <= 0) {
       return true
     }
-    let left: i32 = len
+    // The window's end, which the guard above put inside `buf`, so it fits an i32.
+    const end: i32 = toI32(toI64(at) + toI64(len))
     let p: i32 = at
-    while (left > 0) {
-      const n: i32 = left < step ? left : step
-      if (p < 0 || p > toI32(buf.length) - n) {
-        // Never taken: `p + left` is the window's end, which fits `buf`.
+    while (p >= 0 && p < end) {
+      // The datagram's end: `p + step` when that is short of `end`, so it fits an i32.
+      const q: i32 = step < end - p ? toI32(toI64(p) + toI64(step)) : end
+      if (q < p || q > toI32(buf.length)) {
+        // Never taken: `p <= q <= end`, and `end` fits `buf`.
         return false
       }
-      let one: i32 = udpSendTo(this.fd, buf, p, n, to, H3_SERVER_ZERO, mark)
+      let one: i32 = udpSendTo(this.fd, buf, p, q - p, to, H3_SERVER_ZERO, mark)
       if (one === H3_SERVER_UNSUPPORTED && mark !== 0) {
         // No ECN here: this datagram and the rest go unmarked and no slot
         // marks again. The packets just counted as marked fail their
         // connection's validation.
         this.unmark()
         mark = H3_SERVER_ZERO
-        if (p > toI32(buf.length) - n) {
+        if (q > toI32(buf.length)) {
           // Never taken: `unmark` does not resize `buf`.
           return false
         }
-        one = udpSendTo(this.fd, buf, p, n, to, H3_SERVER_ZERO, mark)
+        one = udpSendTo(this.fd, buf, p, q - p, to, H3_SERVER_ZERO, mark)
       }
       if (one < 0) {
         this.sendErrors = h3Count(this.sendErrors)
         return false
       }
-      left -= n
-      p = toI32(toI64(p) + toI64(n))
+      p = q
     }
     return true
   }
@@ -1584,7 +1588,7 @@ export class Http3Server {
       i >= toI32(segs.length) ||
       i >= toI32(ecns.length) ||
       len < 0 ||
-      len > H3_SERVER_FLIGHT_BYTES - used
+      toI64(len) > toI64(H3_SERVER_FLIGHT_BYTES) - toI64(used)
     ) {
       // Never taken: a full batch was drained when it filled, and `len` was
       // written into what `tx` had left.
@@ -1596,9 +1600,9 @@ export class Http3Server {
     ecns[i] = ecn
     const base: i64 = toI64(i) * toI64(H3_SERVER_ADDRESS)
     for (let k: i32 = 0; k < H3_SERVER_ADDRESS && k < toI32(to.length); k++) {
-      const into: i64 = base + toI64(k)
-      if (into >= 0 && into < toI64(all.length)) {
-        all[toI32(into)] = to[k]
+      const into: i32 = toI32(base + toI64(k))
+      if (into >= 0 && into < toI32(all.length)) {
+        all[into] = to[k]
       }
     }
     this.batchCount = i + 1
@@ -1662,9 +1666,9 @@ export class Http3Server {
     ) {
       const base: i64 = toI64(i) * toI64(H3_SERVER_ADDRESS)
       for (let k: i32 = 0; k < toI32(to.length); k++) {
-        const from: i64 = base + toI64(k)
-        if (from >= 0 && from < toI64(all.length)) {
-          to[k] = all[toI32(from)]
+        const from: i32 = toI32(base + toI64(k))
+        if (from >= 0 && from < toI32(all.length)) {
+          to[k] = all[from]
         }
       }
       // Once a send found the platform marks nothing, the rest go unmarked.
@@ -1758,7 +1762,7 @@ export class Http3Server {
         now,
         this.tx,
         this.batchUsed,
-        H3_SERVER_FLIGHT_BYTES - this.batchUsed,
+        toI32(toI64(H3_SERVER_FLIGHT_BYTES) - toI64(this.batchUsed)),
         this.flight
       )
       if (n <= 0 && !retried) {

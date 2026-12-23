@@ -278,11 +278,13 @@ sent and starts empty again, so eight clients with more to send than it holds
 are all answered in one flush, and none is told that nothing is left for it.
 Every datagram keeps its connection's ECT(0) mark. A CONNECTION_CLOSE queued
 behind other clients' datagrams leaves in the same flush. A flush keeps 0 bytes
-of the arena. Congestion control, pacing and the amplification limit count a
+of the arena (`loopback.ts`: a handshake into a slot taken before, and a client
+taking a slot released, each keep none). Congestion control, pacing and the amplification limit count a
 datagram when the connection hands it over, as before; the second and later
-flights of one connection are sent at once and not held, so a connection whose
-address the kernel refuses has at most one more flight counted as sent, and lost,
-than one send a flight had.
+flights of one connection are sent at once and not held, and the first
+one's result is known only when the batch leaves, so a connection whose address
+the kernel refuses, or that meets a full socket, has at most one more flight
+counted as sent, and lost, than one send a flight had.
 
 The connection-ID index keeps every ID found across removals in the middle of
 probe runs, never files one twice or one over 20 bytes; the timer wheel answers
@@ -484,9 +486,8 @@ without the sites the prover discharges:
 Every `panic` left checks an argument the program passes: a stream ID, or a
 server's slot size. None is reached by a byte a peer sends. The compiler counts
 each `nish:net` call that takes a buffer range as a `slice` site, proven or
-not (`src/analysis/panics.ts`), so the server's three sends stay on the
-list. Each is given `rx` or `tx` with a range inside it, and the server's own
-guards hold that. Its two `io-exit` sites, the runtime's exit when the
+not (`src/analysis/panics.ts`). Each of the server's is given `rx` or `tx`
+with a range inside it, and the server's own guards prove that. Its two `io-exit` sites, the runtime's exit when the
 system could not supply random bytes, are gone: the accept draws with
 `crypto.getRandomValues` and drops the Initial when it answers `Err` (H3-10). Every other site is
 either proven or now returns a result. Where an index or a length comes from
