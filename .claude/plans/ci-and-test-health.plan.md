@@ -22,7 +22,7 @@ stages:
         status: done
   - id: s2-critical-path
     title: CI S2 — bring the critical path back under 11 minutes
-    goal: Three green main runs show the longest job, test shards and nish-cmp included, at 11 minutes or less, test spread at 3.5 or less, and five green PR runs each under 10 minutes.
+    goal: Three green main runs show the longest job, test shards and nish-cmp included, at 11 minutes or less, test spread at 3.5 or less, and five green PR runs each show a longest job of 20 minutes or less.
     verification: node tests/run.js ci-scope && node tests/run.js link-results && npm run lint
     status: pending
     issue: 1466
@@ -34,8 +34,8 @@ stages:
         content: Measure shardOne in tests/shard-costs.json including the shard-1-only tail steps of .github/workflows/ci.yml, refit with node scripts/shard-costs.mjs, or move some of those steps to other shards — see CI S2 — bring the critical path back under 11 minutes
         status: pending
       - id: s2-golden-deal
-        content: Deal the golden cases by cost instead of round-robin in casesHere in tests/nish/run.ts — see CI S2 — bring the critical path back under 11 minutes
-        status: pending
+        content: "Done in #3662 (d7ec2ffb7): tests/nish/run.ts deals the golden cases with dealByCost and tests/runner-costs.json — see CI S2 — bring the critical path back under 11 minutes"
+        status: done
       - id: s2-main-concurrency
         content: "Settled on main: ci.yml's concurrency comment and group (lines 156 to 189) now cancel a superseded plain main push on purpose, because the merge queue tests it, and pin Release PR merges and re-runs — see CI S2 — bring the critical path back under 11 minutes"
         status: done
@@ -220,11 +220,19 @@ No roadmap page. These are the open issues from closed feature runs about CI, fl
 **Done.** #1836 is closed. The cause was a non-blocking stdout: `process.exit` dropped the queued tail of the suite's output. #2835 (`037ded0c5`, "write every line of the suite's output before it exits") fixed it in `tests/stdio.js`, which `tests/run.js` imports, and the `stdio:` checks pin it. #2005 (`a69e2391a`) keeps each shard's results in the step summary: the Test step of `.github/workflows/ci.yml` tees into `$RUNNER_TEMP/test.log` and fails when the summary line is missing, and `scripts/ci-test-summary.mjs` writes `GITHUB_STEP_SUMMARY`.
 
 ## CI S2 — bring the critical path back under 11 minutes
-#1466 was written when shard 1 was the longest job (12.0 to 12.4 min, target 11). That is stale. The three most recent green main runs checked (50708601977, 50700269519, 50660716694) had a longest job of 21.3 min (test shard 7/9), 23.0 min (test shard 3/9) and 20.1 min (nish-cmp x86_64). The test job now has nine shards dealt by cost (`tests/shard-costs.json`, `scripts/shard-costs.mjs`). The golden cases are still dealt round-robin (`tests/nish/run.ts` `casesHere`). So the first step is to measure again and name the job that sets the path; shard 1 may no longer be it.
+#1466 was written when shard 1 was the longest job (12.0 to 12.4 min, target 11). That is stale. The three most recent green main runs checked (50708601977, 50700269519, 50660716694) had a longest job of 21.3 min (test shard 7/9), 23.0 min (test shard 3/9) and 20.1 min (nish-cmp x86_64). The test job now has nine shards dealt by cost (`tests/shard-costs.json`, `scripts/shard-costs.mjs`). The golden cases are dealt by cost too, since #3662 (`dealByCost` in `tests/nish/run.ts`). So the first step is to measure again and name the job that sets the path; shard 1 may no longer be it.
 The issue's finding about cancelled main runs is settled: `ci.yml`'s concurrency group cancels a superseded plain main push on purpose, since the merge queue tests it. Criteria 1 to 3 (file-server and crypto-bench ten runs under load) were never exercised on merged main.
-The ci-under-10 run (tracker #1791) left its first criterion unmet: five or more green PR runs, each under 10 minutes. This stage owns that goal too. CLAUDE.md's "about 10 minutes wall" for the shards does not match the runs above.
+The ci-under-10 run (tracker #1791) left its first criterion unmet: five or more green PR runs, each under 10 minutes. This stage owns that goal, with the owner's new figure: on #3684 the owner set at most 20 minutes for a passing pull request run's longest job, in place of 10. The 11-minute target for `main` was not changed by that answer. CLAUDE.md's "about 10 minutes wall" for the shards does not match the runs above.
 
-**Owns:** `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/shard-costs.mjs`, `tests/nish/run.ts`, `.github/workflows/ci.yml`, `docs/wp10-ci.md`
+**Measured on 2026-12-23**, over 26 green runs since the rebalance in #3862: the longest shard's median is 21.4 min, and 5 of the 26 runs were at 20 or less. The mean shard of a run is 17.0 min (15.2 to 19.7). Medians for shards 1 to 9 are 19.4, 18.4, 16.2, 15.6, 15.2, 18.5, 15.1, 15.4 and 17.2 min, so shards 1, 2 and 6 are dealt too much. A simulation with the residual noise seen (sd 12.8%) puts the longest shard at 20 or less in half of runs after a perfect refit, and in 92% if each shard also loses 2 minutes of work. So the refit comes with cheaper tests: setup is about a minute of a shard, and the rest is the suite. The largest costs are `shardOne` (594 s), the link programs (2506 s over 1993 entries), `selfHosting` (393), `sqliteObjects` (372) and `sqliteLink` (299). No simulated run came near 11 minutes with nine shards.
+
+Make expensive checks cheaper without weakening one: no check is dropped, skipped or given a shorter soak than it needs. Do not move or restructure sections of `tests/run.js`, which every other run appends to. Update CLAUDE.md's stale wall time only in the PR body's notes, since that file is not owned here.
+
+**Owns:** `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/shard-costs.mjs`, `tests/nish/run.ts`, `docs/wp10-ci.md`
+
+**Held** until #3846's s5-corpus-guide (#3891) and s6-emit-schema merge: they own both cost files. `docs/wp10-ci.md` is also in #3621's s20.
+
+The PR says `Part of #1466` and `Part of #3684`: it cannot claim the `main` target.
 
 The PR's own CI run is this stage's done signal: longest job and shard spread read from it go in the PR body. The three-main-run and five-PR-run figures can only be read after the merge, so the run's acceptance checks them. `scripts/shard-costs.mjs` is checked by printing its table from the unzipped logs of three or more green runs. PR #3597 also edits `tests/run.js`.
 
@@ -266,8 +274,8 @@ Likely files: `examples/wasi-host.mjs`.
 
 ## CI S8 — re-measure the nish/sqlite link cost after the adapter change
 #1822: `docs/sqlite-cursor.md` "The build decision" has rows at `4d0faa4b` and `3765b270`; #1801 (`9996c9b1`) changed `runtime/sqlite/nish-sqlite.c` afterwards. Repeat the measurement with the same program, both profiles, cold and cached, and add a row. The existing rows are one cold sample per profile. The new row follows CLAUDE.md's rules for a measurement table: 5 or more interleaved rounds, each side's median and spread, the A-vs-A band, the CPU model string, and a commit main can reach.
-Method: link `tests/link/sqlite_link/main.ts` with `--link`, debug and speed, once with an empty SQLite cache entry and once cached, alternating two compilers and runtimes: before is the parent of `9996c9b1`, after is the commit measured on main. A second copy of the before side gives the A-vs-A band. Put it behind a mode in `bench/sqlite/run.mjs` taking `--base`, so the figure can be rerun from main. Check that `3765b270`, which the existing "after" rows name, is an ancestor of main; if it is not, say so beside the table and name the squash commit that is.
-**Owns:** `docs/sqlite-cursor.md`, `bench/sqlite/run.mjs`
+Method: link `tests/link/sqlite_link/main.ts` with `--link`, debug and speed, once with an empty SQLite cache entry and once cached, alternating two compilers and runtimes: before is the parent of `9996c9b1`, after is the commit measured on main. A second copy of the before side gives the A-vs-A band. Put it in a new script, `scripts/sqlite-link-cost.mjs`, taking `--base <rev>` and `--rounds <n>`, so the figure can be rerun from main; `bench/` is held by other runs (#3621's s17 owns `bench/**`, #3865's sqlite-build owns `bench/sqlite/run.mjs`), so read its `--base` worktree code but do not edit it. The before commit is `abadc9f9c205866485abab7fae5cd6e7bbd087dc`. The compare API shows `4d0faa4b` and `9996c9b1` are ancestors of main and `3765b270`, which the existing "after" rows name, is not: say so beside the table and name the squash commit that landed it. This container's clone is shallow, so check ancestry with `gh api repos/amritk/nish/compare/<sha>...main`, not `git merge-base`.
+**Owns:** `docs/sqlite-cursor.md`, `scripts/sqlite-link-cost.mjs`
 
 ## CI S9 — decide what the speed-link-lto record still owes
 #915. Criterion 1: ThinLTO and native runtime objects lack performance and size-report figures. In #907's body (there is no design note in the repo), native runtime objects linked in 9.61 s cold and gave a 738400 B executable, against 8.16 s and 931576 B for the partitions option that was taken.
@@ -282,9 +290,15 @@ The owner's answer on #915. Run the performance, size-report and instruction gat
 
 "Once" means one pass of each gate per option. Each table still has 5 or more interleaved rounds, each side's median and spread, the A-vs-A band and the CPU model. `scripts/build.sh` has no switch for native runtime objects (only SQLite and gfx use `native_compile`), so the worker measures with an uncommitted edit of it and records that patch in the section. PRs #3544 and #3527 also edit `docs/BENCHMARKS.md`.
 
+**Held** while other runs hold its files: `docs/BENCHMARKS.md` (#3621's s17; PRs #3527, #3544, #3836, #3857) and `std/README.md` (#3908's s1 to s5; PRs #3670, #3758, #3763).
+
 ## CI S10 — close the stdlib-microbench reporting gaps
 #1195 items 1 and 3. `bench/jwt-verify/run.mjs` now prints max and spread, so that part is done. Still open: `bench/sha256-block/run.mjs` has no instruction-count mode (it answers "unknown option" to anything but `--rounds`, `--binary`, `--cpu`, `--avx2`, `--validate` and `--variant`). The jwt-verify README has "Not pursued" and "Built and dropped" sections but no ranked list, and the sha256-block README has none. Item 2 (band figures in past `Measured:` trailers) cannot be edited in history and is dropped. Items 4 and 6 were done per the triage comment (std_cli_args timing, closed PR).
-**Owns:** `bench/sha256-block/**`, `bench/jwt-verify/README.md`, `bench/README.md`
+`bench/README.md` is not owned: PRs #3670, #3836 and #3857 edit it, and its entries for both benches stay true.
+
+**Held** while #3621's pending s17-cross-lto owns `bench/**`. That row waits on WP94, which has no run yet.
+
+**Owns:** `bench/sha256-block/**`, `bench/jwt-verify/README.md`
 
 ## CI S11 — stop console.log interleaving between prefork workers
 #1195 item 5: `console.log` writes text and newline as two `write(2)` calls, so two prefork workers on one pipe printed `listening 40413listening 40413` and failed `postgres-live` `tfb` on #1192. Reproduces from the 0.33.0 seed. The triage comment marks it as needing a decision. `postgres-live` is not a `tests/run.js` section; it is `node tests/postgres/live/run.mjs tfb`, which needs a live Postgres (CI's postgres-live job).
@@ -331,7 +345,7 @@ Follow-up #3686. The owner's choice is "Add the sentence": one sentence in the g
 ## Acceptance criteria
 
 1. After the merge, three consecutive green main CI runs each show their longest job, test shards and nish-cmp included, at 11 minutes or less, and a spread between test shards of 3.5 or less.
-2. Five green pull request CI runs each finish in under 10 minutes.
+2. Five green pull request CI runs after the merge each show a longest job of 20 minutes or less.
 3. A failing `net_relay` identity check prints the error text and the file bytes it read, and `net_relay` and `net_relay_f64` pass on main.
 4. A reader of the standard library guide learns that a grandchild survives a `spawnPipedWithin` deadline kill and what to write instead; following it, the pid the deadline kills is the program itself, and the guide says that program's own children still survive.
 5. With `reap` in `std/net/prefork.ts` changed to wait only for the supervisor's own workers, `node tests/run.js net_prefork` fails; unchanged, it passes.
