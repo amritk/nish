@@ -247,7 +247,7 @@ const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
   pairs.forEach((v, i) => {
     indices[i >> 1] |= v << ((i & 1) * 16)
   })
-  const shaders = new Int32Array(32 * 14)
+  const shaders = new Int32Array(32 * 18)
   shaders.set([1, 0, 0, 0, 0, 8, 16, 2], 6)
   const attributes = new Int32Array(32 * 16 * 4)
   attributes.set([0x1d, 0, 0, 0, 0x1f, 0, 1, 1])

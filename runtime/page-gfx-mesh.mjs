@@ -28,7 +28,7 @@ const MAX_INSTANCES = 4194304;
 const CULL_MODES = ["none", "back", "front"];
 // A row of GFX_PASS_SHADERS: the cull mode, the two entry point names'
 // places in GFX_PASS_SHADER_BYTES, the two strides and the attribute count.
-const SHADER_INTS = 14;
+const SHADER_INTS = 18;
 const SHADER_CULL = 6;
 const SHADER_ENTRIES = 7;
 const SHADER_LAYOUT = 11;
@@ -113,7 +113,9 @@ const readShader = (s, id) => {
   const buffers = [];
   if (strides[0] > 0) buffers.push({ arrayStride: strides[0], stepMode: "vertex", attributes: attributes[0] });
   if (strides[1] > 0) buffers.push({ arrayStride: strides[1], stepMode: "instance", attributes: attributes[1] });
-  return { vertex: name(SHADER_ENTRIES, "vs"), fragment: name(SHADER_ENTRIES + 2, "fs"), cullMode, buffers, strides };
+  // An end of -1 says the shader has no fragment entry: it draws depth only.
+  const fragment = row[SHADER_ENTRIES + 3] === -1 ? null : name(SHADER_ENTRIES + 2, "fs");
+  return { vertex: name(SHADER_ENTRIES, "vs"), fragment, cullMode, buffers, strides };
 };
 
 /**
