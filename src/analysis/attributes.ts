@@ -3993,12 +3993,13 @@ class FactCollector {
    * arm or a field, followed down) is reachable from the other. Types are
    * nominal, so memory of one class is never bound to a slot of another; a
    * `Map`, a `Set`, a struct not found and any kind not followed reach
-   * anything. A type that holds memory meets itself, whatever it reaches, so
-   * that common case is answered without the two walks.
+   * anything.
    */
   typesMeet(a: i32, b: i32): boolean {
-    if (a >= 0 && a === b && !this.isPlainValue(a)) {
-      return true
+    // Two values of one type meet at that type, unless it holds no memory at
+    // all: neither side's reachable types need collecting.
+    if (a === b && a >= 0) {
+      return !this.isPlainValue(this.table.stripNull(a))
     }
     const left: i32[] = []
     const right: i32[] = []
