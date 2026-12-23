@@ -301,12 +301,12 @@ stages:
         status: pending
   - id: s17-demos
     title: WP92 S17 — std/ui demos on the demo site
-    goal: demos.nishlang.com shows three std/ui demos beside the gfx ones, each with a card, a screenshot and its own address, and the ui guide pages link to them
+    goal: demos.nishlang.com shows four std/ui demos beside the gfx ones, each with a card, a screenshot and its own address, and the ui guide pages link to them
     verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node examples/gfx/demos/build.mjs --check && node tests/run.js gfx-demos && node tests/run.js gfx'
     issue: 3821
     todos:
       - id: s17-demos
-        content: Add the ui-controls, ui-list and ui-hud demos to examples/gfx/demos with their gallery entries and screenshots, and rebuild demos/ — see WP92 S17
+        content: Add the ui-todos, ui-controls, ui-list and ui-hud demos to examples/gfx/demos with their gallery entries and screenshots, and rebuild demos/ — see WP92 S17
         status: pending
       - id: s17-tests
         content: Extend tests/gfx-demos/check.mjs and add tests/gfx/checks/ui-demos.js with its mutants — see WP92 S17
@@ -948,16 +948,17 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 
 **Owns:** `examples/gfx/demos/gallery-list.mjs`, `examples/gfx/demos/ui-*.ts` (new), `examples/gfx/demos/web/ui-*.ts` (new), `examples/gfx/demos/web/shots/ui-*.jpg` (new), `examples/gfx/demos/web/index.html`, `examples/gfx/demos/web/gallery.mjs`, `examples/gfx/demos/build.mjs`, `examples/gfx/demos/shoot.mjs`, `examples/ui/**`, `tests/gfx-demos/check.mjs`, `tests/gfx/checks/ui-demos.js` (new), `docs/guide/using-nish/gfx-games.md`, `docs/guide/using-nish/ui-hud.md`, `docs/wp89-gfx.md`
 
-**Done when:** demos.nishlang.com's built gallery holds a `ui-controls`, a `ui-list` and a `ui-hud` card, and each opens at its own address and answers the pointer and the keyboard in headless Chromium.
+**Done when:** demos.nishlang.com's built gallery holds a `ui-todos`, a `ui-controls`, a `ui-list` and a `ui-hud` card, and each opens at its own address and answers the pointer and the keyboard in headless Chromium.
 
 **Blocked by** WP92 S15 and WP92 S16: the demos show the finished controls, HUD pack and accessibility mirror.
 
-- **The demos.** Three entries in `gallery-list.mjs`, built like the gfx ones and sharing code with `examples/ui/` rather than copying it:
+- **The demos.** Four entries in `gallery-list.mjs`, built like the gfx ones and sharing code with `examples/ui/` rather than copying it:
+  - `ui-todos`: the to-do list of `examples/ui/todos.ts`, the same source and not a copy;
   - `ui-controls`: every control on one page, with text input and a button that swaps the theme while it runs;
   - `ui-list`: a 1,000,000-row virtualList with its live node count on screen;
   - `ui-hud`: the HUD pack over a running SpriteBatch scene.
 - **Tests.**
-  - `tests/gfx-demos/check.mjs` covers the three new addresses.
+  - `tests/gfx-demos/check.mjs` covers the four new addresses.
   - `tests/gfx/checks/ui-demos.js` drives each demo by pointer and keyboard and asserts what changed, with a mutant for each behaviour it is written for.
 - **Docs.**
   - The ui, ui-hud and games guide pages link to the demos they describe, and `docs/wp89-gfx.md` lists them with the gallery's others.
@@ -1007,7 +1008,7 @@ Derived from the goals above, and checked on `main` once every stage has merged.
 15. The accessibility tree of `examples/ui/controls.ts` names every control's role, label and state, and follows a write.
 16. Each guide page's program compiles and prints what the page says: signals, ui, ui-text, ui-theming and ui-hud.
 17. **Quality bar.** A screenshot of `examples/ui/controls.ts` shows aligned rows with even spacing, readable antialiased text, rounded corners with no jagged edge, one clear focus ring, a decoded image, and nothing clipped or overlapping. A screenshot of `examples/ui/hud.ts` shows the scene with every widget legible over it.
-18. demos.nishlang.com's gallery shows the `ui-controls`, `ui-list` and `ui-hud` demos, each at its own address, and each answers the pointer and the keyboard.
+18. demos.nishlang.com's gallery shows the `ui-todos`, `ui-controls`, `ui-list` and `ui-hud` demos, each at its own address, and each answers the pointer and the keyboard.
 
 ## Out of scope
 
