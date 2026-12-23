@@ -1,10 +1,10 @@
 // WP102 S3's checks: nish/page/gfx pumps the one WebSocket of a game that
-// keeps nish/host/socket's storage. tests/gfx/start-socket.mjs runs startGfx
-// over a stand-in game in a process of its own and prints what the game and
-// a counting WebSocket saw; each wiring site in runtime/page-gfx.mjs then has
-// a mutant that removes or moves it, and the run over that mutant must lose
-// its answer. docs/security/host-socket.md cites each check by its exact
-// name.
+// keeps nish/host/socket's storage, through runtime/page-parts.mjs.
+// tests/gfx/start-socket.mjs runs startGfx over a stand-in game in a process
+// of its own and prints what the game and a counting WebSocket saw; each
+// wiring site in runtime/page-gfx.mjs then has a mutant that removes or moves
+// it, and the run over that mutant must lose its answer.
+// docs/security/host-socket.md cites each check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -24,55 +24,55 @@ const WANT = {
 // start-socket.mjs's answer the edit must move.
 const MUTANTS = [
   {
-    guard: "drops the attach when the layout has SOCKET_CTRL",
-    was: "game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket)",
-    to: "null",
+    guard: "loads the parts of an empty layout",
+    was: "await loadParts(game, options)",
+    to: "await loadParts({ ...game, layout: {} }, options)",
     moves: "first",
   },
   {
-    guard: "drops the page's socket option",
-    was: "attachSocket(game, options.socket)",
-    to: "attachSocket(game)",
+    guard: "drops the page's options",
+    was: "await loadParts(game, options)",
+    to: "await loadParts(game)",
     moves: "url",
   },
   {
-    guard: "drops the loop's socket",
-    was: "    hooks,\n    socket,\n",
+    guard: "drops the loop's parts",
+    was: "    hooks,\n    parts,\n",
     to: "    hooks,\n",
     moves: "first",
   },
   {
     guard: "drops the pump before a frame's steps",
-    was: "        socket?.beforeStep();\n",
+    was: "        parts?.beforeStep();\n",
     to: "",
     moves: "first",
   },
   {
     guard: "moves the pump before a frame's steps to after its update",
-    was: "        socket?.beforeStep();\n        for (let i = 0; i < steps; i++) {",
+    was: "        parts?.beforeStep();\n        for (let i = 0; i < steps; i++) {",
     to: "        for (let i = 0; i < steps; i++) {",
-    also: ["        socket?.afterStep();\n", "        socket?.beforeStep();\n        socket?.afterStep();\n"],
+    also: ["        parts?.afterStep();\n", "        parts?.beforeStep();\n        parts?.afterStep();\n"],
     moves: "first",
   },
   {
     guard: "drops the pump after a frame's update",
-    was: "        socket?.afterStep();\n",
+    was: "        parts?.afterStep();\n",
     to: "",
     moves: "sent",
   },
   {
     guard: "moves the pump after a frame's update to before its steps",
-    was: "        socket?.beforeStep();\n",
-    to: "        socket?.beforeStep();\n        socket?.afterStep();\n",
+    was: "        parts?.beforeStep();\n",
+    to: "        parts?.beforeStep();\n        parts?.afterStep();\n",
     also: [
-      "          game.update(sched.clock.frameMs / 1000);\n        }\n        socket?.afterStep();\n",
+      "          game.update(sched.clock.frameMs / 1000);\n        }\n        parts?.afterStep();\n",
       "          game.update(sched.clock.frameMs / 1000);\n        }\n",
     ],
     moves: "sent",
   },
   {
     guard: "drops the close on stop",
-    was: "    audio.close();\n    socket?.close();\n",
+    was: "    audio.close();\n    ending();\n",
     to: "    audio.close();\n",
     moves: "closes",
   },

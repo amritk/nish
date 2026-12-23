@@ -797,6 +797,9 @@ writes a Nish module of `declare function`s, `declare class`es and constants
 for it, with a comment listing what it could not bind. `--overrides <file>`
 adds what the header cannot say (which pointers may be `NULL`, which results
 must be freed), and `--target <triple>` writes the module for another target.
+`-I <dir>`, `-D <name>[=<value>]` and `--std <name>` tell `clang` how to read
+the header, `--include <path>` also binds the headers it includes from there,
+and `--max-ast-bytes <n>` raises the limit on what `clang` may write.
 [Binding a C library](c-import.md) is the whole story.
 
 ## Generating message classes: `nish proto`

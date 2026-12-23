@@ -65,6 +65,7 @@
  */
 
 import { wipe } from "nish:secret"
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 
 /** The length of a ChaCha20 key in bytes (RFC 8439 §2.3). */
 export const CHACHA20_KEY_SIZE: i32 = 32
@@ -384,10 +385,12 @@ export const chacha20Block = (key: u8[], counter: u32, nonce: u8[]): u8[] | null
   if (toI32(key.length) !== CHACHA20_KEY_SIZE || toI32(nonce.length) !== CHACHA20POLY1305_NONCE_SIZE) {
     return null
   }
+  const entered: boolean = ditEnter()
   const out: u8[] = new Array<u8>(CHACHA20_BLOCK_SIZE)
   const state: u32[] = chacha20State(key, counter, nonce, 0)
   chacha20XorInto(state, out, 0, CHACHA20_BLOCK_SIZE, out, 0)
   wipe(state)
+  ditLeave(entered)
   return out
 }
 
@@ -414,10 +417,12 @@ export const chacha20 = (key: u8[], counter: u32, nonce: u8[], data: u8[]): u8[]
   ) {
     return null
   }
+  const entered: boolean = ditEnter()
   const out: u8[] = new Array<u8>(len)
   const state: u32[] = chacha20State(key, counter, nonce, 0)
   chacha20XorInto(state, data, 0, len, out, 0)
   wipe(state)
+  ditLeave(entered)
   return out
 }
 
@@ -640,6 +645,7 @@ export const poly1305 = (key: u8[], msg: u8[]): u8[] | null => {
   if (toI32(key.length) !== POLY1305_KEY_SIZE) {
     return null
   }
+  const entered: boolean = ditEnter()
   const h: u64[] = new Array<u64>(5)
   const r: u64[] = new Array<u64>(5)
   poly1305Clamp(key, r)
@@ -650,6 +656,7 @@ export const poly1305 = (key: u8[], msg: u8[]): u8[] | null => {
   poly1305Finish(h, key, tag)
   wipe(h)
   wipe(r)
+  ditLeave(entered)
   return tag
 }
 
@@ -669,9 +676,11 @@ export const poly1305KeyGen = (key: u8[], nonce: u8[]): u8[] | null => {
   if (toI32(key.length) !== CHACHA20_KEY_SIZE || toI32(nonce.length) !== CHACHA20POLY1305_NONCE_SIZE) {
     return null
   }
+  const entered: boolean = ditEnter()
   const state: u32[] = chacha20State(key, 0, nonce, 0)
   const polyKey: u8[] = chacha20Poly1305Setup(state)
   wipe(state)
+  ditLeave(entered)
   return polyKey
 }
 
@@ -764,6 +773,7 @@ export const chacha20Poly1305Seal = (key: u8[], nonce: u8[], aad: u8[], plaintex
   ) {
     return null
   }
+  const entered: boolean = ditEnter()
   // `len` is at most 2^31 - 17, so the sum is at most 2^31 - 1.
   const total: i32 = len + POLY1305_TAG_SIZE
   const state: u32[] = chacha20State(key, 0, nonce, 0)
@@ -778,6 +788,7 @@ export const chacha20Poly1305Seal = (key: u8[], nonce: u8[], aad: u8[], plaintex
   }
   wipe(state)
   wipe(polyKey)
+  ditLeave(entered)
   return sealed
 }
 
@@ -811,6 +822,7 @@ export const chacha20Poly1305Open = (key: u8[], nonce: u8[], aad: u8[], sealed: 
   if (!chacha20CounterFits(1, len)) {
     return null
   }
+  const entered: boolean = ditEnter()
   const state: u32[] = chacha20State(key, 0, nonce, 0)
   const polyKey: u8[] = chacha20Poly1305Setup(state)
   const tag: u8[] = chacha20Poly1305Tag(polyKey, aad, sealed, len)
@@ -839,6 +851,7 @@ export const chacha20Poly1305Open = (key: u8[], nonce: u8[], aad: u8[], sealed: 
   // One wipe both paths reach, rather than one on each, so that each is a
   // store of its own the -O2 count can see go missing.
   wipe(state)
+  ditLeave(entered)
   return plaintext
 }
 
@@ -857,9 +870,11 @@ export const chacha20HeaderMask = (hpKey: u8[], sample: u8[]): u8[] | null => {
   if (toI32(hpKey.length) !== CHACHA20_KEY_SIZE || toI32(sample.length) !== CHACHA20_HEADER_SAMPLE_SIZE) {
     return null
   }
+  const entered: boolean = ditEnter()
   const mask: u8[] = new Array<u8>(CHACHA20_HEADER_MASK_SIZE)
   const state: u32[] = chacha20State(hpKey, chacha20Word(sample, 0), sample, 4)
   chacha20XorInto(state, mask, 0, 5, mask, 0)
   wipe(state)
+  ditLeave(entered)
   return mask
 }

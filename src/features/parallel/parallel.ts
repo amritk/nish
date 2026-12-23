@@ -386,7 +386,7 @@ const positionIn = (fn: FunctionSig, node: Node): string => {
 }
 
 /** What the template is called in a diagnostic: its source name, without the instance's type arguments. */
-const intrinsicName = (sig: FunctionSig): string => {
+export const intrinsicName = (sig: FunctionSig): string => {
   const role = parallelRoleOf(sig)
   if (role === PAR_SPAWN) {
     return "spawn"

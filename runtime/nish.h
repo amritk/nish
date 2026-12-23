@@ -157,6 +157,54 @@ uint64_t nish_arena_used(void);
 extern NISH_TLS int32_t nish_errno_slot;
 int *nish_errno_ptr(void);
 
+/* ---- Builders (runtime-text.c, native only) -----------------------------
+ * `builder()` from `nish:string`: bytes in one malloc'd block that grows, with
+ * a header the program owns. The header must be zeroed before
+ * `nish_builder_open`, which pushes it on the calling thread's stack of live
+ * blocks. Compiled scopes that make builders load `nish_builders.depth` (at
+ * offset 8, which is ABI) where they mark the arena and call
+ * `nish_builders_release(depth)` before they release it, when it has grown.
+ *
+ * An exported function built with `--emit-header` or `--emit-napi` frees the
+ * builders it made before it returns, unless it keeps what it allocated
+ * somewhere besides its answer. For one that does, or an object built with
+ * neither flag, a host that recycles the arena itself calls
+ * `nish_builders_release(0)` first: `nish_reset_arena` and `nish_free_arena`
+ * do not free the blocks. */
+/* One live block on the stack; it never moves, though its block does. */
+typedef struct nish_builder_cell {
+  struct nish_builder_cell *below;
+  char *data;
+} nish_builder_cell;
+typedef struct nish_builder {
+  char *data;
+  int32_t length; /* bytes appended, at most 2^31 - 1 */
+  int32_t cap;
+  nish_builder_cell *cell;
+} nish_builder;
+struct nish_builders {
+  nish_builder_cell *top;
+  uint32_t depth;
+};
+extern NISH_TLS struct nish_builders nish_builders;
+void nish_builder_open(nish_builder *b);
+/* Room for `bytes` in all; a count at or below the capacity does nothing. */
+void nish_builder_reserve(nish_builder *b, int32_t bytes);
+/* Every append past 2^31 - 1 bytes fails as an allocation does. `bytes` may not
+   point into the builder's own text, which growing it can move: that is
+   `nish_builder_append_builder(b, b)`. */
+void nish_builder_append(nish_builder *b, const char *bytes, uint64_t len);
+/* A number as `nish_str_from_i64`, `_u64` and `_f64` print it, with no string made. */
+void nish_builder_append_i64(nish_builder *b, int64_t v);
+void nish_builder_append_u64(nish_builder *b, uint64_t v);
+void nish_builder_append_f64(nish_builder *b, double v);
+/* `other` may be `b`. */
+void nish_builder_append_builder(nish_builder *b, const nish_builder *other);
+/* A copy of the bytes in the current arena; the builder stays usable. */
+struct nish_str *nish_builder_to_string(const nish_builder *b);
+/* Free every block above `depth`, reading no header. */
+void nish_builders_release(uint32_t depth);
+
 /* ---- Regions (runtime-region.c) -----------------------------------------
  * Arenas made, entered, left and freed one at a time
  * (docs/wp46-long-running-memory.md). A handle is a nonzero `uint64_t`: a
@@ -542,6 +590,18 @@ int32_t nish_chacha20_hw(void);
    returns; the state is the caller's. */
 int32_t nish_chacha20_xor(nish_array *state, const nish_array *src, int32_t src_at, int32_t len, nish_array *dst,
                           int32_t dst_at);
+/* ---- Data-independent timing ------------------------------------------------
+ * runtime/runtime-chacha20.c: PSTATE.DIT around std/crypto's secret-handling
+ * functions. The compiler writes `ditEnter` and `ditLeave` of
+ * std/crypto/ct.ts as calls to these two. They act on Linux AArch64 where the
+ * kernel reports FEAT_DIT (HWCAP_DIT), and do nothing anywhere else. */
+/* Turns DIT on for this thread: 1 when this call turned it on, 0 when it was
+   on already or the target has none. */
+int32_t nish_dit_enter(void);
+/* Puts back what `nish_dit_enter` found: turns DIT off when `entered` is the 1
+   it answered, and does nothing for 0, so an inner pair leaves an outer one's
+   DIT on. */
+void nish_dit_leave(int32_t entered);
 /* ---- CRC-32 on the CPU's carry-less multiply or CRC instructions ---------
  * runtime/runtime-checksum.c: PCLMULQDQ folding on x86-64, the ARMv8 CRC32
  * instructions on AArch64. The compiler calls the kernel in

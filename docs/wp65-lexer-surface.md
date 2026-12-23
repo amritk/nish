@@ -112,7 +112,31 @@ written:
   stores every index from 0 to `n - 1` before the array escapes or is read.
   It is the larger change, and it is measured on its own.
 
-A `Secret` array keeps its fill, and `nish:secret`'s wipe rules are untouched.
+`nish:secret`'s wipe rules are untouched. A dropped fill exposes nothing to
+wipe: every slot is stored before any read, so an array later wrapped in a
+`Secret` holds only what the loop wrote.
+
+**As built.** `withCapacity` takes the array to copy, `withCapacity(xs, n)`,
+because a generic call with only an `i32` argument cannot name its `T`;
+`withCapacity(none, n)` with an empty `none` is the empty case. Its room is
+reserved by the emitter (`isWithCapacityInstance`, `emitReservedData` in
+`src/codegen/arrays.ts`). `grow` lowers to `emitGrowInPlace`: when the block
+is too short, one new block of exactly `n` slots and one `memcpy` of the old
+elements into it, then a `memset` of the new slots only, so a slot
+a `pop` left behind is zeroed again before the length covers it
+(`tests/cases/arr_grow`, `arr_grow_bool`, `arr_with_capacity`). The dropped fill is
+`src/analysis/fill-dead.ts`, for a number or boolean `T`: the statement after
+`const a = new Array<T>(n)` (or `let a`) must be `for (let i = 0; i < n; i++) a[i] = e`
+(`i < a.length`, `++i` and `i += 1` too), where `e` names `a` nowhere and
+assigns nothing. The loop runs before `a` can escape or a closure can name it,
+so "before the array escapes" needs no test of its own.
+`tests/cases/arr_nofill` shows the `memset` gone, and `arr_nofill_kept` keeps
+it for each shape refused (a read before the loop, the array read in `e`, a
+short bound, a step of two, a bound that is not the length, a pointer `T`, a
+closure before the loop, an assigned bound, a start at one, a second statement
+in the body, a statement between the array and the loop, another bound name or
+another array's length, a `<=` or `>` bound, a test of another variable, a
+compound store, and a store to another array or to a fixed slot).
 
 **Tests:** the IR of each case showing the `memset` present or gone, a
 negative test showing that a read before the loop keeps the fill, and the
@@ -120,10 +144,11 @@ port's profile re-measured with a `Measured:` figure and its noise band.
 
 ## 4. Field initializers that are not literals (S3)
 
-A class field's initializer must be a literal
+Before this stage a class field's initializer had to be a literal
 (`` initializers must be literals (assign other values in the constructor) ``,
 `checkLiteralInitializer` in `src/checker/structs.ts`, `tests/cases/cls_initializers`).
-So `xs: i32[] = []` goes into every constructor by hand.
+So `m: Map<string, i32> = new Map<string, i32>()` went into every constructor by
+hand.
 
 **The rule:** an initializer may be any expression that does not read `this`,
 a constructor parameter, or a local of the constructor. Examples are `[]`,
@@ -143,6 +168,26 @@ module storage, root storage, and a `Secret` field.
 negative tests for `this`, for a parameter, and for each refusing place; the
 `src/` freeze holds, since `src/` may not use the form until the release after
 it ships.
+
+**Shipped:** `lowerFieldInitializers` in `src/checker/structs.ts` turns each
+initializer that is not a literal into a `this.f = init` statement at the top
+of the constructor body (synthesizing a constructor for a class with none),
+after refusing one that reads `this`, a constructor parameter or a top-level
+local of the constructor, and one that constructs its own class. Literal, enum,
+`[]` and constant-argument `new` initializers keep the literal path, so their IR
+does not move. A handle or layout `new` keeps `initializers must be literals`;
+a field whose type holds a `Secret` takes only a literal. Round trips:
+`tests/cases/cls_field_init_evaluated` (a call, a `Map`, `new Array<T>(n)`,
+an array literal, declaration order, a class with no constructor, a generic
+class), `cls_field_init_new`, `cls_field_init_no_ctor` (a synthesized
+constructor whose stores are its only effect, which the effect analysis must
+see), `cls_field_init_shadow` (an arrow whose own names are also the
+constructor's) and `fnref_row_field_init` (a function name).
+Negatives: `reject_cls_field_init_reads_this`,
+`_reads_param`, `_reads_local`, `_cycle_arg`, `_evaluated_layout`, `_storage`,
+`_root_map`, `_secret`. A loop through another class's computed-argument
+`new` (`A` builds `B(f())`, which builds `A(g())`) is not refused: it recurses
+at run time, as the same constructors written by hand would.
 
 ## 5. `toString()` on a number (S4, open question)
 

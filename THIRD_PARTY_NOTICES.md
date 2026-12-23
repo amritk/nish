@@ -10,7 +10,7 @@ the tree.
 
 ## What the npm package ships
 
-Twelve of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
+Thirteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
 formatter is adapted from Zmij. The package carries `runtime/LICENSE-zmij` beside
 it, because `package.json`'s `files` names the whole `runtime/` directory, and
 the release tarball and the platform packages copy that directory too. Zmij is
@@ -100,8 +100,102 @@ exception for object code: a program built with `nish/signals` and distributed
 carries its notice with it, as one built with `nish/crypto/aes` carries
 BearSSL's.
 
+The thirteenth is `std/crypto/public-suffix.ts`, whose table (the region
+`scripts/gen-public-suffix.mjs` writes) is the ICANN section of the Public
+Suffix List in another form. The list is under the Mozilla Public License 2.0,
+which applies file by file, so this one file is under it and the rest of the
+package is not. The package carries `std/crypto/LICENSE-public-suffix-list`
+beside it. The licence covers object code too: whoever distributes a program
+that holds the table, as every one built with `nish/crypto/pki` does, must
+tell its recipients how to get that file in source form (section 3.2). The
+rest of the program may be under any terms.
+
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.
+
+## What the playground ships
+
+The playground (`playground/`, built by `playground/build.mjs`) is a web page
+that is not part of the npm package. It serves this repository's compiler,
+`std/` and runtime, and the third-party code below, unchanged apart from
+bundling. The site serves the whole text of each licence, and `licenses/index.html`,
+which the page links to, lists them. The last column is where each one is in
+`playground/dist/licenses/`.
+
+| Shipped | From | Licence | Text |
+| --- | --- | --- | --- |
+| clang and wasm-ld (LLVM 22), and the resource headers beside them | [`@yowasp/clang`](https://github.com/YoWASP/clang) 22.0.0-git20695-13, its `gen/` directory | Apache-2.0 WITH LLVM-exception ([LLVM](https://github.com/llvm/llvm-project)) | `toolchain/LICENSE-clang.txt`, `toolchain/LICENSE-lld.txt`, `toolchain/LICENSE-llvm.txt` |
+| Code inside LLVM and libc++ under other terms: BLAKE3, the OpenBSD regex, Unicode conversion and tables, xxHash, MD5, Ryu and others | the same package | CC0 or Apache-2.0, BSD, Unicode, public domain, Boost, as each notice says | `toolchain/LICENSE-llvm-blake3.txt`, `toolchain/LICENSE-llvm-regex.txt`, `toolchain/NOTICES-llvm.txt` |
+| The JavaScript that loads them | the YoWASP wrapper in the same package | Apache-2.0, as its package README states ("the same as the (base) LLVM license"); its `package.json` says ISC | `npm/@yowasp/clang.txt` |
+| The `wasi_snapshot_preview1` adapter in `llvm.core2.wasm`, and the glue around it in `bundle.js` | [Wasmtime](https://github.com/bytecodealliance/wasmtime), and [jco](https://github.com/bytecodealliance/jco), which generated the glue; in the same package | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-wasi-libc-apache-llvm.txt`, the same licence |
+| The libc++, libc++abi and compiler-rt archives and the libc++ headers and module sources, in `llvm-resources.tar` | [LLVM](https://github.com/llvm/llvm-project), in the same package | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-libcxx.txt`, `toolchain/LICENSE-libcxxabi.txt`, `toolchain/LICENSE-compiler-rt.txt` |
+| compiler-rt's wasm32 builtins, copied from the WASI sysroot | [LLVM](https://github.com/llvm/llvm-project) | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-compiler-rt.txt` |
+| `crt1-command.o` and `libc.a`, copied from the WASI sysroot, and the headers and libraries in `llvm-resources.tar` | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; its parts keep their own: dlmalloc (CC0), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) | `toolchain/LICENSE-wasi-libc.txt`, `toolchain/LICENSE-wasi-libc-apache-llvm.txt`, `toolchain/LICENSE-wasi-libc-apache.txt`, `toolchain/LICENSE-wasi-libc-mit.txt`, `toolchain/LICENSE-wasi-libc-cloudlibc.txt`, `toolchain/LICENSE-musl-fts.txt` |
+| the musl code in wasi-libc | [musl](https://musl.libc.org/), Copyright © 2005-2020 Rich Felker, et al. | MIT | `toolchain/LICENSE-musl.txt` |
+| Code inside musl and wasi-libc whose files keep their own notice: FreeBSD's and Arm's maths functions, the TRE regex, dlmalloc, musl-fts and others | the same `libc.a` | as each notice says | `toolchain/NOTICES-wasi-libc.txt` |
+| `@yowasp/runtime`, bundled into the YoWASP JavaScript | [YoWASP/runtime-js](https://github.com/YoWASP/runtime-js), Catherine (whitequark) | ISC | `npm/@yowasp/runtime.txt` |
+| `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT | `npm/nanotar.txt` |
+| The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
+| The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
+| `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
+| The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
+
+The texts are copied, never retyped. The CodeMirror, Lezer and xterm.js ones are
+each package's own `LICENSE`, and those of `std/` and the runtime are the files in
+this repository. `playground/licenses/` holds the ones no installed package
+carries: LLVM's are from the LLVM 22.1.8 source release, wasi-libc's and musl's
+from the wasi-libc source, `@yowasp/runtime`'s and `nanotar`'s from their npm
+packages, and `NOTICES-xterm.txt` is from the sources in xterm.js's source map.
+`@yowasp/clang` has no licence file, so its text is
+`playground/llvm/LICENSE-yowasp-clang.txt`.
+
+The bundlers strip licence comments, so the notices of the MIT code in the
+page's bundle, and of `nanotar` in YoWASP's, are recorded here:
+
+- CodeMirror: Copyright (C) 2018-2021 by Marijn Haverbeke and others.
+- Lezer: Copyright (C) 2018 by Marijn Haverbeke and others.
+- `@marijn/find-cluster-break`, `crelt`, `style-mod` and `w3c-keyname`:
+  Copyright (C) Marijn Haverbeke (2024, 2020, 2018 and 2016).
+- xterm.js: Copyright (c) 2014-2024, The xterm.js authors; Copyright (c)
+  2014-2016, SourceLair Private Company; Copyright (c) 2012-2013, Christopher
+  Jeffrey; Copyright (c) Microsoft Corporation; Copyright (c) 2011 Fabrice
+  Bellard.
+- `@xterm/addon-fit`: Copyright (c) 2019, The xterm.js authors.
+- `nanotar`: Copyright (c) Pooya Parsa.
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+`@yowasp/runtime`, under the ISC licence:
+
+> Copyright (C) Catherine <whitequark@whitequark.org>
+>
+> Permission to use, copy, modify, and/or distribute this software for any
+> purpose with or without fee is hereby granted, provided that the above
+> copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+> WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+> ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Notices
 
@@ -351,6 +445,17 @@ under the MIT licence. The port reads `src/modinv32_impl.h` and
 
 ```notice
 Ported from libsecp256k1 (https://github.com/bitcoin-core/secp256k1), src/modinv32_impl.h. Copyright (c) 2020 Peter Dettman. Used under the MIT licence; see std/crypto/LICENSE-libsecp256k1.
+```
+
+### `std/crypto/LICENSE-public-suffix-list`
+
+The [Public Suffix List](https://publicsuffix.org/), maintained by Mozilla and
+volunteers, under the Mozilla Public License 2.0; the licence text is the
+list's own `LICENSE`, verbatim. `scripts/gen-public-suffix.mjs` takes the ICANN
+section and writes it as one string, grouped by parent name.
+
+```notice
+Data from the Public Suffix List (https://publicsuffix.org/), its ICANN section rewritten as the string below. This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. See std/crypto/LICENSE-public-suffix-list.
 ```
 
 ### `std/LICENSE-fast-float`
@@ -605,6 +710,16 @@ design sketch ports. What `std/` ships is a port of its own, under
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
 ```
 
+### `playground/llvm/LICENSE-yowasp-clang.txt`
+
+[YoWASP/clang](https://github.com/YoWASP/clang)'s `build.sh`, under the Apache
+License, Version 2.0. The file under it is a build script for the playground's
+own clang and wasm-ld, and nothing it builds ships today.
+
+```notice
+Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 944dd7c774954180e621cc8e12984023a7f8bcbe), Licensed under the Apache License, Version 2.0; the licence text is in playground/llvm/LICENSE-yowasp-clang.txt.
+```
+
 ## Files
 
 | File | Derived from | Licence | Licence text |
@@ -653,6 +768,7 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), c
 | `std/crypto/p256.ts` | libsecp256k1 v0.6.0, `src/modinv32_impl.h` (`secp256k1_modinv32_divsteps_30`, `_update_de_30`, `_update_fg_30`, `_normalize_30` and `secp256k1_modinv32`) and the signed-30 conversions of `src/scalar_8x32_impl.h`, as `p256Divsteps30`, `p256UpdateDe30`, `p256UpdateFg30`, `p256Normalize30`, `p256ScalarInverse`, `p256ToSigned30` and `p256FromSigned30` | MIT | `std/crypto/LICENSE-libsecp256k1` |
 | `tests/cases/ct_asm_p256.ts` | the same: copies of `std/crypto/p256.ts`'s `p256Divsteps30`, `p256UpdateDe30` and `p256UpdateFg30`, for the assembly check | MIT | `std/crypto/LICENSE-libsecp256k1` |
 | `std/crypto/p384.ts` | fiat-crypto, `fiat-c/src/p384_32.c` (`mul`, `add`, `sub`, `nonzero`, `selectznz`, `set_one` and the `addcarryx`, `subborrowx`, `mulx` and `cmovznz` helpers) and `fiat-c/src/p384_scalar_32.c` (`mul`, `set_one`), as the `p384Fiat*` functions | MIT | `std/crypto/LICENSE-fiat-crypto-p384` |
+| `std/crypto/public-suffix.ts` | the Public Suffix List, `public_suffix_list.dat` of 2026-12-21 at commit `d05b01ec35110f1268d564f005a2b9d9eb48b9b0`: its ICANN section, as the table `scripts/gen-public-suffix.mjs` writes | MPL-2.0 | `std/crypto/LICENSE-public-suffix-list` |
 | `std/json-tokenizer.ts` | fast_float `include/fast_float/decimal_to_binary.h` (`compute_float` and `compute_product_approximation` for binary64), as `jsonTokEiselLemire`, `power_of_five_128`, as `jsonTokPowerOfFive`, and `include/fast_float/ascii_number.h` (`is_made_of_eight_digits_fast` and `parse_eight_digits_unrolled`), as `jsonTokEightDigits` and `jsonTokParseEight`; the table is regenerated by `scripts/gen-json-pow5.mjs` | BSL-1.0 | `std/LICENSE-fast-float` |
 | `std/regex.ts` | the Unicode Character Database 16.0.0: the General_Category, Script, Script_Extensions and binary-property range lists, their names and aliases, and the simple case folding (CaseFolding.txt, statuses C and S), as `REGEX_PROPERTY_NAMES`, `REGEX_PROPERTY_DATA` and `REGEX_FOLD_DATA`; the tables are regenerated by `scripts/gen-regex-unicode.mjs` | Unicode-3.0 | `std/regex.ts` |
 | `std/collate.ts` | CLDR 48's root collation (`allkeys_CLDR.txt`, `FractionalUCA.txt`) and the Unicode Character Database 17.0.0 (`UnicodeData.txt`: canonical decompositions and combining classes), packed as the tables `collateCompare` reads; the tables are regenerated by `scripts/gen-collate.mjs` | Unicode-3.0 | `std/collate.ts` |
@@ -686,6 +802,7 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), c
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 | `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
 | `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
+| `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
 

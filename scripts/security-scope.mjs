@@ -6,10 +6,10 @@
 //   node scripts/security-scope.mjs --root D   check the tree under D instead
 //
 // The surface is `std/net/**/*.ts`, `std/crypto/*.ts`, `runtime/*.c`,
-// `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs` and `runtime/page-gfx.mjs`,
+// `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs` and `runtime/page-gfx*.mjs`,
 // whose host functions read a wasm module's memory at offsets the module chose,
-// `std/host/socket*.ts` and `runtime/page-socket.mjs`, which carry what a
-// WebSocket server sends into a module's memory (the rest of `std/host` is not
+// `std/host/socket*.ts`, `runtime/page-parts.mjs` and `runtime/page-socket.mjs`,
+// which carry what a WebSocket server sends into a module's memory (the rest of `std/host` is not
 // walked: a module there that reads the network is added here by hand),
 // `std/temporal-tz*.ts`, which reads zone files and ids a program may take
 // from its input, and `std/credential.ts`, which keeps secrets in files other
@@ -56,7 +56,11 @@ const surface = [
   ...walk("runtime/gfx", (n) => n.endsWith(".c")),
   ...(fs.existsSync(path.join(root, "runtime", "page-gpu.mjs")) ? ["runtime/page-gpu.mjs"] : []),
   ...(fs.existsSync(path.join(root, "std", "credential.ts")) ? ["std/credential.ts"] : []),
-  ...(fs.existsSync(path.join(root, "runtime", "page-gfx.mjs")) ? ["runtime/page-gfx.mjs"] : []),
+  ...fs
+    .readdirSync(path.join(root, "runtime"))
+    .filter((n) => n.startsWith("page-gfx") && n.endsWith(".mjs"))
+    .map((n) => `runtime/${n}`),
+  ...(fs.existsSync(path.join(root, "runtime", "page-parts.mjs")) ? ["runtime/page-parts.mjs"] : []),
   ...(fs.existsSync(path.join(root, "runtime", "page-socket.mjs")) ? ["runtime/page-socket.mjs"] : []),
   ...walk("std/host", (n) => n.startsWith("socket") && n.endsWith(".ts")),
   ...fs

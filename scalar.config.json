@@ -8,6 +8,7 @@
   "navigation": {
     "header": [
       { "type": "link", "title": "Get started", "icon": "phosphor/regular/rocket-launch", "to": "/getting-started/installation" },
+      { "type": "link", "title": "Playground", "icon": "phosphor/regular/play", "to": "https://playground.nishlang.com", "newTab": true },
       { "type": "link", "title": "GitHub", "icon": "phosphor/regular/github-logo", "to": "https://github.com/amritk/nish", "newTab": true },
       { "type": "link", "title": "Language reference", "icon": "phosphor/regular/book-open", "to": "/reference/language" }
     ],
@@ -401,6 +402,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/signals" }]
                 }
               },
+              "/ui": {
+                "type": "page",
+                "title": "Native UI",
+                "filepath": "docs/guide/using-nish/ui.md",
+                "head": {
+                  "title": "Native UI · Nish",
+                  "meta": [{ "property": "og:title", "content": "Native UI" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/ui" }]
+                }
+              },
               "/credentials": {
                 "type": "page",
                 "title": "Stored credentials",
@@ -510,6 +521,16 @@
                   "title": "Terminal programs · Nish",
                   "meta": [{ "property": "og:title", "content": "Terminal programs" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/terminal" }]
+                }
+              },
+              "/playground": {
+                "type": "page",
+                "title": "The playground",
+                "filepath": "docs/guide/using-nish/playground.md",
+                "head": {
+                  "title": "The playground · Nish",
+                  "meta": [{ "property": "og:title", "content": "The playground" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/playground" }]
                 }
               },
               "/sandbox": {
@@ -1059,6 +1080,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/builtins/nish-simd"
+                            }
+                          ]
+                        }
+                      },
+                      "/nish-string": {
+                        "type": "page",
+                        "title": "nish:string",
+                        "filepath": "docs/reference/nish-string.md",
+                        "head": {
+                          "title": "nish:string · Nish",
+                          "meta": [{ "property": "og:title", "content": "nish:string" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/builtins/nish-string"
                             }
                           ]
                         }
@@ -2099,6 +2135,57 @@
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/synth" }
                           ]
+                        }
+                      },
+                      "/ui": {
+                        "type": "group",
+                        "title": "ui",
+                        "children": {
+                          "/app": {
+                            "type": "page",
+                            "title": "app",
+                            "filepath": "docs/reference/ui/app.md",
+                            "head": {
+                              "title": "app · Nish",
+                              "meta": [{ "property": "og:title", "content": "app" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/app"
+                                }
+                              ]
+                            }
+                          },
+                          "/dirty": {
+                            "type": "page",
+                            "title": "dirty",
+                            "filepath": "docs/reference/ui/dirty.md",
+                            "head": {
+                              "title": "dirty · Nish",
+                              "meta": [{ "property": "og:title", "content": "dirty" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/dirty"
+                                }
+                              ]
+                            }
+                          },
+                          "/node": {
+                            "type": "page",
+                            "title": "node",
+                            "filepath": "docs/reference/ui/node.md",
+                            "head": {
+                              "title": "node · Nish",
+                              "meta": [{ "property": "og:title", "content": "node" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/node"
+                                }
+                              ]
+                            }
+                          }
                         }
                       }
                     }
@@ -3510,6 +3597,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.windows"
+                            }
+                          ]
+                        }
+                      },
+                      "/public-suffix": {
+                        "type": "page",
+                        "title": "public-suffix",
+                        "filepath": "docs/reference/crypto/public-suffix.md",
+                        "head": {
+                          "title": "public-suffix · Nish",
+                          "meta": [{ "property": "og:title", "content": "public-suffix" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/public-suffix"
                             }
                           ]
                         }

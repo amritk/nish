@@ -3719,6 +3719,20 @@ signals as one step, and a `Scope` that frees everything made inside it. Only
 what a change reaches runs again. It has a page of its own,
 [Signals](signals.md).
 
+## `nish/ui/node` and `nish/ui/dirty`
+
+A tree of rows, columns and texts that you build once: each property is set to a
+value (`gap(8)`) or bound to a signal (`bindGap(gap.ref)`), and a change marks
+only what the next frame has to lay out or paint. It has no window yet. It has a
+page of its own, [Native UI](ui.md). [`nish/ui/app`](#nishuiapp) gives it the window.
+
+## `nish/ui/app`
+
+Runs a `nish/ui/node` tree in a window, on `nish/gfx`'s frame loop: a `UiApp`
+asks for a frame at the first change, so a program that waits for events sleeps
+until there is one. Your program draws the nodes in its `painter`. See
+[A tree in a window](ui.md#a-tree-in-a-window).
+
 ## `nish/credential`
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with

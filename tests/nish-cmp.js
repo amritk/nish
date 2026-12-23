@@ -1333,6 +1333,9 @@ const putDecimal = byFinding(PUT_DECIMAL)
 /** The release-note words of the stage that adds the f32 accessors to nish/bytes. */
 const BYTES_F32 = "f32 accessors in nish/bytes"
 const bytesF32 = byFinding(BYTES_F32)
+/** The release-note words of the WP68 stage that puts getU32BE in the shift form and moves copies onto it. */
+const BE_LOAD = "big-endian u32 with shifts in nish/bytes"
+const beLoad = byFinding(BE_LOAD)
 
 /** The changelog line of the change that lets a parallel body or a task own what its objects allocate. */
 const OWNED_MEMORY = "a parallel body own memory it stores into an object of its own"
@@ -1470,6 +1473,21 @@ const typedBuffers = () =>
     file: "exit",
     changelog: TYPED_BUFFERS,
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
+  }))
+
+/** The changelog words of WP111 S1, an index written with `& | ^ << >> >>>` or `~`. */
+const INDEX_OPERATORS = "bitwise operators in an element index"
+const indexOperators = () =>
+  [
+    "tests/cases/arr_index_bitwise.ts",
+    "tests/cases/arr_index_bitwise_rebound.ts",
+    "tests/cases/arr_index_bitwise_rebound_compound.ts",
+    "tests/cases/arr_index_bitwise_rewritten.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: INDEX_OPERATORS,
+    why: "the program writes an index with a bitwise operator, which the reference refuses as a non-numeric index",
   }))
 
 /** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
@@ -19641,6 +19659,7 @@ const DECLARED = [
   ...scramModule(),
   ...protobufModule(),
   ...protoClasses(),
+  ...indexOperators(),
   ...typedBuffers(),
   ...udpBatch(),
   ...failureCore(),
@@ -31567,6 +31586,41 @@ const DECLARED = [
     changelog: HKDF_ASCII_LABEL,
     why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
   },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "bench/brotli/main.ts": ["zlib.ll"],
+      "bench/serve-plain/main.ts": ["zlib.ll"],
+      "examples/game-net-chat/main.ts": ["zlib.ll"],
+      "tests/link/net_grpc_buffer/main.ts": ["zlib.ll"],
+      "tests/link/net_http1_commit_window/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_many_bursts/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["zlib.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["zlib.ll"],
+      "tests/link/net_http_compressor_direct/main.ts": ["zlib.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["zlib.ll"],
+      "tests/link/net_http_server_stream_freed/main.ts": ["zlib.ll"],
+      "tests/link/net_proto_getsum/main.ts": ["zlib.ll"],
+      "tests/link/net_serve_deadline_default/main.ts": ["zlib.ll"],
+      "tests/link/std_compress_stream_sweep/main.ts": ["zlib.ll"],
+      "tests/link/std_http_compress_window/main.ts": ["zlib.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["zlib.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["zlib.ll"],
+      "tests/link/wp68_be_load/main.ts": ["zlib.ll"]
+    }
+  ),
+  ...beLoad(
+    "the case is new with this change, and its bytes.ll defines getU32BE with shifts where the seed's std/ multiplies the top byte",
+    {
+      "tests/link/wp68_be_load/main.ts": ["bytes.ll"]
+    }
+  ),
   ...putDecimal(
     "nish/bytes gains putDecimalI32, putDecimalI64, their helpers and the 200-byte digit-pair table, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings after the table",
     {
@@ -32043,6 +32097,14 @@ const DECLARED = [
       why: "std/gpu/sys.ts declares the shim's depth bindings (nishgfx_pipeline_desc_depth and the deep offscreen target), so the module's declarations move; seen only under --no-sidecars",
     },
   ]),
+  // WP111 S15 (#3817): the page downloads its sprite file only for a program that made a `SpriteBatch`.
+  // Compared only under `--no-sidecars`: both compilers refuse the sidecar builds of these benches.
+  ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "sprite.ll",
+    changelog: "page files loaded only when a program uses them",
+    why: "std/gfx/sprite.ts gains the `GFX_SPRITES_USED` module storage word and `SpriteBatch`'s constructor stores 1 in it, so sprite.ll gains a global and that store, and the lines after them move",
+  })),
   // gfx-neon-trails S3: nish/gfx/mat4 is a module the seed's standard library lacks.
   ...["tests/link/gfx_mat4/main.ts", "tests/link/gfx_mat4_wasm/main.ts"].map((program) => ({
     program,
@@ -34047,6 +34109,29 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP65 S2 (#1630): nish/array gains withCapacity and grow, which the 0.74.0 seed's std/ does not export.
+  ...["tests/cases/arr_grow.ts", "tests/cases/arr_grow_bool.ts", "tests/cases/arr_with_capacity.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  })),
+  // WP65 S2 (#1630): `new Array<T>(n)` skips its memset when a counted loop stores every slot before any read.
+  ...[
+    ["tests/cases/arr_nofill.ts", "arr_nofill.ll"],
+    ["tests/cases/mem_loop_scope_chunk.ts", "mem_loop_scope_chunk.ll"],
+    ["tests/cases/net_udp_batch_gso.ts", "net_udp_batch_gso.ll"],
+    ["docs/cookbook/arr-bounds-returned.ts", "arr-bounds-returned.ll"],
+    ["docs/cookbook/arr-nofill.ts", "arr-nofill.ll"],
+    ["bench/getbyte.ts", "getbyte.ll"],
+    ["bench/gfx-arena/main.ts", "arena-draw.ll"],
+    ["bench/gfx-arena/main.ts", "hud.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  })),
   // WP61's zero-cost restore (#3511): JsonDecoder goes back to its pre-S1 layout, so every program the 0.74.0 seed compiled through the wider decoder moves.
   ...[
     ["tests/link/schema_discriminator/main.ts", "main.ll"],
@@ -34208,6 +34293,46 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP65 S3 (#1889): a class field initializer that is not a literal runs before the constructor body, so programs the reference refuses now compile.
+  ...[
+    "tests/cases/cls_field_init_evaluated.ts",
+    "tests/cases/cls_field_init_new.ts",
+    "tests/cases/cls_field_init_no_ctor.ts",
+    "tests/cases/cls_field_init_shadow.ts",
+    "tests/cases/fnref_row_field_init.ts",
+    "docs/cookbook/cls-field-init-evaluated.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its classes initialize fields with calls, function names, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
+  })),
+  // PKI-28: std/crypto/pki.ts imports the new nish/crypto/public-suffix, so every program that reaches it writes one more module.
+  {
+    file: "public-suffix.ll",
+    changelog: "a wildcard over a public suffix",
+    why: "std/crypto/pki.ts asks the new std/crypto/public-suffix.ts whether a wildcard's base is a public suffix, so every program that reaches pki.ts writes that module and the reference has no such module to write",
+  },
+  // PKI-28: the case that calls the new module itself.
+  {
+    program: "tests/link/crypto_pki_public_suffix/main.ts",
+    file: "exit",
+    changelog: "a wildcard over a public suffix",
+    why: "a case new in this change: it imports nish/crypto/public-suffix, which the reference refuses as not part of the standard library",
+  },
+  // WP65 S2 (#1630): the array-fill bench and the withCapacity string case, added in review.
+  {
+    program: "bench/array-fill/main.ts",
+    file: "main.ll",
+    changelog: "drop the zero fill a counted loop overwrites",
+    why: "a `new Array<T>(n)` whose next statement is a counted loop from 0 to its length that stores every slot before any read of the array loses its llvm.memset call; where that was the module's last memset the intrinsic's declaration goes too, and where another remains the declaration moves down the declare list; nothing else in the module moves",
+  },
+  {
+    program: "tests/link/arr_with_capacity_string/main.ts",
+    file: "exit",
+    changelog: "withCapacity and grow",
+    why: "the program imports grow or withCapacity from nish/array, which the seed's std/array.ts does not export, so the reference refuses it and the candidate compiles it",
+  },
   // WP92 S2: programs that import nish/signals, which the reference's standard library does not have.
   ...[
     "tests/cases/signals_api/main.ts",
@@ -34227,6 +34352,36 @@ const DECLARED = [
     file: "exit",
     changelog: "std/signals",
     why: "the program imports nish/signals, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // WP92 S3: programs that import `nish/ui/node`, which the reference does not have.
+  ...[
+    "bench/std-ui-node.ts",
+    "tests/cases/ui_bind_dirty/main.ts",
+    "tests/cases/ui_bind_refs/main.ts",
+    "tests/cases/ui_bind_scopes/main.ts",
+    "tests/cases/ui_bind_setters/main.ts",
+    "tests/cases/ui_scenario_hud/main.ts",
+    "tests/cases/ui_scenario_input/main.ts",
+    "tests/cases/ui_scenario_list/main.ts",
+    "tests/cases/ui_scenario_theme/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "std/ui/node and std/ui/dirty",
+    why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // WP92 S4: programs that import `nish/ui/app`, which the reference does not have.
+  ...[
+    "bench/std-ui-app.ts",
+    "examples/ui/hud.ts",
+    "examples/ui/todos.ts",
+    "tests/cases/ui_app_events/main.ts",
+    "tests/cases/ui_app_frame/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "add std/ui/app",
+    why: "the program imports nish/ui/app, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
   // WP77 S1: programs that import `nish/credential`, which the reference does not have.
   ...[
@@ -34339,6 +34494,257 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // CRYPTO S4 (#832): the std/crypto modules that hold the ditEnter/ditLeave pair, by program.
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "bench/aes-gcm.ts": ["ct.ll"],
+      "bench/chacha20.ts": ["ct.ll"],
+      "bench/http1-conn/main.ts": ["ct.ll", "mlkem.ll"],
+      "bench/serve-plain/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "bench/std-crypto-bcrypt.ts": ["ct.ll"],
+      "bench/std-net-qpack.ts": ["ct.ll", "hkdf.ll", "hmac.ll"],
+      "bench/std-net-static.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "bench/std-release.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "examples/game-net-chat/main.ts": ["ct.ll", "hkdf.ll", "rsa-sign.ll"],
+      "examples/http-app/main.ts": ["ct.ll"],
+      "tests/link/chacha20_hw_agree/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes_agree/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes_f64/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes_into/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes_into_f64/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes_short/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes_wipes/main.ts": ["ct.ll"],
+      "tests/link/crypto_aes_wipes_f64/main.ts": ["ct.ll"],
+      "tests/link/crypto_chacha20poly1305/main.ts": ["ct.ll"],
+      "tests/link/crypto_chacha20poly1305_f64/main.ts": ["ct.ll"],
+      "tests/link/crypto_ed25519/main.ts": ["ct.ll"],
+      "tests/link/crypto_ed25519_f64/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_expand_label_ascii/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_held_ascii/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_held_into_output_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_held_label_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_scratch_label_ascii/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_scratch_label_context_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_scratch_label_label_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_scratch_label_length_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_scratch_label_secret_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hkdf_sha256_default/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_scratch_key_window_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_scratch_sha384_key_window_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_scratch_sha384_tag_window_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_scratch_sha384_update_refusals/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_scratch_tag_window_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_sha256_update_after_digest_into_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_sha256_update_after_digest_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_sha256_window_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_sha384_update_after_digest_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_sha384_window_try/main.ts": ["ct.ll"],
+      "tests/link/crypto_hmac_sha512_refusals/main.ts": ["ct.ll"],
+      "tests/link/crypto_mlkem/main.ts": ["ct.ll"],
+      "tests/link/crypto_mlkem_f64/main.ts": ["ct.ll"],
+      "tests/link/crypto_mlkem_proven/main.ts": ["ct.ll"],
+      "tests/link/crypto_pki_roots_skipped_cap/main.ts": ["ct.ll"],
+      "tests/link/crypto_rsa_sign/main.ts": ["ct.ll"],
+      "tests/link/crypto_rsa_sign_f64/main.ts": ["ct.ll"],
+      "tests/link/crypto_rsa_sign_interop/main.ts": ["ct.ll"],
+      "tests/link/crypto_sha512_tls_refusals/main.ts": ["ct.ll"],
+      "tests/link/crypto_x25519/main.ts": ["ct.ll"],
+      "tests/link/crypto_x25519_f64/main.ts": ["ct.ll"],
+      "tests/link/net_grpc/main.ts": ["ct.ll"],
+      "tests/link/net_grpc_buffer/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["ct.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["ct.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["ct.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["ct.ll"],
+      "tests/link/net_handler_open/main.ts": ["ct.ll"],
+      "tests/link/net_handler_refused/main.ts": ["ct.ll"],
+      "tests/link/net_handler_steps/main.ts": ["ct.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["ct.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["ct.ll"],
+      "tests/link/net_http1_commit_window/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["ct.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["ct.ll"],
+      "tests/link/net_http3_server_ctor_timeout/main.ts": ["ct.ll"],
+      "tests/link/net_http3_server_listen_wide/main.ts": ["ct.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["ct.ll"],
+      "tests/link/net_http_app/main.ts": ["ct.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["ct.ll", "hkdf.ll", "rsa-sign.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_stream_freed/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["ct.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["ct.ll"],
+      "tests/link/net_prefork_spread/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_proto_getsum/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_quic_reset_token_window/main.ts": ["ct.ll"],
+      "tests/link/net_serve_deadline_default/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["ct.ll", "mlkem.ll"],
+      "tests/link/net_serve_many_bursts/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["ct.ll", "mlkem.ll"],
+      "tests/link/net_serve_try/main.ts": ["ct.ll"],
+      "tests/link/net_static/main.ts": ["ct.ll"],
+      "tests/link/net_tls_ext_f64/main.ts": ["mlkem.ll"],
+      "tests/link/net_tls_ext_hrr/main.ts": ["mlkem.ll"],
+      "tests/link/net_tls_record_pool_spent/main.ts": ["ct.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["ct.ll"],
+      "tests/link/net_tls_transcript_refused/main.ts": ["ct.ll"],
+      "tests/link/std_bcrypt_cause/main.ts": ["ct.ll"],
+      "tests/link/std_fetch_cause/main.ts": ["ct.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["ct.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["ct.ll", "hkdf.ll", "rsa-sign.ll"],
+      "tests/link/std_postgres_cause/main.ts": ["ct.ll"],
+      "tests/link/std_release_deny_panics/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/std_release_no_panics/main.ts": ["ct.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["ct.ll", "hkdf.ll", "rsa-sign.ll"],
+    }
+  ),
+  // CRYPTO S4 (#832): the modules that import those, whose calls into them are declared differently.
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "bench/serve-plain/main.ts": ["client.ll", "p384.ll", "record.ll", "tls.ll"],
+      "bench/std-net-static.ts": ["client.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
+      "bench/std-release.ts": ["client.ll", "p384.ll", "record.ll", "tls.ll"],
+      "examples/game-net-chat/main.ts": ["p384.ll"],
+      "examples/http-app/main.ts": ["p384.ll"],
+      "tests/link/crypto_hmac_scratch_sha384_key_window_try/main.ts": ["main.ll"],
+      "tests/link/crypto_hmac_scratch_sha384_tag_window_try/main.ts": ["main.ll"],
+      "tests/link/crypto_hmac_scratch_sha384_update_refusals/main.ts": ["main.ll"],
+      "tests/link/crypto_hmac_sha384_update_after_digest_try/main.ts": ["main.ll"],
+      "tests/link/crypto_hmac_sha384_window_try/main.ts": ["main.ll"],
+      "tests/link/crypto_hmac_sha512_refusals/main.ts": ["main.ll"],
+      "tests/link/crypto_rsa_sign_interop/main.ts": ["main.ll"],
+      "tests/link/net_grpc/main.ts": ["p384.ll"],
+      "tests/link/net_grpc_buffer/main.ts": ["client.ll", "http2-tls.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["p384.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["p384.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["p384.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["p384.ll"],
+      "tests/link/net_handler_open/main.ts": ["p384.ll"],
+      "tests/link/net_handler_refused/main.ts": ["p384.ll"],
+      "tests/link/net_handler_steps/main.ts": ["p384.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["p384.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["p384.ll"],
+      "tests/link/net_http1_commit_window/main.ts": ["client.ll", "p384.ll", "record.ll", "tls.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["p384.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["p384.ll"],
+      "tests/link/net_http3_server_ctor_timeout/main.ts": ["p384.ll"],
+      "tests/link/net_http3_server_listen_wide/main.ts": ["p384.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["p384.ll"],
+      "tests/link/net_http_app/main.ts": ["p384.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_lazy_cost/main.ts": ["client.ll", "http2-tls.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
+      "tests/link/net_http_server_h2c_lazy_mixed/main.ts": ["client.ll", "http2-tls.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
+      "tests/link/net_http_server_h2c_lazy_refused/main.ts": ["client.ll", "http2-tls.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
+      "tests/link/net_http_server_h2c_lazy_reuse/main.ts": ["client.ll", "http2-tls.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_stream_freed/main.ts": ["http2-tls.ll", "net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "server.ll", "tls.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["p384.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["p384.ll"],
+      "tests/link/net_prefork_spread/main.ts": ["client.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "tls.ll"],
+      "tests/link/net_proto_getsum/main.ts": ["http2-tls.ll", "net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "p384.ll", "quic-conn-cid.ll", "record.ll", "server.ll", "tls.ll"],
+      "tests/link/net_serve_deadline_default/main.ts": ["p384.ll", "record.ll", "tls.ll"],
+      "tests/link/net_serve_idle_record/main.ts": ["p384.ll"],
+      "tests/link/net_serve_many_bursts/main.ts": ["p384.ll", "record.ll", "tls.ll"],
+      "tests/link/net_serve_rss_flat/main.ts": ["p384.ll"],
+      "tests/link/net_serve_try/main.ts": ["p384.ll"],
+      "tests/link/net_static/main.ts": ["p384.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["p384.ll"],
+      "tests/link/std_fetch_cause/main.ts": ["p384.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["p384.ll"],
+      "tests/link/std_postgres_carrier_open/main.ts": ["p384.ll"],
+      "tests/link/std_release_deny_panics/main.ts": ["client.ll", "p384.ll", "record.ll", "tls.ll"],
+      "tests/link/std_release_no_panics/main.ts": ["p384.ll"],
+      "tests/link/web_frameworks_entry/main.ts": ["p384.ll"],
+    }
+  ),
+  // WP56 S2: the string builder's own programs. The reference has no `nish:string`.
+  ...[
+    "bench/builder-loop.ts",
+    "docs/cookbook/mem-builder.ts",
+    "tests/cases/mem_builder_api.ts",
+    "tests/cases/mem_builder_await.ts",
+    "tests/cases/mem_builder_pass_scope.ts",
+    "tests/cases/mem_builder_recursion.ts",
+    "tests/cases/mem_builder_region.ts",
+    "tests/cases/mem_builder_scopes.ts",
+    "tests/cases/mem_builder_template.ts",
+    "tests/link/builder_export_header/main.ts",
+    "tests/link/builder_export_hidden/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "builder() from nish:string",
+    why: "a program new in this change: it imports `nish:string`, which the reference refuses as an unknown builtin module",
+  })),
   // The same export seen from every other importer of nish/text: one `define` line of text.ll.
   {
     changelog: "zero-based lines and UTF-16 columns",
@@ -34362,6 +34768,66 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP109 S5 (#3764): bench/std-net-static.ts is new, so it meets the std/ changes since the last release for the first time.
+  {
+    program: "bench/std-net-static.ts",
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows; getU32BE there now reads its word with shifts",
+  },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "bench/std-net-static.ts": ["zlib.ll"] }
+  ),
+  {
+    program: "bench/std-net-static.ts",
+    file: "std-net-static.h",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "nish/net/url gains the class FormWriter, so the header generated for a program that reaches the module declares its struct, and every line after it moves down",
+  },
+  ...["http2-tls.ll", "std-net-static.ll"].map((file) => ({
+    program: "bench/std-net-static.ts",
+    file,
+    changelog: "for-of in place of index loops that only read the element",
+    why: "TlsTcpServer.enableTickets, HttpServer.h2Grow and h2Widen and Http3Server.unmark loop with a for-of, so each is inferred with a different attribute set and its declaration here names another attribute group; the groups themselves are the same",
+  })),
+  {
+    program: "bench/std-net-static.ts",
+    file: "static.ll",
+    changelog: "ask a static file its time only when it is the file sent",
+    why: "staticResolve resolves the compressed siblings before the file and reads a modification time only for the one it sends, so its slots and blocks are reordered and one fileMtime call goes; the declarations of the functions std/ rewrote as a for-of name another attribute group",
+  },
+  // `PreforkConfig` gains `steer`.
+  ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].flatMap((program) =>
+    ["main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: "spread connections over every worker",
+      why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes, and the program that lays one out and its header move",
+    }))
+  ),
+  {
+    program: "tests/link/net_prefork_pin/main.ts",
+    file: "exit",
+    changelog: "spread connections over every worker",
+    why: "the program sets `PreforkConfig.steer`, which the seed's nish/net/prefork does not declare, so only the candidate compiles it",
+  },
+  ...["bytes.ll", "prefork.ll", "server.ll", "main.h"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "spread connections over every worker",
+    why: "a case new in this change that imports nish/net/prefork and nish/bytes: the reference ships the older std/, whose `PreforkConfig` has no `steer` and whose nish/bytes lacks strings added since",
+  })),
+  ...["db.ll", "grpc.ll", "http2-tls.ll", "main.ll", "static.ll"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/http-server.ts, std/net/http3-server.ts or std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names another attribute group",
+  })),
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
+  ),
 ]
 
 /**
@@ -34723,19 +35189,24 @@ const git = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxB
  *
  * The range is `<last v* tag>..HEAD`, which needs the history back to that tag
  * and the tag itself. A CI checkout has neither (`actions/checkout` fetches one
- * commit and no tags), and there the generator would not fail: `git describe`
- * would find no tag and it would render the fetched commits as a first
- * release. So the history is fetched when it is shallow, the tags when none is
- * reachable, and the answer is an error — never an empty section — when either
- * is still missing afterwards. A run with no release tag at all has no seed to
- * compare with either, since the seed *is* the last release.
+ * commit and no tags), and there the generator would not fail: it would find
+ * no tag and render the fetched commits as a first release. So the history is
+ * fetched when it is shallow, the tags when the version in package.json has
+ * none here (a release's tag is on the Release PR's head, off main's history,
+ * so fetching main does not bring it), and the answer is an error — never an
+ * empty section — when either is still missing afterwards. A run with no
+ * release tag at all has no seed to compare with either, since the seed *is*
+ * the last release.
  */
 const pendingNotes = () => {
-  const describe = () => git(["describe", "--tags", "--abbrev=0", "--match", "v*"])
+  const generator = path.join(root, "scripts", "changelog-gen.mjs")
+  const lastTag = () =>
+    spawnSync(process.execPath, [generator, "--last-tag"], { cwd: root, encoding: "utf8" })
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
   const shallow = () => git(["rev-parse", "--is-shallow-repository"]).stdout.trim() === "true"
   if (shallow()) {
     git(["fetch", "--quiet", "--unshallow", "--tags", "origin"])
-  } else if (describe().status !== 0) {
+  } else if (lastTag().stdout.trim() !== `v${version}`) {
     git(["fetch", "--quiet", "--tags", "origin"])
   }
   if (shallow()) {
@@ -34744,15 +35215,15 @@ const pendingNotes = () => {
         "the checkout is shallow and `git fetch --unshallow` did not deepen it, so the commits since the last release cannot be read",
     }
   }
-  const tag = describe()
-  if (tag.status !== 0) {
+  const tag = lastTag()
+  if (tag.status !== 0 || tag.stdout.trim() === "") {
     return {
-      error: `no v* release tag is reachable from HEAD, even after fetching the tags: ${tag.stderr.trim()}`,
+      error: `there is no v* release tag, even after fetching the tags: ${tag.stderr.trim()}`,
     }
   }
   const rendered = spawnSync(
     process.execPath,
-    [path.join(root, "scripts", "changelog-gen.mjs"), "--stdout", "md"],
+    [generator, "--stdout", "md"],
     {
       cwd: root,
       encoding: "utf8",

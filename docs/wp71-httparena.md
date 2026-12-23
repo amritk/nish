@@ -181,10 +181,14 @@ on the same CPUs, and `nish/net/prefork` is measured at 1, 2 and 4 cores
 ([wp42](wp42-multicore-server.md)). Pinning and steering by CPU are built
 (`setCpuAffinity`, and the reuseport program behind `tcpListenFlags`'s
 flag 4 in `runtime/runtime-net.c`), and QUIC steers by connection ID
-([h3-multicore.md](h3-multicore.md)). How any of it scales to 32 cores, and
-how far each profile is from its leader on HttpArena's machine, is not known
-until HttpArena measures the entry (S4). S4d's table has the distance from the
-board entries it ran against, on a 4-CPU container only.
+([h3-multicore.md](h3-multicore.md)). The entry pins and does not steer
+(WP109 S2; each worker pins itself, because the released compiler the image
+installs has no `PreforkConfig.steer` yet): steering follows the CPUs the load
+generator's packets arrive on, and on a 4-CPU host two of four workers were
+seen holding every connection. How any of it scales to 32 cores, and how far
+each profile is from its leader on HttpArena's machine, is not known until
+HttpArena measures the entry (S4). S4d's table has the distance from the board entries it
+ran against, on a 4-CPU container only.
 
 ## 4. Stages
 
@@ -192,7 +196,7 @@ board entries it ran against, on a 4-CPU container only.
   layout (`Dockerfile` from a released compiler, `meta.json`, the source on
   `nish/net/http-server` and `nish/net/prefork`), joining the 8 plaintext
   profiles of §3 that need only their routes, `async-db` and `pipelined`,
-  with one worker a core, pinned and steered, and passing `validate.sh` in an
+  with one worker a core, pinned (and steered by CPU until WP109 S2), and passing `validate.sh` in an
   HttpArena checkout at a named commit. A `tests/link/` case checks the
   routes' answers over loopback, as `tfb_entry` does for TechEmpower's.
 - **S2, the profiles that wait on other packages**, one stage per
