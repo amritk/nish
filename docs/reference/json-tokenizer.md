@@ -214,7 +214,7 @@ class JsonLimits
 | --- | --- |
 | `new JsonLimits()` | The defaults, `JSON_DEFAULT_*`. |
 | `maxDepth: i32` | Containers open at once; the tokenizer allocates one byte of stack per level, once. |
-| `maxMultipleOfSteps: i32` | Steps of division that `multipleOf` constraints may take over one input, on `f64` and `JsonNumber` fields together, counted as `jsonNumberBytesMultipleOfSteps` counts them. A value whose division would pass it fails its `multipleOf` (`JSON_DECODE_CONSTRAINT`). A value costs about its digits plus the places between its last digit and the divisor's, times the divisor's digits when it has more than 18, so a program that raises `maxTotalBytes` for a body full of them raises this. |
+| `maxMultipleOfSteps: i32` | Steps of division that `multipleOf` constraints may take over one input, on `f64` and `JsonNumber` fields together, counted as `jsonNumberDivideSteps` counts them. A value whose division would pass it fails its `multipleOf` (`JSON_DECODE_CONSTRAINT`). A value costs about its digits plus the places between its last digit and the divisor's, times the divisor's digits when it has more than 18, so a program that raises `maxTotalBytes` for a body full of them raises this. |
 | `maxNumberBytes: i32` | Bytes in one number, sign and exponent included. |
 | `maxStringBytes: i32` | Raw bytes between a string's quotes, escapes counted as written. |
 | `maxTotalBytes: i32` | Bytes in the window handed to the constructor or to `reset`. |

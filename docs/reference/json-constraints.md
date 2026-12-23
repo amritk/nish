@@ -54,7 +54,7 @@ class User {
 
 <scalar-card title="json​Check​Multiple​Of" icon="phosphor/regular/function" href="#jsoncheckmultipleof">
 
-`multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on the token's text; a number `jsonNumberBytesMultipleOf` cannot decide fails, as does one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
+`multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on the token's text; a number `jsonNumberMultipleOf` cannot decide fails, as does one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
 
 </scalar-card>
 
@@ -276,8 +276,8 @@ The `maxLength`, or `-1` for none.
 ### jsonCheckMultipleOf
 
 `multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on
-the token's text; a number `jsonNumberBytesMultipleOf` cannot decide fails, as
-does one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
+the token's text; a number `jsonNumberMultipleOf` cannot decide fails, as does
+one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
 
 ```ts
 const jsonCheckMultipleOf: (

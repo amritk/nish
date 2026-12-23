@@ -5,9 +5,13 @@ import {
   JSON_NUMBER_ERR_EXPONENT,
   JSON_NUMBER_ERR_GAP,
   JSON_NUMBER_ERR_SYNTAX,
-  JsonNumberDivision,
+  JsonNumberBytes,
+  JsonNumberParts,
+  JsonNumberString,
   jsonNumberCanonical,
   jsonNumberCompare,
+  jsonNumberDivide,
+  jsonNumberDivideSteps,
   jsonNumberMultipleOf,
 } from "nish/json-number";
 import { Suite } from "nish/testing";
@@ -134,7 +138,15 @@ const jnMultipleOfRefusals = (t: Suite): void => {
 
 const jnSteps = (value: string, divisor: string): i32 => {
   const src = jnBytes(value);
-  return new JsonNumberDivision(src, 0, toI32(src.length), divisor).steps();
+  const text = new JsonNumberBytes(src, 0, toI32(src.length));
+  const by = new JsonNumberString(divisor);
+  return jsonNumberDivideSteps(new JsonNumberParts<JsonNumberBytes>(text), new JsonNumberParts<JsonNumberString>(by));
+};
+
+const jnMultipleInside = (src: u8[], from: i32, to: i32, divisor: string): i32 => {
+  const text = new JsonNumberBytes(src, from, to);
+  const by = new JsonNumberString(divisor);
+  return jsonNumberDivide(text, new JsonNumberParts<JsonNumberBytes>(text), by, new JsonNumberParts<JsonNumberString>(by));
 };
 
 const jnByteRange = (t: Suite): void => {
@@ -149,13 +161,13 @@ const jnByteRange = (t: Suite): void => {
   t.eqI32("steps: a zero divisor", jnSteps("1", "0"), JSON_NUMBER_ERR_DIVISOR);
   t.eqI32("steps: the value's syntax", jnSteps("1.", "1"), JSON_NUMBER_ERR_SYNTAX);
   const src = jnBytes("[90.75,8]");
-  t.eqI32("bytes: 90.75 in an array is one of 0.25", new JsonNumberDivision(src, 1, 6, "0.25").multipleOf(), 1);
-  t.eqI32("bytes: and not one of 0.5", new JsonNumberDivision(src, 1, 6, "0.5").multipleOf(), 0);
-  t.eqI32("bytes: 90 alone is one of 45", new JsonNumberDivision(src, 1, 3, "45").multipleOf(), 1);
-  t.eqI32("bytes: a range that takes in the comma", new JsonNumberDivision(src, 1, 7, "1").multipleOf(), JSON_NUMBER_ERR_SYNTAX);
-  t.eqI32("bytes: an empty range", new JsonNumberDivision(src, 1, 1, "1").multipleOf(), JSON_NUMBER_ERR_SYNTAX);
-  t.eqI32("bytes: a range before the array", new JsonNumberDivision(src, -1, 3, "1").multipleOf(), JSON_NUMBER_ERR_SYNTAX);
-  t.eqI32("bytes: a range past its end", new JsonNumberDivision(src, 7, 10, "1").multipleOf(), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: 90.75 in an array is one of 0.25", jnMultipleInside(src, 1, 6, "0.25"), 1);
+  t.eqI32("bytes: and not one of 0.5", jnMultipleInside(src, 1, 6, "0.5"), 0);
+  t.eqI32("bytes: 90 alone is one of 45", jnMultipleInside(src, 1, 3, "45"), 1);
+  t.eqI32("bytes: a range that takes in the comma", jnMultipleInside(src, 1, 7, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: an empty range", jnMultipleInside(src, 1, 1, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: a range before the array", jnMultipleInside(src, -1, 3, "1"), JSON_NUMBER_ERR_SYNTAX);
+  t.eqI32("bytes: a range past its end", jnMultipleInside(src, 7, 10, "1"), JSON_NUMBER_ERR_SYNTAX);
 };
 
 export const jnUnits = (t: Suite): void => {
