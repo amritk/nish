@@ -1084,6 +1084,21 @@
                           ]
                         }
                       },
+                      "/nish-string": {
+                        "type": "page",
+                        "title": "nish:string",
+                        "filepath": "docs/reference/nish-string.md",
+                        "head": {
+                          "title": "nish:string · Nish",
+                          "meta": [{ "property": "og:title", "content": "nish:string" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/builtins/nish-string"
+                            }
+                          ]
+                        }
+                      },
                       "/nish-term": {
                         "type": "page",
                         "title": "nish:term",

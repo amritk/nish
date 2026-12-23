@@ -14,7 +14,7 @@ The normative rules: what the compiler accepts and what it means.
 
 <scalar-card title="Builtins" icon="phosphor/regular/cube" href="builtins.md">
 
-The globals and the 12 `nish:` modules that come with the compiler.
+The globals and the 13 `nish:` modules that come with the compiler.
 
 </scalar-card>
 
@@ -107,6 +107,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish:region`](nish-region.md) | Memory a program frees when it says so: an arena of its own, reached through a handle, so that what lives and dies together goes back with one `free` where the thread's arena would hold it until the program ends. |
 | [`nish:secret`](nish-secret.md) | Key material as an opaque value that the checker keeps from leaving the program by any road but one, and that is zeroed, with a store no optimiser may remove, before the function that made it lets go of it. |
 | [`nish:simd`](nish-simd.md) | Sixteen-byte vectors of one lane type, and the lane-wise operations on them, each lowered to target-independent LLVM vector IR. |
+| [`nish:string`](nish-string.md) | A string built piece by piece, whose bytes stay outside the arena. |
 | [`nish:term`](nish-term.md) | Terminal input for a full-screen program: read a key the moment it is pressed, wait for one with a timeout that doubles as a frame clock, and ask the terminal whether it is one, how big it is, and to stop echoing. |
 | [`nish:unsafe`](nish-unsafe.md) | Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, bytes copied out of and into C memory, and the errno a C call left. |
 

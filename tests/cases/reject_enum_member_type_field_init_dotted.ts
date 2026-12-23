@@ -1,14 +1,19 @@
-// A dotted field initializer whose receiver is not an enum is still refused:
-// only literals and enum members fold to a constant.
+// A dotted field initializer that is not an enum member is evaluated, and its
+// value is still held to the field's member type: `current.kind` may be any
+// member of `Kind`, so it is no `Kind.Array`.
 enum Kind {
   Scalar,
   Array,
 }
 
-const name: string = "ab";
-
-class Counter {
-  n: i32 = name.length;
+class Shape {
+  kind: Kind = Kind.Scalar;
 }
 
-export const test = (): number => new Counter().n + (Kind.Array === Kind.Array ? 1 : 0);
+const shape = (): Shape => new Shape();
+
+class Row {
+  kind: Kind.Array = shape().kind;
+}
+
+export const test = (): number => (new Row().kind === Kind.Array ? 1 : 0);

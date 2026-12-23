@@ -2835,8 +2835,8 @@ and their `.ll` goldens are byte-identical files.
     enum or one of its member types: `readonly kind: Kind = Kind.If` stores the
     integer before the constructor runs, as a numeric literal would
     (`enum_member_type_slots`). Another enum's member, a member the enum does
-    not declare, a member given to a number field and any other dotted
-    initializer are refused (`reject_enum_member_type_field_init_enum`,
+    not declare, a member given to a number field, and a value of the enum
+    given to a field of one member are refused (`reject_enum_member_type_field_init_enum`,
     `_field_init_level`, `_field_init_unknown`, `_field_init_i32`,
     `_field_init_dotted`).
   - **Typed JSON refuses a member-typed field** (`tests/cases/json_reject_enum_member`):
@@ -3618,32 +3618,51 @@ class Point {
 
 - **Fields** need a type annotation (`` Field `x` of class `Point` needs a type annotation ``,
   `tests/cases/reject_cls_field_no_type`). An initializer is one of
-  (`tests/cases/cls_initializers`, `cls_field_init`):
+  (`tests/cases/cls_initializers`, `cls_field_init`, `cls_field_init_evaluated`,
+  `cls_field_init_new`, `cls_field_init_no_ctor`, `cls_field_init_shadow`):
   - a literal (a number, a negated number, a string, or a boolean) of the
     field's type, or `null`, or an enum member;
   - `[]` when the field's type is an array (`kind: i32[] = []`): a fresh,
     empty array of the declared element type, one per object;
-  - `new C(args)` (`child: Leaf = new Leaf(0)`) where `C` is a class with no
-    type parameters and the field's type is `C` or `C | null` (not a union or
-    interface `C` converts to), and each argument is itself a literal or enum
-    member of its parameter's type.
+  - any other expression of the field's type that reads neither `this` nor
+    the constructor's parameters or locals: a call (`id: i32 = nextId()`), a
+    `new` of a collection (`seen: Map<string, i32> = new Map<string, i32>()`,
+    `cells: i32[] = new Array<i32>(16)`), an array literal with elements, a
+    `new` of a class whose arguments are computed, a module constant.
 
-  **An initializer reads nothing.** It may not name `this`, a constructor
-  parameter, another field, a local or a module constant; an argument of its
-  `new` is a literal too. Anything else, a call that is not `new` included,
-  is `initializers must be literals` *(CLI only)*
-  (`reject_cls_field_init_call`, `reject_cls_field_init_new_arg`), and a `new`
-  of a generic, handle or layout class is refused the same way
-  (`reject_cls_field_init_new_generic`). Assign a value computed from those
-  in the constructor. The constructor stores every initializer before the
-  first statement of its body, in declaration order; a class without a
-  constructor stores them at its `new`. So a class whose initializers
-  construct the class itself, directly or through another class's
+  The constructor runs every initializer before the first statement of its
+  body, in declaration order; a class without a constructor runs them at its
+  `new`. An initializer that names `this` is refused
+  (`` its initializer reads `this`, whose fields are not all stored when it runs ``,
+  `reject_cls_field_init_reads_this`), and so is one that names a parameter
+  or a local of the constructor, which the initializer runs before
+  (`` reads `size`, which the constructor declares ``,
+  `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
+  assign those in the constructor. A name an arrow in the initializer
+  declares itself is the arrow's from its declaration to the end of its
+  block, loop or `if` arm, whatever the constructor calls its own
+  (`cls_field_init_shadow`); read outside that, it is still the constructor's
+  (`reject_cls_field_init_reads_before_local`,
+  `reject_cls_field_init_reads_iterable`,
+  `reject_cls_field_init_reads_other_arm`). A `new` of a handle class is
+  `initializers must be literals` *(CLI only)*
+  (`reject_cls_field_init_handle`), a field of a C struct layout takes no
+  initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,
+  `reject_cls_field_init_evaluated_layout`), and a field holding a
+  `Secret` takes only a literal (`` holds a secret, so its initializer must be a literal ``,
+  `reject_cls_field_init_secret`). A class kept in root storage still may
+  not reach a `Map` (`reject_cls_field_init_root_map`), and module storage
+  holds no class (`reject_cls_field_init_storage`). A class whose initializers
+  construct the class itself, directly or through another class's literal
   initializers, would construct forever, and is refused
-  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`),
+  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`,
+  `reject_cls_field_init_cycle_arg`),
   once per loop however many classes are on it (`tests/link/cls_field_init_cycle`).
+  Only a `new` written in an initializer is followed: one reached through a
+  call (`n = mk()`, where `mk` returns `new B()`) is not refused, and the
+  program recurses until its stack runs out, as any unbounded recursion does.
   An exported class with no constructor, and an exported generic class, has
-  its initializers run in the module that builds it, so a class they
+  its literal initializers run in the module that builds it, so a class they
   construct is exported too (`` `Pin` is not exported, but this class's
   initializers run in the module that builds it ``,
   `tests/link/cls_field_init_private`, `reject_cls_field_init_private`).
@@ -10687,9 +10706,9 @@ enclosing function
 
 The builtins backed by the C runtime can be imported instead of reached for as
 globals. `nish:` is the only bare specifier the language accepts; but for
-`nish:secret` and `nish:region`, which have source behind them
-([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion)), it
-resolves to no file, and the import *renames a builtin rather than introducing one* —
+`nish:secret`, `nish:region` and `nish:string`, which have source behind
+them ([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion),
+[Builders](#builders-nishstring)), it resolves to no file, and the import *renames a builtin rather than introducing one* —
 the call checks through the same rule and emits the same IR as the global
 spelling, which `tests/run.js` pins by compiling `tests/cases/io_nish_import`
 and `io_nish_import_global` and comparing the two bodies.
@@ -10701,6 +10720,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:io`](reference/nish-io.md) | standard output and error, panic |
 | [`nish:secret`](reference/nish-secret.md) | secrets that are wiped |
 | [`nish:region`](reference/nish-region.md) | region allocation |
+| [`nish:string`](reference/nish-string.md) | building a long text piece by piece |
 | [`nish:net`](reference/nish-net.md) | sockets and the readiness loop |
 | [`nish:term`](reference/nish-term.md) | terminal input |
 | [`nish:unsafe`](reference/nish-unsafe.md) | unchecked access, wrapping arithmetic |
@@ -10726,12 +10746,15 @@ import of a [removed `…Result` name](#the-removed-result-names) is refused.
 `writeBytes`, `panic`.
 
 **[`nish:secret`](reference/nish-secret.md)** exports `Secret`, `secret`,
-`expose`, `exposeWith`, `wipe`. It is the one module with source behind it
+`expose`, `exposeWith`, `wipe`. It has source behind it
 ([Secrets](#secrets-nishsecret)).
 
 **[`nish:region`](reference/nish-region.md)** exports `Region`, `region`,
 `regionWith`, `enter`, `enterWith`, `free`. It has source behind it too
 ([Regions](#regions-nishregion)).
+
+**[`nish:string`](reference/nish-string.md)** exports `Builder`, `builder`.
+It is the third with source behind it ([Builders](#builders-nishstring)).
 
 **[`nish:net`](reference/nish-net.md)** exports `netAddress`,
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
@@ -12429,6 +12452,102 @@ what a callee answers from outside). A number, a `boolean`, an `enum` and a
   throw. `--emit-ts` output is different: the runtime it imports
   (`nish/runtime`) has no regions yet, so it refuses the module (NL4015,
   `reject_emit_ts_region`).
+
+### Builders: `nish:string`
+
+A builder collects text a piece at a time and keeps its bytes outside the
+arena. A loop that appends to a builder made before it therefore still gives
+its own memory back after every pass, where `s = s + piece` and
+`parts.push(piece)` hold every piece until the function returns.
+
+Reference: [`nish:string`](reference/nish-string.md).
+
+```ts
+import { builder } from "nish:string"
+
+const interfaceText = (name: string, fields: readonly string[]): string => {
+  const out = builder()
+  out.append(`export interface ${name} {\n`)
+  for (const field of fields) {
+    out.append(`  ${field}: string;\n`)
+  }
+  out.append("}\n")
+  return out.toString()
+}
+```
+
+| Export | Meaning |
+| --- | --- |
+| `builder()` | a new, empty `Builder`. It has no block of bytes until the first append or `reserve` |
+| `b.append(text)` | adds `text`. A template literal adds its parts one by one, with no temporary string |
+| `b.appendBytes(bytes, start, end)` | adds `bytes[start]` up to, but not including, `bytes[end]`; a range that is not `0 <= start <= end <= bytes.length` stops the program |
+| `b.appendBuilder(other)` | adds what `other` holds now; `other` may be `b` |
+| `b.toString()` | the text as a new string: one copy, in the arena. The builder can still be used |
+| `b.clear()` | empties the builder and keeps its block for the next text |
+| `b.reserve(bytes)` | makes room for `bytes` bytes in total, never less than it has |
+| `b.length` | how many UTF-8 bytes it holds |
+
+**`append` of a template literal builds no string for the literal.** Every part is evaluated
+first, from left to right, and then each is appended in order. A string part is
+copied into the builder, and a number is written straight into it, in the form
+the template would give it. A part that reads or appends to `b` itself runs
+before this `append` adds anything (`tests/cases/mem_builder_template`). A part
+whose value has to be computed as a string first, such as a call that answers
+one, still allocates that string.
+
+**A builder has no `close`.** It lives as long as the memory its `builder()`
+call allocated: the function, loop pass, `using a = arena()` block or
+`nish:region` that gives that memory back frees the builder's block too
+(`tests/cases/mem_builder_scopes`, `tests/cases/mem_builder_region`). A builder
+that is returned or stored in an object lives as long as that object, and one
+made where nothing gives memory back lives until the program ends. Code that
+makes no builder pays nothing: only a scope that may have made one checks, with
+one load and one compare, whether there is a block to free. `--emit-arena`
+lists those scopes under an optional `"builders"` key of the function's record,
+one `{"scope","line","column"}` each, where `scope` is `function`, `pass` or
+`block`; a function with none has no such key. A call that answers a string may
+also free the builders its callee left, and the key does not list those calls.
+
+| Refused | Code |
+| --- | --- |
+| `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2912** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
+| an import of the module as `nish/string` | **NL2917** (`builder_reject_std_name`) |
+| a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2913** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
+| the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
+| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
+| `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
+
+- **A capture is seen only on a function handed over by itself.** The type of a
+  function does not say what it captured, so one that captured a builder and
+  sits in a record or an array given to `spawn` is not refused. Do not hand one
+  to a task that way: the builder is still the spawner's.
+- **A function that frees its builders and calls itself keeps a stack frame for
+  every call.** Such a function is not turned into a loop
+  (`tests/cases/mem_builder_recursion`), and it need not make the builder
+  itself: calling a function that does is enough, even one that answers a
+  `string`. Write a deep recursion of that kind, such as
+  `return text(n).length + down(n - 1)`, as a loop.
+- **A `builder()` call is an allocation like any other.** One that outlives its
+  `using a = arena()` block or its region is refused with that construct's own
+  codes, NL2418 to NL2421 for the block and NL2609 and NL2610 for the region.
+- **`length` is the only field.** Any other name is an unknown field
+  (`reject_builder_field`), and a spread of a builder is refused
+  (`reject_builder_spread`).
+- **A builder holds at most 2,147,483,647 bytes.** An append past that stops
+  the program as running out of memory does, with exit status 1. A bad
+  `appendBytes` range stops it with
+  `slice out of range: [start, end) of length n`.
+- **An `appendBytes` range is the caller's to prove.** Its check is a caller
+  contract, so a call whose range the compiler can prove passes the default
+  build, and one it cannot is a panic site at that call, which `--allow-panics`
+  admits. Test the range first, or pass `0` and `bytes.length`.
+- Under Node, and in `--emit-ts` output, a builder is a list of parts that
+  `toString()` joins, and `length` still counts UTF-8 bytes. The one
+  difference is `appendBytes` with bytes that are not UTF-8, such as a range
+  that cuts a character in two: there each broken sequence reads back as U+FFFD,
+  where native code keeps the bytes as they are. `length` is the same in both.
 
 ### `process`
 

@@ -34269,6 +34269,20 @@ const DECLARED = [
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
   })),
+  // WP65 S3 (#1889): a class field initializer that is not a literal runs before the constructor body, so programs the reference refuses now compile.
+  ...[
+    "tests/cases/cls_field_init_evaluated.ts",
+    "tests/cases/cls_field_init_new.ts",
+    "tests/cases/cls_field_init_no_ctor.ts",
+    "tests/cases/cls_field_init_shadow.ts",
+    "tests/cases/fnref_row_field_init.ts",
+    "docs/cookbook/cls-field-init-evaluated.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its classes initialize fields with calls, function names, `new Map`, `new Array(n)` or `new C(...)` of computed arguments, which the reference refuses as initializers that must be literals",
+  })),
   // PKI-28: std/crypto/pki.ts imports the new nish/crypto/public-suffix, so every program that reaches it writes one more module.
   {
     file: "public-suffix.ll",
@@ -34456,6 +34470,25 @@ const DECLARED = [
       "tests/link/std_yaml_lines_native/main.ts": ["exit"],
     }
   ),
+  // WP56 S2: the string builder's own programs. The reference has no `nish:string`.
+  ...[
+    "bench/builder-loop.ts",
+    "docs/cookbook/mem-builder.ts",
+    "tests/cases/mem_builder_api.ts",
+    "tests/cases/mem_builder_await.ts",
+    "tests/cases/mem_builder_pass_scope.ts",
+    "tests/cases/mem_builder_recursion.ts",
+    "tests/cases/mem_builder_region.ts",
+    "tests/cases/mem_builder_scopes.ts",
+    "tests/cases/mem_builder_template.ts",
+    "tests/link/builder_export_header/main.ts",
+    "tests/link/builder_export_hidden/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "builder() from nish:string",
+    why: "a program new in this change: it imports `nish:string`, which the reference refuses as an unknown builtin module",
+  })),
   // The same export seen from every other importer of nish/text: one `define` line of text.ll.
   {
     changelog: "zero-based lines and UTF-16 columns",
@@ -34479,6 +34512,66 @@ const DECLARED = [
     changelog: "write lengths and Postgres integers two digits a step",
     why: "a case new in this change that imports the HTTP/1 codecs: the reference's std/ lacks structs they have gained since, so the header names and orders them differently",
   },
+  // WP109 S5 (#3764): bench/std-net-static.ts is new, so it meets the std/ changes since the last release for the first time.
+  {
+    program: "bench/std-net-static.ts",
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows; getU32BE there now reads its word with shifts",
+  },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "bench/std-net-static.ts": ["zlib.ll"] }
+  ),
+  {
+    program: "bench/std-net-static.ts",
+    file: "std-net-static.h",
+    changelog: "encode URL components, query pairs and form bodies",
+    why: "nish/net/url gains the class FormWriter, so the header generated for a program that reaches the module declares its struct, and every line after it moves down",
+  },
+  ...["http2-tls.ll", "std-net-static.ll"].map((file) => ({
+    program: "bench/std-net-static.ts",
+    file,
+    changelog: "for-of in place of index loops that only read the element",
+    why: "TlsTcpServer.enableTickets, HttpServer.h2Grow and h2Widen and Http3Server.unmark loop with a for-of, so each is inferred with a different attribute set and its declaration here names another attribute group; the groups themselves are the same",
+  })),
+  {
+    program: "bench/std-net-static.ts",
+    file: "static.ll",
+    changelog: "ask a static file its time only when it is the file sent",
+    why: "staticResolve resolves the compressed siblings before the file and reads a modification time only for the one it sends, so its slots and blocks are reordered and one fileMtime call goes; the declarations of the functions std/ rewrote as a for-of name another attribute group",
+  },
+  // `PreforkConfig` gains `steer`.
+  ...["tests/link/net_prefork_checked/main.ts", "tests/link/net_prefork_try_supervise/main.ts"].flatMap((program) =>
+    ["main.ll", "main.h"].map((file) => ({
+      program,
+      file,
+      changelog: "spread connections over every worker",
+      why: "`PreforkConfig` gains `steer`, so it grows from 56 to 64 bytes, and the program that lays one out and its header move",
+    }))
+  ),
+  {
+    program: "tests/link/net_prefork_pin/main.ts",
+    file: "exit",
+    changelog: "spread connections over every worker",
+    why: "the program sets `PreforkConfig.steer`, which the seed's nish/net/prefork does not declare, so only the candidate compiles it",
+  },
+  ...["bytes.ll", "prefork.ll", "server.ll", "main.h"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "spread connections over every worker",
+    why: "a case new in this change that imports nish/net/prefork and nish/bytes: the reference ships the older std/, whose `PreforkConfig` has no `steer` and whose nish/bytes lacks strings added since",
+  })),
+  ...["db.ll", "grpc.ll", "http2-tls.ll", "main.ll", "static.ll"].map((file) => ({
+    program: "tests/link/net_prefork_spread/main.ts",
+    file,
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/http-server.ts, std/net/http3-server.ts or std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names another attribute group",
+  })),
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
+  ),
 ]
 
 /**
