@@ -209,8 +209,9 @@ const writeHash = (cert: u8[], hash: readonly u8[]): boolean => {
  * the session could not be opened. Datagrams left from an earlier session,
  * read or not, are dropped, and both counts start again from 0.
  *
- * A URL starting with `/` is the page's own host over `https:`; an `https:`
- * URL is used as given, and the page refuses any other.
+ * A whole URL must be `https:`, and the page refuses any other. Anything else
+ * is read against the page's own URL, as a link's is, and over `https:`:
+ * `/path` is the page's own host, and `//host/path` is another one.
  *
  * @param url - where to connect: `/path`, or a whole `https:` URL
  * @param certHash - the SHA-256 of the server's certificate, 32 bytes, for a
@@ -218,7 +219,7 @@ const writeHash = (cert: u8[], hash: readonly u8[]): boolean => {
  *   an ECDSA P-256 one valid for at most 14 days. Empty for the browser's
  *   normal certificate check
  * @returns true when the request was made; false when a session is already
- *   open or on its way, `url` is longer than `DATAGRAM_URL`
+ *   open, on its way or asked for, `url` is longer than `DATAGRAM_URL`
  *   (`datagramLastError()` is then `DATAGRAM_TOO_LONG`), or `certHash` is
  *   neither empty nor 32 bytes (`DATAGRAM_BAD_HASH`)
  */
@@ -226,6 +227,10 @@ export const datagramConnect = (url: string, certHash: readonly u8[]): boolean =
   writeWord(DATAGRAM_CTRL, DATAGRAM_WORD_LAST_ERROR, 0)
   const state: i32 = readWord(DATAGRAM_CTRL, DATAGRAM_WORD_STATE)
   if (state !== DATAGRAM_IDLE && state !== DATAGRAM_CLOSED) {
+    return false
+  }
+  if (readWord(DATAGRAM_CTRL, DATAGRAM_WORD_REQUEST) !== 0) {
+    // The page has yet to read the URL and hash of the last connect.
     return false
   }
   if (!writeHash(DATAGRAM_CERT, certHash)) {
@@ -351,9 +356,9 @@ export const datagramLastError = (): i32 => readWord(DATAGRAM_CTRL, DATAGRAM_WOR
 /**
  * Asks the page to close the session. The page acts before the next step, and
  * the state is then `DATAGRAM_CLOSED` with the reason `DATAGRAM_ENDED`.
- * Datagrams sent in this step go out first, and may still be lost. Without a
- * session (idle or closed, or one `datagramConnect` asked for in this same
- * step) it does nothing.
+ * Datagrams sent in this step go out first, and may still be lost. A
+ * `datagramConnect` the page has not acted on yet is taken back: no session
+ * is opened and the state stays as it was. Without a session it does nothing.
  *
  * @param code - the application's own code for the server, 0 or more; the
  *   page sends 0 in place of a negative one
@@ -361,7 +366,11 @@ export const datagramLastError = (): i32 => readWord(DATAGRAM_CTRL, DATAGRAM_WOR
 export const datagramClose = (code: i32): void => {
   const state: i32 = readWord(DATAGRAM_CTRL, DATAGRAM_WORD_STATE)
   if (state !== DATAGRAM_CONNECTING && state !== DATAGRAM_OPEN) {
-    // Nothing to close, and the code a closed session ended with stays.
+    // No session yet: take back a connect the page has not acted on. The code
+    // a closed session ended with stays.
+    if (readWord(DATAGRAM_CTRL, DATAGRAM_WORD_REQUEST) === DATAGRAM_REQUEST_CONNECT) {
+      writeWord(DATAGRAM_CTRL, DATAGRAM_WORD_REQUEST, 0)
+    }
     return
   }
   writeWord(DATAGRAM_CTRL, DATAGRAM_WORD_CLOSE_CODE, code)

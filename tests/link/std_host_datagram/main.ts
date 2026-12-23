@@ -21,6 +21,11 @@ import {
 } from "nish/host/datagram"
 import { Suite } from "nish/testing"
 
+// A page's game keeps its buffers in module storage, which may only be lent to
+// a parameter that is indexed or measured. Both halves must take it.
+const PINNED = new Array<u8>(32)
+const MESSAGE = new Array<u8>(16)
+
 export const main = (): number => {
   const t = new Suite("datagram-native")
   const hello: u8[] = [104, 105]
@@ -36,6 +41,8 @@ export const main = (): number => {
   t.eqI32("connect: still idle", datagramState(), DATAGRAM_IDLE)
 
   t.eqBool("send: refused", datagramSend(hello, 0, 2), false)
+  t.eqBool("module storage: the hash, a send and a receive all take it",
+    datagramConnect("/game", PINNED) || datagramSend(MESSAGE, 0, 2) || datagramReceive(MESSAGE, 0) !== DATAGRAM_EMPTY, false)
   t.eqI32("send: unsupported", datagramLastError(), DATAGRAM_UNSUPPORTED)
   t.eqI32("send: no size is sendable", datagramMaxSize(), 0)
 

@@ -88,7 +88,11 @@ const refuse = (ctrl: Int32Array): boolean => {
   return false
 }
 
-/** Takes an argument a native build has no use for: both twins keep one signature (NL3063). */
+/**
+ * Takes an argument a native build has no use for: both twins keep one
+ * signature (NL3063). An array is named by its length, since passing it here
+ * would refuse a caller's module storage, which the wasm32 twin takes (NL2684).
+ */
 const unused = <T>(_value: T): void => {
   // Nothing to do: the argument is only named.
 }
@@ -102,7 +106,7 @@ const unused = <T>(_value: T): void => {
  */
 export const datagramConnect = (url: string, certHash: readonly u8[]): boolean => {
   unused(url)
-  unused(certHash)
+  unused(certHash.length)
   return refuse(DATAGRAM_CTRL)
 }
 
@@ -115,7 +119,7 @@ export const datagramConnect = (url: string, certHash: readonly u8[]): boolean =
  * @returns false, with `datagramLastError()` set to `DATAGRAM_UNSUPPORTED`
  */
 export const datagramSend = (src: readonly u8[], at: i32, n: i32): boolean => {
-  unused(src)
+  unused(src.length)
   unused(at)
   unused(n)
   return refuse(DATAGRAM_CTRL)
@@ -129,7 +133,7 @@ export const datagramSend = (src: readonly u8[], at: i32, n: i32): boolean => {
  * @returns `DATAGRAM_EMPTY`
  */
 export const datagramReceive = (dst: u8[], at: i32): i32 => {
-  unused(dst)
+  unused(dst.length)
   unused(at)
   return DATAGRAM_EMPTY
 }

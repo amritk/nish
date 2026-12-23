@@ -3447,7 +3447,7 @@ them between steps.
 
 | Call | Does |
 | --- | --- |
-| `datagramConnect(url, certHash)` | asks the page to open a session; `false` when one is open or on its way, the URL is past 1,024 bytes, or `certHash` is neither empty nor 32 bytes |
+| `datagramConnect(url, certHash)` | asks the page to open a session; `false` when one is open, on its way or asked for, the URL is past 1,024 bytes, or `certHash` is neither empty nor 32 bytes |
 | `datagramSend(src, at, n)` | queues `n` bytes of `src` from `at` as one datagram; `false` when it was not queued |
 | `datagramReceive(dst, at)` | copies the oldest datagram into `dst` and answers its length, `DATAGRAM_EMPTY` (-1) with none waiting, or `DATAGRAM_SHORT` (-2) when `dst` is too small (the datagram stays) |
 | `datagramState()` | `DATAGRAM_IDLE`, `DATAGRAM_CONNECTING`, `DATAGRAM_OPEN` or `DATAGRAM_CLOSED` |
@@ -3456,13 +3456,15 @@ them between steps.
 | `datagramCloseReason()` | why there is no session, once the state is `DATAGRAM_CLOSED` |
 | `datagramCloseCode()` | the code the session was closed with, when the reason is `DATAGRAM_ENDED` |
 | `datagramLastError()` | why the last connect or send answered `false`: `DATAGRAM_TOO_LONG`, `DATAGRAM_BAD_HASH`, `DATAGRAM_UNSUPPORTED`, or 0 for a reason that may pass |
-| `datagramClose(code)` | asks the page to close the session with a code of the application's own, 0 or more |
+| `datagramClose(code)` | asks the page to close the session with a code of the application's own, 0 or more; takes back a connect the page has not acted on |
 
 The page acts between steps, so nothing changes during one: after
 `datagramConnect` answers `true` the state still reads as before, and a later
-step sees it move. A URL starting with `/` is the page's own host over
-`https:`, a whole `https:` URL is used as given, and the page refuses any
-other. `certHash` is the SHA-256 of a self-signed certificate, for a server
+step sees it move. A `nish/gfx` page acts between frames, and a frame may hold
+several steps. A whole URL must be `https:`, and the page refuses any other.
+Anything else is read against the page's own URL, as a link's is, and over
+`https:`: `/path` is the page's own host, and `//host/path` is another one.
+`certHash` is the SHA-256 of a self-signed certificate, for a server
 with no other kind; an empty array asks for the browser's normal check. A
 browser accepts a pinned hash only for an ECDSA P-256 certificate valid for at
 most 14 days.
@@ -3515,19 +3517,18 @@ import {
 
 const POSITION: readonly u8[] = [1, 0, 10, 0, 20];
 
-// No pinned certificate: the browser's normal check.
-const ANY_CERTIFICATE: readonly u8[] = [];
-
 // Called once a step by the page's loop; answers how many datagrams it read.
 const step = (message: u8[]): i32 => {
   let received: i32 = 0;
   if (datagramState() === DATAGRAM_IDLE) {
-    datagramConnect("/play", ANY_CERTIFICATE);
+    // `[]`: no pinned certificate, the browser's normal check.
+    datagramConnect("/play", []);
   }
   if (datagramState() === DATAGRAM_OPEN) {
     datagramSend(POSITION, 0, 5);
   }
-  while (datagramReceive(message, 0) >= 0) {
+  // Up to 64 a step, the most the page holds for one.
+  while (received < 64 && datagramReceive(message, 0) >= 0) {
     received += 1;
   }
   return received;

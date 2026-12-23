@@ -220,7 +220,17 @@ const world = (options = {}) => {
     [game.dial(0, 32), game.lastError(), w[REQUEST], w[URL_LENGTH], Array.from(bytes("DATAGRAM_URL").subarray(0, 5)), Array.from(bytes("DATAGRAM_CERT")), game.state()],
     [1, 0, 1, 5, [47, 103, 97, 109, 101], [1, ...HASH], IDLE],
   );
-  w[REQUEST] = 0;
+  eq(
+    "module: a second connect before the page has acted is refused, and the first one's URL and hash stay",
+    [game.dial(1, 0), game.lastError(), w[REQUEST], w[URL_LENGTH], Array.from(bytes("DATAGRAM_CERT"))],
+    [0, 0, 1, 5, [1, ...HASH]],
+  );
+  game.hangUp(3);
+  eq(
+    "module: a close before the page has acted takes the connect back, and the state and the close code stay",
+    [w[REQUEST], w[CLOSE_CODE], game.state()],
+    [0, 0, IDLE],
+  );
   w[STATE] = CONNECTING;
   eq(
     "module: while connecting a second connect and a send are refused, with no request made and the URL left",
@@ -295,6 +305,7 @@ const world = (options = {}) => {
   ring[4] = 4;
   ring[8] = 100;
   eq("module: a corrupt DATAGRAM_IN reads as empty and is emptied", [game.take(0), inbound.peekLength()], [EMPTY, -1]);
+  w[REQUEST] = 0;
   // Building the long path allocates, and the memory may have grown: a fresh view.
   eq(
     "module: a path of exactly 1024 bytes is taken",

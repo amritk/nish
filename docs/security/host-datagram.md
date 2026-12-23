@@ -106,7 +106,9 @@ module refused answered `false`, and is not counted either.
 
 ### The session goes where the program or the page said
 
-Only `https:` is opened, from a whole URL or a path read against the page's own
+Only `https:` is opened, from a whole URL or one read against the page's own, as
+a link's is: `//host/path` names another host, so a program that builds the URL
+from untrusted text chooses its host by more than the scheme
 ("page: only https: is opened, from a whole URL or one read against the page's
 own; anything else is REFUSED"). A page served over `http:` still gets an
 `https:` session.
@@ -121,6 +123,9 @@ A pin is never dropped quietly:
 - A certificate flag that is neither 0 nor 1 opens nothing, rather than opening
   without the pin ("page: a certificate flag that is neither 0 nor 1, and a URL
   length outside its storage, are REFUSED and open nothing").
+- A connect made while the page has yet to read the last one is refused, so it
+  cannot replace that one's hash ("module: a second connect before the page has
+  acted is refused, and the first one's URL and hash stay").
 - A hash that is not 32 bytes is refused by the module ("module: a certificate
   hash of 1, 31 or 33 bytes is refused and makes no request") and by the page
   ("page: attachDatagram refuses a certHash that is not a Uint8Array of 32

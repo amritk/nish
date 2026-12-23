@@ -466,10 +466,11 @@ another. Like the socket, it needs no import declared and no code in the page.
 
 Not every browser has WebTransport, and some networks block the UDP under it.
 The game then finds the state `DATAGRAM_CLOSED`, at the latest 8 seconds after
-it asked, and opens a WebSocket instead. Only the game can do that: it knows
-the other URL, and that its messages mean the same on both.
+it asked unless the page sets `timeoutMs`, and opens a WebSocket instead. Only
+the game can do that: it knows the other URL, and that its messages mean the
+same on both.
 
-<!-- nish:ok -->
+<!-- nish:ok --target wasm32 -->
 ```ts
 import {
   DATAGRAM_CLOSED,
@@ -489,16 +490,14 @@ import {
   socketState,
 } from "nish/host/socket";
 
-// No pinned certificate: the browser's normal check.
-const ANY_CERTIFICATE: readonly u8[] = [];
-
 // One message, received or sent: longer than any the server sends.
 const MESSAGE = new Array<u8>(2048);
 
 // Asks for a session once, then for a socket once if there is no session.
 const connect = (): void => {
   if (datagramState() === DATAGRAM_IDLE) {
-    if (!datagramConnect("/play", ANY_CERTIFICATE) && socketState() === SOCKET_IDLE) {
+    // `[]`: no pinned certificate, the browser's normal check.
+    if (!datagramConnect("/play", []) && socketState() === SOCKET_IDLE) {
       socketConnect("/ws");
     }
   } else if (datagramState() === DATAGRAM_CLOSED && socketState() === SOCKET_IDLE) {

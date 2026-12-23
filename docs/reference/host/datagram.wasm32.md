@@ -207,9 +207,9 @@ connect to is the browser's to decide (a secure page, and its
 
 Asks the page to close the session. The page acts before the next step, and
 the state is then `DATAGRAM_CLOSED` with the reason `DATAGRAM_ENDED`.
-Datagrams sent in this step go out first, and may still be lost. Without a
-session (idle or closed, or one `datagramConnect` asked for in this same
-step) it does nothing.
+Datagrams sent in this step go out first, and may still be lost. A
+`datagramConnect` the page has not acted on yet is taken back: no session
+is opened and the state stays as it was. Without a session it does nothing.
 
 ```ts
 const datagramClose: (code: i32) => void
@@ -261,8 +261,9 @@ step, so the state changes then, not on return: it reads
 the session could not be opened. Datagrams left from an earlier session,
 read or not, are dropped, and both counts start again from 0.
 
-A URL starting with `/` is the page's own host over `https:`; an `https:`
-URL is used as given, and the page refuses any other.
+A whole URL must be `https:`, and the page refuses any other. Anything else
+is read against the page's own URL, as a link's is, and over `https:`:
+`/path` is the page's own host, and `//host/path` is another one.
 
 ```ts
 const datagramConnect: (
@@ -289,7 +290,7 @@ the SHA-256 of the server's certificate, 32 bytes, for a
 <scalar-field name="returns" type="boolean">
 
 true when the request was made; false when a session is already
-  open or on its way, `url` is longer than `DATAGRAM_URL`
+  open, on its way or asked for, `url` is longer than `DATAGRAM_URL`
   (`datagramLastError()` is then `DATAGRAM_TOO_LONG`), or `certHash` is
   neither empty nor 32 bytes (`DATAGRAM_BAD_HASH`)
 
