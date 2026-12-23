@@ -198,8 +198,9 @@ limits and index".
   "credential-keychain: a locked keychain is an error and not a missing secret".
   An item that is gone is `CRED_E_NOT_FOUND`: "credential-keychain: an item
   deleted behind the store's back is not found". A keychain that is not there is
-  `CRED_E_STORE`, and the account is not listed: "a keychain that is not there",
-  "leaves no account".
+  `CRED_E_STORE`: "a keychain that is not there". The account is listed only when
+  `security` was stopped at the deadline, which is what CI's runner does: "lists
+  the account only when security was stopped".
 - **One backend holds an account**: "and does not store over it", both ways round.
 
 ## Guards no test reaches
@@ -226,9 +227,11 @@ no check stages. They were checked by reading only.
   it is for any time in the future.
 - **A failure to lock after `breakLock` removed the lock**: the call gives that
   failure back.
-- **A clean-up of the index that fails** (`addItem`): when `security` refuses a
-  new account and the index then cannot be written, the call answers for
-  `security`, and the account stays listed with no secret.
+- **The clean-up of the index** (`addItem`): when `security` refuses a new
+  account, its line is taken out. CI's runner is stopped at the deadline where a
+  refusal was expected, so no job is known to reach this. When the index then
+  cannot be written, the call answers for `security`, and the account stays
+  listed with no secret.
 - **The wipe of what was read or built** (`secureZero` in `readWhole` and
   `store`): nothing reads the memory back afterwards.
 - **Races between two calls**: a file removed between the check in `get` and its

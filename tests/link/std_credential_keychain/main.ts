@@ -253,7 +253,10 @@ const keychain = (path: string): i32 => {
   const missing = new CredentialStore("nish-missing", CRED_BACKEND_KEYCHAIN, `${path}.none`)
   t.eqStr("a keychain that is not there", putText(missing, "alice", "x"), "STORE")
   console.log(`      ${missing.detail()}`)
-  t.eqI32("leaves no account", toI32(missing.accounts().length), 0)
+  // `security` may refuse it, or ask for one on a screen nobody sees until the
+  // deadline ends it. Stopped, it may have stored the item, so the line stays.
+  const stopped: boolean = missing.detail() === "/usr/bin/security did not finish: status -3"
+  t.eqI32("lists the account only when security was stopped", toI32(missing.accounts().length), stopped ? 1 : 0)
   return t.done()
 }
 

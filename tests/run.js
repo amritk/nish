@@ -71777,7 +71777,9 @@ if (selects("credential-keychain")) {
       // process trying to exit. ps reads the state before the arguments, so a
       // child that ends between the two has a live state and, for its arguments,
       // only its name in parentheses, which is how ps says it could not read them.
-      const ended = ({ stat, args }) => /^Z|^.\S*E/.test(stat) || args === "(security)" || args === "(store)"
+      // It prints `<defunct>` for a zombie. Nothing else is left out.
+      const unread = ["(security)", "(store)", "<defunct>"]
+      const ended = ({ stat, args }) => /^Z|^.\S*E/.test(stat) || unread.includes(args)
       const others = strange.filter((child) => !ended(child))
       const spelled = (list) => [...new Set(list.map(({ stat, args }) => `${stat} ${args}`))].join(" | ")
       console.log(`      ${started.length} samples of security -i; left out as ended: ${spelled(strange.filter(ended)) || "none"}`)
