@@ -8,6 +8,8 @@ export const rows = [
     name: "Loop-thread time a frame",
     group: "frame",
     stage: "S3 to S5",
+    // 2,000 frames at 1920x1080 take minutes when the browser draws in software.
+    deadline: 600_000,
     timing: "time inside the animation-frame callback, 1920x1080, 4 samples",
     metrics: {
       p50: { unit: "ms", budget: 0.23 },
