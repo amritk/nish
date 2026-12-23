@@ -483,7 +483,7 @@ any program's IR or sidecars; its one declared one, `std_relative_import`'s
 exit, comes from the base build's second copy of `std/`, and the two
 compilers write that program byte for byte alike.
 
-**S3c: member symbols from the owner's symbol.** The three member sites above
+**S3c: member symbols from the owner's symbol.** The member sites above
 build `<owner symbol>.<name>`; displays keep the source name. Files:
 `structs.ts`, `generics.ts`. Depends on S3a; after S3b, to keep each diff to one
 kind of site. Release note: `refactor(codegen): spell a member's symbol from its

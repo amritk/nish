@@ -1538,7 +1538,7 @@ const instantiateHere = (
   const base =
     owner === null
       ? templateSymbol(home.peers, template)
-      : `${home.program.symbolPrefix}${owner.name}.${template.decl.children[0].text}`
+      : `${home.program.symbolPrefix}${owner.symbol}.${template.decl.children[0].text}`
   // WP29: a callee another module defines has to be callable from this one.
   for (const fn of functions) {
     if (fn.refSlotType < 0) {
