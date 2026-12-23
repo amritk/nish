@@ -245,9 +245,15 @@ provide("toI32", shim.toI32);
 provide("toI64", shim.toI64);
 provide("toF64", shim.toF64);
 provide("toF32", (x) => Math.fround(x));
-// The shim's `convert` has no `i8` or `i16`: `fptosi.sat` is a clamp, then a truncation with NaN as 0.
-provide("toI8", (x) => Math.max(-128, Math.min(127, x)) | 0);
-provide("toI16", (x) => Math.max(-32768, Math.min(32767, x)) | 0);
+// The shim's `convert` has no `i8` or `i16`. An `i64` or `u64` is a BigInt here and narrows by
+// `trunc`; an `f64` narrows by `fptosi.sat`, a clamp and then a truncation with NaN as 0.
+const narrowSigned = (bits, x) => {
+  if (typeof x === "bigint") return Number(BigInt.asIntN(bits, x));
+  const top = 2 ** (bits - 1);
+  return Math.max(-top, Math.min(top - 1, x)) | 0;
+};
+provide("toI8", (x) => narrowSigned(8, x));
+provide("toI16", (x) => narrowSigned(16, x));
 provide("toU8", (x) => shim.convert(x, "f64", "u8"));
 provide("toU16", (x) => shim.convert(x, "f64", "u16"));
 provide("toU32", (x) => shim.convert(x, "f64", "u32"));

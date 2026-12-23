@@ -222,7 +222,9 @@ C's cost) and leaves out 240, where it bound 357 and left out 318. The other
 rows S2 moves, bound and not bound: `png.h` 228 and 223, `sqlite3.h` 236 and
 77, `expat.h` 40 and 35, the vendored `sqlite3.h` 243 and 79,
 `tests/c-import/survey.h` 28 and 14. An `i8` and an `i16` cross `signext`, so a
-call costs what C's own does.
+call costs what C's own does; a result has none on AArch64 Linux and 64-bit
+Windows, whose C ABI leaves its high bits undefined, and is extended by the
+caller, as C's own caller does there.
 
 ## 4. What "first-class" means here
 

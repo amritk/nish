@@ -295,7 +295,8 @@ export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
     // Not `foreignExtended`: a call to it leaves its string behind on every
     // pass of this loop, and `abiExtension` answers a literal.
     const host = emitter.llvmAbi(sig.paramTypes[i], ABI_HOST)
-    params.push(`${host}${abiExtension(host, sig.paramTypes[i])} %p${i}`)
+    const extension = emitter.cExtends ? abiExtension(host, sig.paramTypes[i]) : ""
+    params.push(`${host}${extension} %p${i}`)
     args.push(`${inner} %p${i}`)
   }
   const result = emitter.llvmAbi(sig.returnType, abi)

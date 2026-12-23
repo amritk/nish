@@ -1164,11 +1164,15 @@ const narrowConstant = (
   const overflowed = over || value !== wide
   if (overflowed) {
     const spelled = ctx.table.typeName(type)
+    // The `wrapping*` forms are `i32`'s and `i64`'s (`overflowAdvice` in src/analysis/panics.ts).
+    const advice = isNarrowSigned(type)
+      ? `compute in \`i32\` and narrow the result with \`toI${spelled.slice(1)}\``
+      : "call `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe` for two's-complement arithmetic"
     return reject(
       ctx,
       info,
       expr,
-      `attempt to compute with overflow in a constant: the result does not fit in ${spelled} (call \`wrappingAdd\`, \`wrappingSub\` or \`wrappingMul\` from \`nish:unsafe\` for two's-complement arithmetic)`
+      `attempt to compute with overflow in a constant: the result does not fit in ${spelled} (${advice})`
     )
   }
   return intValue(type, value)

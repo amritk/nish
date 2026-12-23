@@ -16794,7 +16794,9 @@ ABI's: a `u8`, `u16` or `boolean` parameter or result is `zeroext` on the
 `declare` and on every `call`, because C's `unsigned char`, `unsigned short` and
 `_Bool` are widened by the caller (`tests/cases/ffi_narrow_zeroext`, #1755). An
 `i8` or `i16`, C's `signed char` and `short`, is `signext` in the same places
-(`tests/cases/ffi_small_signed`). The listing's `abs` takes an `i32` and has none. What that costs is visible on the *callers*: `pureDouble` keeps
+(`tests/cases/ffi_small_signed`). AArch64 Linux and Win64 promise no extension on
+what C hands over, so there a result carries neither and Nish extends it itself
+(`tests/cases/ffi_narrow_aarch64`). The listing's `abs` takes an `i32` and has none. What that costs is visible on the *callers*: `pureDouble` keeps
 `willreturn readnone`, `main` calls C and keeps only `nounwind`. The impurity
 travels the call graph like any other, so a function three hops above a foreign
 call loses `readnone` too.

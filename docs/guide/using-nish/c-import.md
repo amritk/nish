@@ -452,7 +452,7 @@ letters.ts:4:16: error: this module was written by nish c-import for a target wh
 
 An enumerator or a macro whose value depends on the sign, such as `'\377'` or
 `(char)200`, writes the line too. Three things that depend on it do not: a value
-the header picks with `#ifdef __CHAR_UNSIGNED__`, one it takes from `CHAR_MIN`,
+the header picks with `#ifdef __CHAR_UNSIGNED__`, one it takes from `CHAR_MIN` or `CHAR_MAX`,
 and an array length or a `sizeof` of a type whose length is such an expression
 (`int a['\377' < 0 ? 1 : 2]`). Regenerate a module that holds one for each
 target yourself. A `const char *` is a `string` on every target, and a

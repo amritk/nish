@@ -266,7 +266,7 @@ import {
   RuntimeTable,
 } from "./runtime"
 import { Local, STORAGE_PARAM } from "../checker/symbols"
-import { HARDENING_ATTRS, hardeningModuleFlags, resolveTarget, targetHeader, zeroBasedLinks } from "./target"
+import { cExtendsNarrow, HARDENING_ATTRS, hardeningModuleFlags, resolveTarget, targetHeader, zeroBasedLinks } from "./target"
 import {
   ABI_HOST,
   accessAlign,
@@ -410,6 +410,8 @@ export class Emitter {
   readsRefBase: boolean
   /** Whether a compact class's links decode zero-based on this target (`zeroBasedLinks`). */
   zeroBasedLinks: boolean
+  /** Whether a narrow value C hands over arrives extended on this target (`cExtendsNarrow`). */
+  cExtends: boolean
   /** Enclosing loops, innermost last. */
   loops: LoopTarget[]
   /**
@@ -583,6 +585,7 @@ export class Emitter {
     this.readsArenaGlobal = false
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
+    this.cExtends = isWasmBuild(opts) || cExtendsNarrow(opts.target)
     this.strings = new StringMap()
     this.enumTables = new StringSet()
     this.stringRefs = []
@@ -1297,10 +1300,19 @@ export class Emitter {
    * (parameter names are omitted, as clang does for declarations).
    */
   /**
+   * The ABI type of what a C function returns, claiming the extension only
+   * where the target's C makes it (`cExtendsNarrow`). A false claim reads the
+   * callee's leftover high bits as part of the value.
+   */
+  foreignResult(abi: string, type: i32): string {
+    return this.cExtends ? foreignExtended(abi, type, true) : abi
+  }
+  /**
    * `declare <ret> @name(<params>)` for a `declare function` (WP27 S1), with no
    * attribute group and no parameter or return attribute but the ABI's own:
-   * `zeroext` on a narrow parameter or result (`foreignExtended`), which says
-   * how the value is passed rather than anything about the body.
+   * `zeroext` or `signext` on a narrow parameter (`foreignExtended`) and, where
+   * C promises it, on a narrow result (`foreignResult`), which says how the
+   * value is passed rather than anything about the body.
    *
    * The emptiness is "no attribute without a proof" applied to a body this
    * compiler cannot see: not `nounwind` (a C++ callee may unwind — undefined
@@ -1323,7 +1335,7 @@ export class Emitter {
       )
       i = i + 1
     }
-    const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType, true)
+    const result = this.foreignResult(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType)
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
     if (
@@ -2526,7 +2538,7 @@ export class Emitter {
     // saved coming out, before the result is marshalled.
     const errno = sig.foreign() && !hostFunction(sig) && this.program.capturesErrno ? this.zeroErrno() : ""
     const returnAbi = this.llvmAbi(sig.returnType, calleeAbi)
-    const callResult = sig.foreign() ? foreignExtended(returnAbi, sig.returnType, true) : returnAbi
+    const callResult = sig.foreign() ? this.foreignResult(returnAbi, sig.returnType) : returnAbi
     const call = `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)
     if (sig.returnType === T_VOID) {
@@ -2859,7 +2871,9 @@ export const abiExtension = (abi: string, type: i32): string => {
  * and `short`, so `signext` (#2793). x86-64 SysV, Apple arm64 and
  * wasm32 leave the widening of a narrow argument to the caller, and a
  * clang-built callee reads the whole register, so without it C sees whatever
- * high bits produced the value. The same holds for a result coming back.
+ * high bits produced the value. On a value Nish hands to C it is a promise
+ * Nish keeps, so every target gets it; one C hands to Nish carries it only
+ * where C keeps the same promise (`Emitter.cExtends`).
  * `prefix` places the attribute before the type, as a result takes it.
  */
 export const foreignExtended = (abi: string, type: i32, prefix: boolean): string => {

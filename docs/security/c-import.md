@@ -355,14 +355,18 @@ with an enumerator or a macro whose value the sign decides (`'\377'`,
 `otherCharSignAt` makes a build whose target disagrees refuse the module with
 NL3073, rather than read a byte above 127 as another number. A module that binds
 none has no line and is not refused. A value the preprocessor chose
-(`#ifdef __CHAR_UNSIGNED__`, `CHAR_MIN`) leaves nothing in clang's tree to see,
+(`#ifdef __CHAR_UNSIGNED__`, `CHAR_MIN`, `CHAR_MAX`) leaves nothing in clang's tree to see,
 and neither does an expression inside a type, whose array length clang prints
 already folded (`int a['\377' < 0 ? 1 : 2]`), so neither asks for a line. The other limits of the check are the data
 model's above: it guards against a stale generated module, not a forged one.
 
 Tests: `tests/link/c_import_char_sign` (a module for an unsigned `char` in a
 build where it is signed, the whole message), `tests/c-import/chars.h` for both
-targets.
+targets, and in `tests/run.js` `c-import: a constant that depends on whether plain
+char is signed records the sign, and one that does not records nothing` and
+`c-import: a character constant, a cast to char or its typedef, a macro, …`.
+What `charSignOf` and `charSignOfBuild` answer for wasm32 and for Apple's arm64
+is read from the ABI and not tested.
 
 ### A Nish function C calls back
 

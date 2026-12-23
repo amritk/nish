@@ -34439,6 +34439,8 @@ const DECLARED = [
   // WP99 S2 (#2793): the programs that name `i8` or `i16`, which no released nish has.
   ...[
     "docs/cookbook/expr-small-signed.ts",
+    "tests/cases/ffi_narrow_aarch64.ts",
+    "tests/cases/ffi_narrow_windows.ts",
     "tests/cases/ffi_small_signed.ts",
     "tests/cases/ffi_small_signed_callback.ts",
     "tests/cases/i8_i16_arith.ts",
