@@ -1250,12 +1250,6 @@ export class HttpServer {
   /** The readiness loop's descriptor, from `pollCreate`. */
   private loop: i32 = 0
   private h1Fd: i32 = -1
-  /**
-   * Whether the cleartext HTTP/1.1 listener takes h2c peers by preface
-   * (`listenHttp1`'s `h2c`): each of its slots then sniffs its first 24 bytes,
-   * into a `head` made by the slot's first accept and kept.
-   */
-  private h1Sniffs: boolean = false
   /** The HTTP/1.1 over TLS listener, -1 until `listenHttp1Tls`. */
   private h1TlsFd: i32 = -1
   /** Where `feedStarved` takes the next slot of `starved`; the slots before it are spent. */
@@ -1276,6 +1270,12 @@ export class HttpServer {
   private perConnection3: i32 = 1
   /** The HTTP/3 listener's UDP socket, or -1. */
   private h3Fd: i32 = -1
+  /**
+   * Whether the cleartext HTTP/1.1 listener takes h2c peers by preface
+   * (`listenHttp1`'s `h2c`): each of its slots then sniffs its first 24 bytes,
+   * into a `head` made by the slot's first accept and kept.
+   */
+  private h1Sniffs: boolean = false
   /** Set by `drain`: accept nothing more and close each connection once it is idle. */
   private draining: boolean = false
   /** Whether `json` gave out the writer for a value `sendJson` has not yet sent. */
