@@ -467,7 +467,7 @@ Only the flags exist after this stage. S12 makes c-import read the `includeDirs`
 
 ## WP99 S2 — i8 and i16, and c-import maps signed char, short, _Bool and plain char
 
-**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `src/interop/abi.ts`, `src/interop/napi.ts`, `src/interop/wasm.ts`, `src/portability/**`, `runtime/nish.mjs`, `docs/guide/language/types.md`
+**Owns:** `src/tools/c-import/**`, `tests/c-import/**`, `scripts/interop-survey.mjs`, `src/checker/**`, `src/codegen/**`, `src/analysis/**`, `src/features/**`, `src/emit-ts/**`, `src/capabilities/**`, `runtime/nish.d.ts`, `tests/ffi-*.js`, `tests/cases/*ffi*`, `tests/link/ffi*/**`, `src/interop/abi.ts`, `src/interop/napi.ts`, `src/interop/wasm.ts`, `src/portability/**`, `runtime/nish.mjs`, `docs/guide/language/types.md`, `tests/cases/reject_decl_sweep_together.err`, `tests/cases/reject_toi32_string.err`, `tests/cases/reject_type_keyof.err`, `tests/cases/reject_type_keyof_constraint.err`, `tests/cases/reject_type_keyof_negative.err`, `tests/cases/reject_type_keyof_template.err`, `tests/cases/reject_u_conversion_arg.err`, `tests/cases/reject_unsafe_type.err`, `tests/wordings/nl2038_keyof_type.err`, `tests/wordings/nl2455_unchecked_receiver.err`, `tests/self/goldens/types.txt`, `tests/fix/port-*small-signed*`, `tests/emit-ts/numbers/overflow-small-signed*`
 
 **Merges after:** S1, S3, S8
 
