@@ -10,6 +10,10 @@ PASS  HTTP/1.1: and neither is counted
 PASS  HTTP/1.1: a range that fits is answered
 PASS  HTTP/1.1: and arrives as asked
 PASS  HTTP/1.1: with the clients gone nothing is counted
+PASS  HTTP/1.1: a quarter of the file is answered
+PASS  HTTP/1.1: and waits
+PASS  HTTP/1.1: the whole file is 503
+PASS  HTTP/1.1: and was not read
 PASS  h2c: unread files are answered up to the limit
 PASS  h2c: and 503 past it
 PASS  h2c: the answered ones are counted
@@ -21,6 +25,10 @@ PASS  h2c: and neither is counted
 PASS  h2c: a range that fits is answered
 PASS  h2c: and arrives as asked
 PASS  h2c: with the clients gone nothing is counted
+PASS  h2c: a quarter of the file is answered
+PASS  h2c: and waits
+PASS  h2c: the whole file is 503
+PASS  h2c: and was not read
 PASS  handler: unread files are answered up to the limit
 PASS  handler: and 503 past it
 PASS  handler: the answered ones are counted
@@ -32,6 +40,10 @@ PASS  handler: and neither is counted
 PASS  handler: a range that fits is answered
 PASS  handler: and arrives as asked
 PASS  handler: with the clients gone nothing is counted
+PASS  handler: a quarter of the file is answered
+PASS  handler: and waits
+PASS  handler: the whole file is 503
+PASS  handler: and was not read
 PASS  HTTP/1.1: a file longer than the limit is answered alone
 PASS  HTTP/1.1: and counted whole
 PASS  HTTP/1.1: a second request for it is 503
@@ -82,4 +94,4 @@ PASS  handler: two files are counted when the server drains
 PASS  handler: one is given back with its client
 PASS  handler: the other arrives whole
 PASS  handler: and is given back, its connection closed
-net static slow reader: 84 passed, 0 failed, 0 skipped
+net static slow reader: 96 passed, 0 failed, 0 skipped

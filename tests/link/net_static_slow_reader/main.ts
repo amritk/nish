@@ -3,7 +3,8 @@
 //
 //   1. Clients that read nothing are answered until their bodies reach the
 //      limit, and 503 with no body after that, and the program grows by the
-//      bodies it holds, not by the ones it was asked for.
+//      bodies it holds, not by the ones it was asked for. A file refused
+//      is not read: the program does not grow by it.
 //   2. A range counts its own length, to the byte; a HEAD and a 304 count
 //      nothing and are answered at the limit.
 //   3. A file longer than the limit is served whole while no other body
@@ -26,6 +27,9 @@ const BLOCKS: i32 = 32
 
 /** The size of the file. */
 const SIZE: i64 = toI64(BLOCK) * toI64(BLOCKS)
+
+/** A range of the file that is still more than the socket buffers of a connection take. */
+const QUARTER: i64 = SIZE / 4
 
 /** How many whole files item 1's limit holds, how many clients ask, and the bytes it leaves beside those files. */
 const ADMITTED: i32 = 2
@@ -119,6 +123,23 @@ const limited = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
   t.ok(`${name}: with the clients gone nothing is counted`, holds(rig, port, 0))
 }
 
+/** Item 1's refused file on `port` of a new rig, whose limit one waiting range already passes. */
+const unread = (t: Suite, rig: SlowRig, name: string, port: i32): void => {
+  const part = new SlowClient(rig, port)
+  part.ask("GET", "big.bin", "range", `bytes=0-${QUARTER - 1}`)
+  t.eqI32(`${name}: a quarter of the file is answered`, part.head(), 206)
+  t.ok(`${name}: and waits`, holds(rig, port, QUARTER))
+  // From here the cache would take the file, so reading it would show in the program's size.
+  rig.directory.maxCachedBytes = toI32(SIZE)
+  const before: i64 = rssKib()
+  const whole: SlowClient = asks(rig, port)
+  t.eqI32(`${name}: the whole file is 503`, whole.status, 503)
+  t.ok(`${name}: and was not read`, rssKib() - before < SIZE / 2048)
+  part.close()
+  whole.close()
+  holds(rig, port, 0)
+}
+
 /** That the server behind `port` counts nothing after `how`, and answers the next request for the file. */
 const recovers = (t: Suite, rig: SlowRig, name: string, port: i32, how: string): void => {
   const empty: boolean = holds(rig, port, 0)
@@ -203,6 +224,10 @@ export const main = (): i32 => {
     const ports: i32[] = [rig.h1Port, rig.h2cPort, rig.handlerPort]
     limited(t, rig, names[k], ports[k])
     rig.unlisten()
+    const other = new SlowRig(LONG_MS, SHORT)
+    const others: i32[] = [other.h1Port, other.h2cPort, other.handlerPort]
+    unread(t, other, names[k], others[k])
+    other.unlisten()
   }
 
   const rig = new SlowRig(LONG_MS, SHORT)

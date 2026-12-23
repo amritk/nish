@@ -24,6 +24,8 @@ export class SlowRig {
   h: HttpServer
   handler: HttpHandler
   files: StaticFiles
+  /** The limits `files` reads, so a case can move one. */
+  directory: StaticLimits
   listeners: i32[] = []
   h1Port: i32 = 0
   h2cPort: i32 = 0
@@ -53,6 +55,7 @@ export class SlowRig {
     this.handler = new HttpHandler(handlerLimits, own, router())
     const directory = new StaticLimits()
     directory.maxWaitingBytes = waiting
+    this.directory = directory
     this.files = new StaticFiles(WWW, directory)
     this.listeners.push(h1)
     this.listeners.push(h2c)
