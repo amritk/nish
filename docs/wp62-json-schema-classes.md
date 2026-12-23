@@ -195,8 +195,10 @@ which case it is kept as a comment. That holds for every schema a class is made
 from. Passed over without a word are the rules of a `$defs` or `definitions`
 entry that nothing references and that is not an object schema (no value is
 decoded by them), a member of `discriminator` or `externalDocs` this package
-does not read, and a keyword that changes nothing where it stands
-(`nullable: false`, a `type` its `enum` already has). One rule is weaker than
+does not read, and some keywords that change nothing where they stand
+(`nullable: false` on a field with a `type`, a `type` its `enum` already has).
+The generator does not know every such place and refuses a keyword it does not
+know to be harmless there (`nullable: false` beside a field's own `$ref`). One rule is weaker than
 the schema's: in a `oneOf` of `{type: "null"}` and a branch that is itself
 nullable, `null` matches two branches, which `oneOf` refuses, and the field
 takes it. An annotation with nothing to be a comment
@@ -291,7 +293,7 @@ the generator translates nothing: WP61's "The decision" takes JSON Schema's keyw
 | `oneOf`/`anyOf` of objects, each with a `const` or a one-value `enum` on one shared property, the values distinct across branches (found structurally, as mjst does), or with OpenAPI's `discriminator.propertyName` | typed | a tagged union: a numeric `enum` with a member per tag, one class per variant with `readonly kind: Tag.X = Tag.X`, `tag: "<wire string>"`, and a `rename` when the property is not called `kind` (`docs/LANGUAGE.md:13675`). `discriminator.mapping` names each variant's tag. **An empty tag is refused**: `tag: ""` means "use the member's name" (`std/json-typed.ts:202` to `:204`), so a `const: ""` cannot be written as a tag. S3 |
 | `oneOf`/`anyOf` of `S` and `{type: "null"}` | typed | `S' \| null` (§4.3). S3 |
 | `allOf` of a `$ref` and an object, or of objects whose properties do not overlap | typed | one class with the properties of each branch, branch by branch, in order. **This flat merge is WP62's own rule.** `required` is the union of the branches' lists. Class-level keywords (`additionalProperties`, `title`, `description`) are taken from the branch that is not a `$ref`. If two branches both set the same class-level keyword, the merge is refused. If the branch that is not a `$ref` sets `additionalProperties: false` and the merge brings in properties from another branch, the merge is refused too, with a diagnostic naming that branch's pointer: under the schema, that branch refuses the other branches' keys, so no instance with them is valid, and the merged class would accept them. A `$ref` branch keeps its own `additionalProperties: false`: the merged class refuses unknown keys, and a `$ref` target whose `additionalProperties` is a schema is refused, since a class with a map of the rest has no typed-JSON form. The `$ref`'s class is copied into the merged class, not extended: a class with options cannot be extended (`json_reject_options_subclass`). S3 |
-| any keyword that constrains the value beside `oneOf`, `anyOf` or `allOf` (`type`, `properties`, `required`, `additionalProperties`, `items`, a validation keyword, a second combinator), or beside a `$ref`, an `allOf` branch's included | refused | the diagnostic names the keyword's pointer. A union, a nullable and a merged class have no place for a rule on the whole value, so it goes in the branches. A tag property with both a `const` and an `enum` is refused too: the tag is the only thing its field checks |
+| any keyword that constrains the value beside `oneOf`, `anyOf` or `allOf` (`type`, `properties`, `required`, `additionalProperties`, `items`, a validation keyword, a second combinator), or beside a `$ref`, an `allOf` branch's included | refused | the diagnostic names the keyword's pointer. A union, a nullable and a merged class have no place for a rule on the whole value, so it goes in a branch, or is deleted where no branch can carry it; each message names the step. What is known to add nothing generates: `items` where no branch is an array, an empty `properties`, `additionalProperties: true`, a `required` every branch already has, and beside an `allOf` branch's `$ref` also `type: "object"`, `nullable: false` and an empty `$defs`. A tag property whose `enum` does not hold its `const` is refused too; one that holds it (Pydantic writes both) is the `const` |
 | `allOf` beyond that | refused | overlapping or conflicting branches |
 | `oneOf`/`anyOf` without a tag ("untagged") | refused | it would need trial decoding, a second walk. A union whose branches differ by JSON type (a string or an object, as `package.json`'s `exports`) needs no trial — the first token decides — but the decoder has no field kind for it (§10 question 5) |
 | `not`, `if`/`then`/`else` | refused | no place in a class |
@@ -302,7 +304,7 @@ OpenAPI 3.1's Schema Object is draft 2020-12 plus these:
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `discriminator` | typed | the union's tag (§4.5). S3 |
+| `discriminator` | typed | the union's tag (§4.5). Beside `allOf`, or in one of its branches, it is not used and a warning says so: the merge is one class. S3 |
 | `externalDocs` | kept | `@see <url> <description>`. S2 |
 | `example` (singular, deprecated in 3.1) | kept | one `@example`, as `examples`. S2 |
 | `xml` | kept | a `@xml` tag holding the object as compact JSON, so the reverse generator can restore it; nothing in Nish reads XML. S2 |

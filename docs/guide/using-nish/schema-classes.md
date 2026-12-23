@@ -29,8 +29,12 @@ word:
   not an object schema, since no value is read by them;
 - a member of `discriminator` other than `propertyName` and `mapping`, or of
   `externalDocs` other than `url` and `description`;
-- a keyword that changes nothing where it stands, such as `nullable: false`, or
-  the `type` beside an `enum` that already has it.
+- some keywords that change nothing where they stand, such as `nullable: false`
+  on a field with a `type`, or the `type` beside an `enum` that already has it.
+
+The command does not know every place where a keyword changes nothing, and it
+refuses one that it does not know: `nullable: false` beside a field's own `$ref`
+is refused. Delete the keyword there.
 
 One rule is looser than the schema's: `oneOf` says that exactly one branch
 matches, and beside a `{ "type": "null" }` branch another that also takes `null`
@@ -194,10 +198,19 @@ last body has no `tags`, which the schema requires: -24 is
 - **`nullable: true`** beside `allOf`, `oneOf` or `anyOf` makes the merged class
   or the union nullable; beside a `$ref` or at the root it is refused. A
   nullable `boolean` is refused too: a string enum names its three states.
-- **Beside `allOf`, `oneOf` or `anyOf`**, a keyword that says more about the value
-  (`type`, `properties`, `required`, `additionalProperties`, `items`, a rule) is
-  refused: write it in the branches. So is one beside a `$ref`, in an `allOf`
-  branch too.
+- **Beside `oneOf` or `anyOf`**, a keyword that says more about the value (`type`,
+  `properties`, `required`, `additionalProperties`, a rule, or `items` when a
+  branch is an array) is refused. Write it in the branches it is about, or
+  delete it when no branch has a type that carries it.
+- **Beside `allOf`**, the same keywords are refused, except `items`, which checks
+  no object. Write `type` and `properties` in an inline branch with
+  `type: "object"`, and list each `required` name in the branch whose
+  `properties` declare it. Delete a rule: the merged class carries none. Delete
+  `additionalProperties` too, or write the branches as one schema.
+- **Beside a `$ref`**, in an `allOf` branch too, a keyword that says more about
+  the value is refused. Write it in the schema the `$ref` names, or delete it.
+- **`discriminator` beside `allOf`**, or in one of its branches, is not used, and
+  a warning on stderr says so: one class has no variants to tell apart.
 - **`allOf`** branches may be `$ref`s. Two branches that define the same
   property or set the same class keyword are refused, and so is a branch that
   sets `additionalProperties: false` while another adds properties. A `$ref`

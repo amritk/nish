@@ -8,19 +8,25 @@
     "p": {
       "allOf": [
         {
-          "$ref": "#/$defs/D"
+          "$ref": "#/$defs/A"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "b": {
+              "type": "string"
+            }
+          }
         }
       ],
-      "items": {
-        "type": "string"
-      }
+      "additionalProperties": false
     }
   },
   "$defs": {
-    "D": {
+    "A": {
       "type": "object",
       "properties": {
-        "a": {
+        "q": {
           "type": "string"
         }
       }

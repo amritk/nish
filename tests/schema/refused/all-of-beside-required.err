@@ -1,0 +1,1 @@
+schema: refused/all-of-beside-required.json: #/properties/p/required: `required` beside `allOf` has no typed-JSON form; list each name in the branch whose `properties` declare it

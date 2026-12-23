@@ -408,6 +408,29 @@ const isPlainInteger = (text: string): boolean => {
 /** The most classes one schema makes: a guard on a schema that fans out. */
 const SCHEMA_MAX_CLASSES: i32 = 1000
 
+/** The keywords that say nothing of an object: another type's, and those that only name schemas. */
+const NOT_OF_OBJECTS = (): string[] => [
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+  "minLength",
+  "maxLength",
+  "pattern",
+  "format",
+  "minItems",
+  "maxItems",
+  "uniqueItems",
+  "items",
+  "prefixItems",
+  "contains",
+  "$defs",
+  "definitions",
+  "$schema",
+  "$anchor",
+]
+
 /** The keys a root `$ref` may sit beside: they describe the document, not the schema it names. */
 const ROOT_REF_KEYS = (): string[] => ["$schema", "$id", "$defs", "definitions"]
 
@@ -1390,35 +1413,154 @@ export class SchemaGen {
       if (doc.get(v, one) >= 0) {
         for (const key of checks) {
           if (doc.get(v, key) >= 0) {
+            const step =
+              one === "allOf"
+                ? "the class it merges carries no rule, so delete it"
+                : "move it to a branch whose type carries it, or delete it when none does"
             return this.refuse(
               `${pointer}/${key}`,
-              `\`${key}\` beside \`${one}\` has no typed-JSON form; put it in each branch`
+              `\`${key}\` beside \`${one}\` has no typed-JSON form; ${step}`
             )
           }
         }
       }
     }
-    // `allOfType` refuses these beside `allOf`, and `choiceType` the `type`.
-    const shapes = ["properties", "required", "additionalProperties", "items"]
-    const one = doc.get(v, "oneOf") >= 0 ? "oneOf" : "anyOf"
-    if (doc.get(v, one) < 0 || doc.get(v, "allOf") >= 0) {
-      return true
-    }
-    for (const key of shapes) {
-      if (doc.get(v, key) >= 0) {
-        return this.refuse(
-          `${pointer}/${key}`,
-          `\`${key}\` beside \`${one}\` has no typed-JSON form; put it in each branch`
-        )
-      }
-    }
-    if (one === "oneOf" && doc.get(v, "anyOf") >= 0) {
+    // `allOfType` refuses its own siblings.
+    if (doc.get(v, "allOf") < 0 && doc.get(v, "oneOf") >= 0 && doc.get(v, "anyOf") >= 0) {
       return this.refuse(
         `${pointer}/anyOf`,
         "`anyOf` beside `oneOf` has no typed-JSON form; keep one of them"
       )
     }
     return true
+  }
+
+  /**
+   * Refuses the first of `properties`, `required`, `additionalProperties` and
+   * `items` beside `one` (`oneOf` or `anyOf`) at `v` that says more than its
+   * branches do. `kind` is the kind of `SchemaType` the branches gave,
+   * `targets` their schemas, and `tag` the union's tag, or "".
+   */
+  checkChoiceAlone(v: i32, pointer: string, one: string, kind: string, targets: i32[], tag: string): boolean {
+    const doc = this.doc
+    const shapes = ["properties", "required", "additionalProperties", "items"]
+    const objects = kind !== "scalar" && kind !== "array"
+    const tagAt = `${pointer}/properties/${jsonPointerEscape(tag)}`
+    for (const key of shapes) {
+      const x = doc.get(v, key)
+      if (x < 0) {
+        continue
+      }
+      if (key === "items") {
+        if (kind === "array" && !this.takesAll(x)) {
+          return this.refuse(
+            `${pointer}/items`,
+            `\`items\` beside \`${one}\` has no typed-JSON form; write it in the branch that is an array`
+          )
+        }
+        continue
+      }
+      if (!objects || this.saysNothing(v, key, targets)) {
+        continue
+      }
+      if (key === "properties" && tag.length > 0 && doc.kind(x) === JSON_VALUE_OBJECT) {
+        // Naming the tag a string, as OpenAPI documents do, repeats the branches.
+        const named = doc.get(x, tag)
+        if (named >= 0 && doc.length(x) === 1 && !this.tagConstrained(v, tag, true)) {
+          if (!this.checkAnnotations(named, tagAt)) {
+            return false
+          }
+          continue
+        }
+      }
+      let step = "write it in each branch's object schema"
+      if (key === "required") {
+        step = `${step}, beside the \`properties\` that declare each name`
+      } else if (key === "additionalProperties" && doc.kind(x) === JSON_VALUE_OBJECT) {
+        step = "no class carries it, so delete it"
+      }
+      return this.refuse(`${pointer}/${key}`, `\`${key}\` beside \`${one}\` has no typed-JSON form; ${step}`)
+    }
+    return true
+  }
+
+  /** Whether `x` is a schema every value passes: `true` or `{}`. */
+  takesAll(x: i32): boolean {
+    const doc = this.doc
+    const kind = doc.kind(x)
+    return kind === JSON_VALUE_BOOLEAN ? doc.boolean(x) : kind === JSON_VALUE_OBJECT && doc.length(x) === 0
+  }
+
+  /**
+   * Whether the keyword `key` at `v` says nothing more of an object that
+   * already passes one of the object schemas `targets`, so that leaving it
+   * out loses nothing. A keyword not known to is taken to say something.
+   */
+  saysNothing(v: i32, key: string, targets: i32[]): boolean {
+    const doc = this.doc
+    const x = doc.get(v, key)
+    const kind = doc.kind(x)
+    if (listHas(NOT_OF_OBJECTS(), key)) {
+      return true
+    }
+    if (key === "additionalProperties" || key === "unevaluatedProperties" || key === "propertyNames") {
+      return this.takesAll(x)
+    }
+    if (key === "properties" || key === "patternProperties" || key.startsWith("dependent")) {
+      return kind === JSON_VALUE_OBJECT && doc.length(x) === 0
+    }
+    if (key === "nullable") {
+      return kind === JSON_VALUE_BOOLEAN && !doc.boolean(x)
+    }
+    if (key === "minProperties") {
+      return kind === JSON_VALUE_NUMBER && doc.numberText(x) === "0"
+    }
+    if (key === "if") {
+      return doc.get(v, "then") < 0 && doc.get(v, "else") < 0
+    }
+    if (key === "then" || key === "else") {
+      return doc.get(v, "if") < 0
+    }
+    if (key === "type" && kind === JSON_VALUE_STRING) {
+      return doc.stringEquals(x, "object")
+    }
+    if (kind !== JSON_VALUE_ARRAY) {
+      return false
+    }
+    if (key === "type") {
+      for (let i = 0; i < doc.length(x); i++) {
+        const entry = doc.at(x, i)
+        if (doc.kind(entry) === JSON_VALUE_STRING && doc.stringEquals(entry, "object")) {
+          return true
+        }
+      }
+      return false
+    }
+    if (key !== "required") {
+      return false
+    }
+    for (let i = 0; i < doc.length(x); i++) {
+      const entry = doc.at(x, i)
+      if (doc.kind(entry) !== JSON_VALUE_STRING) {
+        return false
+      }
+      const name = doc.string(entry)
+      for (const target of targets) {
+        if (!this.requires(target, name)) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+
+  /** Warns that the `discriminator` at `v`, which an `allOf` merges, was not used. */
+  warnDiscriminator(v: i32, pointer: string): void {
+    if (this.doc.get(v, "discriminator") >= 0) {
+      this.warnings.push(
+        `#${pointer}/discriminator: \`allOf\` merges one class, which has no variants to tell apart, so it was not used`
+      )
+    }
   }
 
   /** What the validation keywords at `v` say about the type `base`, or null once one is refused. */
@@ -1550,26 +1692,22 @@ export class SchemaGen {
       this.refuse(at, "`allOf` is not a list of schemas")
       return null
     }
-    const beside = [
-      "type",
-      "properties",
-      "required",
-      "additionalProperties",
-      "items",
-      "oneOf",
-      "anyOf",
-      "discriminator",
-      "$ref",
-    ]
+    const beside = ["type", "properties", "required", "additionalProperties", "oneOf", "anyOf", "$ref"]
     for (const key of beside) {
       if (doc.get(v, key) >= 0) {
-        this.refuse(
-          `${pointer}/${key}`,
-          `\`${key}\` beside \`allOf\` has no typed-JSON form; put it in a branch`
-        )
+        let step = 'write it in an inline branch with `type: "object"`'
+        if (key === "oneOf" || key === "anyOf") {
+          step = "keep one of them"
+        } else if (key === "required") {
+          step = "list each name in the branch whose `properties` declare it"
+        } else if (key === "additionalProperties") {
+          step = "delete it, or write the branches as one schema"
+        }
+        this.refuse(`${pointer}/${key}`, `\`${key}\` beside \`allOf\` has no typed-JSON form; ${step}`)
         return null
       }
     }
+    this.warnDiscriminator(v, pointer)
     const sources: i32[] = []
     const pointers: string[] = []
     let refSeen = false
@@ -1610,6 +1748,7 @@ export class SchemaGen {
         if (!this.checkKeywords(branch, bp, false) || !this.checkAnnotations(branch, bp)) {
           return null
         }
+        this.warnDiscriminator(branch, bp)
         const texts = ["title", "description", "additionalProperties"]
         for (let k = 0; k < texts.length; k++) {
           if (doc.get(branch, texts[k]) >= 0 && (doc.get(v, texts[k]) >= 0 || (k < 2 && notesFrom !== v))) {
@@ -1735,7 +1874,7 @@ export class SchemaGen {
       this.refuse(`${at}/$ref`, "`$ref` is not a string")
       return -1
     }
-    if (!this.checkAnnotations(target, at) || !this.checkRefAlone(target, at)) {
+    if (!this.checkAnnotations(target, at)) {
       return -1
     }
     if (doc.get(target, "x-nish") >= 0) {
@@ -1753,7 +1892,12 @@ export class SchemaGen {
       )
       return -1
     }
-    return this.allOfHop(next, pointer, this.refPointer, hops + 1)
+    const named = this.allOfHop(next, pointer, this.refPointer, hops + 1)
+    if (named < 0 || !this.checkRefAlone(target, at, named)) {
+      return -1
+    }
+    this.warnDiscriminator(target, at)
+    return named
   }
 
   /** Whether `v` is an object schema of `properties` that the flat merge copies. */
@@ -1762,7 +1906,7 @@ export class SchemaGen {
     if (doc.kind(v) !== JSON_VALUE_OBJECT) {
       return false
     }
-    const shapes = ["$ref", "oneOf", "anyOf", "allOf", "items", "nullable", "discriminator"]
+    const shapes = ["$ref", "oneOf", "anyOf", "allOf", "items", "nullable"]
     for (const shape of shapes) {
       if (doc.get(v, shape) >= 0) {
         return false
@@ -1789,6 +1933,9 @@ export class SchemaGen {
     }
     if (tags.problem.length > 0) {
       this.refuse(tags.problemAt, tags.problem)
+      return null
+    }
+    if (!this.checkChoiceAlone(v, pointer, one, "union", tags.targets, tags.key)) {
       return null
     }
     const given = this.nameOf(v, pointer)
@@ -2080,9 +2227,9 @@ export class SchemaGen {
    * Whether the object schema `v`'s property `key` says more than that it
    * holds the branch's tag: anything but annotations, `"type": "string"`
    * and, unless `valueOff` (its `const` or `enum` is not the tag), a
-   * `const` or an `enum`, not both. The tag field drops the property's
-   * schema, so a `$ref`, a `pattern` or another `type` there would go
-   * unchecked.
+   * `const` or an `enum`, or both when the `enum` holds the `const`. The tag
+   * field drops the property's schema, so a `$ref`, a `pattern` or another
+   * `type` there would go unchecked.
    */
   tagConstrained(v: i32, key: string, valueOff: boolean): boolean {
     const doc = this.doc
@@ -2094,8 +2241,21 @@ export class SchemaGen {
     if (doc.kind(p) !== JSON_VALUE_OBJECT) {
       return true
     }
-    if (doc.get(p, "const") >= 0 && doc.get(p, "enum") >= 0) {
-      return true
+    const held = doc.get(p, "const")
+    const list = doc.get(p, "enum")
+    if (held >= 0 && list >= 0) {
+      // Pydantic writes both. Only an `enum` without the `const` says more.
+      let holds = false
+      for (let i = 0; doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list) && !holds; i++) {
+        const entry = doc.at(list, i)
+        holds =
+          doc.kind(entry) === JSON_VALUE_STRING &&
+          doc.kind(held) === JSON_VALUE_STRING &&
+          doc.stringEquals(entry, doc.string(held))
+      }
+      if (!holds) {
+        return true
+      }
     }
     const notes = ITEM_NOTES()
     for (let i = 0; i < doc.length(p); i++) {
@@ -2440,7 +2600,7 @@ export class SchemaGen {
     if (doc.get(v, "type") >= 0) {
       this.refuse(
         `${pointer}/type`,
-        `\`type\` beside \`${one}\` has no typed-JSON form; put it in each branch`
+        `\`type\` beside \`${one}\` has no typed-JSON form; write it in each branch's own schema`
       )
       return null
     }
@@ -2461,7 +2621,14 @@ export class SchemaGen {
     this.frames.push(-1)
     const inner = this.typeOf(doc.at(list, other), `${at}/${other}`, className, false)
     this.frames.pop()
-    return inner === null ? null : this.nullableOf(inner, `${at}/${other}`)
+    if (inner === null) {
+      return null
+    }
+    const target = this.tagTarget(doc.at(list, other), `${at}/${other}/$ref`, 0)
+    if (target < 0 || !this.checkChoiceAlone(v, pointer, one, inner.kind, [target], "")) {
+      return null
+    }
+    return this.nullableOf(inner, `${at}/${other}`)
   }
 
   /** Whether `v` is the schema `{ "type": "null" }`. */
@@ -2510,8 +2677,12 @@ export class SchemaGen {
     return t
   }
 
-  /** Refuses the first keyword beside the `$ref` at `v` that is not an annotation. */
-  checkRefAlone(v: i32, pointer: string): boolean {
+  /**
+   * Refuses the first keyword beside the `$ref` at `v` that is not an
+   * annotation. For a branch of an `allOf`, `named` is the object schema its
+   * `$ref` leads to, and a keyword that adds nothing to it is let by; else -1.
+   */
+  checkRefAlone(v: i32, pointer: string, named: i32): boolean {
     const doc = this.doc
     const notes = ITEM_NOTES()
     const roots: string[] = v === this.rootHandle ? ROOT_REF_KEYS() : []
@@ -2524,7 +2695,8 @@ export class SchemaGen {
         !listHas(roots, key) &&
         !listHas(notes, key) &&
         !key.startsWith("x-") &&
-        !listHas(this.options.allowUnknown, key)
+        !listHas(this.options.allowUnknown, key) &&
+        (named < 0 || (key !== "discriminator" && !this.saysNothing(v, key, [named])))
       ) {
         stray = i
       }
@@ -2551,7 +2723,7 @@ export class SchemaGen {
       this.refuse(at, "`$ref` is not a string")
       return null
     }
-    if (!this.checkRefAlone(v, pointer)) {
+    if (!this.checkRefAlone(v, pointer, -1)) {
       return null
     }
     // A cycle names no schema only when no class was entered since `v`'s

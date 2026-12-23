@@ -1,1 +1,1 @@
-schema: refused/one-of-beside-required.json: #/properties/p/required: `required` beside `oneOf` has no typed-JSON form; put it in each branch
+schema: refused/one-of-beside-required.json: #/properties/p/required: `required` beside `oneOf` has no typed-JSON form; write it in each branch's object schema, beside the `properties` that declare each name

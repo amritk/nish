@@ -9162,6 +9162,10 @@ struct SchemaGen (class) size=240 align=8 exported
   method nullableFlag -> @SchemaGen.nullableFlag
   method typeOfNew -> @SchemaGen.typeOfNew
   method checkAlone -> @SchemaGen.checkAlone
+  method checkChoiceAlone -> @SchemaGen.checkChoiceAlone
+  method takesAll -> @SchemaGen.takesAll
+  method saysNothing -> @SchemaGen.saysNothing
+  method warnDiscriminator -> @SchemaGen.warnDiscriminator
   method limitsOf -> @SchemaGen.limitsOf
   method scalarType -> @SchemaGen.scalarType
   method unlimited -> @SchemaGen.unlimited
@@ -9289,6 +9293,9 @@ function isPlainInteger(text: string): boolean -> @isPlainInteger
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +5:11 c: i32 (const)
+function NOT_OF_OBJECTS(): string[] -> @NOT_OF_OBJECTS
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function ROOT_REF_KEYS(): string[] -> @ROOT_REF_KEYS
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -10017,8 +10024,8 @@ function SchemaGen.checkAlone(this: SchemaGen, v: i32, pointer: string): boolean
   sharedWrite: via SchemaGen.refuse
   escaping: v
   calls: SchemaGen.refuse VALIDATION_KEYWORDS nish.JsonDocument.get nish_str_concat nish_str_eq
-  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.refuse#0
-  stackSites=2 stackLocals=2
+  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0
+  stackSites=1 stackLocals=1
   local +0:11 doc: JsonDocument (const)
   local +1:11 ones: string[] (const)
   local +2:11 checks: string[] (const)
@@ -10027,17 +10034,96 @@ function SchemaGen.checkAlone(this: SchemaGen, v: i32, pointer: string): boolean
   callee +4:11 JsonDocument.get -> @nish.JsonDocument.get
   local +5:20 key: string (const)
   callee +6:15 JsonDocument.get -> @nish.JsonDocument.get
-  callee +7:20 SchemaGen.refuse -> @SchemaGen.refuse
-  local +16:11 shapes: string[] (const)
-  local +17:11 one: string (const)
-  callee +17:17 JsonDocument.get -> @nish.JsonDocument.get
-  callee +18:9 JsonDocument.get -> @nish.JsonDocument.get
-  callee +18:32 JsonDocument.get -> @nish.JsonDocument.get
-  local +21:16 key: string (const)
-  callee +22:11 JsonDocument.get -> @nish.JsonDocument.get
-  callee +23:16 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +29:28 JsonDocument.get -> @nish.JsonDocument.get
-  callee +30:14 SchemaGen.refuse -> @SchemaGen.refuse
+  local +7:19 step: string (const)
+  callee +11:20 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +20:9 JsonDocument.get -> @nish.JsonDocument.get
+  callee +20:36 JsonDocument.get -> @nish.JsonDocument.get
+  callee +20:64 JsonDocument.get -> @nish.JsonDocument.get
+  callee +21:14 SchemaGen.refuse -> @SchemaGen.refuse
+function SchemaGen.checkChoiceAlone(this: SchemaGen, v: i32, pointer: string, one: string, kind: string, targets: i32[], tag: string): boolean -> @SchemaGen.checkChoiceAlone [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via SchemaGen.refuse
+  escaping: tag v
+  calls: SchemaGen.checkAnnotations SchemaGen.refuse SchemaGen.saysNothing SchemaGen.tagConstrained SchemaGen.takesAll nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.jsonPointerEscape nish_str_concat nish_str_eq
+  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.takesAll#0 SchemaGen.refuse#0 SchemaGen.saysNothing#0 SchemaGen.tagConstrained#0 SchemaGen.checkAnnotations#0 SchemaGen.refuse#0
+  pointer targets: size=0 writesThrough=false captured=false passedTo=SchemaGen.saysNothing#3
+  stackSites=1 stackLocals=1
+  local +0:11 doc: JsonDocument (const)
+  local +1:11 shapes: string[] (const)
+  local +2:11 objects: boolean (const)
+  local +3:11 tagAt: string (const)
+  callee +3:44 jsonPointerEscape -> @nish.jsonPointerEscape
+  local +4:16 key: string (const)
+  local +5:13 x: i32 (const)
+  callee +5:17 JsonDocument.get -> @nish.JsonDocument.get
+  callee +10:34 SchemaGen.takesAll -> @SchemaGen.takesAll
+  callee +11:18 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +18:23 SchemaGen.saysNothing -> @SchemaGen.saysNothing
+  callee +21:53 JsonDocument.kind -> @nish.JsonDocument.kind
+  local +23:15 named: i32 (const)
+  callee +23:23 JsonDocument.get -> @nish.JsonDocument.get
+  callee +24:27 JsonDocument.length -> @nish.JsonDocument.length
+  callee +24:51 SchemaGen.tagConstrained -> @SchemaGen.tagConstrained
+  callee +25:16 SchemaGen.checkAnnotations -> @SchemaGen.checkAnnotations
+  local +31:11 step: string (let)
+  callee +34:52 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +37:14 SchemaGen.refuse -> @SchemaGen.refuse
+function SchemaGen.takesAll(this: SchemaGen, x: i32): boolean -> @SchemaGen.takesAll [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: nish.JsonDocument.boolean nish.JsonDocument.kind nish.JsonDocument.length
+  pointer this: size=240 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 doc: JsonDocument (const)
+  local +1:11 kind: i32 (const)
+  callee +1:18 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +2:42 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +2:89 JsonDocument.length -> @nish.JsonDocument.length
+function SchemaGen.saysNothing(this: SchemaGen, v: i32, key: string, targets: i32[]): boolean -> @SchemaGen.saysNothing [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: key v
+  calls: NOT_OF_OBJECTS SchemaGen.requires SchemaGen.takesAll listHas nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.numberText nish.JsonDocument.string nish.JsonDocument.stringEquals nish_str_at nish_str_eq
+  pointer this: size=240 writesThrough=false captured=false passedTo=SchemaGen.takesAll#0 SchemaGen.requires#0
+  pointer targets: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 doc: JsonDocument (const)
+  local +1:11 x: i32 (const)
+  callee +1:15 JsonDocument.get -> @nish.JsonDocument.get
+  local +2:11 kind: i32 (const)
+  callee +2:18 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +3:9 listHas -> @listHas
+  callee +3:17 NOT_OF_OBJECTS -> @NOT_OF_OBJECTS
+  callee +7:14 SchemaGen.takesAll -> @SchemaGen.takesAll
+  callee +10:44 JsonDocument.length -> @nish.JsonDocument.length
+  callee +13:46 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +16:44 JsonDocument.numberText -> @nish.JsonDocument.numberText
+  callee +19:14 JsonDocument.get -> @nish.JsonDocument.get
+  callee +19:40 JsonDocument.get -> @nish.JsonDocument.get
+  callee +22:14 JsonDocument.get -> @nish.JsonDocument.get
+  callee +25:14 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
+  local +31:16 i: i32 (let)
+  callee +31:27 JsonDocument.length -> @nish.JsonDocument.length
+  local +32:15 entry: i32 (const)
+  callee +32:23 JsonDocument.at -> @nish.JsonDocument.at
+  callee +33:13 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +33:54 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
+  local +42:14 i: i32 (let)
+  callee +42:25 JsonDocument.length -> @nish.JsonDocument.length
+  local +43:13 entry: i32 (const)
+  callee +43:21 JsonDocument.at -> @nish.JsonDocument.at
+  callee +44:11 JsonDocument.kind -> @nish.JsonDocument.kind
+  local +47:13 name: string (const)
+  callee +47:20 JsonDocument.string -> @nish.JsonDocument.string
+  local +48:18 target: i32 (const)
+  callee +49:14 SchemaGen.requires -> @SchemaGen.requires
+function SchemaGen.warnDiscriminator(this: SchemaGen, v: i32, pointer: string): void -> @SchemaGen.warnDiscriminator [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: v
+  calls: nish.JsonDocument.get nish_array_grow nish_str_concat
+  pointer this: size=240 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee -1:9 JsonDocument.get -> @nish.JsonDocument.get
 function SchemaGen.limitsOf(this: SchemaGen, v: i32, pointer: string, base: string, element: string, nullable: boolean): SchemaConstraints | null -> @SchemaGen.limitsOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.hintText
@@ -10107,8 +10193,8 @@ function SchemaGen.allOfType(this: SchemaGen, v: i32, pointer: string, className
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
   escaping: className pointer v
-  calls: SchemaGen.allOfTarget SchemaGen.checkAnnotations SchemaGen.checkKeywords SchemaGen.classType SchemaGen.distinctKeys SchemaGen.isFlatBranch SchemaGen.refuse nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.allOfTarget#0 SchemaGen.isFlatBranch#0 SchemaGen.refuse#0 SchemaGen.checkKeywords#0 SchemaGen.checkAnnotations#0 SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.distinctKeys#0 SchemaGen.refuse#0 SchemaGen.classType#0
+  calls: SchemaGen.allOfTarget SchemaGen.checkAnnotations SchemaGen.checkKeywords SchemaGen.classType SchemaGen.distinctKeys SchemaGen.isFlatBranch SchemaGen.refuse SchemaGen.warnDiscriminator nish.JsonDocument.at nish.JsonDocument.boolean nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32
+  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.warnDiscriminator#0 SchemaGen.refuse#0 SchemaGen.allOfTarget#0 SchemaGen.isFlatBranch#0 SchemaGen.refuse#0 SchemaGen.checkKeywords#0 SchemaGen.checkAnnotations#0 SchemaGen.warnDiscriminator#0 SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.distinctKeys#0 SchemaGen.refuse#0 SchemaGen.classType#0
   stackSites=4 stackLocals=4
   local +0:11 doc: JsonDocument (const)
   local +1:11 at: string (const)
@@ -10118,55 +10204,58 @@ function SchemaGen.allOfType(this: SchemaGen, v: i32, pointer: string, className
   callee +3:48 JsonDocument.length -> @nish.JsonDocument.length
   callee +4:7 SchemaGen.refuse -> @SchemaGen.refuse
   local +7:11 beside: string[] (const)
-  local +18:16 key: string (const)
-  callee +19:11 JsonDocument.get -> @nish.JsonDocument.get
-  callee +20:9 SchemaGen.refuse -> @SchemaGen.refuse
-  local +27:11 sources: i32[] (const)
-  local +28:11 pointers: string[] (const)
-  local +29:9 refSeen: boolean (let)
-  local +30:9 notesFrom: i32 (let)
-  local +31:9 extraAt: string (let)
-  local +32:9 closedAt: string (let)
-  local +33:11 branches: i32 (const)
-  callee +33:22 JsonDocument.length -> @nish.JsonDocument.length
-  local +34:14 i: i32 (let)
-  local +35:13 branch: i32 (const)
-  callee +35:22 JsonDocument.at -> @nish.JsonDocument.at
-  local +36:13 bp: string (const)
-  local +37:11 source: i32 (let)
-  local +38:11 sourcePointer: string (let)
-  callee +39:11 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +39:53 JsonDocument.get -> @nish.JsonDocument.get
-  callee +41:11 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +47:18 SchemaGen.allOfTarget -> @SchemaGen.allOfTarget
-  local +53:15 extra: i32 (const)
-  callee +53:23 JsonDocument.get -> @nish.JsonDocument.get
-  callee +54:27 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +54:70 JsonDocument.boolean -> @nish.JsonDocument.boolean
-  callee +57:19 SchemaGen.isFlatBranch -> @SchemaGen.isFlatBranch
-  callee +58:9 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +64:14 SchemaGen.checkKeywords -> @SchemaGen.checkKeywords
-  callee +64:56 SchemaGen.checkAnnotations -> @SchemaGen.checkAnnotations
-  local +67:15 texts: string[] (const)
-  local +68:18 k: i32 (let)
-  callee +69:15 JsonDocument.get -> @nish.JsonDocument.get
-  callee +69:50 JsonDocument.get -> @nish.JsonDocument.get
-  callee +70:13 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +74:13 JsonDocument.get -> @nish.JsonDocument.get
-  callee +76:13 SchemaGen.refuse -> @SchemaGen.refuse
-  local +83:17 extra: i32 (const)
-  callee +83:25 JsonDocument.get -> @nish.JsonDocument.get
-  callee +84:15 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +84:58 JsonDocument.boolean -> @nish.JsonDocument.boolean
-  callee +88:13 JsonDocument.get -> @nish.JsonDocument.get
-  callee +88:46 JsonDocument.get -> @nish.JsonDocument.get
-  callee +95:10 SchemaGen.distinctKeys -> @SchemaGen.distinctKeys
-  local +99:16 s: i32 (let)
-  local +100:15 props: i32 (const)
-  callee +100:23 JsonDocument.get -> @nish.JsonDocument.get
-  callee +101:55 JsonDocument.length -> @nish.JsonDocument.length
-  callee +102:11 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +110:12 SchemaGen.classType -> @SchemaGen.classType
+  local +8:16 key: string (const)
+  callee +9:11 JsonDocument.get -> @nish.JsonDocument.get
+  local +10:13 step: string (let)
+  callee +18:9 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +22:5 SchemaGen.warnDiscriminator -> @SchemaGen.warnDiscriminator
+  local +23:11 sources: i32[] (const)
+  local +24:11 pointers: string[] (const)
+  local +25:9 refSeen: boolean (let)
+  local +26:9 notesFrom: i32 (let)
+  local +27:9 extraAt: string (let)
+  local +28:9 closedAt: string (let)
+  local +29:11 branches: i32 (const)
+  callee +29:22 JsonDocument.length -> @nish.JsonDocument.length
+  local +30:14 i: i32 (let)
+  local +31:13 branch: i32 (const)
+  callee +31:22 JsonDocument.at -> @nish.JsonDocument.at
+  local +32:13 bp: string (const)
+  local +33:11 source: i32 (let)
+  local +34:11 sourcePointer: string (let)
+  callee +35:11 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +35:53 JsonDocument.get -> @nish.JsonDocument.get
+  callee +37:11 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +43:18 SchemaGen.allOfTarget -> @SchemaGen.allOfTarget
+  local +49:15 extra: i32 (const)
+  callee +49:23 JsonDocument.get -> @nish.JsonDocument.get
+  callee +50:27 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +50:70 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +53:19 SchemaGen.isFlatBranch -> @SchemaGen.isFlatBranch
+  callee +54:9 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +60:14 SchemaGen.checkKeywords -> @SchemaGen.checkKeywords
+  callee +60:56 SchemaGen.checkAnnotations -> @SchemaGen.checkAnnotations
+  callee +63:9 SchemaGen.warnDiscriminator -> @SchemaGen.warnDiscriminator
+  local +64:15 texts: string[] (const)
+  local +65:18 k: i32 (let)
+  callee +66:15 JsonDocument.get -> @nish.JsonDocument.get
+  callee +66:50 JsonDocument.get -> @nish.JsonDocument.get
+  callee +67:13 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +71:13 JsonDocument.get -> @nish.JsonDocument.get
+  callee +73:13 SchemaGen.refuse -> @SchemaGen.refuse
+  local +80:17 extra: i32 (const)
+  callee +80:25 JsonDocument.get -> @nish.JsonDocument.get
+  callee +81:15 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +81:58 JsonDocument.boolean -> @nish.JsonDocument.boolean
+  callee +85:13 JsonDocument.get -> @nish.JsonDocument.get
+  callee +85:46 JsonDocument.get -> @nish.JsonDocument.get
+  callee +92:10 SchemaGen.distinctKeys -> @SchemaGen.distinctKeys
+  local +96:16 s: i32 (let)
+  local +97:15 props: i32 (const)
+  callee +97:23 JsonDocument.get -> @nish.JsonDocument.get
+  callee +98:55 JsonDocument.length -> @nish.JsonDocument.length
+  callee +99:11 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +107:12 SchemaGen.classType -> @SchemaGen.classType
 function SchemaGen.distinctKeys(this: SchemaGen, sources: i32[], pointers: string[]): boolean -> @SchemaGen.distinctKeys [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
@@ -10210,8 +10299,8 @@ function SchemaGen.allOfHop(this: SchemaGen, target: i32, pointer: string, at: s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
   escaping: at pointer target
-  calls: SchemaGen.allOfHop SchemaGen.checkAnnotations SchemaGen.checkKeywords SchemaGen.checkRefAlone SchemaGen.isFlatBranch SchemaGen.refuse SchemaGen.resolveRef nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish_str_concat
-  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.isFlatBranch#0 SchemaGen.refuse#0 SchemaGen.checkKeywords#0 SchemaGen.checkAnnotations#0 SchemaGen.refuse#0 SchemaGen.checkAnnotations#0 SchemaGen.checkRefAlone#0 SchemaGen.refuse#0 SchemaGen.resolveRef#0 SchemaGen.refuse#0 SchemaGen.allOfHop#0
+  calls: SchemaGen.allOfHop SchemaGen.checkAnnotations SchemaGen.checkKeywords SchemaGen.checkRefAlone SchemaGen.isFlatBranch SchemaGen.refuse SchemaGen.resolveRef SchemaGen.warnDiscriminator nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.string nish_str_concat
+  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.isFlatBranch#0 SchemaGen.refuse#0 SchemaGen.checkKeywords#0 SchemaGen.checkAnnotations#0 SchemaGen.refuse#0 SchemaGen.checkAnnotations#0 SchemaGen.refuse#0 SchemaGen.resolveRef#0 SchemaGen.refuse#0 SchemaGen.allOfHop#0 SchemaGen.checkRefAlone#0 SchemaGen.warnDiscriminator#0
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   callee +2:7 SchemaGen.refuse -> @SchemaGen.refuse
@@ -10225,7 +10314,6 @@ function SchemaGen.allOfHop(this: SchemaGen, target: i32, pointer: string, at: s
   callee +19:9 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +20:7 SchemaGen.refuse -> @SchemaGen.refuse
   callee +23:10 SchemaGen.checkAnnotations -> @SchemaGen.checkAnnotations
-  callee +23:48 SchemaGen.checkRefAlone -> @SchemaGen.checkRefAlone
   callee +26:9 JsonDocument.get -> @nish.JsonDocument.get
   callee +27:7 SchemaGen.refuse -> @SchemaGen.refuse
   local +30:11 next: i32 (const)
@@ -10233,7 +10321,10 @@ function SchemaGen.allOfHop(this: SchemaGen, target: i32, pointer: string, at: s
   callee +30:34 JsonDocument.string -> @nish.JsonDocument.string
   callee +34:9 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +35:7 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +41:12 SchemaGen.allOfHop -> @SchemaGen.allOfHop
+  local +41:11 named: i32 (const)
+  callee +41:19 SchemaGen.allOfHop -> @SchemaGen.allOfHop
+  callee +42:23 SchemaGen.checkRefAlone -> @SchemaGen.checkRefAlone
+  callee +45:5 SchemaGen.warnDiscriminator -> @SchemaGen.warnDiscriminator
 function SchemaGen.isFlatBranch(this: SchemaGen, v: i32): boolean -> @SchemaGen.isFlatBranch [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: v
@@ -10254,14 +10345,15 @@ function SchemaGen.unionType(this: SchemaGen, v: i32, pointer: string, className
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: className one pointer v
-  calls: SchemaGen.addVariant SchemaGen.annotations SchemaGen.claimName SchemaGen.jsdoc SchemaGen.nameOf SchemaGen.nullableOf SchemaGen.refuse SchemaGen.remember SchemaGen.tagsOf SchemaGen.typeOf nish.JsonDocument.at nish.JsonDocument.get nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 pascalOf
-  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.tagsOf#0 SchemaGen.refuse#0 SchemaGen.nameOf#0 SchemaGen.claimName#0 SchemaGen.claimName#0 SchemaGen.refuse#0 SchemaGen.annotations#0 SchemaGen.jsdoc#0 SchemaGen.remember#0 SchemaGen.typeOf#0 SchemaGen.addVariant#0 SchemaGen.nullableOf#0
+  calls: SchemaGen.addVariant SchemaGen.annotations SchemaGen.checkChoiceAlone SchemaGen.claimName SchemaGen.jsdoc SchemaGen.nameOf SchemaGen.nullableOf SchemaGen.refuse SchemaGen.remember SchemaGen.tagsOf SchemaGen.typeOf nish.JsonDocument.at nish.JsonDocument.get nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 pascalOf
+  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.tagsOf#0 SchemaGen.refuse#0 SchemaGen.checkChoiceAlone#0 SchemaGen.nameOf#0 SchemaGen.claimName#0 SchemaGen.claimName#0 SchemaGen.refuse#0 SchemaGen.annotations#0 SchemaGen.jsdoc#0 SchemaGen.remember#0 SchemaGen.typeOf#0 SchemaGen.addVariant#0 SchemaGen.nullableOf#0
   stackSites=1 stackLocals=0
-  local -36:11 doc: JsonDocument (const)
-  local -35:11 at: string (const)
-  local -34:11 tags: UnionTags (const)
-  callee -34:18 SchemaGen.tagsOf -> @SchemaGen.tagsOf
-  callee -29:7 SchemaGen.refuse -> @SchemaGen.refuse
+  local -39:11 doc: JsonDocument (const)
+  local -38:11 at: string (const)
+  local -37:11 tags: UnionTags (const)
+  callee -37:18 SchemaGen.tagsOf -> @SchemaGen.tagsOf
+  callee -32:7 SchemaGen.refuse -> @SchemaGen.refuse
+  callee -29:10 SchemaGen.checkChoiceAlone -> @SchemaGen.checkChoiceAlone
   local -26:11 given: string (const)
   callee -26:19 SchemaGen.nameOf -> @SchemaGen.nameOf
   local -25:11 cls: SchemaClass (const)
@@ -10454,7 +10546,7 @@ function SchemaGen.tagValue(this: SchemaGen, v: i32, key: string): string | null
 function SchemaGen.tagConstrained(this: SchemaGen, v: i32, key: string, valueOff: boolean): boolean -> @SchemaGen.tagConstrained [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: key v
-  calls: ITEM_NOTES listHas nish.JsonDocument.get nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.stringEquals nish_str_at nish_str_eq
+  calls: ITEM_NOTES listHas nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.keyAt nish.JsonDocument.kind nish.JsonDocument.length nish.JsonDocument.string nish.JsonDocument.stringEquals nish_str_at nish_str_eq
   pointer this: size=240 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 doc: JsonDocument (const)
@@ -10465,22 +10557,34 @@ function SchemaGen.tagConstrained(this: SchemaGen, v: i32, key: string, valueOff
   callee +2:29 JsonDocument.kind -> @nish.JsonDocument.kind
   callee +2:69 JsonDocument.get -> @nish.JsonDocument.get
   callee +6:9 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +9:9 JsonDocument.get -> @nish.JsonDocument.get
-  callee +9:37 JsonDocument.get -> @nish.JsonDocument.get
-  local +12:11 notes: string[] (const)
-  callee +12:19 ITEM_NOTES -> @ITEM_NOTES
-  local +13:14 i: i32 (let)
-  callee +13:25 JsonDocument.length -> @nish.JsonDocument.length
-  local +14:13 k: string (const)
-  callee +14:17 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
-  local +15:13 typeString: boolean (const)
-  callee +17:9 JsonDocument.kind -> @nish.JsonDocument.kind
-  callee +17:18 JsonDocument.get -> @nish.JsonDocument.get
-  callee +18:9 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
-  callee +18:26 JsonDocument.get -> @nish.JsonDocument.get
-  local +19:13 value: boolean (const)
-  callee +22:10 listHas -> @listHas
-  callee +24:10 listHas -> @listHas
+  local +9:11 held: i32 (const)
+  callee +9:18 JsonDocument.get -> @nish.JsonDocument.get
+  local +10:11 list: i32 (const)
+  callee +10:18 JsonDocument.get -> @nish.JsonDocument.get
+  local +13:11 holds: boolean (let)
+  local +14:16 i: i32 (let)
+  callee +14:23 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +14:66 JsonDocument.length -> @nish.JsonDocument.length
+  local +15:15 entry: i32 (const)
+  callee +15:23 JsonDocument.at -> @nish.JsonDocument.at
+  callee +17:11 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +18:11 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +19:11 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
+  callee +19:35 JsonDocument.string -> @nish.JsonDocument.string
+  local +25:11 notes: string[] (const)
+  callee +25:19 ITEM_NOTES -> @ITEM_NOTES
+  local +26:14 i: i32 (let)
+  callee +26:25 JsonDocument.length -> @nish.JsonDocument.length
+  local +27:13 k: string (const)
+  callee +27:17 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
+  local +28:13 typeString: boolean (const)
+  callee +30:9 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +30:18 JsonDocument.get -> @nish.JsonDocument.get
+  callee +31:9 JsonDocument.stringEquals -> @nish.JsonDocument.stringEquals
+  callee +31:26 JsonDocument.get -> @nish.JsonDocument.get
+  local +32:13 value: boolean (const)
+  callee +35:10 listHas -> @listHas
+  callee +37:10 listHas -> @listHas
 function SchemaGen.requires(this: SchemaGen, v: i32, key: string): boolean -> @SchemaGen.requires [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key v
@@ -10698,9 +10802,9 @@ function SchemaGen.choiceType(this: SchemaGen, v: i32, pointer: string, classNam
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: className one pointer v
-  calls: SchemaGen.isNullSchema SchemaGen.nullableOf SchemaGen.refuse SchemaGen.typeOf SchemaGen.unionType nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
-  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.isNullSchema#0 SchemaGen.unionType#0 SchemaGen.refuse#0 SchemaGen.typeOf#0 SchemaGen.nullableOf#0
-  stackSites=0 stackLocals=0
+  calls: SchemaGen.checkChoiceAlone SchemaGen.isNullSchema SchemaGen.nullableOf SchemaGen.refuse SchemaGen.tagTarget SchemaGen.typeOf SchemaGen.unionType nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
+  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0 SchemaGen.refuse#0 SchemaGen.isNullSchema#0 SchemaGen.unionType#0 SchemaGen.refuse#0 SchemaGen.typeOf#0 SchemaGen.tagTarget#0 SchemaGen.checkChoiceAlone#0 SchemaGen.nullableOf#0
+  stackSites=1 stackLocals=0
   local -28:11 doc: JsonDocument (const)
   local -27:11 list: i32 (const)
   callee -27:18 JsonDocument.get -> @nish.JsonDocument.get
@@ -10723,7 +10827,11 @@ function SchemaGen.choiceType(this: SchemaGen, v: i32, pointer: string, classNam
   local +1:11 inner: SchemaType | null (const)
   callee +1:19 SchemaGen.typeOf -> @SchemaGen.typeOf
   callee +1:31 JsonDocument.at -> @nish.JsonDocument.at
-  callee +3:36 SchemaGen.nullableOf -> @SchemaGen.nullableOf
+  local +6:11 target: i32 (const)
+  callee +6:20 SchemaGen.tagTarget -> @SchemaGen.tagTarget
+  callee +6:35 JsonDocument.at -> @nish.JsonDocument.at
+  callee +7:24 SchemaGen.checkChoiceAlone -> @SchemaGen.checkChoiceAlone
+  callee +10:12 SchemaGen.nullableOf -> @SchemaGen.nullableOf
 function SchemaGen.isNullSchema(this: SchemaGen, v: i32): boolean -> @SchemaGen.isNullSchema [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: v
@@ -10757,13 +10865,13 @@ function SchemaGen.mapType(this: SchemaGen, v: i32, pointer: string, className: 
   callee +1:31 JsonDocument.get -> @nish.JsonDocument.get
   callee +3:28 SchemaGen.unlimited -> @SchemaGen.unlimited
   callee +6:16 SchemaGen.limitsOf -> @SchemaGen.limitsOf
-function SchemaGen.checkRefAlone(this: SchemaGen, v: i32, pointer: string): boolean -> @SchemaGen.checkRefAlone [exported method]
+function SchemaGen.checkRefAlone(this: SchemaGen, v: i32, pointer: string, named: i32): boolean -> @SchemaGen.checkRefAlone [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaGen.refuse
-  escaping: v
-  calls: ITEM_NOTES ROOT_REF_KEYS SchemaGen.refuse listHas nish.JsonDocument.keyAt nish.JsonDocument.length nish.jsonPointerEscape nish_arena_release nish_str_at nish_str_concat nish_str_eq
-  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.refuse#0
-  stackSites=1 stackLocals=0
+  escaping: named v
+  calls: ITEM_NOTES ROOT_REF_KEYS SchemaGen.refuse SchemaGen.saysNothing listHas nish.JsonDocument.keyAt nish.JsonDocument.length nish.jsonPointerEscape nish_str_at nish_str_concat nish_str_eq
+  pointer this: size=240 writesThrough=true captured=false passedTo=SchemaGen.saysNothing#0 SchemaGen.refuse#0
+  stackSites=2 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   local +1:11 notes: string[] (const)
   callee +1:19 ITEM_NOTES -> @ITEM_NOTES
@@ -10778,10 +10886,11 @@ function SchemaGen.checkRefAlone(this: SchemaGen, v: i32, pointer: string): bool
   callee +9:10 listHas -> @listHas
   callee +10:10 listHas -> @listHas
   callee +12:10 listHas -> @listHas
-  local +18:13 key: string (const)
-  callee +18:19 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
-  callee +19:14 SchemaGen.refuse -> @SchemaGen.refuse
-  callee +20:23 jsonPointerEscape -> @nish.jsonPointerEscape
+  callee +13:52 SchemaGen.saysNothing -> @SchemaGen.saysNothing
+  local +19:13 key: string (const)
+  callee +19:19 JsonDocument.keyAt -> @nish.JsonDocument.keyAt
+  callee +20:14 SchemaGen.refuse -> @SchemaGen.refuse
+  callee +21:23 jsonPointerEscape -> @nish.jsonPointerEscape
 function SchemaGen.refType(this: SchemaGen, v: i32, pointer: string): SchemaType | null -> @SchemaGen.refType [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

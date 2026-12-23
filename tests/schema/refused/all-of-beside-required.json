@@ -8,17 +8,30 @@
     "p": {
       "allOf": [
         {
+          "$ref": "#/$defs/A"
+        },
+        {
           "type": "object",
           "properties": {
-            "a": {
+            "b": {
               "type": "string"
             }
-          },
-          "discriminator": {
-            "propertyName": "a"
           }
         }
+      ],
+      "required": [
+        "q"
       ]
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string"
+        }
+      }
     }
   }
 }

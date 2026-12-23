@@ -1,1 +1,0 @@
-schema: refused/any-of-beside-items.json: #/properties/p/items: `items` beside `anyOf` has no typed-JSON form; put it in each branch
