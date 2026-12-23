@@ -2276,7 +2276,7 @@ const gfxWindowPass = () => [
     program: "bench/gfx-arena/main.ts",
     file: "main.ll",
     changelog: GFX_WINDOW_PASS,
-    why: "nish/gfx's App gains windowSamples, windowDepth and windowSrgb and moves pixels up, so the struct the program lays out for it changes",
+    why: "nish/gfx's App gains windowSamples, windowDepth and windowSrgb and moves pixels below them, so the struct the program lays out for it changes",
   },
 ]
 

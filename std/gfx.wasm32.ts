@@ -251,7 +251,8 @@ export class App {
   /**
    * Draw into the window through its sRGB view: false by default. A shader
    * then writes linear light, which the GPU blends and resolves before it
-   * encodes it.
+   * encodes it. A page's canvas always has the view, so `runApp` leaves this
+   * as it was set.
    */
   windowSrgb: boolean
 

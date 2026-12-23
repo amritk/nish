@@ -713,8 +713,16 @@ A shader for the window sets `format = GFX_FORMAT_WINDOW`, and its `depthFormat`
 is `windowDepth` or 0. It leaves `samples` at 1: the runner fills in the
 window's own count.
 
+Not every GPU driver can encode for a native window. After `setup`, `runApp`
+sets `app.windowSrgb` to whether the GPU encodes what the window's shaders
+write, so where it reads false the shader has to encode the colour itself. A
+page's window can always encode. A native program that declares no shader for
+the window gets no encoding, and the colour its window pass clears to is stored
+as given.
+
 This program draws a floor and two boxes twice: from the sun into the map, then
-from the eye into the window.
+from the eye into the window. It exports `start` and its hooks, so the same file
+runs [in a browser](#in-a-browser).
 
 ```ts
 import { App, runApp } from "nish/gfx"
@@ -772,9 +780,9 @@ const boxes = (sun: boolean): i32 => {
   return gfxShaderFrom(desc)
 }
 
-const draw = (alpha: f64): void => {}
+export const draw = (alpha: f64): void => {}
 
-const setup = (): void => {
+export const setup = (): void => {
   const map = new GfxTargetDesc()
   map.width = 1024
   map.height = 1024
@@ -789,7 +797,7 @@ const setup = (): void => {
   IDS[3] = gfxMesh(corners, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 2, 6, 3, 6, 7, 0, 3, 7, 0, 7, 4, 1, 2, 6, 1, 6, 5])
 }
 
-const scene = (alpha: f64): void => {
+export const scene = (alpha: f64): void => {
   for (let i: i32 = 0; i < PLACES.length; i++) {
     GFX_MESH_INSTANCES[i] = toF32(PLACES[i])
   }
@@ -800,7 +808,7 @@ const scene = (alpha: f64): void => {
   gfxDrawMesh(IDS[2], IDS[3], 0, COUNT)
 }
 
-export const main = (): number => {
+export const start = (): i32 => {
   const app = new App(draw)
   app.windowSamples = 4
   app.windowDepth = GFX_FORMAT_DEPTH32F
@@ -809,6 +817,8 @@ export const main = (): number => {
   app.scene = scene
   return runApp(app)
 }
+
+export const main = (): number => start()
 ```
 
 The shader compares against `s.z - 0.01`, a little nearer to the sun than the
