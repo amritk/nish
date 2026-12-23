@@ -844,16 +844,12 @@ export class YamlJsonLoader {
   }
 
   /**
-   * Key node `key` under `resolvedKeys`: `String()` of its value, a missing
-   * key's being null, or `YAML_JSON_BAD_NUMBER` for an integer
-   * `yamlJsonNumber` refuses. An integer keeps every digit, where a `number`
+   * Key node `key` under `resolvedKeys`: `String()` of its value, or
+   * `YAML_JSON_BAD_NUMBER` for an integer `yamlJsonNumber` refuses. An integer keeps every digit, where a `number`
    * would round it. A string or a collection is `keyText`'s.
    */
   private resolvedKey(key: i32): string {
     const stream: YamlStream = this.stream
-    if (key < 0) {
-      return "null"
-    }
     const type: i32 = stream.type(key)
     if (type === YAML_NULL) {
       return "null"
@@ -870,8 +866,7 @@ export class YamlJsonLoader {
       return yamlJsonNonFinite(text, "Infinity", "-Infinity", "NaN")
     }
     if (type === YAML_INT || number === YAML_JSON_BAD_NUMBER) {
-      // `String(-0)` drops the sign; every other integer is spelled as its digits.
-      return number === "-0" ? "0" : number
+      return number
     }
     return `${parseFloat(number)}`
   }

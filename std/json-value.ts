@@ -1553,8 +1553,8 @@ export class JsonDocument {
    */
   private nonFiniteAt(x: i32): boolean {
     const bytes: u8[] = this.bytes
-    const last: i32 = jsonValueEnd(jsonValueGet(this.first, x), jsonValueGet(this.count, x)) - 1
-    return last >= 0 && last < toI32(bytes.length) && toI32(bytes[last]) > JSON_VALUE_DIGIT_9
+    const end: i32 = jsonValueEnd(jsonValueGet(this.first, x), jsonValueGet(this.count, x))
+    return end > 0 && end <= toI32(bytes.length) && toI32(bytes[end - 1]) > JSON_VALUE_DIGIT_9
   }
 
   /** The `f64` of the number at index `x`, one `nonFiniteAt` holds for. */
