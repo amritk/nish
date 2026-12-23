@@ -34859,6 +34859,10 @@ const DECLARED = [
     changelog: "HTTP/3 send path",
     why: "the program calls `QpackEncoder.insertDate`, which the reference's nish/net/qpack does not declare, so only the candidate compiles it",
   })),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    { "bench/std-net-quic-streams.ts": ["ct.ll", "hkdf.ll", "hmac.ll"] }
+  ),
 ]
 
 /**
