@@ -6,7 +6,7 @@
 // the limit is read on it, and one past the limit answers SQLite's error.
 import { OPEN_CREATE, OPEN_READWRITE, Database, openDatabase } from "nish/sqlite";
 import { Suite } from "nish/testing";
-import { spawnSync } from "nish:process";
+import { unlinkSync } from "nish:fs";
 
 const PATH: string = "build/test/std_sqlite_expr_depth.db";
 const MALFORMED: string =
@@ -15,7 +15,8 @@ const TOO_DEEP: string = "error 1: Expression tree is too large (maximum depth 1
 const TOO_NESTED: string = "error 1: VIEWs and/or subqueries nested too deep";
 
 const remove = (): void => {
-  spawnSync(["rm", "-f", PATH, `${PATH}-journal`]);
+  unlinkSync(PATH).isOk();
+  unlinkSync(`${PATH}-journal`).isOk();
 };
 
 /** `a+1+1…`, `depth` levels deep: the column is one and each `+` adds one. */
@@ -115,7 +116,7 @@ export const main = (): i32 => {
   for (let i = 2; i <= 100; i++) views.push(`CREATE VIEW v${i} AS SELECT a FROM v${i - 1}`);
   remove();
   t.eqStr("100 nested views", run(views.join(";")), "ok");
-  read(t, "99 nested views", "SELECT a FROM v99", "1", "ok");
+  t.eqStr("99 nested views: SELECT a FROM v99", ask("SELECT a FROM v99"), "1");
   read(t, "100 nested views", "SELECT a FROM v100", TOO_NESTED, "ok");
 
   // The same limit counts a subquery's depth in every expression around it, and

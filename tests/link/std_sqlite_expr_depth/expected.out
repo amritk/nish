@@ -30,11 +30,10 @@ PASS  a generated column 200000 deep: PRAGMA quick_check
 PASS  a statement 200000 deep
 PASS  100 nested views
 PASS  99 nested views: SELECT a FROM v99
-PASS  99 nested views: PRAGMA quick_check
 PASS  100 nested views: SELECT a FROM v100
 PASS  100 nested views: PRAGMA quick_check
 PASS  12 nested scalar subqueries
 PASS  13 nested scalar subqueries
 PASS  a common table expression read 50 times
 PASS  a common table expression read 51 times
-std_sqlite_expr_depth: 39 passed, 0 failed, 0 skipped
+std_sqlite_expr_depth: 38 passed, 0 failed, 0 skipped

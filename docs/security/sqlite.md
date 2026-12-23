@@ -12,10 +12,9 @@ are named by the "SQLite's compile-time options" section of
 `scripts/build.sh`.
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
-it is patched. The adapter and `nish/sqlite` have one Medium finding, which is
-fixed, and nine Low: three fixed, five open and one decided
-([Findings](#findings)). A review of the compile options found one Medium, the
-expression depth limit (SQL-10), which is fixed.
+it is patched. There are two Medium findings, both fixed, one of them the
+expression depth limit (SQL-10), and nine Low: three fixed, five open and one
+decided ([Findings](#findings)).
 
 ## Scope
 
@@ -892,11 +891,9 @@ SQLite compares the same number with other counts as well: the depth of nested
 subqueries added together, the views and common table expressions being
 expanded, and the cursors a statement has opened by the time it reads a common
 table expression. So a statement can answer `SQLITE_ERROR` with no expression
-near 100 deep. The test pins one boundary of each: 13 scalar subqueries nested
-one directly in another, a chain of 100 views, and a common table expression
-over one table read 51 times in a `UNION ALL`. A view in a file that is past
-one of these is refused when a statement reads the view, not when the schema is
-read.
+near 100 deep. The test pins one boundary of each ([Tests](#tests)). A view in a
+file that is past one of these is refused when a statement reads the view, not
+when the schema is read.
 
 The limit is 100 and not SQLite's default of 1000 because 1000 does not fit
 every stack a program runs SQLite on. The most stack one statement used, in
