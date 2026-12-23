@@ -26707,7 +26707,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sortScores(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
+define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sortScores(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %xs) #0 {
 entry:
   %0 = call %struct.nish_array* @nish.sortWith$i32$fn.9.ascending(%struct.nish_array* %xs)
   ret %struct.nish_array* %0
@@ -27697,7 +27697,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #0 {
+define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
 entry:
   %0 = call %struct.nish_array* @nish.map$i32$i32$fn.6.double(%struct.nish_array* %xs)
   ret %struct.nish_array* %0

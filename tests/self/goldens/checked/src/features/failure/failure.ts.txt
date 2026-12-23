@@ -3891,18 +3891,18 @@ function checkNewError(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @che
   callee +1:3 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
   callee +4:10 callTemplate -> @callTemplate
 function callTemplate(ctx: CheckContext, call: Node, local: string, scope: Scope): i32 -> @callTemplate
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via checkExpression
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
   escaping: local
   calls: CheckContext.template checkExpression checkGenericCall
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.template#0 checkExpression#0 checkGenericCall#0
   pointer call: size=40 writesThrough=true captured=true passedTo=checkExpression#1 checkGenericCall#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkGenericCall#3
   stackSites=0 stackLocals=0
-  local +0:9 template: TemplateInfo | null (const)
-  callee +0:20 CheckContext.template -> @CheckContext.template
-  callee +4:7 checkExpression -> @checkExpression
-  callee +5:7 checkGenericCall -> @checkGenericCall
+  local +1:9 template: TemplateInfo | null (const)
+  callee +1:20 CheckContext.template -> @CheckContext.template
+  callee +5:7 checkExpression -> @checkExpression
+  callee +6:7 checkGenericCall -> @checkGenericCall
 function checkCode(ctx: CheckContext, code: Node, scope: Scope): boolean -> @checkCode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
@@ -4040,30 +4040,30 @@ function handsOkThrough(ctx: CheckContext, value: Node, got: i32, want: i32): bo
   callee +7:25 TypeTable.okOf -> @TypeTable.okOf
 function checkResultContext(ctx: CheckContext, call: Node, receiver: i32, scope: Scope): i32 -> @checkResultContext [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: via CheckContext.errorType
   escaping: receiver
   calls: CheckContext.errorType CheckedProgram.newNode TypeTable.errOf checkCode contextLocal nish_panic_index nish_str_eq none notErrorMessage rewrite
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0 rewrite#0
   pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 rewrite#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkCode#2 rewrite#6
   stackSites=1 stackLocals=0
-  local -21:9 access: Node (const)
-  local -20:9 args: Node (const)
-  callee -18:12 CheckContext.errorType -> @CheckContext.errorType
-  local -16:9 local: string (const)
-  callee -16:17 contextLocal -> @contextLocal
-  callee -14:12 CheckContext.errorType -> @CheckContext.errorType
-  callee -14:46 notErrorMessage -> @notErrorMessage
-  callee -14:80 TypeTable.errOf -> @TypeTable.errOf
-  local -12:9 program: CheckedProgram (const)
-  local -11:7 code: Node (let)
-  local -9:11 enumName: Node (const)
-  callee -9:22 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee -9:100 none -> @none
-  callee -8:12 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee -7:15 checkCode -> @checkCode
-  local -4:9 message: Node (const)
-  callee +1:10 rewrite -> @rewrite
+  local +0:9 access: Node (const)
+  local +1:9 args: Node (const)
+  callee +3:12 CheckContext.errorType -> @CheckContext.errorType
+  local +5:9 local: string (const)
+  callee +5:17 contextLocal -> @contextLocal
+  callee +7:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +7:46 notErrorMessage -> @notErrorMessage
+  callee +7:80 TypeTable.errOf -> @TypeTable.errOf
+  local +9:9 program: CheckedProgram (const)
+  local +10:7 code: Node (let)
+  local +12:11 enumName: Node (const)
+  callee +12:22 CheckedProgram.newNode -> @CheckedProgram.newNode
+  callee +12:100 none -> @none
+  callee +13:12 CheckedProgram.newNode -> @CheckedProgram.newNode
+  callee +14:15 checkCode -> @checkCode
+  local +17:9 message: Node (const)
+  callee +18:10 rewrite -> @rewrite
 function contextLocal(ctx: CheckContext, receiver: i32): string -> @contextLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver
@@ -4260,10 +4260,10 @@ function checkFindCause(ctx: CheckContext, expr: Node, scope: Scope, want: i32):
   local -2:9 local: string (const)
   callee +0:28 madeNode -> @madeNode
   callee +1:5 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
-  local +4:9 template: TemplateInfo | null (const)
-  callee +4:20 CheckContext.template -> @CheckContext.template
-  callee +6:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +8:10 checkGenericCallBound -> @checkGenericCallBound
+  local +7:9 template: TemplateInfo | null (const)
+  callee +7:20 CheckContext.template -> @CheckContext.template
+  callee +9:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +11:10 checkGenericCallBound -> @checkGenericCallBound
 function isRenderMethod(name: string): boolean -> @isRenderMethod
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

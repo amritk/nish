@@ -950,7 +950,7 @@ function countBig(xs: i32[]): i32 -> @countBig
 function mapped(xs: i32[]): i32 -> @mapped
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.map$i32$i32$fn.13.mapped$arrow0 nish_arena_mark nish_arena_release
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.map$i32$i32$fn.13.mapped$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:36 map<i32, i32, (x) => ...> -> @nish.map$i32$i32$fn.13.mapped$arrow0
 function distinct(xs: i32[]): i32 -> @distinct
@@ -979,7 +979,7 @@ function bumped(xs: i32[]): i32 -> @bumped
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.sliceAll$i32 nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.sliceAll$i32#0
   stackSites=0 stackLocals=0
   local -3:7 n: i32 (let)
   local -2:12 i: i32 (let)
@@ -989,7 +989,7 @@ function sortedOnce(xs: i32[]): i32 -> @sortedOnce
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.sortWith$i32$fn.17.sortedOnce$arrow0 nish_array_grow nish_panic_index
-  pointer xs: size=0 writesThrough=true captured=false
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.sortWith$i32$fn.17.sortedOnce$arrow0#0
   stackSites=0 stackLocals=0
   local -1:12 i: i32 (let)
   callee +2:3 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.17.sortedOnce$arrow0
@@ -1081,7 +1081,7 @@ function setBetween(m: Map<string, i32>, k: string): i32 -> @setBetween
 function keptFilter(xs: i32[]): i32 -> @keptFilter
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.filter$i32$fn.17.keptFilter$arrow0 nish.map$i32$i32$fn.17.keptFilter$arrow1 nish_arena_mark nish_arena_release nish_panic_overflow
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.filter$i32$fn.17.keptFilter$arrow0#0
   stackSites=0 stackLocals=0
   local +0:9 big: i32[] (const)
   callee +0:15 filter<i32, (x) => ...> -> @nish.filter$i32$fn.17.keptFilter$arrow0
@@ -1089,7 +1089,7 @@ function keptFilter(xs: i32[]): i32 -> @keptFilter
 function partCopies(xs: i32[]): i32 -> @partCopies
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.sliceAll$i32 nish.sliceFrom$i32 nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.sliceFrom$i32#0
   stackSites=1 stackLocals=1
   local +0:7 n: i32 (let)
   local +1:12 i: i32 (let)
@@ -1121,7 +1121,7 @@ function test(): i32 -> @test [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.Map$str$i32.set
   calls: Named.constructor Tally.constructor Tally.read bumped common countBig distinct getFirst kept keptFilter lookup mapped nish.Map$i32$i32.constructor nish.Map$i32$i32.set nish.Map$str$i32.constructor nish.Map$str$i32.set nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow pairs partCopies prefixWrite resorted sameKey setBetween sortedOnce touched
-  stackSites=6 stackLocals=1
+  stackSites=5 stackLocals=0
   local +0:9 xs: i32[] (const)
   local +1:9 m: Map<string, i32> (const)
   callee +1:13 new Map<string, i32> -> @nish.Map$str$i32.constructor

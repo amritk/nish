@@ -7143,7 +7143,7 @@ function analyzeFunctions(units: AnalysisUnit[], table: TypeTable, opts: Options
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:5
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance EscapeSet.constructor EscapeSet.get EscapeSet.set FactsTable.get FunctionFacts.scopesAnyPass FunctionSig.definedIn StringSet.add StringSet.size analyzeInstanceEscapes callsAnyCallee callsAnyOf checkPropagate checkingPropagate collectRound decideLoopScopes markFreshElements nish_array_grow propagate propagateCapabilities scopeParallelBodies settleBuilderScopes settleCalleeScopes someCalleeNetAllocates
-  pointer units: size=0 writesThrough=false captured=false passedTo=collectRound#0 collectRound#0 collectRound#0 collectRound#0 scopeParallelBodies#0 settleBuilderScopes#0
+  pointer units: size=0 writesThrough=true captured=false passedTo=collectRound#0 collectRound#0 collectRound#0 collectRound#0 scopeParallelBodies#0 settleBuilderScopes#0
   pointer table: size=184 writesThrough=true captured=true passedTo=collectRound#1 collectRound#1 analyzeInstanceEscapes#1 analyzeInstanceEscapes#1 collectRound#1 collectRound#1 decideLoopScopes#1 settleBuilderScopes#1
   pointer opts: size=256 writesThrough=true captured=true passedTo=collectRound#2 collectRound#2 analyzeInstanceEscapes#4 analyzeInstanceEscapes#4 collectRound#2 collectRound#2
   pointer runtime: size=16 writesThrough=false captured=false passedTo=propagate#1 checkPropagate#2 propagate#1 checkPropagate#2
@@ -7209,7 +7209,7 @@ function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: Fac
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: FactsTable.get FunctionSig.suspends mayKeepBuilder nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
-  pointer units: size=0 writesThrough=false captured=false
+  pointer units: size=0 writesThrough=true captured=false passedTo=nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0#0
   pointer table: size=184 writesThrough=false captured=false passedTo=mayKeepBuilder#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
   stackSites=0 stackLocals=0

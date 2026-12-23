@@ -3386,7 +3386,7 @@ function jwtSlice(src: u8[], off: i32, len: i32): u8[] | null -> @nish.jwtSlice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: off
   calls: nish.filterIndexed$u8$fn.20.nish.jwtSlice$arrow0
-  pointer src: size=0 writesThrough=false captured=false
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.filterIndexed$u8$fn.20.nish.jwtSlice$arrow0#0
   stackSites=0 stackLocals=0
   local +0:9 stop: i32 (const)
   callee +4:10 filterIndexed<u8, (_b, k) => ...> -> @nish.filterIndexed$u8$fn.20.nish.jwtSlice$arrow0
@@ -3699,7 +3699,7 @@ function rsaDerUnsigned(der: u8[], start: i32, end: i32): u8[] | null -> @nish.r
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: end start
   calls: nish.filterIndexed$u8$fn.26.nish.rsaDerUnsigned$arrow0
-  pointer der: size=0 writesThrough=false captured=false
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.filterIndexed$u8$fn.26.nish.rsaDerUnsigned$arrow0#0
   stackSites=0 stackLocals=0
   local +0:9 total: i32 (const)
   local +4:7 from: i32 (let)

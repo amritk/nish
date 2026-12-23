@@ -156,6 +156,7 @@ cases/arr_sort_cmp_f64 added after R6: no rewriter to freeze it with
 cases/arr_sort_cmp_record added after R6: no rewriter to freeze it with
 cases/arr_sort_edge added after R6: no rewriter to freeze it with
 cases/arr_sort_overflow added after R6: no rewriter to freeze it with
+cases/arr_sort_returned added after R6: no rewriter to freeze it with
 cases/arr_sum stale since R6: tests/cases/arr_sum.ts changed since the rewrite was frozen (db9b79bf0f0b86e7 -> dc44f5bae14ee81d)
 cases/arr_typed_push_pop added after R6: no rewriter to freeze it with
 cases/arr_with_capacity added after R6: no rewriter to freeze it with
@@ -337,6 +338,8 @@ cases/error_base_widen added after R6: no rewriter to freeze it with
 cases/error_tag_class added after R6: no rewriter to freeze it with
 cases/error_tag_failure added after R6: no rewriter to freeze it with
 cases/error_tag_prefixes added after R6: no rewriter to freeze it with
+cases/error_wrap_returned added after R6: no rewriter to freeze it with
+cases/error_wrap_returned_context added after R6: no rewriter to freeze it with
 cases/explain_memory added after R6: no rewriter to freeze it with
 cases/explain_memory_calls added after R6: no rewriter to freeze it with
 cases/export_loader_names_no_storage added after R6: no rewriter to freeze it with
