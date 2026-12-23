@@ -2305,7 +2305,8 @@ const EVERY_SHARD_SECONDS = 1
 const EVERY_SHARD = {
   seed: { gate: "seed.error !== undefined", seconds: 0 },
   compilerUnderTest: { gate: "the compiler under test: the seed (", seconds: 0 },
-  nativeRunLimit: { gate: '"native run limit".includes(only)', seconds: 0.5 },
+  fileFixtures: { gate: "fileFixtureCases.includes(name)", seconds: 0.2 },
+  nativeRunLimit: { gate: '"native run limit".includes(only)', seconds: 0.6 },
   panicOracle: { gate: "panicOracle(", seconds: 0 },
   panicOracleFloor: { gate: "only === undefined", seconds: 0 },
   netTcpConnect: { gate: '"net_tcp_connect".includes(only)', seconds: 0.4 },
@@ -2314,10 +2315,10 @@ const EVERY_SHARD = {
   misuse: { gate: '"misuse".includes(only)', seconds: 0.3 },
   fileWasmStubs: { gate: '"file_wasm_stubs".includes(only)', seconds: 0.3 },
   netUdp: { gate: '"net_udp".includes(only)', seconds: 0.7 },
-  netDualStack: { gate: '"net_dual_stack".includes(only)', seconds: 0.1 },
+  netDualStack: { gate: '"net_dual_stack".includes(only)', seconds: 0.2 },
   netLoop: { gate: '"net_loop".includes(only)', seconds: 0.3 },
-  tlsRecordSizeLimit: { gate: '"net_tls_record_size_limit".includes(only)', seconds: 0.1 },
-  netWindowBounds: { gate: '"net_window_ bounds".includes(only)', seconds: 0.1 },
+  tlsRecordSizeLimit: { gate: '"net_tls_record_size_limit".includes(only)', seconds: 0.2 },
+  netWindowBounds: { gate: '"net_window_ bounds".includes(only)', seconds: 0.2 },
   constRefused: { gate: '"reject_const_refused_initializer"', seconds: 0.1 },
   hygieneHeld: { gate: '"reject_hygiene_held"', seconds: 0.1 },
   handleRefusals: { gate: '"reject_ffi_handle_arrow_using"', seconds: 0.1 },
@@ -55588,10 +55589,10 @@ if (SHARD > 1) {
  *   `check` nor `skip`. One made through a named helper is not seen.
  *
  * Before the delegation, where every shard passes too, a section that calls
- * `check` or `skip` is dealt, has `SHARD === 1` as a plain `&&` operand and no
- * `else`, or is the one section an `EVERY_SHARD` entry's gate names, and every
- * entry names one. A section whose checks are all made through a helper
- * declared outside it is not seen there either.
+ * `check` or `skip`, itself or through a top-level helper it calls by name, is
+ * dealt, has `SHARD === 1` as a plain `&&` operand and no `else`, or is the one
+ * section an `EVERY_SHARD` entry's gate names, and every entry names one. A
+ * helper reached any other way (a method, a function another holds) is not seen.
  *
  * `early` holds the problems before the delegation, `late` the rest.
  */
@@ -55670,10 +55671,28 @@ const dealProblems = (text) => {
     const body = statement.thenStatement ?? statement.statement
     return body === undefined ? statement.getText(file) : text.slice(statement.getStart(file), body.getStart(file))
   }
+  /**
+   * The top-level functions that call `check` or `skip`, or another of them.
+   * Less `reportCase`: the cases and link programs it reports were dealt one by
+   * one, so the loops that call it hold only this shard's.
+   */
+  const checkers = new Set()
+  const makesCheck = (node) =>
+    isCheck(node) || (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && checkers.has(node.expression.text))
+  const functions = file.statements
+    .flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : [s]))
+    .filter((d) => ts.isFunctionDeclaration(d) || (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(d.initializer)))
+  for (let known = -1; known < checkers.size; ) {
+    known = checkers.size
+    for (const declared of functions) {
+      const name = declared.name.getText(file)
+      walk(declared, (node) => name !== "reportCase" && makesCheck(node) && checkers.add(name))
+    }
+  }
   for (const statement of file.statements.slice(0, from)) {
     const declares = isDeclaration(statement)
     const checks = []
-    walk(statement, (node) => isCheck(node) && checks.push(node), declares ? isNamedFunction : undefined)
+    walk(statement, (node) => makesCheck(node) && checks.push(node), declares ? isNamedFunction : undefined)
     if (checks.length === 0) {
       continue
     }
@@ -55860,6 +55879,11 @@ if (selects("ci-scope", "ci.yml")) {
       ["a section of shard 1 or a filter's", undealt.replace("wants(d)", "SHARD === 1 || wanted") + listed],
       ["a section of shard 1 with an else", undealt.replace("wants(d)", "SHARD === 1").replace("\n", " else { rest() }\n") + listed],
       ["a check in a declaration", 'const d = check("d", true)\n' + listed],
+      ["a section that checks through a helper", 'const helper = () => { check("d", true) }\nif (wants(d)) { helper() }\n' + listed],
+      [
+        "a section that checks through a helper's helper",
+        'const outer = () => inner()\nfunction inner() { check("d", true) }\nif (wants(d)) { outer() }\n' + listed,
+      ],
     ]
     const wronglyRead = misread(soundEarly, wrongEarly, "early")
     check(
@@ -56713,6 +56737,67 @@ if (selects("verify-memo")) {
     "verify-memo: no link program starts llvm-as or opt but through the memo",
     direct.length === 0 && runLinkProgram.toString().includes("linkVerifier.verify("),
     direct.join(", ")
+  )
+
+  // A memo opened per program answers rightly and saves nothing, so only the
+  // text shows it: the run opens one, at the top level, under a name nothing
+  // else takes. This section opens its own and is left out.
+  const ts = require("typescript")
+  const memoProblems = (text) => {
+    const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+    const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
+    const isMemo = (node) =>
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(file) === "linkVerifier" &&
+      (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
+      node.parent.parent.parent === file &&
+      node.initializer !== undefined &&
+      ts.isCallExpression(node.initializer) &&
+      node.initializer.expression.getText(file) === "openVerifier"
+    const problems = []
+    let memos = 0
+    const visit = (node) => {
+      if (isMemo(node)) {
+        memos++
+        return
+      }
+      if (ts.isIdentifier(node) && node.text === "openVerifier") {
+        problems.push(`${at(node)}: a second use of openVerifier`)
+      }
+      const isUse = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && node.parent.name.text === "verify"
+      if (ts.isIdentifier(node) && node.text === "linkVerifier" && !isUse) {
+        problems.push(`${at(node)}: linkVerifier is more than asked to verify, so it may be another memo`)
+      }
+      ts.forEachChild(node, visit)
+    }
+    for (const statement of file.statements) {
+      const isThisSection = ts.isIfStatement(statement) && statement.expression.getText(file) === 'selects("verify-memo")'
+      const isImport = ts.isImportDeclaration(statement) && !statement.getText(file).includes(" as ")
+      if (!isThisSection && !isImport) {
+        visit(statement)
+      }
+    }
+    return memos === 1 ? problems : [...problems, `${memos} top-level const linkVerifier = openVerifier(...), not one`]
+  }
+  const wiring = memoProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+  check("verify-memo: the link programs of a run share one memo, opened once for all of them", wiring.length === 0, wiring.join("\n"))
+  const memo = "const linkVerifier = openVerifier({ run })\n"
+  const program = (body) => `const runLinkProgram = async (name) => {\n${body}  await linkVerifier.verify(name)\n}\n`
+  const wired = memo + program("")
+  const perProgram = [
+    ["the memo opened inside a program", program(memo)],
+    ["a program's own memo over the run's", memo + program(memo)],
+    ["a memo made again for each program", wired.replace("const linkV", "let linkV") + program("linkVerifier = openVerifier({ run })\n")],
+    ["a memo opened through another name", memo + "const open = openVerifier\n" + program("const linkVerifier = open({ run })\n")],
+    ["a memo passed to each program", memo + "const run = (name, linkVerifier) => linkVerifier.verify(name)\n"],
+    ["a function that opens a memo", program("").replace("linkVerifier.", "linkVerifier().") + "const linkVerifier = () => openVerifier({ run })\n"],
+    ["an import under another name", 'import { openVerifier as open } from "./verify-memo.js"\n' + wired],
+  ]
+  const unseen = perProgram.filter(([, text]) => memoProblems(text).length === 0).map(([name]) => `not seen: ${name}`)
+  check(
+    `verify-memo: one shared memo has no problem and each of ${perProgram.length} ways to give a program its own does`,
+    memoProblems(wired).length === 0 && unseen.length === 0,
+    [...memoProblems(wired), ...unseen].join("\n")
   )
 }
 
