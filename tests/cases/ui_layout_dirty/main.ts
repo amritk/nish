@@ -291,6 +291,93 @@ const measured = (rt: Rt): void => {
   expect('a colour still asks', own.mark === Mark.Paint && ui.dirty.waiting)
 }
 
+const ANSWER = new Array<f64>(1)
+
+const answers = (_n: UiNode, _room: f64, out: Measured): void => {
+  out.w = ANSWER[0]
+  out.h = ANSWER[0]
+  out.baseline = ANSWER[0]
+}
+
+const finite = (n: UiNode): boolean => {
+  const sum = n.x() + n.y() + n.w() + n.h()
+  return sum - sum === 0 && n.w() >= 0 && n.h() >= 0
+}
+
+// Each box is ten million times the one around it, which no number holds for long.
+const nested = (rt: Rt, isRow: boolean, onBaseline: boolean): boolean => {
+  const ui = makeUi(rt)
+  ui.viewport(400, 300, 1)
+  let last = ui.row().width(100).height(100)
+  let ok = true
+  const all: UiNode[] = [last]
+  for (let i: i32 = 0; i < 60; i++) {
+    const n = isRow ? ui.row() : ui.column()
+    n.widthPct(1e9).heightPct(1e9).flexWrap()
+    if (onBaseline) {
+      n.itemsBaseline()
+    }
+    const x = ui.text('x').grow(1e9).shrink(1e9).aspectRatio(1e9)
+    last.child(n).child(ui.row().widthPct(0).heightPct(0).grow(1).child(ui.text('q'))).child(x)
+    all.push(n)
+    all.push(x)
+    last = n
+  }
+  ui.dirty.frame()
+  for (const n of all) {
+    ok = ok && finite(n)
+  }
+  return ok
+}
+
+// An image almost without a width, which a width of its own makes very high.
+const answersThin = (n: UiNode, _room: f64, out: Measured): void => {
+  out.w = n.isImage ? 1e-320 : 10
+  out.h = 100
+  out.baseline = 7
+}
+
+// How large a text and the row around it are when the measure function answers `v`.
+const answered = (rt: Rt, v: f64): string => {
+  const ui = makeUi(rt)
+  ui.layout.measure = answers
+  ANSWER[0] = v
+  const a = ui.text('a')
+  const top = ui.row().itemsBaseline().flexWrap().child(ui.column().itemsBaseline().child(a))
+  ui.dirty.frame()
+  return finite(a) && finite(top) ? `${a.w()} ${a.h()} ${top.h()}` : 'not finite'
+}
+
+// A box is never Infinity or NaN, whatever it is made of.
+const limits = (rt: Rt): void => {
+  expect('nested percentages of a row end', nested(rt, true, false))
+  expect('and on a baseline', nested(rt, true, true))
+  expect('and of a column', nested(rt, false, false))
+  expect('and on its baseline', nested(rt, false, true))
+  same('NaN is no size', answered(rt, 0.0 / 0.0), '0 0 0')
+  same('nor is less than nothing', answered(rt, -5.0), '0 0 0')
+  const most = '1000000000000 1000000000000 1000000000000'
+  same('Infinity is the longest there is', answered(rt, 1.0 / 0.0), most)
+  same('and so is what is longer than that', answered(rt, 1e308), most)
+  const ui = makeUi(new Rt())
+  const thin = ui.text('a').aspectRatio(1e-320).minWidth(0).basis(100)
+  ui.column().height(500).child(thin)
+  const wide = ui.image(100, 100).width(1000000000).aspectRatio(1e-9)
+  const beside = ui.image(10, 10)
+  const page = ui.row().itemsBaseline().child(wide).child(beside)
+  ui.dirty.frame()
+  same('a ratio of almost nothing is a ratio', `${thin.h()}`, '100')
+  expect('the longest image is the longest box', wide.h() === 1e12 && page.h() === 1e12)
+  same('and ends where one beside it does', box(beside), '1000000000 999999999990 10 10')
+  const other = makeUi(new Rt())
+  other.layout.measure = answersThin
+  const high = other.image(1, 1).width(100)
+  const low = other.text('a')
+  other.row().itemsBaseline().child(high).child(low)
+  other.dirty.frame()
+  expect('an image that is measured has a baseline that ends', finite(high) && finite(low))
+}
+
 export const main = (): i32 => {
   const t = new Suite('ui_layout_dirty')
   SUITE[0] = t
@@ -302,5 +389,6 @@ export const main = (): i32 => {
   windows(new Rt())
   pictures(new Rt())
   measured(new Rt())
+  limits(new Rt())
   return t.done()
 }

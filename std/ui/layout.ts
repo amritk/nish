@@ -197,6 +197,7 @@ export class Measured {
  * is for its content, and where to put the answer. The width is 0 to ask how
  * narrow the content can be, and `ROOM_FREE` to ask how wide it would like to be.
  * It must answer the same for the same node and width until the node is marked.
+ * A negative answer or NaN counts as 0, and none counts as more than 1e12.
  */
 export type Measure = (n: UiNode, room: f64, out: Measured) => void
 
@@ -250,6 +251,13 @@ const write = (xs: f64[], i: i32, v: f64): void => {
 }
 
 const larger = (a: f64, b: f64): f64 => (a > b ? a : b)
+
+// The longest a box can be. A percentage or a ratio of a length is the length of the
+// next box down, so without an end a deep tree would reach Infinity, and then NaN.
+const LONGEST: f64 = 1e12
+
+// What a measure function answered, as a length. NaN is not above 0.
+const measured = (v: f64): f64 => (v > 0 ? Math.min(v, LONGEST) : 0)
 
 enum Task {
   // How wide a box is when it may be as wide, or must be as narrow, as it can.
@@ -550,7 +558,7 @@ export class Layout {
       return px
     }
     const share = this.length(id, slot(what, PCT))
-    return share !== AUTO && of !== AUTO ? (of * share) / 100 : AUTO
+    return share !== AUTO && of !== AUTO ? Math.min((of * share) / 100, LONGEST) : AUTO
   }
 
   // The padding and the border of both sides.
@@ -582,7 +590,8 @@ export class Layout {
   private clamp(id: i32, axis: i32, v: f64, of: f64): f64 {
     const most = this.pixels(id, slot(MAX, axis), of)
     const upTo = most !== AUTO && v > most ? most : v
-    return larger(larger(upTo, this.pixels(id, slot(MIN, axis), of)), this.edges(id, axis))
+    const size = larger(larger(upTo, this.pixels(id, slot(MIN, axis), of)), this.edges(id, axis))
+    return Math.min(size, LONGEST)
   }
 
   private isRow(id: i32): boolean {
@@ -730,7 +739,7 @@ export class Layout {
       write(memos, at + 1, f.h)
       write(memos, at + 2, f.of)
       write(memos, at + 3, v)
-      write(memos, at + 4, ascent)
+      write(memos, at + 4, Math.min(ascent, LONGEST))
     }
     this.leave()
   }
@@ -757,7 +766,7 @@ export class Layout {
     } else {
       const out = this.out
       const inside = larger(f.w - this.edges(n.id, 0), 0)
-      this.measure(n, inside, out)
+      this.ask(n, inside)
       if (n.isImage) {
         out.h = this.imageHeight(f, inside)
         out.baseline = out.h
@@ -766,6 +775,15 @@ export class Layout {
       const all = f.h === AUTO ? out.h + this.edges(n.id, 1) : f.h
       this.answerHeight(f, all, out.h > 0 ? top + out.baseline : all)
     }
+  }
+
+  // Leaves the size of what is in `n` in `out`.
+  private ask(n: UiNode, room: f64): void {
+    const out = this.out
+    this.measure(n, room, out)
+    out.w = measured(out.w)
+    out.h = measured(out.h)
+    out.baseline = measured(out.baseline)
   }
 
   // An image keeps its shape: the one its content has in `out`, or the ratio that is
@@ -799,7 +817,7 @@ export class Layout {
     const kids = n.children
     const isRow = this.isRow(n.id)
     if (kids.length === 0) {
-      this.measure(n, f.room, this.out)
+      this.ask(n, f.room)
       this.answerWidth(f, n.isImage ? this.imageWidth(f) : this.out.w)
       return
     }
@@ -975,7 +993,7 @@ export class Layout {
     const edge = this.edges(c.id, axis)
     const most = this.pixels(c.id, MAX + axis, of)
     const upTo = most === AUTO ? ROOM_FREE : most
-    this.keep(c.id, BASE, larger(base, edge))
+    this.keep(c.id, BASE, Math.min(larger(base, edge), LONGEST))
     this.keep(c.id, LEAST, least)
     this.keep(c.id, MOST, upTo)
     this.keep(c.id, TARGET, this.within(c.id, axis, base))
@@ -985,7 +1003,8 @@ export class Layout {
   // A main size within the limits `sizeItem` found.
   private within(id: i32, axis: i32, v: f64): f64 {
     const most = this.got(id, MOST)
-    return larger(larger(v > most ? most : v, this.got(id, LEAST)), this.edges(id, axis))
+    const size = larger(larger(v > most ? most : v, this.got(id, LEAST)), this.edges(id, axis))
+    return Math.min(size, LONGEST)
   }
 
   // The minimum of an item that sets none.

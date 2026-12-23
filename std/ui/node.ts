@@ -769,7 +769,8 @@ export class UiNode {
    * @returns the node.
    */
   aspectRatio(v: f64): UiNode {
-    return this.own(RATIO, amount(v))
+    // Its reciprocal is used as well, which is to be a number too.
+    return this.own(RATIO, v > 0 ? Math.max(amount(v), 1 / HUGE) : 0)
   }
 
   /**
