@@ -1,0 +1,209 @@
+# The playground (docs/wp98-playground.md): builds playground/dist, the static
+# site of playground.nishlang.com, and on a release deploys it to Cloudflare
+# Pages.
+#
+# build:  the compiler from this checkout, linked by the seed, then
+#         playground/build.mjs with it. It holds a read-only token and no
+#         secret, because it runs clang and esbuild over the checkout.
+# deploy: uploads what `build` made with the wrangler that
+#         playground/deploy/package-lock.json pins. Only its last step sees
+#         the Cloudflare token (SC-36 in docs/security/supply-chain.md).
+#
+# When it runs. A pull request that touches a file the build reads builds the
+# site and never deploys it: nothing passes `deploy` on a pull request, and the
+# job's `if:` refuses one that did. release.yml calls this workflow with
+# `deploy: true` once a release is published, from a job beside `npm`: the
+# release is created with GITHUB_TOKEN, whose events start no workflow, so an
+# `on: release` trigger here would never fire. `workflow_dispatch` with
+# `deploy` ticked deploys by hand, from main or a release's tag, which is how
+# the first deploy is made (playground/README.md, "Deploying").
+#
+# ci.yml's `test` runs the site's checks (`node tests/run.js playground`: the
+# headers, the file sizes, a program built and run in Chromium). This run
+# proves that the job a release deploys from still builds.
+name: playground
+
+on:
+  pull_request:
+    # What the build opens: tests/run.js's `ci-scope` section holds this list
+    # to it.
+    paths:
+      - "playground/**"
+      - "web/**"
+      - "src/**"
+      - "std/**"
+      - "runtime/**"
+      - "examples/gfx/demos/headers.mjs"
+      - "scripts/build.sh"
+      - "scripts/fetch-seed.sh"
+      - "scripts/nish-compiler.sh"
+      - "install.sh"
+      - "LICENSE"
+      - "package.json"
+      - "tsconfig.json"
+      - "nish-capabilities.lock.json"
+      - ".github/actions/apt-install/**"
+      - ".github/apt-mirror.sh"
+      - ".github/workflows/playground.yml"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the build to playground.nishlang.com (main or a release's tag only)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      deploy:
+        description: Deploy the build to playground.nishlang.com
+        type: boolean
+        default: false
+    # Not required: a missing required secret fails the caller's whole run
+    # before its first job, and a release must not wait on the playground's
+    # setup. The deploy step names a missing one instead.
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+
+# `attestations: read` lets scripts/fetch-seed.sh check the seed's attestation.
+permissions:
+  contents: read
+  attestations: read
+
+# A pull request's newer push replaces its older run. Nothing else is
+# cancelled: under release.yml's call this group is the release's.
+concurrency:
+  group: playground-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every apt-get call's network bound, as in ci.yml (docs/wp10-ci.md, "Shards
+# and time limits").
+env:
+  APT_OPTS: -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
+
+jobs:
+  build:
+    name: build the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Only main or a release's tag is deployed
+        if: ${{ inputs.deploy && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          echo "::error::$GITHUB_REF is neither main nor a release's tag, so it is not deployed"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+
+      # A deployed build restores no cache another run saved, as release.yml's
+      # jobs do not (SC-30 in docs/security/supply-chain.md).
+      - name: Install LLVM 18, lld and the WASI sysroot
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-18 lld-18 llvm-18 wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev
+          cache: ${{ inputs.deploy && 'false' || 'true' }}
+
+      - name: Link the LLVM 18 tools by their plain names
+        run: |
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm opt ld.lld wasm-ld lld; do
+            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      # The site ships the compiler this checkout's src/ describes. The seed
+      # only builds it.
+      - name: Build the compiler
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: |
+          bash scripts/fetch-seed.sh
+          . scripts/nish-compiler.sh
+          nish_allow_panics build/seed/bin/nish
+          build/seed/bin/nish ${allow_panics[@]+"${allow_panics[@]}"} src/compile.ts --link build/nish
+
+      - name: Install the page's packages
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts --prefix playground
+
+      - name: Build playground/dist
+        timeout-minutes: 5
+        env:
+          WASI_SYSROOT: /usr
+        run: node playground/build.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.deploy }}
+        with:
+          name: playground-dist
+          path: playground/dist
+          if-no-files-found: error
+          # As long as GitHub lets a run be re-run, so `deploy` can be, alone.
+          retention-days: 30
+
+  deploy:
+    name: deploy to Cloudflare Pages
+    needs: build
+    if: ${{ inputs.deploy && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # One deploy at a time, and never one cut short.
+    concurrency:
+      group: playground-deploy
+      cancel-in-progress: false
+    steps:
+      # Only this directory: wrangler reads the nearest wrangler.jsonc above
+      # where it runs, and the one at the root is another site's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /playground/deploy/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: playground-dist
+          path: ${{ runner.temp }}/dist
+
+      - name: Install wrangler
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts --prefix playground/deploy
+
+      # `--branch main` is the project's production branch, so this replaces
+      # the live site whether the run is at a tag or at main.
+      - name: Deploy
+        timeout-minutes: 10
+        working-directory: playground/deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          missing=
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::the repository secret $name is not set; playground/README.md, \"Deploying\", lists the one-time setup"
+              missing=1
+            fi
+          done
+          [ -z "$missing" ] || exit 1
+          node node_modules/wrangler/bin/wrangler.js pages deploy "$RUNNER_TEMP/dist" \
+            --project-name nish-playground --branch main \
+            --commit-hash "$GITHUB_SHA" --commit-message "$GITHUB_REF_NAME"
