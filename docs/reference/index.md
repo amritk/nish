@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 27 modules.
+Drawing into a frame of pixels and making short sounds: 29 modules.
 
 </scalar-card>
 
@@ -206,6 +206,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
+| [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
+| [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 
 ### Concurrency
 

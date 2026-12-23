@@ -57050,6 +57050,167 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       !/crosstraffic: /.test(ciJob(interopYml, "quic-interop-runner").replace(/^ *#.*$/gm, "")),
     `matrix group: ${runnerGroups || "(none)"}`
   )
+
+  // playground.yml's build runs on a pull request that touches a file it
+  // reads. The reads come from the job's own text: each script its steps name
+  // and what that script runs, build.mjs's imports, and each path build.mjs
+  // joins to the root (a directory counts whole). The compiler's two config
+  // files and the lock are named here, because it finds them by itself.
+  const playgroundYml = fs.readFileSync(path.join(root, ".github", "workflows", "playground.yml"), "utf8")
+  const playgroundPaths = ciScope.workflowPaths(playgroundYml)
+  const siteJob = ciJob(playgroundYml, "build")
+  const siteScripts = [...siteJob.matchAll(/^ {8,}(?:run: )?(?:bash|node|\.) ([\w./-]+\.(?:sh|mjs))/gm)].map((m) => m[1])
+  const siteActions = [...siteJob.matchAll(/uses: \.\/(\.github\/actions\/[\w-]+)$/gm)].map((m) => m[1])
+  const siteBuild = fs.readFileSync(path.join(root, "playground", "build.mjs"), "utf8")
+  const siteJoins = [...siteBuild.matchAll(/join\(root, ((?:"[^"]+"(?:, )?)+)/g)]
+    .map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((part) => part[1]).join("/"))
+    .filter((f) => f !== "build" && !f.startsWith("build/"))
+  const siteReads = [
+    ".github/workflows/playground.yml",
+    ...siteScripts,
+    ...siteActions.flatMap((dir) => filesUnder(dir)),
+    ".github/apt-mirror.sh",
+    "install.sh",
+    ...["build.mjs", "page/main.mjs", "worker/build.mjs", "worker/run.mjs"].flatMap((f) => [
+      ...importsOf(`playground/${f}`),
+    ]),
+    ...["src", "std", "runtime"].flatMap((dir) => filesUnder(dir)),
+    ...siteJoins.flatMap((f) => (fs.statSync(path.join(root, f)).isDirectory() ? filesUnder(f) : [f])),
+    "package.json",
+    "tsconfig.json",
+    "nish-capabilities.lock.json",
+  ]
+  const siteMisses = siteReads.filter((f) => !ciScope.matches(f, playgroundPaths ?? []))
+  check(
+    "playground.yml: every file its `build` job opens is on its pull_request paths",
+    ["scripts/fetch-seed.sh", "scripts/nish-compiler.sh", "playground/build.mjs"].every((f) => siteScripts.includes(f)) &&
+      siteActions.length > 0 &&
+      ["scripts/build.sh", "src/compile.ts", "std"].every((f) => siteJoins.includes(f)) &&
+      ["web/wasi.mjs", "examples/gfx/demos/headers.mjs"].every((f) => siteReads.includes(f)) &&
+      siteMisses.length === 0,
+    playgroundPaths === null
+      ? "playground.yml has no pull_request `paths:` list this check can read"
+      : `missing: ${siteMisses.join(", ") || "none"}; scripts ${siteScripts.join(", ")}; joins ${siteJoins.join(", ")}`
+  )
+
+  // The Cloudflare token (SC-36 in docs/security/supply-chain.md) reaches one
+  // step: the deploy job's last, after wrangler is installed without scripts.
+  // `deploy` is an input no pull request can set, and the job's `if:` refuses
+  // a pull request besides.
+  const uncommented = (text) => text.replace(/^\s*#.*$/gm, "")
+  const siteYml = uncommented(playgroundYml)
+  const siteDeploy = ciJob(playgroundYml, "deploy")
+  const deploySteps = stepsOf(siteDeploy)
+  const lastStep = deploySteps.at(-1) ?? ""
+  const tokenUses = (siteYml.match(/\bsecrets\b(?!:)/g) ?? []).length
+  /** A step's `run: |` script, its YAML indent off. A step without one reads as `exit 0`, which fails its check. */
+  const runScriptOf = (step) =>
+    /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(step)?.[1].replace(/^ {10}/gm, "") ?? "exit 0"
+  check(
+    "playground.yml: only the last step of `deploy` sees the Cloudflare secrets, and no pull request runs it",
+    /^ {4}if: \$\{\{ inputs\.deploy && github\.event_name != 'pull_request' \}\}$/m.test(siteDeploy) &&
+      tokenUses === 2 &&
+      /^ {10}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(lastStep) &&
+      /^ {10}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(lastStep) &&
+      /wrangler\.js pages deploy /.test(lastStep) &&
+      !/wrangler(?:\.js)? pages deploy /.test(siteYml.replace(lastStep, "")) &&
+      deploySteps.some((s) => /^ {8}run: npm ci --ignore-scripts --prefix playground\/deploy$/m.test(s)) &&
+      !/npx|npm (?:i|install|exec)\b/.test(siteYml),
+    `secrets named ${tokenUses} times; the last deploy step:\n${lastStep}`
+  )
+
+  // What the token's job runs is wrangler and nothing of the checkout: it
+  // fetches playground/deploy/ alone, uses GitHub's own actions, and its two
+  // commands are the install and the deploy.
+  const deployCheckout = deploySteps.filter((s) => /uses: actions\/checkout@/.test(s))
+  const deployUses = [...siteDeploy.matchAll(/\buses: (\S+)/g)].map((m) => m[1])
+  check(
+    "playground.yml: `deploy` checks out playground/deploy/ alone and runs none of the checkout's code",
+    deployCheckout.length === 1 &&
+      /^ {10}sparse-checkout: \/playground\/deploy\/$/m.test(deployCheckout[0]) &&
+      /^ {10}sparse-checkout-cone-mode: false$/m.test(deployCheckout[0]) &&
+      /^ {10}persist-credentials: false$/m.test(deployCheckout[0]) &&
+      deployUses.length > 0 &&
+      deployUses.every((u) => /^actions\/(?:checkout|setup-node|download-artifact)@[0-9a-f]{40}$/.test(u)) &&
+      (siteDeploy.match(/\brun:/g) ?? []).length === 2 &&
+      (runScriptOf(lastStep).match(/\b(?:node|npm|bash|sh|source) .*/g) ?? []).join("\n") ===
+        'node node_modules/wrangler/bin/wrangler.js pages deploy "$RUNNER_TEMP/dist" \\',
+    `uses ${deployUses.join(", ")}; its checkout:\n${deployCheckout.join("\n")}`
+  )
+
+  // What is deployed comes from main or a release's tag, and from no cache
+  // another run saved (SC-30 in docs/security/supply-chain.md).
+  const siteSteps = stepsOf(siteJob)
+  const refStep = siteSteps[0] ?? ""
+  const refScript = runScriptOf(refStep)
+  const refused = spawnSync("bash", ["-e", "-c", refScript], {
+    encoding: "utf8",
+    env: { PATH: process.env.PATH, GITHUB_REF: "refs/heads/topic" },
+  })
+  const aptSteps = siteSteps.filter((s) => /uses: \.\/\.github\/actions\/apt-install$/m.test(s))
+  check(
+    "playground.yml: a deploy is refused unless it is from main or a v* tag, and its build restores no cache",
+    refStep.includes(
+      "if: ${{ inputs.deploy && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}"
+    ) &&
+      refused.status === 1 &&
+      /^::error::refs\/heads\/topic /m.test(refused.stdout) &&
+      /^ {4}needs: build$/m.test(siteDeploy) &&
+      !/continue-on-error/.test(siteYml) &&
+      aptSteps.length > 0 &&
+      aptSteps.every((s) => /^ {10}cache: \$\{\{ inputs\.deploy && 'false' \|\| 'true' \}\}$/m.test(s)) &&
+      !/actions\/cache|^ {10}cache: (?!\$\{\{ inputs\.deploy)/m.test(siteYml),
+    `exit ${refused.status}: ${refused.stdout}${refused.stderr}; the steps:\n${refStep}\n${aptSteps.join("\n")}`
+  )
+
+  // The step names each missing secret and fails before wrangler starts. Run
+  // here with a `wrangler` that records that it was reached.
+  const deployScript = runScriptOf(lastStep)
+  const deployDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-playground-deploy-"))
+  const wranglerBin = path.join(deployDir, "node_modules", "wrangler", "bin")
+  fs.mkdirSync(wranglerBin, { recursive: true })
+  fs.writeFileSync(path.join(wranglerBin, "wrangler.js"), 'console.log("wrangler", ...process.argv.slice(2))\n')
+  const runDeploy = (secrets) =>
+    spawnSync("bash", ["-e", "-c", deployScript], {
+      cwd: deployDir,
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, RUNNER_TEMP: "/tmp/r", GITHUB_SHA: "abc", GITHUB_REF_NAME: "v1", ...secrets },
+    })
+  const without = runDeploy({ CLOUDFLARE_API_TOKEN: "", CLOUDFLARE_ACCOUNT_ID: "" })
+  const half = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "" })
+  const both = runDeploy({ CLOUDFLARE_API_TOKEN: "t", CLOUDFLARE_ACCOUNT_ID: "a" })
+  fs.rmSync(deployDir, { recursive: true, force: true })
+  check(
+    "playground.yml: the deploy step fails naming each secret that is not set, before wrangler runs",
+    without.status === 1 &&
+      /::error::.*CLOUDFLARE_API_TOKEN is not set/.test(without.stdout) &&
+      /::error::.*CLOUDFLARE_ACCOUNT_ID is not set/.test(without.stdout) &&
+      !/^wrangler /m.test(without.stdout) &&
+      half.status === 1 &&
+      !/CLOUDFLARE_API_TOKEN is not set/.test(half.stdout) &&
+      !/^wrangler /m.test(half.stdout) &&
+      both.status === 0 &&
+      /^wrangler pages deploy \/tmp\/r\/dist --project-name \S+ --branch main /m.test(both.stdout),
+    [without, half, both].map((r) => `exit ${r.status}: ${r.stdout}${r.stderr}`).join("\n")
+  )
+
+  // release.yml deploys beside `npm`: once `release` has published, with both
+  // secrets passed by name, and with no job waiting on the deploy.
+  const sitePublish = ciJob(releaseYml, "playground")
+  const waiters = [...uncommented(releaseYml).matchAll(/^ {4}needs: (.*)$/gm)].filter((m) => /\bplayground\b/.test(m[1]))
+  check(
+    "release.yml: `playground` deploys after `release`, passes its two secrets by name, and nothing waits on it",
+    /^ {4}needs: \[release\]$/m.test(sitePublish) &&
+      /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}$/m.test(sitePublish) &&
+      /^ {4}uses: \.\/\.github\/workflows\/playground\.yml$/m.test(sitePublish) &&
+      /^ {6}deploy: true$/m.test(sitePublish) &&
+      (sitePublish.match(/\$\{\{ secrets\./g) ?? []).length === 2 &&
+      /^ {6}CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}$/m.test(sitePublish) &&
+      /^ {6}CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}$/m.test(sitePublish) &&
+      !/secrets: inherit/.test(uncommented(releaseYml)) &&
+      waiters.length === 0,
+    `${waiters.length} jobs need it; the job:\n${sitePublish}`
+  )
 }
 // release.yml runs ci.yml again only when no green run tested the tag's tree
 // (docs/wp10-ci.md, "The release reuses the Release PR's run"). These checks
@@ -67343,6 +67504,113 @@ if (!only || "playground".includes(only)) {
     })
     check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
 
+    // Every licence text the site owes, in it and whole. What is owed is read
+    // from the packages, the sources and THIRD_PARTY_NOTICES.md, not from the
+    // build: one text for each package npm installs for the page, by its
+    // lockfile, and each that YoWASP's bundle says it holds; every text under
+    // playground/licenses/, std/ and runtime/; nish's own; and, for each
+    // shipped file "## Files" lists, the text its row names.
+    const licenceProblems = (out) => {
+      const playground = path.join(root, "playground")
+      const served = fs.existsSync(path.join(out, "licenses"))
+        ? fs.readdirSync(path.join(out, "licenses"), { recursive: true }).filter((file) => file.endsWith(".txt"))
+        : []
+      const textAt = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null)
+      const problems = []
+      const owe = (what, at, source) => {
+        const want = textAt(source)
+        if (want === null || want.trim() === "") {
+          problems.push(`${what} is shipped, but there is no text at ${path.relative(root, source)}`)
+        } else if (textAt(path.join(out, "licenses", at)) !== want) {
+          problems.push(`licenses/${at} is not ${path.relative(root, source)}`)
+        }
+      }
+      owe("nish", "nish.txt", path.join(root, "LICENSE"))
+      const lock = JSON.parse(fs.readFileSync(path.join(playground, "package-lock.json"), "utf8"))
+      const installed = Object.entries(lock.packages)
+        .filter(([at, entry]) => at !== "" && entry.dev !== true)
+        .map(([at]) => at.slice(at.lastIndexOf("node_modules/") + "node_modules/".length))
+      const nested = [...fs.readFileSync(bundle, "utf8").matchAll(/^\/\/ (?:.*\/)?node_modules\/((?:@[^/\n]+\/)?[^/\n]+)\//gm)].map((m) => m[1])
+      if (nested.length === 0) {
+        problems.push("YoWASP's bundle.js names none of the packages in it")
+      }
+      // Both sides name a package's text by its name, so two versions of one
+      // would be served a single text.
+      for (const name of new Set(installed.filter((entry, i) => installed.indexOf(entry) !== i))) {
+        problems.push(`the lockfile installs ${name} twice, and only one of its texts is served`)
+      }
+      // A package's own text, or the copy here of one that carries none.
+      for (const name of new Set([...installed, ...nested])) {
+        const own = name === "@yowasp/clang" ? "llvm/LICENSE-yowasp-clang.txt" : `node_modules/${name}/LICENSE`
+        const at = `npm/${name}.txt`
+        owe(name, at, path.join(playground, fs.existsSync(path.join(playground, own)) ? own : `licenses/${at}`))
+      }
+      const ours = fs.readdirSync(path.join(playground, "licenses"), { recursive: true }).filter((file) => file.endsWith(".txt"))
+      for (const file of ours) {
+        owe(file, file, path.join(playground, "licenses", file))
+      }
+      for (const file of ["std", "runtime"].flatMap((dir) =>
+        fs.readdirSync(path.join(root, dir), { recursive: true }).map((entry) => `${dir}/${entry}`)
+      )) {
+        if (path.basename(file).startsWith("LICENSE-")) {
+          owe(file, `${file}.txt`, path.join(root, file))
+        }
+      }
+      // The table of what the playground ships says where each text is served,
+      // so one dropped from playground/licenses/ is missed too.
+      const notices = fs.readFileSync(path.join(root, "THIRD_PARTY_NOTICES.md"), "utf8")
+      const table = (notices.split("\n## What the playground ships\n")[1] ?? "").split("\n## ")[0]
+      const named = [...table.matchAll(/`((?:toolchain|npm)\/[^`<*]+\.txt)`/g)].map((m) => m[1])
+      for (const file of named.filter((entry) => !served.includes(entry))) {
+        problems.push(`THIRD_PARTY_NOTICES.md names licenses/${file}, which is not in the build`)
+      }
+      for (const file of served.filter((entry) => entry.startsWith("toolchain/") && !named.includes(entry))) {
+        problems.push(`licenses/${file} is in no row of THIRD_PARTY_NOTICES.md`)
+      }
+      // A listed file ships as itself, or as the object built from it. Its
+      // text is a file of licenses/, or the listed file, served whole.
+      const listing = notices.split("\n## Files\n")[1] ?? ""
+      const shipped = [...listing.matchAll(/^\| `([^`]+)` \|.*\| `([^`]+)` \|$/gm)].filter(
+        ([, file]) =>
+          fs.existsSync(path.join(out, file)) ||
+          (file.startsWith("runtime/") && file.endsWith(".c") && fs.existsSync(path.join(out, file.replace(/\.c$/, ".o"))))
+      )
+      if (shipped.length === 0) {
+        problems.push('no file under "## Files" in THIRD_PARTY_NOTICES.md is in the build')
+      }
+      for (const [, file, text] of shipped) {
+        const want = textAt(path.join(root, text))
+        if (want === null || ![`licenses/${text}.txt`, text].some((at) => textAt(path.join(out, at)) === want)) {
+          problems.push(`${file} is shipped without ${text}`)
+        }
+      }
+      const index = textAt(path.join(out, "licenses", "index.html")) ?? ""
+      for (const file of served.filter((entry) => !index.includes(`href="./${entry}"`))) {
+        problems.push(`licenses/index.html does not link ${file}`)
+      }
+      // The library ships every std/ module, and one listed as its own text
+      // carries the licence in its header.
+      const headed = [...listing.matchAll(/^\| `(std\/[^`]+\.ts)` \|.*\| `\1` \|$/gm)].map((m) => m[1])
+      if (headed.length === 0) {
+        problems.push('no std/ module under "## Files" is listed as its own text')
+      }
+      for (const file of headed) {
+        if (!fs.existsSync(path.join(out, file)) || !index.includes(`href="../${file}"`)) {
+          problems.push(`licenses/index.html does not link ${file}, or it is not in the build`)
+        }
+      }
+      if (!(textAt(path.join(out, "index.html")) ?? "").includes('href="./licenses/"')) {
+        problems.push("index.html does not link ./licenses/")
+      }
+      return problems
+    }
+    const owedProblems = licenceProblems(dist)
+    check(
+      `${name}: the built site holds the licence text of every package and copied file it ships, and links them`,
+      owedProblems.length === 0,
+      owedProblems.join("\n")
+    )
+
     // The cache name must move with every file a Run downloads: a page that
     // kept its name across a std/ change would run the old library from a
     // returning visitor's cache. One file of each class the page downloads,
@@ -68025,6 +68293,120 @@ if (!only || "playground".includes(only)) {
       serveAnswers !== null && serveAnswers.page === 200 && serveAnswers.beside === 404 && serveAnswers.prefix === 404,
       serveAnswers === null ? `signal ${served.signal}\n${shown(served)}` : JSON.stringify(serveAnswers)
     )
+
+    // The deployed site: Cloudflare Pages serves dist/ with dist/_headers,
+    // joins what two matching rules give one header, answers a missing path
+    // with index.html unless there is a 404.html, and refuses a file over
+    // 25 MiB. `/` and a path with no file are asked for as well as each file.
+    const { headersFor, parseHeaders } = await import("../examples/gfx/demos/headers.mjs")
+    const headersFile = path.join(dist, "_headers")
+    const headerRules = fs.existsSync(headersFile) ? parseHeaders(fs.readFileSync(headersFile, "utf8")) : []
+    const shipped = fs
+      .readdirSync(dist, { recursive: true })
+      .map((file) => file.split(path.sep).join("/"))
+      .filter((file) => fs.statSync(path.join(dist, file)).isFile())
+    const sitePaths = ["/", "/no/such/path", ...shipped.map((file) => `/${file}`)]
+    const notIsolated = sitePaths.filter((pathname) => {
+      const headers = headersFor(headerRules, pathname)
+      return (
+        headers.get("cross-origin-opener-policy")?.join() !== "same-origin" ||
+        headers.get("cross-origin-embedder-policy")?.join() !== "require-corp"
+      )
+    })
+    check(
+      `${name}: dist/_headers gives every path COOP same-origin and COEP require-corp`,
+      shipped.length > 100 && notIsolated.length === 0,
+      `${shipped.length} files, ${headerRules.length} rules\nwithout both: ${notIsolated.slice(0, 10).join(" ")}`
+    )
+    // No name in dist/ carries a hash, so a file a browser keeps without
+    // asking could reach a page from another build.
+    const badlyCached = sitePaths.filter(
+      (pathname) => headersFor(headerRules, pathname).get("cache-control")?.join(" | ") !== "no-cache"
+    )
+    check(
+      `${name}: dist/_headers gives every path one Cache-Control, which revalidates`,
+      shipped.length > 100 && badlyCached.length === 0,
+      `not exactly "no-cache": ${badlyCached.slice(0, 10).join(" ")}`
+    )
+    const tooLarge = shipped.filter((file) => fs.statSync(path.join(dist, file)).size > 25 * 1024 * 1024)
+    check(
+      `${name}: no file of dist/ is over the 25 MiB Cloudflare Pages takes`,
+      shipped.length > 100 && tooLarge.length === 0,
+      `over: ${tooLarge.map((file) => `${file} (${fs.statSync(path.join(dist, file)).size})`).join(" ")}`
+    )
+    check(
+      `${name}: dist/ has a 404.html, so a missing path is not answered with the page`,
+      shipped.includes("404.html"),
+      `top level: ${shipped.filter((file) => !file.includes("/")).join(" ")}`
+    )
+
+    // --check is what says a dist/ is stale: one byte of one file, its length
+    // kept, must be enough, and the answer must name the file.
+    const stale = path.join(dir, "stale")
+    fs.cpSync(dist, stale, { recursive: true })
+    const stalePiece = path.join(stale, "std", "base64.ts")
+    const staleBytes = fs.readFileSync(stalePiece)
+    staleBytes[0] ^= 1
+    fs.writeFileSync(stalePiece, staleBytes)
+    const staleCheck = spawnSync("node", [builder, "--check", "--out", stale, "--nish", NISH], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+      timeout: 900000,
+    })
+    fs.rmSync(stale, { recursive: true, force: true })
+    check(
+      `${name}: playground/build.mjs --check exits 1 on a dist/ with one byte changed, and names the file`,
+      staleCheck.status === 1 && staleCheck.stderr.includes("std/base64.ts: differs from a fresh build"),
+      shown(staleCheck)
+    )
+
+    // --serve answers as the deployed site does: with _headers' headers, on a
+    // file and on a missing path.
+    const headerProbe = String.raw`
+      const { spawn } = await import("node:child_process")
+      const [builder, dist] = process.argv.slice(-2)
+      const server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "inherit"] })
+      try {
+        const origin = await new Promise((ok, no) => {
+          setTimeout(() => no(new Error("no address within 30 s")), 30000).unref()
+          server.stdout.on("data", (data) => {
+            const found = /serving (http:\/\/[^/\s]+)\//.exec(String(data))
+            if (found) ok(found[1])
+          })
+        })
+        const answers = {}
+        for (const target of ["/index.html", "/no/such/path"]) {
+          const response = await fetch(origin + target, { signal: AbortSignal.timeout(10000) })
+          await response.arrayBuffer()
+          answers[target] = Object.fromEntries(response.headers)
+        }
+        process.stdout.write(JSON.stringify(answers))
+      } finally {
+        server.kill()
+      }
+    `
+    const headered = spawnSync("node", ["--input-type=module", "-e", headerProbe, builder, dist], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    let headerAnswers
+    try {
+      headerAnswers = JSON.parse(headered.stdout)
+    } catch {
+      headerAnswers = null
+    }
+    const unserved = ["/index.html", "/no/such/path"].flatMap((target) =>
+      [...headersFor(headerRules, target)]
+        .filter(([header, values]) => headerAnswers?.[target]?.[header] !== values.join(", "))
+        .map(([header]) => `${target} ${header}`)
+    )
+    check(
+      `${name}: the serve mode sends the headers dist/_headers gives a path`,
+      headerAnswers !== null && headerRules.length > 0 && unserved.length === 0,
+      headerAnswers === null ? `signal ${headered.signal}\n${shown(headered)}` : `not sent: ${unserved.join(", ")}`
+    )
   }
 }
 
@@ -68513,6 +68895,90 @@ if (!only || "signals".includes(only) || only.startsWith("signals_")) {
         wrong.stderr.includes("6:16: error: Argument 1 of `twice`: expected Ref<i32>, got Ref<boolean>"),
       shown(wrong)
     )
+  }
+}
+
+// --- WP92 S3: std/ui/node and std/ui/dirty ---
+// Each `tests/cases/ui_bind_*/` and `ui_scenario_*/` is one program, a directory
+// because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+// every module it brings in is given to llvm-as, and it prints the same in both
+// number modes, because a setter takes i32 pixels whatever a bare literal is.
+{
+  const programs = fs
+    .readdirSync(casesDir)
+    .filter((name) => /^ui_(bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts")))
+    .filter((name) => !only || name.includes(only))
+  if (!only || "ui_bind_ ui_scenario_".includes(only)) {
+    check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
+  }
+  for (const name of programs) {
+    const at = path.join(casesDir, name)
+    const out = path.join(buildDir, "ui", name)
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.mkdirSync(out, { recursive: true })
+    const run = (mode) => {
+      const exe = path.join(out, `run-${mode}`)
+      const ll = path.join(out, mode)
+      const built = spawnNish([path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check(`${name}: compiles and links in ${mode} mode`, built.status === 0, shown(built))
+      check(
+        `${name}: no performance warning in ${mode} mode`,
+        built.status === 0 && !`${built.stdout}${built.stderr}`.includes("performance:"),
+        shown(built)
+      )
+      if (built.status !== 0) {
+        return null
+      }
+      if (HAS_LLVM_AS) {
+        const refused = fs
+          .readdirSync(ll, { recursive: true })
+          .filter((file) => file.endsWith(".ll"))
+          .map((file) => ({
+            file,
+            run: spawnSync("llvm-as", [path.join(ll, file), "-o", "/dev/null"], { encoding: "utf8", timeout: 60000 }),
+          }))
+          .filter((one) => one.run.status !== 0)
+        check(
+          `${name}: llvm-as accepts every module in ${mode} mode`,
+          refused.length === 0,
+          refused.map((one) => `${one.file}: ${shown(one.run)}`).join("\n")
+        )
+      } else {
+        skip(`${name}: llvm-as is not installed`)
+      }
+      return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    }
+    const ran = run("i32")
+    if (ran === null) {
+      continue
+    }
+    const golden = path.join(at, "expected.ll")
+    const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "i32", "main.ll"), "utf8")))
+    const wanted = path.join(at, "expected.out")
+    if (process.env.UPDATE_GOLDENS) {
+      fs.writeFileSync(golden, `${ir}\n`)
+      if (ran.status === 0) {
+        fs.writeFileSync(wanted, ran.stdout)
+      }
+    }
+    check(
+      `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+      fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+      `${golden} differs from ${path.join(out, "i32", "main.ll")}`
+    )
+    check(
+      `${name}: exits 0 and prints expected.out`,
+      ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+      shown(ran)
+    )
+    const wide = run("f64")
+    if (wide !== null) {
+      check(`${name}: prints the same in f64 mode`, wide.status === 0 && wide.stdout === ran.stdout, shown(wide))
+    }
   }
 }
 
