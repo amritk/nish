@@ -18,10 +18,10 @@ export const FETCH_IDLE: i32 = 0
 /** State: the page is asking, or the answer is still on its way. */
 export const FETCH_PENDING: i32 = 1
 
-/** State: a whole answer arrived, whatever its status; `fetchBody` reads it. */
+/** State: an answer arrived, whatever its status; `fetchBody` reads it. The body may be incomplete. */
 export const FETCH_DONE: i32 = 2
 
-/** State: no whole answer arrived; `fetchFailure()` says why. */
+/** State: there is no answer to read; `fetchFailure()` says why. */
 export const FETCH_FAILED: i32 = 3
 
 /**

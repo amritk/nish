@@ -3600,7 +3600,7 @@ be read again, until the next request.
 
 **A 404 is an answer.** The state is `FETCH_DONE` for any status the server
 sends, so check `fetchStatus()` before you use the body. `FETCH_FAILED` means
-that no whole answer arrived:
+that there is no answer to read:
 
 | Reason | Means |
 | --- | --- |
@@ -3619,21 +3619,28 @@ it. A longer answer is a failure, never a cut body. A request that is too long
 answers `false` with `FETCH_TOO_LONG`, and one whose `at` and `n` leave `src`
 with `FETCH_BAD_RANGE`.
 
-**Where it goes.** A URL is read against the page's own, as a link's is: `token`
-is beside the page, `/token` is the page's own host, and `//host/token` is
-another one. Browsers read other spellings as `//` too, such as `/\host`, so do
-not build the URL from untrusted text. Cookies go to the page's own origin and
-to no other. Redirects are followed. After a 307 or 308 the browser sends a
+**`FETCH_DONE` does not promise a whole body.** A connection that is reset, a
+body shorter than its `Content-Length` and a chunked body without its end are
+`FETCH_LOST`. An answer with neither length nor chunks ends when the server
+closes the connection, so one that stops early looks finished, and a browser may
+also accept a compressed body that was cut short. Read the body as one that may
+be incomplete.
+
+**Where it goes.** A URL is read against the page's own address: `token` is
+beside the page, `/token` is the page's own host, and `//host/token` is another
+one. A `<base href>` in the page does not change that. Browsers read other
+spellings as `//` too, such as `/\host`, so do not build the URL from untrusted
+text. Cookies go to the page's own origin and to no other. Redirects are followed. After a 307 or 308 the browser sends a
 `POST`'s body on to wherever the server points, so send a secret only to a
 server you trust with that.
 
 The body is whatever the server sent. Check it as you would any untrusted
 input: [`nish/json-tokenizer`](#nishjson-tokenizer) reads JSON from the byte
 array as it stands. [Asking a server first](browser-games.md#asking-a-server-first)
-is a whole game that does it, and the security record is
+shows a game's `step` that does it, and the security record is
 [docs/security/host-fetch.md](../../security/host-fetch.md).
 
-The module adds about 82 KB of storage to a program that imports it. On a
+The module adds about 83 KB of storage to a program that imports it. On a
 native target it compiles and every call answers: `fetchGet` and `fetchPost`
 answer `false` with `FETCH_UNSUPPORTED`, and the state stays `FETCH_IDLE`. A
 native program uses [`nish/net/fetch`](http-client.md).

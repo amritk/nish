@@ -42,17 +42,17 @@
  *     import { FETCH_DONE, FETCH_IDLE, fetchBody, fetchGet, fetchState, fetchStatus } from "nish/host/fetch";
  *
  *     const buffer: u8[] = new Array<u8>(1024);
+ *     const length = new Int32Array(1);
  *
  *     export const step = (nowMs: f64): void => {
  *       if (fetchState() === FETCH_IDLE) fetchGet("/session");
  *       if (fetchState() !== FETCH_DONE || fetchStatus() !== 200) return;
- *       const n: i32 = fetchBody(buffer); // -1 when they do not fit
- *       // `buffer[0..n]` is the whole body.
+ *       length[0] = fetchBody(buffer); // the bytes of `buffer` that are the body; -1 when it does not fit
  *     };
  *
  * **Building it.** As for `nish/host/game`: `--target wasm32`, linked with
  * `--profile wasm-host`, which exports the storage above for the page. The
- * storage is about 82 KB. The `FETCH_*` names are the page's keys and are
+ * storage is about 83 KB. The `FETCH_*` names are the page's keys and are
  * reserved. On a native target the module compiles and `fetchGet` answers
  * `false` with `FETCH_UNSUPPORTED`; a native program asks with
  * `nish/net/fetch`.
@@ -68,10 +68,10 @@ export const FETCH_IDLE: i32 = 0
 /** State: the page is asking, or the answer is still on its way. */
 export const FETCH_PENDING: i32 = 1
 
-/** State: a whole answer arrived, whatever its status; `fetchBody` reads it. */
+/** State: an answer arrived, whatever its status; `fetchBody` reads it. The body may be incomplete. */
 export const FETCH_DONE: i32 = 2
 
-/** State: no whole answer arrived; `fetchFailure()` says why. */
+/** State: there is no answer to read; `fetchFailure()` says why. */
 export const FETCH_FAILED: i32 = 3
 
 /**
@@ -271,7 +271,7 @@ export const fetchStatus = (): i32 =>
   fetchState() === FETCH_DONE ? readWord(FETCH_CTRL, FETCH_WORD_STATUS) : 0
 
 /**
- * Copies the answer's whole body to the start of `dst`. It can be read again,
+ * Copies the answer's body to the start of `dst`. It can be read again,
  * into a larger array too, until the next request.
  *
  * @param dst - the array the body is copied into

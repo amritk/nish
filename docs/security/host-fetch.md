@@ -13,9 +13,9 @@ to move.
 
 **Result.** The page makes one request at a time. It keeps at most 65,536 bytes
 of an answer and stops the request at the first byte past that, so the program
-is given a whole body or none. One timer, 8 seconds by default, covers the
-request from its start to the last byte of its body. Cookies go to the page's
-own origin alone. Nothing an earlier request reports reaches the module once a
+is never given a body that the page cut. One timer, 8 seconds by default, covers
+the request from its start to the last byte of its body. Cookies go to the
+page's own origin alone. Nothing an earlier request reports reaches the module once a
 later one has started. Three findings, all Low: one decided and two open.
 
 ## Scope
@@ -98,8 +98,14 @@ to fail.
   and its connection is let go too"). So does the page's `close()` ("page:
   close() stops the request and its timer", "parts: closing them stops the
   request under way, and its timer").
-- **A short body is a failure.** A connection that breaks while a body arrives
-  is `FETCH_LOST` ("page: a body cut short is lost, not short").
+- **A break the browser reports is a failure.** It is `FETCH_LOST`, with no body
+  ("page: a body cut short is lost, not short"). In Chromium that is a reset, a
+  body shorter than its `Content-Length` and a chunked body without its end. Two
+  short bodies are not reported there and end in `FETCH_DONE`: one with neither
+  length nor chunks whose connection closes cleanly, and a gzip body cut short
+  whose `Content-Length` matches the cut. The page cannot tell either from a
+  finished answer, so the guide says to read a body as one that may be
+  incomplete.
 - **Memory.** An answer is held once, in one buffer of 65,536 bytes that the
   page makes for each answer, besides the piece the browser is handing over. How
   large a piece may be is the browser's choice.
@@ -111,8 +117,9 @@ to fail.
   password is refused"). The page's own are taken off before a relative URL is
   read against it ("page: options.base is what a relative URL resolves against,
   without its user").
-- A relative URL is read as a link's is ("page: a relative URL resolves against
-  the page", "net: a relative URL climbs from the page's own directory"). Some
+- A relative URL is read against the page's own address, `location.href`, which a
+  `<base href>` does not change ("page: a relative URL resolves against the
+  page", "net: a relative URL climbs from the page's own directory"). Some
   that look relative name another host, such as `//host/path` and `/\host`, so
   the guide says not to build a URL from untrusted text.
 - Cookies are sent under the `same-origin` rule ("page: a GET sends cookies to

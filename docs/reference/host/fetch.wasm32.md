@@ -39,12 +39,12 @@ import {
 import { FETCH_DONE, FETCH_IDLE, fetchBody, fetchGet, fetchState, fetchStatus } from "nish/host/fetch";
 
 const buffer: u8[] = new Array<u8>(1024);
+const length = new Int32Array(1);
 
 export const step = (nowMs: f64): void => {
   if (fetchState() === FETCH_IDLE) fetchGet("/session");
   if (fetchState() !== FETCH_DONE || fetchStatus() !== 200) return;
-  const n: i32 = fetchBody(buffer); // -1 when they do not fit
-  // `buffer[0..n]` is the whole body.
+  length[0] = fetchBody(buffer); // the bytes of `buffer` that are the body; -1 when it does not fit
 };
 ```
 
@@ -54,7 +54,7 @@ export const step = (nowMs: f64): void => {
 
 <scalar-card title="fetch​Body" icon="phosphor/regular/function" href="#fetchbody">
 
-Copies the answer's whole body to the start of `dst`.
+Copies the answer's body to the start of `dst`.
 
 </scalar-card>
 
@@ -157,7 +157,7 @@ the body to send as untrusted in the same way.
 
 As for `nish/host/game`: `--target wasm32`, linked with
 `--profile wasm-host`, which exports the storage above for the page. The
-storage is about 82 KB. The `FETCH_*` names are the page's keys and are
+storage is about 83 KB. The `FETCH_*` names are the page's keys and are
 reserved. On a native target the module compiles and `fetchGet` answers
 `false` with `FETCH_UNSUPPORTED`; a native program asks with
 `nish/net/fetch`.
@@ -171,7 +171,7 @@ for is the browser's to decide (CORS, and its `connect-src` policy).
 
 ### fetchBody
 
-Copies the answer's whole body to the start of `dst`. It can be read again,
+Copies the answer's body to the start of `dst`. It can be read again,
 into a larger array too, until the next request.
 
 ```ts
@@ -400,7 +400,7 @@ array only to look at them.
 
 `FETCH_DONE: i32`
 
-State: a whole answer arrived, whatever its status; `fetchBody` reads it.
+State: an answer arrived, whatever its status; `fetchBody` reads it. The body may be incomplete.
 
 </scalar-card>
 
@@ -408,7 +408,7 @@ State: a whole answer arrived, whatever its status; `fetchBody` reads it.
 
 `FETCH_FAILED: i32`
 
-State: no whole answer arrived; `fetchFailure()` says why.
+State: there is no answer to read; `fetchFailure()` says why.
 
 </scalar-card>
 

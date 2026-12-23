@@ -514,11 +514,15 @@ export const main = (): void => {};
   404 included, so read `fetchStatus()` too. `FETCH_FAILED` is no answer, and
   `fetchFailure()` says why. The example stops there. A game that tries again
   calls `fetchGet` once more, after a pause that it counts itself.
-- **An answer is at most 64 KiB, and whole.** A longer one is `FETCH_FAILED`
-  with `FETCH_TOO_LONG`. `fetchBody` answers -1 when your array is too short for
-  the body.
-- **The URL is read as a link's is.** On a page at `/games/pong/`, `session` is
-  `/games/pong/session` and `/session` is at the top of the same host. Another
+- **An answer is at most 64 KiB.** A longer one is `FETCH_FAILED` with
+  `FETCH_TOO_LONG`. `fetchBody` answers -1 when your array is too short for the
+  body.
+- **A body may be incomplete.** The browser reports most broken answers, but not
+  every one that [stops early](standard-library.md#nishhostfetch). `readRoom`
+  answers null for JSON that is cut short.
+- **The URL is read against the page's own address.** On a page at
+  `/games/pong/`, `session` is `/games/pong/session` and `/session` is at the top
+  of the same host. A `<base href>` in the page does not change that. Another
   host must allow the page with CORS headers, and gets none of the page's
   cookies.
 - **Check what comes back.** The body is the server's. `JsonTokenizer` checks

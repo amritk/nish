@@ -296,7 +296,7 @@ The control words. Natively only `lastError` (word 9) is ever written.
 
 `FETCH_DONE: i32`
 
-State: a whole answer arrived, whatever its status; `fetchBody` reads it.
+State: an answer arrived, whatever its status; `fetchBody` reads it. The body may be incomplete.
 
 </scalar-card>
 
@@ -304,7 +304,7 @@ State: a whole answer arrived, whatever its status; `fetchBody` reads it.
 
 `FETCH_FAILED: i32`
 
-State: no whole answer arrived; `fetchFailure()` says why.
+State: there is no answer to read; `fetchFailure()` says why.
 
 </scalar-card>
 
