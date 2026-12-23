@@ -35156,6 +35156,13 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // WP70 S3 (#2042): the YAML loader's non-finite numbers and resolved keys, both off by default.
+  {
+    program: "tests/link/std_yaml_json_options/main.ts",
+    file: "exit",
+    changelog: "load YAML non-finite numbers and resolved keys on request",
+    why: "a case new in this change: it reads `JSON_NUMBER_ERR_NAN` and sets two `YamlJsonLoader` options, none of which the reference's std/ has, so only the candidate compiles it",
+  },
 ]
 
 /**
