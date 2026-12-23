@@ -45,7 +45,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:3617`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:3683`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -73,7 +73,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:1730`), which calls `wrongType` (`:1177`), which
+`integer` (`std/json-typed.ts:1796`), which calls `wrongType` (`:1177`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -158,10 +158,10 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | Module | What it gives | Where |
 | --- | --- | --- |
 | `nish/json-format` | draft 2020-12 §7.3 formats. `jsonFormatId(name)` resolves a name once; `jsonFormatCheck(id, s)` checks each instance. | `std/json-format.ts:1046`, `:1151` |
-| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
+| `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:443`; `jsonNumberMultipleOf`, `:714` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
-`JsonNumber` (`std/json-typed.ts:771`) already keeps a number's text exactly.
+`JsonNumber` (`std/json-typed.ts:775`) already keeps a number's text exactly.
 
 ## 3. The decision
 
@@ -239,9 +239,9 @@ Why the class literal:
 | | `f64` | `fcmp` against the bound, when the bound's literal is exactly an `f64`; otherwise refused unless the field is `JsonNumber`. Each bound is emitted as the negation of an ordered pass test (`!(x >= min)` fails), so `NaN` fails every bound |
 | | `JsonNumber` | `jsonNumberCompare(text, bound)` on the number's text, exact |
 | `multipleOf` | integers | `srem` against a constant |
-| | `JsonNumber`, `f64` | `jsonNumberMultipleOf` on the token's text, exact |
+| | `JsonNumber`, `f64` | `jsonCheckMultipleOf` on the number's bytes in the input, exact, within `JsonLimits.maxMultipleOfSteps` (#3558) |
 | `minLength`, `maxLength` | `string` | the length in code points, as JSON Schema counts it: the bytes that are not UTF-8 continuation bytes |
-| `pattern` | `string` | the module's compiled `Regex`, `test` |
+| `pattern` | `string` | `test` of the `Regex` the decoder compiled at its first check of that pattern (#3558) |
 | `format` | `string` | `jsonFormatCheck(id, s)`, with `id` folded to a constant at build time |
 | `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/features/json/emit.ts:1003`); on value for integers |
 | `minItems`, `maxItems` | arrays | the decoded array's length |
@@ -277,7 +277,7 @@ check branches to one block. In strict mode that block calls a new
 constraintFailed(keyword: i32): void
 ```
 
-This is the twin of `wrongType` (`std/json-typed.ts:1152`). It records
+This is the twin of `wrongType` (`std/json-typed.ts:1157`). It records
 `JSON_DECODE_CONSTRAINT = -27` at `tok.tokStart` through the same sticky
 `fail`, so a program that checks `d.failed` needs no change.
 
@@ -319,8 +319,13 @@ integer bound on an integer field is two `icmp`s. A bound or `multipleOf` that
 
 A `pattern` is a string literal. The compiler checks it with the same
 `regexCompile` the program would call, refusing any pattern the module
-refuses. The module that decodes the class gets one module-scoped `Regex` per
-distinct pattern, compiled on the first decode that needs it and then kept.
+refuses. Each decoder compiles a pattern the first time it checks it and keeps
+it, over `reset` too, so a pattern is compiled at most once per decoder
+however many values it reads (#3558). The compiled patterns hang off the
+decoder rather than the module: a `Regex` holds the buffers its searches
+write, so one shared by two threads decoding the same class would race, and a
+module-scoped one compiled inside an arena scope would not outlive it. A
+decoder has neither problem, being one thread's and as old as what it holds.
 §8 bounds its cost.
 
 ## 5. Coercion: the decode always yields a correct instance
@@ -368,7 +373,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:3638`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:3704`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -510,7 +515,7 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:1451`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:1517`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
    range: `RANGE` in strict mode. For an `f64` field that is a number past
@@ -621,7 +626,7 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1138`);
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1143`);
 - `take` returns at once once `failed` is not `OK` (`:1762`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
@@ -725,9 +730,11 @@ kept against decode without it:
   `coerce: true`. Each is measured twice:
   - **clean**, where the log should cost nothing and the measurement checks
     that it does;
-  - **dirty**, with a fixed 5% of values needing a conversion or a default.
+  - **dirty**, with a fixed share of values needing a conversion or a default.
+    The rule asked for 5%, which the citm document has; the json-api one has
+    1 in 50, 2%.
 - **Measures:** `Ir/doc` under callgrind, and interleaved wall clock, 7 rounds
-  or more, reported as minimums. The noise band comes from timing two
+  or more, compared by their medians. The noise band comes from timing two
   byte-identical copies of the same binary under the same interleaving.
 - **Rule.** The owner's rule is that a log which is "reasonably slower" to
   keep becomes an option. This note reads "reasonably slower" concretely:
@@ -770,7 +777,9 @@ three sides:
   at `0x7490`, `nish_main`, which holds the inlined decode loop, at `0x7ef0`),
   except `integerMiss`, 16 bytes off. In `removed` they start 0x190 to 0x200
   bytes earlier. The code inside `nish_main` still differs, because the removed
-  sides run more there (below).
+  sides run more there (below), so nothing after it lines up: the runtime's
+  functions sit 0x1b0 bytes lower in `padded` than in `kept`. The script exits
+  non-zero when `integer`, `string` or `nish_main` does not line up.
 
 The workloads are each a single document:
 
@@ -804,16 +813,18 @@ these are the per-document counts:
 The cause is in the emitted IR. A caller brackets a call that returns a string
 with `nish_arena_mark` and `nish_arena_keep` when the callee leaks nothing else
 into the arena (`reclaimsReturnedString` in `src/analysis/escape.ts`).
-`JsonCoerceDecoder.string` reaches `repair`, and with the log `repair` reaches
-the `push` that grows it, so its string reads are not bracketed. Delete the log
-and every one of them is. So the log costs a clean body no instructions.
-What it gives up is any arena bytes the bracket would reclaim after a string
-read, which these figures do not count.
+`JsonCoerceDecoder.string` brackets each read inside itself on both sides. It
+also reaches `repair`, and with the log `repair` reaches the `push` that grows
+it, so the call of `string` is not bracketed again by its caller. Delete the log
+and it is: a second bracket around the first, which reclaims nothing on a clean
+read, and `Arena.used()` reads the same on both sides. So the log costs a clean
+body no instructions and no arena bytes.
 
 **Wall clock.** Each run is one process of 500 decodes, timed in ms, in 11
 interleaved rounds whose order rotates and alternates, pinned with
 `taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.10GHz` (4 vCPUs, a cloud
-container). Each side runs from two byte-identical copies. Each cell is the
+container). A local `git commit` on another CPU overlapped part of the run. Each
+side runs from two byte-identical copies. Each cell is the
 median, with the min–max spread in brackets.
 
 | Workload | Kept | Kept, copy | Removed | Removed, copy | Padded | Padded, copy |
@@ -975,9 +986,18 @@ backtracks would be a denial of service on every body. `nish/regex`:
 A pattern runs on a decoded string, which the caller's `JsonLimits` bounds. A
 pattern's cost per body is therefore at most 100,000 × the body's string
 bytes: linear in the input for a fixed class. The pattern is fixed at build
-time, so a peer cannot supply one. The S1 record states that bound and pins
+time, so a peer cannot supply one, and it is compiled once per decoder, not
+once per value (§4.4). The S1 record states that bound and pins
 it with a test: the classic catastrophic patterns run over a long input in
 time linear in it.
+
+**`multipleOf`.** On an `f64` or a `JsonNumber` the check is a decimal long
+division, one step per digit of the dividend, and an exponent writes digits
+the body never sent: `1e1000000` is nine bytes and a million steps.
+`JSON_NUMBER_MAX_STEPS` bounds one value; `JsonLimits.maxMultipleOfSteps`
+(16,777,216) bounds one input (#3558). A value that would pass what is left
+fails its `multipleOf` before a digit is divided. The budget is the
+decoder's, and `reset` fills it again.
 
 **"Never fails" does not mean "reads without bound."** This is S2's central
 security property, and the record states it as one:
@@ -1057,7 +1077,7 @@ The log is always on.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:3733`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:3799`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options
@@ -1111,14 +1131,17 @@ offset, and unconstrained IR is unmoved.
 above, each the smaller change:
 
 - **The checks are a module of their own, `std/json-constraints.ts`, and a
-  pattern has no cache** (§4.4). The checker imports the module's functions
+  pattern had no cache at S1** (§4.4; #3558 has since added one, below). The checker imports the module's functions
   (`importJsonConstraints`) only into a module whose class gives
   `constraints`, and the decoder calls them with itself as the first
   argument, so a program with none links neither them nor the `nish/regex`,
   `nish/json-format` and `nish/json-number` they reach. `std/` has no module
   globals, and a cache on the decoder would pull `Regex` into every
-  typed-JSON program, so a `pattern` is compiled on each check;
-  `docs/security/json.md` JSON-25 records the cost.
+  typed-JSON program, so at S1 a `pattern` was compiled on each check;
+  `docs/security/json.md` JSON-25 recorded the cost. #3558 has since put the
+  cache on the decoder without that pull: `std/json-tokenizer.ts` declares an
+  opaque `JsonHeldPatterns`, which the code written for a `pattern` field
+  converts to the cache `std/json-constraints.ts` defines.
 - **The decoder's layout grows** by `failedKeyword` (one `i32`, owner
   decision 2), and `nish/json-typed` gains `constraintFailed`, `valueAt`,
   `tokenAt` and `tokenText`, so every typed-JSON program's IR moves in its

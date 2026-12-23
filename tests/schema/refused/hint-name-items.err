@@ -1,0 +1,1 @@
+schema: refused/hint-name-items.json: #/properties/a/items/x-nish/name: a `name` hint names a class, a union or a property, and this schema is none of them

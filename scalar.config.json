@@ -1835,6 +1835,21 @@
                               ]
                             }
                           },
+                          "/mesh": {
+                            "type": "page",
+                            "title": "mesh",
+                            "filepath": "docs/reference/gfx/mesh.md",
+                            "head": {
+                              "title": "mesh · Nish",
+                              "meta": [{ "property": "og:title", "content": "mesh" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/mesh"
+                                }
+                              ]
+                            }
+                          },
                           "/pass": {
                             "type": "page",
                             "title": "pass",

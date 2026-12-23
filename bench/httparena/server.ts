@@ -432,6 +432,11 @@ export class ArenaServer {
     this.data = data
     this.db = db
     this.enc = new HttpCompressor(DEFLATE_FAST, 1, 1048576)
+    // json-comp scores the rate times the square of the size, so
+    // `HTTP_ENCODER_SMALL` would pay for its time: built with it set, this
+    // entry sent bodies 1.35 times smaller at 0.70 times the rate. The released
+    // compiler nish.dockerfile installs has no such encoder, so this keeps the
+    // default.
     this.out = new JsonWriter(new Array<u8>(JSON_BYTES), 0)
     this.scratch = new Array<u8>(64)
     this.digits = new Array<u8>(24)

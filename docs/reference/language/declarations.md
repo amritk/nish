@@ -3996,10 +3996,9 @@ export const main = (): i32 => {
     `join`, `set` or `fill` — never an argument, a task's argument, a stored
     value or a returned one, and never through `slice` or a method that takes
     a callback — so nothing else can reach it. Anything else is
-    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, its methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
+    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
     (`tests/cases/reject_thread_region_dst_not_fresh`, and
-    `reject_thread_region_dst_as_arg` for one handed to a later task), whose
-    "its methods" are the six named here.
+    `reject_thread_region_dst_as_arg` for one handed to a later task).
   - From the first statement of the block that holds a `spawn` on the scope
     to the block's end — a `return`'s value aside, computed after the join —
     the program may not read a destination a task of the scope has been given
@@ -4505,7 +4504,7 @@ breaks one is refused with that rule's own code:
   called as on any other string. `push` — which can move the array into the
   task's arena — and every other method of an array, a `Map`, a `Set` or a
   class are
-  `` `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
+  `` `push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
   (NL2469, `reject_mutex_guard_push`). So a `Mutex<i32[]>` or a class with an
   `i32[]` field holds a histogram, sized when it is made.
 - **R5: one lock at a time, and nothing waited on while it is held.** Inside a
@@ -5426,7 +5425,10 @@ export const main = (): i32 => {
   is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
   and `nish/net/http-server`, leaves a proven call proven
-  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`). A
+  program that forwards to `copyBytes` or passes it as a value makes it all or
+  nothing instead (`std_bytes_copy_held_forward`, `std_bytes_copy_held_value`;
+  the [`contract`](semantics-decisions.md#panic-sites) entry of Panic sites).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers

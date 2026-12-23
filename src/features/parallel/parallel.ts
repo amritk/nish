@@ -1198,7 +1198,7 @@ export const CAPTURE_PARALLEL: i32 = 2
 /** A scope's task: the captures are handed over at the `spawn` and read at the join. */
 export const CAPTURE_TASK: i32 = 3
 /**
- * WP46: `nish:region`'s `region`, `regionWith`, `enter` and `enterWith`.
+ * WP46: `nish:region`'s `region`, `regionWith`, `enter`, `enterWith`, `child` and `childWith`.
  * Nothing, as `CAPTURE_NONE`, so nothing outside a region is in reach of the
  * code that allocates in it; the mode is its own so the refusal can say why.
  */
@@ -3843,7 +3843,8 @@ const collectDestinations = (program: CheckedProgram, node: Node, state: RegionS
 
 const destinationMessage = (): string =>
   "The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), " +
-  `used only by index, \`.length\`, its methods and as a destination${REGION_TAIL}; declare it before the ` +
+  "used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and " +
+  `as a destination${REGION_TAIL}; declare it before the ` +
   "scope's block, `const out = new Array<i32>(n)`, and spawn into it, `s.spawn(task, arg, out, i)`"
 
 const regionReadMessage = (state: RegionState, name: string): string =>
@@ -4914,8 +4915,9 @@ const GUARD_NULL_STORE_MESSAGE: string =
   "reading the object"
 
 const guardMethodMessage = (name: string, store: string): string =>
-  `\`${name}\` is called through a guard, which reads and stores fields and elements and calls no method: ` +
-  "a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; " +
+  `\`${name}\` is called through a guard, which reads and stores fields and elements and calls no method ` +
+  "but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into " +
+  "a task's arena, which is freed when it is joined; " +
   (store.length > 0
     ? `write what it does as reads and stores through the guard, into slots that already exist, ${store}`
     : COPIED_NONE_REMEDY)
