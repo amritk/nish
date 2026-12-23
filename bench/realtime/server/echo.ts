@@ -18,6 +18,11 @@
  * takes, and polls without sleeping through the last part of one. An input is
  * opened when it arrives and answered on the next tick. A client whose input
  * missed the tick is sent an answer all the same.
+ *
+ * Every delay counts from the time a tick was due, never from the time it
+ * began, and counts once for each group. One process that answers its groups
+ * in turn and a process for each group are then timed alike: the last group's
+ * wait for the ones before it is a late start, as a wait for the core is.
  */
 import { H3_ERROR, H3_NEED_MORE } from "nish/net/http3"
 import { Http3Server } from "nish/net/http3-server"
@@ -36,6 +41,7 @@ import {
   AT_CLIENT,
   AT_HOLD,
   AT_KIND,
+  AT_OWNER,
   AT_STAMP,
   FRESH,
   GROUP,
@@ -54,6 +60,7 @@ import {
 const ZERO: i32 = 0
 const SMALL: i32 = 2048
 const NONE: i64 = -1
+const NOTHING: i64 = 0
 /** The ticks run before the measured ones: half a second. */
 const WARM_TICKS: i64 = 32
 /** How long the clients have to connect. */
@@ -74,13 +81,13 @@ class Inputs {
   stamps: i64[]
   /** When the input was opened, or -1 where the slot has none. */
   opened: i64[]
-  /** What opening it cost, from the wake that read it. */
-  cost: i64[]
+  /** The wake that read it. */
+  woke: i64[]
 
   constructor(clients: i32) {
     this.stamps = new Array<i64>(clients)
     this.opened = new Array<i64>(clients)
-    this.cost = new Array<i64>(clients)
+    this.woke = new Array<i64>(clients)
     for (let slot: i32 = 0; slot < clients; slot++) {
       this.opened[slot] = NONE
     }
@@ -94,6 +101,8 @@ class Echo {
   wts: WebTransport[]
   /** By slot: the session, or -1. */
   sessions: i64[]
+  /** By slot: the id its client sends, or -1 before its first input. */
+  ids: i64[]
   /** The inputs this tick answers, and those that came in since it began. */
   answering: Inputs
   waiting: Inputs
@@ -105,7 +114,11 @@ class Echo {
   answer: u8[]
   sent: i64 = 0
   refused: i64 = 0
+  /** Inputs sent before one tick was due and answered only at the next. */
+  missed: i64 = 0
+  /** By group and tick: from the due time until the group's answers began. */
   late: Histogram
+  /** By input: the time to open and answer it, less its wait for the due time. */
   cost: Histogram
   clients: i32
   fd: i32
@@ -133,11 +146,13 @@ class Echo {
     this.wtConfig.maxPending = 0
     this.wts = []
     this.sessions = []
+    this.ids = []
     this.answering = new Inputs(clients)
     this.waiting = new Inputs(clients)
     this.addresses = []
     for (let k: i32 = 0; k < clients; k++) {
       this.sessions.push(NONE)
+      this.ids.push(NONE)
       this.addresses.push(new Array<u8>(ADDRESS_BYTES))
     }
     this.input = new Array<u8>(SMALL)
@@ -214,26 +229,26 @@ class Echo {
     if (this.waiting.opened[slot] >= 0) {
       return
     }
-    const now: i64 = monotonicNanos()
+    this.ids[slot] = get64(buf, at + AT_CLIENT)
     this.waiting.stamps[slot] = get64(buf, at + AT_STAMP)
-    this.waiting.opened[slot] = now
-    this.waiting.cost[slot] = now - woke
+    this.waiting.opened[slot] = monotonicNanos()
+    this.waiting.woke[slot] = woke
   }
 
   /** One tick, due at `due`: every group answered in turn, the socket emptied after each. */
   tick(due: i64, measured: boolean, key: Secret<u8[]>): void {
-    const start: i64 = monotonicNanos()
-    if (measured) {
-      this.late.add(start - due)
-    }
     // The last tick emptied the one that now waits.
     const inputs: Inputs = this.waiting
     this.waiting = this.answering
     this.answering = inputs
     for (let first: i32 = 0; first < this.clients; first += GROUP) {
       const end: i32 = Math.min(first + GROUP, this.clients)
+      const start: i64 = monotonicNanos()
+      if (measured) {
+        this.late.add(start - due)
+      }
       for (let slot: i32 = first; slot < end; slot++) {
-        this.send(slot, start, measured)
+        this.send(slot, due, measured)
       }
       if (this.quic) {
         this.server.flush(start / 1000000)
@@ -241,13 +256,25 @@ class Echo {
       const sent: i64 = monotonicNanos()
       for (let slot: i32 = first; slot < end; slot++) {
         if (inputs.opened[slot] >= 0) {
-          inputs.opened[slot] = NONE
           if (measured) {
-            this.cost.add(inputs.cost[slot] + (sent - start))
+            this.count(inputs, slot, due, sent)
           }
+          inputs.opened[slot] = NONE
         }
       }
       this.receive(key)
+    }
+  }
+
+  /** Counts the input of `slot`, answered at `sent` by the tick due at `due`. */
+  count(inputs: Inputs, slot: i32, due: i64, sent: i64): void {
+    const stamp: i64 = inputs.stamps[slot]
+    const woke: i64 = inputs.woke[slot]
+    // A wake after the due time found the input already late: it counts from then.
+    const begin: i64 = woke < due ? woke : Math.max(due, stamp)
+    this.cost.add(sent - begin - Math.max(NOTHING, due - inputs.opened[slot]))
+    if (stamp < due - TICK_NS) {
+      this.missed = this.missed + 1
     }
   }
 
@@ -255,10 +282,11 @@ class Echo {
    * Answers `slot`, with or without a new input, as a game sends its state. A
    * core that falls behind on inputs is then not let off the answers.
    */
-  send(slot: i32, start: i64, measured: boolean): void {
+  send(slot: i32, due: i64, measured: boolean): void {
     const opened: i64 = this.answering.opened[slot]
     put64(this.answer, AT_STAMP, this.answering.stamps[slot])
-    put64(this.answer, AT_HOLD, start - opened)
+    put64(this.answer, AT_HOLD, Math.max(NOTHING, due - opened))
+    put64(this.answer, AT_OWNER, this.ids[slot])
     this.answer[AT_KIND] = WARMING
     if (measured) {
       this.answer[AT_KIND] = opened >= 0 ? FRESH : REPEAT
@@ -343,7 +371,7 @@ export const main = (): i32 => {
     due = due + TICK_NS
   }
   write(
-    `echo sent ${echo.sent} refused ${echo.refused} overrun ${overrun ? 1 : 0} peak ${peakKb()} files ${fileKb()}\n`
+    `echo sent ${echo.sent} refused ${echo.refused} missed ${echo.missed} overrun ${overrun ? 1 : 0} peak ${peakKb()} files ${fileKb()}\n`
   )
   echo.late.print("late")
   echo.cost.print("answer")

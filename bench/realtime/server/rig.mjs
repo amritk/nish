@@ -58,6 +58,18 @@ const once = (make) => {
 }
 
 const load = once(() => compile("bench/realtime/server/load.ts", "load"))
+const recorder = once(() => compileEcho("echo-recorder", "--pgo-generate"))
+
+/** What the first of three runs of `make` to pass `good` answered, or undefined when none did. */
+export const firstThat = async (good, make) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const result = await make()
+    if (good(result)) {
+      return result
+    }
+  }
+  return undefined
+}
 
 /** Each answers why it cannot be built here, or undefined once it is. */
 const BUILDS = {
@@ -77,9 +89,14 @@ const BUILDS = {
     if (profdata === undefined) {
       return "llvm-profdata is not installed"
     }
-    await Promise.all([compileEcho("echo-recorder", "--pgo-generate"), load()])
+    await Promise.all([recorder(), load()])
     const raw = resolve(out, "echo.profraw")
-    await serve({ binary: "echo-recorder", clients: 4 * GROUP, seconds: 2, env: { LLVM_PROFILE_FILE: raw } })
+    const record = () =>
+      serve({ binary: "echo-recorder", clients: 4 * GROUP, seconds: 2, env: { LLVM_PROFILE_FILE: raw } })
+    // A run that fell behind records the paths of a server that is behind.
+    if ((await firstThat(kept, record)) === undefined) {
+      return "no run kept its schedule while its profile was recorded"
+    }
     const merged = resolve(out, "echo.profdata")
     await run(profdata, ["merge", "-o", merged, raw], { timeout: 30_000 })
     await compileEcho("echo-pgo", "--pgo-use", merged)
@@ -94,8 +111,12 @@ const built = once(async (quick) => {
     load(),
     compile("examples/relay/main.ts", "relay"),
     BUILDS.speed(),
-    ...(quick ? [] : [BUILDS.v3(), BUILDS.pgo()]),
+    ...(quick ? [] : [BUILDS.v3(), recorder()]),
   ])
+  // It records a run of the echo, which the other compilers would slow.
+  if (!quick) {
+    await BUILDS.pgo()
+  }
 })
 
 /** The CPUs of a list such as `0-3,6`. */
@@ -298,12 +319,15 @@ const serve = async ({ binary, clients, seconds, split = false, relayed = false,
     return {
       sent: total(ticked, "sent"),
       refused: total(ticked, "refused"),
+      missed: total(ticked, "missed"),
       overrun: total(ticked, "overrun") > 0,
       received: total(generator, "answers"),
       peakMb: (total(ticked, "peak") + relayKb - sharedKb) / 1024,
       late: histogram(served, "late"),
       answer: histogram(served, "answer"),
       trip: histogram(loaded, "trip"),
+      unsent: total(generator, "unsent"),
+      unread: generator.some((each) => each.cpu < 0),
       generator: Math.max(...generator.map((each) => (each.wall > 0 ? each.cpu / each.wall : 0))),
     }
   } finally {
@@ -334,27 +358,48 @@ export const measure = async (candidate, { clients, seconds, quick, signal }) =>
     return { notMeasured: missing }
   }
   const result = await serve({ binary: `echo-${build}`, clients, seconds, relayed, split, signal })
-  const percent = Math.round(result.generator * 100)
-  return result.generator > GENERATOR_LIMIT
-    ? { notMeasured: `a generator core was ${percent}% busy, past ${GENERATOR_LIMIT * 100}%` }
-    : result
+  const trouble = generatorTrouble(result)
+  return trouble === undefined ? result : { notMeasured: trouble }
 }
+
+/** Why the generator of a run cannot be trusted, or undefined when it can. */
+export const generatorTrouble = (result) => {
+  if (result.unread) {
+    return "Linux did not say how busy a generator core was"
+  }
+  if (result.generator > GENERATOR_LIMIT) {
+    return `a generator core was past ${GENERATOR_LIMIT * 100}% busy`
+  }
+  return result.unsent > 0 ? "the generator could not send every input" : undefined
+}
+
+/** How many answers were to a new input: only those are timed. */
+const timed = (result) => result.trip.reduce((sum, [, count]) => sum + count, 0)
+
+/** The share of a run's answers with no new input to time. */
+export const untimed = (result) => 1 - timed(result) / result.sent
+
+/**
+ * Whether a run is one of a server that answers at all, however slowly. One
+ * that does not is a broken echo, which no row may read as a slow one.
+ */
+export const works = (result) => timed(result) > 0 && result.received >= result.sent / 2
 
 /**
  * Whether what a run timed is all of what happened: it neither gave up nor lost
- * answers, and nine answers in ten were to a new input. Only those are timed, so
- * a server that drops inputs would otherwise be measured by the ones it was quick with.
+ * answers, and nineteen answers in twenty were to a new input. Only those are
+ * timed, so a server that drops inputs would otherwise be measured by the ones
+ * it was quick with.
  */
 export const kept = (result) =>
-  !result.overrun &&
-  result.refused === 0 &&
-  result.received >= result.sent * 0.99 &&
-  result.trip.reduce((sum, [, count]) => sum + count, 0) >= result.received * 0.9
+  !result.overrun && result.refused === 0 && result.received >= result.sent * 0.99 && untimed(result) <= 0.05
 
 /**
  * Whether the core can hold that many: the run kept its schedule and its answers
- * arrived, each within a tick. The echo's schedule alone does not say so behind
- * a relay, which can be far behind while the echo it feeds is on time.
+ * arrived, each within a tick. The schedule is each group's, so the last group
+ * of one process is as late as the ones before it made it. It does not say that
+ * answers arrived in time behind a relay, which can be far behind while the echo
+ * it feeds is on time.
  */
 export const held = (result) =>
   kept(result) && rank(result.late, 99) <= 1000 && rank(result.trip, 99) <= TICK_MICROS

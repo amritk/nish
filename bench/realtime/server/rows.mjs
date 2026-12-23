@@ -1,8 +1,22 @@
 // The server's rows, all on S14's echo, which is not to be shrunk to meet a
 // budget. A load generator that ran out of CPU measures itself, so a row answers
 // `notMeasured` for a timing in which one of the generator's cores passed 80%.
+//
+// Every delay counts from the time a tick was due, and a tick is a group's: one
+// process that answers its groups in turn starts the last of them late.
 
-import { CANDIDATES, GROUP, UNCONNECTED, held, kept, measure, rank } from "./rig.mjs"
+import {
+  CANDIDATES,
+  firstThat,
+  GROUP,
+  held,
+  kept,
+  measure,
+  rank,
+  UNCONNECTED,
+  untimed,
+  works,
+} from "./rig.mjs"
 
 const candidates = Object.keys(CANDIDATES)
 /** The groups on the core while its lateness and its latency are timed. */
@@ -12,6 +26,18 @@ const SECONDS = 60
 const LOST = [[200_000, 1]]
 /** The first row to ask for a candidate waits for every build. */
 const DEADLINE = 280_000
+
+/** Measures `candidate`, again when a run did not answer, and throws when none of three did. */
+const working = async (candidate, options) => {
+  const run = await firstThat(
+    (each) => each.notMeasured !== undefined || works(each),
+    () => measure(candidate, options)
+  )
+  if (run === undefined) {
+    throw new Error("the server did not answer its clients")
+  }
+  return run
+}
 
 /** The runs of each candidate, and how many of them each row has read. */
 const shared = new Map()
@@ -27,7 +53,7 @@ const nextRun = async (row, { candidate, quick, signal }) => {
   read.set(row, at + 1)
   if (at === runs.length) {
     const size = quick ? { clients: 2 * GROUP, seconds: 1 } : { clients: CLIENTS, seconds: SECONDS }
-    const run = await measure(candidate, { ...size, quick, signal })
+    const run = await working(candidate, { ...size, quick, signal })
     runs.push(
       run.notMeasured !== undefined || kept(run) ? run : { ...run, late: LOST, answer: LOST, trip: LOST }
     )
@@ -39,11 +65,17 @@ const nextRun = async (row, { candidate, quick, signal }) => {
 const generatorNote = (busiest) =>
   `the generator's busiest core was at most ${Math.ceil(busiest * 10) * 10}% busy`
 
+const upTo = (share) => `${Math.ceil(share * 100)}%`
+
+/** What a latency leaves out, rounded up for the same reason. */
+const leftOut = (run) =>
+  `untimed: at most ${upTo(untimed(run))} of answers, which had no new input, and the extra tick waited by at most ${upTo(run.missed / run.sent)} of inputs`
+
 /** The 50th and 99th percentiles of the histogram `name`, in microseconds. */
 const latency = (row, name) => async (options) => {
   const run = await nextRun(row, options)
   return run.notMeasured === undefined
-    ? { values: { p50: rank(run[name], 50), p99: rank(run[name], 99) } }
+    ? { values: { p50: rank(run[name], 50), p99: rank(run[name], 99) }, note: leftOut(run) }
     : run
 }
 
@@ -104,7 +136,7 @@ export const rows = [
     name: "Tick lateness at 64 Hz",
     group: "server",
     stage: "S14",
-    timing: "a tick's start against its schedule, over 60 seconds",
+    timing: "from when a tick is due to a group's first answer, for every group, over 60 seconds",
     metrics: { p99: { unit: "ms", budget: 1 } },
     candidates,
     deadline: DEADLINE,
@@ -120,7 +152,7 @@ export const rows = [
     name: "Datagram in to answer out",
     group: "server",
     stage: "S14",
-    timing: "at the server, less the wait for the tick",
+    timing: "at the server, from reading an input to sending its answer, less the wait until the tick is due",
     metrics: {
       p50: { unit: "µs", budget: 1300 },
       p99: { unit: "µs", budget: 4200 },
@@ -135,7 +167,7 @@ export const rows = [
     name: "Datagram out to answer in",
     group: "server",
     stage: "S14",
-    timing: "at the client, less the wait for the tick",
+    timing: "at the client, from sending an input to its answer, less the wait until the tick is due",
     metrics: {
       p50: { unit: "µs", budget: null, budgetFrom: "recorded, no budget: it races the paths" },
       p99: { unit: "µs", budget: null, budgetFrom: "recorded, no budget: it races the paths" },
@@ -162,7 +194,7 @@ export const rows = [
     deadline: DEADLINE,
     measure: async ({ candidate, quick, signal }) => {
       if (quick) {
-        const run = await measure(candidate, { clients: GROUP, seconds: 1, quick, signal })
+        const run = await working(candidate, { clients: GROUP, seconds: 1, quick, signal })
         return run.notMeasured === undefined ? { values: { clients: GROUP } } : run
       }
       const most = await mostGroups(candidate, signal)
@@ -186,7 +218,7 @@ export const rows = [
     measure: async ({ candidate, quick, signal }) => {
       const further = quick ? 1 : 4
       const withGroups = (groups) =>
-        measure(candidate, { clients: groups * GROUP, seconds: quick ? 1 : 3, quick, signal })
+        working(candidate, { clients: groups * GROUP, seconds: quick ? 1 : 3, quick, signal })
       const few = await withGroups(1)
       if (few.notMeasured !== undefined) {
         return few

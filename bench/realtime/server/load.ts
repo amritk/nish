@@ -98,9 +98,11 @@ import {
 } from "../../../tests/link/net_webtransport/peer"
 import {
   ADDRESS_BYTES,
+  ANSWER_BYTES,
   AT_CLIENT,
   AT_HOLD,
   AT_KIND,
+  AT_OWNER,
   AT_STAMP,
   FRESH,
   GROUP,
@@ -133,6 +135,8 @@ const SAMPLE_NS: i64 = 50000000
 /** What this process has seen of the answers. */
 class Seen {
   answers: i64 = 0
+  /** Packets the kernel would not take. */
+  unsent: i64 = 0
   trip: Histogram
   last: i64 = 0
   began: i64 = 0
@@ -145,8 +149,11 @@ class Seen {
     this.trip = new Histogram()
   }
 
-  /** Counts the answer at `buf[at ..)`, which arrived at `now`. */
-  take(buf: u8[], at: i32, now: i64): void {
+  /** Counts the answer at `buf[at ..)`, which arrived at `now`, unless it is another client's than `id`. */
+  take(buf: u8[], at: i32, id: i32, now: i64): void {
+    if (get64(buf, at + AT_OWNER) !== toI64(id)) {
+      return
+    }
     this.last = now
     if (buf[at + AT_KIND] === WARMING) {
       return
@@ -376,7 +383,9 @@ class Client {
       panic("load: could not seal")
     }
     this.number = this.number + 1
-    udpSendTo(this.fd, s.out, ZERO, end, this.to, ZERO, ZERO)
+    if (udpSendTo(this.fd, s.out, ZERO, end, this.to, ZERO, ZERO) < 0) {
+      s.seen.unsent = s.seen.unsent + 1
+    }
   }
 
   /** One input. Byte 0 is the session's id in a datagram, which is 0 for the first session. */
@@ -423,9 +432,10 @@ class Client {
     while (at < toI32(payload.length) && quicParseFrame(f, payload, at, toI32(payload.length)) === 0) {
       if ((f.type === QUIC_FRAME_DATAGRAM || f.type === QUIC_FRAME_DATAGRAM_LENGTH) && f.dataLength > 1) {
         const body: i32 = f.dataStart + 1
+        const header: i32 = this.relay ? RELAY_DATA_HEADER : 0
         // The relay's own frames (a welcome, statistics) are shorter than any answer.
-        if (f.dataLength > INPUT_BYTES) {
-          s.seen.take(payload, this.relay ? body + RELAY_DATA_HEADER : body, now)
+        if (f.dataLength === 1 + header + ANSWER_BYTES) {
+          s.seen.take(payload, body + header, this.id, now)
         } else if (this.relay && toI32(payload[body]) === RELAY_HELLO_OK) {
           s.seen.welcomed = true
         }
@@ -497,14 +507,12 @@ export const main = (): i32 => {
   const phase: i64 = toI64(parseInt(args[6])) * 1000
   const start: i64 = (monotonicNanos() / TICK_NS + 1) * TICK_NS + phase
   s.seen.last = start + FIRST_NS
-  let sent: i64 = 0
   let turn: i64 = 0
   let now: i64 = monotonicNanos()
   while (now - s.seen.last < QUIET_NS) {
     let due: i64 = start + (turn * TICK_NS) / toI64(count)
     while (due <= now) {
       clients[toI32(turn % toI64(count))].input(s)
-      sent = sent + 1
       turn = turn + 1
       due = start + (turn * TICK_NS) / toI64(count)
     }
@@ -515,8 +523,10 @@ export const main = (): i32 => {
     now = monotonicNanos()
   }
   const wall: i64 = s.seen.sampled - s.seen.began
-  const used: i64 = s.seen.spentNow - s.seen.spentThen
-  write(`load inputs ${sent} answers ${s.seen.answers} cpu ${used} wall ${wall}\n`)
+  // -1 where Linux did not say, for the rig to throw the run out.
+  const read: boolean = s.seen.spentNow >= 0 && s.seen.spentThen >= 0
+  const used: i64 = read ? s.seen.spentNow - s.seen.spentThen : -1
+  write(`load unsent ${s.seen.unsent} answers ${s.seen.answers} cpu ${used} wall ${wall}\n`)
   s.seen.trip.print("trip")
   return 0
 }

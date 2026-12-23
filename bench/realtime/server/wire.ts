@@ -4,10 +4,11 @@
  * measured.
  *
  * An input is `INPUT_BYTES`: when the client sent it, then its id. An answer
- * is `ANSWER_BYTES`: the input's stamp, then how long the server held the
- * input for the tick, then the answer's kind. Both ends read one machine's
- * monotonic clock, so a client can take the wait for the tick out of its
- * round trip.
+ * is `ANSWER_BYTES`: the input's stamp, then how long the input waited for its
+ * tick to fall due, then the answer's kind, then the id its client sent. Both
+ * ends read one machine's monotonic clock, so a client can take that wait out
+ * of its round trip. Only the wait up to the due time is taken out: whatever a
+ * tick runs late by is the server's own doing, and stays in.
  */
 import { fileClose, fileOpen, fileReadAt } from "nish:fs"
 import { write } from "nish:io"
@@ -26,6 +27,7 @@ export const AT_STAMP: i32 = 0
 export const AT_CLIENT: i32 = 8
 export const AT_HOLD: i32 = 8
 export const AT_KIND: i32 = 16
+export const AT_OWNER: i32 = 24
 
 /** An answer's kind: sent before the measured ticks, to a new input, or with no new input to answer. */
 export const WARMING: u8 = 0
@@ -34,8 +36,9 @@ export const REPEAT: u8 = 2
 
 /**
  * A histogram counts readings under `FINE_US` by the microsecond, and longer
- * ones by `COARSE_US`, up to 200 ms. One count a microsecond all the way would
- * be a tenth of the memory that the echo is measured by.
+ * ones by `COARSE_US`, up to 200 ms; its last count holds everything longer.
+ * One count a microsecond all the way would be a tenth of the memory that the
+ * echo is measured by.
  */
 const FINE_US: i32 = 8192
 const COARSE_US: i32 = 64
@@ -87,7 +90,8 @@ export class Histogram {
 
   /**
    * One line: `name`, then `micros:count` for every count above zero. A coarse
-   * count is printed as the longest reading it can hold, so it never flatters.
+   * count is printed as the longest reading it can hold, so it never flatters,
+   * except the last: it prints as 200 ms and may hold longer ones.
    */
   print(name: string): void {
     const parts: string[] = [name]
