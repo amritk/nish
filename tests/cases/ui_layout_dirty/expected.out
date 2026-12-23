@@ -25,6 +25,12 @@ PASS  a baseline two boxes down lays out the line
 PASS  and moves what is beside it
 PASS  which without baselines is at the top
 PASS  and the box is fixed again
+PASS  a loose box marks its parent
+PASS  a share of a height from the content is none
+PASS  one of a stretched height is a share
+PASS  a new node is laid out
+PASS  the first side alone is a change
+PASS  and none is not
 PASS  alone it is laid out as a tree
 PASS  at the corner of the window
 PASS  in a page it is laid out there
@@ -45,6 +51,8 @@ PASS  which without one is that of its content
 PASS  half a pixel is rounded
 PASS  a new scale lays out and paints all
 PASS  and rounds to the half
+PASS  which the frame after it does not repeat
+PASS  a window set again keeps the new scale
 PASS  an image has its own size
 PASS  and its shape at another width
 PASS  the text is under it
@@ -77,4 +85,4 @@ PASS  a ratio of almost nothing is a ratio
 PASS  the longest image is the longest box
 PASS  and ends where one beside it does
 PASS  an image that is measured has a baseline that ends
-ui_layout_dirty: 79 passed, 0 failed, 0 skipped
+ui_layout_dirty: 87 passed, 0 failed, 0 skipped

@@ -63,6 +63,8 @@
 @.str.19 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"align_baseline_wrap_reverse_overflow_margin_bottom\00" }, align 8
 @.str.20 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"H\00" }, align 8
 @.str.21 = private unnamed_addr constant { i64, [48 x i8] } { i64 47, [48 x i8] c"align_baseline_wrap_reverse_overflow_margin_top\00" }, align 8
+@.str.22 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"flex_align_items_baseline_text\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"X\00" }, align 8
 
 declare noundef nonnull align 8 dereferenceable(72) %struct.Ui* @fixtures() #0
 declare void @show(%struct.Ui* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #0
@@ -374,6 +376,7 @@ declare noundef double @nish.Layout.pixels(%struct.Layout* noundef nonnull reado
 declare noundef double @nish.Layout.before(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
 declare noundef double @nish.Layout.edges(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
 declare noundef double @nish.Layout.margin(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
+declare noundef double @nish.Layout.inset(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
 declare noundef double @nish.Layout.margins(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
 declare noundef i32 @nish.Layout.autoMargins(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
 declare noundef double @nish.Layout.clamp(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef, double noundef) #3
@@ -398,6 +401,7 @@ declare void @nish.Layout.ask(%struct.Layout* noundef nonnull readonly align 8 d
 declare noundef double @nish.Layout.imageHeight(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, double noundef) #3
 declare noundef double @nish.Layout.imageWidth(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture) #3
 declare void @nish.Layout.sumWidths(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
+declare void @nish.Layout.sumColumns(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
 declare noundef double @nish.Layout.share(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #1
 declare noundef double @nish.Layout.givenHeight(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i1 noundef zeroext) #3
 declare void @nish.Layout.flow(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
@@ -406,6 +410,7 @@ declare noundef double @nish.Layout.itemWidth(%struct.Layout* noundef nonnull al
 declare noundef zeroext i1 @nish.Layout.sizeItem(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #1
 declare noundef double @nish.Layout.within(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef) #3
 declare noundef double @nish.Layout.leastOf(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #1
+declare noundef double @nish.Layout.lineLimit(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #3
 declare void @nish.Layout.breakLines(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #0
 declare void @nish.Layout.endLine(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.Layout.lineEnd(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #3
@@ -418,7 +423,7 @@ declare noundef zeroext i1 @nish.Layout.isOnBaseline(%struct.Layout* noundef non
 declare noundef zeroext i1 @nish.Layout.isFirm(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i1 noundef zeroext) #3
 declare void @nish.Layout.findShared(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
 declare noundef double @nish.Layout.sizeLines(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #0
-declare void @nish.Layout.spread(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, i32 noundef, double noundef, i32 noundef) #1
+declare void @nish.Layout.spread(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, i32 noundef, double noundef, i32 noundef, i1 noundef zeroext) #1
 declare void @nish.Layout.alignLines(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i1 noundef zeroext, double noundef) #0
 declare void @nish.Layout.alignMain(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
 declare void @nish.Layout.alignCross(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext, double noundef, double noundef) #0
@@ -1155,6 +1160,20 @@ entry:
   %583 = call %struct.UiNode* @nish.UiNode.marginTop(%struct.UiNode* %582, i32 25)
   %584 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %578, %struct.UiNode* %583)
   call void @show(%struct.Ui* %572, i8* bitcast ({ i64, [48 x i8] }* @.str.21 to i8*), %struct.UiNode* %584)
+  %585 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %586 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %587 = call %struct.UiNode* @nish.Ui.row(%struct.Ui* %586)
+  %588 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %587, i32 100)
+  %589 = call %struct.UiNode* @nish.UiNode.itemsBaseline(%struct.UiNode* %588)
+  %590 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %591 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %590, i8* bitcast ({ i64, [2 x i8] }* @.str.23 to i8*))
+  %592 = call %struct.UiNode* @nish.UiNode.paddingTop(%struct.UiNode* %591, i32 25)
+  %593 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %589, %struct.UiNode* %592)
+  %594 = load %struct.Ui*, %struct.Ui** %ui.addr, align 8
+  %595 = call %struct.UiNode* @nish.Ui.text(%struct.Ui* %594, i8* bitcast ({ i64, [2 x i8] }* @.str.23 to i8*))
+  %596 = call %struct.UiNode* @nish.UiNode.paddingBottom(%struct.UiNode* %595, i32 25)
+  %597 = call %struct.UiNode* @nish.UiNode.child(%struct.UiNode* %593, %struct.UiNode* %596)
+  call void @show(%struct.Ui* %585, i8* bitcast ({ i64, [31 x i8] }* @.str.22 to i8*), %struct.UiNode* %597)
   ret i32 0
 }
 

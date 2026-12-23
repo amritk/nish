@@ -6008,6 +6008,7 @@ struct Layout (class) size=160 align=8 exported
   method before -> @nish.Layout.before
   method edges -> @nish.Layout.edges
   method margin -> @nish.Layout.margin
+  method inset -> @nish.Layout.inset
   method margins -> @nish.Layout.margins
   method autoMargins -> @nish.Layout.autoMargins
   method clamp -> @nish.Layout.clamp
@@ -6032,6 +6033,7 @@ struct Layout (class) size=160 align=8 exported
   method imageHeight -> @nish.Layout.imageHeight
   method imageWidth -> @nish.Layout.imageWidth
   method sumWidths -> @nish.Layout.sumWidths
+  method sumColumns -> @nish.Layout.sumColumns
   method share -> @nish.Layout.share
   method givenHeight -> @nish.Layout.givenHeight
   method flow -> @nish.Layout.flow
@@ -6040,6 +6042,7 @@ struct Layout (class) size=160 align=8 exported
   method sizeItem -> @nish.Layout.sizeItem
   method within -> @nish.Layout.within
   method leastOf -> @nish.Layout.leastOf
+  method lineLimit -> @nish.Layout.lineLimit
   method breakLines -> @nish.Layout.breakLines
   method endLine -> @nish.Layout.endLine
   method lineEnd -> @nish.Layout.lineEnd
@@ -6340,6 +6343,15 @@ function Layout.margin(this: Layout, id: i32, side: i32): f64 -> @nish.Layout.ma
   local +0:11 v: f64 (const)
   callee +0:15 Layout.length -> @nish.Layout.length
   callee +0:31 slot -> @nish.slot
+function Layout.inset(this: Layout, id: i32, side: i32): f64 -> @nish.Layout.inset [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: id side
+  calls: nish.Layout.length nish.slot
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Layout.length#0
+  stackSites=0 stackLocals=0
+  local +0:11 v: f64 (const)
+  callee +0:15 Layout.length -> @nish.Layout.length
+  callee +0:31 slot -> @nish.slot
 function Layout.margins(this: Layout, id: i32, axis: i32): f64 -> @nish.Layout.margins [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: axis id
@@ -6420,14 +6432,16 @@ function Layout.alignOf(this: Layout, n: UiNode, c: UiNode): i32 -> @nish.Layout
 function Layout.stretches(this: Layout, f: Frame, c: UiNode, axis: i32): boolean -> @nish.Layout.stretches [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: axis
-  calls: nish.Layout.alignOf nish.Layout.autoMargins nish.Layout.pixels
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Layout.alignOf#0 nish.Layout.autoMargins#0 nish.Layout.pixels#0
+  calls: nish.Layout.alignOf nish.Layout.autoMargins nish.Layout.length nish.slot
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Layout.alignOf#0 nish.Layout.autoMargins#0 nish.Layout.length#0 nish.Layout.length#0
   pointer f: size=96 writesThrough=false captured=false
   pointer c: size=128 writesThrough=false captured=false passedTo=nish.Layout.alignOf#2
   stackSites=0 stackLocals=0
   callee +0:7 Layout.alignOf -> @nish.Layout.alignOf
   callee +1:7 Layout.autoMargins -> @nish.Layout.autoMargins
-  callee +2:7 Layout.pixels -> @nish.Layout.pixels
+  callee +2:7 Layout.length -> @nish.Layout.length
+  callee +3:7 Layout.length -> @nish.Layout.length
+  callee +3:25 slot -> @nish.slot
 function Layout.enter(this: Layout, n: UiNode, task: Task): Frame -> @nish.Layout.enter [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=96
   sharedWrite: +0:5
@@ -6642,9 +6656,9 @@ function Layout.imageWidth(this: Layout, f: Frame): f64 -> @nish.Layout.imageWid
 function Layout.sumWidths(this: Layout, f: Frame): void -> @nish.Layout.sumWidths [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Layout.answerWidth nish.Layout.ask nish.Layout.edges nish.Layout.imageWidth nish.Layout.inFlow nish.Layout.isOneLine nish.Layout.isRow nish.Layout.length nish.Layout.margins nish.Layout.share nish.larger nish.next
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.isRow#0 nish.Layout.ask#0 nish.Layout.answerWidth#0 nish.Layout.imageWidth#0 nish.Layout.edges#0 nish.Layout.isOneLine#0 nish.Layout.inFlow#0 nish.Layout.share#0 nish.Layout.margins#0 nish.Layout.length#0 nish.Layout.answerWidth#0
-  pointer f: size=96 writesThrough=true captured=false passedTo=nish.Layout.answerWidth#1 nish.Layout.imageWidth#1 nish.Layout.share#1 nish.Layout.answerWidth#1
+  calls: nish.Layout.answerWidth nish.Layout.ask nish.Layout.edges nish.Layout.imageWidth nish.Layout.inFlow nish.Layout.isOneLine nish.Layout.isRow nish.Layout.keep nish.Layout.length nish.Layout.lineLimit nish.Layout.margins nish.Layout.share nish.Layout.sumColumns nish.larger nish.next
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.isRow#0 nish.Layout.ask#0 nish.Layout.answerWidth#0 nish.Layout.imageWidth#0 nish.Layout.edges#0 nish.Layout.sumColumns#0 nish.Layout.isOneLine#0 nish.Layout.lineLimit#0 nish.Layout.inFlow#0 nish.Layout.share#0 nish.Layout.keep#0 nish.Layout.margins#0 nish.Layout.sumColumns#0 nish.Layout.length#0 nish.Layout.answerWidth#0
+  pointer f: size=96 writesThrough=true captured=false passedTo=nish.Layout.answerWidth#1 nish.Layout.imageWidth#1 nish.Layout.sumColumns#1 nish.Layout.lineLimit#1 nish.Layout.share#1 nish.Layout.sumColumns#1 nish.Layout.answerWidth#1
   stackSites=0 stackLocals=0
   local -8:11 n: UiNode (const)
   local -7:11 kids: UiNode[] (const)
@@ -6655,38 +6669,70 @@ function Layout.sumWidths(this: Layout, f: Frame): void -> @nish.Layout.sumWidth
   callee -3:39 Layout.imageWidth -> @nish.Layout.imageWidth
   callee +0:36 larger -> @nish.larger
   callee +0:49 Layout.edges -> @nish.Layout.edges
-  local +2:11 inLine: boolean (const)
-  callee +2:44 Layout.isOneLine -> @nish.Layout.isOneLine
-  local +3:14 i: i32 (let)
-  local +4:13 c: UiNode (const)
-  callee +6:11 Layout.inFlow -> @nish.Layout.inFlow
-  local +7:15 w: f64 (const)
-  callee +7:19 Layout.share -> @nish.Layout.share
-  local +11:15 outer: f64 (const)
-  callee +11:27 Layout.margins -> @nish.Layout.margins
-  callee +12:42 larger -> @nish.larger
-  callee +13:19 next -> @nish.next
-  local +16:11 gaps: f64 (const)
-  callee +16:65 Layout.length -> @nish.Layout.length
-  callee +17:5 Layout.answerWidth -> @nish.Layout.answerWidth
-  callee +17:25 larger -> @nish.larger
+  callee +4:7 Layout.sumColumns -> @nish.Layout.sumColumns
+  local +7:11 inLine: boolean (const)
+  callee +7:44 Layout.isOneLine -> @nish.Layout.isOneLine
+  local +8:11 hasColumns: boolean (const)
+  callee +8:48 Layout.lineLimit -> @nish.Layout.lineLimit
+  local +9:14 i: i32 (let)
+  local +10:13 c: UiNode (const)
+  callee +12:11 Layout.inFlow -> @nish.Layout.inFlow
+  local +13:15 w: f64 (const)
+  callee +13:19 Layout.share -> @nish.Layout.share
+  callee +18:11 Layout.keep -> @nish.Layout.keep
+  local +20:15 outer: f64 (const)
+  callee +20:27 Layout.margins -> @nish.Layout.margins
+  callee +21:42 larger -> @nish.larger
+  callee +22:19 next -> @nish.next
+  callee +28:7 Layout.sumColumns -> @nish.Layout.sumColumns
+  local +31:11 gaps: f64 (const)
+  callee +31:65 Layout.length -> @nish.Layout.length
+  callee +32:5 Layout.answerWidth -> @nish.Layout.answerWidth
+  callee +32:25 larger -> @nish.larger
+function Layout.sumColumns(this: Layout, f: Frame): void -> @nish.Layout.sumColumns [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.Layout.answerWidth nish.Layout.breakLines nish.Layout.inFlow nish.Layout.sizeItem nish.Layout.sizeLines nish.larger
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.inFlow#0 nish.Layout.sizeItem#0 nish.Layout.breakLines#0 nish.Layout.answerWidth#0 nish.Layout.sizeLines#0
+  pointer f: size=96 writesThrough=true captured=false passedTo=nish.Layout.sizeItem#1 nish.Layout.breakLines#1 nish.Layout.answerWidth#1 nish.Layout.sizeLines#1
+  stackSites=0 stackLocals=0
+  local -3:11 kids: UiNode[] (const)
+  local -2:14 i: i32 (let)
+  local -1:13 c: UiNode (const)
+  callee +1:11 Layout.inFlow -> @nish.Layout.inFlow
+  callee +1:33 Layout.sizeItem -> @nish.Layout.sizeItem
+  callee +5:5 Layout.breakLines -> @nish.Layout.breakLines
+  callee +6:5 Layout.answerWidth -> @nish.Layout.answerWidth
+  callee +6:25 larger -> @nish.larger
+  callee +6:32 Layout.sizeLines -> @nish.Layout.sizeLines
 function Layout.share(this: Layout, f: Frame, c: UiNode, isRow: boolean): f64 -> @nish.Layout.share [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layout.widthIn
   escaping: isRow
-  calls: nish.Layout.clamp nish.Layout.givenHeight nish.Layout.length nish.Layout.pixels nish.Layout.widthIn
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.pixels#0 nish.Layout.givenHeight#0 nish.Layout.length#0 nish.Layout.widthIn#0 nish.Layout.clamp#0
-  pointer f: size=96 writesThrough=false captured=false passedTo=nish.Layout.givenHeight#1
-  pointer c: size=128 writesThrough=true captured=true passedTo=nish.Layout.givenHeight#2 nish.Layout.widthIn#1
+  calls: nish.Layout.clamp nish.Layout.givenHeight nish.Layout.leastOf nish.Layout.length nish.Layout.pixels nish.Layout.widthIn nish.larger
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.pixels#0 nish.Layout.givenHeight#0 nish.Layout.length#0 nish.Layout.widthIn#0 nish.Layout.pixels#0 nish.Layout.clamp#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.pixels#0 nish.Layout.leastOf#0 nish.Layout.clamp#0
+  pointer f: size=96 writesThrough=false captured=false passedTo=nish.Layout.givenHeight#1 nish.Layout.leastOf#1
+  pointer c: size=128 writesThrough=true captured=true passedTo=nish.Layout.givenHeight#2 nish.Layout.widthIn#1 nish.Layout.leastOf#2
   stackSites=0 stackLocals=0
-  local +0:9 w: f64 (let)
-  callee +0:13 Layout.pixels -> @nish.Layout.pixels
-  local +2:13 h: f64 (const)
-  callee +2:17 Layout.givenHeight -> @nish.Layout.givenHeight
-  local +3:13 ratio: f64 (const)
-  callee +3:21 Layout.length -> @nish.Layout.length
-  callee +4:49 Layout.widthIn -> @nish.Layout.widthIn
-  callee +6:32 Layout.clamp -> @nish.Layout.clamp
+  local +0:11 id: i32 (const)
+  local +1:9 w: f64 (let)
+  callee +1:13 Layout.pixels -> @nish.Layout.pixels
+  local +3:13 h: f64 (const)
+  callee +3:17 Layout.givenHeight -> @nish.Layout.givenHeight
+  local +4:13 ratio: f64 (const)
+  callee +4:21 Layout.length -> @nish.Layout.length
+  callee +5:49 Layout.widthIn -> @nish.Layout.widthIn
+  local +10:11 basis: f64 (const)
+  callee +10:27 Layout.pixels -> @nish.Layout.pixels
+  callee +12:14 Layout.clamp -> @nish.Layout.clamp
+  callee +16:9 Layout.length -> @nish.Layout.length
+  callee +19:9 Layout.length -> @nish.Layout.length
+  callee +20:11 larger -> @nish.larger
+  local +22:11 least: f64 (const)
+  callee +22:19 Layout.pixels -> @nish.Layout.pixels
+  callee +22:57 Layout.leastOf -> @nish.Layout.leastOf
+  callee +23:36 larger -> @nish.larger
+  callee +23:43 Layout.clamp -> @nish.Layout.clamp
 function Layout.givenHeight(this: Layout, f: Frame, c: UiNode, isRow: boolean): f64 -> @nish.Layout.givenHeight [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Layout.clamp nish.Layout.isOneLine nish.Layout.margins nish.Layout.pixels nish.Layout.stretches
@@ -6839,20 +6885,34 @@ function Layout.leastOf(this: Layout, f: Frame, c: UiNode, isRow: boolean): f64 
   callee +11:7 Layout.choose -> @nish.Layout.choose
   local +14:11 most: f64 (const)
   callee +14:18 Layout.pixels -> @nish.Layout.pixels
+function Layout.lineLimit(this: Layout, f: Frame, isRow: boolean): f64 -> @nish.Layout.lineLimit [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Layout.clamp nish.Layout.edges nish.Layout.isOneLine nish.Layout.pixels nish.larger
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Layout.isOneLine#0 nish.Layout.pixels#0 nish.Layout.clamp#0 nish.Layout.edges#0
+  pointer f: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 id: i32 (const)
+  callee +1:9 Layout.isOneLine -> @nish.Layout.isOneLine
+  local +7:11 most: f64 (const)
+  callee +7:18 Layout.pixels -> @nish.Layout.pixels
+  callee +8:35 larger -> @nish.larger
+  callee +8:42 Layout.clamp -> @nish.Layout.clamp
+  callee +8:74 Layout.edges -> @nish.Layout.edges
 function Layout.breakLines(this: Layout, f: Frame, isRow: boolean): void -> @nish.Layout.breakLines [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Layout.endLine nish.Layout.got nish.Layout.inFlow nish.Layout.isOneLine nish.Layout.length nish.Layout.margins nish.larger nish.next
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Layout.length#0 nish.Layout.isOneLine#0 nish.Layout.inFlow#0 nish.Layout.got#0 nish.Layout.margins#0 nish.Layout.endLine#0 nish.Layout.endLine#0
-  pointer f: size=96 writesThrough=true captured=false
+  escaping: isRow
+  calls: nish.Layout.endLine nish.Layout.got nish.Layout.inFlow nish.Layout.length nish.Layout.lineLimit nish.Layout.margins nish.larger nish.next
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Layout.length#0 nish.Layout.lineLimit#0 nish.Layout.inFlow#0 nish.Layout.got#0 nish.Layout.margins#0 nish.Layout.endLine#0 nish.Layout.endLine#0
+  pointer f: size=96 writesThrough=true captured=false passedTo=nish.Layout.lineLimit#1
   stackSites=0 stackLocals=0
   local -25:11 kids: UiNode[] (const)
   local -24:11 count: i32 (const)
   local -23:11 axis: i32 (const)
   local -22:11 gap: f64 (const)
   callee -22:17 Layout.length -> @nish.Layout.length
-  local -21:11 breaks: boolean (const)
-  callee -21:21 Layout.isOneLine -> @nish.Layout.isOneLine
+  local -21:11 limit: f64 (const)
+  callee -21:19 Layout.lineLimit -> @nish.Layout.lineLimit
   local -20:9 start: i32 (let)
   local -19:9 used: f64 (let)
   local -18:9 items: i32 (let)
@@ -7088,7 +7148,7 @@ function Layout.sizeLines(this: Layout, f: Frame, isRow: boolean): f64 -> @nish.
   callee +17:16 larger -> @nish.larger
   callee +19:7 Layout.keep -> @nish.Layout.keep
   callee +20:33 Layout.length -> @nish.Layout.length
-function Layout.spread(this: Layout, pack: i32, free: f64, count: i32): void -> @nish.Layout.spread [exported method]
+function Layout.spread(this: Layout, pack: i32, free: f64, count: i32, isBack: boolean): void -> @nish.Layout.spread [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: free
@@ -7100,7 +7160,7 @@ function Layout.alignLines(this: Layout, f: Frame, isRow: boolean, across: f64):
   sharedWrite: via nish.Layout.spread
   escaping: isRow
   calls: nish.Layout.alignCross nish.Layout.alignMain nish.Layout.choice nish.Layout.got nish.Layout.isOneLine nish.Layout.length nish.Layout.lineEnd nish.Layout.spread nish.next
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.isOneLine#0 nish.Layout.choice#0 nish.Layout.lineEnd#0 nish.Layout.spread#0 nish.Layout.lineEnd#0 nish.Layout.got#0 nish.Layout.alignMain#0 nish.Layout.alignCross#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.isOneLine#0 nish.Layout.choice#0 nish.Layout.lineEnd#0 nish.Layout.spread#0 nish.Layout.choice#0 nish.Layout.lineEnd#0 nish.Layout.got#0 nish.Layout.alignMain#0 nish.Layout.alignCross#0
   pointer f: size=96 writesThrough=false captured=false passedTo=nish.Layout.alignMain#1 nish.Layout.alignCross#1
   stackSites=0 stackLocals=0
   local +0:11 n: UiNode (const)
@@ -7117,6 +7177,7 @@ function Layout.alignLines(this: Layout, f: Frame, isRow: boolean, across: f64):
   callee +7:41 Layout.lineEnd -> @nish.Layout.lineEnd
   callee +8:15 next -> @nish.next
   callee +10:5 Layout.spread -> @nish.Layout.spread
+  callee +10:36 Layout.choice -> @nish.Layout.choice
   local +11:9 at: f64 (let)
   local +12:11 apart: f64 (const)
   local +13:11 more: f64 (const)
@@ -7132,7 +7193,7 @@ function Layout.alignMain(this: Layout, f: Frame, start: i32, end: i32, isRow: b
   sharedWrite: via nish.Layout.spread
   escaping: start
   calls: nish.Layout.autoMargins nish.Layout.choice nish.Layout.got nish.Layout.inFlow nish.Layout.isBack nish.Layout.keep nish.Layout.length nish.Layout.margins nish.Layout.spread nish.next
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.inFlow#0 nish.Layout.got#0 nish.Layout.margins#0 nish.Layout.autoMargins#0 nish.Layout.spread#0 nish.Layout.choice#0 nish.Layout.isBack#0 nish.Layout.inFlow#0 nish.Layout.got#0 nish.Layout.autoMargins#0 nish.Layout.margins#0 nish.Layout.length#0 nish.Layout.keep#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.inFlow#0 nish.Layout.got#0 nish.Layout.margins#0 nish.Layout.autoMargins#0 nish.Layout.isBack#0 nish.Layout.spread#0 nish.Layout.choice#0 nish.Layout.inFlow#0 nish.Layout.got#0 nish.Layout.autoMargins#0 nish.Layout.margins#0 nish.Layout.length#0 nish.Layout.keep#0
   pointer f: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 n: UiNode (const)
@@ -7152,10 +7213,10 @@ function Layout.alignMain(this: Layout, f: Frame, start: i32, end: i32, isRow: b
   callee +12:24 Layout.autoMargins -> @nish.Layout.autoMargins
   callee +13:17 next -> @nish.next
   local +16:11 each: f64 (const)
-  callee +17:5 Layout.spread -> @nish.Layout.spread
-  callee +17:17 Layout.choice -> @nish.Layout.choice
-  local +18:11 isBack: boolean (const)
-  callee +18:20 Layout.isBack -> @nish.Layout.isBack
+  local +17:11 isBack: boolean (const)
+  callee +17:20 Layout.isBack -> @nish.Layout.isBack
+  callee +18:5 Layout.spread -> @nish.Layout.spread
+  callee +18:17 Layout.choice -> @nish.Layout.choice
   local +19:9 at: f64 (let)
   local +20:14 i: i32 (let)
   local +21:13 id: i32 (const)
@@ -7310,8 +7371,8 @@ function Layout.settleAbsolute(this: Layout, f: Frame, c: UiNode, isRow: boolean
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layout.fit
   escaping: isRow
-  calls: nish.Layout.absoluteAt nish.Layout.between nish.Layout.clamp nish.Layout.contentHeight nish.Layout.fit nish.Layout.keep nish.Layout.length nish.Layout.margins nish.Layout.settle nish.larger
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.between#0 nish.Layout.between#0 nish.Layout.clamp#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.fit#0 nish.Layout.margins#0 nish.Layout.clamp#0 nish.Layout.contentHeight#0 nish.Layout.clamp#0 nish.Layout.keep#0 nish.Layout.absoluteAt#0 nish.Layout.keep#0 nish.Layout.absoluteAt#0 nish.Layout.settle#0
+  calls: nish.Layout.absoluteAt nish.Layout.between nish.Layout.clamp nish.Layout.contentHeight nish.Layout.fit nish.Layout.inset nish.Layout.keep nish.Layout.length nish.Layout.margins nish.Layout.settle
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.between#0 nish.Layout.between#0 nish.Layout.clamp#0 nish.Layout.inset#0 nish.Layout.inset#0 nish.Layout.fit#0 nish.Layout.margins#0 nish.Layout.clamp#0 nish.Layout.contentHeight#0 nish.Layout.clamp#0 nish.Layout.keep#0 nish.Layout.absoluteAt#0 nish.Layout.keep#0 nish.Layout.absoluteAt#0 nish.Layout.settle#0
   pointer f: size=96 writesThrough=false captured=false passedTo=nish.Layout.absoluteAt#1 nish.Layout.absoluteAt#1
   pointer c: size=128 writesThrough=true captured=true passedTo=nish.Layout.fit#1 nish.Layout.contentHeight#1 nish.Layout.absoluteAt#2 nish.Layout.absoluteAt#2 nish.Layout.settle#1
   stackSites=0 stackLocals=0
@@ -7331,10 +7392,8 @@ function Layout.settleAbsolute(this: Layout, f: Frame, c: UiNode, isRow: boolean
   callee +6:13 Layout.between -> @nish.Layout.between
   callee +8:11 Layout.clamp -> @nish.Layout.clamp
   local +14:13 taken: f64 (const)
-  callee +14:21 larger -> @nish.larger
-  callee +14:28 Layout.length -> @nish.Layout.length
-  callee +14:57 larger -> @nish.larger
-  callee +14:64 Layout.length -> @nish.Layout.length
+  callee +14:21 Layout.inset -> @nish.Layout.inset
+  callee +14:41 Layout.inset -> @nish.Layout.inset
   callee +15:11 Layout.fit -> @nish.Layout.fit
   callee +15:38 Layout.margins -> @nish.Layout.margins
   callee +20:9 Layout.clamp -> @nish.Layout.clamp
@@ -7368,7 +7427,7 @@ function Layout.absoluteAt(this: Layout, f: Frame, c: UiNode, axis: i32, isMain:
   sharedWrite: via nish.Layout.spread
   escaping: axis
   calls: nish.Layout.alignOf nish.Layout.autoMargins nish.Layout.choice nish.Layout.isBack nish.Layout.length nish.Layout.margin nish.Layout.margins nish.Layout.offset nish.Layout.spread nish.slot
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.margins#0 nish.Layout.autoMargins#0 nish.Layout.length#0 nish.Layout.margin#0 nish.Layout.margin#0 nish.Layout.margin#0 nish.Layout.choice#0 nish.Layout.spread#0 nish.Layout.isBack#0 nish.Layout.offset#0 nish.Layout.alignOf#0 nish.Layout.choice#0 nish.Layout.length#0 nish.Layout.margin#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Layout.length#0 nish.Layout.length#0 nish.Layout.length#0 nish.Layout.margins#0 nish.Layout.autoMargins#0 nish.Layout.length#0 nish.Layout.margin#0 nish.Layout.margin#0 nish.Layout.margin#0 nish.Layout.choice#0 nish.Layout.isBack#0 nish.Layout.spread#0 nish.Layout.offset#0 nish.Layout.alignOf#0 nish.Layout.choice#0 nish.Layout.length#0 nish.Layout.margin#0
   pointer f: size=96 writesThrough=false captured=false
   pointer c: size=128 writesThrough=false captured=false passedTo=nish.Layout.alignOf#2
   stackSites=0 stackLocals=0
@@ -7400,14 +7459,16 @@ function Layout.absoluteAt(this: Layout, f: Frame, c: UiNode, axis: i32, isMain:
   local +21:9 off: f64 (let)
   local +23:13 pack: i32 (const)
   callee +23:20 Layout.choice -> @nish.Layout.choice
-  callee +24:7 Layout.spread -> @nish.Layout.spread
-  callee +25:13 Layout.isBack -> @nish.Layout.isBack
-  callee +27:13 Layout.offset -> @nish.Layout.offset
-  callee +27:25 Layout.alignOf -> @nish.Layout.alignOf
-  callee +27:51 Layout.choice -> @nish.Layout.choice
-  callee +29:21 Layout.length -> @nish.Layout.length
-  callee +29:39 slot -> @nish.slot
-  callee +29:64 Layout.margin -> @nish.Layout.margin
+  local +24:13 isMiddle: boolean (const)
+  local +25:13 isBack: boolean (const)
+  callee +25:22 Layout.isBack -> @nish.Layout.isBack
+  callee +27:7 Layout.spread -> @nish.Layout.spread
+  callee +30:13 Layout.offset -> @nish.Layout.offset
+  callee +30:25 Layout.alignOf -> @nish.Layout.alignOf
+  callee +30:51 Layout.choice -> @nish.Layout.choice
+  callee +32:21 Layout.length -> @nish.Layout.length
+  callee +32:39 slot -> @nish.slot
+  callee +32:64 Layout.margin -> @nish.Layout.margin
 function Layout.sizeTop(this: Layout, n: UiNode): void -> @nish.Layout.sizeTop [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Layout.widthIn

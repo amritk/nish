@@ -52,8 +52,11 @@ export const main = (): i32 => {
 | width, height, their limits, padding, border, grow, shrink, basis, margin, and where the node is placed | the node and its parent, then on up to the nearest fixed box |
 | colour, background, opacity, checked, pressed | the node, for paint only |
 
-A **fixed box** has a width and a height in pixels, no `grow` and no `basis`. What
+A **fixed box** has a width and a height in pixels, each at least its padding and
+border, no `grow` and no `basis`, and its parent did not have to look inside it. What
 is inside it cannot move what is around it, so a walk marks the box and stops there.
+A parent looks inside to line up baselines, and to find how far a child without a
+least size can shrink when the room runs out.
 
 <scalar-detail title="The order of one change">
 
