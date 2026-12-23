@@ -1,0 +1,17 @@
+wrapped Failure: wrap 5 <- row 5 missing
+wrappedPublic Failure: wrapPublic 5 <- row 5 missing
+wrappedText Failure: wrapText 5 <- text 5
+from Failure: from 5 <- row 5 missing
+newError Error: new 5 <- row 5 missing
+newErrorPlain Error: newplain 5
+queried Failure: made 5
+timed Failure: made 5
+chain DbError: row 5 missing
+chainText chain text 5
+hasIt true
+text render text 5
+textObj DbError: row 5 missing
+log {"name":"Failure","code":"LOAD","message":"made 5","public":false,"location":"tests/cases/error_wrap_returned.ts:94:13","context":{},"cause":[]}
+pubJson {"code":"INTERNAL","message":"An unexpected error occurred"}
+found row 5 missing
+foundLocal row 5 missing
