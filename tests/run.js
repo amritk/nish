@@ -66255,6 +66255,8 @@ if (!only || "schema".includes(only)) {
   // discriminator discriminator.json writes and the flat class all-of.json
   // writes. schema_coerce repairs what the classes `--coerce` writes from
   // coerce.json read.
+  const beside = (file) =>
+    fs.existsSync(path.join(fixtures, file)) ? fs.readFileSync(path.join(fixtures, file), "utf8") : ""
   for (const [linkCase, input, module] of [
     ["schema_decode", "basic", "user"],
     ["schema_field_type", "basic", "user"],
@@ -66264,15 +66266,13 @@ if (!only || "schema".includes(only)) {
     ["schema_discriminator", "all-of", "doc"],
     ["schema_coerce", "coerce", "order"],
   ]) {
-    const flagsFile = path.join(fixtures, `${input}.args`)
-    const flags = fs.existsSync(flagsFile) ? fs.readFileSync(flagsFile, "utf8").trim().split(/\s+/) : []
+    const flags = beside(`${input}.args`).split(/\s+/).filter(Boolean)
     const linked = schema(
       [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check", ...flags],
       path.join(root, "tests", "link", linkCase)
     )
     // The warnings are the fixture's own, which name the schema as it was given.
-    const warnFile = path.join(fixtures, `${input}.warn`)
-    const warned = fs.existsSync(warnFile) ? fs.readFileSync(warnFile, "utf8") : ""
+    const warned = beside(`${input}.warn`)
     check(
       `schema: tests/link/${linkCase}/${module}.ts is what nish schema writes from tests/schema/${input}.json (--check exits 0)`,
       linked.status === 0 && linked.stderr.replaceAll(`../../schema/${input}.json`, `${input}.json`) === warned,

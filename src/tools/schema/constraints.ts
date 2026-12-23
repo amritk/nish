@@ -484,16 +484,13 @@ const refuseHint = (c: SchemaConstraints, hint: string, why: string): void => {
  */
 const hintHolds = (c: SchemaConstraints, hint: string, low: string, high: string): boolean => {
   const ends = [low, high]
-  let missed = ""
   for (const value of c.values.length > 0 ? c.values : ends) {
-    if (missed.length === 0 && value.length > 0 && !integerHolds(hint, value)) {
-      missed = value
+    if (value.length > 0 && !integerHolds(hint, value)) {
+      refuseHint(c, hint, `does not hold ${value}, which the schema allows`)
+      return false
     }
   }
-  if (missed.length > 0) {
-    refuseHint(c, hint, `does not hold ${missed}, which the schema allows`)
-  }
-  return missed.length === 0
+  return true
 }
 
 /** Narrows an `integer` schema, or takes its `hint`, and reads its bounds. */

@@ -314,7 +314,9 @@ client.
     `JsonNumber` beside an `enum` or `const`, whose values WP61 does not check
     there.
   - `name`: the name of a class, a union or a property's field, as `--name`
-    gives it. `--name` wins over it, and `--root` does at the root.
+    gives it: on a property that writes its union in place it names both the
+    field and the union (`tests/schema/hint-union`). `--name` wins over it, and
+    `--root` does at the root.
   - `coerce`: `true` makes the class a WP61 coerce class (§5.5). `false` says
     what is the case without it, and is refused under `--coerce`.
 

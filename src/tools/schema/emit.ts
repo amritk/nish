@@ -38,20 +38,11 @@ import {
 /** The types an `x-nish` `type` hint gives (§4.7). */
 const HINT_TYPES = (): string[] => ["i32", "u32", "i64", "u64", "f64", "JsonNumber"]
 
-/** Whether `name` can name a class or field: ASCII letters, digits and `_`, no leading digit. */
-export const isRenameIdentifier = (name: string): boolean => {
-  if (name.length === 0) {
-    return false
-  }
-  for (let i = 0; i < name.length; i++) {
-    const c = name.charCodeAt(i)
-    const letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95
-    const digit = c >= 48 && c <= 57
-    if (!letter && !(digit && i > 0)) {
-      return false
-    }
-  }
-  return true
+/** One `x-nish` hint of a schema: the handle of its value, its key and its pointer. */
+class SchemaHint {
+  value: i32 = -1
+  key: string = ""
+  pointer: string = ""
 }
 
 /** The flags that change what `nish schema` writes (§9.2). */
@@ -137,7 +128,7 @@ class SchemaType {
   nullable: boolean = false
   /** The class or union a "class" or "union" type names. */
   cls: SchemaClass | null = null
-  /** The class or union an array's elements or a map's values are. */
+  /** The class or union an array's elements or a map's values are, or hold in turn. */
   held: SchemaClass | null = null
   /** What a scalar's, an array's or a map's keywords say; null for a class or a union. */
   limits: SchemaConstraints | null = null
@@ -389,6 +380,20 @@ const listHas = (list: string[], s: string): boolean => {
 const isLetter = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
 const isLower = (c: i32): boolean => c >= 97 && c <= 122
 
+/** Whether `name` can name a class or field: ASCII letters, digits and `_`, no leading digit. */
+export const isRenameIdentifier = (name: string): boolean => {
+  if (name.length === 0 || isDigit(name.charCodeAt(0))) {
+    return false
+  }
+  for (let i = 0; i < name.length; i++) {
+    const c = name.charCodeAt(i)
+    if (!isLetter(c) && !isDigit(c) && c !== 95) {
+      return false
+    }
+  }
+  return true
+}
+
 /**
  * `key` as an identifier (§6): illegal characters dropped with the next letter
  * capitalised, `_` before a leading digit, `field` for nothing left; with
@@ -583,13 +588,11 @@ export class SchemaGen {
   refSite: string = ""
   variantKeys: string[] = []
   /**
-   * Every `x-nish` hint of a schema read, by the handle of its value, its key
-   * and its pointer, and the handles something read: `checkHintsRead` refuses
-   * one nothing did, so no hint is dropped in silence.
+   * Every `x-nish` hint of a schema read, and the values of those something
+   * read: `checkHintsRead` refuses one nothing did, so no hint is dropped in
+   * silence.
    */
-  hintValues: i32[] = []
-  hintKeys: string[] = []
-  hintPointers: string[] = []
+  hints: SchemaHint[] = []
   hintsRead: i32[] = []
 
   constructor(doc: JsonDocument, options: SchemaOptions) {
@@ -718,31 +721,28 @@ export class SchemaGen {
         `\`${key}\` is not a hint; \`x-nish\` takes \`type\`, \`name\` and \`coerce\``
       )
     }
-    this.hintValues.push(value)
-    this.hintKeys.push(key)
-    this.hintPointers.push(pointer)
+    const hint = new SchemaHint()
+    hint.value = value
+    hint.key = key
+    hint.pointer = pointer
+    this.hints.push(hint)
     return true
   }
 
   /** Refuses the first hint nothing read: its schema has nothing the hint applies to. */
   checkHintsRead(): void {
-    let stray = -1
-    for (let i = 0; i < this.hintValues.length && stray < 0; i++) {
-      if (this.hintsRead.indexOf(this.hintValues[i]) < 0) {
-        stray = i
+    for (const hint of this.hints) {
+      if (this.hintsRead.indexOf(hint.value) < 0) {
+        let why = "a `coerce` hint marks a class, and this schema makes none"
+        if (hint.key === "type") {
+          why = "a `type` hint applies to an `integer` or a `number` schema, and this is neither"
+        } else if (hint.key === "name") {
+          why = "a `name` hint names a class, a union or a property, and this schema is none of them"
+        }
+        this.refuse(hint.pointer, why)
+        return
       }
     }
-    if (stray < 0 || stray >= this.hintKeys.length || stray >= this.hintPointers.length) {
-      return
-    }
-    const key = this.hintKeys[stray]
-    let why = "a `coerce` hint marks a class, and this schema makes none"
-    if (key === "type") {
-      why = "a `type` hint applies to an `integer` or a `number` schema, and this is neither"
-    } else if (key === "name") {
-      why = "a `name` hint names a class, a union or a property, and this schema is none of them"
-    }
-    this.refuse(this.hintPointers[stray], why)
   }
 
   /** Refuses any keyword of the schema at `v` that this stage does not read. */
@@ -919,18 +919,22 @@ export class SchemaGen {
   /**
    * `@<key> <JSON>` for the `i`th key of the schema at `v`, when it is a
    * vendor keyword `--drop-vendor` keeps or one `--allow-unknown` names.
-   * `x-nish` is read, not kept.
    */
   unknownTag(out: SchemaDoc, v: i32, i: i32): void {
     const doc = this.doc
     const key = doc.keyAt(v, i)
-    if (key === "x-nish") {
-      return
-    }
-    const vendor = key.startsWith("x-") && !this.options.dropVendor
-    if (vendor || listHas(this.options.allowUnknown, key)) {
+    if (this.keptAsTag(key)) {
       out.tags.push(`@${schemaDocText(key)} ${schemaDocText(doc.stringify(doc.at(v, i)))}`)
     }
+  }
+
+  /** Whether `key` is written as a tag of its own name; `x-nish` is read, not kept. */
+  keptAsTag(key: string): boolean {
+    if (key === "x-nish") {
+      return false
+    }
+    const vendor = key.startsWith("x-") && !this.options.dropVendor
+    return vendor || listHas(this.options.allowUnknown, key)
   }
 
   /** One `@example` block: the value pretty-printed, indent 2. */
@@ -2240,7 +2244,7 @@ export class SchemaGen {
       return null
     }
     t.kind = "map"
-    t.held = value.cls
+    t.held = value.cls ?? value.held
     t.text = `Map<string, ${value.text}>`
     t.ctorValue = `new ${t.text}()`
     t.zero = "an empty map"
@@ -2467,11 +2471,7 @@ export class SchemaGen {
    */
   itemKey(v: i32, i: i32, at: string, notes: string[]): boolean {
     const key = this.doc.keyAt(v, i)
-    if (key === "x-nish") {
-      return true
-    }
-    const vendor = key.startsWith("x-") && !this.options.dropVendor
-    if (vendor || listHas(notes, key) || listHas(this.options.allowUnknown, key)) {
+    if (listHas(notes, key) || this.keptAsTag(key)) {
       return this.refuse(
         `${at}/${jsonPointerEscape(key)}`,
         "an annotation on a non-object `items` has nowhere to go; move it to the array"
@@ -2737,15 +2737,15 @@ export class SchemaGen {
     if (this.failure.length > 0) {
       return false
     }
-    // a constructor only builds an empty value, so no `default` settles one it assigns
-    const settable = t.ctorValue.length === 0 ? "give it a valid `default`, " : ""
-    if (value.length === 0 && cls.coerce) {
-      return this.refuse(
-        pointer,
-        `no initial value is valid (${this.unmet}), and coerce class \`${cls.name}\` repairs a bad value to it; ${settable}allow \`null\`, or leave the class strict`
-      )
-    }
     if (value.length === 0) {
+      // a constructor only builds an empty value, so no `default` settles one it assigns
+      const settable = t.ctorValue.length === 0 ? "give it a valid `default`, " : ""
+      if (cls.coerce) {
+        return this.refuse(
+          pointer,
+          `no initial value is valid (${this.unmet}), and coerce class \`${cls.name}\` repairs a bad value to it; ${settable}allow \`null\`, or leave the class strict`
+        )
+      }
       if (f.optional) {
         return this.refuse(
           pointer,
@@ -2794,13 +2794,6 @@ export class SchemaGen {
    * both schemas and the fields between them.
    */
   checkCoerce(): void {
-    let marked = false
-    for (const cls of this.classes) {
-      marked = marked || cls.coerce
-    }
-    if (!marked) {
-      return
-    }
     // One walk marks both kinds: it stops at the first class of the other
     // kind, so what an earlier walk of a class's own kind saw reaches none.
     const seen: boolean[] = new Array<boolean>(this.classes.length)
@@ -3217,9 +3210,6 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
     gen.schemaId = commentLines(doc.string(id)).join(" ")
   }
   let name = gen.options.root
-  if (name.length === 0 && doc.get(root, "$ref") < 0) {
-    name = gen.hintText(root, "name")
-  }
   const title = doc.get(root, "title")
   if (name.length === 0 && title >= 0 && doc.kind(title) === JSON_VALUE_STRING) {
     name = pascalOf(doc.string(title))
