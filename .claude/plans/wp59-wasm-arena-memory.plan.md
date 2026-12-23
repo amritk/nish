@@ -57,7 +57,7 @@ stages:
         content: Rewrite the forge test in tests/ for the two-memory layout, and run the wasm-host and wasm-arena sections under the two-memory default, recording the 4 KiB panic-text cut in the note as the one stated difference (#3548) — see WP59 S3
         status: in-progress
       - id: s3-budget
-        content: Bring the graph drive to 1.00x within its A-vs-A band and the module growth to at most +1 KiB, and rerun the storage sweep with an A-vs-A pair of its own, every table with 5 or more interleaved rounds and the CPU model — see WP59 S3, The budget
+        content: Bring the graph drive to 1.00x within its A-vs-A band and the module growth to at most 2,200 bytes (+1 KiB for a module that no value crosses), pinned by a wasm-size check that fails above it, and rerun the storage sweep with an A-vs-A pair of its own, every table with 5 or more interleaved rounds and the CPU model — see WP59 S3, The budget
         status: pending
   - id: s4-security-record
     title: WP59 S4 — the security record, WH-10's "what stays" closed
@@ -88,6 +88,7 @@ Recorded by the owner on #1953:
 - **Storage** (2026-11-22): the S-copy mirror, as S1 and S2 built it. S3's measured sweep confirms it.
 - **Exchange-area size** (2026-11-22): a fixed default (about 1 MiB) with its own flag beside `--memory`; the footprint is `--memory <MiB>` plus the exchange area.
 - **The budget holds** (2026-12-21): finish #3544, bring the storage sweep and the wasm growth inside the budget with an A-vs-A band, before merging.
+- **The growth ceiling** (2026-12-22): a two-memory module may grow by up to 2.2 KiB. #3544 settles its conflict with `main`, gets its second review round, and merges with a test that fails above 2,200 bytes; S4 then starts. This replaces the +1 KiB figure of 2026-12-21. The other budget figures stand.
 - **Two-memory test runs** (#3548, 2026-12-21): the `wasm-host` and `wasm-arena` sections run under two memories, now or in S3, and the 4 KiB panic-text cut is recorded in the note.
 
 ## WP59 S1 — a second memory added after wasm-ld and exported as memory, behind a build flag
@@ -101,14 +102,14 @@ Spec: [§5](../../docs/wp59-wasm-arena-memory.md#5-how-values-cross-and-what-eac
 Likely files: `runtime/runtime-wasm.c`, `src/codegen/emit.ts`, `src/interop/wasm.ts`, `tests/wasm-memories/`.
 
 ## WP59 S3 — two memories the default for the wasm-host profile, the Safari fallback and the budget
-Spec: [§6](../../docs/wp59-wasm-arena-memory.md#6-engines-and-the-fallback) and [§8](../../docs/wp59-wasm-arena-memory.md#8-decisions-for-the-owner), as decided (Decisions, above). Built on the open PR #3544 (branch `feature/wp59-wasm-arena-memory/s3-default`), which already flips the default, adds `--memories 1` and `--exchange <MiB>`, rewrites the forge test and measures the budget; this stage finishes it. Its round-1 review (four blocking findings at 293df6ef4: the emit-dts page module links two memories with wrong values, `--memories` is not passed by `pushRecipeFlags`, the one-memory persist drivers were dropped, the size ceilings were moved to the `--memories 1` build) is answered at e0581583c, which no round has seen yet.
+Spec: [§6](../../docs/wp59-wasm-arena-memory.md#6-engines-and-the-fallback) and [§8](../../docs/wp59-wasm-arena-memory.md#8-decisions-for-the-owner), as decided (Decisions, above). Built on the open PR #3544 (branch `feature/wp59-wasm-arena-memory/s3-default`), which already flips the default, adds `--memories 1` and `--exchange <MiB>`, rewrites the forge test and measures the budget; this stage finishes it. Its round-1 review (four blocking findings at 293df6ef4: the emit-dts page module links two memories with wrong values, `--memories` is not passed by `pushRecipeFlags`, the one-memory persist drivers were dropped, the size ceilings were moved to the `--memories 1` build) is answered at e0581583c, which no round has seen yet; the head since is d1fb5d04, and round 2 reads it after the merge of `main`.
 
 The tests: the flags are parsed in `scripts/build.sh` and `src/driver/options.ts`; the guide page is `docs/guide/using-nish/interop.md`, which `cli.md` and `browser-games.md` cite; other pages that quote `--memory` (`gfx-games.md`, `standard-library.md`, and the doc comments in `std/host/game.ts` and `std/host/socket.wasm32.ts`, which feed `docs/reference/`) say what the footprint now is. The forge test is `tests/module-storage/persist/forge.ts` driven by `tests/persist/drive.mjs forge`. With the default flipped, the `wasm-host` and `wasm-arena` sections of `tests/run.js` run under two memories (#3548's decision: `NISH_WASM_MEMORIES=2` reaches only wasm-host links, never `--profile wasm`), and the note records the 4 KiB panic-text cut as the one stated difference between one memory and two.
 
 ### The budget
 The owner's decision on #1953 (2026-12-21): the stage merges only with the budget held, measured with an A-vs-A band. S3's first measurement (the note's §5.8) missed both figures, and they are recorded open there; this stage closes them or the stage escalates with the measurement:
 - The graph drive (`node tests/persist/drive.mjs graph` on `tests/module-storage/persist/graph.ts`, 20,000 steps) runs at 1.00× within its A-vs-A band, `two` against `one`. The first run was 1.023× against a 0.987–1.017× band, a fixed cost per run (cachegrind: no rise per step).
-- A two-memory module grows by at most +1 KiB over its `--memories 1` build (the first run: about +2 KiB, the crossing entry points, their export names and memory 1's declaration). `WASM_TWO_MEMORY_OVERHEAD` in `tests/runtime-budgets.js` pins the new ceiling and the `wasm-size` section fails past it.
+- A two-memory module grows by at most 2,200 bytes over its `--memories 1` build (Decisions, 2026-12-22; #3544 measured +2,127 B on the wasm-arena client at d1fb5d04), and a module that no value crosses stays under +1 KiB. `WASM_TWO_MEMORY_OVERHEAD` in `tests/runtime-budgets.js` pins the new ceiling and the `wasm-size` section fails past it.
 - The storage sweep (4 KiB to 4 MiB of exported storage, `touch` and the 1,000-import `chatter`) gets an A-vs-A pair of its own, so each cell is read against a band, and stays inside §5.7's estimate.
 Each table follows CLAUDE.md's measurement rules: 5 or more interleaved rounds, each side's median and spread, the A-vs-A band, the CPU model, a commit `main` can reach, and `bench/wasm-memories/run.mjs --base <compiler>` so it can be rerun from `main`. Narrowing the sync with a new construct (§10, question 3) is not this stage.
 
