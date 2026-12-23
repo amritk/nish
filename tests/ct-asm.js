@@ -1501,6 +1501,10 @@ const REGION_CALLS = new Map([
   [ZEROED, { args: 1, run: (t) => allocate(t, false) }],
   ["nish_arena_mark", { args: 0, run: (t) => returnPublic(t) }],
   ["nish_arena_release", { args: 1, run: (t) => returnPublic(t) }],
+  // The DIT pair reads the CPU's feature bit and the thread's own DIT bit, and
+  // what `nish_dit_leave` takes is the answer `nish_dit_enter` gave.
+  ["nish_dit_enter", { args: 0, run: (t) => returnPublic(t) }],
+  ["nish_dit_leave", { args: 1, run: (t) => returnPublic(t) }],
   // The byte and the length are public, so a fill adds no secret. How far it
   // reaches is not read, so it clears none either.
   [
@@ -3752,6 +3756,10 @@ const MODULE_CORNERS = [
   ["unmodelled", "i64 %n", [callOf("nish_alloc_struct"), ...GROWN.slice(1), "retq"]],
   // The SHA-256 kernel writes the state's elements, and answers in public.
   [null, "i64 %n", [callOf("nish_sha256_hw"), "testl %eax, %eax", ...ON_FLAGS]],
+  // The DIT pair answers in public and takes only its own answer: never a secret.
+  [null, "i64 %n", [callOf("nish_dit_enter"), "testb %al, %al", ...ON_FLAGS]],
+  [null, "i64 %n", [callOf("nish_dit_enter"), "movzbl %al, %edi", callOf("nish_dit_leave"), "retq"]],
+  ["call", "i64 %s", [callOf("nish_dit_leave"), "retq"], { secret: ["s"] }],
   [null, "i64 %n", [...ZERO_ARRAY, "cmpq $0, (%r12)", ...ON_FLAGS]],
   ["branch", "i64 %n", [...ZERO_ARRAY, ...COMPRESS, "cmpq $0, (%r12)", ...ON_FLAGS]],
   [null, "i64 %n", [...ZERO_ARRAY, ...COMPRESS, "testl %eax, %eax", ...ON_FLAGS]],

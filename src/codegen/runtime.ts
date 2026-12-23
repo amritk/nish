@@ -1740,6 +1740,29 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // PSTATE.DIT around `std/crypto`'s secret-handling functions,
+    // runtime-chacha20.c. They touch no memory a program can name, and carry
+    // no `memory(...)` attribute on purpose: told they touch none, LLVM could
+    // drop the pair, or move a load or a store of memory a call can reach out
+    // of it. The bit is the thread's own, so the write is not a shared one.
+    this.addWrites(
+      WRITES_NOTHING,
+      new RuntimeFunction(
+        "nish_dit_enter",
+        "declare i32 @nish_dit_enter()",
+        attrs2("nounwind", "willreturn"),
+        EFFECT_WRITE
+      )
+    )
+    this.addWrites(
+      WRITES_NOTHING,
+      new RuntimeFunction(
+        "nish_dit_leave",
+        "declare void @nish_dit_leave(i32 noundef)",
+        attrs2("nounwind", "willreturn"),
+        EFFECT_WRITE
+      )
+    )
     // WP38 CRC: CRC-32 on PCLMULQDQ or the ARMv8 CRC32 instructions,
     // runtime-checksum.c (`src/features/simd/kernels.ts`). `nish_crc32_hw` is
     // `nish_aes_hw`'s kind of resolver, and the kernel only reads the one

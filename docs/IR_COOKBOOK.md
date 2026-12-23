@@ -41461,6 +41461,8 @@ declare i32 @nish_sha256_hw() #9
 declare noundef i32 @nish_sha256_compress(%struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef) #2
 declare i32 @nish_chacha20_hw() #9
 declare noundef i32 @nish_chacha20_xor(%struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef) #2
+declare i32 @nish_dit_enter() #2
+declare void @nish_dit_leave(i32 noundef) #2
 declare i32 @nish_crc32_hw() #9
 declare i32 @nish_crc32_update(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef, i32 noundef) #2
 declare i32 @nish_adler32_hw() #9

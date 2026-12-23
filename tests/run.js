@@ -69825,6 +69825,524 @@ while :; do sleep 0.05; done`,
   fs.rmSync(tree, { recursive: true, force: true })
 }
 
+const DIT_CROSS = ["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"]
+const DIT_EMULATOR = "qemu-aarch64"
+/**
+ * Why no AArch64 program links or runs here, or null where one does. Asked of a
+ * program with nothing in it, so a host without a cross libc is a skip and a
+ * driver of ours that does not compile is a failure.
+ */
+const ditCrossProblem = (tree) => {
+  const empty = path.join(tree, "empty.c")
+  fs.writeFileSync(empty, "int main(void) { return 0; }\n")
+  const libc = spawnSync("clang", [...DIT_CROSS, empty, "-o", path.join(tree, "empty")], { encoding: "utf8", timeout: 60000 })
+  if (libc.status !== 0) {
+    return String(libc.stderr).trim().split("\n")[0] || `clang exited ${libc.status}`
+  }
+  return has(DIT_EMULATOR) ? null : `no ${DIT_EMULATOR}`
+}
+
+// --- tests/ct-timing.js: whether Arm's DIT was on for each reading ---
+// The readings are a machine's and are not checked here: what is, is that the
+// run says which state the bit was in, that the bit was in it, and that the
+// pass with it on runs where there is one to set and nowhere else.
+if (!only || "crypto_dit".includes(only)) {
+  if (process.platform !== "linux") {
+    skip("crypto_dit: tests/ct-timing.js's DIT pass is Linux only")
+  } else {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-ct-dit-"))
+    const timing = (flags, env = {}) => {
+      const ran = spawnSync(
+        "node",
+        ["tests/ct-timing.js", "--nish", NISH, "--samples", "1000", "--seed", "7", ...flags, "refused"],
+        { cwd: root, encoding: "utf8", timeout: 120000, env: { ...process.env, ...env } }
+      )
+      const ended = ran.error?.code ?? ran.signal
+      return {
+        status: ran.status,
+        ended: ended ? `stopped by ${ended}` : `exit ${ran.status}`,
+        text: `${ran.stdout}${ran.stderr}`,
+      }
+    }
+    const OFF = "ct-timing: PSTATE.DIT: off for every reading, each read back\n"
+    const BOTH = "ct-timing: PSTATE.DIT: off for every column but the last, and on for that one, each read back\n"
+    const ABSENT = "ct-timing: PSTATE.DIT: none to set (no HWCAP_DIT), so every reading is this core without it\n"
+    const UNSUPPORTED =
+      "ct-timing: PSTATE.DIT: none to set on this platform (PSTATE.DIT is set on aarch64 Linux only)\n"
+    // The readings decide between 0 and 1, and at this few samples the control may not differ, which is a 2.
+    const finished = ({ status, text }) =>
+      status === 0 || status === 1 || (status === 2 && /the control .* did not differ \(\|t\|/.test(text))
+    const says = (name, ran, state, columns) => {
+      const header = ran.text.split("\n").find((line) => line.startsWith("| fixture | function |")) ?? ""
+      check(
+        `crypto_dit: ${name}`,
+        finished(ran) &&
+          ran.text.includes(state) &&
+          header.endsWith(`| verdict |${columns}`) &&
+          ran.text.includes("ct-timing: with DIT on: ") === columns.includes("DIT on"),
+        `${ran.ended}\n${ran.text}`
+      )
+    }
+    const AA = " A/A \\|t\\| |"
+    const ON = " DIT on \\|t\\| |"
+    const cpu = fs.readFileSync("/proc/cpuinfo", "utf8")
+    const hostHasDit = /^Features\s*:.*\bdit\b/m.test(cpu)
+    const host = process.arch !== "arm64" ? UNSUPPORTED : hostHasDit ? BOTH : ABSENT
+    says("a timing run says whether this machine's DIT was on", timing([]), host, `${AA}${host === BOTH ? ON : ""}`)
+
+    // The same script with every driver an AArch64 binary under qemu-user, whose
+    // `max` CPU has FEAT_DIT and whose Cortex-A57 has not. A stand-in clang makes
+    // them: it links for AArch64 and leaves a script that runs the binary. Every
+    // run below times the one fixture, so the first link serves them all.
+    const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`
+    const why = ditCrossProblem(tree)
+    if (why !== null) {
+      skip(`crypto_dit: an AArch64 driver does not link or run here (${why}): the DIT pass is not run on a chosen CPU`)
+    } else {
+      fs.writeFileSync(
+        path.join(tree, "clang"),
+        `#!/bin/sh
+for a in "$@"; do out=$a; done
+PATH=${quote(process.env.PATH)}
+linked=${quote(path.join(tree, "linked"))}
+[ -f "$linked" ] || clang ${DIT_CROSS.join(" ")} "$@" || exit 1
+[ -f "$linked" ] || mv "$out" "$linked"
+cp "$linked" "$out.a64"
+printf '#!/bin/sh\\nCT_DIT=\${FAKE_DIT:-$CT_DIT} exec qemu-aarch64 -cpu "$FAKE_CPU" "%s.a64" "$@"\\n' "$out" > "$out"
+chmod +x "$out"
+`,
+        { mode: 0o755 }
+      )
+      const on = (cpuName, flags, env = {}) =>
+        timing(flags, { PATH: `${tree}:${process.env.PATH}`, FAKE_CPU: cpuName, FAKE_DIT: "", ...env })
+      says("a core with FEAT_DIT is timed with it off, then on", on("max", []), BOTH, `${AA}${ON}`)
+      says("--no-dit leaves the pass with it on out", on("max", ["--no-dit"]), OFF, AA)
+      says("--null leaves the pass with it on out", on("max", ["--null"]), OFF, "")
+      says("a core without FEAT_DIT is never asked for it", on("cortex-a57", []), ABSENT, AA)
+      // A driver whose bit is not the one asked for: each way round is refused.
+      for (const [held, asked, read] of [
+        ["0", "on", "off"],
+        ["1", "off", "on"],
+      ]) {
+        const ran = on("max", ["--no-aa"], { FAKE_DIT: held })
+        check(
+          `crypto_dit: a run asked for DIT ${asked} that reads it back ${read} is refused`,
+          ran.status === 2 && ran.text.includes(`was run with DIT ${asked}, and read it back as ${read}`),
+          `${ran.ended}, not exit 2\n${ran.text}`
+        )
+      }
+    }
+    fs.rmSync(tree, { recursive: true, force: true })
+  }
+}
+
+// --- std/crypto/ct.ts: PSTATE.DIT around the secret-handling functions of eleven std/crypto files ---
+// Three facts make the toggle whole: every such function but those the lists below name has a pair and no
+// path leaves without the second half, both halves survive `-O2` on either side of
+// the work, and the runtime puts back the value it found.
+if (!only || "crypto_dit toggle".includes(only)) {
+  const ts = require("typescript")
+  const DIT_FILES =
+    "aes chacha20poly1305 ct ed25519 hkdf hmac mlkem p256 p384 rsa-sign x25519".split(" ")
+  // Exported and not searched: no secret of the caller's goes in. Verification, sizes, public tables.
+  const DIT_PUBLIC = new Set(
+    `ed25519Verify p256Verify p256VerifySha256 p384Verify p384VerifySha384 hkdfHashLength HmacKey.size
+     HkdfScratch.constructor HmacSha256Scratch.constructor HmacSha384Scratch.constructor
+     P256SignScratch.constructor RsaSignScratch.constructor`.split(/\s+/)
+  )
+  // Exported, and only allocate, store, copy or wipe: no arithmetic on a secret. Not searched, so a loop here passes.
+  const DIT_MOVES = new Set(
+    `f25519Zero f25519Copy hmacCopySha256 hmacCopySha384 aesKeyWipe AesKey.constructor HkdfScratch.wipe
+     HmacSha256Scratch.wipe HmacSha384Scratch.wipe HmacKey.wipe`.split(/\s+/)
+  )
+  // Exported pieces of a cipher or a field, not searched: they rely on their caller's pair.
+  const DIT_PIECES = new Set(
+    `aesBitslicedRound ghashMultiply aesGcmTagMask chacha20QuarterRound f25519Add64 f25519Sub64 f25519Mul64
+     f25519Small f25519Carry f25519Add f25519Sub f25519Mul f25519Square f25519SquareTimes f25519Pow250
+     f25519Invert f25519Swap f25519Decode f25519Encode`.split(/\s+/)
+  )
+  /** Adds every function and method `text` declares to `functions`, a method as `Class.member`. */
+  const readInto = (functions, file, text) => {
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+    const marked = (node, kind) => (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind)
+    for (const statement of source.statements) {
+      const exported = marked(statement, ts.SyntaxKind.ExportKeyword)
+      if (ts.isClassDeclaration(statement)) {
+        for (const member of statement.members) {
+          if (ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member)) {
+            const name = `${statement.name.text}.${member.name?.text ?? "constructor"}`
+            functions.set(name, { file, body: member.body, open: exported && !marked(member, ts.SyntaxKind.PrivateKeyword) })
+          }
+        }
+      } else if (ts.isVariableStatement(statement)) {
+        for (const { name, initializer } of statement.declarationList.declarations) {
+          if (initializer !== undefined && ts.isArrowFunction(initializer)) {
+            functions.set(name.text, { file, body: initializer.body, open: exported })
+          }
+        }
+      }
+    }
+  }
+  const functions = new Map()
+  for (const file of DIT_FILES) {
+    readInto(functions, file, fs.readFileSync(path.join(root, "std", "crypto", `${file}.ts`), "utf8"))
+  }
+  /**
+   * What is wrong with a body's pair, or null. The pair is one `const entered:
+   * boolean = ditEnter()` and one `ditLeave(entered)` later in the same block, the
+   * function's own, with no `return` between them. After the second comes at
+   * most the `return` of a value the work already made, made a `Secret` first or
+   * found to be `null`.
+   */
+  const pairProblem = (body) => {
+    if (!ts.isBlock(body)) {
+      return "a pair outside a block"
+    }
+    const lines = body.statements.map((statement) => statement.getText().replace(/;$/, ""))
+    const enter = lines.indexOf("const entered: boolean = ditEnter()")
+    const leave = lines.indexOf("ditLeave(entered)")
+    const count = (name) => body.getText().split(`${name}(`).length - 1
+    if (enter < 0 || leave < enter || count("ditEnter") !== 1 || count("ditLeave") !== 1) {
+      return "not one enter and then one leave in the function's own block"
+    }
+    const returns = (node) =>
+      ts.isReturnStatement(node) || (!ts.isFunctionLike(node) && (ts.forEachChild(node, returns) ?? false))
+    if (body.statements.slice(enter, leave).some(returns)) {
+      return "a return between enter and leave"
+    }
+    const rest = lines.slice(leave + 1).join("\n")
+    return /^(?:(?:if \(\w+ === null\) \{\s*return null;?\s*\}\n)?return (?:\w+|secret\(\w+\)))?$/.test(rest) ? null : "work after leave"
+  }
+  const listed = (name) => DIT_PUBLIC.has(name) || DIT_MOVES.has(name) || DIT_PIECES.has(name)
+  // Not exported, and not searched: each was read, and does no arithmetic on a secret. Seven take lengths, labels,
+  // counters, a key for its sizes, or an array to fill; `hkdfSalt` answers the salt it is given, and `hkdfAppend`
+  // copies blocks of key material inside its callers' pair, and `hkdfLabelOrNull`'s public context with no pair.
+  const DIT_PLAIN = new Set(
+    `aesGcmLengthFits aesKeyUsable chacha20CounterFits hkdfAppend hkdfLabelAscii hkdfLabelOrNull hkdfPut
+     hkdfSalt hmacWindowFits`.split(/\s+/)
+  )
+  // Exported with no pair, and hand the secret to a function that has one: with that call the only
+  // work they do on it. An exported function in none of these lists needs a pair of its own.
+  const DIT_HANDS = new Set(
+    `aesKey hkdfExtractSha256 hkdfExtractSha384 hkdfSha256Secret hkdfSha384Secret hkdfExpandLabelSha256
+     hkdfExpandLabelSha384 hkdfExpandLabelSha256Secret hkdfExpandLabelSha384Secret tryHkdfExtractInto
+     tryHkdfExpandLabelInto hkdfExpandLabelSha256Held hkdfExpandLabelSha384Held tryHkdfExpandLabelSha256Held
+     tryHkdfExpandLabelSha384Held tryHkdfExpandLabelHeldInto HmacSha256.digest HmacSha256.digestInto
+     hmacSha256Secret hmacSha384Secret hmacSha512Secret hmacSha256Verify hmacSha384Verify hmacSha512Verify
+     HmacSha256Scratch.tryBegin HmacSha256Scratch.tryFinishInto HmacSha384Scratch.tryBegin
+     HmacSha384Scratch.tryFinishInto p256SignSha256`.split(/\s+/)
+  )
+  // From outside the eleven files, and no arithmetic on a secret: a conversion, a scope, an allocation, a wipe.
+  const DIT_IMPORTED = new Set(
+    `toI32 toI64 toU8 toU16 toU32 toU64 charCodeAt arena exposeWith secret wipe Array Sha256 Sha384 Sha512`.split(/\s+/)
+  )
+  // The objects whose methods are the eleven files' own; a method of any other is a hash's, which holds no pair.
+  const DIT_OBJECTS = /^(?:this|key)$/
+  // Public work with no pair round it: P-256 hashes the message it is given, and X25519 writes its base point.
+  const DIT_KNOWN = ["p256SignSha256 > sha256()", "x25519Base > base[0]"]
+  const TOGGLE = new Set(["ditEnter", "ditLeave"])
+  const enterOf = (body) =>
+    ts.isBlock(body) ? body.statements.findIndex((statement) => /\bditEnter\(/.test(statement.getText())) : -1
+  const toggles = (name) => enterOf(functions.get(name).body) >= 0
+  const BITS = new Set(
+    `AmpersandToken BarToken CaretToken LessThanLessThanToken GreaterThanGreaterThanToken GreaterThanGreaterThanGreaterThanToken
+     AmpersandEqualsToken BarEqualsToken CaretEqualsToken LessThanLessThanEqualsToken GreaterThanGreaterThanEqualsToken
+     GreaterThanGreaterThanGreaterThanEqualsToken`.split(/\s+/).map((kind) => ts.SyntaxKind[kind])
+  )
+  /**
+   * The work `name` may do on a secret with the bit off, each as the path to it: in a
+   * function with a pair that is what it does before the enter, in one without all it
+   * does. A call has to be of a function that a list above names or that has a pair;
+   * one with neither is searched in turn. When `strict`, a call of a function that has
+   * a pair is reported too, because the caller should have held the bit already: that
+   * is every function but those of `DIT_HANDS`. A loop, a bitwise operator and an element
+   * access are work wherever they stand. No type is read, so a name stands for every
+   * method so called and for the constructor of a class. No other operator (arithmetic,
+   * `*`, `/` and `%` included, comparison or logical) and no branch is reported, because
+   * the length tests use them: one of those on a secret would pass.
+   */
+  const outside = (functions, name, strict = !DIT_HANDS.has(name), seen = new Set()) => {
+    if (seen.has(name)) {
+      return []
+    }
+    seen.add(name)
+    const { body } = functions.get(name)
+    const enter = enterOf(body)
+    const found = []
+    const meant = (callee) => [...functions.keys()].filter(
+      (key) => key === callee || key === `${callee}.constructor` || key.endsWith(`.${callee}`)
+    )
+    const follow = (callee) => {
+      if (DIT_PIECES.has(callee)) {
+        found.push(callee)
+      } else if (listed(callee) || DIT_PLAIN.has(callee)) {
+        return
+      } else if (enterOf(functions.get(callee).body) < 0) {
+        found.push(...outside(functions, callee, strict, seen))
+      } else if (strict) {
+        found.push(`${callee}, which has a pair`)
+      }
+    }
+    const visit = (node) => {
+      if (ts.isIdentifier(node)) {
+        // A bare name is a function's or a class's: only one after a dot can be a method's.
+        const dotted = ts.isPropertyAccessExpression(node.parent) && node.parent.name === node
+        meant(node.text).filter((key) => dotted || !key.endsWith(`.${node.text}`)).forEach(follow)
+      } else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+        const callee = node.expression.name?.text ?? node.expression.getText()
+        const of = node.expression.expression
+        const ours = meant(callee).length > 0 && (of === undefined || DIT_OBJECTS.test(of.getText()))
+        if (!ours && !DIT_IMPORTED.has(callee)) {
+          found.push(`${node.expression.getText()}()`)
+        }
+      } else if (ts.isIterationStatement(node, false)) {
+        found.push("a loop")
+      } else if (
+        ts.isElementAccessExpression(node) ||
+        (ts.isBinaryExpression(node) && BITS.has(node.operatorToken.kind)) ||
+        (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.TildeToken)
+      ) {
+        found.push(node.getText())
+      }
+      ts.forEachChild(node, visit)
+    }
+    ;(enter < 0 ? [body] : body.statements.slice(0, enter)).forEach(visit)
+    return found.map((rest) => `${name} > ${rest}`)
+  }
+  const open = [...functions].filter(([name, { open }]) => open && !TOGGLE.has(name)).map(([name]) => name)
+  const uncovered = open.filter((name) => !listed(name)).flatMap((name) => outside(functions, name))
+  const stale = [
+    ...[...DIT_PUBLIC, ...DIT_MOVES, ...DIT_PIECES].filter((name) => !open.includes(name) || toggles(name)),
+    ...[...DIT_PLAIN].filter((name) => !functions.has(name) || toggles(name)),
+    ...[...DIT_HANDS].filter((name) => !open.includes(name) || toggles(name) || outside(functions, name, true).length === 0),
+  ]
+  check(
+    "crypto_dit: but for the functions its lists name, no exported function or public method of std/crypto's eleven files has a loop, bitwise operator, element access or unlisted call outside a ditEnter/ditLeave pair",
+    uncovered.join("\n") === DIT_KNOWN.join("\n") && stale.length === 0 && open.length > 100,
+    `outside a pair: ${uncovered.join("; ") || "none"}; listed and not there, or in a pair: ${stale.join(" ") || "none"}; ${open.length} read`
+  )
+  const works = (text, strict = true) => {
+    const read = new Map()
+    readInto(read, "outside.ts", `const f25519Mul = () => {}\nclass K { constructor() { f25519Mul() }\nmix() { f25519Mul() } }\n${text}`)
+    return outside(read, "f", strict).length > 0
+  }
+  const ENTER = "const entered: boolean = ditEnter()\n"
+  check(
+    "crypto_dit: the search for work outside a pair finds a piece, a loop, a bitwise operator, an element, an import and a hash's method",
+    works("const g = () => { f25519Mul() }\nconst f = () => g()") &&
+      works("const f = () => each(f25519Mul)") &&
+      works("const f = () => { this.mix() }\nconst mix = () => { f25519Mul() }") &&
+      works("const f = () => { const k = new K() }") &&
+      works("const f = () => { while (x) {} }") &&
+      works("const f = () => a ^ b") &&
+      works("const f = () => { a |= b }") &&
+      works("const f = () => a[0]") &&
+      works("const f = () => mixed(a)") &&
+      works("const update = () => {}\nconst f = () => { this.inner.update(a) }") &&
+      works(`const f = () => { f25519Mul()\n${ENTER}ditLeave(entered) }`) &&
+      !works(`const f = () => { ${ENTER}f25519Mul()\nditLeave(entered) }`) &&
+      !works("const f = () => { if (toI32(a.length) !== 32) { return null } }")
+  )
+  const PAIRED = `const g = () => { ${ENTER}ditLeave(entered) }\n`
+  check(
+    "crypto_dit: a function with no pair that calls one with a pair is refused, itself or through a helper, unless it is one that only hands the secret on",
+    works(`${PAIRED}const f = () => g()`) &&
+      works(`${PAIRED}const h = () => g()\nconst f = () => h()`) &&
+      works(`${PAIRED}const f = () => { g()\n${ENTER}ditLeave(entered) }`) &&
+      !works(`${PAIRED}const f = () => { ${ENTER}g()\nditLeave(entered) }`) &&
+      works(`class T { tag() { ${ENTER}ditLeave(entered) } }\nconst f = () => this.tag()`) &&
+      !works(`class T { tag() { ${ENTER}ditLeave(entered) } }\nconst f = (tag) => { toI32(tag.length) }`) &&
+      !works(`${PAIRED}const h = () => g()\nconst f = () => h()`, false) &&
+      works(`${PAIRED}const f = () => { g()\na ^ b }`, false)
+  )
+  const pairs = [...functions].filter(([name]) => toggles(name) && !TOGGLE.has(name))
+  /** The functions for which `outside` still finds nothing once `edit` has rewritten their statements. */
+  const unnoticed = (edit) => pairs.filter(([name, declared]) => {
+    const texts = declared.body.statements.map((statement) => statement.getText())
+    const leave = texts.findIndex((line) => line.startsWith("ditLeave("))
+    const edited = `const f = () => {\n${edit(texts, enterOf(declared.body), leave).join("\n")}\n}`
+    const read = new Map()
+    readInto(read, "edited.ts", edited)
+    return outside(new Map(functions).set(name, { ...declared, body: read.get("f").body }), name).length === 0
+  }).map(([name]) => name)
+  const late = unnoticed((texts, enter, leave) => [
+    ...texts.slice(0, enter), ...texts.slice(enter + 1, leave), texts[enter], ...texts.slice(leave),
+  ])
+  const lost = unnoticed((texts, enter, leave) => texts.filter((_, at) => at !== enter && at !== leave))
+  check(
+    "crypto_dit: a pair whose enter is moved down to its leave is refused, in every function that has one",
+    late.length === 0 && pairs.length > 50,
+    `not noticed: ${late.join(" ")}`
+  )
+  check(
+    "crypto_dit: a pair taken out is refused, in every function that has one",
+    lost.length === 0 && pairs.length > 50,
+    `not noticed: ${lost.join(" ")}`
+  )
+  const broken = pairs.flatMap(([name, { body }]) => {
+    const problem = pairProblem(body)
+    return problem === null ? [] : [`${name}: ${problem}`]
+  })
+  check(
+    "crypto_dit: no path of a function of std/crypto leaves between its ditEnter and its ditLeave",
+    broken.length === 0 && pairs.length > 50,
+    `${pairs.length} pairs; ${broken.join("; ") || "none broken"}`
+  )
+  const pairOf = (text) => {
+    const source = ts.createSourceFile("pair.ts", `const f = () => {${text}}`, ts.ScriptTarget.Latest, true)
+    return pairProblem(source.statements[0].declarationList.declarations[0].initializer.body)
+  }
+  check(
+    "crypto_dit: the reading of a pair refuses a return inside it, a lost leave and work after it",
+    pairOf(`${ENTER}const a = f()\nditLeave(entered)\nreturn a`) === null &&
+      pairOf(`${ENTER}const a = f()\nditLeave(entered)\nif (a === null) { return null }\nreturn secret(a)`) === null &&
+      pairOf(`${ENTER}const a = f()\nditLeave(entered)\nif (a === g(a)) { return null }\nreturn a`) !== null &&
+      pairOf(`${ENTER}if (x) { return null }\nditLeave(entered)`) !== null &&
+      pairOf(`${ENTER}if (x) { ditLeave(entered) }`) !== null &&
+      pairOf(`${ENTER}ditLeave(entered)\nreturn f()`) !== null
+  )
+
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-dit-toggle-"))
+  // `opt -O2` of a whole program, joined as LTO joins it, that calls one twice: neither pair is dropped, the two
+  // are not made one, and every load of the compared bytes is between its pair.
+  if (!has("opt") || !has("llvm-link")) {
+    skip("crypto_dit: no opt and llvm-link to show the pair survives -O2")
+  } else {
+    const source = path.join(tree, "pair.ts")
+    fs.writeFileSync(
+      source,
+      `import { timingSafeEqual } from "nish/crypto/ct";
+export const both = (a: u8[], b: u8[], c: u8[]): boolean => {
+  const first = timingSafeEqual(a, b);
+  const second = timingSafeEqual(a, c);
+  return first && second;
+};
+export const main = (): number => {
+  const a = new Array<u8>(16);
+  const b = new Array<u8>(16);
+  console.log(both(a, b, a) ? "same" : "differ");
+  return 0;
+};
+`
+    )
+    const optimised = (flags, triple) => {
+      const out = fs.mkdtempSync(path.join(tree, "ll-"))
+      const compiled = spawnNish([source, ...flags, "-o", out + path.sep], { cwd: root, encoding: "utf8", timeout: 60000 })
+      const modules = fs.readdirSync(out, { recursive: true }).filter((file) => file.endsWith(".ll")).sort()
+      const whole = path.join(out, "whole.bc")
+      const joined = spawnSync("llvm-link", ["-o", whole, ...modules], { cwd: out, encoding: "utf8", timeout: 60000 })
+      const ran = spawnSync("opt", ["-O2", "-S", `-mtriple=${triple}`, whole], { encoding: "utf8", timeout: 60000 })
+      const ok = compiled.status === 0 && joined.status === 0 && ran.status === 0
+      return ok ? ran.stdout : `${compiled.stderr}${joined.stderr}${ran.stderr}`
+    }
+    const text = optimised([], "aarch64-unknown-linux-gnu")
+    // The calls and byte loads in the order they are written, one letter each: E, L and r.
+    const order = (body) =>
+      [...body.matchAll(/@nish_dit_(enter|leave)\(|\bload (?:<\d+ x )?i8\b/g)]
+        .map(([, half]) => (half === undefined ? "r" : half === "enter" ? "E" : "L"))
+        .join("")
+        .replace(/r+/g, "r")
+    const bodies = [...text.matchAll(/^define[^\n]*@([\w.$"]+)\([\s\S]*?^\}/gm)].map(([body, name]) => [name, order(body)])
+    const compare = bodies.filter(([, seen]) => seen.includes("r"))
+    const twice = text.match(/^define[^\n]*@[\w.$"]*both\([\s\S]*?^\}/m)?.[0] ?? ""
+    const calls = (twice.match(/call [^\n]*timingSafeEqual/g) ?? []).length
+    check(
+      "crypto_dit: opt -O2 keeps a call of nish_dit_enter before the bytes are read and one of nish_dit_leave after, for each of two calls",
+      compare.length > 0 &&
+        compare.every(([, seen]) => /^(ErL)+$/.test(seen)) &&
+        (calls === 2 || order(twice) === "ErLErL"),
+      `${JSON.stringify(bodies)}, ${calls} calls in both\n${text}`
+    )
+    const wasm = optimised(["--target", "wasm32"], "wasm32-unknown-unknown")
+    check(
+      "crypto_dit: a wasm32 build holds no call of the pair, which has nothing to set there",
+      /^define/m.test(wasm) && !wasm.includes("nish_dit_"),
+      wasm
+    )
+  }
+
+  // The runtime half, by reading the bit back round each call. FEAT_DIT is a thing of
+  // a CPU, so the AArch64 runs are under qemu-user, `max` with it and Cortex-A57 without.
+  if (!HAS_CLANG || process.platform !== "linux") {
+    skip("crypto_dit: no clang, or not Linux, to run nish_dit_enter and nish_dit_leave")
+  } else {
+    const harness = path.join(tree, "dit.c")
+    fs.writeFileSync(
+      harness,
+      `#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+int32_t nish_dit_enter(void);
+void nish_dit_leave(int32_t entered);
+#ifdef __aarch64__
+static int bit(void) { uint64_t v; __asm__ volatile("mrs %0, S3_3_C4_C2_5" : "=r"(v)); return (int)(v >> 24 & 1); }
+static void set(void) { __asm__ volatile("msr S3_3_C4_C2_5, %0" : : "r"(1ul << 24)); }
+#else
+static int bit(void) { return 0; }
+static void set(void) {}
+#endif
+int main(int argc, char **argv) {
+  if (argc > 1 && strcmp(argv[1], "none") == 0) {
+    int32_t a = nish_dit_enter(), b = nish_dit_enter();
+    nish_dit_leave(b);
+    nish_dit_leave(a);
+    printf("%d%d\\n", a, b);
+    return 0;
+  }
+  printf("off %d", bit());
+  int32_t outer = nish_dit_enter();
+  printf(" enter %d %d", outer, bit());
+  int32_t inner = nish_dit_enter();
+  printf(" enter %d %d", inner, bit());
+  nish_dit_leave(inner);
+  printf(" leave %d", bit());
+  nish_dit_leave(outer);
+  printf(" leave %d\\n", bit());
+  set();
+  printf("on %d", bit());
+  outer = nish_dit_enter();
+  printf(" enter %d %d", outer, bit());
+  nish_dit_leave(outer);
+  printf(" leave %d\\n", bit());
+  return 0;
+}
+`
+    )
+    const linked = (flags, out) =>
+      spawnSync(
+        "clang",
+        [...flags, "-O2", "-ffunction-sections", "-Wl,--gc-sections", "-I", "runtime", harness, "runtime/runtime-chacha20.c", "-o", out],
+        { cwd: root, encoding: "utf8", timeout: 60000 }
+      )
+    const say = (name, ran, want) =>
+      check(`crypto_dit: ${name}`, ran.status === 0 && ran.stdout === want, `exit ${ran.status}\n${ran.stdout}${ran.stderr}`)
+    if (process.arch !== "arm64") {
+      const own = path.join(tree, "own")
+      const built = linked([], own)
+      const ran = built.status === 0 ? spawnSync(own, ["none"], { encoding: "utf8", timeout: 10000 }) : built
+      say("off AArch64 nish_dit_enter answers 0, nested too", ran, "00\n")
+    }
+    const arm = path.join(tree, "arm")
+    const why = ditCrossProblem(tree)
+    if (why !== null) {
+      skip(`crypto_dit: an AArch64 program does not link or run here (${why}): the runtime's bit is not read back`)
+    } else {
+      const built = linked(DIT_CROSS, arm)
+      const on = (cpuName, args) =>
+        built.status === 0
+          ? spawnSync(DIT_EMULATOR, ["-cpu", cpuName, arm, ...args], { encoding: "utf8", timeout: 30000 })
+          : built
+      say(
+        "a pair turns the bit on and puts back what it found, off or on, and an inner pair leaves an outer one's on",
+        on("max", []),
+        "off 0 enter 1 1 enter 0 1 leave 1 leave 0\non 1 enter 0 1 leave 1\n"
+      )
+      say("a core without FEAT_DIT is asked for nothing, and the pair answers 0", on("cortex-a57", ["none"]), "00\n")
+    }
+  }
+  fs.rmSync(tree, { recursive: true, force: true })
+}
+
 // --- net_relay and net_relay_f64 share no scratch directory ---
 // The link pool runs the two at once, and both rewrite a certificate and a key
 // while a watcher polls them. When they named one directory each read the
