@@ -3,6 +3,8 @@
 // serves and a child of the same binary fetches; this server takes one
 // connection at a time, since every answer closes its own.
 import { FetchSyncClient, HTTP_E_BODY_TOO_LARGE, HTTP_E_CONTENT_CODING, HTTP_E_IO, HTTP_E_PROTOCOL, HttpOptions, HttpRequest, HttpResponse, fetchSync, httpErrorName } from "nish/net/fetch";
+import { DNS_RESOLVE_MAX_ADDRESSES, resolveHost } from "nish/net/dns";
+import { DNS_ADDRESS_BYTES } from "nish/net/dns-message";
 import { OutboundPolicy } from "nish/net/outbound";
 import { netClose, netLocalPort, netRead, netWrite, tcpAccept, tcpListen } from "nish:net";
 import { spawn, waitPid } from "nish:process";
@@ -153,11 +155,26 @@ const ARENA_ROOM: i32 = 67108864;
 const reserveArena = (): i32 => toI32(new Array<u8>(ARENA_ROOM).length);
 
 /**
+ * The bytes one lookup of the server's address adds to the arena. `fetch` does
+ * the same lookup for each connection, and it reads the host's own DNS settings
+ * and hosts file even for an address literal, so the figure moves with them.
+ */
+const lookupGrowth = (): i64 => {
+  const addresses: u8[] = new Array<u8>(DNS_RESOLVE_MAX_ADDRESSES * DNS_ADDRESS_BYTES);
+  const ttls: i32[] = new Array<i32>(DNS_RESOLVE_MAX_ADDRESSES);
+  const before: i64 = Arena.used();
+  resolveHost("127.0.0.1", toI32(1000), toI32(80), addresses, ttls);
+  return Arena.used() - before;
+};
+
+/**
  * The bytes the arena gained while `path` was fetched and read to its refusal,
  * the request and `read`'s own buffer among them, or -1 when it was not refused
- * as too large. What was given back on the way is not in it.
+ * as too large. The lookup is taken off, and what was given back on the way is
+ * not in it.
  */
 const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: boolean): i64 => {
+  const lookup: i64 = lookupGrowth();
   const before: i64 = Arena.used();
   const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}${path}`));
   if (res === null) {
@@ -167,7 +184,7 @@ const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: bo
     if (res.body.readAll(toI32(1073741824)) !== null || client.error !== HTTP_E_BODY_TOO_LARGE) {
       return -1;
     }
-    return Arena.used() - before;
+    return Arena.used() - before - lookup;
   }
   const buf: u8[] = new Array<u8>(65536);
   let total: i64 = 0;
@@ -176,12 +193,13 @@ const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: bo
     total += toI64(n);
     n = res.body.read(buf, toI32(0), toI32(65536));
   }
-  return n === -HTTP_E_BODY_TOO_LARGE && total <= MIB ? Arena.used() - before : -1;
+  return n === -HTTP_E_BODY_TOO_LARGE && total <= MIB ? Arena.used() - before - lookup : -1;
 };
 
 /**
- * `readKeeps` and `allKeeps` are what one refusal added on Linux x64, the same
- * on every run, so one that keeps even 8 bytes more goes over them.
+ * `readKeeps` and `allKeeps` are what one refusal added on Linux x64 with its
+ * lookup taken off, whatever the hosts file and resolv.conf held, so one that
+ * keeps even 8 bytes more goes over them.
  */
 const bombChecks = (t: Checks, client: FetchSyncClient, path: string, readKeeps: i64, allKeeps: i64, what: string): void => {
   // The first refusals pay for the client's decoder and buffers.
@@ -359,11 +377,11 @@ export const codingClient = (port: string): i32 => {
   policy.maxBodyBytes = MIB;
   policy.permit("127.0.0.1");
   small.outbound = policy;
-  bombChecks(t, new FetchSyncClient(small), "/bomb", 163048, 1162496, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
+  bombChecks(t, new FetchSyncClient(small), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
   const capped: HttpOptions = decoding();
   capped.maxBodyBytes = MIB;
-  bombChecks(t, new FetchSyncClient(capped), "/bomb", 163048, 1162496, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
-  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", 154904, 1154352, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
+  bombChecks(t, new FetchSyncClient(capped), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
+  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", 76560, 1076008, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
 
   console.log(`content coding: ${t.tally.passed} passed, ${t.tally.failed} failed`);
   return t.tally.failed;
