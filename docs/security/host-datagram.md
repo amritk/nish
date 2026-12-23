@@ -11,10 +11,11 @@ It was written on top of `main` at `b799229c`, in the change that adds the
 files, and names functions rather than lines, so it has no `file:line` anchors
 to move.
 
-**Result.** The page keeps at most 64 arrived datagrams between two steps. What
-it has yet to send is what the program sent in the last 50 ms, or what it last
-sent, and one write is in flight. It counts every datagram it drops from an
-open session. It opens only
+**Result.** The page keeps at most 64 arrived datagrams between two steps. At
+most 64 of its writes sit in the browser, and what waits on the page past those
+is what the program sent in the last 50 ms, or what it last sent. It counts
+every datagram it drops from an open session and every one the browser refuses;
+what the browser takes and then drops, it cannot see. It opens only
 `https:` URLs, and it refuses the connect rather than drop a certificate pin it
 cannot read. Nothing a session reports after it ended reaches the module. Three
 findings, all Low: one decided and two open.
@@ -72,10 +73,10 @@ claims.
 
 Three sets of checks were seen to fail with what they pin removed:
 
-- the `host-datagram-e2e` checks, on six mutants that every CI run repeats;
+- the `host-datagram-e2e` checks, on seven mutants that every CI run repeats;
 - the "page:" checks, on edits of `runtime/page-datagram.mjs` that each took out
-  one guard, run once by hand: 47 of the file as first written, and 12 of the
-  sending half after it was rewritten in review. One more survived: the copy
+  one guard, run once by hand: 47 of the file as first written, and 14 of the
+  sending half as it is now. One more survived: the copy
   `target` makes of the URL's bytes matters only for a shared memory, which no
   check here has;
 - the `host-datagram-scope` checks that refuse a file, on the scope script as
@@ -98,18 +99,28 @@ waits its turn, in order and uncounted").
 Outgoing, the program decides the amount and the page bounds the wait. A step
 hands over at most what `DATAGRAM_OUT` holds, 16 KiB, and all of it goes to a
 browser that takes it ("page: 100 sends in one step all go, in order, to a
-browser that takes them"). One write is in flight at a time. When a step sends
-more, whatever has waited over 50 ms (`STALE_MS`) is dropped, so a stalled
-browser holds back 50 ms of datagrams and not a backlog ("page: a browser that
-stalled for 100 steps then gets the newest, and the rest are counted"). The
-wait is counted from the end of the task that sent the datagram, because the
-browser takes nothing while the program's steps run ("page: a slow step in the
-same task is no wait: a browser that takes them gets both steps' datagrams"). A
-program that stops sending leaves its last ones waiting, and they stay bounded
-because nothing joins them ("page: without a newer datagram none is too old,
-and a write that fails makes room like one taken"). The size limit is read
-again at the hand-over ("page: the size limit is read again when a datagram
-that waited is handed over").
+browser that takes them"). The page sets the browser's `outgoingHighWaterMark`
+to 64 (`IN_BROWSER`) and makes one write after another. Up to that mark a write
+settles at once, so a step's datagrams leave in the step's own task, however
+long the frame ("page: 60 frames of 30 ms lose nothing at 2 a frame, each sent
+in its own frame", the same at 4 a frame and after a burst of 13; in Chromium,
+"two datagrams a frame arrive from frames of 30 ms"). Past the mark a write
+settles only as the browser empties, and the rest wait on the page. When a step
+then sends more, whatever has waited over 50 ms (`STALE_MS`) is dropped, so a
+stalled browser holds back 64 datagrams and the last 50 ms of the rest, not a
+backlog ("page: a browser that stalled for 100 steps took 64, then gets the
+newest, and the rest are counted"). A browser that keeps a mark of its own is
+held to the same rule at that mark ("page: a browser that keeps a mark of 1
+still gets the newest after a stall, and the rest are counted"); if that mark is
+1, slow frames can lose datagrams there. The wait is counted from the end of the
+task that sent the datagram, because the browser takes nothing while the
+program's steps run ("page: a slow step in the same task is no wait: a browser
+that takes them gets both steps' datagrams"). A program that stops sending
+leaves its last ones waiting, and they stay bounded because nothing joins them
+("page: without a newer datagram none is too old, and a write that fails counts
+and makes room like one taken"). The size limit is read again at the hand-over
+("page: the size limit is read again when a datagram that waited is handed
+over").
 
 A handshake is given 8 seconds, or `timeoutMs` ("page: 8 seconds without a
 handshake close the session as TIMED_OUT"; against a real server, "a server
@@ -120,9 +131,20 @@ sent when the session ended included ("page: what still waits when the session
 ends is never sent, and counts", "page: a datagram the module queued on a
 session that was already lost counts too"). A connect starts both counts at 0,
 so a datagram that arrived in the old session and was still held by the page
-then is dropped and is in neither count. A datagram the browser
-or the network lost is not known to either, and is not counted. A send the
-module refused answered `false`, and is not counted either.
+then is dropped and is in neither count. A write the browser rejects while the
+session is open is counted as a datagram sent and lost. What is lost after the
+browser took a datagram is not known to the page and not counted, in three
+places:
+
+- in the browser, which drops what it has held too long for the path. The page
+  leaves `outgoingMaxAge` at the browser's default, so on a congested link most
+  of the loss is here and `datagramDropped(DATAGRAM_SENT)` can read 0;
+- on the network;
+- in the server. One on `nish/net/quic` holds 8 datagrams for each connection
+  (`QUIC_CONN_DATAGRAM_QUEUE`) between two reads, so a larger burst can lose
+  what does not fit.
+
+A send the module refused answered `false`, and is not counted either.
 
 ### The session goes where the program or the page said
 
@@ -242,6 +264,7 @@ needs the Chromium that CI installs on shard 1, and is skipped without it.
   (`tests/host-datagram/e2e/mutants.mjs`):
   - `a page-datagram.mjs that does not pin the module's certificate hash fails "a session opens on the pinned certificate hash"`
   - `a page-datagram.mjs that hands the module no datagram fails "datagrams of 1 byte to the largest come back as they were"`
+  - `a page-datagram.mjs that leaves the browser its mark of 1 fails "two datagrams a frame arrive from frames of 30 ms"`
   - `a page-datagram.mjs that loses the server's close code fails "a session the server closes ends with its code"`
   - `a page-datagram.mjs that loses the module's close code fails "the module's close code reaches the server"`
   - `a page-datagram.mjs that waits for ever for the handshake fails "a server that never answers is given up on"`

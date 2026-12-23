@@ -91,7 +91,7 @@ Asks the page to open a session at `url`.
 
 <scalar-card title="datagram​Dropped" icon="phosphor/regular/function" href="#datagramdropped">
 
-How many datagrams the page has dropped since the session was asked for, one way or the other.
+How many datagrams the page has dropped since the session was asked for, one way or the other, and how many the browser refused.
 
 </scalar-card>
 
@@ -170,10 +170,11 @@ game reads until `DATAGRAM_EMPTY` on every step.
 In the other direction a step may send as many datagrams as `DATAGRAM_OUT`
 holds: 16 KiB, counting 4 bytes more for each. Past that `datagramSend`
 answers `false`. (`nish/page/gfx` empties it once a frame, so there the
-steps of one frame share it.) The page hands them all to the browser, in
-order, as fast as the browser takes them. When the browser falls behind,
-old datagrams make way for new ones: once the game sends again, whatever
-has waited over 50 ms is dropped, and `datagramDropped` counts it.
+steps of one frame share it.) The page hands them to the browser, in order,
+when the step ends, and the browser holds up to 64 it has not sent. Past
+that, old datagrams make way for new ones: once the game sends again,
+whatever has waited over 50 ms is dropped, and `datagramDropped` counts it.
+The browser also drops what it has held too long, and nothing counts that.
 
 <scalar-detail title="Unavailable is a state">
 
@@ -312,8 +313,9 @@ true when the request was made; false when a session is already
 ### datagramDropped
 
 How many datagrams the page has dropped since the session was asked for,
-one way or the other. What the network or the browser loses is not known
-here and not counted, nor is a datagram `datagramSend` refused.
+one way or the other, and how many the browser refused. What the browser
+took and dropped later, or the network or the server lost, is not known here
+and not counted, nor is a datagram `datagramSend` refused.
 
 ```ts
 const datagramDropped: (way: i32) => i32

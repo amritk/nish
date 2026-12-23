@@ -9,6 +9,7 @@ import {
   datagramCloseCode,
   datagramCloseReason,
   datagramConnect,
+  datagramDropped,
   datagramMaxSize,
   datagramReceive,
   datagramSend,
@@ -37,6 +38,7 @@ export const state = (): i32 => datagramState()
 export const closeReason = (): i32 => datagramCloseReason()
 export const closeCode = (): i32 => datagramCloseCode()
 export const maxSize = (): i32 => datagramMaxSize()
+export const dropped = (way: i32): i32 => datagramDropped(way)
 export const hangUp = (code: i32): void => {
   datagramClose(code)
 }

@@ -69,8 +69,14 @@ globalThis.location = { href: "http://page.test/dir/index.html" };
 
 /**
  * A `WebTransport` stand-in class and every session made of it. `sent` holds
- * the very arrays the page wrote, so a view of the module's memory would show;
- * with `stall` set, a write settles only when its entry in `waiting` is.
+ * the very arrays the page wrote, so a view of the module's memory would show.
+ *
+ * A write settles as Chromium settles one: at once while the browser holds
+ * fewer than `outgoingHighWaterMark`, which starts at 1, and otherwise in a
+ * later task, `turn`, so at most once however long a task of the page runs.
+ * With `stall` set the browser lets nothing go: a write past the mark settles
+ * only when its entry in `waiting` does. `fixedMark` is a browser that does not
+ * know the attribute and keeps a mark of 1.
  */
 const transports = () => {
   const made = [];
@@ -78,6 +84,7 @@ const transports = () => {
     static throws = false;
     static noStreams = false;
     static calledWritable = false;
+    static fixedMark = false;
     constructor(url, init) {
       if (Transport.throws) {
         throw new SyntaxError("refused");
@@ -88,6 +95,7 @@ const transports = () => {
       this.sent = [];
       this.stall = false;
       this.waiting = [];
+      this.held = 0;
       this.ready = new Promise((resolve, reject) => {
         this.accept = resolve;
         this.refuse = reject;
@@ -103,14 +111,17 @@ const transports = () => {
           }),
           write: (datagram) => {
             this.sent.push(datagram);
-            return this.stall
-              ? new Promise((resolve, reject) => this.waiting.push({ resolve, reject }))
-              : Promise.resolve();
+            this.held++;
+            setImmediate(() => this.turn());
+            return this.held < (Transport.fixedMark ? 1 : this.datagrams.outgoingHighWaterMark)
+              ? Promise.resolve()
+              : new Promise((resolve, reject) => this.waiting.push({ resolve, reject }));
           },
         }),
       };
       this.datagrams = {
         maxDatagramSize: 1200,
+        outgoingHighWaterMark: 1,
         readable: new ReadableStream({
           start: (controller) => {
             this.inbound = controller;
@@ -126,6 +137,13 @@ const transports = () => {
     }
     close(info) {
       this.closes.push(info?.closeCode);
+    }
+    /** The browser's own task: what it holds goes, and the writes that waited settle. */
+    turn() {
+      if (!this.stall) {
+        this.held = 0;
+        this.waiting.splice(0).forEach((write) => write.resolve());
+      }
     }
     /** What each datagram written holds, read now. */
     heard() {
@@ -712,6 +730,7 @@ const world = (options = {}) => {
   burst.forEach((tag) => t.say(tag));
   t.pump.afterStep();
   await settle();
+  await settle();
   eq(
     "page: 100 sends in one step all go, in order, to a browser that takes them",
     [session.heard().map((d) => d[0]), t.game.dropped(SENT)],
@@ -739,15 +758,65 @@ const world = (options = {}) => {
   }
   const stalled = [session.sent.length, t.game.dropped(SENT)];
   session.stall = false;
-  session.waiting[0].resolve();
+  session.turn();
   await settle();
   eq(
-    "page: a browser that stalled for 100 steps then gets the newest, and the rest are counted",
+    "page: a browser that stalled for 100 steps took 64, then gets the newest, and the rest are counted",
     [stalled, session.heard().map((d) => d[0]), t.game.dropped(SENT)],
+    [[64, 30], [...Array.from({ length: 64 }, (_, i) => i), 94, 95, 96, 97, 98, 99], 30],
+  );
+
+  // A frame whose work takes 30 ms is one task, so the browser gets one turn in it.
+  const slowFrames = async (each, first) => {
+    const s = world();
+    const heard = await s.opened();
+    const said = Array.from({ length: first + 60 * each }, (_, i) => i);
+    said.slice(0, first).forEach((tag) => s.say(tag));
+    const late = [];
+    for (let i = first; i < said.length; i += each) {
+      said.slice(i, i + each).forEach((tag) => s.say(tag));
+      s.pump.afterStep();
+      clock += 30;
+      await settle();
+      late.push(i + each - heard.sent.length);
+      s.pump.beforeStep();
+    }
+    return [heard.heard().map((d) => d[0]), s.game.dropped(SENT), Math.max(...late), said];
+  };
+  for (const [each, first] of [
+    [2, 0],
+    [4, 0],
+    [1, 13],
+  ]) {
+    const [heard, dropped, late, said] = await slowFrames(each, first);
+    eq(
+      `page: 60 frames of 30 ms lose nothing${first > 0 ? ` of a burst of ${first} and then` : ""} at ${each} a frame, each sent in its own frame`,
+      [heard, dropped, late],
+      [said, 0, 0],
+    );
+  }
+
+  const old = world();
+  old.Transport.fixedMark = true;
+  const narrow = await old.opened();
+  narrow.stall = true;
+  for (let i = 0; i < 100; i++) {
+    await step(old, i);
+  }
+  const held = [narrow.sent.length, old.game.dropped(SENT)];
+  narrow.stall = false;
+  narrow.turn();
+  for (let i = 0; i < 7; i++) {
+    await settle();
+  }
+  eq(
+    "page: a browser that keeps a mark of 1 still gets the newest after a stall, and the rest are counted",
+    [held, narrow.heard().map((d) => d[0]), old.game.dropped(SENT)],
     [[1, 93], [0, 94, 95, 96, 97, 98, 99], 93],
   );
 
   const u = world();
+  u.Transport.fixedMark = true;
   const slow = await u.opened();
   slow.stall = true;
   [1, 2, 3].forEach((tag) => u.say(tag));
@@ -757,10 +826,12 @@ const world = (options = {}) => {
   u.pump.afterStep();
   slow.waiting[0].reject(new Error("lost"));
   await settle();
+  // A step writes the count where the module reads it.
+  u.pump.beforeStep();
   eq(
-    "page: without a newer datagram none is too old, and a write that fails makes room like one taken",
+    "page: without a newer datagram none is too old, and a write that fails counts and makes room like one taken",
     [slow.heard(), u.game.dropped(SENT)],
-    [[[1], [2]], 0],
+    [[[1], [2]], 1],
   );
   // 4 is a second newer than 3, which still waits.
   u.say(4);
@@ -775,7 +846,7 @@ const world = (options = {}) => {
   eq(
     "page: the size limit is read again when a datagram that waited is handed over",
     [slow.heard(), u.game.dropped(SENT)],
-    [[[1], [2], [4]], 2],
+    [[[1], [2], [4]], 3],
   );
 
   const v = world();
@@ -796,6 +867,7 @@ const world = (options = {}) => {
 
 {
   const t = world();
+  t.Transport.fixedMark = true;
   const session = await t.opened();
   session.stall = true;
   [1, 2, 3].forEach((tag) => t.say(tag));

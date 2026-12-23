@@ -55240,7 +55240,7 @@ if (!only || "host-datagram".includes(only)) {
           )
         : null
     if (linked !== null && check("host-datagram: it links as a wasm-host module", linked.status === 0, shown(linked))) {
-      relayDatagram("host-datagram", ["page", "check.mjs"], [dir], "the checks ran to the end", 78)
+      relayDatagram("host-datagram", ["page", "check.mjs"], [dir], "the checks ran to the end", 82)
     }
   }
 }
@@ -68106,10 +68106,10 @@ if (!only || "host-datagram-e2e".includes(only)) {
         links.map(shown).join("")
       )
     ) {
-      relayDatagram("host-datagram-e2e", ["e2e", "check.mjs"], [dir, playgroundPackage], "the checks ran to the end", 14)
+      relayDatagram("host-datagram-e2e", ["e2e", "check.mjs"], [dir, playgroundPackage], "the checks ran to the end", 15)
       // The same check under each mutant of runtime/page-datagram.mjs: the guard a check is
       // cited for is removed in memory, and that check is the first to fail.
-      relayDatagram("host-datagram-e2e", ["e2e", "mutants.mjs"], [dir, playgroundPackage], "every page-datagram mutant was run", 6)
+      relayDatagram("host-datagram-e2e", ["e2e", "mutants.mjs"], [dir, playgroundPackage], "every page-datagram mutant was run", 7)
     }
   }
 }

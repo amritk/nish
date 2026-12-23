@@ -145,6 +145,10 @@ try {
   const many = await wire("echoes", Array.from({ length: 60 }, (_, i) => 4 + i * 5), PATIENCE_MS);
   check("sixty datagrams of sixty sizes come back as they were", many.missing.length === 0 && many.wrong === 0, many);
 
+  // The network may lose some; a page that sends one a frame loses half and counts them.
+  const slow = await wire("slowFrames", 50, 2, 30);
+  check("two datagrams a frame arrive from frames of 30 ms", slow.dropped === 0 && slow.came >= slow.sent * 0.9, slow);
+
   const ended = await wire("order", PATIENCE_MS);
   check(
     "a session the server closes ends with its code",

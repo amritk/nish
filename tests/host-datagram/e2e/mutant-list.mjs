@@ -22,6 +22,12 @@ export const MUTANTS = [
     fails: "datagrams of 1 byte to the largest come back as they were",
   },
   {
+    what: "that leaves the browser its mark of 1",
+    from: "datagrams.outgoingHighWaterMark = IN_BROWSER;",
+    to: "",
+    fails: "two datagrams a frame arrive from frames of 30 ms",
+  },
+  {
     what: "that loses the server's close code",
     from: "end(ENDED, word(info?.closeCode));",
     to: "end(ENDED);",

@@ -107,6 +107,38 @@
       before.push(...sizes.map((n, i) => datagram(i, n)));
       return { missing: [...missing.values()].map((one) => one.length), wrong };
     },
+    /**
+     * Sends `each` datagrams from every one of `frames` frames whose own work
+     * takes `work` milliseconds: how many went out, how many came back, and
+     * how many the page dropped.
+     */
+    async slowFrames(frames, each, work) {
+      const m = game.module;
+      const size = 8;
+      const came = new Set();
+      const listen = () => {
+        for (let n = m.take(BACK); n !== -1; n = m.take(BACK)) {
+          const back = bytes("SCRATCH", BACK, Math.max(n, 0));
+          if (n === size && same(datagram(back[0], size), back)) {
+            came.add(back[0]);
+          }
+        }
+      };
+      const droppedBefore = m.dropped(0);
+      const sent = frames * each;
+      for (let i = 0; i < sent; ) {
+        await new Promise(requestAnimationFrame);
+        listen();
+        for (const end = i + each; i < end; i++) {
+          bytes("SCRATCH", 0, size).set(datagram(i, size));
+          m.put(0, size);
+        }
+        for (const end = performance.now() + work; performance.now() < end; );
+      }
+      await until(1000, () => (listen(), came.size === sent));
+      before.push(...Array.from({ length: sent }, (_, i) => datagram(i, size)));
+      return { sent, came: came.size, dropped: m.dropped(0) - droppedBefore };
+    },
     /** Sends datagram `i` of an earlier `echoes` once more, so its copy comes late. */
     repeat(i) {
       bytes("SCRATCH", 0, before[i].length).set(before[i]);

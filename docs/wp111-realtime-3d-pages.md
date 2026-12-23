@@ -239,7 +239,7 @@ S11 adds a file, measured when it landed:
 
 | File | Stripped | With what it always imports | Ceiling | As served, with imports |
 | --- | --- | --- | --- | --- |
-| `page-datagram.mjs` | 2,682 | 4,212 | 2,762 | 7,940 |
+| `page-datagram.mjs` | 2,732 | 4,262 | 2,762 | 8,206 |
 
 `node tests/run.js page-sizes` fails when a file passes its ceiling, when a page
 file has no ceiling, and when one loads a script that has none. A change that needs more raises the ceiling in the

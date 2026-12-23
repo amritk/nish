@@ -540,9 +540,17 @@ export const main = (): void => {};
 A burst is fine up to a limit: one step can send 16 KiB, counting 4 bytes more
 for each datagram, which is 13 datagrams of 1,200 bytes. In a `nish/gfx`
 program the steps of one frame share it. Past that `datagramSend` answers
-`false`. When the browser cannot keep up, the page drops
-datagrams that have waited over 50 ms as soon as the game sends newer ones, so
-a slow connection gets the latest positions, not a backlog.
+`false`. The server has a limit too: one written with `nish/net/webtransport`
+holds 8 datagrams for each connection until it reads them, so a burst of more
+can lose some. Send a large one over a few steps.
+
+A slow frame loses nothing: what a step sends goes to the browser when the step
+ends. On a slow connection old datagrams make way for new ones. The browser
+drops what it has held too long. Past 64 datagrams the browser has not sent, the
+page drops what has waited over 50 ms, as soon as the game sends newer ones.
+`datagramDropped(DATAGRAM_SENT)` counts only what the page dropped or the
+browser refused, so 0 does not mean that all of them arrived. To know that, have
+the server answer with the number of the last message it got.
 
 In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, nothing
 wakes the loop when a session opens, fails or times out, or when a datagram

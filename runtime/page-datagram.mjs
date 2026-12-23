@@ -12,8 +12,8 @@
 // counts say. Everything a server sends is bounded: the page holds the newest
 // `HELD` datagrams between two steps and no more, and one `DATAGRAM_IN` could
 // never hold is dropped. Everything sent is bounded too: a step fills
-// `DATAGRAM_OUT` at most, and what has waited past `STALE_MS` for the browser
-// goes when a step sends more.
+// `DATAGRAM_OUT` at most, the browser holds `IN_BROWSER` of them, and what has
+// waited past `STALE_MS` for the browser goes when a step sends more.
 //
 // It needs no document, only `WebTransport`, `performance`, timers and
 // `location`, so it runs in a worker as it does in a page.
@@ -48,6 +48,12 @@ const I32_MAX = 2147483647;
 const HASH_BYTES = 32;
 // The most datagrams that arrived held between two steps.
 const HELD = 64;
+// The most datagrams the browser takes before one has to wait on the page. A
+// write past this mark settles once in a task of the page, however long the
+// task, so the browsers' own mark of 1 sends about one datagram a slow frame.
+// What the browser holds it drops by its own age limit, which stays at the
+// browser's default: that follows the round trip, where one set here would not.
+const IN_BROWSER = 64;
 // How long a datagram waits for the browser before a newer one takes its place,
 // counted from the end of the task that sent it.
 const STALE_MS = 50;
@@ -219,6 +225,7 @@ export const attachDatagram = (module, options = {}) => {
   const opened = (session) => {
     const datagrams = session.transport.datagrams;
     try {
+      datagrams.outgoingHighWaterMark = IN_BROWSER;
       // The specification's newer drafts replaced `writable` by a call.
       session.writer = (datagrams.writable ?? datagrams.createWritable()).getWriter();
       // The end of the stream is the end of the session, which `closed` reports.
@@ -338,9 +345,10 @@ export const attachDatagram = (module, options = {}) => {
 
   /**
    * Hands the browser the oldest datagram that waits, and the next when that
-   * write settles. One at a time, because a datagram the browser's stream
-   * holds can no longer make way for a newer one. A write that fails is a
-   * datagram lost.
+   * write settles: at once while the browser holds fewer than `IN_BROWSER`,
+   * so a step's datagrams leave in the step's own task. One at a time, because
+   * past that mark a datagram the browser's stream holds can no longer make way
+   * for a newer one. A write that fails is a datagram lost.
    */
   const send = (session) => {
     while (session === live && !session.writing && session.waiting.length > 0) {
@@ -354,7 +362,12 @@ export const attachDatagram = (module, options = {}) => {
         send(session);
       };
       session.writing = true;
-      session.writer.write(datagram).then(settled, settled);
+      session.writer.write(datagram).then(settled, () => {
+        if (session === live) {
+          droppedOut++;
+        }
+        settled();
+      });
     }
   };
 
