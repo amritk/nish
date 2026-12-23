@@ -3817,6 +3817,16 @@ function some<string, (type) => ...>(xs: readonly string[], pred: void): boolean
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (type) => ... -> @Importer.wrap$arrow0
+function filter<CFunc, (f) => ...>(xs: readonly CFunc[], pred: void): CFunc[] -> @nish.filter$$CFunc$fn.28.Importer.dropsWrapper$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Importer.dropsWrapper$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: CFunc[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: CFunc (const)
+  callee +4:9 (f) => ... -> @Importer.dropsWrapper$arrow0
 function findIndex<HandleClass, (handle) => ...>(xs: readonly HandleClass[], pred: void): i32 -> @nish.findIndex$$HandleClass$fn.26.Importer.endsHandle$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Importer.endsHandle$arrow0

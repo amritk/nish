@@ -26,6 +26,16 @@ function some<string, (type) => ...>(xs: readonly string[], pred: void): boolean
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (type) => ... -> @Importer.wrap$arrow0
+function filter<CFunc, (f) => ...>(xs: readonly CFunc[], pred: void): CFunc[] -> @nish.filter$$CFunc$fn.28.Importer.dropsWrapper$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Importer.dropsWrapper$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: CFunc[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: CFunc (const)
+  callee +4:9 (f) => ... -> @Importer.dropsWrapper$arrow0
 function findIndex<HandleClass, (handle) => ...>(xs: readonly HandleClass[], pred: void): i32 -> @nish.findIndex$$HandleClass$fn.26.Importer.endsHandle$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Importer.endsHandle$arrow0
@@ -390,6 +400,7 @@ import dataModelOf from "./model" -> function @dataModelOf
 import Ownership from "./ownership" -> struct Ownership
 import ownershipMarks from "./ownership" -> function @ownershipMarks
 import Array.prototype.some from "nish/array" -> generic function some
+import Array.prototype.filter from "nish/array" -> generic function filter
 import Array.prototype.findIndex from "nish/array" -> generic function findIndex
 import Error from "nish/failure" -> struct Error
 import Failure from "nish/failure" -> generic class Failure
@@ -2569,7 +2580,7 @@ function Importer.probeErrors(this: Importer, err: u8[]): ProbeError[] -> @Impor
 function Importer.decideWrappers(this: Importer): void -> @Importer.decideWrappers [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.wrap
-  calls: Importer.dropsWrapper Importer.selected Importer.wrap StringSet.add StringSet.constructor isIdent
+  calls: Importer.dropsWrapper Importer.selected Importer.wrap StringSet.add StringSet.constructor isIdent nish_panic_overflow
   pointer this: size=392 writesThrough=true captured=false passedTo=Importer.selected#0 Importer.wrap#0 Importer.dropsWrapper#0
   stackSites=1 stackLocals=1
   local +0:11 taken: StringSet (const)
@@ -2586,8 +2597,10 @@ function Importer.decideWrappers(this: Importer): void -> @Importer.decideWrappe
   callee +13:56 Importer.selected -> @Importer.selected
   callee +13:76 isIdent -> @isIdent
   callee +15:9 Importer.wrap -> @Importer.wrap
-  local +19:9 refused: boolean (let)
-  callee +21:17 Importer.dropsWrapper -> @Importer.dropsWrapper
+  local +19:11 most: i32 (const)
+  local +20:9 refused: boolean (let)
+  local +21:14 pass: i32 (let)
+  callee +22:17 Importer.dropsWrapper -> @Importer.dropsWrapper
 function Importer.wrap(this: Importer, f: CFunc, taken: StringSet): void -> @Importer.wrap [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2626,20 +2639,19 @@ function Importer.wrapperOf(this: Importer, f: CFunc): string -> @Importer.wrapp
   stackSites=0 stackLocals=0
   callee +0:12 wrapperText -> @wrapperText
   callee +0:42 Importer.returnSpelling -> @Importer.returnSpelling
-function Importer.refusedWrappers(this: Importer, wrapped: i32[], from: i32, to: i32): u8[] | null -> @Importer.refusedWrappers [method]
+function Importer.refusedWrappers(this: Importer, wrapped: CFunc[], from: i32, to: i32): u8[] | null -> @Importer.refusedWrappers [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from
   calls: Importer.addSource Importer.clang Importer.plainArgs Importer.probePath Importer.wrapperOf StringBuilder.add StringBuilder.constructor StringBuilder.toText companionHead nish_array_grow
   pointer this: size=392 writesThrough=true captured=false passedTo=Importer.wrapperOf#0 Importer.plainArgs#0 Importer.addSource#0 Importer.probePath#0 Importer.clang#0
-  pointer wrapped: size=0 writesThrough=false captured=false
+  pointer wrapped: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=1
-  local -11:11 text: StringBuilder (const)
-  callee -11:18 new StringBuilder -> @StringBuilder.constructor
-  callee -10:5 StringBuilder.add -> @StringBuilder.add
-  callee -10:14 companionHead -> @companionHead
-  local -9:14 i: i32 (let)
-  local -8:13 at: i32 (const)
+  local -10:11 text: StringBuilder (const)
+  callee -10:18 new StringBuilder -> @StringBuilder.constructor
+  callee -9:5 StringBuilder.add -> @StringBuilder.add
+  callee -9:14 companionHead -> @companionHead
+  local -8:14 i: i32 (let)
   callee -6:9 StringBuilder.add -> @StringBuilder.add
   callee -6:18 Importer.wrapperOf -> @Importer.wrapperOf
   local -1:11 argv: string[] (const)
@@ -2657,13 +2669,13 @@ function Importer.dropWrapper(this: Importer, f: CFunc, why: string): void -> @I
   pointer f: size=104 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -3:7 Importer.fail -> @Importer.fail
-function Importer.dropsApart(this: Importer, wrapped: i32[], from: i32, to: i32): boolean -> @Importer.dropsApart [method]
+function Importer.dropsApart(this: Importer, wrapped: CFunc[], from: i32, to: i32): boolean -> @Importer.dropsApart [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.refusedWrappers
   escaping: from to
-  calls: Importer.dropWrapper Importer.dropsApart Importer.refusedWrappers clangText nish_panic_index nish_panic_overflow nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new
+  calls: Importer.dropWrapper Importer.dropsApart Importer.refusedWrappers clangText nish_panic_overflow nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new
   pointer this: size=392 writesThrough=true captured=false passedTo=Importer.refusedWrappers#0 Importer.dropsApart#0 Importer.dropsApart#0 Importer.dropWrapper#0
-  pointer wrapped: size=0 writesThrough=false captured=false passedTo=Importer.refusedWrappers#1 Importer.dropsApart#1 Importer.dropsApart#1
+  pointer wrapped: size=0 writesThrough=true captured=false passedTo=Importer.refusedWrappers#1 Importer.dropsApart#1 Importer.dropsApart#1
   stackSites=0 stackLocals=0
   local +0:11 err: u8[] | null (const)
   callee +0:42 Importer.refusedWrappers -> @Importer.refusedWrappers
@@ -2671,36 +2683,36 @@ function Importer.dropsApart(this: Importer, wrapped: i32[], from: i32, to: i32)
   local +6:13 before: boolean (const)
   callee +6:22 Importer.dropsApart -> @Importer.dropsApart
   callee +7:14 Importer.dropsApart -> @Importer.dropsApart
-  local +9:11 at: i32 (const)
+  local +12:11 refused: CFunc (const)
   local +13:9 why: string (let)
   callee +13:15 clangText -> @clangText
   local +14:11 error: i32 (const)
   local +18:11 nl: i32 (const)
   callee +19:5 Importer.dropWrapper -> @Importer.dropWrapper
 function Importer.dropsWrapper(this: Importer): boolean -> @Importer.dropsWrapper [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.refusedWrappers
-  calls: Importer.dropWrapper Importer.dropsApart Importer.fail Importer.probeErrors Importer.refusedWrappers clangText companionHead nish_array_grow nish_panic_overflow nish_str_concat splitByte
+  calls: Importer.dropWrapper Importer.dropsApart Importer.fail Importer.probeErrors Importer.refusedWrappers clangText companionHead nish.filter$$CFunc$fn.28.Importer.dropsWrapper$arrow0 nish_panic_overflow nish_str_concat splitByte
   pointer this: size=392 writesThrough=true captured=false passedTo=Importer.refusedWrappers#0 Importer.probeErrors#0 Importer.dropWrapper#0 Importer.refusedWrappers#0 Importer.dropsApart#0 Importer.fail#0
-  stackSites=1 stackLocals=1
-  local +0:11 wrapped: i32[] (const)
-  local +1:14 i: i32 (let)
-  local +6:11 err: u8[] | null (const)
-  callee +6:60 Importer.refusedWrappers -> @Importer.refusedWrappers
-  local +10:11 first: i32 (const)
-  callee +10:19 splitByte -> @splitByte
-  callee +10:29 companionHead -> @companionHead
-  local +11:9 dropped: boolean (let)
-  local +12:16 error: ProbeError (const)
-  callee +12:25 Importer.probeErrors -> @Importer.probeErrors
-  local +13:11 owner: i32 (let)
-  local +14:11 start: i32 (let)
-  local +15:18 at: i32 (const)
-  callee +22:9 Importer.dropWrapper -> @Importer.dropWrapper
-  callee +30:21 Importer.refusedWrappers -> @Importer.refusedWrappers
-  callee +31:17 Importer.dropsApart -> @Importer.dropsApart
-  callee +34:7 Importer.fail -> @Importer.fail
-  callee +34:51 clangText -> @clangText
+  stackSites=0 stackLocals=0
+  local +0:11 wrapped: CFunc[] (const)
+  callee +0:21 filter<CFunc, (f) => ...> -> @nish.filter$$CFunc$fn.28.Importer.dropsWrapper$arrow0
+  local +1:11 err: u8[] | null (const)
+  callee +1:60 Importer.refusedWrappers -> @Importer.refusedWrappers
+  local +5:11 first: i32 (const)
+  callee +5:19 splitByte -> @splitByte
+  callee +5:29 companionHead -> @companionHead
+  local +6:9 dropped: boolean (let)
+  local +7:16 error: ProbeError (const)
+  callee +7:25 Importer.probeErrors -> @Importer.probeErrors
+  local +8:11 owner: CFunc | null (let)
+  local +9:11 start: i32 (let)
+  local +10:18 f: CFunc (const)
+  callee +17:9 Importer.dropWrapper -> @Importer.dropWrapper
+  callee +25:21 Importer.refusedWrappers -> @Importer.refusedWrappers
+  callee +26:17 Importer.dropsApart -> @Importer.dropsApart
+  callee +29:7 Importer.fail -> @Importer.fail
+  callee +29:51 clangText -> @clangText
 function Importer.refuseDuplicate(this: Importer, object: i32, where: string, quoted: boolean): boolean -> @Importer.refuseDuplicate [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Importer.fail
@@ -3252,17 +3264,17 @@ function Importer.noteOwned(this: Importer, f: CFunc): void -> @Importer.noteOwn
   pointer this: size=392 writesThrough=true captured=false passedTo=Importer.freersOf#0 Importer.isKept#0 Importer.keepsFreer#0 Importer.paramType#0 Importer.resolve#0 Importer.word#0 Importer.word#0
   pointer f: size=104 writesThrough=true captured=false
   stackSites=1 stackLocals=1
-  local -17:11 free: StringBuilder (const)
-  callee -17:18 new StringBuilder -> @StringBuilder.constructor
-  local -16:9 kept: string (let)
-  local -15:9 misfit: string (let)
-  local -14:16 freer: CFunc (const)
-  callee -14:25 Importer.freersOf -> @Importer.freersOf
-  callee -13:11 Importer.isKept -> @Importer.isKept
-  callee -12:16 Importer.keepsFreer -> @Importer.keepsFreer
-  local -8:13 taken: string (const)
-  callee -8:51 Importer.paramType -> @Importer.paramType
-  callee -8:66 Importer.resolve -> @Importer.resolve
+  local -18:11 free: StringBuilder (const)
+  callee -18:18 new StringBuilder -> @StringBuilder.constructor
+  local -17:9 kept: string (let)
+  local -16:9 misfit: string (let)
+  local -15:16 freer: CFunc (const)
+  callee -15:25 Importer.freersOf -> @Importer.freersOf
+  callee -14:11 Importer.isKept -> @Importer.isKept
+  callee -13:16 Importer.keepsFreer -> @Importer.keepsFreer
+  local -9:13 taken: string (const)
+  callee -8:39 Importer.paramType -> @Importer.paramType
+  callee -8:54 Importer.resolve -> @Importer.resolve
   callee -6:18 Importer.word -> @Importer.word
   callee -3:7 StringBuilder.add -> @StringBuilder.add
   callee -3:19 StringBuilder.isEmpty -> @StringBuilder.isEmpty
@@ -3667,6 +3679,10 @@ function (type) => ...(type: string): boolean -> @Importer.wrap$arrow0
   calls: isCSpelling
   stackSites=0 stackLocals=0
   callee +0:80 isCSpelling -> @isCSpelling
+function (f) => ...(f: CFunc): boolean -> @Importer.dropsWrapper$arrow0
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer f: size=104 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function (handle) => ...(handle: HandleClass, take: OwnershipTake): boolean -> @Importer.endsHandle$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
