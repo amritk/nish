@@ -758,10 +758,38 @@ export class Layout {
       const out = this.out
       const inside = larger(f.w - this.edges(n.id, 0), 0)
       this.measure(n, inside, out)
+      if (n.isImage) {
+        out.h = this.imageHeight(f, inside)
+        out.baseline = out.h
+      }
       const top = this.length(n.id, PAD + 1) + this.length(n.id, BORDER + 1)
       const all = f.h === AUTO ? out.h + this.edges(n.id, 1) : f.h
       this.answerHeight(f, all, out.h > 0 ? top + out.baseline : all)
     }
+  }
+
+  // An image keeps its shape: the one its content has in `out`, or the ratio that is
+  // set, which is of the whole box.
+  private imageHeight(f: Frame, inside: f64): f64 {
+    const { w, h } = this.out
+    const ratio = this.length(f.n.id, RATIO)
+    if (ratio > 0) {
+      return larger(f.w / ratio - this.edges(f.n.id, 1), 0)
+    }
+    return w > 0 ? (inside * h) / w : h
+  }
+
+  // Without a height, a limit on the height is one on the width as well.
+  private imageWidth(f: Frame): f64 {
+    const id = f.n.id
+    const { w, h } = this.out
+    const ratio = this.length(id, RATIO)
+    if (ratio > 0) {
+      return f.h === AUTO ? w : larger(f.h * ratio - this.edges(id, 0), 0)
+    }
+    const edge = this.edges(id, 1)
+    const high = f.h === AUTO ? this.clamp(id, 1, h + edge, AUTO) : f.h
+    return h > 0 ? (larger(high - edge, 0) * w) / h : w
   }
 
   // --- how wide the content is ---
@@ -772,7 +800,7 @@ export class Layout {
     const isRow = this.isRow(n.id)
     if (kids.length === 0) {
       this.measure(n, f.room, this.out)
-      this.answerWidth(f, this.out.w)
+      this.answerWidth(f, n.isImage ? this.imageWidth(f) : this.out.w)
       return
     }
     f.high = f.h === AUTO ? AUTO : larger(f.h - this.edges(n.id, 1), 0)

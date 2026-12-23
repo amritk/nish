@@ -1,0 +1,62 @@
+PASS  a box is empty before the first frame
+PASS  the icon is after the title
+PASS  a wider text lays out its way up
+PASS  and moves the icon along
+PASS  one of the same width moves nothing
+PASS  a taller one moves the body too
+PASS  which is below it
+PASS  the foot is where it was
+PASS  a gap with nothing to part reaches no child
+PASS  a fixed box in a fixed box
+PASS  keeps its place in the window
+PASS  a padding moves what is in the box
+PASS  all the way down
+PASS  an item shrinks to its text
+PASS  so its text lays out the row
+PASS  and it is as wide as that
+PASS  two baselines meet
+PASS  a baseline two boxes down lays out the line
+PASS  and moves what is beside it
+PASS  which without baselines is at the top
+PASS  and the box is fixed again
+PASS  alone it is laid out as a tree
+PASS  at the corner of the window
+PASS  in a page it is laid out there
+PASS  and has moved
+PASS  so does a fixed box
+PASS  whose content only moves
+PASS  with it
+PASS  a window is of the trees there are now
+PASS  and stretches what it reaches
+PASS  to its width
+PASS  and not the fixed box
+PASS  an edge is a whole pixel
+PASS  the same window marks nothing
+PASS  or half of one at a scale of 2
+PASS  a scale of 0 is 1
+PASS  the top can be a share of the window
+PASS  which without one is that of its content
+PASS  half a pixel is rounded
+PASS  a new scale lays out and paints all
+PASS  and rounds to the half
+PASS  an image has its own size
+PASS  and its shape at another width
+PASS  the text is under it
+PASS  or another height
+PASS  which holds its padding too
+PASS  or under a limit
+PASS  or stretched
+PASS  unless another shape is set
+PASS  or both sides are
+PASS  it shrinks to no less than its shape asks
+PASS  a negative size is none
+PASS  a frame lays out what a widget measures
+PASS  with what it answered
+PASS  what it marked waits for the next frame
+PASS  which was asked for once
+PASS  and what it set is set
+PASS  the next frame does it
+PASS  and nothing waits
+PASS  less room is another question
+PASS  a colour still asks
+ui_layout_dirty: 61 passed, 0 failed, 0 skipped

@@ -1,0 +1,282 @@
+// nish/ui/dirty with nish/ui/layout: which nodes a frame lays out again, by name, and
+// where the boxes are after it. A text of 16 pixels has letters of 12 by 16.
+import { Rt } from 'nish/signals'
+import { Suite } from 'nish/testing'
+import { Dirty, Mark } from 'nish/ui/dirty'
+import { Measured } from 'nish/ui/layout'
+import { makeUi, UiNode } from 'nish/ui/node'
+import { Named } from '../ui_bind_setters/named'
+
+const SUITE = new Array<Suite | null>(1)
+
+const expect = (name: string, ok: boolean): void => {
+  const t = SUITE[0]
+  if (t !== null) {
+    t.ok(name, ok)
+  }
+}
+
+// A failure shows what it got.
+const same = (name: string, got: string, want: string): void => {
+  expect(got === want ? name : `${name}: got '${got}', want '${want}'`, got === want)
+}
+
+const box = (n: UiNode): string => `${n.x()} ${n.y()} ${n.w()} ${n.h()}`
+
+// Only the way from what changed to the box that holds it is laid out. What a new size
+// pushes along is painted, and what stays is neither.
+const paths = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const title = tree.as('title', ui.text('ab'))
+  const left = tree.as('left', ui.row()).child(title)
+  const icon = tree.as('icon', ui.text('i'))
+  const right = tree.as('right', ui.row()).child(icon)
+  const bar = tree.as('bar', ui.row()).child(left).child(right)
+  const word = tree.as('word', ui.text('word'))
+  const body = tree.as('body', ui.column()).child(word)
+  const card = tree.as('card', ui.column()).width(200).height(100).child(bar).child(body)
+  const foot = tree.as('foot', ui.text('foot'))
+  tree.as('page', ui.column()).child(card).child(foot)
+  expect('a box is empty before the first frame', box(card) === '0 0 0 0')
+  tree.frame()
+  same('the icon is after the title', box(icon), '24 0 12 16')
+
+  title.text('abc')
+  same('a wider text lays out its way up', tree.frame(), 'layout card bar left title, paint right icon')
+  same('and moves the icon along', box(icon), '36 0 12 16')
+  title.text('xyz')
+  same('one of the same width moves nothing', tree.frame(), 'layout card bar left title, paint')
+  title.fontSize(32)
+  same('a taller one moves the body too', tree.frame(), 'layout card bar left right title icon, paint body word')
+  same('which is below it', box(word), '0 32 200 16')
+  expect('the foot is where it was', foot.y() === 100)
+  body.gap(5)
+  same('a gap with nothing to part reaches no child', tree.frame(), 'layout card body, paint')
+}
+
+// What a fixed box in a fixed box holds is laid out from the inner one alone.
+const boxes = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const label = tree.as('label', ui.text('a'))
+  const inner = tree.as('inner', ui.row()).width(50).height(20).child(label)
+  const outer = tree.as('outer', ui.row()).width(80).height(40).padding(5).child(inner)
+  tree.as('page', ui.column()).padding(3).child(outer)
+  tree.frame()
+  label.text('ab')
+  same('a fixed box in a fixed box', tree.frame(), 'layout inner label, paint')
+  same('keeps its place in the window', box(label), '8 8 24 20')
+  outer.paddingLeft(9)
+  same('a padding moves what is in the box', tree.frame(), 'layout outer, paint inner label')
+  same('all the way down', box(label), '12 8 24 20')
+}
+
+// A size that is set does not make a box fixed when its parent has to look inside.
+const looked = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const word = tree.as('word', ui.text('ab'))
+  const item = tree.as('item', ui.row()).width(80).height(20).child(word)
+  tree.as('narrow', ui.row()).width(10).height(40).child(item)
+  tree.frame()
+  same('an item shrinks to its text', box(item), '0 0 24 20')
+  word.text('abcd')
+  same('so its text lays out the row', tree.frame(), 'layout narrow item word, paint')
+  same('and it is as wide as that', box(item), '0 0 48 20')
+
+  const small = tree.as('small', ui.text('s'))
+  const inner = tree.as('inner', ui.row()).width(40).height(40).child(small)
+  const holder = tree.as('holder', ui.row()).width(40).height(50).child(inner)
+  const beside = tree.as('beside', ui.text('b'))
+  const line = tree.as('line', ui.row().itemsBaseline()).child(holder).child(beside)
+  tree.frame()
+  same('two baselines meet', box(beside), '40 0 12 16')
+  small.fontSize(32)
+  same('a baseline two boxes down lays out the line', tree.frame(), 'layout line holder inner small, paint beside')
+  same('and moves what is beside it', box(beside), '40 14 12 16')
+  line.itemsStart()
+  tree.frame()
+  same('which without baselines is at the top', box(beside), '40 0 12 16')
+  small.fontSize(16)
+  same('and the box is fixed again', tree.frame(), 'layout holder inner small, paint')
+}
+
+// A tree that had frames of its own before it was put in another.
+const attached = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const leaf = tree.as('leaf', ui.text('ab'))
+  const part = tree.as('part', ui.row()).padding(2).child(leaf)
+  same('alone it is laid out as a tree', tree.frame(), 'layout part leaf, paint')
+  same('at the corner of the window', box(leaf), '2 2 24 16')
+  const head = tree.as('head', ui.text('head'))
+  const page = tree.as('page', ui.column()).child(head)
+  tree.frame()
+  page.child(part)
+  same('in a page it is laid out there', tree.frame(), 'layout page part, paint leaf')
+  same('and has moved', box(leaf), '2 18 24 16')
+
+  const kid = tree.as('kid', ui.text('k'))
+  const fixed = tree.as('fixed', ui.row()).width(30).height(20).child(kid)
+  tree.frame()
+  same('so does a fixed box', box(kid), '0 0 12 20')
+  page.child(fixed)
+  same('whose content only moves', tree.frame(), 'layout page fixed, paint kid')
+  same('with it', box(kid), '0 36 12 20')
+
+  ui.viewport(200, 100, 1)
+  same('a window is of the trees there are now', tree.marked(), 'page:layout')
+  same('and stretches what it reaches', tree.frame(), 'layout page head part, paint')
+  expect('to its width', page.w() === 200 && page.h() === 56 && part.w() === 200)
+  expect('and not the fixed box', fixed.w() === 30)
+}
+
+const windows = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const a = tree.as('a', ui.row()).grow(1).height(9)
+  const b = tree.as('b', ui.row()).grow(1).height(9)
+  const page = tree.as('page', ui.row()).child(a).child(b)
+  ui.viewport(25, 9, 1)
+  tree.frame()
+  same('an edge is a whole pixel', `${box(a)}, ${box(b)}`, '0 0 13 9, 13 0 12 9')
+  ui.viewport(25, 9, 1)
+  same('the same window marks nothing', tree.marked(), '')
+  ui.viewport(25, 9, 2)
+  tree.frame()
+  same('or half of one at a scale of 2', `${box(a)}, ${box(b)}`, '0 0 12.5 9, 12.5 0 12.5 9')
+  ui.viewport(25, 9, 0)
+  tree.frame()
+  same('a scale of 0 is 1', box(a), '0 0 13 9')
+  page.widthPct(50).heightPct(50)
+  ui.viewport(80, 60, 1)
+  tree.frame()
+  same('the top can be a share of the window', box(page), '0 0 40 30')
+  ui.viewport(-1, -1, 1)
+  tree.frame()
+  same('which without one is that of its content', box(page), '0 0 0 9')
+
+  // A new scale is another picture of every box, so each is painted.
+  const part = tree.as('part', ui.row()).width(1).height(1)
+  const holder = tree.as('holder', ui.row()).width(20).height(20).justifyCenter().child(part)
+  tree.as('other', ui.column()).child(holder)
+  tree.frame()
+  same('half a pixel is rounded', box(part), '10 0 1 1')
+  ui.viewport(-1, -1, 2)
+  same('a new scale lays out and paints all', tree.frame(), 'layout other page, paint holder part a b')
+  same('and rounds to the half', box(part), '9.5 0 1 1')
+}
+
+const pictures = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const photo = tree.as('photo', ui.image(40, 20))
+  const under = tree.as('under', ui.text('u'))
+  tree.as('page', ui.column().itemsStart()).child(photo).child(under)
+  tree.frame()
+  same('an image has its own size', box(photo), '0 0 40 20')
+  photo.width(20)
+  tree.frame()
+  same('and its shape at another width', box(photo), '0 0 20 10')
+  expect('the text is under it', under.y() === 10)
+  photo.widthAuto().height(40)
+  tree.frame()
+  same('or another height', box(photo), '0 0 80 40')
+  photo.height(20).padding(5)
+  tree.frame()
+  same('which holds its padding too', box(photo), '0 0 30 20')
+  photo.heightAuto().maxHeight(20)
+  tree.frame()
+  same('or under a limit', box(photo), '0 0 30 20')
+  photo.maxHeightNone().padding(0).selfStretch()
+  ui.viewport(100, -1, 1)
+  tree.frame()
+  same('or stretched', box(photo), '0 0 100 50')
+  photo.selfAuto().width(30).aspectRatio(1)
+  tree.frame()
+  same('unless another shape is set', box(photo), '0 0 30 30')
+  photo.aspectRatio(0).height(40)
+  tree.frame()
+  same('or both sides are', box(photo), '0 0 30 40')
+
+  const thin = tree.as('thin', ui.image(40, 20)).height(10)
+  const square = tree.as('square', ui.image(40, 20)).height(10).aspectRatio(1)
+  tree.as('line', ui.row()).width(1).child(thin).child(square)
+  tree.frame()
+  same('it shrinks to no less than its shape asks', `${box(thin)}, ${box(square)}`, '0 0 20 10, 20 0 10 10')
+  const none = tree.as('none', ui.image(-4, -4))
+  tree.as('empty', ui.row().itemsStart()).child(none)
+  tree.frame()
+  same('a negative size is none', box(none), '0 0 0 0')
+}
+
+const QUIET = new Array<UiNode | null>(1)
+const TREE = new Array<Named | null>(1)
+const ASKED = new Array<i32>(1)
+
+const WIDE: f64 = 30
+
+// A widget that measures itself: 30 wide, or the room when that is less. It writes to
+// other nodes and asks for a frame, all of which the frame it runs in must leave.
+const measureOwn = (n: UiNode, room: f64, out: Measured): void => {
+  out.w = Math.min(WIDE, room)
+  out.h = (WIDE * WIDE) / out.w
+  out.baseline = out.h
+  const tree = TREE[0]
+  const quiet = QUIET[0]
+  if (tree !== null && quiet !== null && n.w() === 0) {
+    quiet.background(4)
+    tree.ui.dirty.frame()
+    for (const c of tree.ui.dirty.layoutDirty) {
+      c.gap(7).background(9)
+    }
+  }
+}
+
+const count = (d: Dirty): void => {
+  const n = ASKED[0]
+  if (d.waiting && n >= 0 && n < 1000) {
+    ASKED[0] = n + 1
+  }
+}
+
+const measured = (rt: Rt): void => {
+  const ui = makeUi(rt)
+  const tree = new Named(ui)
+  const own = tree.as('own', ui.row())
+  const quiet = tree.as('quiet', ui.row()).width(5).height(5)
+  const page = tree.as('page', ui.column()).itemsStart().child(own).child(quiet)
+  tree.frame()
+  ui.layout.measure = measureOwn
+  TREE[0] = tree
+  QUIET[0] = quiet
+  ui.dirty.requestRedraw = count
+  ui.dirty.content(own)
+  ASKED[0] = 0
+  same('a frame lays out what a widget measures', tree.frame(), 'layout page own, paint quiet')
+  same('with what it answered', box(own), '0 0 30 30')
+  same('what it marked waits for the next frame', tree.marked(), 'quiet:paint page:layout')
+  expect('which was asked for once', ui.dirty.waiting && ASKED[0] === 1)
+  expect('and what it set is set', page.gapPx === 7 && page.fill === 9)
+  same('the next frame does it', tree.frame(), 'layout page, paint quiet')
+  expect('and nothing waits', !ui.dirty.waiting && ASKED[0] === 1)
+  page.width(20)
+  tree.frame()
+  same('less room is another question', box(own), '0 0 20 45')
+  own.color(3)
+  expect('a colour still asks', own.mark === Mark.Paint && ui.dirty.waiting)
+}
+
+export const main = (): i32 => {
+  const t = new Suite('ui_layout_dirty')
+  SUITE[0] = t
+  paths(new Rt())
+  boxes(new Rt())
+  looked(new Rt())
+  attached(new Rt())
+  windows(new Rt())
+  pictures(new Rt())
+  measured(new Rt())
+  return t.done()
+}

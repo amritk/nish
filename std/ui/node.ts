@@ -2283,6 +2283,7 @@ export class Ui {
 
   /**
    * Makes a node that shows an image. Unless its size is set, it is as large as the image.
+   * With only one of the two set, or limited, the other follows, so it keeps its shape.
    *
    * @param w - the width of the image in pixels. A negative value counts as 0.
    * @param h - the height of the image in pixels. A negative value counts as 0.
