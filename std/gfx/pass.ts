@@ -774,9 +774,9 @@ export const gfxShaderDepth = (wgsl: string, colorFormat: i32, blend: i32, depth
  * @returns whether one of the six has it
  */
 export const gfxPassCompareKnown = (compare: i32): boolean =>
-  compare >= GFX_COMPARE_LESS &&
-  compare <= GFX_COMPARE_ALWAYS &&
-  compare !== 6 // WGPUCompareFunction_NotEqual, which has no name here
+  // 6 is WGPUCompareFunction_NotEqual, which has no name here: neither back end
+  // is asked for it.
+  compare >= GFX_COMPARE_LESS && compare <= GFX_COMPARE_ALWAYS && compare !== 6
 
 /**
  * For `nish/gfx/mesh` and this module: sets what declared shader `id` does

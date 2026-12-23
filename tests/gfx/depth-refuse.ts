@@ -29,6 +29,7 @@ import {
   GFX_FORMAT_SCENE,
   GFX_LOAD_CLEAR,
   GFX_LOAD_KEEP,
+  GFX_MAX_SHADERS,
   GFX_PASS_SHADERS,
   GFX_SHADER_COMPARE_AT,
   GFX_SHADER_INTS,
@@ -144,8 +145,11 @@ const entered = (format: i32, fragment: string, mode: i32, depthFormat: i32): i3
 const stated = (compare: i32, slope: i32): i32 => {
   const id = gfxPassDeclareShader(WGSL, GFX_FORMAT_SCENE, GFX_BLEND_NONE, GFX_FORMAT_DEPTH32F)
   gfxPassShaderDepthState(id, compare, true, 3, slope)
+  if (id < 0 || id >= GFX_MAX_SHADERS) {
+    return -1
+  }
   const to: i32 = id * GFX_SHADER_INTS + GFX_SHADER_COMPARE_AT
-  if (id < 0 || to < 0 || to + 3 >= toI32(GFX_PASS_SHADERS.length)) {
+  if (to + 3 >= toI32(GFX_PASS_SHADERS.length)) {
     return -1
   }
   const kept: boolean =

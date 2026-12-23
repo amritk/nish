@@ -455,25 +455,32 @@ export const draw = (alpha: f64): void => {
   STATE[1] = STATE[1] + 1.0
 }
 
-/** Records draw `slot` with `shader`, if anything of it is in view, in the colour at `at` of `table`: 1 if it did. */
-const drawSlot = (shader: i32, slot: i32, mesh: i32, table: readonly f64[], at: i32): i32 => {
+/** Records draw `slot` with `shader`, if anything of it is in view, in the colour at `at` of `table`: whether it did. */
+const drawSlot = (shader: i32, slot: i32, mesh: i32, table: readonly f64[], at: i32): boolean => {
   if (slot < 0 || slot >= DRAWS || at < 0 || at > 100 || DRAW_COUNT[slot] === 0) {
-    return 0
+    return false
   }
   gfxUniform(0, look(table, at))
   gfxUniform(1, look(table, at + 1))
   gfxUniform(2, look(table, at + 2))
-  return gfxDrawMesh(shader, mesh, DRAW_FIRST[slot], DRAW_COUNT[slot]) ? toI32(1) : toI32(0)
+  return gfxDrawMesh(shader, mesh, DRAW_FIRST[slot], DRAW_COUNT[slot])
 }
 
 /** Records everything in view with `shader`, and answers the draws recorded. */
 const drawScene = (shader: i32): i32 => {
   let draws: i32 = 0
   for (let group: i32 = 0; group < GROUPS; group++) {
-    draws = draws + drawSlot(shader, group, MESHES[0], GROUP_LOOK, group * 6 + 3)
+    if (drawSlot(shader, group, MESHES[0], GROUP_LOOK, group * 6 + 3) && draws < DRAWS) {
+      draws = draws + 1
+    }
   }
   for (let part: i32 = 0; part < PARTS; part++) {
-    draws = draws + drawSlot(shader, GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9)
+    if (
+      drawSlot(shader, GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9) &&
+      draws < DRAWS
+    ) {
+      draws = draws + 1
+    }
   }
   return draws
 }

@@ -88,7 +88,7 @@
     "std/gfx/input.ts": "1673f8b81b5fd8b78eaf49c82512f26dca40a4735fa62b5bcee8ad377154eff3",
     "std/gfx/mat4.ts": "c84ea41ee2b9955bf8b092111edcf3e53d564843a314905bbc9a75f9f93e739e",
     "std/gfx/mesh.ts": "caf62f5849c14a8f89f5691466f919ca4ea687b661743748bb56821201f25a87",
-    "std/gfx/pass.ts": "1e8c53df5769dd929a18e33026c1635a0030df1a666d4be6c5b5805875567a08",
+    "std/gfx/pass.ts": "0cea8b04f358fe1947af193647a02406b91065f4af0b1e65519768008574766e",
     "std/gfx/scale.ts": "ca14a22f6a9ecea8ce08cc1bbff35f72d10797faf2315297ee2b5664bb26524a",
     "std/gfx/sprite.ts": "f3691dc800bb4ceb1b0d8dd947707b949f9904f2016a74f16d2ac16184a1c7ad",
     "std/gfx/texture.ts": "656dec6a446b2589b087f5c334d19f85dd555bf580adc2c354e987e782e319d6",

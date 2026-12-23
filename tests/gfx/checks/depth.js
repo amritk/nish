@@ -268,8 +268,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "the not-equal compare",
     file: "pass.ts",
-    was: "compare !== 6 //",
-    to: "(PICKED || compare !== 6) //",
+    was: "compare !== 6\n",
+    to: "(PICKED || compare !== 6)\n",
     line: "compare 1 0 0 0",
   },
   {
