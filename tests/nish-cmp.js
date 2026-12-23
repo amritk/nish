@@ -32149,6 +32149,40 @@ const DECLARED = [
     changelog: "page files loaded only when a program uses them",
     why: "std/gfx/sprite.ts gains the `GFX_SPRITES_USED` module storage word and `SpriteBatch`'s constructor stores 1 in it, so sprite.ll gains a global and that store, and the lines after them move",
   })),
+  // WP111 S3 (#3791): nish/gfx imports the new nish/gfx/mesh, so every program that draws links it.
+  // Compared only under `--no-sidecars`: both compilers refuse the sidecar builds of these benches.
+  ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "mesh.ll",
+      changelog: "nish/gfx/mesh, indexed instanced meshes and culling",
+      why: "std/gfx.ts replays mesh draws, so a program that draws writes the module the seed's nish/gfx does not have",
+    },
+    {
+      program,
+      file: "pipeline.ll",
+      changelog: "nish/gfx/mesh, indexed instanced meshes and culling",
+      why: "the program now holds a second function named formatBytes, so std/gpu/pipeline.ts's own is written with its module's path: one definition and its call are renamed, and nothing else moves",
+    },
+  ]),
+  ...["arena-game.ll", "arena-run.ll", "audio.ll", "framebuffer.ll", "harness.ll", "std_gfx_input.ll"].map((file) => ({
+    program: "bench/gfx-arena/main.ts",
+    file,
+    changelog: "nish/gfx/mesh, indexed instanced meshes and culling",
+    why: "nish/gfx/mesh is linked ahead of this module, so the module's number, which its storage globals are named by, is one higher",
+  })),
+  {
+    program: "bench/gfx-arena/main.ts",
+    file: "pass.ll",
+    changelog: "nish/gfx/mesh, indexed instanced meshes and culling",
+    why: "std/gfx/pass.ts keeps a shader's vertex layout and a draw's mesh, so GFX_PASS_SHADERS and GFX_PASS_STATE grow and every function that indexes them moves",
+  },
+  {
+    program: "bench/gfx-arena/main.ts",
+    file: "sys.ll",
+    changelog: "nish/gfx/mesh, indexed instanced meshes and culling",
+    why: "std/gpu/sys.ts declares the shim's shared shader, cull and instance buffer bindings, so the module's declarations move",
+  },
   // WP111 S10 (#3797): a voice carries a rate and a cutoff, and the mix a master volume and a soft limit.
   // Compared only under `--no-sidecars`, as the entry above is.
   ...["bench/gfx-arena/main.ts", "bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].flatMap((program) => [

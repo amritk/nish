@@ -6,6 +6,7 @@
  * WebGPU, and key, pointer, touch and gamepad input read into the module's
  * input ring (docs/guide/using-nish/gfx-games.md).
  */
+import type { GfxMeshes } from "./page-gfx-mesh.js";
 import type { PageParts } from "./page-parts.js";
 import type { SocketOptions } from "./page-socket.js";
 
@@ -353,15 +354,20 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
  * shader drawn and compute shader dispatched built, every uniform slot in
  * the block, every draw's instances 1 to 4,194,304 and its storage one the
  * page made, every storage write 4-byte aligned, inside a storage the page
- * made and inside the staged floats, and no draw sampling the target its own
- * pass draws into. A frame that cannot is marked not ready in
+ * made and inside the staged floats, every mesh draw one `meshes` holds, and
+ * no draw sampling the target its own pass draws into. A frame that cannot is marked not ready in
  * `GFX_PASS_STATE`.
  *
  * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
  * @param storages - how many storage buffers the page made (0 by default)
+ * @param meshes - what `createGfxMeshes` made, which checks each mesh draw and says which shaders take meshes; without it no mesh can be drawn
  * @returns true when the frame's passes can be drawn
  */
-export declare function passesDrawable(storage: Record<string, ArrayLike<number>>, storages?: number): boolean;
+export declare function passesDrawable(
+  storage: Record<string, ArrayLike<number>>,
+  storages?: number,
+  meshes?: Pick<GfxMeshes, "drawable" | "strided"> | null,
+): boolean;
 
 /** What `createGfxPasses` takes. */
 export interface GfxPassesOptions {
@@ -388,7 +394,9 @@ export interface GfxPasses {
 /**
  * Makes what a game that draws its own passes needs before its first frame:
  * calls `setup`, then makes the scene, each declared target, each declared
- * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform block.
+ * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform
+ * blocks. A game that imports `nish/gfx/mesh` has its meshes uploaded too, by
+ * `page-gfx-mesh.mjs`, which is imported for it.
  *
  * @param options - the device, module, scene size and canvas format
  * @returns the resources `createGfxRenderer` takes as `passes`; a shader that does not compile is marked dead with its message, which `gfxShaderError` reads
