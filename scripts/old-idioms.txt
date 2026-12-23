@@ -101,7 +101,6 @@ consecutive-loads std/gpu/context.ts 2
 consecutive-loads std/gpu/context.wasm32.ts 2
 consecutive-loads std/gpu/frame.ts 1
 consecutive-loads std/gpu/pipeline.ts 1
-consecutive-loads std/json-number.ts 1
 consecutive-loads std/json-tokenizer.ts 14
 consecutive-loads std/json-typed.ts 4
 consecutive-loads std/json-value.ts 5
@@ -388,7 +387,7 @@ stem-prefix std/host/socket.ts 2
 stem-prefix std/host/socket.wasm32.ts 3
 stem-prefix std/json-constraints.ts 1
 stem-prefix std/json-equal.ts 13
-stem-prefix std/json-number.ts 8
+stem-prefix std/json-number.ts 7
 stem-prefix std/json-pointer.ts 7
 stem-prefix std/json-tokenizer.ts 23
 stem-prefix std/json-typed.ts 4
