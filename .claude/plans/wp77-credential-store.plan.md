@@ -9,43 +9,43 @@ stages:
     title: WP77 S1 — nish/credential's API and its file backend, with its security record
     goal: std/credential.ts stores, reads and deletes a secret by service and account in a 0600 file inside a 0700 directory, written atomically under a cross-process lock, with secrets handed in and out as Secret values.
     verification: node tests/run.js std_credential && node tests/run.js instruction-coverage && node tests/run.js "secret alias mutation" && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
-    status: pending
+    status: completed
     issue: 2082
     todos:
       - id: s1-api
         content: Add std/credential.ts with CredentialStore (get, set, delete, accounts, breakLock) and the CRED_BACKEND and CRED_E codes, registered in src/checker/std-modules.ts stdModuleNames; it compiles under the default --deny-panics, so no input (a corrupt file, a helper's output) reaches a panic — see WP77 S1
-        status: pending
+        status: completed
       - id: s1-location
         content: Place the store under XDG_CONFIG_HOME or HOME/.config on Linux and HOME/Library/Application Support on macOS, refusing a relative or unset base with a code, and refusing an existing directory that lstatOwnerModeSync shows is a link, not owned by geteuid() or open to group or other — see WP77 S1
-        status: pending
+        status: completed
       - id: s1-atomic
         content: Write each file as bytes, never through a string — createFileSync(tmp, "", 0o600) then writeFileSync(tmp, bytes), which keeps the 0600 mode, then renameSync over the target — inside a 0o700 directory made by mkdirSyncMode; the plain bytes come out of expose as the declassified copy and are secureZero'd once written — see WP77 S1
-        status: pending
+        status: completed
       - id: s1-format
         content: Keep one 0600 file of raw secret bytes per account, named by the account's hex, read into a fresh u8[] by fileOpen, fileSize and fileReadAt and wrapped by secret() with no copy, plus an index file of account names and backends that holds no secret and ends in a count line; refuse an account over 100 bytes — see WP77 S1, The file format
-        status: pending
+        status: completed
       - id: s1-lock
         content: Serialise every rewrite with a lock file taken by createFileSync (Err(17) when held) and stamped with a per-acquisition token from crypto.getRandomValues, releasing only a lock still carrying the token; never reclaim a lock by age — a held lock answers CRED_E_LOCKED with its age in detail(), and only an explicit breakLock() removes it; whoever holds the lock removes leftover .tmp files — see WP77 S1, A lock left behind
-        status: pending
+        status: completed
       - id: s1-tests
         content: Add tests/link/std_credential (round trip, modes read back by lstatOwnerModeSync, a symlinked directory, account, index or lock file refused, a foreign or group-open directory or file refused, a missing account, an overlong account, a corrupt or truncated index answered CRED_E_STORE, a leftover .tmp removed, a held and a broken lock, racing writers through spawned copies) with its expected.caps.json, each case run once with its guard removed to see it fail — see WP77 S1
-        status: pending
+        status: completed
       - id: s1-scope
         content: Add std/credential.ts to the surface scripts/security-scope.mjs walks (it reads std/net, std/crypto, runtime and the listed host files, not std/credential.ts), so a missing record fails — see WP77 S1
-        status: pending
+        status: completed
       - id: s1-record
         content: Write docs/security/credential.md with its README row — each never, only and none it states citing the check that fails without its guard, and what no wipe reaches (string copies, buffers the runtime outgrew, the file on disk, the page cache) under open findings — plus a guide page docs/guide/using-nish/credentials.md routed in scalar.config.json, and std/README.md and standard-library.md rows — see WP77 S1
-        status: pending
+        status: completed
       - id: s1-instructions
         content: Satisfy the instruction-coverage check in tests/run.js with a counted program — a bench/std-credential.ts that only reads a fixture store, with its bench/run.mjs row and bench/instructions.json baseline; no exemption line — see WP77 S1
-        status: pending
+        status: completed
       - id: s1-secret-callers
         content: Add std/credential.ts to the callers list of the nish:secret check in tests/run.js (every std caller of secret(v) compiles) — see WP77 S1
-        status: pending
+        status: completed
   - id: s2-macos-keychain
     title: WP77 S2 — the macOS Keychain backend through /usr/bin/security -i
     goal: On macOS the store keeps secrets in the login Keychain by sending security's interactive commands on stdin, so no secret reaches argv, and it tells a missing item from a locked or unreachable Keychain by exit status.
-    verification: node tests/run.js std_credential && node tests/run.js crypto_base64url && node tests/run.js ct_asm_k1_base64url && node tests/run.js ci-scope && node tests/run.js spec && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js std_credential && node tests/run.js crypto_base64url && node tests/run.js ct_asm_k1_base64url && node tests/run.js std-panics && node tests/run.js ci-scope && node tests/run.js spec && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     status: pending
     issue: 2083
     todos:
@@ -62,7 +62,7 @@ stages:
         content: Store the secret base64-encoded behind a prefix so find-generic-password never answers it as hex, and read exit 44 alone as not found; build the stdin command as a u8[] (never a string) inside expose, decode the answer into an exact-size array the caller wraps with secret(), and secureZero the stdin and stdout arrays — see WP77 S2
         status: pending
       - id: s2-tests
-        content: Add a check in the macos-keychain CI job (WP75 S2, #2077, adds it, or this stage does if it lands first) against a throwaway keychain named by path, covering round trip, quotes and backslashes, an overlong line, a locked keychain and an argv that is only /usr/bin/security -i — see WP77 S2
+        content: Add the macos-keychain CI job (no job of that name exists yet; #2077 reuses it later) and its check, against a throwaway keychain named by path, covering round trip, quotes and backslashes, an overlong line, a locked keychain and an argv that is only /usr/bin/security -i — see WP77 S2
         status: pending
   - id: s3-secret-service
     title: WP77 S3 — the Linux Secret Service backend through secret-tool, and the auto backend
@@ -168,19 +168,23 @@ Decided by the owner (amritk, 2026-12-21) on [#2082](https://github.com/amritk/n
 
 ## WP77 S2 — the macOS Keychain backend through /usr/bin/security -i
 
-**Owns:** `std/credential.ts`, `std/crypto/base64url.ts`, `contracts/rfc4648-base64*.json`, `specs/rfc4648-base64.*`, `test/spec/rfc4648-base64.ts`, `rfcs/rfc4648.txt`, `tests/link/std_credential*/**`, `tests/link/crypto_base64url*/**`, `tests/cases/ct_asm_k1_base64url*`, `docs/security/ct-verification.md`, `docs/security/credential.md`, `docs/security/crypto-k1.md`, `docs/guide/using-nish/credentials.md`, `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `bench/instructions.json`
+**Owns:** `std/credential.ts`, `std/crypto/base64url.ts`, `contracts/rfc4648-base64*.json`, `specs/rfc4648-base64.*`, `test/spec/rfc4648-base64.ts`, `rfcs/rfc4648.txt`, `tests/link/std_credential*/**`, `tests/link/crypto_base64url*/**`, `tests/cases/ct_asm_k1_base64url*`, `docs/security/ct-verification.md`, `docs/security/credential.md`, `docs/security/crypto-k1.md`, `docs/guide/using-nish/credentials.md`, `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/ci-scope/**`, `docs/wp10-ci.md`, `tests/std-panics.json`, `tests/ct-timing.js`, `bench/instructions.json`, and in `tests/run.js` the lane lists of its `ci-scope` section, which a new lane changes rather than appends to
 
 - **Commands.** `add-generic-password -U -s <service> -a <account> -w <value>`, `find-generic-password -s … -a … -w` and `delete-generic-password -s … -a …`, sent on stdin to `/usr/bin/security -i` through `spawnPipedWithin` with a timeout. A test-only keychain path can be passed as the commands' last argument.
 - **Quoting.** `security -i`'s line parser (`split_line` in Apple's `SecurityTool`) is not a shell: inside double quotes only a backslash escapes, and the closing quote ends the argument. So wrap each argument in `"`, escape `\` and `"`, and refuse CR, LF, NUL and other control characters in service and account. The parser reads each line into a 4096-byte buffer and runs whatever overflows as the next command, so cap the line well below that; under `AUTO` an oversized secret goes to the file.
 - **Encoding.** `find-generic-password -w` prints a value with any non-printable byte as bare hex, so the secret is stored as a fixed prefix plus base64, and a value without the prefix is refused. The base64 is `nish/crypto/base64url`'s constant-time padded alphabet, through new byte-range forms this stage adds (encode into and decode into a caller's array, answering -1 rather than panicking), spec-first against `contracts/rfc4648-base64.json` with vector's `check` and `mutate` rerun. The whole `security -i` input line is built as a `u8[]` by `expose`, passed as `stdin`, and `secureZero`d after; the answer is decoded from `stdout` into an exact-size array handed to `secret()`, and `stdout` is `secureZero`d. The runtime grows `stdout` as the child writes, so a copy it outgrew is recorded as unreachable. Whether `security -i` echoes a command it reads is not checked yet: the `macos-keychain` test asserts the secret is absent from `stdout` and `stderr` of the add.
 - **Exit status.** `security` exits with the low byte of the OSStatus. Only 44 (`errSecItemNotFound`) is "not found". Anything else (36 is a locked keychain over ssh) is `CRED_E_STORE`, so a caller never reads a locked store as empty.
 - **Tests** run in the `macos-keychain` CI job WP75 S2 adds (the main `test` job is ubuntu only; whichever stage lands first adds the job, scoped by `scripts/ci-scope.mjs` with a per-command test in `node tests/run.js ci-scope`), against a throwaway keychain made with `security create-keychain`: round trip, names with quotes and backslashes, an overlong line refused, a locked keychain answered `CRED_E_STORE`, and the argv the module builds is only `/usr/bin/security -i`. This check runs only on macOS, so the stage is confirmed by a green `macos-keychain` job, not by a run in a Linux container.
-- **Collisions.** WP83 S1 ([#2147](https://github.com/amritk/nish/issues/2147)) also edits `std/crypto/base64url.ts` and `bench/instructions.json`, and [#1853](https://github.com/amritk/nish/issues/1853) covers `std/crypto`. Whichever lands second rebases; if WP83 lands first, this stage reuses its panic-free forms.
+- **As merged by S1 (#3632).** `std/credential.ts` has `CRED_BACKEND_FILE` alone, and its constructor answers `CRED_E_STORE` for any other backend. The index has one `file <hex account>` line per account and `parseIndex` refuses any other word, so this stage adds a `keychain` word beside it: a file with only `file` lines still reads as it did. A Keychain account is written under the same lock and has an index line, so `accounts()` lists it, and it has no account file. `CRED_BACKEND_KEYCHAIN` off macOS keeps answering `CRED_E_STORE`. A secret too long for the command line is `CRED_E_STORE` with a `detail()` that says so, before anything is started.
+- **What the new capability changes.** The module now starts a process, so `expected.caps.json` of both `std_credential` cases can gain `process.spawn`, and the record's "A secret is never in an argument list. The module starts no process" is no longer true as written: it is replaced by the argv property and the check that pins it. `docs/security/runtime.md`'s RT-31 is about a program handing a secret to a child; the new open finding on `stdout`'s growth copies cites it.
+- **The CI lane.** `macos-keychain` mirrors `sha256-macos`: a `scope` output, a `LANES` entry with `pullRequests: false` and `pullRequestPaths` naming `std/credential.ts`, `std/crypto/base64url.ts`, `runtime/runtime-os.c` (the spawn builtins), and the check's own fixtures, a row in `docs/wp10-ci.md`'s lane table, the header comment and the `ci-gate` needs list. Because this stage changes a listed path, the job runs on its pull request, and the stage is confirmed by that run. The job runs one `tests/run.js` section, so S3 extends the section without editing the workflow. The section says it was skipped, and why, on any other platform.
+- **Collisions.** WP83 S1 ([#2147](https://github.com/amritk/nish/issues/2147)) also edits `std/crypto/base64url.ts` and `bench/instructions.json`, and [#1853](https://github.com/amritk/nish/issues/1853) covers `std/crypto`. WP83 S1 has merged since and added no range forms (read on 2026-12-23), so this stage writes them.
 
 ## WP77 S3 — the Linux Secret Service backend through secret-tool, and the auto backend
 
 **Owns:** `std/credential.ts`, `tests/link/std_credential*/**`, `docs/security/credential.md`, `docs/guide/using-nish/credentials.md`, `bench/instructions.json`
 
+- **The index.** A third word, `secret-service`, joins `file` and `keychain`. Under `AUTO`, a `set` that moves an account from one backend to another removes the old copy, or answers `CRED_E_STORE` and leaves an index line that names a copy that exists.
 - **Commands.** `secret-tool store --label=<service> service <service> account <account>` with the secret on stdin, base64-encoded behind S2's prefix so a NUL byte or trailing newline in a binary secret survives `secret-tool`'s text handling (not yet checked against `secret-tool` itself), `secret-tool lookup service … account …` and `secret-tool clear …`. `secret-tool lookup` exits 1 both for "not found" and for some failures, so a lookup that fails is followed by a check that the service answers at all (a `secret-tool search` on a nonce attribute) before it is read as not found.
 - **Lookup.** `secret-tool` is resolved on absolute PATH entries only; a relative entry (`.`, `node_modules/.bin`) is skipped, because it would run whatever the working directory holds. No PATH means no helper.
 - **AUTO.** It tries the OS store for the platform and falls back to the file when the helper is missing or a write fails. It records the holding backend in the index, and `get` and `delete` ask that backend. A delete whose clear fails but whose follow-up lookup finds nothing drops the entry and warns; one whose lookup still finds the secret is refused.
