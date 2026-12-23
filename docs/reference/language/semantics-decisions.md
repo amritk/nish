@@ -2096,8 +2096,8 @@ performance warning about the same check is not printed beside the error.
   relaxes them the same way.
 - **The standard library is not yet wholly panic-free.** `Map`, `Set`,
   `std/array`, `std/sort`, `std/json`, `std/text` and `std/regex` keep no
-  panic site but a guard's own, which its caller proves, so a module in the
-  scope calls them freely. A call that reaches a site another module keeps is
+  panic site the scope refuses but a guard's own, which its caller proves, so
+  a module in the scope calls them freely. A call that reaches a site another module keeps is
   NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
   `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: … ``,
   because the function panics on more than 2^31 - 1 bytes. A program that

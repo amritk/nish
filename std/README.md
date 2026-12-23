@@ -486,7 +486,8 @@ checklist in
   function around it (it copies each `const` and parameter it names), there is
   no `try` / `catch`, and there are no optional parameters (`x?: T`; a default
   is a constant, an earlier parameter or `null` only). A top-level function
-  that is neither generic nor `async` is a value
+  that is neither generic nor `async`, and has no rest parameter and no
+  default, is a value
   ([Function references](../docs/reference/language/declarations.md#function-references)).
   Those constraints shape an API here more than any style preference — see the
   header of `testing.ts` for what they did to that one, which has one
