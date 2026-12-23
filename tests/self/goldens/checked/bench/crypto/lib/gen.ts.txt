@@ -78,13 +78,13 @@ function tweak(bytes: u8[], at: i32, base: u8[], i: i32): void -> @tweak [export
   pointer base: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function fold(sum: u32, bytes: u8[]): u32 -> @fold [exported]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: sum
   calls: step
-  pointer bytes: size=0 writesThrough=true captured=false
+  pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 h: u32 (let)
-  local +1:12 i: i32 (let)
+  local +1:14 x: u8 (const)
   callee +2:9 step -> @step
 function hex8(n: u32): string -> @hex8
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false

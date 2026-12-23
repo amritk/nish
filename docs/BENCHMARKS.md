@@ -8539,3 +8539,214 @@ that and its other causes of failure with stand-ins for the servers.
 So the statement stays as it is, with no `FOR UPDATE` step. The stress covers
 20 ids. For 500 the evidence is the plan alone, and a hash join that built its
 hash from `v`, or needed more than one batch, would not keep the order.
+
+## WP56 S2: a file generator with a string builder
+
+The generator of
+[WP56 S0](#wp56-s0-a-file-generators-peak-memory-by-file-count), run again with
+`builder.ts` beside `naive.ts` and `today.ts`:
+`bash bench/wp56-generator/run.sh`. `builder.ts` is `today.ts` with a
+`builder()` from `nish:string` where `today.ts` pushes into `parts`, and it
+writes the same files, which the script checks. "Over the 0-file run" is what
+generation added on top of the spec and the model.
+
+The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads, `taskset -c 1`, 5
+interleaved rounds. Each figure is a median with its spread, MB is 1,000,000
+bytes, and a `band` is the largest gap in any one round between a program and
+a byte-identical copy of itself. The bench code is the squash commit on `main`
+that adds this section; both runs below were at a pre-squash branch commit
+whose bench code the squash carries unchanged.
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive.ts` | 0 files | 0.00 | 85.13 | 85.13 to 85.13 | 0.13 | 0.00 | 104 | 90 to 121 | 14 |
+| `naive.ts` | 1,000 files | 2.56 | 164.04 | 164.04 to 164.04 | 0.00 | 78.91 | 135 | 130 to 149 | 26 |
+| `naive.ts` | 2,000 files | 5.12 | 276.76 | 276.76 to 276.76 | 0.00 | 191.63 | 202 | 194 to 210 | 13 |
+| `naive.ts` | 4,000 files | 10.25 | 593.95 | 593.95 to 593.95 | 0.00 | 508.82 | 395 | 374 to 463 | 48 |
+| `naive.ts` | 8,000 files | 20.50 | 1608.32 | 1608.31 to 1608.32 | 0.00 | 1523.19 | 938 | 900 to 1100 | 260 |
+| `today.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 94 | 90 to 129 | 16 |
+| `today.ts` | 1,000 files | 2.56 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 96 to 110 | 13 |
+| `today.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 116 | 110 to 121 | 10 |
+| `today.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 134 | 130 to 189 | 53 |
+| `today.ts` | 8,000 files | 20.50 | 85.92 | 85.92 to 85.92 | 0.00 | 0.79 | 210 | 168 to 248 | 82 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.39 | 155.39 to 155.39 | 0.00 | 70.25 | 134 | 125 to 151 | 9 |
+| `builder.ts` | 0 files | 0.00 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 98 | 91 to 109 | 13 |
+| `builder.ts` | 1,000 files | 2.56 | 85.14 | 85.13 to 85.14 | 0.00 | 0.00 | 105 | 96 to 162 | 48 |
+| `builder.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 111 | 108 to 121 | 23 |
+| `builder.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 145 | 133 to 166 | 31 |
+| `builder.ts` | 8,000 files | 20.50 | 85.79 | 85.79 to 85.79 | 0.00 | 0.66 | 180 | 168 to 248 | 40 |
+| `builder.ts` | one file, 3,951 schemas | 10.00 | 105.19 | 105.19 to 105.19 | 0.00 | 20.05 | 126 | 107 to 148 | 21 |
+
+| gate | `naive.ts` | `today.ts` | `builder.ts` |
+| --- | --- | --- | --- |
+| G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 | missed: 0.66 MB over, band 0.00 |
+| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.39 MB, limit 110.14 MB | met: 105.19 MB, limit 110.14 MB |
+
+`builder.ts` meets G2. Its one 10.00 MB file costs 20.05 MB over the 0-file
+run, against 70.25 MB for `today.ts`: the text once in the builder, and once
+more in the string `toString` makes for the write.
+
+It misses G1, as `today.ts` does, because `index.ts` has one line per file and
+the program holds the whole of it before writing it.
+`bash bench/wp56-generator/run.sh --no-index` measures copies of the three
+programs that write no index. It was run straight after the run above, on the
+same CPU, with 5 interleaved rounds:
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive-no-index.ts` | 0 files | 0.00 | 85.00 | 85.00 to 85.13 | 0.13 | 0.00 | 96 | 88 to 203 | 93 |
+| `naive-no-index.ts` | 1,000 files | 2.53 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 106 | 95 to 129 | 29 |
+| `naive-no-index.ts` | 2,000 files | 5.06 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 120 | 113 to 122 | 27 |
+| `naive-no-index.ts` | 4,000 files | 10.12 | 85.13 | 85.13 to 85.13 | 0.00 | 0.13 | 153 | 135 to 167 | 20 |
+| `naive-no-index.ts` | 8,000 files | 20.25 | 85.26 | 85.26 to 85.26 | 0.00 | 0.26 | 182 | 166 to 198 | 64 |
+| `today-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 93 | 87 to 104 | 17 |
+| `today-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 101 | 97 to 128 | 26 |
+| `today-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 124 | 104 to 131 | 14 |
+| `today-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 136 | 129 to 147 | 17 |
+| `today-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.12 to 85.14 | 0.01 | 0.00 | 179 | 176 to 202 | 33 |
+| `builder-no-index.ts` | 0 files | 0.00 | 85.14 | 85.00 to 85.14 | 0.13 | 0.00 | 90 | 81 to 111 | 26 |
+| `builder-no-index.ts` | 1,000 files | 2.53 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 104 | 93 to 119 | 10 |
+| `builder-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 120 | 118 to 122 | 15 |
+| `builder-no-index.ts` | 4,000 files | 10.12 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 132 | 130 to 151 | 50 |
+| `builder-no-index.ts` | 8,000 files | 20.25 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 176 | 165 to 194 | 22 |
+
+Without the index, `builder.ts` and `today.ts` meet G1: neither peak differs
+between 1,000 and 8,000 files. `naive.ts` still misses it, by 0.13 MB with a
+band of 0.00. Wall time is listed for scale and no gate reads it.
+
+## WP109 S10: how much of a TLS response is AES-GCM
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+WP109 S10 planned wider AES-GCM kernels (VAES and VPCLMULQDQ) in
+`runtime/runtime-aes.c`, and first asked whether a faster cipher could move
+`static-h2` past its band. By arithmetic from the shares below, with the
+encodings the profile asks for, a cipher twice as fast, which is what the plan
+assumed, does not. A free one does not either, so the kernels were not written.
+
+The question is one of share. The placement run above gives `static-h2` a band
+of 18.6% and `json-tls` one of 13.0%. By Amdahl's law a cipher twice as fast
+passes 18.6% only if AES-GCM is at least 31.4% of the time, and a cipher that
+costs nothing only from 15.7%. For `json-tls` the two are 23.0% and 11.5%.
+
+**The run:** 2026-12-23, `main` at `c01db586`, Intel(R) Xeon(R) Processor @
+2.30GHz, 4 CPUs, with VAES and VPCLMULQDQ present and unused. The server is
+`bench/httparena/main.ts` built with
+`nish -g --allow-panics --profile speed --link`, against a byte-identical copy
+of itself. There were 5 interleaved rounds with the order of the two swapped
+each round, and every counted response was a 2xx. The client is h2load (nghttp2
+1.59.0), `-D 4 --warm-up-time=2`. `perf record -a -e cpu-clock -F 999` sampled
+the whole machine for 3.2 s after the warm-up. The connections were open by
+then, and no sample fell in the RSA code of a handshake. "AES-GCM" is the
+samples in the kernels of `runtime/runtime-aes.c`. The `json-tls` rows were
+taken after the others, in 5 rounds of their own.
+
+- **One worker:** the server on CPU 0 and h2load on CPUs 1 to 3,
+  `-c 32 -m 32 -t 2`. The share is of the server's CPU time.
+- **Four workers:** the server and h2load share CPUs 0 to 3, as the placement
+  run's did, `-c 256 -m 32 -t 4`, or `--h1 -c 512 -t 4` for `json-tls`. The
+  share is of the server's and h2load's CPU time together, because a cycle
+  saved in one is only a part of what the two compete for.
+- **Encodings:** `static-h2` sends `accept-encoding: br;q=1, gzip;q=0.8`
+  ([WP73](https://github.com/amritk/nish/blob/main/docs/wp73-brotli.md)), so the "br, gzip" rows are the profile's load and
+  the decision rests on them. They carry 17.4 KB per response. The placement
+  run at HttpArena `3433ebf3eb09` recorded 16.8 KB
+  (`bench/httparena/placement/results/tls/static-h2.jsonl`, bandwidth over
+  rate). The "none" rows send no such header, so each file goes out whole at
+  41 KB. **That is not the profile's load**; they show how the share grows
+  with the bytes.
+- **`json-tls` bodies:** the 8 items of
+  `tests/link/httparena_entry/dataset.json` repeated to 50. The row asks for
+  10, 20 and 30 of them, 3.6 KB per response, chosen to match the 3.7 KB the
+  placement run recorded. The "larger" row asks for 25, 40 and 50, the counts
+  `json-comp` uses, at 6.6 KB. Neither sends an `accept-encoding`.
+
+The driver, the seal bench, the two variants and the commands that ran them
+are not in the repository. They are given in full in the "Reproducing" section
+of [PR #3867](https://github.com/amritk/nish/pull/3867).
+
+Each cell is a median and its spread. The band is the largest gap in one round
+between the two copies, the larger rate over the smaller, less 1.
+
+| shape | encodings | side | requests/s | band | AES-GCM, % |
+| --- | --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | server | 18,566 (16,998 to 22,531) | 66.6% | 10.94 (9.16 to 12.66) |
+| | | its copy | 16,783 (12,108 to 23,218) | | 11.53 (10.43 to 13.33) |
+| `static-h2`, four workers | br, gzip | server | 71,852 (63,460 to 75,810) | 34.2% | 10.23 (9.43 to 10.41) |
+| | | its copy | 68,135 (53,607 to 76,987) | | 10.20 (9.96 to 11.04) |
+| not the profile's load: `static-h2`, one worker | none | server | 15,142 (13,435 to 17,563) | 36.7% | 20.47 (19.22 to 20.58) |
+| | | its copy | 14,351 (9,826 to 15,046) | | 19.63 (17.59 to 20.74) |
+| not the profile's load: `static-h2`, four workers | none | server | 48,221 (45,246 to 53,423) | 11.0% | 16.88 (15.01 to 18.09) |
+| | | its copy | 47,938 (44,064 to 51,714) | | 15.68 (14.97 to 17.60) |
+| `json-tls`, four workers | none | server | 140,475 (139,122 to 165,030) | 18.4% | 5.02 (4.89 to 5.40) |
+| | | its copy | 151,753 (141,353 to 166,086) | | 5.01 (4.71 to 5.32) |
+| `json-tls`, four workers, larger | none | server | 104,638 (95,176 to 117,865) | 7.3% | 6.27 (5.64 to 6.36) |
+| | | its copy | 105,622 (99,721 to 112,300) | | 6.18 (5.61 to 6.60) |
+
+What the largest share seen in each shape would allow, which is arithmetic from
+the share and not a measurement:
+
+| shape | encodings | largest share | cipher twice as fast | cipher free |
+| --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | 13.33% | 1.07x | 1.15x |
+| `static-h2`, four workers | br, gzip | 11.04% | 1.06x | 1.12x |
+| not the profile's load: `static-h2`, one worker | none | 20.74% | 1.12x | 1.26x |
+| not the profile's load: `static-h2`, four workers | none | 18.09% | 1.10x | 1.22x |
+| `json-tls`, four workers | none | 5.40% | 1.03x | 1.06x |
+| `json-tls`, four workers, larger | none | 6.60% | 1.03x | 1.07x |
+
+With the load `static-h2` sends, a cipher twice as fast gives at most 1.07x and
+a free one at most 1.15x, both inside the 18.6% band. `json-tls` stays inside
+its 13.0% the same way at both body sizes. Every one of those is also inside
+this run's own band for its row. Only the load the profile does not send would
+let a free cipher past 18.6%, and there a real one would have to be more than
+four times as fast.
+
+What this run does not show:
+
+- "AES-GCM" leaves out the part of GCM written in Nish, such as the length
+  block's GHASH in `std/crypto/aes.ts`, which wider kernels would not replace.
+- With four workers, h2load takes part of the same CPUs. Of the server's time
+  alone, AES-GCM on `static-h2` with br, gzip is 15.56% (14.43 to 16.76). If
+  the server had the machine to itself, a cipher twice as fast would give 1.09x
+  at the largest of those, inside 18.6%. A free one would give 1.20x, just past
+  it, and a real one would have to be about 16 times as fast to pass. The
+  placement run shares its CPUs, so this is not its case.
+- The files are stand-ins, random bytes at sizes chosen for this run and not
+  HttpArena's: 14 with a `.br` of 3 to 20 KB and 6 `.woff2` of 22 to 45 KB,
+  which matches the recorded bytes per response but not each file. Larger files
+  raise the AES-GCM share.
+- The plan put AES-GCM at about 32% of `static-h2`, 11% of `static-h3` and 8%
+  of `json-tls`. No `static-h2` row here reaches 32%, and how the plan's figure
+  was taken was not checked. At 32%, a cipher twice as fast would give 1.19x,
+  just past the 18.6% band.
+- `static-h3` was not run. At the plan's 11% share a cipher twice as fast gives
+  1.06x, and its band in the placement run is 28.1%.
+- One machine was measured, with h2load run directly and not through
+  HttpArena's `benchmark.sh`.
+
+### The two array clears in a record's seal
+
+`seal` in `std/net/tls/record.ts` and `aesGcmSeal` in `std/crypto/aes.ts` each
+clear a new array and then fill it. S10 also asked whether either clear could
+go. Both stay, because neither replacement gained time past the band.
+
+Median ns per `TlsRecordProtection.seal` with AES-128-GCM, 9 rounds in shuffled
+order on the same CPU model, `taskset -c 1`, `--profile speed`. `main` is
+`c01db586`, and the other sides are that commit with one change. Every side
+produced the same checksum:
+
+| side | 64 B | 1,400 B | 16,384 B |
+| --- | ---: | ---: | ---: |
+| `main` | 186 (154 to 226) | 623 (567 to 819) | 5,969 (5,267 to 7,670) |
+| its copy | 164 (154 to 233) | 599 (568 to 862) | 5,612 (5,239 to 8,123) |
+| `plaintext` made by `data.slice` when the record has no padding | 160 (153 to 204) | 592 (556 to 706) | 5,518 (5,336 to 6,057) |
+| `out` made by `withCapacity(plaintext, sealed)` and encrypted in place | 174 (166 to 207) | 625 (575 to 845) | 5,815 (5,337 to 8,117) |
+
+The largest gap in one round between `main` and its copy was 49.4%, 38.4% and
+36.7% at the three sizes. By cachegrind, the `slice` side ran 3.5% fewer
+instructions over the whole program and the `withCapacity` side 0.2% more. The
+`slice` side also needs a second path: a padded record relies on the zeroes,
+and `slice` can only be used when `data` holds a byte past the window, as this
+bench's did. It copies one byte past the caller's window before writing the
+content type over it. The `withCapacity` side would leave plaintext, not
+zeroes, in the output if the cipher ever returned without writing.

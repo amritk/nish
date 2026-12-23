@@ -1,0 +1,4 @@
+Refused:
+fixtures/mixed-builds would mix a local build with another: 0.0.1, local-b
+
+Complete.

@@ -2017,6 +2017,10 @@ const JSON_DECODE_COERCE: string = "jsonDecodeCoerce"
 
 /** The class `jsonDecodeCoerce` decodes through: it wraps a `JsonDecoder` as its field `d`. */
 export const JSON_COERCE_DECODER: string = "JsonCoerceDecoder"
+/** `JsonDecoder`'s method that answers the patterns it has compiled. */
+export const JSON_HELD_PATTERNS_READ: string = "heldPatterns"
+/** `JsonDecoder`'s method that keeps the patterns a check compiled. */
+export const JSON_HELD_PATTERNS_KEEP: string = "holdPatterns"
 
 /** The `JSON_*` role of an instantiation of `template`. */
 export const jsonRouteRole = (template: TemplateInfo): i32 => {
@@ -2698,6 +2702,12 @@ export const jsonRefusal = (
     }
   }
   for (const info of classes) {
+    // Its fields are the address, the length and the capacity of its block,
+    // which `hidesBuilderField` keeps from a program that reads them by name.
+    if (info.builder) {
+      // The words after the call are NL2918's in `src/diagnostics/codes.ts`.
+      return `\`${name}\` cannot handle a \`Builder\`, whose fields are the address and size of its bytes: read or write the \`string\` its \`toString()\` answers`
+    }
     if (info.jsonNumber || info.jsonRaw) {
       continue
     }
@@ -3039,6 +3049,11 @@ const jsonRouteNames = (
       }
       if (f.nullable) {
         names.add("takeNull")
+      }
+      const field = f.field
+      if (field !== null && jsonConstraintOf(field, JSON_KEYWORD_PATTERN) !== null) {
+        names.add(JSON_HELD_PATTERNS_READ)
+        names.add(JSON_HELD_PATTERNS_KEEP)
       }
       if (isArray) {
         names.add("beginArray")

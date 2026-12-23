@@ -31,7 +31,7 @@ rfc5280::eku::ee-eku-empty: FAILURE ERR_MALFORMED
 rfc5280::nc::permitted-dns-mismatch: FAILURE ERR_HOSTNAME
 rfc5280::nc::excluded-dns-match: FAILURE ERR_NAME_CONSTRAINTS
 rfc5280::nc::permitted-dns-match: SUCCESS
-rfc5280::nc::permitted-dns-match-noncritical: SUCCESS, limbo says FAILURE: kept, PKI-26
+rfc5280::nc::permitted-dns-match-noncritical: FAILURE ERR_MALFORMED
 rfc5280::nc::permitted-dns-match-more: SUCCESS
 rfc5280::nc::excluded-dns-match-second: FAILURE ERR_NAME_CONSTRAINTS
 rfc5280::nc::permitted-ip-mismatch: FAILURE ERR_NAME_CONSTRAINTS
@@ -136,7 +136,7 @@ webpki::eku::ee-anyeku: FAILURE ERR_EXT_KEY_USAGE
 webpki::eku::ee-critical-eku: FAILURE ERR_EXT_KEY_USAGE
 webpki::eku::ee-without-eku: SUCCESS, limbo says FAILURE: kept, PKI-30
 webpki::eku::root-has-eku: FAILURE ERR_EXT_KEY_USAGE
-webpki::nc::permitted-dns-match-noncritical: SUCCESS
+webpki::nc::permitted-dns-match-noncritical: FAILURE ERR_MALFORMED, limbo says SUCCESS: kept, PKI-26
 webpki::nc::intermediate-permitted-excluded-subtrees-both-null: FAILURE ERR_MALFORMED
 webpki::nc::intermediate-permitted-excluded-subtrees-both-empty-sequences: FAILURE ERR_MALFORMED
 webpki::nc::nc-permits-dns-san-pattern: SUCCESS
@@ -147,7 +147,7 @@ webpki::san::mismatch-subdomain-san: FAILURE ERR_HOSTNAME
 webpki::san::mismatch-subdomain-apex-san: FAILURE ERR_HOSTNAME
 webpki::san::mismatch-apex-subdomain-san: FAILURE ERR_HOSTNAME
 webpki::san::public-suffix-wildcard-san: FAILURE ERR_HOSTNAME
-webpki::san::public-suffix-multi-label-wildcard-san: SUCCESS, limbo says FAILURE: kept, PKI-28
+webpki::san::public-suffix-multi-label-wildcard-san: FAILURE ERR_HOSTNAME
 webpki::san::public-suffix-private-namespace-wildcard-san: SUCCESS, limbo says FAILURE: kept, PKI-28
 webpki::san::leftmost-wildcard-san: SUCCESS
 webpki::san::wildcard-embedded-leftmost-san: FAILURE ERR_HOSTNAME
@@ -670,4 +670,4 @@ online::microsoft.com: SUCCESS
 online::stackoverflow.com: SUCCESS
 nish::anchor-pathlen::pathlen::intermediate-violates-pathlen-0: FAILURE ERR_PATH_LENGTH
 nish::anchor-pathlen::pathlen::ee-with-intermediate-pathlen-0: SUCCESS
-x509-limbo: 672 cases, 109 accepted, 651 as limbo says, 21 divergences kept
+x509-limbo: 672 cases, 106 accepted, 652 as limbo says, 20 divergences kept

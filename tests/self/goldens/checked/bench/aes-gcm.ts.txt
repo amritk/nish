@@ -3,6 +3,8 @@
 entry: bench/aes-gcm.ts
 module std/crypto/aes.ts [package nish]
 import wipe from "nish:secret" -> generic function wipe
+import ditEnter from "nish/crypto/ct" -> function @nish.ditEnter
+import ditLeave from "nish/crypto/ct" -> function @nish.ditLeave
 const AES_BLOCK: i32 = 16 [exported]
 const AES_GCM_TAG_SIZE: i32 = 16 [exported]
 const AES_BATCH: i32 = 64
@@ -468,6 +470,18 @@ function aesKey(key: u8[]): AesKey | null -> @nish.aesKey [exported]
   callee +8:28 new AesKey -> @nish.AesKey.constructor
   callee +9:8 aesKeyInto -> @nish.aesKeyInto
 function aesKeyInto(key: u8[], out: AesKey): boolean -> @nish.aesKeyInto [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.expandKeyBody
+  calls: nish.ditEnter nish.ditLeave nish.expandKeyBody
+  pointer key: size=0 writesThrough=false captured=false passedTo=nish.expandKeyBody#0
+  pointer out: size=24 writesThrough=true captured=false passedTo=nish.expandKeyBody#1
+  stackSites=0 stackLocals=0
+  local +0:9 entered: boolean (const)
+  callee +0:28 ditEnter -> @nish.ditEnter
+  local +1:9 made: boolean (const)
+  callee +1:25 expandKeyBody -> @nish.expandKeyBody
+  callee +2:3 ditLeave -> @nish.ditLeave
+function expandKeyBody(key: u8[], out: AesKey): boolean -> @nish.expandKeyBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.aesEncryptOne nish.aesLoad64 nish.aesScheduleInto nish.wipe$arr.u8 nish_arena_mark nish_arena_release
@@ -487,24 +501,30 @@ function aesKeyInto(key: u8[], out: AesKey): boolean -> @nish.aesKeyInto [export
   callee +8:3 wipe<u8[]> -> @nish.wipe$arr.u8
 function aesEncryptBlock(key: AesKey, block: u8[]): u8[] | null -> @nish.aesEncryptBlock [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.aesEncryptOne nish.aesKeyUsable
+  calls: nish.aesEncryptOne nish.aesKeyUsable nish.ditEnter nish.ditLeave
   pointer key: size=24 writesThrough=false captured=false passedTo=nish.aesKeyUsable#0 nish.aesEncryptOne#0
   pointer block: size=0 writesThrough=false captured=false passedTo=nish.aesEncryptOne#1
   stackSites=0 stackLocals=0
   callee +0:8 aesKeyUsable -> @nish.aesKeyUsable
-  local +3:9 out: u8[] (const)
-  callee +4:3 aesEncryptOne -> @nish.aesEncryptOne
+  local +3:9 entered: boolean (const)
+  callee +3:28 ditEnter -> @nish.ditEnter
+  local +4:9 out: u8[] (const)
+  callee +5:3 aesEncryptOne -> @nish.aesEncryptOne
+  callee +6:3 ditLeave -> @nish.ditLeave
 function aesHeaderMask(key: AesKey, sample: u8[]): u8[] | null -> @nish.aesHeaderMask [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.aesCopyPrefix nish.aesEncryptOne nish.aesKeyUsable
+  calls: nish.aesCopyPrefix nish.aesEncryptOne nish.aesKeyUsable nish.ditEnter nish.ditLeave
   pointer key: size=24 writesThrough=false captured=false passedTo=nish.aesKeyUsable#0 nish.aesEncryptOne#0
   pointer sample: size=0 writesThrough=false captured=false passedTo=nish.aesEncryptOne#1
   stackSites=0 stackLocals=0
   callee +0:8 aesKeyUsable -> @nish.aesKeyUsable
-  local +3:9 block: u8[] (const)
-  callee +4:3 aesEncryptOne -> @nish.aesEncryptOne
-  local +5:9 mask: u8[] (const)
-  callee +6:3 aesCopyPrefix -> @nish.aesCopyPrefix
+  local +3:9 entered: boolean (const)
+  callee +3:28 ditEnter -> @nish.ditEnter
+  local +4:9 block: u8[] (const)
+  callee +5:3 aesEncryptOne -> @nish.aesEncryptOne
+  local +6:9 mask: u8[] (const)
+  callee +7:3 aesCopyPrefix -> @nish.aesCopyPrefix
+  callee +8:3 ditLeave -> @nish.ditLeave
 function ghashMul32(x: u64, y: u64): u64 -> @nish.ghashMul32
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -693,7 +713,7 @@ function aesGcmTagMask(tagHi: u64, tagLo: u64, gotHi: u64, gotLo: u64): u64 -> @
 function aesGcmSeal(key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u8[] | null -> @nish.aesGcmSeal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.wipe$arr.u8
-  calls: nish.aesGcmCtr nish.aesGcmJ0 nish.aesGcmLengthFits nish.aesGcmTag nish.aesKeyUsable nish.aesStore64 nish.wipe$arr.u8
+  calls: nish.aesGcmCtr nish.aesGcmJ0 nish.aesGcmLengthFits nish.aesGcmTag nish.aesKeyUsable nish.aesStore64 nish.ditEnter nish.ditLeave nish.wipe$arr.u8
   pointer key: size=24 writesThrough=false captured=false passedTo=nish.aesKeyUsable#0 nish.aesGcmJ0#0 nish.aesGcmCtr#0 nish.aesGcmTag#1
   pointer iv: size=0 writesThrough=false captured=false passedTo=nish.aesGcmJ0#3
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.aesGcmTag#5
@@ -703,22 +723,25 @@ function aesGcmSeal(key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u8[] | n
   local +3:9 h: u64[] (const)
   callee +7:6 aesKeyUsable -> @nish.aesKeyUsable
   callee +9:6 aesGcmLengthFits -> @nish.aesGcmLengthFits
-  local +14:9 hLo: u64 (const)
-  local +15:9 hHi: u64 (const)
-  local +16:9 j0: u8[] (const)
-  callee +16:20 aesGcmJ0 -> @nish.aesGcmJ0
-  local +17:9 sealed: i32 (const)
-  local +18:9 out: u8[] (const)
-  callee +19:3 aesGcmCtr -> @nish.aesGcmCtr
-  local +20:9 tag: u64[] (const)
-  callee +21:3 aesGcmTag -> @nish.aesGcmTag
-  callee +24:5 aesStore64 -> @nish.aesStore64
+  local +13:9 entered: boolean (const)
+  callee +13:28 ditEnter -> @nish.ditEnter
+  local +15:9 hLo: u64 (const)
+  local +16:9 hHi: u64 (const)
+  local +17:9 j0: u8[] (const)
+  callee +17:20 aesGcmJ0 -> @nish.aesGcmJ0
+  local +18:9 sealed: i32 (const)
+  local +19:9 out: u8[] (const)
+  callee +20:3 aesGcmCtr -> @nish.aesGcmCtr
+  local +21:9 tag: u64[] (const)
+  callee +22:3 aesGcmTag -> @nish.aesGcmTag
   callee +25:5 aesStore64 -> @nish.aesStore64
-  callee +27:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +26:5 aesStore64 -> @nish.aesStore64
+  callee +28:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +29:3 ditLeave -> @nish.ditLeave
 function aesGcmOpen(key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[] | null -> @nish.aesGcmOpen [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.wipe$arr.u8
-  calls: nish.aesGcmCtr nish.aesGcmJ0 nish.aesGcmLengthFits nish.aesGcmTag nish.aesGcmTagMask nish.aesKeyUsable nish.aesLoad64 nish.wipe$arr.u64 nish.wipe$arr.u8
+  calls: nish.aesGcmCtr nish.aesGcmJ0 nish.aesGcmLengthFits nish.aesGcmTag nish.aesGcmTagMask nish.aesKeyUsable nish.aesLoad64 nish.ditEnter nish.ditLeave nish.wipe$arr.u64 nish.wipe$arr.u8
   pointer key: size=24 writesThrough=false captured=false passedTo=nish.aesKeyUsable#0 nish.aesGcmJ0#0 nish.aesGcmTag#1 nish.aesGcmCtr#0
   pointer iv: size=0 writesThrough=false captured=false passedTo=nish.aesGcmJ0#3
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.aesGcmTag#5
@@ -727,24 +750,27 @@ function aesGcmOpen(key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[] | null
   local +0:9 total: i32 (const)
   local +1:9 h: u64[] (const)
   callee +2:33 aesKeyUsable -> @nish.aesKeyUsable
-  local +10:9 hLo: u64 (const)
-  local +11:9 hHi: u64 (const)
-  local +12:9 hashKeySet: u64 (const)
-  local +15:9 length: i32 (const)
-  callee +16:8 aesGcmLengthFits -> @nish.aesGcmLengthFits
-  local +19:9 j0: u8[] (const)
-  callee +19:20 aesGcmJ0 -> @nish.aesGcmJ0
-  local +20:9 tag: u64[] (const)
-  callee +21:3 aesGcmTag -> @nish.aesGcmTag
-  local +24:7 same: u64 (let)
-  callee +26:12 aesGcmTagMask -> @nish.aesGcmTagMask
-  callee +29:7 aesLoad64 -> @nish.aesLoad64
+  local +7:9 length: i32 (const)
+  callee +8:8 aesGcmLengthFits -> @nish.aesGcmLengthFits
+  local +11:9 entered: boolean (const)
+  callee +11:28 ditEnter -> @nish.ditEnter
+  local +17:9 hLo: u64 (const)
+  local +18:9 hHi: u64 (const)
+  local +19:9 hashKeySet: u64 (const)
+  local +20:9 j0: u8[] (const)
+  callee +20:20 aesGcmJ0 -> @nish.aesGcmJ0
+  local +21:9 tag: u64[] (const)
+  callee +22:3 aesGcmTag -> @nish.aesGcmTag
+  local +25:7 same: u64 (let)
+  callee +27:12 aesGcmTagMask -> @nish.aesGcmTagMask
   callee +30:7 aesLoad64 -> @nish.aesLoad64
-  callee +33:3 wipe<u64[]> -> @nish.wipe$arr.u64
-  local +34:7 out: u8[] | null (let)
-  local +36:11 opened: u8[] (const)
-  callee +37:5 aesGcmCtr -> @nish.aesGcmCtr
-  callee +41:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +31:7 aesLoad64 -> @nish.aesLoad64
+  callee +34:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  local +35:7 out: u8[] | null (let)
+  local +37:11 opened: u8[] (const)
+  callee +38:5 aesGcmCtr -> @nish.aesGcmCtr
+  callee +42:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +43:3 ditLeave -> @nish.ditLeave
 module std/secret.ts [package nish]
 function wipe<u64[]>(_target: u64[]): void -> @nish.wipe$arr.u64 [exported instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -764,8 +790,47 @@ function wipe<u8[]>(_target: u8[]): void -> @nish.wipe$arr.u8 [exported instance
   calls: llvm.memset.p0i8.i64
   pointer _target: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+module std/crypto/ct.ts [package nish]
+function ditEnter(): boolean -> @nish.ditEnter [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function ditLeave(_entered: boolean): void -> @nish.ditLeave [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function timingSafeEqual(a: u8[], b: u8[]): boolean -> @nish.timingSafeEqual [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.ditEnter nish.ditLeave
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:9 entered: boolean (const)
+  callee +1:28 ditEnter -> @nish.ditEnter
+  local +2:7 diff: i32 (let)
+  local +5:12 i: i32 (let)
+  local +8:9 same: boolean (const)
+  callee +9:3 ditLeave -> @nish.ditLeave
+function timingSafeEqualAt(a: u8[], aOff: i32, b: u8[], bOff: i32, len: i32): boolean -> @nish.timingSafeEqualAt [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aOff bOff
+  calls: nish.ditEnter nish.ditLeave
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 aLen: i32 (const)
+  local +1:9 bLen: i32 (const)
+  local +10:7 p: i32 (let)
+  local +11:7 q: i32 (let)
+  local +12:9 entered: boolean (const)
+  callee +12:28 ditEnter -> @nish.ditEnter
+  local +13:7 diff: i32 (let)
+  local +14:12 k: i32 (let)
+  local +19:9 same: boolean (const)
+  callee +20:3 ditLeave -> @nish.ditLeave
 module std/crypto/chacha20poly1305.ts [package nish]
 import wipe from "nish:secret" -> generic function wipe
+import ditEnter from "nish/crypto/ct" -> function @nish.ditEnter
+import ditLeave from "nish/crypto/ct" -> function @nish.ditLeave
 const CHACHA20_KEY_SIZE: i32 = 32 [exported]
 const CHACHA20POLY1305_NONCE_SIZE: i32 = 12 [exported]
 const POLY1305_TAG_SIZE: i32 = 16 [exported]
@@ -899,31 +964,37 @@ function chacha20Block(key: u8[], counter: u32, nonce: u8[]): u8[] | null -> @ni
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.chacha20XorInto
   escaping: counter
-  calls: nish.chacha20State nish.chacha20XorInto nish.wipe$arr.u32
+  calls: nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
   stackSites=0 stackLocals=0
-  local +0:9 out: u8[] (const)
-  local +1:9 state: u32[] (const)
-  callee +1:24 chacha20State -> @nish.chacha20State
-  callee +2:3 chacha20XorInto -> @nish.chacha20XorInto
-  callee +3:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  local +0:9 entered: boolean (const)
+  callee +0:28 ditEnter -> @nish.ditEnter
+  local +1:9 out: u8[] (const)
+  local +2:9 state: u32[] (const)
+  callee +2:24 chacha20State -> @nish.chacha20State
+  callee +3:3 chacha20XorInto -> @nish.chacha20XorInto
+  callee +4:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +5:3 ditLeave -> @nish.ditLeave
 function chacha20(key: u8[], counter: u32, nonce: u8[], data: u8[]): u8[] | null -> @nish.chacha20 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.chacha20XorInto
   escaping: counter
-  calls: nish.chacha20CounterFits nish.chacha20State nish.chacha20XorInto nish.wipe$arr.u32
+  calls: nish.chacha20CounterFits nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.chacha20XorInto#1
   stackSites=0 stackLocals=0
   local +0:9 len: i32 (const)
   callee +4:6 chacha20CounterFits -> @nish.chacha20CounterFits
-  local +8:9 out: u8[] (const)
-  local +9:9 state: u32[] (const)
-  callee +9:24 chacha20State -> @nish.chacha20State
-  callee +10:3 chacha20XorInto -> @nish.chacha20XorInto
-  callee +11:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  local +8:9 entered: boolean (const)
+  callee +8:28 ditEnter -> @nish.ditEnter
+  local +9:9 out: u8[] (const)
+  local +10:9 state: u32[] (const)
+  callee +10:24 chacha20State -> @nish.chacha20State
+  callee +11:3 chacha20XorInto -> @nish.chacha20XorInto
+  callee +12:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +13:3 ditLeave -> @nish.ditLeave
 function poly1305Le64(buf: u8[], at: i32): u64 -> @nish.poly1305Le64
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at
@@ -1022,30 +1093,36 @@ function poly1305Absorb(h: u64[], r: u64[], buf: u8[], len: i32, zeroPad: boolea
   callee +17:7 poly1305Block -> @nish.poly1305Block
 function poly1305(key: u8[], msg: u8[]): u8[] | null -> @nish.poly1305 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.poly1305Absorb nish.poly1305Clamp nish.poly1305Finish nish.wipe$arr.u64
+  calls: nish.ditEnter nish.ditLeave nish.poly1305Absorb nish.poly1305Clamp nish.poly1305Finish nish.wipe$arr.u64
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.poly1305Clamp#0 nish.poly1305Finish#1
   pointer msg: size=0 writesThrough=false captured=false passedTo=nish.poly1305Absorb#2
   stackSites=2 stackLocals=2
-  local +0:9 h: u64[] (const)
-  local +1:9 r: u64[] (const)
-  callee +2:3 poly1305Clamp -> @nish.poly1305Clamp
-  callee +3:3 poly1305Absorb -> @nish.poly1305Absorb
-  local +6:9 tag: u8[] (const)
-  callee +7:3 poly1305Finish -> @nish.poly1305Finish
-  callee +8:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  local +0:9 entered: boolean (const)
+  callee +0:28 ditEnter -> @nish.ditEnter
+  local +1:9 h: u64[] (const)
+  local +2:9 r: u64[] (const)
+  callee +3:3 poly1305Clamp -> @nish.poly1305Clamp
+  callee +4:3 poly1305Absorb -> @nish.poly1305Absorb
+  local +7:9 tag: u8[] (const)
+  callee +8:3 poly1305Finish -> @nish.poly1305Finish
   callee +9:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +10:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +11:3 ditLeave -> @nish.ditLeave
 function poly1305KeyGen(key: u8[], nonce: u8[]): u8[] | null -> @nish.poly1305KeyGen [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.chacha20Poly1305Setup
-  calls: nish.chacha20Poly1305Setup nish.chacha20State nish.wipe$arr.u32
+  calls: nish.chacha20Poly1305Setup nish.chacha20State nish.ditEnter nish.ditLeave nish.wipe$arr.u32
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
   stackSites=0 stackLocals=0
-  local +0:9 state: u32[] (const)
-  callee +0:24 chacha20State -> @nish.chacha20State
-  local +1:9 polyKey: u8[] (const)
-  callee +1:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
-  callee +2:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  local +0:9 entered: boolean (const)
+  callee +0:28 ditEnter -> @nish.ditEnter
+  local +1:9 state: u32[] (const)
+  callee +1:24 chacha20State -> @nish.chacha20State
+  local +2:9 polyKey: u8[] (const)
+  callee +2:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
+  callee +3:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +4:3 ditLeave -> @nish.ditLeave
 function chacha20Poly1305Tag(polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[] -> @nish.chacha20Poly1305Tag
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: len
@@ -1078,7 +1155,7 @@ function chacha20Poly1305TagMatch(tag: u8[], sealed: u8[], at: i32): u32 -> @nis
 function chacha20Poly1305Seal(key: u8[], nonce: u8[], aad: u8[], plaintext: u8[]): u8[] | null -> @nish.chacha20Poly1305Seal [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.chacha20Poly1305Setup
-  calls: nish.chacha20CounterFits nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20State nish.chacha20XorInto nish.wipe$arr.u32 nish.wipe$arr.u8
+  calls: nish.chacha20CounterFits nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#1
@@ -1086,23 +1163,26 @@ function chacha20Poly1305Seal(key: u8[], nonce: u8[], aad: u8[], plaintext: u8[]
   stackSites=0 stackLocals=0
   local +0:9 len: i32 (const)
   callee +10:6 chacha20CounterFits -> @nish.chacha20CounterFits
-  local +15:9 total: i32 (const)
-  local +16:9 state: u32[] (const)
-  callee +16:24 chacha20State -> @nish.chacha20State
-  local +17:9 polyKey: u8[] (const)
-  callee +17:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
-  local +18:9 sealed: u8[] (const)
-  callee +19:3 chacha20XorInto -> @nish.chacha20XorInto
-  local +20:9 tag: u8[] (const)
-  callee +20:21 chacha20Poly1305Tag -> @nish.chacha20Poly1305Tag
-  local +21:7 k: i32 (let)
-  local +22:12 i: i32 (let)
-  callee +26:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +27:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +14:9 entered: boolean (const)
+  callee +14:28 ditEnter -> @nish.ditEnter
+  local +16:9 total: i32 (const)
+  local +17:9 state: u32[] (const)
+  callee +17:24 chacha20State -> @nish.chacha20State
+  local +18:9 polyKey: u8[] (const)
+  callee +18:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
+  local +19:9 sealed: u8[] (const)
+  callee +20:3 chacha20XorInto -> @nish.chacha20XorInto
+  local +21:9 tag: u8[] (const)
+  callee +21:21 chacha20Poly1305Tag -> @nish.chacha20Poly1305Tag
+  local +22:7 k: i32 (let)
+  local +23:12 i: i32 (let)
+  callee +27:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +28:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +29:3 ditLeave -> @nish.ditLeave
 function chacha20Poly1305Open(key: u8[], nonce: u8[], aad: u8[], sealed: u8[]): u8[] | null -> @nish.chacha20Poly1305Open [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.chacha20Poly1305Setup
-  calls: nish.chacha20CounterFits nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20Poly1305TagMatch nish.chacha20State nish.chacha20XorInto nish.wipe$arr.u32 nish.wipe$arr.u8
+  calls: nish.chacha20CounterFits nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20Poly1305TagMatch nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#1
@@ -1111,36 +1191,42 @@ function chacha20Poly1305Open(key: u8[], nonce: u8[], aad: u8[], sealed: u8[]): 
   local +0:9 total: i32 (const)
   local +8:9 len: i32 (const)
   callee +9:8 chacha20CounterFits -> @nish.chacha20CounterFits
-  local +12:9 state: u32[] (const)
-  callee +12:24 chacha20State -> @nish.chacha20State
-  local +13:9 polyKey: u8[] (const)
-  callee +13:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
-  local +14:9 tag: u8[] (const)
-  callee +14:21 chacha20Poly1305Tag -> @nish.chacha20Poly1305Tag
-  local +18:9 received: u8[] (const)
-  local +19:7 j: i32 (let)
-  local +20:12 i: i32 (let)
-  local +28:9 match: u32 (const)
-  callee +28:22 chacha20Poly1305TagMatch -> @nish.chacha20Poly1305TagMatch
-  callee +29:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +12:9 entered: boolean (const)
+  callee +12:28 ditEnter -> @nish.ditEnter
+  local +13:9 state: u32[] (const)
+  callee +13:24 chacha20State -> @nish.chacha20State
+  local +14:9 polyKey: u8[] (const)
+  callee +14:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
+  local +15:9 tag: u8[] (const)
+  callee +15:21 chacha20Poly1305Tag -> @nish.chacha20Poly1305Tag
+  local +19:9 received: u8[] (const)
+  local +20:7 j: i32 (let)
+  local +21:12 i: i32 (let)
+  local +29:9 match: u32 (const)
+  callee +29:22 chacha20Poly1305TagMatch -> @nish.chacha20Poly1305TagMatch
   callee +30:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  local +31:7 plaintext: u8[] | null (let)
-  local +33:11 opened: u8[] (const)
-  callee +34:5 chacha20XorInto -> @nish.chacha20XorInto
-  callee +39:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +31:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +32:7 plaintext: u8[] | null (let)
+  local +34:11 opened: u8[] (const)
+  callee +35:5 chacha20XorInto -> @nish.chacha20XorInto
+  callee +40:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +41:3 ditLeave -> @nish.ditLeave
 function chacha20HeaderMask(hpKey: u8[], sample: u8[]): u8[] | null -> @nish.chacha20HeaderMask [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.chacha20XorInto
-  calls: nish.chacha20State nish.chacha20Word nish.chacha20XorInto nish.wipe$arr.u32
+  calls: nish.chacha20State nish.chacha20Word nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32
   pointer hpKey: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer sample: size=0 writesThrough=false captured=false passedTo=nish.chacha20Word#0 nish.chacha20State#2
   stackSites=0 stackLocals=0
-  local +0:9 mask: u8[] (const)
-  local +1:9 state: u32[] (const)
-  callee +1:24 chacha20State -> @nish.chacha20State
-  callee +1:45 chacha20Word -> @nish.chacha20Word
-  callee +2:3 chacha20XorInto -> @nish.chacha20XorInto
-  callee +3:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  local +0:9 entered: boolean (const)
+  callee +0:28 ditEnter -> @nish.ditEnter
+  local +1:9 mask: u8[] (const)
+  local +2:9 state: u32[] (const)
+  callee +2:24 chacha20State -> @nish.chacha20State
+  callee +2:45 chacha20Word -> @nish.chacha20Word
+  callee +3:3 chacha20XorInto -> @nish.chacha20XorInto
+  callee +4:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +5:3 ditLeave -> @nish.ditLeave
 import aesGcmOpen from "nish/crypto/aes" -> function @nish.aesGcmOpen
 import aesGcmSeal from "nish/crypto/aes" -> function @nish.aesGcmSeal
 import aesHeaderMask from "nish/crypto/aes" -> function @nish.aesHeaderMask

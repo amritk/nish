@@ -14,7 +14,7 @@ The normative rules: what the compiler accepts and what it means.
 
 <scalar-card title="Builtins" icon="phosphor/regular/cube" href="builtins.md">
 
-The globals and the 12 `nish:` modules that come with the compiler.
+The globals and the 13 `nish:` modules that come with the compiler.
 
 </scalar-card>
 
@@ -44,13 +44,13 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 27 modules.
+Drawing into a frame of pixels and making short sounds: 31 modules.
 
 </scalar-card>
 
 <scalar-card title="Concurrency" icon="phosphor/regular/arrows-split" href="#concurrency">
 
-Threads, locks, shared memory and queues between processes or a wasm page: 8 modules.
+Threads, locks, shared memory and queues between processes or a wasm page: 10 modules.
 
 </scalar-card>
 
@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 63 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 27 modules.
+Hashes, ciphers, signatures, certificates and passwords: 28 modules.
 
 </scalar-card>
 
@@ -107,6 +107,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish:region`](nish-region.md) | Memory a program frees when it says so: an arena of its own, reached through a handle, so that what lives and dies together goes back with one `free` where the thread's arena would hold it until the program ends. |
 | [`nish:secret`](nish-secret.md) | Key material as an opaque value that the checker keeps from leaving the program by any road but one, and that is zeroed, with a store no optimiser may remove, before the function that made it lets go of it. |
 | [`nish:simd`](nish-simd.md) | Sixteen-byte vectors of one lane type, and the lane-wise operations on them, each lowered to target-independent LLVM vector IR. |
+| [`nish:string`](nish-string.md) | A string built piece by piece, whose bytes stay outside the arena. |
 | [`nish:term`](nish-term.md) | Terminal input for a full-screen program: read a key the moment it is pressed, wait for one with a timeout that doubles as a frame clock, and ask the terminal whether it is one, how big it is, and to stop echoing. |
 | [`nish:unsafe`](nish-unsafe.md) | Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, bytes copied out of and into C memory, and the errno a C call left. |
 
@@ -187,6 +188,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
+| [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, a mesh in a shared pool, and one buffer of instances. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
@@ -206,11 +208,16 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
+| [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
+| [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
+| [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 
 ### Concurrency
 
 | Module | |
 | --- | --- |
+| [`nish/host/datagram`](host/datagram.md) | `nish/host/datagram` on a native target, where no page runs the game and so nothing pumps a session: the same exports as the `wasm32` module, which is the one the reference describes, and a `datagramConnect` that answers `false` with `DATAGRAM_UNSUPPORTED`. |
+| [`nish/host/datagram.wasm32`](host/datagram.wasm32.md) | Unreliable datagrams for a game built for `wasm32`, over one WebTransport session pumped by the page that runs it. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |
@@ -258,7 +265,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/http2`](net/http2.md) | The server side of an HTTP/2 connection (RFC 9113): the connection preface, SETTINGS and their acknowledgement, the stream state machine of §5.1, flow control on the connection and on every stream with WINDOW_UPDATE, PING, RST_STREAM, GOAWAY with the last stream identifier, header blocks across CONTINUATION frames decoded by `nish/net/hpack`, and extended CONNECT (RFC 8441). |
 | [`nish/net/http3-frame`](net/http3-frame.md) | The frames and stream types of HTTP/3 (RFC 9114 §6.2, §7): frame headers, SETTINGS, the one-identifier frames (GOAWAY, MAX_PUSH_ID, CANCEL_PUSH), and which types are HTTP/2's reserved ones or unknown. |
 | [`nish/net/http3-server`](net/http3-server.md) | HTTP/3 over QUIC on one UDP socket: a pool of slots, each a reusable `QuicConnection` with an `Http3Connection` beside it, a `QuicListener` in front for the datagrams no slot owns, for a program that owns its readiness loop. |
-| [`nish/net/http3`](net/http3.md) | The server side of an HTTP/3 connection (RFC 9114) on the streams of a `QuicConnection` (`nish/net/quic`): the control stream and SETTINGS both ways, the QPACK encoder and decoder streams (opened, at dynamic table capacity 0), requests and responses on bidirectional streams with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes. |
+| [`nish/net/http3`](net/http3.md) | The server side of an HTTP/3 connection (RFC 9114) on the streams of a `QuicConnection` (`nish/net/quic`): the control stream and SETTINGS both ways, the QPACK encoder and decoder streams, requests and responses on bidirectional streams with their bodies streamed both ways, GOAWAY, and RFC 9114's error codes. |
 | [`nish/net/multipart-random`](net/multipart-random.md) | The boundary `nish/net/multipart`'s `MultipartWriter` frames a body with, drawn from the operating system's CSPRNG, and a `finish` that draws another when a part holds it. |
 | [`nish/net/multipart`](net/multipart.md) | A `multipart/form-data` body read part by part, as an HTML form with a file input sends it (RFC 7578, framed by RFC 2046 §5.1.1), and one written for `fetch` to send (`MultipartWriter`, below). |
 | [`nish/net/oidc`](net/oidc.md) | Verify a JWT from an OpenID Connect issuer: find the issuer's keys through discovery (OpenID Connect Discovery 1.0), read its JWK Set (RFC 7517, RFC 7518 §6, RFC 8037), follow its key rotation, and check a token's signature and claims with `nish/crypto/jwt`. |
@@ -268,7 +275,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/postgres`](net/postgres.md) | The client side of PostgreSQL's frontend/backend protocol, version 3.0: a sans-IO connection that writes the frontend's messages into an output buffer and reads the backend's from an input buffer, for a program that owns its socket (`nish:net`) and its loop. |
 | [`nish/net/prefork`](net/prefork.md) | Run a server on every core: a supervisor process that starts one worker process per core, restarts one that dies, and stops them all on SIGTERM or SIGINT (`docs/wp42-multicore-server.md` §2.3). |
 | [`nish/net/protobuf`](net/protobuf.md) | Protobuf's wire format, without a schema: a reader that walks the fields of a message held in a `u8[]` span, and a writer that appends fields to a caller's buffer. |
-| [`nish/net/qpack`](net/qpack.md) | QPACK, the field compression of HTTP/3, as RFC 9204 defines it with a dynamic table of capacity 0: the Appendix A static table, the §4.1.1 prefixed integer up to 62 bits, the §4.1.2 string literal with an N-bit prefix, the §4.5 field-line representations under a Required Insert Count of 0, and what the encoder and decoder streams of §4.2 may carry when neither side ever inserts. |
+| [`nish/net/qpack`](net/qpack.md) | QPACK, the field compression of HTTP/3, as RFC 9204 defines it for an endpoint whose decoder has a dynamic table of capacity 0 and whose encoder keeps one field in the peer's: the Appendix A static table, the §4.1.1 prefixed integer up to 62 bits, the §4.1.2 string literal with an N-bit prefix, the §4.5 field-line representations, and what the encoder and decoder streams of §4.2 carry. |
 | [`nish/net/quic-conn-ack`](net/quic-conn-ack.md) | The packet numbers one QUIC packet number space has received, kept as ranges, which is what duplicate detection reads (RFC 9000 §12.3) and what an ACK frame is written from (§13.2, §19.3). |
 | [`nish/net/quic-conn-cid`](net/quic-conn-cid.md) | A QUIC connection's connection-ID table (RFC 9000 §5.1): the IDs this endpoint issued, which a datagram is routed by, and the ones the peer issued, which this endpoint sends to. |
 | [`nish/net/quic-conn-params`](net/quic-conn-params.md) | QUIC's transport parameters (RFC 9000 §18), the bytes each endpoint carries in TLS's `quic_transport_parameters` extension (RFC 9001 §8.2), encoded and parsed. |
@@ -320,6 +327,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/pki-roots-host.windows`](crypto/pki-roots-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `pki-roots-host.ts` (`docs/wp79-windows-target.md` §3.3). Windows has no `lstat` mode to ask and keeps its roots in the `ROOT` system store rather than in a bundle file, so both answers come from Win32 here. |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |
 | [`nish/crypto/pki`](crypto/pki.md) | Whether the certificate chain a TLS server sent leads to a root the program trusts and names the host it dialled: RFC 5280 §6 path validation and RFC 6125 §6 hostname matching, at the instant the caller gives. |
+| [`nish/crypto/public-suffix`](crypto/public-suffix.md) | Whether a domain name is a public suffix: a name such as `com` or `co.uk`, directly under which anyone may register a name of their own. |
 | [`nish/crypto/rsa-sign`](crypto/rsa-sign.md) | An RSA private key of 2048 to 4096 bits held as a `Secret`, and RSASSA-PSS signing with SHA-256 under it (RFC 8017 §8.1.1, the TLS 1.3 scheme `rsa_pss_rsae_sha256`), in constant-time arithmetic. |
 | [`nish/crypto/rsa`](crypto/rsa.md) | RSA signature verification: RSASSA-PKCS1-v1_5 and RSASSA-PSS over SHA-256, SHA-384 and SHA-512, under a public key read from its DER. |
 | [`nish/crypto/scram`](crypto/scram.md) | The arithmetic of a SCRAM-SHA-256 client, as RFC 5802 §3 defines it with SHA-256 for `H` and `HMAC` (RFC 7677 §3): |

@@ -26,9 +26,10 @@
 // `IMPLICIT`, read for every program, and `nish/temporal` for a file that names
 // `Temporal`, the checker's own test. `nish:secret` and `nish:region` are the
 // two builtins with source behind them, `std/secret.ts` and `std/region.ts`
-// (`resolveSpecifier` in src/driver/compilation.ts). Every other `nish:x` module is
-// built into the compiler and has no file, and anything else is left alone. The compiler is the authority on what an import means: a file
-// this misses is a "not part of the standard library" or "cannot read"
+// (`resolveSpecifier` in src/driver/compilation.ts), and `nish:string`'s source
+// is in the compiler. Every other `nish:x` module is built into the compiler
+// and has no file, and anything else is left alone. The compiler is the
+// authority on what an import means: a file this misses is a "not part of the standard library" or "cannot read"
 // diagnostic from the compiler, never a wrong program.
 
 /** Where the library lives in the in-memory filesystem, and in an install. */

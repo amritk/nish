@@ -139,6 +139,8 @@ and the language specification.
 
 To see Nish draw, the [gfx demos](https://demos.nishlang.com/) run Nish
 programs compiled to WebAssembly in the browser, on WebGPU.
+To try a program of your own without installing anything, open
+[the playground](using-nish/playground.md).
 
 ## Every page
 
@@ -168,9 +170,11 @@ programs compiled to WebAssembly in the browser, on WebGPU.
   [SQLite](using-nish/sqlite.md),
   [stored credentials](using-nish/credentials.md),
   [signals](using-nish/signals.md),
+  [native UI](using-nish/ui.md),
   [drawing with the GPU](using-nish/gpu.md),
   [terminal programs](using-nish/terminal.md),
   [the sandbox](using-nish/sandbox.md),
+  [the playground](using-nish/playground.md),
   [compression](using-nish/compression.md) and
   [going back to TypeScript](using-nish/to-typescript.md).
 - **Networking** — [sockets](using-nish/networking.md),

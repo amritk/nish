@@ -296,6 +296,7 @@ shown).
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
+| [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
 | [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read |
@@ -867,9 +868,11 @@ window you gave it.
 - **Skipping.** `skipValue()` steps over whatever value comes next, however
   deeply it nests: use it for a field you do not want.
 - **Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
-  (1 MiB), in one number (256) and in the whole input (16 MiB). Each limit
-  has its own error code, and you can lower or raise each field before you
-  make the tokenizer.
+  (1 MiB), in one number (256) and in the whole input (16 MiB). Each of
+  the four has its own error code, and you can lower or raise each field
+  before you make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
+  [`constraints`](#checking-values-as-they-are-read-constraints), and a value
+  past it fails with `JSON_DECODE_CONSTRAINT`.
 - **Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
   both, and what to do with the second is your decision.
 
@@ -1596,8 +1599,14 @@ keyword a field's type cannot take, a value of the wrong kind, a `minimum`
 above its `maximum` (and the same for the lengths, item and property counts), a pattern `nish/regex` cannot compile and a format
 `nish/json-format` does not know. A `NaN` fails every bound, a `null` in a
 `| null` field is not checked, and the first failure in the document is the
-one reported. A pattern is compiled on each check and matches in time
-linear in the string. Encoding checks nothing, and a field with no
+one reported. A decoder compiles a pattern the first time it checks
+it and keeps it, so for many inputs keep one decoder and `reset` it. A match
+takes time linear in the string. `multipleOf` on an `f64`
+or a `JsonNumber` divides the number's text digit by digit, and `1e1000000` is
+nine bytes and a million digits, so `JsonLimits.maxMultipleOfSteps`
+(16,777,216) bounds what one input can spend on it: past that a value fails
+its `multipleOf`. Raise it for a large body of numbers with long exponents,
+and lower it to spend less on a hostile one. Encoding checks nothing, and a field with no
 constraints gets no check: the checks live in `nish/json-constraints`, which
 is linked only into a program whose classes give `constraints`, and is never
 imported by hand.
@@ -1888,8 +1897,15 @@ Each of them refuses rather than guessing, `jsonNumberCompare` and
   hostile schema or document from costing a billion steps.
 
 A comparison costs the digits of the two texts; `multipleOf` costs the
-value's digits from its first to the divisor's last place, times the
-divisor's digits past eighteen, and never more than the bound.
+value's digits from its first to the divisor's last place, times all the
+divisor's digits when it has more than eighteen, and never more than the bound.
+
+To bound many divisions together, read each number once and ask what it costs
+first. `JsonNumberString` is a number's text in a string and `JsonNumberBytes`
+one inside a `u8[]`, not copied; `JsonNumberParts` is either of them read.
+`jsonNumberDivideSteps(v, d)` answers the steps a division would take, and
+`jsonNumberDivide(value, v, by, d)` what `jsonNumberMultipleOf` answers. Hand it
+the same texts the parts were read from: with others the call may not return.
 
 ## `nish/json-equal`
 
@@ -2173,13 +2189,17 @@ them; each has a `YAML_ERR_*` code, named by `yamlErrorName` the way other
 YAML tools name it, `diagnosticIsWarning`, a message and its range, sorted by
 where it starts. An error means the text is not valid YAML; a warning means it
 is valid and probably not what was meant, such as `!!int x`. A map that
-repeats a key is an error, `DUPLICATE_KEY`.
+repeats a key is an error, `DUPLICATE_KEY`. So is a text whose aliases in map
+keys and `%TAG` prefixes spell out more than 4 MiB plus 16 times its own
+length: `EXPANSION_LIMIT`, once per document.
 
 **Options.** `parseYamlWith(text, options)` takes a `YamlOptions`:
 `maxDepth` (how deeply collections nest before `DEPTH_LIMIT`, 1000 by
 default; a value outside 1 to 1000 is a mistake in the program, so
 `parseYamlWith` panics on it; `parseYaml` has no such site, so it builds
-under `--deny-panics`), `uniqueKeys`, `merge` (whether a plain `<<`
+under `--deny-panics`), `uniqueKeys` (report a map that repeats a key; on by
+default; past `EXPANSION_LIMIT` keys are not compared, so the stream's
+`uniqueKeys` answers `false`), `merge` (whether a plain `<<`
 key is a merge key: exempt from the duplicate check, checked for `BAD_MERGE`
 and followed by paths; on by default), `keepComments` (keep every comment's
 range, for `commentCount` and `comment`) and `firstDocumentOnly` (warn
@@ -3435,6 +3455,123 @@ export const main = (): i32 => {
 };
 ```
 
+## `nish/host/datagram`
+
+`nish/host/datagram` gives a game built with `--target wasm32` one WebTransport
+session's datagrams: messages that may be lost, repeated or late, and that
+never wait behind one another. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its requests into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+them between steps.
+
+| Call | Does |
+| --- | --- |
+| `datagramConnect(url, certHash)` | asks the page to open a session; `false` when one is open, on its way or asked for, the URL is past 1,024 bytes, or `certHash` is neither empty nor 32 bytes |
+| `datagramSend(src, at, n)` | queues `n` bytes of `src` from `at` as one datagram; `false` when it was not queued |
+| `datagramReceive(dst, at)` | copies the oldest datagram into `dst` and answers its length, `DATAGRAM_EMPTY` (-1) with none waiting, or `DATAGRAM_SHORT` (-2) when `dst` is too small (the datagram stays) |
+| `datagramState()` | `DATAGRAM_IDLE`, `DATAGRAM_CONNECTING`, `DATAGRAM_OPEN` or `DATAGRAM_CLOSED` |
+| `datagramMaxSize()` | the longest datagram the path takes now, in bytes; 0 with no session |
+| `datagramDropped(way)` | how many datagrams the page dropped since the connect: `DATAGRAM_SENT` for the game's own, `DATAGRAM_RECEIVED` for the server's |
+| `datagramCloseReason()` | why there is no session, once the state is `DATAGRAM_CLOSED` |
+| `datagramCloseCode()` | the code the session was closed with, when the reason is `DATAGRAM_ENDED` |
+| `datagramLastError()` | why the last connect or send answered `false`: `DATAGRAM_TOO_LONG`, `DATAGRAM_BAD_HASH`, `DATAGRAM_UNSUPPORTED`, or 0 for a reason that may pass |
+| `datagramClose(code)` | asks the page to close the session with a code of the application's own, 0 or more; takes back a connect the page has not acted on |
+
+The page acts between steps. After `datagramConnect` answers `true` the state
+reads `DATAGRAM_CONNECTING`, and a later step sees it move. A `nish/gfx` page
+acts between frames, and a frame may hold several steps. A whole URL must be
+`https:`, and the page refuses any other. Anything else is read against the
+page's own URL, as a link's is, and over `https:`: `/path` is the page's own
+host, and `//host/path` is another one. Browsers read other spellings as `//`
+too, such as `/\host`, so do not build the URL from untrusted text. `certHash`
+is the SHA-256 of a self-signed certificate, for a server with no other kind; an
+empty array asks for the browser's normal check. A browser accepts a pinned hash
+only for an ECDSA P-256 certificate valid for at most 14 days.
+
+A session that cannot be opened is a state, not an error. The close reasons:
+
+| Reason | Means |
+| --- | --- |
+| `DATAGRAM_ENDED` | one side closed the session |
+| `DATAGRAM_UNAVAILABLE` | this browser has no WebTransport |
+| `DATAGRAM_REFUSED` | the page refused the URL, or the server or its certificate failed the handshake |
+| `DATAGRAM_TIMED_OUT` | the server had not answered after 8 seconds |
+| `DATAGRAM_LOST` | an open session ended without a close |
+
+The game can then open `nish/host/socket` instead;
+[Datagrams, when late is worthless](browser-games.md#datagrams-when-late-is-worthless)
+shows both together.
+
+Nothing is queued without bound, and nothing closes the session for falling
+behind. The page keeps the newest 64 datagrams that arrived since the last step
+and drops the oldest past that. What it has already moved into the module (up
+to 64 KiB) stays until the game reads it, so read until `DATAGRAM_EMPTY` on
+every step.
+
+One step can send 16 KiB, counting 4 bytes more for each datagram, and past
+that `datagramSend` answers `false`. In a `nish/gfx` program the steps of one
+frame share that. The page hands the datagrams to the browser in order when the
+step ends, and the browser holds up to 64 it has not sent. (In Safari 26.4 to
+27.2 and Firefox before 160 it may hold fewer, and slow frames can lose
+datagrams.) Past that, old datagrams make way for new ones: once the game sends
+again, the page drops what has waited over 50 ms. Closing drops what has not left
+yet, which may be all that the step that calls `datagramClose` sent, so send last
+words a few steps earlier. `datagramDropped` counts what the page drops and what the browser
+refuses. What the browser drops later, the network or the server loses is not
+known, and a send that answered `false` is not counted.
+
+Every byte `datagramReceive` hands over came from the network. Parse it as you
+would any untrusted input
+([`docs/security/host-datagram.md`](../../security/host-datagram.md)).
+
+The module adds about 82 KB of storage to a program that imports it. On a
+native target it compiles and every call answers: `datagramConnect` and
+`datagramSend` answer `false` with `DATAGRAM_UNSUPPORTED`, and the state stays
+`DATAGRAM_IDLE`. A native program that wants datagrams uses `nish/net`'s QUIC
+and WebTransport modules.
+
+<!-- nish:ok -->
+```ts
+import {
+  DATAGRAM_IDLE,
+  DATAGRAM_OPEN,
+  DATAGRAM_UNSUPPORTED,
+  datagramConnect,
+  datagramLastError,
+  datagramReceive,
+  datagramSend,
+  datagramState,
+} from "nish/host/datagram";
+
+const POSITION: readonly u8[] = [1, 0, 10, 0, 20];
+
+// Called once a step by the page's loop; answers how many datagrams it read.
+const step = (message: u8[]): i32 => {
+  let received: i32 = 0;
+  if (datagramState() === DATAGRAM_IDLE) {
+    // `[]`: no pinned certificate, the browser's normal check.
+    datagramConnect("/play", []);
+  }
+  if (datagramState() === DATAGRAM_OPEN) {
+    datagramSend(POSITION, 0, 5);
+  }
+  // A limit, so that a flood cannot hold up a step: the rest wait for the next.
+  while (received < 64 && datagramReceive(message, 0) >= 0) {
+    received += 1;
+  }
+  return received;
+};
+
+export const main = (): i32 => {
+  const message: u8[] = new Array<u8>(2048);
+  const received: i32 = step(message);
+  // Natively there is no page, and the module says so.
+  console.log(datagramLastError() === DATAGRAM_UNSUPPORTED);
+  console.log(received);
+  return 0;
+};
+```
+
 ## `nish/base64`
 
 `nish/base64` writes standard base64 (RFC 4648 §4): the alphabet
@@ -3718,6 +3855,20 @@ values and effects that a `Store` makes from it, handlers that write many
 signals as one step, and a `Scope` that frees everything made inside it. Only
 what a change reaches runs again. It has a page of its own,
 [Signals](signals.md).
+
+## `nish/ui/node` and `nish/ui/dirty`
+
+A tree of rows, columns and texts that you build once: each property is set to a
+value (`gap(8)`) or bound to a signal (`bindGap(gap.ref)`), and a change marks
+only what the next frame has to lay out or paint. It has no window yet. It has a
+page of its own, [Native UI](ui.md). [`nish/ui/app`](#nishuiapp) gives it the window.
+
+## `nish/ui/app`
+
+Runs a `nish/ui/node` tree in a window, on `nish/gfx`'s frame loop: a `UiApp`
+asks for a frame at the first change, so a program that waits for events sleeps
+until there is one. Your program draws the nodes in its `painter`. See
+[A tree in a window](ui.md#a-tree-in-a-window).
 
 ## `nish/credential`
 

@@ -1,0 +1,14 @@
+PASS  a binding made in a scope inside an effect runs
+PASS  when the effect runs again the old row is not bound
+PASS  and a node bound by every run follows once
+PASS  without a refusal
+PASS  and fifty runs make no more graph nodes than two
+PASS  the inner scope can be ended alone
+PASS  which leaves what is outside it
+PASS  the effect takes the rest with it
+PASS  so nothing follows
+PASS  one graph has one Ui
+PASS  a write on one graph marks its tree
+PASS  and not the other
+PASS  which has its own
+ui_bind_scopes: 13 passed, 0 failed, 0 skipped

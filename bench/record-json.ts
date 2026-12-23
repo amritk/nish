@@ -69,8 +69,8 @@ class Out {
 
   /** Every byte of `src`, one `byte` each. */
   raw(src: readonly u8[]): void {
-    for (let k: i32 = 0; k < toI32(src.length); k++) {
-      this.byte(toI32(src[k]))
+    for (const el of src) {
+      this.byte(toI32(el))
     }
   }
 
@@ -111,8 +111,8 @@ class Out {
   /** The ASCII bytes of `src` as a JSON string with its quotes, escaped as `JSON.stringify` escapes them. */
   string(src: readonly u8[]): void {
     this.byte(34)
-    for (let k: i32 = 0; k < toI32(src.length); k++) {
-      const b: i32 = toI32(src[k])
+    for (const x of src) {
+      const b: i32 = toI32(x)
       if (b === 34 || b === 92) {
         this.byte(92)
         this.byte(b)

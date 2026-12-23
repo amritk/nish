@@ -4,6 +4,7 @@
 //   node scripts/changelog-gen.mjs --version 0.2.0 [--from <ref>] [--to <ref>]
 //                                  [--write] [--stdout md|json]
 //                                  [--include-unconventional]
+//   node scripts/changelog-gen.mjs --last-tag   # the tag the range starts at
 //
 // Writes `changelog/<version>.json` — the structured record — and renders
 // Markdown from it for CHANGELOG.md and the GitHub release notes. JSON is the
@@ -129,25 +130,44 @@ const KNOWN_TRAILERS =
  */
 const SQUASH_RULE = /\n[ \t]*\n[ \t]*-{3,}[ \t]*$/
 
-const git = (args, quiet = false) =>
+/**
+ * The Release PR's own merge. The tag is on the commit that pull request
+ * tested (scripts/release-lock.mjs), so its squash is the one commit after
+ * the tag that belongs to the release before.
+ */
+const RELEASE_MERGE = /^chore\(release\): \d+\.\d+\.\d+ \(#\d+\)$/
+
+const git = (args) =>
   execFileSync("git", args, {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
-    // `git describe` with no tags writes "fatal: No names found" to stderr and
-    // exits non-zero. That is an answer here, not a failure, so it is caught
-    // below -- but inheriting stderr would print a fatal error during a run
-    // that succeeded, which is how a green log gets read as a broken one.
-    stdio: quiet ? ["ignore", "pipe", "ignore"] : undefined,
   })
 
-/** The previous release tag, or undefined when this is the first release. */
+/**
+ * The previous release tag, or undefined when this is the first release: the
+ * newest `v*` tag that is not above the version in package.json.
+ *
+ * By version rather than by `git describe`, which only finds a tag in HEAD's
+ * history. A release's tag is on the Release PR's head, and a squash merge
+ * leaves that commit out of main's, so `describe` would answer the last
+ * release from before that was so, for good. The range still works:
+ * `<tag>..HEAD` is what main has that the tagged commit does not.
+ */
 const lastTag = () => {
-  try {
-    return git(["describe", "--tags", "--abbrev=0", "--match", "v*"], true).trim() || undefined
-  } catch {
-    return undefined // no tags yet: the first release covers the whole history
+  const ceiling = parseVersion(pkgVersion)
+  let newest
+  for (const tag of git(["tag", "--list", "v*"]).split("\n")) {
+    const parsed = parseVersion(tag.slice(1))
+    if (
+      parsed &&
+      !(ceiling && compareVersions(parsed, ceiling) > 0) &&
+      !(newest && compareVersions(parsed, newest.parsed) <= 0)
+    ) {
+      newest = { tag, parsed }
+    }
   }
+  return newest?.tag
 }
 
 /**
@@ -294,6 +314,9 @@ const collect = (fromRef, toRef, withUnconventional = false) => {
       continue
     }
     const [sha, author, date, subject, body = ""] = text.split("\x00")
+    if (RELEASE_MERGE.test(subject)) {
+      continue
+    }
     const { prose: rawProse, trailers } = splitTrailers(body)
     const t = parseTrailers(trailers)
     skipShas.push(...t.skipShas)
@@ -545,6 +568,10 @@ if (fromJson) {
 }
 
 const pkgVersion = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version
+if (argv.includes("--last-tag")) {
+  process.stdout.write(`${lastTag() ?? ""}\n`)
+  process.exit(0)
+}
 const version = flag("version", pkgVersion)
 const from = flag("from", lastTag())
 const to = flag("to", "HEAD")

@@ -13,6 +13,11 @@
 //     --avx2             adds the `nish (avx2)` column, under NISH_SHA256=avx2:
 //                        the runtime's AVX2 and BMI2 body, which a CPU with
 //                        those and no SHA-NI runs by default (README.md)
+//     --multibuffer      adds the `openssl 8 lanes` column to the block cases,
+//                        OpenSSL's 8-lane AVX2 body on eight messages at once
+//                        (multibuffer.c), and prints after each how many of the
+//                        lanes must be full before it beats each other column;
+//                        needs AVX2 and a static libcrypto (libssl-dev's)
 //     --validate         builds, runs every column once on every case and
 //                        holds it to the case's checksum, and times nothing
 //     --binary [name=]<path>
@@ -21,7 +26,7 @@
 //                        as main.ts built from `main`'s std/ (README.md)
 //     --variant <spec>   main.ts against a rewrite of sha256Compress as a
 //                        column (repeatable), under NISH_SHA256=soft: parts
-//                        from variants.mjs joined by `+`, as locals+maj+nested
+//                        from variants.mjs joined by `+`, as oldmaj+oldsigma
 //
 // The compiler reads `std/` from beside its own binary, so the columns time
 // that compiler's library: the seed's bundled std/ under
@@ -87,6 +92,8 @@ const CASES = [
   { label: "hs256 sign+verify", kernel: "hs256", size: 0, known: "e1ecf09b", blocks: null, openssl: false },
   { label: "pbkdf2 1000", kernel: "pbkdf2", size: 1000, known: "8695dfb7", blocks: null, openssl: false },
 ]
+/** How many messages the --multibuffer column hashes in one call. */
+const LANES = 8
 /** The nanoseconds a calibrated run of the slowest Nish column aims at. */
 const TARGET_NS = 200e6
 
@@ -100,6 +107,7 @@ const soft = { NISH_SHA256: "soft" }
 let rounds = 11
 let validate = false
 let avx2 = false
+let multibuffer = false
 const cpuFlags = []
 const binaries = []
 const variants = []
@@ -125,6 +133,8 @@ for (let i = 2; i < argv.length; i++) {
     cpuFlags.push("--cpu", name)
   } else if (argv[i] === "--avx2") {
     avx2 = true
+  } else if (argv[i] === "--multibuffer") {
+    multibuffer = true
   } else if (argv[i] === "--validate") {
     validate = true
   } else if (argv[i] === "--variant") {
@@ -211,6 +221,11 @@ const realCompiler = (file) => {
 
 const cpuinfo = fs.readFileSync("/proc/cpuinfo", "utf8")
 const cpuHas = new Set((/^flags\s*:\s*(.*)$/m.exec(cpuinfo)?.[1] ?? "").split(/\s+/))
+
+// Without AVX2 sha256_multi_block runs four lanes at a time, under the same checksums.
+if (multibuffer && !cpuHas.has("avx2")) {
+  fail("--multibuffer: this CPU lacks avx2, so sha256_multi_block would run its 4-lane body")
+}
 
 // A runtime from before the AVX2 body reads only NISH_SHA256=soft, and any
 // runtime gives the Nish body on a CPU without AVX2 and BMI: either way the
@@ -327,6 +342,14 @@ run(
   ["-O2", "-I", "bench/crypto/lib", "bench/sha256-block/openssl.c", "-lcrypto", "-o", rel(ossl)],
   "building openssl.c"
 )
+const lanes = path.join(outDir, "multibuffer")
+if (multibuffer) {
+  run(
+    "clang",
+    ["-O2", "-I", "bench/crypto/lib", "bench/sha256-block/multibuffer.c", "-l:libcrypto.a", "-o", rel(lanes)],
+    "building multibuffer.c, which needs a static libcrypto"
+  )
+}
 const tsc = path.join(outDir, "tsc")
 run("clang", ["-O2", "bench/sha256-block/tsc.c", "-o", rel(tsc)], "building tsc.c")
 const tscHz = Number(/^tsc_hz (\d+)$/m.exec(run(tsc, [], "tsc"))?.[1])
@@ -348,6 +371,10 @@ const columns = [
   { id: "openssl scalar", bin: ossl, env: { [IA32CAP]: MASK.scalar }, nish: false },
   { id: "openssl avx2", bin: ossl, env: { [IA32CAP]: MASK.avx2 }, nish: false },
   { id: "openssl (sha-ni)", bin: ossl, env: {}, nish: false },
+  // `lanes`: its ns a block are ns for a block of all eight lanes.
+  ...(multibuffer
+    ? [{ id: "openssl 8 lanes", bin: lanes, env: { [IA32CAP]: MASK.avx2 }, nish: false, lanes: true }]
+    : []),
 ]
 
 /** One run under bench/crypto/README.md's contract: `{ checksum, ns }`. */
@@ -440,7 +467,7 @@ if (!validate) {
   console.log("")
 }
 
-const columnsOf = (c) => columns.filter((col) => col.nish || c.openssl)
+const columnsOf = (c) => columns.filter((col) => (col.lanes ? c.kernel === "block" : col.nish || c.openssl))
 for (const c of CASES) {
   for (const col of columnsOf(c)) {
     const r = runOnce(col, c, 1)
@@ -491,7 +518,7 @@ for (const c of CASES) {
         spread,
         cyc(lo),
         cyc(m),
-        col.id === "nish-soft" ? "" : pct(base, m),
+        col.id === "nish-soft" || col.lanes ? "" : pct(base, m),
       ])
     )
   }
@@ -501,6 +528,23 @@ for (const c of CASES) {
         Math.abs(median(times.get("nish-soft-copy")) / base - 1) * 100
       ).toFixed(1)}%`
   )
+  if (multibuffer && c.kernel === "block") {
+    // Eight lanes cost one call however many are full: k ready messages win
+    // once k of the other body's blocks take longer than that call's.
+    const call = times.get(cols.find((col) => col.lanes).id)
+    const need = (ratio) => Math.floor(ratio) + 1
+    console.log(`${"".padEnd(WIDTHS[0])} messages ready before 8 lanes win (medians; range over the rounds):`)
+    for (const col of cols.filter((x) => !x.lanes)) {
+      const ts = times.get(col.id)
+      const ratios = ts.map((t, i) => call[i] / t)
+      const each = ratios.map(need)
+      const k = need(median(call) / median(ts))
+      console.log(
+        `${"".padEnd(WIDTHS[0])} ${col.id.padEnd(WIDTHS[1])} ${k}${k > LANES ? `, more than the ${LANES} lanes` : ""} (${Math.min(...each)} to ${Math.max(...each)}); ` +
+          `a call is ${median(ratios).toFixed(2)} of its blocks`
+      )
+    }
+  }
 }
 console.log(
   `\nspread is (max - min) / median over the rounds; the band is nish-soft-copy's median against nish-soft's,` +

@@ -1998,7 +1998,8 @@ spelling; the two compile to identical IR, instruction for instruction
   each of which the block form has always had.
 - **A capture-free top-level function is a value** in either spelling: a
   name bound to a non-generic, non-async function this program defines, with
-  no rest parameter, is a value of its function type, so
+  no rest parameter, no default, no function parameter and no `MutexGuard`
+  parameter, is a value of its function type, so
   `const alias = double` is a [function reference](#function-references). It
   can be held in a local, a field, an array element, a return value or a type
   alias, passed, called and compared with `===` and `!==`, and nothing else
@@ -2834,8 +2835,8 @@ and their `.ll` goldens are byte-identical files.
     enum or one of its member types: `readonly kind: Kind = Kind.If` stores the
     integer before the constructor runs, as a numeric literal would
     (`enum_member_type_slots`). Another enum's member, a member the enum does
-    not declare, a member given to a number field and any other dotted
-    initializer are refused (`reject_enum_member_type_field_init_enum`,
+    not declare, a member given to a number field, and a value of the enum
+    given to a field of one member are refused (`reject_enum_member_type_field_init_enum`,
     `_field_init_level`, `_field_init_unknown`, `_field_init_i32`,
     `_field_init_dotted`).
   - **Typed JSON refuses a member-typed field** (`tests/cases/json_reject_enum_member`):
@@ -3617,32 +3618,51 @@ class Point {
 
 - **Fields** need a type annotation (`` Field `x` of class `Point` needs a type annotation ``,
   `tests/cases/reject_cls_field_no_type`). An initializer is one of
-  (`tests/cases/cls_initializers`, `cls_field_init`):
+  (`tests/cases/cls_initializers`, `cls_field_init`, `cls_field_init_evaluated`,
+  `cls_field_init_new`, `cls_field_init_no_ctor`, `cls_field_init_shadow`):
   - a literal (a number, a negated number, a string, or a boolean) of the
     field's type, or `null`, or an enum member;
   - `[]` when the field's type is an array (`kind: i32[] = []`): a fresh,
     empty array of the declared element type, one per object;
-  - `new C(args)` (`child: Leaf = new Leaf(0)`) where `C` is a class with no
-    type parameters and the field's type is `C` or `C | null` (not a union or
-    interface `C` converts to), and each argument is itself a literal or enum
-    member of its parameter's type.
+  - any other expression of the field's type that reads neither `this` nor
+    the constructor's parameters or locals: a call (`id: i32 = nextId()`), a
+    `new` of a collection (`seen: Map<string, i32> = new Map<string, i32>()`,
+    `cells: i32[] = new Array<i32>(16)`), an array literal with elements, a
+    `new` of a class whose arguments are computed, a module constant.
 
-  **An initializer reads nothing.** It may not name `this`, a constructor
-  parameter, another field, a local or a module constant; an argument of its
-  `new` is a literal too. Anything else, a call that is not `new` included,
-  is `initializers must be literals` *(CLI only)*
-  (`reject_cls_field_init_call`, `reject_cls_field_init_new_arg`), and a `new`
-  of a generic, handle or layout class is refused the same way
-  (`reject_cls_field_init_new_generic`). Assign a value computed from those
-  in the constructor. The constructor stores every initializer before the
-  first statement of its body, in declaration order; a class without a
-  constructor stores them at its `new`. So a class whose initializers
-  construct the class itself, directly or through another class's
+  The constructor runs every initializer before the first statement of its
+  body, in declaration order; a class without a constructor runs them at its
+  `new`. An initializer that names `this` is refused
+  (`` its initializer reads `this`, whose fields are not all stored when it runs ``,
+  `reject_cls_field_init_reads_this`), and so is one that names a parameter
+  or a local of the constructor, which the initializer runs before
+  (`` reads `size`, which the constructor declares ``,
+  `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
+  assign those in the constructor. A name an arrow in the initializer
+  declares itself is the arrow's from its declaration to the end of its
+  block, loop or `if` arm, whatever the constructor calls its own
+  (`cls_field_init_shadow`); read outside that, it is still the constructor's
+  (`reject_cls_field_init_reads_before_local`,
+  `reject_cls_field_init_reads_iterable`,
+  `reject_cls_field_init_reads_other_arm`). A `new` of a handle class is
+  `initializers must be literals` *(CLI only)*
+  (`reject_cls_field_init_handle`), a field of a C struct layout takes no
+  initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,
+  `reject_cls_field_init_evaluated_layout`), and a field holding a
+  `Secret` takes only a literal (`` holds a secret, so its initializer must be a literal ``,
+  `reject_cls_field_init_secret`). A class kept in root storage still may
+  not reach a `Map` (`reject_cls_field_init_root_map`), and module storage
+  holds no class (`reject_cls_field_init_storage`). A class whose initializers
+  construct the class itself, directly or through another class's literal
   initializers, would construct forever, and is refused
-  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`),
+  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`,
+  `reject_cls_field_init_cycle_arg`),
   once per loop however many classes are on it (`tests/link/cls_field_init_cycle`).
+  Only a `new` written in an initializer is followed: one reached through a
+  call (`n = mk()`, where `mk` returns `new B()`) is not refused, and the
+  program recurses until its stack runs out, as any unbounded recursion does.
   An exported class with no constructor, and an exported generic class, has
-  its initializers run in the module that builds it, so a class they
+  its literal initializers run in the module that builds it, so a class they
   construct is exported too (`` `Pin` is not exported, but this class's
   initializers run in the module that builds it ``,
   `tests/link/cls_field_init_private`, `reject_cls_field_init_private`).
@@ -4297,7 +4317,9 @@ export const main = (): i32 => {
     (NL2501, `reject_fnarg_capture_nested`).
 
   An arrow given to `expose` or `exposeWith` still captures nothing (NL2335,
-  NL2589; `reject_secret_expose_capture`, `_forwarded`), an arrow handed on to
+  NL2589; `reject_secret_expose_capture`, `_forwarded`), nor does one given
+  to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith`, an
+  arrow handed on to
   a parallel form or `spawn` meets their rules where it runs
   (`reject_fnarg_capture_parallel_write`, `_spawn_write`,
   `tests/link/fnarg_capture_forward`), and a recursive function that passes
@@ -4353,8 +4375,9 @@ export const main = (): i32 => {
   other value is refused and named by its type,
   `` `n` is `i32`, which is not a function `` (`reject_fnarg_not_name`). The
   builtins that check the body they are handed — `parallelMap`,
-  `parallelMapInto`, `parallelReduce`, a scope's `spawn`, `expose`,
-  `exposeWith`, `region` and `enterWith` — take only a function or an arrow
+  `parallelMapInto`, `parallelReduce`, `parallelFrom`, a scope's `spawn`,
+  `expose`, `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`,
+  `child` and `childWith` — take only a function or an arrow
   named at the call, so a reference there is
   `` `h` is a function reference: `parallelMap` takes a top-level function or an arrow named at the call ``
   (NL2734, `tests/wordings/nl2734_fnref_to_function_parameter`). A generic function names no one function
@@ -4544,8 +4567,8 @@ export const main = (): void => {
   (`<callee>$fn.ref.<n>`), and every call whose argument holds the same set
   shares that instance, which calls through the set's dispatcher
   (`fnref_arg_set_shared`). A reference forwarded through such a parameter
-  into `parallelMap`, `parallelMapInto`, `parallelReduce`, a scope's `spawn`,
-  `expose`, `exposeWith`, `region` or `enterWith` is refused as one passed to
+  into one of the builtins that check the body they are handed, listed under
+  [Function parameters](#function-parameters), is refused as one passed to
   it directly is (`reject_fnarg_ref_parallel_forwarded`). A `Map`
   may hold an array of references or a nullable of either as its value
   (`fnref_map_array`, `fnref_map_nullable`); `??` on a nullable reference
@@ -5848,11 +5871,12 @@ export const main = (): i32 => {
   the scope joins; under Node each runs and stores where it is spawned. Two
   rules keep the program's meaning the same either way:
   - A `spawn`'s destination is a `const` local bound to a literal array or
-    `new Array(...)` in the same function, used only by index, `.length`, its
-    methods, a `for...of` and as a destination — never an argument, a task's
-    argument, a stored value or a returned one — so nothing else can reach it.
-    Anything else is
-    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, its methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
+    `new Array(...)` in the same function, used only by index, `.length`, a
+    `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
+    `join`, `set` or `fill` — never an argument, a task's argument, a stored
+    value or a returned one, and never through `slice` or a method that takes
+    a callback — so nothing else can reach it. Anything else is
+    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
     (`tests/cases/reject_thread_region_dst_not_fresh`, and
     `reject_thread_region_dst_as_arg` for one handed to a later task).
   - From the first statement of the block that holds a `spawn` on the scope
@@ -6325,8 +6349,8 @@ breaks one is refused with that rule's own code:
   read and stored directly — `g.value = g.value + 1` on a `Mutex<i32>` — and
   the store reaches the `Mutex` under Node as natively, because the guard is
   the `Mutex`'s own storage rather than a copy (`tests/link/thread_mutex_scalar`).
-- **R4: a store through a guard stores a scalar or a string, and no method is
-  called through it.** A number, a `boolean`, an enum or a `string`, into a
+- **R4: a store through a guard stores a scalar or a string, and the only
+  methods called through it are a string's.** A number, a `boolean`, an enum or a `string`, into a
   field or an element of an array that already exists:
   `` This stores `string[]` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined; build the value into the one the `Mutex` is made with, or store what it holds one at a time into slots that already exist, `g.value.names[i] = v[i]` ``
   (NL2468, `reject_mutex_guard_store`; `reject_mutex_guard_store_class` for a
@@ -6356,9 +6380,11 @@ breaks one is refused with that rule's own code:
   peaked at 89 MB against 11 MB for the same loop without the store. The
   record of those copies is one for the process, behind a lock of its own, so
   stores through two different `Mutex`es wait on each other while it is held.
-  `push` — which can move the array into the task's arena — and every other
-  method are
-  `` `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
+  A string's method, `g.value.name.indexOf("x")`, reads the copy, so it is
+  called as on any other string. `push` — which can move the array into the
+  task's arena — and every other method of an array, a `Map`, a `Set` or a
+  class are
+  `` `push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
   (NL2469, `reject_mutex_guard_push`). So a `Mutex<i32[]>` or a class with an
   `i32[]` field holds a histogram, sized when it is made.
 - **R5: one lock at a time, and nothing waited on while it is held.** Inside a
@@ -7277,7 +7303,10 @@ export const main = (): i32 => {
   is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
   and `nish/net/http-server`, leaves a proven call proven
-  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`). A
+  program that forwards to `copyBytes` or passes it as a value makes it all or
+  nothing instead (`std_bytes_copy_held_forward`, `std_bytes_copy_held_value`;
+  the [`contract`](#panic-sites) entry of Panic sites).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -10110,6 +10139,14 @@ divide with overflow` is simply unreachable on an unsigned type.
   `i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
   literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
   `tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](security/codegen.md), CG-1 and CG-2).
+  The fill is left out where nothing can read it: for a number or boolean `T`,
+  when the declaration `const a = new Array<T>(n)` is followed at once by
+  `for (let i = 0; i < n; i++) a[i] = e` (`i < a.length`, `++i` and
+  `i += 1` too, the body one store), and `e` names `a` nowhere and assigns
+  nothing (`src/analysis/fill-dead.ts`; `tests/cases/arr_nofill`, with each refused
+  shape in `arr_nofill_kept`). A pointer or record `T` keeps its fill.
+  In `nish/array`, `withCapacity(xs, n)` fills nothing and `grow(xs, n)` fills
+  only the new slots ([std/array](reference/array.md); `tests/cases/arr_with_capacity`, `arr_grow`, `arr_grow_bool`).
 - `new Int32Array(n)`, `new Float64Array(n)`, `new BigInt64Array(n)`: the
   same as `new Array<i32>(n)`, `new Array<f64>(n)`, `new Array<i64>(n)`, with
   the same lowering (`tests/cases/arr_typed_views`), and no `push` or `pop`
@@ -10338,10 +10375,14 @@ that, for a local and a path alike:
     ternary, a `while`, a string path, a generic class and f64 mode);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
-    `a[i] = v` reads `a` and `i`, runs `v`, then checks, so it is proved only if
-    `v` leaves `i` and `a` alone: `xs[i] = (i = 0)` keeps its check
-    (`arr_bounds_store_rhs`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A field store evaluates its receiver before
+    `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
+    only if `v` leaves alone `a`, every local the index reads and any length it
+    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
+    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
+    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
+    the last one proven. A field store evaluates its receiver before
     its value, and `g.hs[i].n = (i = 0)` is judged that way round
     (`arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
@@ -10472,8 +10513,21 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](#forbidden-constructs-phase-0-validator): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](#forbidden-constructs-phase-0-validator). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that is
+a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with such
+an operand to a binary operator or `~` (`reject_index_assignment`, and its
+`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
+operand of a unary `-` and a call's arguments are not looked into, so
+`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
+it needs `--allow-panics`. The array is read before the index, and a
+call in the index that may replace the array keeps the check. `a[i] = v` reads
+both before `v` and checks after it, so a call or a write in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`,
+`arr_index_bitwise_rewritten`).
 
 ### Array literals
 
@@ -10671,9 +10725,9 @@ enclosing function
 
 The builtins backed by the C runtime can be imported instead of reached for as
 globals. `nish:` is the only bare specifier the language accepts; but for
-`nish:secret` and `nish:region`, which have source behind them
-([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion)), it
-resolves to no file, and the import *renames a builtin rather than introducing one* —
+`nish:secret`, `nish:region` and `nish:string`, which have source behind
+them ([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion),
+[Builders](#builders-nishstring)), it resolves to no file, and the import *renames a builtin rather than introducing one* —
 the call checks through the same rule and emits the same IR as the global
 spelling, which `tests/run.js` pins by compiling `tests/cases/io_nish_import`
 and `io_nish_import_global` and comparing the two bodies.
@@ -10685,6 +10739,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:io`](reference/nish-io.md) | standard output and error, panic |
 | [`nish:secret`](reference/nish-secret.md) | secrets that are wiped |
 | [`nish:region`](reference/nish-region.md) | region allocation |
+| [`nish:string`](reference/nish-string.md) | building a long text piece by piece |
 | [`nish:net`](reference/nish-net.md) | sockets and the readiness loop |
 | [`nish:term`](reference/nish-term.md) | terminal input |
 | [`nish:unsafe`](reference/nish-unsafe.md) | unchecked access, wrapping arithmetic |
@@ -10710,12 +10765,15 @@ import of a [removed `…Result` name](#the-removed-result-names) is refused.
 `writeBytes`, `panic`.
 
 **[`nish:secret`](reference/nish-secret.md)** exports `Secret`, `secret`,
-`expose`, `exposeWith`, `wipe`. It is the one module with source behind it
+`expose`, `exposeWith`, `wipe`. It has source behind it
 ([Secrets](#secrets-nishsecret)).
 
 **[`nish:region`](reference/nish-region.md)** exports `Region`, `region`,
 `regionWith`, `enter`, `enterWith`, `free`. It has source behind it too
 ([Regions](#regions-nishregion)).
+
+**[`nish:string`](reference/nish-string.md)** exports `Builder`, `builder`.
+It is the third with source behind it ([Builders](#builders-nishstring)).
 
 **[`nish:net`](reference/nish-net.md)** exports `netAddress`,
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
@@ -12300,8 +12358,15 @@ Reference: [`nish:region`](reference/nish-region.md).
 | `enter(r, f)`, `enterWith(r, arg, f)` | `f(root)` (or `f(root, arg)`), allocating in the region |
 | `free(r)` | gives the region's memory back; `r` and every copy of it are dead. Freeing a parent frees its children first, deepest first; freeing a child unlinks it from its parent |
 
-`f` is an arrow or a named function, and an arrow captures nothing (NL2335),
-so the ways into a region are its root, `arg` and module state. The checker
+`f` is an arrow or a named function, and an arrow captures nothing: a local, a
+parameter or `this` of the function around it, read or assigned, is NL2335 in
+each of the six calls that take one (`tests/link/region_capture_refused`,
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). Where
+`f` is an arrow, an arrow written inside it that is not itself given to one of
+the six reads none of `f`'s own locals either, as in any arrow inside an arrow
+(NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
+arrows read its locals as any function's do.
+So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
@@ -12413,6 +12478,102 @@ what a callee answers from outside). A number, a `boolean`, an `enum` and a
   throw. `--emit-ts` output is different: the runtime it imports
   (`nish/runtime`) has no regions yet, so it refuses the module (NL4015,
   `reject_emit_ts_region`).
+
+### Builders: `nish:string`
+
+A builder collects text a piece at a time and keeps its bytes outside the
+arena. A loop that appends to a builder made before it therefore still gives
+its own memory back after every pass, where `s = s + piece` and
+`parts.push(piece)` hold every piece until the function returns.
+
+Reference: [`nish:string`](reference/nish-string.md).
+
+```ts
+import { builder } from "nish:string"
+
+const interfaceText = (name: string, fields: readonly string[]): string => {
+  const out = builder()
+  out.append(`export interface ${name} {\n`)
+  for (const field of fields) {
+    out.append(`  ${field}: string;\n`)
+  }
+  out.append("}\n")
+  return out.toString()
+}
+```
+
+| Export | Meaning |
+| --- | --- |
+| `builder()` | a new, empty `Builder`. It has no block of bytes until the first append or `reserve` |
+| `b.append(text)` | adds `text`. A template literal adds its parts one by one, with no temporary string |
+| `b.appendBytes(bytes, start, end)` | adds `bytes[start]` up to, but not including, `bytes[end]`; a range that is not `0 <= start <= end <= bytes.length` stops the program |
+| `b.appendBuilder(other)` | adds what `other` holds now; `other` may be `b` |
+| `b.toString()` | the text as a new string: one copy, in the arena. The builder can still be used |
+| `b.clear()` | empties the builder and keeps its block for the next text |
+| `b.reserve(bytes)` | makes room for `bytes` bytes in total, never less than it has |
+| `b.length` | how many UTF-8 bytes it holds |
+
+**`append` of a template literal builds no string for the literal.** Every part is evaluated
+first, from left to right, and then each is appended in order. A string part is
+copied into the builder, and a number is written straight into it, in the form
+the template would give it. A part that reads or appends to `b` itself runs
+before this `append` adds anything (`tests/cases/mem_builder_template`). A part
+whose value has to be computed as a string first, such as a call that answers
+one, still allocates that string.
+
+**A builder has no `close`.** It lives as long as the memory its `builder()`
+call allocated: the function, loop pass, `using a = arena()` block or
+`nish:region` that gives that memory back frees the builder's block too
+(`tests/cases/mem_builder_scopes`, `tests/cases/mem_builder_region`). A builder
+that is returned or stored in an object lives as long as that object, and one
+made where nothing gives memory back lives until the program ends. Code that
+makes no builder pays nothing: only a scope that may have made one checks, with
+one load and one compare, whether there is a block to free. `--emit-arena`
+lists those scopes under an optional `"builders"` key of the function's record,
+one `{"scope","line","column"}` each, where `scope` is `function`, `pass` or
+`block`; a function with none has no such key. A call that answers a string may
+also free the builders its callee left, and the key does not list those calls.
+
+| Refused | Code |
+| --- | --- |
+| `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2912** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
+| an import of the module as `nish/string` | **NL2917** (`builder_reject_std_name`) |
+| a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2913** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
+| the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
+| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
+| `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
+
+- **A capture is seen only on a function handed over by itself.** The type of a
+  function does not say what it captured, so one that captured a builder and
+  sits in a record or an array given to `spawn` is not refused. Do not hand one
+  to a task that way: the builder is still the spawner's.
+- **A function that frees its builders and calls itself keeps a stack frame for
+  every call.** Such a function is not turned into a loop
+  (`tests/cases/mem_builder_recursion`), and it need not make the builder
+  itself: calling a function that does is enough, even one that answers a
+  `string`. Write a deep recursion of that kind, such as
+  `return text(n).length + down(n - 1)`, as a loop.
+- **A `builder()` call is an allocation like any other.** One that outlives its
+  `using a = arena()` block or its region is refused with that construct's own
+  codes, NL2418 to NL2421 for the block and NL2609 and NL2610 for the region.
+- **`length` is the only field.** Any other name is an unknown field
+  (`reject_builder_field`), and a spread of a builder is refused
+  (`reject_builder_spread`).
+- **A builder holds at most 2,147,483,647 bytes.** An append past that stops
+  the program as running out of memory does, with exit status 1. A bad
+  `appendBytes` range stops it with
+  `slice out of range: [start, end) of length n`.
+- **An `appendBytes` range is the caller's to prove.** Its check is a caller
+  contract, so a call whose range the compiler can prove passes the default
+  build, and one it cannot is a panic site at that call, which `--allow-panics`
+  admits. Test the range first, or pass `0` and `bytes.length`.
+- Under Node, and in `--emit-ts` output, a builder is a list of parts that
+  `toString()` joins, and `length` still counts UTF-8 bytes. The one
+  difference is `appendBytes` with bytes that are not UTF-8, such as a range
+  that cuts a character in two: there each broken sequence reads back as U+FFFD,
+  where native code keeps the bytes as they are. `length` is the same in both.
 
 ### `process`
 
@@ -15955,8 +16116,12 @@ anything it would not otherwise have.
   for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
   `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
   number's text (an integer's is a remainder),
-  and a number too long to decide fails. A length counts code points. A
-  pattern is compiled on each check and matched in time linear in the
+  and a number too long to decide fails. Those divisions share
+  `JsonLimits.maxMultipleOfSteps` over one input (16,777,216 digit steps by
+  default, and a fresh budget after `reset`); a value whose division would pass
+  what is left fails its `multipleOf`, and spends nothing. A length counts code
+  points. A pattern is compiled once per decoder, the first time that decoder
+  checks it, kept over `reset`, and matched in time linear in the
   string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
   and value is checked where the class is declared (NL2894 to NL2900, in the
@@ -18515,8 +18680,9 @@ constructor holds one as a function does. A run may end in a **forward**: a
 call, alone or as a `const`'s value, into another function's contract whose
 arguments are the holder's own parameters of the same type or literals, so
 that contract's comparisons become the holder's own. A task, a generator, a
-function with a default or rest parameter, and a window or fault guard hold
-no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
+function with a default or rest parameter, a generic function, a method with
+type parameters, any method or constructor of a generic class, and a window
+or fault guard hold no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
 site of its own, which no contract proof stands in for: a run that tests
 `q < 0` first proves it (`tests/link/caller_contract_shapes`), and without
 that test a caller's `q = -2147483647` leaves it, and the `panic`, the
@@ -18545,18 +18711,34 @@ callee's (`caller_contract_rest_overflow`)
   `caller_contract_const_unproven`). `p === C` is false
   where the range leaves `C` out or, for `C` 0 or -1, where a guard like
   `if (by === 0) { return … }` kept `p` off it, and `p !== C` only where `p`
-  is `C` itself (`tests/link/caller_contract_const_eq`). The callee's `panic` is held only
-  when every call into it is proven and it is not exported to a host
-  (`caller_contract_exported`), passed as a value or dispatched
-  (`caller_contract_value`, `caller_contract_value_std`): then it is listed
-  proven at its own line and a call answers for it only through its
-  `contract` site. A forward's own call is proven exactly when its holder's
-  `panic`s would be held, so a forward a host may call holds nothing
-  (`caller_contract_exported_forward`). One call nothing proves leaves the
-  `panic` the callee's, and every call reaches it as any call does
+  is `C` itself (`tests/link/caller_contract_const_eq`). A guard on a
+  number field is not carried to a call that passes the field:
+  `longer(b.w, b.h)` behind `if (b.w < 0 || b.h < 0) { return 0 }` is
+  unproven. Copy the fields into locals first, then guard and pass the locals
+  (`ofFields` and `ofLocals` in `tests/link/no_panic_contract_and_index`).
+  The callee's own `panic` is listed proven, at its own line, only when every
+  call into it is proven; a call then answers for it only through its
+  `contract` site. One call nothing proves leaves the `panic` the callee's own
+  unproven site, which that call reaches through a plain `call` site
   (`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`,
   and `caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its
-  caller chooses). No call into one hides outside a function: a module
+  caller chooses). Every other call is judged alone: one whose guard proves
+  the comparisons keeps its proven `contract` site and cannot reach the
+  `panic`, even beside the unproven one
+  (`tests/link/std_bytes_copy_held_mixed`). Three kinds of callee are not held
+  call by call. A function a host may call holds nothing, since no call in the
+  program proves the host's (`caller_contract_exported`). A function passed as
+  a value or dispatched is all or nothing: one unproven call, which a
+  dispatcher's always is, leaves every call reaching the `panic`
+  (`caller_contract_value`, `caller_contract_value_std`,
+  `std_bytes_copy_held_value`). A forward's target and every function whose
+  run ends in a forward to it are all or nothing together: one unproven call
+  of any of them leaves every call of each reaching the `panic`, a proven
+  direct call of the target included (`std_bytes_copy_held_forward`). A
+  forward's own call is proven exactly when its holder's `panic`s would be
+  held, so a forward a host may call holds nothing, and neither does its
+  target (`caller_contract_exported_forward`). No call into one hides outside
+  a function: a module
   constant's or a field's initializer is no proven call
   (`caller_contract_initializer`, `caller_contract_field`, and
   `caller_contract_field_new`, a field's `new` of a contract constructor), and a root cannot re-export a `std/` function
@@ -18725,8 +18907,19 @@ performance warning about the same check is not printed beside the error.
   library and a dependency are not in the scope — their author, not this one,
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
-  `tests/link/no_panic_transitive`). A call into a function that is itself in
-  the scope is not refused again: its own sites are.
+  `tests/link/no_panic_transitive`). A guard at the call can remove the site
+  where the callee's checks are held as its contract
+  (`tests/link/std_text_to_fixed_guarded`). Which checks are held, and which
+  guards prove them, is the `contract` entry of [Panic sites](#panic-sites):
+  repeating the callee's comparison is not always enough. For example,
+  `tests/link/no_panic_contract_and_index` guards each call with the
+  comparison its callee makes and has most of them refused,
+  `copy3` in `tests/link/std_bytes_copy_held_forward` guards a direct call of
+  `copyBytes`, which is refused because `copyBytes` is also a forward's target
+  and another call into it is unproven, and
+  `tests/link/no_panic_contract_exported` calls a function a host may call
+  too. A call into a function that is
+  itself in the scope is not refused again: its own sites are.
 - **Under `--allow-panics`, a module the list does not name keeps its
   checks**: the same unproven index is refused in a listed module and compiles
   in an unlisted one (`tests/link/no_panic_module`,
@@ -18796,12 +18989,16 @@ performance warning about the same check is not printed beside the error.
   the same errors, exit 1, and runs or writes nothing; `--allow-panics`
   relaxes them the same way.
 - **The standard library is not yet wholly panic-free.** `Map`, `Set`,
-  `std/array`, `std/sort`, `std/json` and most of `std/text` and `std/regex`
-  keep no panic site, so a module in the scope calls them freely. A call that
-  reaches one of the sites left — the typed `JSON` decoder (`std/json-typed`),
-  `JsonDocument.stringify` and `textOf`, `toFixed`, and the `std/net`,
-  `std/threads` and `std/crypto` modules among them — is NL2458, and such a
-  program builds with `--allow-panics` until that code is proven.
+  `std/array`, `std/sort`, `std/json`, `std/text` and `std/regex` keep no
+  panic site the scope refuses but a guard's own, which its caller proves, so
+  a module in the scope calls them freely. A call that reaches a site another module keeps is
+  NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
+  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in; … ``,
+  because the function panics on more than 2^31 - 1 bytes. A program that
+  makes such a call builds with `--allow-panics`. `tests/std-panics.json`
+  counts the sites left, module by module, and names each function that keeps
+  a `panic` on purpose
+  ([Panics the standard library keeps](#panics-the-standard-library-keeps)).
 
 ### Contracts a call must meet
 
@@ -18900,9 +19097,11 @@ listed function, fails; the record must exist and name the function.
 leading check of a caller [`contract`](#panic-sites), a
 [`window`](#panic-sites) guard or a [`fault`](#panic-sites) guard panics only
 when a call breaks it. A call into a window or fault guard is a `window` or
-`fault` site its caller proves or answers for, and so is a call into a
-caller contract while every call holds it; a caller that leaves the contract
-unproven reaches the `panic` through a plain `call` site instead.
+`fault` site its caller proves or answers for. A call that proves a caller
+contract is a `contract` site, unless its callee holds nothing or is all or
+nothing with an unproven call (the [`contract`](#panic-sites) entry lists
+both). Any other call into one reaches the `panic` through a plain `call`
+site instead.
 `--emit-panics` marks such a `panic` `"obligation": true` while it is not
 proven, and the section counts it once, in the file's `obligations` map, by
 module and function, instead of in `modules`, `kept` or `explicit`. The map is compared exactly,
@@ -19199,7 +19398,7 @@ modules:
   it; a dependency's warnings stay warnings, as its panic sites stay outside
   the [no-panic scope](#the-no-panic-scope), because the program's author
   cannot change that code (`tests/link/deny_retention_dependency`).
-- **What it does not promise.** The five warnings are conservative in the
+- **What it does not promise.** The six warnings are conservative in the
   direction of silence: each fires only where the compiler can name the memory
   and the rewrite, so a program it accepts can still retain memory in a shape
   no rule recognises ([wp6-memory.md](wp6-memory.md), "Left out"). Nor does it
@@ -19481,13 +19680,14 @@ fragment `tests/run.js` matches and the case that proves it.
 | `x.prototype` | `` `.prototype` access is forbidden in Nish (no prototype chain) `` | `reject_prototype_access` |
 | `Object.assign/create/defineProperty/defineProperties/setPrototypeOf/getPrototypeOf` | `` `Object.assign` is forbidden in Nish (object layout is fixed at compile time) `` (and analogous) | `reject_object_assign`, `reject_object_define_property`, `reject_object_set_prototype` |
 | `o["x"]`, `` o[`x`] `` | `` String-keyed element access is forbidden in Nish; use `obj.name` (no dynamic property lookup) `` | `reject_string_key_access` |
-| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index` |
+| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index`, `reject_index_assignment` |
 | dynamic `import(...)` | `` Dynamic `import()` is forbidden in Nish (modules are resolved at compile time) `` | `reject_dynamic_import` |
 | `import.meta`, and a member access or a call through it (`import.foo` stays a syntax error, and `meta` is a name everywhere else: `tests/parser/names-meta.ts`) | `` `import.meta` is forbidden in Nish (a module has no runtime object; resolve paths at compile time) `` | `reject_import_meta`, `reject_import_meta_call` |
 
 "Numeric-shaped" index keys pass the validator (identifiers, numeric
-literals, parentheses, unary `+`/`-`, `+ - * / %` over those, calls,
-property and element access); the checker then requires a numeric type.
+literals, parentheses, unary `+`/`-`/`~`, `+ - * / %` and
+`& | ^ << >> >>>` over those, calls, property and element access); the checker
+then requires a numeric type.
 
 Each of these is parsed and refused by its rule, once: a module with several
 reports the first in source order (`reject_expr_forms_together`). `typeof`,

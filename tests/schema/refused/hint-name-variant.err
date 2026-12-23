@@ -1,0 +1,1 @@
+schema: refused/hint-name-variant.json: #/properties/a/oneOf/0: class `void` is a name the language keeps for itself; --name #/properties/a/oneOf/0=<Name> settles it

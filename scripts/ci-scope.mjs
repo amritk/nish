@@ -286,7 +286,15 @@ export const LANES = [
       "runtime/gfx/**",
       "runtime/page-gpu.mjs",
       "runtime/page-gfx.mjs",
+      "runtime/page-gfx-advice.mjs",
+      "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-mesh.mjs",
+      "runtime/page-gfx-sprite.mjs",
+      "runtime/page-game.mjs",
+      "runtime/page-frame.mjs",
+      "runtime/page-parts.mjs",
       "runtime/page-socket.mjs",
+      "runtime/page-datagram.mjs",
       "std/gpu/**",
       "std/gfx/**",
       "std/gfx.ts",
@@ -319,8 +327,16 @@ export const LANES = [
     pullRequestPaths: [
       "runtime/gfx/**",
       "runtime/page-gfx.mjs",
+      "runtime/page-gfx-advice.mjs",
+      "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-mesh.mjs",
+      "runtime/page-gfx-sprite.mjs",
+      "runtime/page-game.mjs",
+      "runtime/page-frame.mjs",
       "runtime/page.mjs",
+      "runtime/page-parts.mjs",
       "runtime/page-socket.mjs",
+      "runtime/page-datagram.mjs",
       "std/gpu/**",
       "std/gfx/**",
       "std/gfx.ts",
@@ -533,8 +549,8 @@ export const matches = (file, globs) => globs.some((g) => globRe(g).test(file))
 
 /**
  * A workflow's `on.pull_request.paths`, the globs GitHub runs it for on a pull
- * request: interop.yml is scoped by these rather than by a lane, so
- * tests/run.js checks what its jobs open against them with `matches`.
+ * request: interop.yml and playground.yml are scoped by these rather than by a
+ * lane, so tests/run.js checks what their jobs open against them with `matches`.
  *
  * @param {string} text the workflow's YAML
  * @returns {string[] | null} the globs in order, or null when the workflow has no such list

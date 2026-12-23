@@ -70,6 +70,10 @@ a behaviour) lands with a check that fails on a missed site, not with
 a grep: multi-line calls, other variable names, the Nish-written harnesses in
 `tests/nish/`, Dockerfiles and guide prose all count.
 
+**A change to a check that reads shell or Markdown with a regular expression is
+run old against new on generated inputs before review**, and the PR lists every
+answer that moved.
+
 A new construct ships with a golden `.ll`, an `llvm-as` pass, a native round
 trip with expected stdout, at least one negative test, its
 `docs/LANGUAGE.md` rule, cookbook entry and user-guide page — the checklist is
@@ -90,6 +94,12 @@ code, an install step, a diagnostic a guide page shows — updates its
 `docs/guide/` page in the same PR (a new topic gets a page and a route in
 `scalar.config.json`). Internal changes do not. Page rules:
 [`docs/README.md`](docs/README.md#writing-a-guide-page).
+
+**A condition in a guide is tried before it is written.** A `docs/guide/` page
+or a public doc comment that says when something holds ("only when", "does
+not", a list of conditions) is checked against a program built to break it, and
+the PR body names that program. When a second counter-example turns up, drop the
+promise and state the plain limit instead of narrowing it again.
 
 **Read a check's exit status, never its piped tail.** `npm run lint | tail`
 reports success when lint fails. Run it bare, or check `$?` / `PIPESTATUS`.
@@ -199,7 +209,7 @@ attributions in commits, code or PR text.
 - **Picking up a work package, a stage or an issue (`/feature`, "pick up
   WP50") is the explicit request to open its PR.** Open it as soon as the
   stage is finished and its local checks pass; do not stop to ask first.
-- **Never merge the Release PR** (`chore(release): <version>` on
+- **Never approve, lock or merge the Release PR** (`chore(release): <version>` on
   `release/next`): merging it publishes to npm.
 - The five conditions in full:
   [`AGENTS.md`](AGENTS.md#shipping-a-change-what-a-pull-request-must-be-and-who-merges-it).

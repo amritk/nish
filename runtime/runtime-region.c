@@ -57,6 +57,12 @@
  * with the region's arena swapped in for the call, so an `-DNISH_ASAN` build
  * forgets the freed blocks as it does for the thread's arena.
  *
+ * **Builders.** A builder made while a region is entered lives in the region,
+ * so the thread's stack of builder blocks (runtime-text.c) is swapped with the
+ * slot's as the arena is, and freeing the region frees the blocks with it. An
+ * `awaitAll` lane's region never holds one, since the checker refuses a builder
+ * made in a lane, so adopting has no builder stack to move.
+ *
  * **Adopting** a region gives its chunks to the current arena instead of
  * freeing them, then retires the handle as `free` does: `awaitAll` runs each
  * call that waits in a region of its own, and adopts it when the call
@@ -69,9 +75,9 @@
  * region entered last on this thread (`child` and `childWith`), and panics
  * when none is. A slot links its parent and its children through slot indices
  * (index + 1, 0 for none): a parent, its first child, and the previous and
- * next sibling, four 32-bit links, so a slot is 96 bytes (80 before
- * children). Making a child, and unlinking one as `free` does, are O(1);
- * `free` of a parent first walks its whole subtree, once, to panic before
+ * next sibling, four 32-bit links, so a slot is 112 bytes with the builder stack above
+ * (104 where a pointer is 4 bytes). Making a child, and unlinking one as
+ * `free` does, are O(1); `free` of a parent first walks its whole subtree, once, to panic before
  * freeing anything if any region in it is entered, then frees it deepest
  * first -- each region's chunks and then its handle, so every copy of a
  * child's handle is stale afterwards, as the parent's is -- O(1) a region. A
@@ -130,8 +136,9 @@ typedef struct nish_region_slot {
   uint32_t first_child;    /* the newest child's index + 1, or 0 */
   uint32_t prev_sibling;   /* the parent's next newer child's index + 1, or 0 */
   uint32_t next_sibling;   /* the parent's next older child's index + 1, or 0 */
+  struct nish_builders builders; /* the region's builder blocks, or, while entered, the displaced stack */
 } nish_region_slot;
-_Static_assert(sizeof(nish_region_slot) == 96, "the slot size the header states");
+_Static_assert(sizeof(nish_region_slot) == (sizeof(void *) == 8 ? 112 : 104), "the slot size the header states");
 
 static nish_region_slot *nish_region_pages[NISH_REGION_SLOTS / NISH_REGION_PAGE];
 static uint64_t nish_region_used; /* slots ever handed out: the next never-used index */
@@ -212,8 +219,8 @@ static nish_region_slot *nish_region_at(uint32_t link) {
   return &nish_region_pages[index / NISH_REGION_PAGE][index % NISH_REGION_PAGE];
 }
 
-/* Swap the slot's arena and chunk size with the thread's: `enter` and `leave`
-   both, and `free` around its `nish_free_arena`. */
+/* Swap the slot's arena, chunk size and builder stack with the thread's:
+   `enter` and `leave` both, and `free` around its `nish_free_arena`. */
 static void nish_region_swap(nish_region_slot *s) {
   struct nish_arena a = nish_arena;
   nish_arena = s->arena;
@@ -221,6 +228,11 @@ static void nish_region_swap(nish_region_slot *s) {
   uint64_t c = nish_region_chunk;
   nish_region_chunk = s->chunk;
   s->chunk = c;
+#ifndef __wasm__ /* wasm32 has no `Builder`, so no runtime unit there defines the stack */
+  struct nish_builders b = nish_builders;
+  nish_builders = s->builders;
+  s->builders = b;
+#endif
 }
 
 uint64_t nish_region_new(void) {
@@ -404,6 +416,9 @@ void nish_region_free(uint64_t r) {
     uint64_t index = s == top ? (r & (NISH_REGION_SLOTS - 1)) : (uint64_t)up->first_child - 1;
     nish_region_unlink(s);
     nish_region_swap(s);
+#ifndef __wasm__
+    nish_builders_release(0);
+#endif
     nish_free_arena();
     nish_region_swap(s);
     nish_region_retire(s, index);

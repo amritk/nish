@@ -2,17 +2,24 @@
 // samples, and the lists that must agree before a run means anything.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 
 import {
+  buildProblem,
   entryDir,
   GROUPS,
   here,
+  localDir,
+  localRelease,
   mixedBy,
   pendingRuns,
   readHostProfile,
   readPins,
   readSamples,
+  releaseOf,
+  releasesIn,
+  resultsDir,
   SIDES,
   sidesOf,
 } from "./board.mjs"
@@ -22,10 +29,22 @@ import { sectionProblem } from "./section.mjs"
 
 const fixtures = path.join(here, "fixtures")
 
+/** A directory's tables, or why it has none: a local build's rows beside another's, or what render refuses. */
+export const report = (dir, groups) => {
+  const problem = buildProblem(dir, releasesIn(dir))
+  return problem === null ? render(dir, groups) : { refusals: [problem], text: "" }
+}
+
+/** What is refused of each build's directory in a directory of local builds. */
+export const localProblems = (local, groups) =>
+  fs.existsSync(local)
+    ? fs.readdirSync(local).flatMap((commit) => report(path.join(local, commit), groups).refusals)
+    : []
+
 /** What report.mjs says of a fixture: its tables or refusals, then what is missing. */
 const reportOf = (dir) => {
   const groups = Object.keys(GROUPS).filter((group) => fs.existsSync(path.join(dir, group)))
-  const { refusals, text } = render(dir, groups)
+  const { refusals, text } = report(dir, groups)
   const missing = groups.flatMap((group) => {
     const held = fs.readdirSync(path.join(dir, group)).map((name) => path.basename(name, ".jsonl"))
     // A fixture's own GAPS.md may explain a profile that has no samples at all.
@@ -50,6 +69,7 @@ const FIXTURES = [
   "edges",
   "gaps-only",
   "missing-side",
+  "mixed-builds",
   "mixed-machine",
   "no-reason",
   "no-rps",
@@ -186,7 +206,13 @@ const sectionChecks = () => {
 const sideChecks = () => {
   const setup = fs.readFileSync(path.join(here, "setup.sh"), "utf8")
   const built = /^SIDES=\(([^)]*)\)/m.exec(setup)?.[1].trim().split(/\s+/)
+  const line = /^ +install_line='(.*)'$/m.exec(setup)?.[1]
+  // grep, because setup.sh matches the line with it.
+  const matched = spawnSync("grep", ["-c", "--", line ?? "", path.join(entryDir, "nish.dockerfile")], {
+    encoding: "utf8",
+  })
   return [
+    ...expect("the install lines setup.sh --local replaces", matched.stdout?.trim(), "1"),
     ...expect("the frameworks setup.sh builds", built, [...new Set(SIDES.map((side) => side.framework))]),
     ...["unary-grpc", "unary-grpc-tls"].flatMap((profile) =>
       expect(
@@ -221,6 +247,79 @@ const identityChecks = () => {
       )
     ),
     ...expect("samples of two entry commits", mixedBy([sample({}), sample({ commit: "other" })]), null),
+  ]
+}
+
+/** A local build's rows are measured, saved and reported apart from a release's. */
+const buildChecks = () => {
+  const commit = "c".repeat(40)
+  const label = `${commit}-dirty`
+  const own = path.join(localDir, commit)
+  const elsewhere = path.join(fixtures, "tie")
+  const asked = { local: false, smoke: false, release: "1" }
+  const refused = (what, got, wanted) => expect(what, got !== null && got !== undefined, wanted)
+  return [
+    ...expect("the release of an image setup.sh built", releaseOf("", asked).release, "1"),
+    ...expect(
+      "the release of a local image",
+      releaseOf(commit, { ...asked, local: true }).release,
+      `local-${commit}`
+    ),
+    ...expect(
+      "the release of a smoke run over uncommitted changes",
+      releaseOf(label, { ...asked, local: true, smoke: true }).release,
+      `local-${label}`
+    ),
+    ...refused("--local over a released image", releaseOf("", { ...asked, local: true }).problem, true),
+    ...refused("a local image without --local", releaseOf(commit, asked).problem, true),
+    ...refused(
+      "a local image of uncommitted changes",
+      releaseOf(label, { ...asked, local: true }).problem,
+      true
+    ),
+    ...refused("released rows among the results", buildProblem(resultsDir, ["1", "2"]), false),
+    ...refused("local rows among the results", buildProblem(resultsDir, ["local-a"]), true),
+    ...refused("local rows in a directory of their own", buildProblem(own, [`local-${commit}`]), false),
+    ...refused("local rows in another build's directory", buildProblem(own, ["local-a"]), true),
+    ...refused("local rows in no build's directory", buildProblem(localDir, ["local-a"]), true),
+    ...refused(
+      "committed rows of uncommitted changes",
+      buildProblem(path.join(localDir, label), [`local-${label}`]),
+      true
+    ),
+    ...refused("local rows outside the results", buildProblem(elsewhere, ["local-a"]), false),
+    ...refused("released rows in a local directory", buildProblem(own, ["1"]), true),
+    ...refused("a local directory with no rows", buildProblem(own, []), false),
+    ...refused("two local builds in one directory", buildProblem(own, ["local-a", "local-b"]), true),
+    ...refused("a local build beside a release", buildProblem(elsewhere, ["1", "local-a"]), true),
+    ...expect("the local build among releases", localRelease(["1", "local-a"]), "local-a"),
+    ...expect("no local build among releases", localRelease(["1"]), null),
+    ...expect("the releases of a directory", releasesIn(path.join(fixtures, "mixed-builds")), [
+      "0.0.1",
+      "local-b",
+    ]),
+  ]
+}
+
+/** A bad directory among the local builds is found from the one that holds them. */
+const localCheck = () => {
+  const local = fs.mkdtempSync(path.join(os.tmpdir(), "nish-placement-"))
+  fs.cpSync(path.join(fixtures, "mixed-builds"), path.join(local, "a"), { recursive: true })
+  const refusals = localProblems(local, ["plain"])
+  fs.rmSync(local, { recursive: true })
+  return expect("the local directories refused", refusals.length, 1)
+}
+
+/**
+ * What httparena.patch must keep in every load generator run.mjs drives: a
+ * container name removeContainers finds, and the seconds the load really ran.
+ */
+const patchChecks = () => {
+  const patch = fs.readFileSync(path.join(here, "httparena.patch"), "utf8")
+  const added = (pattern) => (patch.match(pattern) ?? []).length
+  return [
+    ...expect("the load generators the patch names", added(/^\+.*--name httparena-loadgen\b/gm), 3),
+    ...expect("the parsers the patch has print a duration", added(/^\+.*echo "duration=/gm), 2),
   ]
 }
 
@@ -281,6 +380,9 @@ export const checkHarness = async (updateFixtures) => [
   ...sideChecks(),
   ...tornCheck(),
   ...identityChecks(),
+  ...buildChecks(),
+  ...localCheck(),
+  ...patchChecks(),
   ...completeChecks(),
   ...(await lockCheck()),
 ]
