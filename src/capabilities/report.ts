@@ -281,42 +281,60 @@ export const gatedCapabilities = (): i32 =>
 /**
  * The program's dependencies -- every package but the root and the standard
  * library, asked by where a module was resolved (`isLibrary`) -- in name
- * order. `packageOf` is each module's place in `names`, in `modules` order,
+ * order, then by directory. A dependency is a directory and not a name: two
+ * packages of one name are two, and `dirs` holds each one's real directory
+ * (`ModuleUnit.packageDir`). `packageOf` is each module's place in `names`, in `modules` order,
  * or -1 for one of the root's or the library's. `masks` is each one's set
  * once `dependencyMasks` has filled it in.
  */
 export class DependencyReach {
   names: string[]
+  dirs: string[]
   masks: i32[]
   packageOf: i32[]
 
   constructor() {
     this.names = []
+    this.dirs = []
     this.masks = []
     this.packageOf = []
   }
 }
 
+/**
+ * What the program calls the package `unit` is in: the name it was imported
+ * by, which is the one the root can grant, or the one its path spells when it
+ * was only ever reached by path. They differ for an aliased package.
+ */
+const dependencyName = (compilation: Compilation, unit: ModuleUnit): string => {
+  for (const copy of compilation.packageCopies) {
+    if (copy.realDir === unit.packageDir) {
+      return copy.name
+    }
+  }
+  return unit.packageName
+}
+
 /** The program's dependencies, with no set yet: read off the modules alone, so asking costs no analysis. */
 export const dependencyPackages = (compilation: Compilation): DependencyReach => {
   const reach = new DependencyReach()
-  const ties: string[] = []
   const order: i32[] = []
   for (const unit of compilation.modules) {
     if (
       !isLibrary(compilation, unit) &&
       unit.packageName !== ROOT_PACKAGE &&
-      reach.names.indexOf(unit.packageName) < 0
+      reach.dirs.indexOf(unit.packageDir) < 0
     ) {
       order.push(reach.names.length)
-      reach.names.push(unit.packageName)
+      reach.names.push(dependencyName(compilation, unit))
+      reach.dirs.push(unit.packageDir)
       reach.masks.push(0)
-      ties.push("")
     }
   }
-  sortTogether(reach.names, ties, order)
+  sortTogether(reach.names, reach.dirs, order)
   for (const unit of compilation.modules) {
-    reach.packageOf.push(isLibrary(compilation, unit) ? -1 : reach.names.indexOf(unit.packageName))
+    const own = isLibrary(compilation, unit) || unit.packageName === ROOT_PACKAGE
+    reach.packageOf.push(own ? -1 : reach.dirs.indexOf(unit.packageDir))
   }
   return reach
 }
@@ -724,28 +742,48 @@ export const writeCapabilityReport = (compilation: Compilation, file: string, cp
   // Packages, sorted with the root first and the rest by name. A module's
   // group is its package, except that the standard library is a group of its
   // own whatever a dependency calls itself: ` nish/` is no package's name,
-  // because npm puts a `/` only in a scoped name, which starts with `@`.
+  // because npm puts a `/` only in a scoped name, which starts with `@`. Two
+  // packages of one name are two groups, told apart by `unitDirs`.
+  const reach = dependencyPackages(compilation)
   const unitGroups: string[] = []
-  for (const unit of modules) {
-    if (isLibrary(compilation, unit)) {
-      unitGroups.push(` ${CLI}/`)
+  const unitDirs: string[] = []
+  let m = 0
+  while (m < modules.length && m < reach.packageOf.length) {
+    const p = reach.packageOf[m]
+    if (p >= 0 && p < reach.names.length && p < reach.dirs.length) {
+      unitGroups.push(` ${reach.names[p]}`)
+      unitDirs.push(reach.dirs[p])
     } else {
-      unitGroups.push(unit.packageName === ROOT_PACKAGE ? "" : ` ${unit.packageName}`)
+      unitGroups.push(isLibrary(compilation, modules[m]) ? ` ${CLI}/` : "")
+      unitDirs.push("")
     }
+    m = m + 1
   }
   const packageKeys: string[] = []
   const packageTies: string[] = []
   const packageNames: string[] = []
   const packageOrder: i32[] = []
   let u = 0
-  while (u < modules.length && u < unitGroups.length) {
+  while (u < unitGroups.length && u < unitDirs.length) {
     const group = unitGroups[u]
-    const label = group === ` ${CLI}/` ? CLI : modules[u].packageName
-    if (packageKeys.indexOf(group) < 0) {
+    const dir = unitDirs[u]
+    let label = ROOT_PACKAGE
+    if (group === ` ${CLI}/`) {
+      label = CLI
+    } else if (group.length > 0) {
+      label = group.substring(1, group.length)
+    }
+    let known = false
+    let g = 0
+    while (g < packageKeys.length && g < packageTies.length) {
+      known = known || (packageKeys[g] === group && packageTies[g] === dir)
+      g = g + 1
+    }
+    if (!known) {
       packageOrder.push(packageNames.length)
       packageNames.push(label)
       packageKeys.push(group)
-      packageTies.push("")
+      packageTies.push(dir)
     }
     u = u + 1
   }
@@ -769,19 +807,20 @@ export const writeCapabilityReport = (compilation: Compilation, file: string, cp
   out.push("],\n")
   out.push('  "packages": [\n')
   let p = 0
-  while (p < packageOrder.length && p < packageKeys.length) {
+  while (p < packageOrder.length && p < packageKeys.length && p < packageTies.length) {
     const at = packageOrder[p]
     const name = at >= 0 && at < packageNames.length ? packageNames[at] : ""
     const key = packageKeys[p]
+    const dir = packageTies[p]
     // This package's modules, by path.
     const inPackage: i32[] = []
     const modulePaths: string[] = []
     const pathTies: string[] = []
     let packageMask = 0
     let k = 0
-    while (k < unitGroups.length && k < paths.length && k < moduleMasks.length) {
+    while (k < unitGroups.length && k < unitDirs.length && k < paths.length && k < moduleMasks.length) {
       // Read before the pushes below, which end what the loop's test proved.
-      const inThis = unitGroups[k] === key
+      const inThis = unitGroups[k] === key && unitDirs[k] === dir
       const path = paths[k]
       const mask = moduleMasks[k]
       if (inThis) {

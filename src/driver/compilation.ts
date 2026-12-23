@@ -403,6 +403,13 @@ export class ModuleUnit {
    * whose name is not its path.
    */
   packageName: string
+  /**
+   * The real directory of the package this module's file is in
+   * (`Compilation.packageDirectory`), or `""` for a module of the root package
+   * or the standard library. A grant follows this and not `packageName`, which
+   * any directory under some `node_modules` can carry.
+   */
+  packageDir: string
   checker: Checker
   parents: ParentTable
   /** Specifier text -> index into `Compilation.modules`, for this importer. */
@@ -436,6 +443,7 @@ export class ModuleUnit {
     this.nodeCount = nodeCount
     this.isEntry = isEntry
     this.packageName = packageName
+    this.packageDir = ""
     this.checker = checker
     this.parents = new ParentTable(file, nodeCount)
     this.resolved = new StringMap()
@@ -658,6 +666,8 @@ export class Compilation {
    */
   grantNames: string[]
   grantMasks: i32[]
+  /** Beside `grantNames`: the one directory each grant is for (`rootPackageDirFor`), `""` when it is for none. */
+  grantDirs: string[]
   /**
    * WP40 §2a: the part of each grant (beside `grantNames`) given only with
    * arguments, and every argument, flat: its grant's place in `grantNames`,
@@ -719,6 +729,7 @@ export class Compilation {
     this.netRings = 1
     this.grantNames = []
     this.grantMasks = []
+    this.grantDirs = []
     this.grantScoped = []
     this.grantArgOwners = []
     this.grantArgCaps = []
@@ -786,6 +797,67 @@ export class Compilation {
       }
     }
     return found
+  }
+
+  /**
+   * The real directory of the package that holds `modulePath`, a file of some
+   * package other than the root. It is read off where the file is, as
+   * `packageOf` reads a name, and never off the specifier that reached it: a
+   * manifest's `exports` may name a file in another package. A file under no
+   * package directory answers its own, which is nobody's grant.
+   */
+  packageDirectory(modulePath: string): string {
+    const dir = packageDirOf(modulePath)
+    if (dir.length > 0) {
+      return this.identityOf(dir)
+    }
+    let found = ""
+    let depth = 0
+    for (const copy of this.packageCopies) {
+      if (copy.namedDir.length > depth && modulePath.startsWith(`${copy.namedDir}/`)) {
+        found = copy.realDir
+        depth = copy.namedDir.length
+      }
+    }
+    return found.length > 0 ? found : this.identityOf(dirname(modulePath))
+  }
+
+  /**
+   * The real directory of the package `name` is to the root package: what a
+   * bare import of it beside the root's `package.json` reaches, or `""` when
+   * nothing does. A directory with no `package.json` is no package to a bare
+   * import, though a relative one can load it, so for that the root's own
+   * `node_modules/<name>` is taken as it is. A grant the root writes for `name`
+   * is for this directory alone, so a name the root cannot resolve is granted
+   * nothing.
+   */
+  rootPackageDirFor(name: string): string {
+    const dir = this.findPackageDir(this.siteRoot, name)
+    if (dir !== null) {
+      return this.identityOf(dir)
+    }
+    return realPath(joinPath([this.siteRoot, PACKAGE_ROOT_SEGMENT, name])) ?? ""
+  }
+
+  /**
+   * Dependency `name`, found at the real directory `dir`, as a refusal names
+   * it: the name alone when it is the root's own, and otherwise with the
+   * directory it is at and the one the root's grants are for.
+   */
+  dependencyLabel(name: string, dir: string): string {
+    const own = this.rootPackageDirFor(name)
+    if (own === dir) {
+      return `\`${name}\``
+    }
+    const at = `\`${name}\` at \`${this.shownDir(dir)}\``
+    return own.length === 0
+      ? `${at} (the root package resolves no \`${name}\`)`
+      : `${at} (the root package's \`${name}\` is \`${this.shownDir(own)}\`)`
+  }
+
+  /** A real directory as a message shows it: from the root package's, as the hops of a chain are. */
+  shownDir(dir: string): string {
+    return relativePath(this.identityOf(this.siteRoot), dir)
   }
 
   /**
@@ -1151,6 +1223,9 @@ export class Compilation {
     recordOverloads(checker.ctx, file)
     const unit = new ModuleUnit(path, name, source, file, parser.nodeCount, isEntry, checker, packageName)
     unit.hostRefusals = refusals
+    if (packageName !== ROOT_PACKAGE && !isStdModule(this.libraryRoot(), name, path)) {
+      unit.packageDir = this.packageDirectory(path)
+    }
     // WP29 P1 (wp20 §8c.3): a program that imports `nish/threads` is compiled
     // with `--threads`, because every worker a region starts bumps an arena of
     // its own. It is a soundness requirement rather than a default: the rules
@@ -2579,7 +2654,8 @@ export class Compilation {
    * `grantNames` and `grantMasks`, refused the same way: the wrong shape
    * (NL3041), a name that is no capability (NL3033) and one that is not gated
    * (NL3042). A grant may name `unsafe`, and may name a package the program
-   * does not load.
+   * does not load. Each is for the one directory `rootPackageDirFor` answers,
+   * kept beside it in `grantDirs`.
    */
   readCapabilityPolicy(source: SourceFile | null, nish: NishManifest | null): void {
     if (source === null || nish === null) {
@@ -2626,6 +2702,7 @@ export class Compilation {
     let k = 0
     while (k < policy.grantees.length && k < policy.grants.length) {
       this.grantNames.push(policy.grantees[k])
+      this.grantDirs.push(this.rootPackageDirFor(policy.grantees[k]))
       this.grantMasks.push(this.grantMask(source, policy.grants[k], this.grantNames.length - 1))
       k = k + 1
     }
@@ -2928,6 +3005,32 @@ export class Compilation {
   }
 
   /**
+   * The place in `grantNames` of the grant that covers dependency `p` of
+   * `reach`, or -1: the grant for the directory the dependency is at. The root
+   * may resolve two names to one directory (an alias), and then the grant
+   * under the dependency's own name is taken first.
+   */
+  grantOf(reach: DependencyReach, p: i32): i32 {
+    if (p < 0 || p >= reach.names.length || p >= reach.dirs.length) {
+      return -1
+    }
+    let found = -1
+    let g = 0
+    while (g < this.grantNames.length && g < this.grantDirs.length) {
+      if (this.grantDirs[g].length > 0 && this.grantDirs[g] === reach.dirs[p]) {
+        if (this.grantNames[g] === reach.names[p]) {
+          return g
+        }
+        if (found < 0) {
+          found = g
+        }
+      }
+      g = g + 1
+    }
+    return found
+  }
+
+  /**
    * WP40: refuse a dependency's gated capabilities -- `ffi`, `net`,
    * `process.spawn` and `unsafe` -- that the root package's
    * `"nish".capabilities.dependencies` does not grant it
@@ -2939,7 +3042,8 @@ export class Compilation {
    * dependency's first function, in source order, that reaches it; the sink
    * prints them by position, like every diagnostic. No flag grants anything here, and a
    * grant never widens the root's own policy, which `refuseCapabilities` has
-   * already applied.
+   * already applied. A grant is for the directory the root resolves its name
+   * to (`grantOf`): another package of that name has none.
    */
   refuseDependencyCapabilities(): void {
     const reach = dependencyPackages(this)
@@ -2951,9 +3055,10 @@ export class Compilation {
     dependencyMasks(reach, index)
     const gated = gatedCapabilities()
     let p = 0
-    while (p < reach.names.length && p < reach.masks.length) {
+    while (p < reach.names.length && p < reach.masks.length && p < reach.dirs.length) {
       const name = reach.names[p]
-      const g = this.grantNames.indexOf(name)
+      const dir = reach.dirs[p]
+      const g = this.grantOf(reach, p)
       const granted = g >= 0 && g < this.grantMasks.length ? this.grantMasks[g] : 0
       const refused = reach.masks[p] & gated & ~granted
       let c = 0
@@ -2967,7 +3072,7 @@ export class Compilation {
             for (const hop of chain) {
               hops.push(`${hop.at} calls ${hop.calls}`)
             }
-            this.reportDependencyRefusal(source, site, name, chain[0].caller, c, hops)
+            this.reportDependencyRefusal(source, site, name, dir, chain[0].caller, c, hops)
           }
         }
         c = c + 1
@@ -3241,21 +3346,31 @@ export class Compilation {
     return true
   }
 
-  /** The refusal of dependency `name`'s capability `c`, a method of its own for the reason `reportRefusal` is. */
+  /**
+   * The refusal of dependency `name`'s capability `c`, a method of its own for
+   * the reason `reportRefusal` is. The grant it suggests would change nothing
+   * for a package the root does not resolve `name` to, so there it says when
+   * one does.
+   */
   reportDependencyRefusal(
     source: SourceFile,
     site: Node,
     name: string,
+    dir: string,
     caller: string,
     c: i32,
     hops: string[]
   ): void {
     const cap = capabilityName(c)
+    const limit =
+      this.rootPackageDirFor(name) === dir
+        ? ""
+        : `, which covers it only once the root package resolves \`${name}\` to that directory`
     this.sink.report(
       source,
       site.start,
       site.end,
-      `the dependency \`${name}\` reaches \`${cap}\` through \`${caller}\`, which the root package does not grant it; grant it with "${PACKAGE_CONDITION}": { "capabilities": { "dependencies": { ${jsonQuote(name)}: ["${cap}"] } } } — the chain that reaches it: ${hops.join(", ")}`
+      `the dependency ${this.dependencyLabel(name, dir)} reaches \`${cap}\` through \`${caller}\`, which the root package does not grant it; grant it with "${PACKAGE_CONDITION}": { "capabilities": { "dependencies": { ${jsonQuote(name)}: ["${cap}"] } } }${limit} — the chain that reaches it: ${hops.join(", ")}`
     )
   }
 
@@ -3292,7 +3407,7 @@ export class Compilation {
     const net = capabilityIndex("net")
     const p = literal.module < reach.packageOf.length ? reach.packageOf[literal.module] : -1
     const name = p >= 0 && p < reach.names.length ? reach.names[p] : ""
-    const g = this.grantNames.indexOf(name)
+    const g = this.grantOf(reach, p)
     const values = this.grantArguments(g, literal.cap, false)
     const texts = this.grantArguments(g, literal.cap, true)
     let covered = values.length === 0
@@ -3393,13 +3508,14 @@ export class Compilation {
     const facts = this.analyze()
     const index = functionIndex(this, facts)
     dependencyMasks(reach, index)
+    const rows = this.lockRows(reach)
     if (text === null) {
       const scoped: i32[] = []
       const argRows: i32[] = []
       const argTexts: string[] = []
       let q = 0
       while (q < reach.names.length) {
-        const g = this.grantNames.indexOf(reach.names[q])
+        const g = this.grantOf(reach, q)
         scoped.push(g >= 0 && g < this.grantScoped.length ? this.grantScoped[g] : 0)
         let j = 0
         while (j < this.grantArgOwners.length && j < this.grantArgTexts.length) {
@@ -3411,7 +3527,7 @@ export class Compilation {
         }
         q = q + 1
       }
-      this.capabilityLockText = capabilityLockText(reach.names, reach.masks, scoped, argRows, argTexts)
+      this.capabilityLockText = capabilityLockText(rows, reach.masks, scoped, argRows, argTexts)
       return
     }
     const source = new SourceFile(this.capabilityLockPath, text)
@@ -3426,12 +3542,13 @@ export class Compilation {
       return
     }
     let p = 0
-    while (p < reach.names.length && p < reach.masks.length) {
+    while (p < reach.names.length && p < reach.masks.length && p < reach.dirs.length && p < rows.length) {
       const name = reach.names[p]
-      const row = lock.names.indexOf(name)
+      const depDir = reach.dirs[p]
+      const row = lock.names.indexOf(rows[p])
       const recorded = row >= 0 && row < lock.masks.length ? lock.masks[row] : 0
       const grown = reach.masks[p] & ~recorded
-      const g = this.grantNames.indexOf(name)
+      const g = this.grantOf(reach, p)
       let c = 0
       while (c < CAPABILITY_COUNT) {
         const widened =
@@ -3451,9 +3568,9 @@ export class Compilation {
               hops.push(`${hop.at} calls ${hop.calls}`)
             }
             if (widened.length > 0) {
-              this.reportArgumentGrowth(at, site, name, c, widened, lock, row)
+              this.reportArgumentGrowth(at, site, name, depDir, c, widened, lock, row)
             } else {
-              this.reportLockGrowth(at, site, name, chain[0].caller, c, hops)
+              this.reportLockGrowth(at, site, name, depDir, chain[0].caller, c, hops)
             }
           }
         }
@@ -3461,6 +3578,37 @@ export class Compilation {
       }
       p = p + 1
     }
+  }
+
+  /**
+   * The key of each dependency's row in the capability lockfile, beside
+   * `reach.names`. The package the root resolves a name to is keyed by the
+   * name, and so is the only package of a name the root resolves to none, as
+   * a dependency's own dependency may be. Any other package is keyed
+   * `name@./path`, its directory from the root package's, so two packages of
+   * one program never share a row.
+   */
+  lockRows(reach: DependencyReach): string[] {
+    const from = this.identityOf(this.siteRoot)
+    const rows: string[] = []
+    let p = 0
+    while (p < reach.names.length && p < reach.dirs.length) {
+      rows.push(this.lockRow(reach, reach.names[p], reach.dirs[p], from))
+      p = p + 1
+    }
+    return rows
+  }
+
+  /** `lockRows` for the package `name` at `dir`, with `from` the root package's real directory. */
+  lockRow(reach: DependencyReach, name: string, dir: string, from: string): string {
+    const own = this.rootPackageDirFor(name)
+    let copies = 0
+    for (const other of reach.names) {
+      if (other === name) {
+        copies = copies + 1
+      }
+    }
+    return own === dir || (own.length === 0 && copies === 1) ? name : `${name}@./${relativePath(from, dir)}`
   }
 
   /**
@@ -3487,6 +3635,7 @@ export class Compilation {
     source: SourceFile,
     site: Node,
     name: string,
+    dir: string,
     c: i32,
     widened: string,
     lock: CapabilityLock,
@@ -3499,7 +3648,7 @@ export class Compilation {
       source,
       site.start,
       site.end,
-      `the dependency \`${name}\` is granted ${now}, past the arguments \`${capabilityLockName()}\` records for its \`${cap}\` (${recorded.join(", ")}); review the grant, then record it with \`--update-capability-lock\``
+      `the dependency ${this.dependencyLabel(name, dir)} is granted ${now}, past the arguments \`${capabilityLockName()}\` records for its \`${cap}\` (${recorded.join(", ")}); review the grant, then record it with \`--update-capability-lock\``
     )
   }
 
@@ -3508,6 +3657,7 @@ export class Compilation {
     source: SourceFile,
     site: Node,
     name: string,
+    dir: string,
     caller: string,
     c: i32,
     hops: string[]
@@ -3516,7 +3666,7 @@ export class Compilation {
       source,
       site.start,
       site.end,
-      `the dependency \`${name}\` reaches \`${capabilityName(c)}\` through \`${caller}\`, which \`${capabilityLockName()}\` does not record for it; review the chain, then record it with \`--update-capability-lock\` — the chain that reaches it: ${hops.join(", ")}`
+      `the dependency ${this.dependencyLabel(name, dir)} reaches \`${capabilityName(c)}\` through \`${caller}\`, which \`${capabilityLockName()}\` does not record for it; review the chain, then record it with \`--update-capability-lock\` — the chain that reaches it: ${hops.join(", ")}`
     )
   }
 
@@ -5375,7 +5525,7 @@ export class Compilation {
           reached = true
           // `grantArguments` inlined: the values go straight into `values`,
           // so the pass allocates nothing that dies with it.
-          const g = this.grantNames.indexOf(reach.names[p])
+          const g = this.grantOf(reach, p)
           let named = false
           if (g >= 0 && g < this.grantScoped.length && (this.grantScoped[g] & bit) !== 0) {
             let j = 0
