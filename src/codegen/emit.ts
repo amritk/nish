@@ -266,7 +266,14 @@ import {
   RuntimeTable,
 } from "./runtime"
 import { Local, STORAGE_PARAM } from "../checker/symbols"
-import { cExtendsNarrow, HARDENING_ATTRS, hardeningModuleFlags, resolveTarget, targetHeader, zeroBasedLinks } from "./target"
+import {
+  cExtendsNarrow,
+  HARDENING_ATTRS,
+  hardeningModuleFlags,
+  resolveTarget,
+  targetHeader,
+  zeroBasedLinks,
+} from "./target"
 import {
   ABI_HOST,
   accessAlign,
