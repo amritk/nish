@@ -4391,7 +4391,7 @@ function Compilation.settleOwner(this: Compilation, unit: ModuleUnit): void -> @
   local -16:15 found: PackageOwner | null (const)
   callee -16:23 Compilation.dependencyAbove -> @Compilation.dependencyAbove
   local -12:17 name: string (const)
-  callee -12:24 compareStrings -> @compareStrings
+  callee -12:32 compareStrings -> @compareStrings
   callee -11:19 new PackageOwner -> @PackageOwner.constructor
   callee -11:42 dirname -> @dirname
   local -6:18 name: string (const)

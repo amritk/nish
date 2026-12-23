@@ -933,7 +933,7 @@ export class Compilation {
         if (found !== null && owner === null) {
           owner = found
         } else if (found !== null && owner !== null && found.dir !== owner.dir) {
-          const name = compareStrings(found.name, owner.name) < 0 ? found.name : owner.name
+          const name: string = compareStrings(found.name, owner.name) < 0 ? found.name : owner.name
           owner = new PackageOwner(name, dirname(real))
         }
       }

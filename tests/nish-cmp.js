@@ -35102,6 +35102,7 @@ const DECLARED = [
     "caps_same_name_narrow_lock",
     "caps_same_name_path_key",
     "caps_same_name_sandbox",
+    "link_same_name_path_key",
     // Compared only under --no-sidecars.
     "link_same_name_alias",
   ].map((name) => ({
@@ -35116,12 +35117,12 @@ const DECLARED = [
     changelog: "grants follow the package directory",
     why: "a package uses a module that is in no package, which the seed takes for the root package's",
   })),
-  {
-    program: "tests/link/caps_same_name_inside_other/main.ts",
+  ...["caps_same_name_inside_other", "caps_same_name_link_into"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
     file: "exit",
     changelog: "grants follow the package directory",
-    why: "one package loads another's file by a relative path, and the seed takes the file for the root package's",
-  },
+    why: "one package loads another's file by a relative path or a link, and the seed takes the file for the root package's",
+  })),
   {
     program: "tests/link/caps_same_name_alias/main.ts",
     file: "exit",
