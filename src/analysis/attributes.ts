@@ -409,7 +409,7 @@ export class PointerParamFacts {
         return true
       }
       const g = this.passedToFacts[source]
-      const target: PointerParamFacts | null = g === null ? null : g.pointerParamAt(this.passedToIndices[source])
+      const target: PointerParamFacts | null = g?.pointerParamAt(this.passedToIndices[source]) ?? null
       if (target !== null && !target.outlives) {
         return false
       }
