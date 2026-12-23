@@ -271,5 +271,7 @@ workspace package, also from inside its own directory: `capabilities: a
 granted package keeps its grant when the working directory is its own`),
 `link/caps_same_name_linked_source` (one whose source file is itself a symlink
 out of it) and `link/caps_same_name_alias` (a symlink under another name).
+`link/caps_same_name_two_grants` holds a directory the root grants under two
+names to the grant for the name the program imports.
 `link/caps_same_name_lock_only` holds the only package of a name to the plain
 row.
