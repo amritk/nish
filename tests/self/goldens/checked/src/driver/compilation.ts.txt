@@ -4273,18 +4273,20 @@ function Compilation.packageDirectory(this: Compilation, modulePath: string): st
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.identityOf
   escaping: modulePath
-  calls: Compilation.identityOf dirname nish_arena_release nish_str_at nish_str_concat packageDirOf
-  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.identityOf#0
+  calls: Compilation.identityOf dirname nish_arena_release nish_str_at nish_str_concat packageDirOf resolvePath
+  pointer this: size=336 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.identityOf#0 Compilation.identityOf#0
   stackSites=0 stackLocals=0
   local +0:11 dir: string (const)
   callee +0:17 packageDirOf -> @packageDirOf
   callee +2:14 Compilation.identityOf -> @Compilation.identityOf
-  local +4:11 real: string (const)
-  callee +4:18 Compilation.identityOf -> @Compilation.identityOf
+  local +4:11 spelled: string (const)
+  callee +4:21 resolvePath -> @resolvePath
   local +5:9 found: string (let)
   callee +5:17 packageDirOf -> @packageDirOf
   local +6:16 copy: PackageCopy (const)
-  callee +11:39 dirname -> @dirname
+  callee +11:31 Compilation.identityOf -> @Compilation.identityOf
+  callee +11:56 dirname -> @dirname
+  callee +11:64 Compilation.identityOf -> @Compilation.identityOf
 function Compilation.rootPackageDirFor(this: Compilation, name: string): string -> @Compilation.rootPackageDirFor [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.findPackageDir
