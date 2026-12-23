@@ -2959,6 +2959,8 @@ function JsonNumber.text(this: JsonNumber): string -> @nish.JsonNumber.text [exp
   calls: nish_panic_slice nish_str_new
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local +0:11 bytes: u8[] (const)
+  local +0:20 count: i32 (const)
 function JsonNumber.reader(this: JsonNumber): JsonTokenizer -> @nish.JsonNumber.reader [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=120
   calls: nish.JsonLimits.constructor nish.JsonTokenizer.constructor nish.JsonTokenizer.next nish_alloc_struct

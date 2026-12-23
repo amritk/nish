@@ -127,7 +127,7 @@ const programText = (modules, documents) => {
  * for one the writer had no room for; `error` is null, or
  * what the build or the run printed.
  */
-export const decodeDocuments = (nish, dir, modules, documents, flags = []) => {
+export const decodeDocuments = (nish, dir, modules, documents) => {
   fs.mkdirSync(path.join(dir, "ir"), { recursive: true })
   for (const { name, text } of modules) {
     fs.writeFileSync(path.join(dir, `${name}.ts`), text)
@@ -142,7 +142,7 @@ export const decodeDocuments = (nish, dir, modules, documents, flags = []) => {
   fs.writeFileSync(main, programText(modules, documents))
   const built = spawnSync(
     nish,
-    [...flags, main, "--link", program, "--profile", "debug", "-o", `${path.join(dir, "ir")}${path.sep}`],
+    [main, "--link", program, "--profile", "debug", "-o", `${path.join(dir, "ir")}${path.sep}`],
     { encoding: "utf8", timeout: 300_000 }
   )
   if (built.status !== 0) {

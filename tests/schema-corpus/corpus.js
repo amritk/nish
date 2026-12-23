@@ -224,9 +224,7 @@ for (const family of families) {
   })
 }
 
-// `exact-bounds` and `exact-numbers` compare a `JsonNumber`, whose decode the panic rule refuses
-// until #3610 is closed.
-const { error, results } = decodeDocuments(nish, work, modules, documents, ["--allow-panics"])
+const { error, results } = decodeDocuments(nish, work, modules, documents)
 if (error !== null) {
   fail(`the program: ${error}`)
 }

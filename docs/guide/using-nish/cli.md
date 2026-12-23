@@ -902,8 +902,7 @@ What it maps today:
   decode with `JSON_DECODE_RANGE`, though JSON Schema calls them integers.
   `--exact-numbers` reads them.
 - A `number` with a bound that is not exactly an `f64` (`0.01`) is a
-  `JsonNumber`, checked exactly. A program that decodes a `JsonNumber` with
-  bounds has to be compiled with `--allow-panics` for now.
+  `JsonNumber`, checked exactly.
 - `string`, `boolean`, and `array` with `items` of any of these or of an
   object schema, which becomes a class of its own.
 - A property `required` does not list is optional, and `encode` writes it

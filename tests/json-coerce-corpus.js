@@ -60,6 +60,7 @@ const CASES = new Map([
       skip: "its own S/C twins already decode every body it writes under both, the generated corpus this differential keeps",
     },
   ],
+  ["json_constraint_number_no_panic", {}],
   ["json_constraints", {}],
   [
     "json_enum_string",
