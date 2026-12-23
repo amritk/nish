@@ -37435,6 +37435,12 @@ if (dealtHere("releaseChecks")) {
         "`wrap`/`wrapPublic` on a class error or a `string` is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
       ],
       [
+        "error_wrap_loop_kept.ts",
+        // The same divergence as failure_core_wrap: the case keeps what `wrap`
+        // answers on a class error past the pass of the loop that made it.
+        "`wrap` on a class error is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
         "failure_core_generic_from.ts",
         // WP67 S1: nish refuses a union bound (`<E extends Error | string>`),
         // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
