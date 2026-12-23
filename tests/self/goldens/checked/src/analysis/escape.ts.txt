@@ -4352,9 +4352,10 @@ function EscapeAnalysis.answeredOutcome(this: EscapeAnalysis, expr: Node, found:
   callee +8:21 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
   local +12:11 call: Node | null (const)
   callee +12:18 callHolding -> @callHolding
-  local +16:11 result: Outcome (const)
-  callee +16:20 EscapeAnalysis.valueOutcome -> @EscapeAnalysis.valueOutcome
-  callee +18:9 new Outcome -> @Outcome.constructor
+  callee +17:14 new Outcome -> @Outcome.constructor
+  local +19:11 result: Outcome (const)
+  callee +19:20 EscapeAnalysis.valueOutcome -> @EscapeAnalysis.valueOutcome
+  callee +21:9 new Outcome -> @Outcome.constructor
 function EscapeAnalysis.argumentOutcome(this: EscapeAnalysis, callee: FunctionSig | null, index: i32): Outcome -> @EscapeAnalysis.argumentOutcome [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   escaping: index

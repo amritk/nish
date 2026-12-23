@@ -1058,7 +1058,8 @@ class EscapeAnalysis {
    * result is. Null, which leaves `argumentOutcome`'s answer, unless the
    * result stays in this frame under fixed bindings: one returned, stored,
    * assigned to a `let` or handed to something that keeps it says the value
-   * is kept. A listing's elements and a `Result`'s payload are not followed
+   * is kept. A scalar answer cannot name the value, so where it goes does not
+   * matter. A listing's elements and a `Result`'s payload are not followed
    * through a call here.
    *
    * Never `stable`: the result is a second name for the value, and a stack
@@ -1080,6 +1081,9 @@ class EscapeAnalysis {
     const call = callHolding(this.unit, expr, callee)
     if (call === null) {
       return null
+    }
+    if (g.returnsScalar) {
+      return new Outcome(FLOW_LOCAL, false, false)
     }
     const result = this.valueOutcome(call, visiting)
     return result.flow === FLOW_LOCAL && result.stable && !result.escapes

@@ -259,8 +259,8 @@ export class PointerParamFacts {
   passedToFacts: (FunctionFacts | null)[]
   /**
    * The places in `passedToCallees` whose call answers nothing this function
-   * keeps: its result is dropped, only read, or returned (`answersNothingKept`).
-   * A place not listed is taken to keep what its callee returns.
+   * keeps: its result is a scalar, dropped, only read, or returned
+   * (`answersNothingKept`). A place not listed is taken to keep what its callee returns.
    */
   handedBack: i32[]
   /** `sizeof` of the pointee, for `dereferenceable`; 0 when it is not emitted (arrays). */
@@ -2422,6 +2422,10 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   return table.isStruct(inner) || table.isArray(inner)
 }
 
+/** Whether what `sig` answers is nothing, or a value that cannot name memory. */
+const answersScalar = (table: TypeTable, sig: FunctionSig): boolean =>
+  sig.returnType === T_VOID || isScalarArgument(table, sig.returnType)
+
 class FactCollector {
   unit: AnalysisUnit
   table: TypeTable
@@ -2750,12 +2754,16 @@ class FactCollector {
 
   /**
    * Whether the call of `callee` that `ref` is an argument of answers nothing
-   * this function keeps: the result is dropped, only read, or returned.
+   * this function keeps: the result is a scalar, dropped, only read, or
+   * returned.
    */
   answersNothingKept(ref: Node, callee: FunctionSig): boolean {
     const call = callHolding(this.unit, ref, callee)
     if (call === null) {
       return false
+    }
+    if (answersScalar(this.table, callee)) {
+      return true
     }
     const kind = classifyUse(this.unit, this.table, call).kind
     return kind === USE_NONE || kind === USE_READ || kind === USE_WRITE || this.isReturned(call)
@@ -5327,7 +5335,7 @@ const collectStatedFacts = (
   }
   facts.allocatesItself = facts.allocates
   facts.sourceName = sig.sourceName
-  facts.returnsScalar = sig.returnType === T_VOID || isScalarArgument(table, sig.returnType)
+  facts.returnsScalar = answersScalar(table, sig)
   let i = 0
   while (i < sig.paramNames.length) {
     const type = sig.paramTypes[i]

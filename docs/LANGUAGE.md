@@ -14918,11 +14918,11 @@ after it fills every slot before one is read) from the function's arena and
 released before `sortWith` returns, so a sort leaves `Arena.used()` where it was
 (`arr_sort_edge`). A loop that makes an array, sorts it and drops the answer or
 only reads it, directly or through a `const`, keeps its per-pass scope, and so
-does one that calls a function whose `return` names its own parameter
-(`arr_sort_loop`). A pass whose answer is returned, stored, assigned to a
+does one that calls a function whose `return` names its own parameter, or which
+sorts its parameter and answers a number or a boolean (`arr_sort_loop`). A pass whose answer is returned, stored, assigned to a
 variable from outside the loop, handed to a function that keeps it, or handed
 on, at once or through a `const`, to a second sort or another function that
-returns it, releases nothing. Neither does one that keeps an element it read out
+returns it, releases nothing. Neither does one that keeps an object it read out
 of the answer, one whose comparator keeps an element (`arr_sort_loop_kept`), or
 one that calls a function which sorts its parameter and names the answer, even
 only to read it. The scratch is

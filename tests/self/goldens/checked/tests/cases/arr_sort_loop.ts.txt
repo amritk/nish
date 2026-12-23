@@ -79,6 +79,66 @@ function sortWith<i32, (a, b) => ...>(xs: i32[], cmp: void): i32[] -> @nish.sort
   callee +21:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.18.sortedNamed$arrow0
   callee +24:13 stepTo -> @nish.stepTo
   callee +27:5 copyRun<i32> -> @nish.copyRun$i32
+function sortWith<i32, (a, b) => ...>(xs: i32[], cmp: void): i32[] -> @nish.sortWith$i32$fn.17.sortedSize$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyRun$i32
+  escaping: xs
+  calls: nish.copyRun$i32 nish.insertionRun$i32$fn.17.sortedSize$arrow0 nish.mergePass$i32$fn.17.sortedSize$arrow0 nish.stepTo nish_arena_mark nish_arena_release
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.copyRun$i32#0 nish.insertionRun$i32$fn.17.sortedSize$arrow0#1 nish.mergePass$i32$fn.17.sortedSize$arrow0#1 nish.mergePass$i32$fn.17.sortedSize$arrow0#0 nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +7:9 tmp: i32[] (const)
+  callee +8:3 copyRun<i32> -> @nish.copyRun$i32
+  local +9:7 lo: i32 (let)
+  local +11:11 hi: i32 (const)
+  callee +11:16 stepTo -> @nish.stepTo
+  callee +12:5 insertionRun<i32, (a, b) => ...> -> @nish.insertionRun$i32$fn.17.sortedSize$arrow0
+  local +15:7 inTmp: boolean (let)
+  local +16:7 width: i32 (let)
+  callee +19:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.17.sortedSize$arrow0
+  callee +21:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.17.sortedSize$arrow0
+  callee +24:13 stepTo -> @nish.stepTo
+  callee +27:5 copyRun<i32> -> @nish.copyRun$i32
+function sortWith<i32, (a, b) => ...>(xs: i32[], cmp: void): i32[] -> @nish.sortWith$i32$fn.16.startsLow$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyRun$i32
+  escaping: xs
+  calls: nish.copyRun$i32 nish.insertionRun$i32$fn.16.startsLow$arrow0 nish.mergePass$i32$fn.16.startsLow$arrow0 nish.stepTo nish_arena_mark nish_arena_release
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.copyRun$i32#0 nish.insertionRun$i32$fn.16.startsLow$arrow0#1 nish.mergePass$i32$fn.16.startsLow$arrow0#1 nish.mergePass$i32$fn.16.startsLow$arrow0#0 nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +7:9 tmp: i32[] (const)
+  callee +8:3 copyRun<i32> -> @nish.copyRun$i32
+  local +9:7 lo: i32 (let)
+  local +11:11 hi: i32 (const)
+  callee +11:16 stepTo -> @nish.stepTo
+  callee +12:5 insertionRun<i32, (a, b) => ...> -> @nish.insertionRun$i32$fn.16.startsLow$arrow0
+  local +15:7 inTmp: boolean (let)
+  local +16:7 width: i32 (let)
+  callee +19:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.16.startsLow$arrow0
+  callee +21:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.16.startsLow$arrow0
+  callee +24:13 stepTo -> @nish.stepTo
+  callee +27:5 copyRun<i32> -> @nish.copyRun$i32
+function sortWith<i32, (a, b) => ...>(xs: i32[], cmp: void): i32[] -> @nish.sortWith$i32$fn.15.smallest$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyRun$i32
+  escaping: xs
+  calls: nish.copyRun$i32 nish.insertionRun$i32$fn.15.smallest$arrow0 nish.mergePass$i32$fn.15.smallest$arrow0 nish.stepTo nish_arena_mark nish_arena_release
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.copyRun$i32#0 nish.insertionRun$i32$fn.15.smallest$arrow0#1 nish.mergePass$i32$fn.15.smallest$arrow0#1 nish.mergePass$i32$fn.15.smallest$arrow0#0 nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +7:9 tmp: i32[] (const)
+  callee +8:3 copyRun<i32> -> @nish.copyRun$i32
+  local +9:7 lo: i32 (let)
+  local +11:11 hi: i32 (const)
+  callee +11:16 stepTo -> @nish.stepTo
+  callee +12:5 insertionRun<i32, (a, b) => ...> -> @nish.insertionRun$i32$fn.15.smallest$arrow0
+  local +15:7 inTmp: boolean (let)
+  local +16:7 width: i32 (let)
+  callee +19:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.15.smallest$arrow0
+  callee +21:7 mergePass<i32, (a, b) => ...> -> @nish.mergePass$i32$fn.15.smallest$arrow0
+  callee +24:13 stepTo -> @nish.stepTo
+  callee +27:5 copyRun<i32> -> @nish.copyRun$i32
 function copyRun<i32>(src: i32[], dst: i32[], lo: i32, hi: i32): void -> @nish.copyRun$i32 [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -180,6 +240,99 @@ function mergePass<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, n: i32
   local +3:11 hi: i32 (const)
   callee +3:16 stepTo -> @nish.stepTo
   callee +4:5 mergeRuns<i32, (a, b) => ...> -> @nish.mergeRuns$i32$fn.18.sortedNamed$arrow0
+function insertionRun<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, hi: i32): void -> @nish.insertionRun$i32$fn.17.sortedSize$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: lo
+  calls: sortedSize$arrow0
+  pointer src: size=0 writesThrough=true captured=false
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -12:7 d: i32 (let)
+  local -10:11 p: i32 (const)
+  callee -9:11 (a, b) => ... -> @sortedSize$arrow0
+  local -2:9 r: i32 (let)
+  local -1:14 k: i32 (let)
+  local +5:12 i: i32 (let)
+  local +6:9 j: i32 (let)
+  local +8:13 k: i32 (const)
+  callee +9:13 (a, b) => ... -> @sortedSize$arrow0
+function mergePass<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, n: i32, width: i32): void -> @nish.mergePass$i32$fn.17.sortedSize$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mergeRuns$i32$fn.17.sortedSize$arrow0
+  escaping: n width
+  calls: nish.mergeRuns$i32$fn.17.sortedSize$arrow0 nish.stepTo
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.17.sortedSize$arrow0#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.17.sortedSize$arrow0#1
+  stackSites=0 stackLocals=0
+  local +0:7 lo: i32 (let)
+  local +2:11 mid: i32 (const)
+  callee +2:17 stepTo -> @nish.stepTo
+  local +3:11 hi: i32 (const)
+  callee +3:16 stepTo -> @nish.stepTo
+  callee +4:5 mergeRuns<i32, (a, b) => ...> -> @nish.mergeRuns$i32$fn.17.sortedSize$arrow0
+function insertionRun<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, hi: i32): void -> @nish.insertionRun$i32$fn.16.startsLow$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: lo
+  calls: startsLow$arrow0
+  pointer src: size=0 writesThrough=true captured=false
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -12:7 d: i32 (let)
+  local -10:11 p: i32 (const)
+  callee -9:11 (a, b) => ... -> @startsLow$arrow0
+  local -2:9 r: i32 (let)
+  local -1:14 k: i32 (let)
+  local +5:12 i: i32 (let)
+  local +6:9 j: i32 (let)
+  local +8:13 k: i32 (const)
+  callee +9:13 (a, b) => ... -> @startsLow$arrow0
+function mergePass<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, n: i32, width: i32): void -> @nish.mergePass$i32$fn.16.startsLow$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mergeRuns$i32$fn.16.startsLow$arrow0
+  escaping: n width
+  calls: nish.mergeRuns$i32$fn.16.startsLow$arrow0 nish.stepTo
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.16.startsLow$arrow0#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.16.startsLow$arrow0#1
+  stackSites=0 stackLocals=0
+  local +0:7 lo: i32 (let)
+  local +2:11 mid: i32 (const)
+  callee +2:17 stepTo -> @nish.stepTo
+  local +3:11 hi: i32 (const)
+  callee +3:16 stepTo -> @nish.stepTo
+  callee +4:5 mergeRuns<i32, (a, b) => ...> -> @nish.mergeRuns$i32$fn.16.startsLow$arrow0
+function insertionRun<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, hi: i32): void -> @nish.insertionRun$i32$fn.15.smallest$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: lo
+  calls: smallest$arrow0
+  pointer src: size=0 writesThrough=true captured=false
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -12:7 d: i32 (let)
+  local -10:11 p: i32 (const)
+  callee -9:11 (a, b) => ... -> @smallest$arrow0
+  local -2:9 r: i32 (let)
+  local -1:14 k: i32 (let)
+  local +5:12 i: i32 (let)
+  local +6:9 j: i32 (let)
+  local +8:13 k: i32 (const)
+  callee +9:13 (a, b) => ... -> @smallest$arrow0
+function mergePass<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, n: i32, width: i32): void -> @nish.mergePass$i32$fn.15.smallest$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mergeRuns$i32$fn.15.smallest$arrow0
+  escaping: n width
+  calls: nish.mergeRuns$i32$fn.15.smallest$arrow0 nish.stepTo
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.15.smallest$arrow0#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.mergeRuns$i32$fn.15.smallest$arrow0#1
+  stackSites=0 stackLocals=0
+  local +0:7 lo: i32 (let)
+  local +2:11 mid: i32 (const)
+  callee +2:17 stepTo -> @nish.stepTo
+  local +3:11 hi: i32 (const)
+  callee +3:16 stepTo -> @nish.stepTo
+  callee +4:5 mergeRuns<i32, (a, b) => ...> -> @nish.mergeRuns$i32$fn.15.smallest$arrow0
 function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, mid: i32, hi: i32): void -> @nish.mergeRuns$i32$fn.17.sortedHere$arrow0 [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -228,10 +381,61 @@ function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i3
   local -7:12 k: i32 (let)
   local -6:9 right: boolean (let)
   callee -4:15 (a, b) => ... -> @sortedNamed$arrow0
+function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, mid: i32, hi: i32): void -> @nish.mergeRuns$i32$fn.17.sortedSize$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: hi lo mid
+  calls: nish.copyRun$i32 sortedSize$arrow0
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local -15:11 last: i32 (const)
+  callee -14:39 (a, b) => ... -> @sortedSize$arrow0
+  callee -13:7 copyRun<i32> -> @nish.copyRun$i32
+  local -9:7 i: i32 (let)
+  local -8:7 j: i32 (let)
+  local -7:12 k: i32 (let)
+  local -6:9 right: boolean (let)
+  callee -4:15 (a, b) => ... -> @sortedSize$arrow0
+function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, mid: i32, hi: i32): void -> @nish.mergeRuns$i32$fn.16.startsLow$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: hi lo mid
+  calls: nish.copyRun$i32 startsLow$arrow0
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local -15:11 last: i32 (const)
+  callee -14:39 (a, b) => ... -> @startsLow$arrow0
+  callee -13:7 copyRun<i32> -> @nish.copyRun$i32
+  local -9:7 i: i32 (let)
+  local -8:7 j: i32 (let)
+  local -7:12 k: i32 (let)
+  local -6:9 right: boolean (let)
+  callee -4:15 (a, b) => ... -> @startsLow$arrow0
+function mergeRuns<i32, (a, b) => ...>(src: i32[], dst: i32[], cmp: void, lo: i32, mid: i32, hi: i32): void -> @nish.mergeRuns$i32$fn.15.smallest$arrow0 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: hi lo mid
+  calls: nish.copyRun$i32 smallest$arrow0
+  pointer src: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyRun$i32#1
+  stackSites=0 stackLocals=0
+  local -15:11 last: i32 (const)
+  callee -14:39 (a, b) => ... -> @smallest$arrow0
+  callee -13:7 copyRun<i32> -> @nish.copyRun$i32
+  local -9:7 i: i32 (let)
+  local -8:7 j: i32 (let)
+  local -7:12 k: i32 (let)
+  local -6:9 right: boolean (let)
+  callee -4:15 (a, b) => ... -> @smallest$arrow0
 import Array.prototype.sort from "nish/sort" -> generic function sortWith
 struct Row (class) size=4 align=4
   field key: i32 index=0 offset=0
   constructor -> @Row.constructor
+struct Tally (class) size=4 align=4
+  field size: i32 index=0 offset=0
+  constructor -> @Tally.constructor
 function Row.constructor(this: Row, key: i32): void -> @Row.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: key
@@ -299,16 +503,106 @@ function handedBackRow(passes: i32): i32 -> @handedBackRow
   local +1:12 i: i32 (let)
   callee +2:18 itself -> @itself
   callee +2:25 new Row -> @Row.constructor
+function Tally.constructor(this: Tally, size: i32): void -> @Tally.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: size
+  pointer this: size=4 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function sortedSize(xs: i32[]): i32 -> @sortedSize
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.sortWith$i32$fn.17.sortedSize$arrow0
+  calls: nish.sortWith$i32$fn.17.sortedSize$arrow0 nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.sortWith$i32$fn.17.sortedSize$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:3 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.17.sortedSize$arrow0
+function sizeKept(passes: i32): i32 -> @sizeKept
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release sortedSize
+  stackSites=0 stackLocals=0
+  local +0:7 last: i32 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 xs: i32[] (const)
+  local +3:11 size: i32 (const)
+  callee +3:18 sortedSize -> @sortedSize
+function sizeAssigned(passes: i32): i32 -> @sizeAssigned
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release sortedSize
+  stackSites=0 stackLocals=0
+  local +0:7 last: i32 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 xs: i32[] (const)
+  callee +3:12 sortedSize -> @sortedSize
+function sizeStored(passes: i32): i32 -> @sizeStored
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: Tally.constructor nish_arena_mark nish_arena_release sortedSize
+  stackSites=1 stackLocals=1
+  local +0:9 tally: Tally (const)
+  callee +0:17 new Tally -> @Tally.constructor
+  local +1:12 i: i32 (let)
+  local +2:11 xs: i32[] (const)
+  callee +3:18 sortedSize -> @sortedSize
+function startsLow(xs: i32[]): boolean -> @startsLow
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.sortWith$i32$fn.16.startsLow$arrow0
+  calls: nish.sortWith$i32$fn.16.startsLow$arrow0 nish_arena_mark nish_arena_release nish_panic_index
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.sortWith$i32$fn.16.startsLow$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:3 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.16.startsLow$arrow0
+function booleanKept(passes: i32): i32 -> @booleanKept
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release startsLow
+  stackSites=0 stackLocals=0
+  local +0:7 low: boolean (let)
+  local +1:12 i: i32 (let)
+  local +2:11 xs: i32[] (const)
+  callee +3:11 startsLow -> @startsLow
+function smallest(xs: i32[]): i32 -> @smallest
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.sortWith$i32$fn.15.smallest$arrow0
+  calls: nish.sortWith$i32$fn.15.smallest$arrow0 nish_arena_mark nish_arena_release nish_panic_index
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.sortWith$i32$fn.15.smallest$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:10 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.15.smallest$arrow0
+function smallestKept(passes: i32): i32 -> @smallestKept
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release smallest
+  stackSites=0 stackLocals=0
+  local +0:7 last: i32 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 xs: i32[] (const)
+  callee +3:12 smallest -> @smallest
+function twiceSize(xs: i32[]): i32 -> @twiceSize
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via sortedSize
+  calls: nish_panic_overflow sortedSize
+  pointer xs: size=0 writesThrough=true captured=true passedTo=sortedSize#0
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
+  callee +0:16 sortedSize -> @sortedSize
+function sizeThrough(passes: i32): i32 -> @sizeThrough
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release twiceSize
+  stackSites=0 stackLocals=0
+  local +0:7 last: i32 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 xs: i32[] (const)
+  callee +3:12 twiceSize -> @twiceSize
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via flat$fn.10.sortedHere
-  calls: flat$fn.10.handedBack flat$fn.10.sortedHere flat$fn.11.sortedNamed flat$fn.12.sortedInCall flat$fn.13.handedBackRow
+  calls: flat$fn.10.handedBack flat$fn.10.sizeStored flat$fn.10.sortedHere flat$fn.11.booleanKept flat$fn.11.sizeThrough flat$fn.11.sortedNamed flat$fn.12.sizeAssigned flat$fn.12.smallestKept flat$fn.12.sortedInCall flat$fn.13.handedBackRow flat$fn.8.sizeKept
   stackSites=0 stackLocals=0
   callee +0:3 flat<sortedHere> -> @flat$fn.10.sortedHere
   callee +1:3 flat<sortedInCall> -> @flat$fn.12.sortedInCall
   callee +2:3 flat<sortedNamed> -> @flat$fn.11.sortedNamed
   callee +3:3 flat<handedBack> -> @flat$fn.10.handedBack
   callee +4:3 flat<handedBackRow> -> @flat$fn.13.handedBackRow
+  callee +5:3 flat<sizeKept> -> @flat$fn.8.sizeKept
+  callee +6:3 flat<sizeAssigned> -> @flat$fn.12.sizeAssigned
+  callee +7:3 flat<sizeStored> -> @flat$fn.10.sizeStored
+  callee +8:3 flat<booleanKept> -> @flat$fn.11.booleanKept
+  callee +9:3 flat<smallestKept> -> @flat$fn.12.smallestKept
+  callee +10:3 flat<sizeThrough> -> @flat$fn.11.sizeThrough
 function (a, b) => ...(a: i32, b: i32): i32 -> @sortedHere$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
@@ -318,6 +612,18 @@ function (a, b) => ...(a: i32, b: i32): i32 -> @least$arrow0
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
 function (a, b) => ...(a: i32, b: i32): i32 -> @sortedNamed$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
+function (a, b) => ...(a: i32, b: i32): i32 -> @sortedSize$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
+function (a, b) => ...(a: i32, b: i32): i32 -> @startsLow$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  stackSites=0 stackLocals=0
+function (a, b) => ...(a: i32, b: i32): i32 -> @smallest$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
   stackSites=0 stackLocals=0
@@ -375,4 +681,70 @@ function flat<handedBackRow>(run: void, name: string): void -> @flat$fn.13.hande
   local +1:9 before: i64 (const)
   local +2:9 sum: i32 (const)
   callee +2:15 handedBackRow -> @handedBackRow
+  local +3:9 grew: i64 (const)
+function flat<sizeKept>(run: void, name: string): void -> @flat$fn.8.sizeKept [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_print
+  calls: nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 sizeKept
+  stackSites=0 stackLocals=0
+  local +0:9 first: i32 (const)
+  callee +0:17 sizeKept -> @sizeKept
+  local +1:9 before: i64 (const)
+  local +2:9 sum: i32 (const)
+  callee +2:15 sizeKept -> @sizeKept
+  local +3:9 grew: i64 (const)
+function flat<sizeAssigned>(run: void, name: string): void -> @flat$fn.12.sizeAssigned [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_print
+  calls: nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 sizeAssigned
+  stackSites=0 stackLocals=0
+  local +0:9 first: i32 (const)
+  callee +0:17 sizeAssigned -> @sizeAssigned
+  local +1:9 before: i64 (const)
+  local +2:9 sum: i32 (const)
+  callee +2:15 sizeAssigned -> @sizeAssigned
+  local +3:9 grew: i64 (const)
+function flat<sizeStored>(run: void, name: string): void -> @flat$fn.10.sizeStored [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_print
+  calls: nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 sizeStored
+  stackSites=0 stackLocals=0
+  local +0:9 first: i32 (const)
+  callee +0:17 sizeStored -> @sizeStored
+  local +1:9 before: i64 (const)
+  local +2:9 sum: i32 (const)
+  callee +2:15 sizeStored -> @sizeStored
+  local +3:9 grew: i64 (const)
+function flat<booleanKept>(run: void, name: string): void -> @flat$fn.11.booleanKept [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_print
+  calls: booleanKept nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32
+  stackSites=0 stackLocals=0
+  local +0:9 first: i32 (const)
+  callee +0:17 booleanKept -> @booleanKept
+  local +1:9 before: i64 (const)
+  local +2:9 sum: i32 (const)
+  callee +2:15 booleanKept -> @booleanKept
+  local +3:9 grew: i64 (const)
+function flat<smallestKept>(run: void, name: string): void -> @flat$fn.12.smallestKept [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_print
+  calls: nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 smallestKept
+  stackSites=0 stackLocals=0
+  local +0:9 first: i32 (const)
+  callee +0:17 smallestKept -> @smallestKept
+  local +1:9 before: i64 (const)
+  local +2:9 sum: i32 (const)
+  callee +2:15 smallestKept -> @smallestKept
+  local +3:9 grew: i64 (const)
+function flat<sizeThrough>(run: void, name: string): void -> @flat$fn.11.sizeThrough [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_print
+  calls: nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 sizeThrough
+  stackSites=0 stackLocals=0
+  local +0:9 first: i32 (const)
+  callee +0:17 sizeThrough -> @sizeThrough
+  local +1:9 before: i64 (const)
+  local +2:9 sum: i32 (const)
+  callee +2:15 sizeThrough -> @sizeThrough
   local +3:9 grew: i64 (const)

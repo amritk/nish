@@ -15926,7 +15926,7 @@ const RETURNED_SORT_OR_WRAP_DECLARED = [
     program,
     file,
     changelog: RETURNED_SORT_OR_WRAP,
-    why: "what `sort`, `forEach`, `wrap` or `wrapPublic` returns is its receiver or holds it, so a returned one is made in the arena, and a loop that drops one gives its pass's memory back",
+    why: "what `sort`, `wrap` or `wrapPublic` returns is its receiver or holds it, so a returned one is made in the arena, and a loop that drops one gives its pass's memory back",
   })),
   {
     program: "tests/cases/arr_sort_loop_kept.ts",
