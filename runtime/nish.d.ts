@@ -5813,6 +5813,121 @@ declare module "nish:region" {
   export function free<T>(r: Region<T>): void;
 }
 
+// `nish:string` has source behind it, but no file: a program imports it by this
+// name. The class has a private constructor, so `tsc` refuses `new Builder()`
+// as `nish` does (NL2912). Which scope frees a builder, and what may run on
+// another thread, is flow, which `tsc` cannot see (docs/LANGUAGE.md -> Builders).
+/**
+ * A string built piece by piece, whose bytes stay outside the arena.
+ *
+ *     import { Builder, builder } from "nish:string";
+ *
+ *     const list = (names: string[]): string => {
+ *       const out = builder();
+ *       for (const name of names) {
+ *         out.append(`- ${name}\n`);
+ *       }
+ *       return out.toString();
+ *     };
+ *
+ * `text += part` leaves every version of `text` in the arena until the scope
+ * holding it ends, and a loop that keeps a string cannot free what its passes
+ * allocated. A builder's bytes are in a block of its own that doubles as it
+ * grows, so an append itself allocates nothing in the arena and keeps nothing
+ * alive: the loop around it still frees each pass's memory at the end of the
+ * pass. An argument is another matter: a part whose value must be computed as a
+ * string first, such as a call that answers one, allocates that string.
+ *
+ * **A scope frees the builders made in it.** The function, loop pass, block or
+ * region that frees the arena memory a `builder()` call made frees the
+ * builder's block with it, so there is no `close`. A builder that a function
+ * answers, or that is stored in something older, lives as long as that does. A
+ * builder made in no such scope lives until the program ends.
+ *
+ * **A template appends its parts.** `append` with a template literal evaluates
+ * every part from left to right, then appends each one, with no string made to
+ * hold them together. A number is written straight into the builder.
+ *
+ * A builder belongs to the thread and the task that made it. A function that
+ * makes one may not run on another thread or as a spawned task (NL2913,
+ * NL2914), and a value holding one may not be handed there (NL2915): answer or
+ * hand over the `toString()`. `new Builder()` is NL2912, a `wasm32` target has
+ * no memory but the arena, so the module is NL2916 there, and a function a
+ * header, addon or `.d.ts` describes may not take or answer one (NL4022).
+ *
+ * **Under Node** a builder is a list of parts that `toString()` joins, and the
+ * garbage collector frees it. `--emit-ts` writes the same class, imported from
+ * `nish/runtime`.
+ *
+ * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#builders-nishstring
+ */
+declare module "nish:string" {
+  /** A growing run of bytes, made by `builder()`. */
+  export class Builder {
+    /**
+     * Private, so that `tsc` refuses `new Builder()` as `nish` does (NL2912):
+     * a builder is made only by `builder()`, which records it for its scope.
+     */
+    private constructor();
+    /** The bytes appended so far: UTF-8 bytes, as a string's `length` is. */
+    readonly length: i32;
+    /**
+     * Makes room for `bytes` bytes in all, so that appends up to that length
+     * do not move the block. It never shrinks the block, and a count the
+     * builder already has room for does nothing.
+     *
+     * @param bytes How many bytes the builder should have room for in all.
+     */
+    reserve(bytes: i32): void;
+    /**
+     * Appends `text`. A template literal appends its parts one by one, with no
+     * string made for the whole.
+     *
+     * A builder past 2,147,483,647 bytes stops the program, as running out of
+     * memory does.
+     *
+     * @param text The text to append.
+     */
+    append(text: string): void;
+    /**
+     * Appends `bytes[start]` up to, not including, `bytes[end]`, as they are:
+     * nothing checks that they are UTF-8.
+     *
+     * A range that is not `0 <= start <= end <= bytes.length` stops the program
+     * with `slice out of range: [start, end) of length n`.
+     *
+     * @param bytes The array to copy from.
+     * @param start The first byte to append.
+     * @param end The byte to stop before.
+     */
+    appendBytes(bytes: readonly u8[], start: i32, end: i32): void;
+    /**
+     * Appends what `other` holds now, without making a string of it. `other`
+     * is unchanged, and may be this builder.
+     *
+     * @param other The builder to copy from.
+     */
+    appendBuilder(other: Builder): void;
+    /**
+     * The text so far, as one string in the arena. The builder stays usable.
+     *
+     * @returns A copy of the builder's bytes.
+     */
+    toString(): string;
+    /**
+     * Empties the builder and keeps its block, so the next text reuses the
+     * room this one made.
+     */
+    clear(): void;
+  }
+  /**
+   * An empty builder. It has no block until the first append or `reserve`.
+   *
+   * @returns The new builder, freed with the scope it was made in.
+   */
+  export function builder(): Builder;
+}
+
 // `nish:async` (WP49, docs/LANGUAGE.md -> Async functions). `tsc` sees ordinary
 // promises; what `nish` adds is that each argument is a direct call to an
 // `async` function, written where it is made, which the checker holds it to

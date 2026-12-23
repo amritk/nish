@@ -1,0 +1,1 @@
+An argument of the task `work` holds a `Builder` (`Builder`), and a builder is used only by the thread and the task that made it: pass the `string` its `toString()` answers
