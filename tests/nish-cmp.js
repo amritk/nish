@@ -32175,6 +32175,13 @@ const DECLARED = [
     changelog: "nish/host/datagram, WebTransport datagrams for a page",
     why: "a case new in this change: it imports nish/host/datagram, which the reference's standard library does not have, so the reference refuses it",
   })),
+  // WP111 S12: nish/host/fetch is a module the seed's standard library lacks.
+  ...["tests/link/std_host_fetch/main.ts", "tests/link/std_host_fetch_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/fetch, a bounded request from a page's module",
+    why: "a case new in this change: it imports nish/host/fetch, which the reference's standard library does not have, so the reference refuses it",
+  })),
   // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
   ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
     program: "examples/game-net-chat/main.ts",

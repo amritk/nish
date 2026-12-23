@@ -87,6 +87,7 @@ const PAGE = [
   "page-parts.mjs",
   "page-socket.mjs",
   "page-datagram.mjs",
+  "page-fetch.mjs",
   "page.mjs",
 ]
 
