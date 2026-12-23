@@ -306,7 +306,9 @@ waiting on its connection leaves as it ends, and so does an HTTP/2 answer when
 no other stream is open on its connection. A stream whose request body is still
 arriving counts as open. Until then, what `server.start` and `server.write`
 gave it can wait for the next `server.wait` too, and on HTTP/2 so can the
-window that `server.consume` gives back. Every HTTP/3 answer leaves with the
+window that `server.consume` gives back. On HTTP/1.1 a head from
+`server.start` with nothing written after it can stay through that wait, until
+the first `server.write` or `server.end`. Every HTTP/3 answer leaves with the
 next `server.waitSigned`.
 
 A loop that calls `wait` needs to do nothing. Before a long computation, or

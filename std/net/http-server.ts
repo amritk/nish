@@ -3487,8 +3487,10 @@ export class HttpServer {
    * Panics on another server's request, a request not taken or already
    * answered, a status outside the range, a body length below
    * `HTTP1_CHUNKED`, or fields the carrier refuses.
-   * The head may leave with the next `wait` or `waitSigned`: call it
-   * with 0 first when the program will be busy before then.
+   * On HTTP/1.1 the head may stay until the first `write` or `end`, through
+   * any `wait` between. On HTTP/2 and HTTP/3 it may leave with the next
+   * `wait` or `waitSigned`: call it with 0 first when the program will be
+   * busy before then.
    * @param r a request taken and not yet answered
    * @param status the response status, from 200 to 599
    * @param names the field names, as bytes, beside `values`

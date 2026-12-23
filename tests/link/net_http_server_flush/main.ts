@@ -293,8 +293,8 @@ const crowded = (t: Suite): void => {
 
 /**
  * A slot's second connection delivers an answer larger than its socket, after
- * a first one that closed with its socket full. That a slot used again starts
- * its poll record afresh is pinned by the counts in `net_http_server_flush_count`.
+ * a first one that closed with its socket full. It does not pin that a slot
+ * used again starts its poll record afresh: the security record says so.
  */
 const reused = (t: Suite): void => {
   const rig = new FlushRig(1, 65536)

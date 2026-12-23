@@ -345,6 +345,8 @@ These are read from the code; no check fails when they are taken out.
 
 - HTTPSRV-35: that `flushUnsent` passes over an HTTP/1.1 slot that closed
   after its output was kept.
+- HTTPSRV-35: that `h2Opened` starts the poll record afresh on a slot used
+  again. The `h2c` and `upload` profiles see only a slot's first connection.
 - HTTPSRV-19: that the entry a reset or lost stream gives back takes its
   body buffer with it, for the next request on that entry to reuse. The
   entry's return is pinned (`link/net_http_server_stream_freed`); the
