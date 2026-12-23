@@ -10376,9 +10376,11 @@ that, for a local and a path alike:
     `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
     only if `v` leaves alone `a`, every local the index reads and any length it
     is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
-    `xs[xs.length - 1] = f(xs)` keep their checks (`arr_bounds_store_rhs`,
-    `arr_index_bitwise_rebound`, `arr_index_bitwise_rewritten`,
-    `arr_path_store_rhs`, `arr_path_store_rhs_compound`). A field store evaluates its receiver before
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
+    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
+    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
+    the last one proven. A field store evaluates its receiver before
     its value, and `g.hs[i].n = (i = 0)` is judged that way round
     (`arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
@@ -10518,7 +10520,8 @@ a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
 an operand to a binary operator or `~` (`reject_index_assignment`, and its
 `_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
 operand of a unary `-` and a call's arguments are not looked into, so
-`a[-(k = 1)]` compiles. The array is read before the index, and a
+`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
+it needs `--allow-panics`. The array is read before the index, and a
 call in the index that may replace the array keeps the check. `a[i] = v` reads
 both before `v` and checks after it, so a call or a write in `v` that may change
 what was read keeps the check too (`arr_index_bitwise_rebound`,

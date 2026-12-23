@@ -2339,7 +2339,9 @@ export const main = (): i32 => {
   `a[k = 1]`) or a conditional is refused as the whole index or as an operand of
   a binary operator or `~` (`a[(k = 1) & 3]`): compute it into a `const` first.
   The operand of a unary `-` and a call's arguments are not looked into, so
-  `a[-(k = 1)]` and `a[f(k = 1) & 3]` compile; write those with a `const` too.
+  `a[-(k = 1)]` and `a[f(k = 1) & 3]` are not refused as non-numeric. Both are
+  still unproven indices, so they need `--allow-panics`; write those with a
+  `const` too.
   The check comes off where the compiler proves the index in range — a loop
   condition `i < xs.length`, or `i < h.xs.length` on a field path — if
   nothing between the test and the access calls a function, stores to a field
