@@ -8634,19 +8634,19 @@ Times are microseconds a frame:
 
 | row | nodes laid out | head, median | head, best | spread | copy, median | copy, best | spread | A-vs-A |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `open-first` | 10000 | 8447.11 | 5380.00 | 130.6% | 8324.62 | 4634.91 | 260.2% | 1.5% |
-| `open-resize` | 2930 | 2102.63 | 1367.25 | 141.4% | 2293.76 | 1364.17 | 143.3% | 9.1% |
-| `open-leaf` | 5 | 29.47 | 20.24 | 91.4% | 26.57 | 20.01 | 94.2% | 9.8% |
-| `boxed-first` | 10000 | 7275.30 | 4178.43 | 169.9% | 5999.92 | 4423.77 | 140.9% | 17.5% |
-| `boxed-resize` | 3032 | 2755.11 | 1624.61 | 209.4% | 2409.01 | 1606.96 | 154.1% | 12.6% |
-| `boxed-leaf` | 3 | 1.33 | 0.86 | 145.4% | 1.16 | 0.85 | 136.7% | 13.3% |
+| `open-first` | 10000 | 4943.05 | 4458.58 | 112.8% | 4898.21 | 4529.40 | 199.0% | 0.9% |
+| `open-resize` | 2930 | 1443.07 | 1387.77 | 60.6% | 1434.38 | 1356.45 | 124.0% | 0.6% |
+| `open-leaf` | 5 | 20.57 | 20.08 | 114.0% | 20.66 | 20.07 | 160.5% | 0.4% |
+| `boxed-first` | 10000 | 4672.42 | 4133.63 | 170.4% | 4689.34 | 4247.28 | 140.5% | 0.4% |
+| `boxed-resize` | 3032 | 1657.24 | 1575.78 | 152.1% | 1649.18 | 1587.98 | 199.0% | 0.5% |
+| `boxed-leaf` | 3 | 0.88 | 0.86 | 134.4% | 0.87 | 0.85 | 167.7% | 0.6% |
 
 The machine was shared and the spreads are wide, so read these as sizes and not
 as a baseline a later change can be held to: a difference under the A-vs-A band
 means nothing, and one a few times above it needs a quieter machine. The node
 counts are exact and the bench fails when two runs differ.
 
-By the medians, a text edit in the `open` page costs about 1/300 of that page's
+By the medians, a text edit in the `open` page costs about 1/240 of that page's
 first frame, and one in the `boxed` page about 1/5000. The five nodes of the
 first are the page, its section, the row, and the row's spacer and text, whose
 widths depend on each other. No other engine was timed.
