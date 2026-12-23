@@ -11,7 +11,7 @@ chainText chain text 5
 hasIt true
 text render text 5
 textObj DbError: row 5 missing
-log {"name":"Failure","code":"LOAD","message":"made 5","public":false,"location":"tests/cases/error_wrap_returned.ts:94:13","context":{},"cause":[]}
+log {"name":"Failure","code":"LOAD","message":"made 5","public":false,"location":"tests/cases/error_wrap_returned.ts:95:13","context":{},"cause":[]}
 pubJson {"code":"INTERNAL","message":"An unexpected error occurred"}
 found row 5 missing
 foundLocal row 5 missing
