@@ -788,6 +788,11 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * allocating a table; `nish_tcp_accept` −16, `nr_decode` −7, `nish_net_read` −5;
  * `nish_net_shutdown` +17, `nr_read_views` +4, `nish_poll_ctl` +4. Inside the ceiling,
  * leaving 527.
+ *
+ * **17,536 bytes** on 2026-12-23 with clang 18.1.3 on linux-x64, 17,393 on `main` before,
+ * once `udpSendBatch` takes an ECN mark a message (WP111 S16): under `-ffunction-sections`,
+ * `nish_udp_send_batch` 750 → 893, the check of every mark before the first send and the
+ * second control message, and nothing else moved. Inside the ceiling, leaving 384.
  */
 const NET_TEXT_BUDGET = 17920
 /**
