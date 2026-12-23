@@ -28,8 +28,8 @@
  * every round, in an order that moves by one each round, so a multiple of three
  * rounds puts each side first equally often.
  *
- * Run it with nothing else going on: a speed round is about a minute and a half
- * on a 4-core machine.
+ * Run it with nothing else going on: a round is about a minute and a half on
+ * a 4-core machine, nearly all of it the cold speed links.
  */
 import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
