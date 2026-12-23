@@ -495,12 +495,12 @@ modules.
 
 ### 5.8 What the copies cost, measured (S3)
 
-The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 5 --base
+The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 15 --base
 build/seed/bin/nish`, on an `Intel(R) Xeon(R) Processor @ 2.10GHz` under
-Node v22.23.5, pinned to CPU 2. 5 interleaved rounds, each running every
+Node v22.24.0, pinned to CPU 2. 15 interleaved rounds, each running every
 side once, the order turned by one a round. Each figure is the median over
 the rounds with its min–max. The bench code is this stage's squash commit
-(#3544); `base` is the last release, nish 0.73.0. To rerun from `main`:
+(#3544); `base` is the last release, nish 0.74.0. To rerun from `main`:
 `taskset -c 2 node bench/wasm-memories/run.mjs --base <compiler>`. Every
 side but `base` is built by this checkout's compiler from one source and
 links with an explicit `--memories`, so those sides compare links, not
@@ -513,17 +513,21 @@ byte-identical copy of `two`:
 
 | Side | Median | Spread | vs `one` |
 | --- | ---: | ---: | ---: |
-| `one` (`--memories 1`) | 1125.6 | 1091.50–1148.60 | 1.000× |
-| `two` (the default) | 1109.2 | 965.90–1145.20 | 0.985× |
-| `two'` | 1101.5 | 1070.10–1145.80 | 0.979× |
-| `base` (nish 0.73.0, one memory) | 1121.0 | 1066.10–1137.40 | 0.996× |
+| `one` (`--memories 1`) | 1057.6 | 990.00–1121.20 | 1.000× |
+| `two` (the default) | 1085.3 | 977.40–1119.30 | 1.026× |
+| `two'` | 1094.4 | 955.30–1123.20 | 1.035× |
+| `base` (nish 0.74.0, one memory) | 1051.7 | 897.40–1101.90 | 0.994× |
 
-A-vs-A band (`two'` / `two`, per round): 0.947–1.152×. `two` is 0.985×,
+A-vs-A band (`two'` / `two`, per round): 0.880–1.128×. `two` is 1.026×,
 inside the band: the budget, 1.00× within the band, is met. The band is
-wide because one round's `two` ran at 965.9 ms; the medians of `one`, `two`
-and `two'` lie within 2.2% of each other. An earlier run on the stage's
-first draft, in which graph.ts linked the whole crossing runtime, put `two`
-at 1.023× against a 0.987–1.017× band.
+wide, though, and both two-memory sides ran slower than `one` by median (2.6%
+and 3.5%), so this run does not rule out a real cost of a few percent. Three
+earlier runs of 5 rounds each: the stage's first draft, in which graph.ts
+linked the whole crossing runtime, put `two` at 1.023× against a
+0.987–1.017× band; the stage before its last merge of `main`, 0.985× against
+0.947–1.152×; and this checkout, on a noisier machine just before the
+15-round run, 1.178× against 0.997–1.182×, with `one`'s own rounds spread
+over 1090.50–1545.90 ms.
 
 Module size, bytes of `.wasm`:
 
@@ -559,25 +563,25 @@ each two-memory module, per round:
 
 | Exported storage | Export | One memory | Two memories | Ratio | A-vs-A band |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 4 KiB | `touch` | 0.01 (0.01–0.02) | 0.08 (0.08–0.09) | 8.41× | 0.93–1.13× |
-| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.05 (3.04–3.46) | 326.25× | 0.93–1.03× |
-| 1 MiB | `touch` | 0.01 (0.01–0.01) | 99.84 (87.02–123.99) | 10159.37× | 0.87–1.15× |
-| 4 MiB | `touch` | 0.01 (0.01–0.01) | 703.45 (631.77–776.16) | 70677.06× | 0.90–1.18× |
-| 4 KiB | `chatter` | 4.94 (4.44–5.14) | 78.87 (76.70–81.70) | 15.96× | 0.94–1.07× |
-| 64 KiB | `chatter` | 4.88 (4.20–6.39) | 3082.22 (2976.01–3417.43) | 631.23× | 0.94–1.02× |
-| 1 MiB | `chatter` | 4.84 (4.25–5.26) | 95912.81 (89349.56–120158.68) | 19830.61× | 0.70–1.08× |
-| 4 MiB | `chatter` | 4.94 (4.32–5.17) | 722915.04 (644797.82–758833.21) | 146240.10× | 0.85–1.02× |
+| 4 KiB | `touch` | 0.01 (0.01–0.01) | 0.08 (0.07–0.08) | 8.39× | 0.82–1.13× |
+| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.03 (2.93–3.07) | 314.40× | 0.97–1.21× |
+| 1 MiB | `touch` | 0.01 (0.01–0.01) | 87.26 (73.62–97.76) | 9095.48× | 0.77–1.03× |
+| 4 MiB | `touch` | 0.01 (0.01–0.01) | 674.33 (610.94–725.04) | 70206.12× | 0.85–1.15× |
+| 4 KiB | `chatter` | 4.43 (3.98–4.78) | 71.73 (63.53–76.26) | 16.21× | 0.90–1.12× |
+| 64 KiB | `chatter` | 4.75 (3.58–4.80) | 2976.10 (2913.31–3537.01) | 626.11× | 0.86–1.20× |
+| 1 MiB | `chatter` | 4.75 (3.58–7.39) | 85133.46 (70783.42–95841.47) | 17905.12× | 0.89–1.24× |
+| 4 MiB | `chatter` | 4.77 (4.42–5.15) | 654049.51 (603688.35–724501.12) | 137197.59× | 0.95–1.16× |
 
 Every ratio lies far past its row's A-vs-A band, whose widest is
-0.70–1.08×. A crossing costs about the storage's size in copies: at 64 KiB,
-3.05 µs a plain call against §5.7's estimate of 2.3–2.4 µs, and 3.08 ms for
+0.89–1.24×. A crossing costs about the storage's size in copies: at 64 KiB,
+3.03 µs a plain call against §5.7's estimate of 2.3–2.4 µs, and 2.98 ms for
 an export that calls an import 1,000 times against the estimated
 2.3–2.4 ms, both inside §5.7's "good to within 2×". The one-memory `touch`
 column is at the timer's floor.
 
 **What this says for §8.1.** S-copy's cost is the storage's size on every
-crossing, as §5.7 estimated: 64 KiB costs 3.05 µs a call against the
-estimated 2.3–2.4 µs, and 1,000 imports over 64 KiB cost 3.08 ms against the
+crossing, as §5.7 estimated: 64 KiB costs 3.03 µs a call against the
+estimated 2.3–2.4 µs, and 1,000 imports over 64 KiB cost 2.98 ms against the
 estimated 2.3–2.4 ms, both inside §5.7's "good to within 2×". Up to a few
 KiB of storage it is a fraction of a microsecond a call. From 64 KiB it is
 microseconds a call, and an export that calls an import in a loop over 1 MiB
@@ -929,8 +933,9 @@ Tests:
 
   The commit records each with its `Measured:` trailer.
 
-What S3 measured (§5.8): the graph drive runs at 0.985×, inside its
-0.947–1.152× A-vs-A band, so that budget is met. A module that crosses no
+What S3 measured (§5.8): the graph drive runs at 1.026×, inside its
+0.880–1.128× A-vs-A band, so that budget is met, though a band that wide does
+not rule out a few percent. A module that crosses no
 value grows by +545 bytes, inside the +1 KiB budget; one that crosses values
 grows by up to +2,127 (the wasm-arena client), inside the 2,200 bytes the
 owner accepted for those (#1953, 2026-12-22). With two memories the default, the
