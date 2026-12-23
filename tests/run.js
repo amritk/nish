@@ -69301,9 +69301,9 @@ if (!only || "net_http_server_flush_count".includes(only)) {
         ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
       ]) {
         if (profile === "list") {
-          // Both ends of 1025 sockets, and a few of the process's own.
+          // Both ends of 1025 sockets, and a few of the process's own. `unlimited` is NaN, which is not under it.
           const hard = spawnSync("bash", ["-c", "ulimit -H -n"], { encoding: "utf8" })
-          if (hardNofile(hard) < 2100) {
+          if (Number(hard.stdout) < 2100) {
             skip(
               `net_http_server_flush_count: ${what} (the hard descriptor limit here is ${hard.stdout.trim()}, under the 2100 it needs)`
             )
