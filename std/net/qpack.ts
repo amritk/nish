@@ -200,7 +200,7 @@ const QPACK_COUNT_MAX: i32 = 2147483647
 /** The static index of `date`, whose name an insert of the server's date refers to (Appendix A). */
 const QPACK_STATIC_DATE: i32 = 6
 
-/** How many bytes an IMF-fixdate has (RFC 9110 §5.6.7), the only value `insertDate` takes. */
+/** How many bytes an HTTP date has in the form `HttpDate` writes, the only value `insertDate` takes. */
 const QPACK_DATE_LENGTH: i32 = 29
 
 /** What one date costs the dynamic table: `date`, its value and the overhead of an entry (§3.2.1). */
@@ -1356,7 +1356,10 @@ export class QpackEncoder {
     }
     const row: i32 = this.rowOf(this.inserted)
     return (
-      this.inserted - this.known < toI64(rows) && row >= 0 && row < toI32(this.uses.length) && this.uses[row] === 0
+      this.inserted - this.known < toI64(rows) &&
+      row >= 0 &&
+      row < toI32(this.uses.length) &&
+      this.uses[row] === 0
     )
   }
 
@@ -1447,7 +1450,11 @@ export class QpackEncoder {
       return false
     }
     // Backwards: two dates of one connection differ in their seconds first.
-    for (let i: i32 = toI32(date.length) - 1; i >= 0 && i < toI32(latest.length) && i < toI32(date.length); i -= 1) {
+    for (
+      let i: i32 = toI32(date.length) - 1;
+      i >= 0 && i < toI32(latest.length) && i < toI32(date.length);
+      i -= 1
+    ) {
       if (date[i] !== latest[i]) {
         return false
       }
@@ -1652,7 +1659,9 @@ export class QpackEncoder {
         }
         if (this.inserted === 0 && this.reading !== QPACK_READING_CANCELLATION) {
           return this.refuse(
-            this.reading === QPACK_READING_ACKNOWLEDGMENT ? QPACK_REASON_ACKNOWLEDGMENT : QPACK_REASON_INCREMENT
+            this.reading === QPACK_READING_ACKNOWLEDGMENT
+              ? QPACK_REASON_ACKNOWLEDGMENT
+              : QPACK_REASON_INCREMENT
           )
         }
         if ((b & max) < max) {
