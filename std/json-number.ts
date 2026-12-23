@@ -199,7 +199,7 @@ class JsonNumberParts {
     const bytes: u8[] = held
     // `i` is inside the text here, and the text inside the array, so the sum fits.
     const at: i32 = i >= 0 && i < this.size ? toI32(toI64(this.from) + toI64(i)) : -1
-    if (at >= 0 && at < bytes.length) {
+    if (at >= 0 && at < toI32(bytes.length)) {
       return toI32(bytes[at])
     }
     return -1

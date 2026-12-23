@@ -53,6 +53,19 @@ const VARIANT = "a variant `jsonDecodeUnion` reads, which does not coerce in thi
 const HOLDS_UNION =
   "holds a union that is not `| null` (or one in an array or map), which a coerce class refuses"
 const CASES = new Map([
+  [
+    "json_check_state",
+    {
+      // The header the marker reads is one line; this class spreads its own.
+      edits: [["shapes.ts", "json = {\n    coerce: true,", "json = { coerce: true,"]],
+    },
+  ],
+  [
+    "json_check_threads",
+    {
+      skip: "it decodes on threads a C source starts, where the capture's lines would interleave; `json_check_state` decodes the same kinds of rows on one",
+    },
+  ],
   ["json_coerce", {}],
   [
     "json_coerce_differential",
