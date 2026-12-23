@@ -14922,8 +14922,10 @@ does one that calls a function whose `return` names its own parameter
 (`arr_sort_loop`). A pass whose answer is returned, stored, assigned to a
 variable from outside the loop, handed to a function that keeps it, or handed
 on, at once or through a `const`, to a second sort or another function that
-returns it, releases nothing; neither does one whose comparator keeps an element
-(`arr_sort_loop_kept`). The scratch is
+returns it, releases nothing. Neither does one that keeps an element it read out
+of the answer, one whose comparator keeps an element (`arr_sort_loop_kept`), or
+one that calls a function which sorts its parameter and names the answer, even
+only to read it. The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts
 runs of 32 from the scratch into the array, then bottom-up passes merge pairs
 of runs back and forth between the two. A pair already in order (the last of

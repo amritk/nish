@@ -71385,7 +71385,8 @@ if (selects("gathered-guard")) {
       said(write).join("\n")
     )
   }
-  const stale = problems([], { "checker/x.ts f": parsed })
+  const reads = [["checker/x.ts", "const f = (n: Node): i32 => {\n  return n.children.length\n}\n"]]
+  const stale = problems(reads, { "checker/x.ts f": parsed })
   check("gathered-guard: a listed function that writes no children is refused", stale.length === 1, stale.join("\n"))
 }
 
