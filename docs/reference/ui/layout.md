@@ -138,6 +138,7 @@ What `Layout.measure` holds. It gets a node without children, the width there
 is for its content, and where to put the answer. The width is 0 to ask how
 narrow the content can be, and `ROOM_FREE` to ask how wide it would like to be.
 It must answer the same for the same node and width until the node is marked.
+A negative answer or NaN counts as 0, and none counts as more than 1e12.
 
 ```ts
 type Measure = { (n: UiNode, room: f64, out: Measured): void }

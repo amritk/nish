@@ -65,4 +65,16 @@ PASS  the next frame does it
 PASS  and nothing waits
 PASS  less room is another question
 PASS  a colour still asks
-ui_layout_dirty: 67 passed, 0 failed, 0 skipped
+PASS  nested percentages of a row end
+PASS  and on a baseline
+PASS  and of a column
+PASS  and on its baseline
+PASS  NaN is no size
+PASS  nor is less than nothing
+PASS  Infinity is the longest there is
+PASS  and so is what is longer than that
+PASS  a ratio of almost nothing is a ratio
+PASS  the longest image is the longest box
+PASS  and ends where one beside it does
+PASS  an image that is measured has a baseline that ends
+ui_layout_dirty: 79 passed, 0 failed, 0 skipped
