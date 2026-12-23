@@ -40,7 +40,7 @@ server's `close_notify` or its framing says so. Revocation is not checked
 
 | File | Functions |
 | --- | --- |
-| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `httpClientHostRefusal`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientByteAt`, `httpClientWord`, `httpClientShort`, `httpClientMix`, `httpClientCrc`, `httpClientAdler`, `httpClientGzipHeader`, `httpClientNameIs`, `HttpClientInflater`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`) |
+| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientByteAt`, `httpClientWord`, `httpClientShort`, `httpClientMix`, `httpClientCrc`, `httpClientAdler`, `httpClientGzipHeader`, `httpClientNameIs`, `HttpClientInflater`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`) |
 
 Out of scope: the request writer and response parser of
 `std/net/http1-client-codec.ts` ([`http1-client-codec.md`](http1-client-codec.md)), the URL
@@ -244,15 +244,12 @@ decode gzip and deflate. The checks named here are lines of
 `link/net_http_fetch`'s `expected.out`, from `tests/link/net_http_fetch/coding.ts`;
 `link/net_fetch_async_coding` runs most of the same answers (`coded.ts`)
 through the async `fetch`. Checked only on the `fetchSync` side, whose decoder
-the async one shares: the coding's name in another case, two codings in two
-fields, a gzip body with a wrong length, one that is not gzip at all, a gzip
-header that is damaged, cut short or too long, a gzip member that copies from
-the one before it, a second member cut short and the cap across members, a zlib
-body that needs a dictionary, bytes after a zlib or raw deflate stream, a gzip
-trailer and a zlib stream cut short, a deflate body of one byte, a negative
-`maxBodyBytes`, the response's fields left as sent, the code's name, a decode
-after a refusal, and how far the arena rises while a bomb is refused (the
-async case checks only that it is flat after).
+the async one shares: the coding's name in another case, a gzip body that is
+not gzip at all, a gzip member that copies from the one before it, a second
+member cut short and the cap across members, a gzip trailer and a zlib stream
+cut short, a deflate body of one byte, the response's fields left as sent, the
+code's name, a decode after a refusal, and that the arena does not move while a
+bomb is refused (the async case checks only that it is flat after).
 
 - **Off changes nothing.** `without decodeContent no Accept-Encoding is sent`,
   `without decodeContent a gzip body is given as it was sent` and `without
@@ -311,7 +308,8 @@ async case checks only that it is flat after).
   up on hands out nothing more (`a coded body past readAll's limit stays
   refused`). With a cap below zero the parser's own body limit refuses the
   first encoded byte, before the decoder is fed (`a negative maxBodyBytes
-  refuses a gzip body`, `and a deflate one`). That limit holds for the bytes as
+  refuses a gzip body`, `and a deflate one`, and `a negative maxBodyBytes refuses
+  a gzip body read in pieces` with the line after it). That limit holds for the bytes as
   sent, whatever they decode to: `gzip that decodes to nothing but is sent past
   maxBodyBytes is HTTP_E_BODY_TOO_LARGE`.
 - **A redirect's own body is drained as it was sent**, so a coding on a hop
@@ -599,10 +597,12 @@ TLS record buffer that fills with no room for a read, which the record layer's
 sizes keep from happening. Under `decodeContent`, no check reaches
 `httpClientDecodeSpan`'s `HTTP_E_IO` for a decoder that takes no bytes, which
 its room for input keeps from happening, or for one that takes more than it was
-given. None reaches the clamp of a negative cap in `HttpClientDecoder.begin`,
-because the parser's limit answers first, or the clamp of a cap to
-`HTTP_CLIENT_ASYNC_BODY_MAX` in the async client's `httpClientDecoderFor`,
-which needs a decoded body near 2 GB. None reaches the `reader === null`
+given. Two clamps run under the checks, but no check can tell that they are
+there. The clamp of a negative cap in `HttpClientDecoder.begin` changes no
+answer, because the parser's limit refuses a body's first byte before the
+decoder is fed, and an empty body never feeds it. The clamp of a larger cap to
+`HTTP_CLIENT_ASYNC_BODY_MAX` in the async client's `httpClientDecoderFor` shows
+only on a decoded body near 2 GB. No check reaches the `reader === null`
 fallbacks in `HttpClientDecoder.room` and `HttpClientDecoder.read`, because the
 first `feed` builds the reader, or the `crc === null` answer,
 `GZIP_ERR_HEADER`, in `HttpClientInflater.gzipHeader` and the same test in its
