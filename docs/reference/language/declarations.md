@@ -1615,16 +1615,21 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   - Two modules that import one class under different names pass its values to
     each other (`class_import_rename_pair`), and one module may import it under
     two names, which are one type.
-  - The declared name is not bound by the import. `Point` alone is then an
+  - The import does not bind the declared name. `Point` alone can then be an
     unknown name or type (`class_import_rename_unbound`,
-    `class_import_rename_unbound_type`), or the importing module's own private
-    `Point` when it has one (`class_import_rename_private`), or whatever else
-    the module imports as `Point` (`class_import_rename_swap`).
-  - The local name is held to the rules of any imported name: it may not be one
-    the module declares or already imports (`class_import_rename_taken`,
-    `class_import_rename_twice`).
-  - A diagnostic, a C header and a `.d.ts` name the class as it was declared.
-    `--emit-ts` writes the import with its `as`.
+    `class_import_rename_unbound_type`), the importing module's own private
+    `Point` (`class_import_rename_private`), or something else imported as
+    `Point` (`class_import_rename_swap`).
+  - The local name of a class or interface is refused when the module declares
+    a class, an interface or a function of that name that is not generic
+    (`class_import_rename_taken`), and when another import has already given
+    the name to a class or an interface (`class_import_rename_twice`).
+  - A diagnostic that names a value's type uses the declared name; one that
+    quotes the name the program wrote uses the local one. For an object
+    literal typed as a class with methods, NL2556 names the class as declared
+    and suggests `new` with the local name (`class_import_rename_literal`).
+  - The rename changes neither the C header nor the `.d.ts`. `--emit-ts` writes
+    the import with its `as`.
 - Importing a name the module declares but does not export, or does not
   declare at all, is an error with distinct messages
   (`tests/link/not_exported`, `tests/link/unknown_export`); importing the
