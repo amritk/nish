@@ -190,6 +190,7 @@ stages:
     title: WP99 S25 — c-import binds callback parameters and C array globals
     goal: A program passes a callback, or null where the header allows it, to a C function and reads a C array global, both from generated declarations with nothing written by hand.
     verification: node tests/run.js ffi && node tests/run.js c-import && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint
+    issue: 4012
     todos:
       - id: s25-callbacks
         content: Bind a function-pointer parameter as the lent callback type docs/LANGUAGE.md already accepts, replacing the "is a function pointer" refusal for signatures of scalars and pointers, with tests/c-import and tests/link cases — see WP99 S25
