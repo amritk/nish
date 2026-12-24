@@ -80,6 +80,7 @@
     "std-yaml-json-load": { "n": 1, "instructions": 262849036, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-collate": { "n": 1, "instructions": 509305667, "commit": "f7b294698", "valgrind": "valgrind-3.22.0" },
     "std-regex": { "n": 30, "instructions": 326875516, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
+    "std-glob": { "n": 6, "instructions": 265474336, "commit": "a548b6367", "valgrind": "valgrind-3.22.0" },
     "std-text": { "n": 17, "instructions": 278871048, "commit": "8451307aa", "valgrind": "valgrind-3.26.0" },
     "std-failure": { "n": 480, "instructions": 269909922, "commit": "909b7034b", "valgrind": "valgrind-3.22.0" },
     "temporal-tzif": { "n": 18, "instructions": 152386217, "commit": "6249e04eb", "valgrind": "valgrind-3.22.0" },
