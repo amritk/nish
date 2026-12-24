@@ -353,7 +353,8 @@ rank the ring differently, and no run here can say.
 ### WP111 S6: builds
 
 The scene with a plain loop for its cull, linked four ways
-(`NISH_BENCH_BUILDS=1`), 5 rounds, one row a run:
+(`NISH_BENCH_BUILDS=1`), 5 rounds, one row a run. The first frame is of the scene
+with the vector cull below, and has 21 rounds:
 
 | Row | Metric | Median | A | A′ | Band | Budget | |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -365,10 +366,10 @@ The scene with a plain loop for its cull, linked four ways
 | Encoding a frame, size-simd128 | frame | 312.5 µs | 315 (295 to 385) | 310 (310 to 380) | 5 | 335 µs |  |
 | Encoding a frame, speed | frame | 335 µs | 315 (290 to 360) | 370 (290 to 375) | 55 | 335 µs | OVER |
 | Encoding a frame, speed-simd128 | frame | 335 µs | 345 (295 to 400) | 325 (285 to 370) | 20 | 335 µs |  |
-| Time to first frame, size | first frame | 696.8 ms | 699.9 (675.7 to 750.2) | 670.7 (657 to 791.1) | 29.23 | 620 ms | OVER |
-| Time to first frame, size-simd128 | first frame | 691.5 ms | 703.5 (646.2 to 750.2) | 674.1 (642.7 to 751.9) | 29.38 | 620 ms | OVER |
-| Time to first frame, speed | first frame | 667.9 ms | 666.9 (627.7 to 766.6) | 669 (649.3 to 745.6) | 2.095 | 620 ms | OVER |
-| Time to first frame, speed-simd128 | first frame | 699.1 ms | 687.4 (665.4 to 794) | 710.9 (661.6 to 749.6) | 23.58 | 620 ms | OVER |
+| Time to first frame, size | first frame | 583.4 ms | 597 (542.1 to 716.8) | 566.7 (514.1 to 747.2) | 30.27 | 615 ms |  |
+| Time to first frame, size-simd128 | first frame | 584.4 ms | 583.9 (546.3 to 636.3) | 584.9 (543.6 to 658.1) | 0.97 | 615 ms |  |
+| Time to first frame, speed | first frame | 577.1 ms | 583.3 (546 to 653.4) | 573.9 (539.8 to 699.2) | 9.395 | 615 ms |  |
+| Time to first frame, speed-simd128 | first frame | 576.5 ms | 575.4 (541.8 to 742.7) | 586.5 (542.3 to 723.4) | 11.09 | 615 ms |  |
 | First-paint download, size | download | 78.12 kB | 78.12 (78.12 to 78.12) | 78.12 (78.12 to 78.12) | 0 | 100 kB |  |
 | First-paint download, size | stripped | 57.52 kB | 57.52 (57.52 to 57.52) | 57.52 (57.52 to 57.52) | 0 | recorded, no budget |  |
 | First-paint download, size-simd128 | download | 78.14 kB | 78.14 (78.14 to 78.14) | 78.14 (78.14 to 78.14) | 0 | 100 kB |  |
@@ -381,10 +382,10 @@ The scene with a plain loop for its cull, linked four ways
 `--opt speed` builds draw data 1.45 µs a frame faster than `--opt size`, and
 downloads 0.36 kB less. `--cpu simd128` adds 0.36 kB to that and changes nothing
 outside a band until the program uses `nish:simd`, as the next section does. The
-encoding row is a tie: its differences are no larger than the widest band of the
-four. The first frame's 31 ms from fastest to slowest is only just past its
-widest band, 29 ms, so these 5 rounds do not rank it. That run was slower than the runs above and
-below for all four builds, so read it only against itself.
+encoding and first-frame rows are ties: their differences, 22.5 µs and 7.9 ms,
+are smaller than the widest band of the four. Five earlier rounds put the first
+frames 31 ms apart in another order, against a band of 29 ms, and 21 did not
+repeat it.
 
 ### WP111 S6: building draw data
 
