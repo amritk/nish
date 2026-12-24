@@ -34849,6 +34849,13 @@ const DECLARED = [
     changelog: "out-of-range numbers take their default",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export",
   })),
+  // WP70 S6: the module and the programs over it are new.
+  ...["bench/std-glob.ts", "tests/link/std_glob/main.ts", "tests/link/std_glob_caps/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/glob",
+    why: "a program new in this change: it imports nish/glob, which the reference does not have",
+  })),
   // WP74 S1 (#2071): nish/net/url exports the class FormWriter, so a header that lists its classes gains one.
   ...[
     ["bench/std-release.ts", "std-release.h"],
