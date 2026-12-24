@@ -738,7 +738,8 @@ emoji (and so does `nish/glob` where Node runs your source rather than what
 character. The [reference page](../../reference/glob.md) lists the rest.
 
 A match takes time linear in the path and allocates nothing. A pattern of more
-than 10,000 bytes or states, or with groups more than 32 deep, is refused.
+than 10,000 bytes (UTF-16 units where Node runs your source) or states, or with
+groups more than 32 deep, is refused.
 In minimatch's dialect, braces inside `[...]`, inside a group such as `@(…)`, or
 after a `!(…)` in the same path segment are written out in full and count
 towards the 10,000, so `x!(a){b,c}{d,e}…` runs out after about ten sets. (At the

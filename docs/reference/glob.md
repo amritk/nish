@@ -341,10 +341,10 @@ The most directories one `globExpand` reads before it gives up.
 
 `GLOB_MAX_STATES: i32`
 
-The most states a pattern may compile to, and the most bytes it may
-hold. A match costs at most this many steps for each character of the path,
-times one more than the depth of the pattern's nested loops, and a step that
-reads a number looks at up to 30 characters.
+The most states a pattern may compile to, and the most bytes it may hold
+(UTF-16 units where Node runs the source). A match costs at most this many
+steps for each character of the path, times one more than the depth of the
+pattern's nested loops; a step that reads a number looks at up to 30 of them.
 
 </scalar-card>
 
