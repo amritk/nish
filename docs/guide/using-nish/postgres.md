@@ -978,8 +978,8 @@ yourself. After it, `run`, `runInt` and `runText` answer `PG_CARRIER_FULL`
 and `next()` answers `PG_CARRIER_NONE`, and a second `close()` does nothing.
 
 The constructor panics on a cap or `watch` id out of range, a target that failed or a host
-name, TLS on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read, or a
-poll set the system would not create; `openPgCarrier(limits, pool, target, handler)`
+name, TLS on a Unix socket, a `PgConfig.tls` below the target's `tls`,
+`PG_TLS_VERIFY_FULL` with no root certificate to read, or a poll set the system would not create; `openPgCarrier(limits, pool, target, handler)`
 takes the same arguments and answers each of those as an `Err` instead. These panic too: `attach` past 8 batchers, after the pool connected, on a NUL in the
 batcher's name or SQL, or past 256 statements; `runInt` and
 `runText` on an id `attach` never gave; `request()` for a query run with no
@@ -1019,6 +1019,19 @@ a Unix socket target is a panic. Since the carrier resolves no names, a
 target is an address: set `tlsServerName` to the name on the server's
 certificate when it does not carry the address.
 
+A URL's `sslmode` is the least TLS its target takes. `pgTargetUrl` puts it on
+`target.tls`, and the carrier refuses a pool whose `PgConfig.tls` is less:
+
+| `sslmode` | `target.tls` |
+| --- | --- |
+| none, `disable`, `allow`, `prefer` | `PG_TLS_DISABLE` |
+| `require` | `PG_TLS_REQUIRE` |
+| `verify-ca`, `verify-full` | `PG_TLS_VERIFY_FULL` |
+
+Any other value fails the target with `PG_TARGET_BAD_SSLMODE`. The carrier
+does not set `PgConfig.tls` for you: set it to `target.tls`, or higher. On a
+Unix socket `target.tls` is always `PG_TLS_DISABLE`.
+
 The carrier sends PostgreSQL's SSLRequest, and a server that answers no
 fails each query with `PG_ERR_TLS` and `carrier.socketError` 0. A handshake
 that fails is `PG_ERR_TLS` too, with `socketError` the TLS alert the
@@ -1032,7 +1045,8 @@ and a `PgPool` you drive yourself do not, and neither does a client
 certificate. Rather than connect in the clear, they refuse a `PgConfig` that
 asks for TLS: the `PgConnection` constructor, `pgAsyncConnect` and
 `PgPool.connect` on a pool no carrier drives panic on a `tls` other than
-`PG_TLS_DISABLE`.
+`PG_TLS_DISABLE`. They do not read `target.tls`: when it is not
+`PG_TLS_DISABLE`, use the carrier.
 
 ## Awaiting a query from a task
 
@@ -1222,7 +1236,8 @@ again.
 A target names one host: there is no list of hosts to try in turn, and no
 default socket directory for a URL with no host, which `libpq` would use.
 The user, password and database in a URL are not read by `pgTargetUrl`; set
-them on the `PgConfig`.
+them on the `PgConfig`. Of the query it reads `host`, `port` and
+[`sslmode`](#over-tls).
 
 It does not insist on authentication: a server that answers
 `AuthenticationOk` without asking for a password is believed, as

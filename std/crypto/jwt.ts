@@ -1400,8 +1400,8 @@ export class JwtVerifier {
   requireExp: boolean
   /**
    * Whether the last token's payload carried `exp`. Cleared at the start of
-   * each `verify` and set as the claims are read, so a token refused for its
-   * claims may leave it set.
+   * each `verify` and `verifyString`, and set as the claims are read, so a
+   * token refused for its claims may leave it set.
    */
   hasExp: boolean
   /** Whether the last token's payload carried `nbf`, as `hasExp`. */
@@ -1442,6 +1442,14 @@ export class JwtVerifier {
     this.tok = new JwtJson(this.part, JWT_MAX_DEPTH)
   }
 
+  /** Forgets the last token's claims, as `verify` and `verifyString` do before they read a token. */
+  private clearClaims(): void {
+    this.claimsLen = 0
+    this.hasExp = false
+    this.hasNbf = false
+    this.hasIat = false
+  }
+
   /**
    * `verify` on the bytes of `token`, copied into the verifier's own buffer
    * first; a token longer than `maxToken` is refused before the copy.
@@ -1453,6 +1461,7 @@ export class JwtVerifier {
    * @returns `JWT_OK`, or the reason the token was refused, as `verify`.
    */
   verifyString(key: JwtKey, token: string, now: i64): i32 {
+    this.clearClaims()
     if (toI32(token.length) > this.maxToken) {
       return JWT_ERR_SIZE
     }
@@ -1496,10 +1505,7 @@ export class JwtVerifier {
    * @returns `JWT_OK`, or the reason the token was refused.
    */
   verify(key: JwtKey, src: u8[], off: i32, len: i32, now: i64): i32 {
-    this.claimsLen = 0
-    this.hasExp = false
-    this.hasNbf = false
-    this.hasIat = false
+    this.clearClaims()
     if (len < 0 || len > this.maxToken || off < 0 || off > toI32(src.length) - len) {
       return JWT_ERR_SIZE
     }
