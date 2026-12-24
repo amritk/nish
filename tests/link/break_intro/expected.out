@@ -25,7 +25,8 @@ PASS  no ball leaves by the sides
 PASS  no ball skims flat along a row
 PASS  the balls fall through the floor at the end
 PASS  the shake never passes 5
-PASS  the bricks are broken by 2.6 s and their pieces gone by 3.25 s
+PASS  the bricks are broken by 2.6 s
+PASS  and their pieces gone by 3.25 s
 PASS  no lower brick is left
 PASS  no ball, chip, spark or shake is left
 PASS  every seed ends by itself in 414 steps
@@ -45,7 +46,9 @@ PASS  the shake moves the title's wall
 PASS  low effects leave it still
 PASS  and break the same bricks on the same steps
 PASS  a ball at low effects is a disc and no more
-PASS  and glows with a streak at high
+PASS  at high it trails a long streak
+PASS  with a brighter tip
+PASS  and glows past its disc
 PASS  a broken brick at low effects flashes in its own cell
 PASS  and glows past it at high
 PASS  chips fly at low effects
@@ -65,6 +68,7 @@ PASS  a ball turns back off a brick's underside
 PASS  the first ball enters at about 230
 PASS  is halfway to 480 at 1.40 s
 PASS  and stays at 480 from 2.20 s
+PASS  a falling ball speeds up by its gravity
 PASS  a ball is whole until 2.80 s
 PASS  and half gone by 3.05 s
 PASS  a ball is drawn halfway between two steps
@@ -75,4 +79,4 @@ PASS  the intro reaches its end
 PASS  a step past the end is still done
 PASS  and asks for no sound
 PASS  and holds the last frame
-break-intro: 77 passed, 0 failed, 0 skipped
+break-intro: 81 passed, 0 failed, 0 skipped

@@ -562,10 +562,10 @@ export const drawBreakIntro = (intro: BreakIntro, fb: Framebuffer, alpha: f64): 
   }
   const fade: f64 = clamp((time / toF64(STEPS_PER_SECOND) - FADE_FROM_S) / FADE_S, 0.0, 1.0)
   gradient(view, rasterMix(LETTERBOX, BG_TOP, fade), rasterMix(LETTERBOX, BG_BOTTOM, fade))
-  introDrawBricks(intro, view, time, WALL_ROWS, ROWS)
+  introDrawBricks(intro, view, time, false)
   introDrawChips(intro.chips, view, a)
   // The title's wall goes over the chips, so none ever lies on it.
-  introDrawBricks(intro, view, time, 0, WALL_ROWS)
+  introDrawBricks(intro, view, time, true)
   introDrawFlashes(intro, view, time)
   if (effects) {
     drawParticles(view, intro.sparks, a)
@@ -575,16 +575,12 @@ export const drawBreakIntro = (intro: BreakIntro, fb: Framebuffer, alpha: f64): 
   fillLetterbox(view, LETTERBOX)
 }
 
-/** The bricks of rows `from` to `to` (exclusive) that stand at `time`, in steps, popping in as they light. */
-const introDrawBricks = (
-  intro: BreakIntro,
-  view: View,
-  time: f64,
-  from: integer<0, 22>,
-  to: integer<0, 22>
-): void => {
+/** The title's bricks, or the ones under them, that stand at `time`, in steps, popping in as they light. */
+const introDrawBricks = (intro: BreakIntro, view: View, time: f64, title: boolean): void => {
   const brokenAt: i32[] = intro.brokenAt
-  for (let i: i32 = from * WALL_COLS; i < to * WALL_COLS && i < toI32(brokenAt.length); i++) {
+  const from: i32 = title ? 0 : WALL_ROWS * WALL_COLS
+  const to: i32 = title ? WALL_ROWS * WALL_COLS : BRICKS
+  for (let i: i32 = from; i < to && i >= 0 && i < toI32(brokenAt.length); i++) {
     const broken: i32 = brokenAt[i]
     if (broken >= 0 && time >= toF64(broken)) {
       continue
