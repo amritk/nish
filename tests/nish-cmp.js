@@ -16127,9 +16127,24 @@ const RETURNED_SORT_OR_WRAP_DECLARED = [
   })),
   {
     program: "tests/cases/arr_sort_loop_kept.ts",
-    file: "exit",
+    file: "arr_sort_loop_kept.ll",
     changelog: RETURNED_SORT_OR_WRAP,
-    why: "a new case whose class starts a field at a non-empty array literal, which the reference refuses",
+    why: "an array a call sorts or hands back is not kept by it, so one whose answer is only read is made in the frame, not in the arena",
+  },
+  ...[
+    ["tests/cases/arr_grow.ts", "arr_grow.ll"],
+    ["tests/cases/arr_grow_bool.ts", "arr_grow_bool.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "`grow` keeps its array only by returning it, so an array literal it grows is made in the frame, not in the arena",
+  })),
+  {
+    program: "tests/link/json_coerce/main.ts",
+    file: "json-constraints.ll",
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the copy each `jsonUnique` check sorts is dropped when it returns, so the function marks the arena and gives its memory back",
   },
   ...[
     ["src/analysis/fill-dead.ts", "attributes.ll"],
