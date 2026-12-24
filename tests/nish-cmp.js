@@ -34694,6 +34694,20 @@ const DECLARED = [
     changelog: "std/ui/layout",
     why: "the program imports nish/ui/node, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
+  // WP92 S6: programs the reference compiles since it has `nish/ui/node`, whose tree now carries a layout.
+  ...[
+    ["bench/std-ui-app.ts", ["app.ll", "std-ui-app.ll"]],
+    ["bench/std-ui-node.ts", ["std-ui-node.ll"]],
+    ["tests/cases/ui_app_events/main.ts", ["app.ll", "main.ll"]],
+    ["tests/cases/ui_app_frame/main.ts", ["app.ll", "main.ll"]],
+  ].flatMap(([program, own]) =>
+    [...own, "dirty.ll", "layout.ll", "node.ll", "signals.ll"].map((file) => ({
+      program,
+      file,
+      changelog: "std/ui/layout",
+      why: "nish/ui/node now imports the new nish/ui/layout and lays its tree out, so layout.ll is a module the reference does not write, and Ui, UiNode and Dirty gain the fields that hold the layout, which moves every module that names those types",
+    })),
+  ),
   // WP92 S4: programs that import `nish/ui/app`, which the reference does not have.
   ...[
     "bench/std-ui-app.ts",
