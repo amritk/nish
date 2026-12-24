@@ -3086,22 +3086,21 @@ const regionFunctionRemedy = (ctx: CheckContext, name: string, fn: FunctionSig, 
     : `whatever uses \`${name}\` has to be done in the function it belongs to, outside the arrow`
 }
 
+/** What `name`, a function parameter of a function around the region arrow being checked, is bound to, or `null`. */
+export const regionOuterFunction = (ctx: CheckContext, name: string): FunctionSig | null =>
+  ctx.arrowMode() === CAPTURE_REGION ? ctx.outerFunction(name) : null
+
 /** The refusal for an arrow that captures nothing using `name` of a function around it, other than to assign it. */
 const uncapturedMessage = (ctx: CheckContext, name: string, called: boolean): string => {
-  const mode = ctx.arrowMode()
-  const fn: FunctionSig | null = mode === CAPTURE_REGION ? ctx.outerFunction(name) : null
+  const fn = regionOuterFunction(ctx, name)
   return fn === null
-    ? noCaptureMessage(mode, name)
+    ? noCaptureMessage(ctx.arrowMode(), name)
     : regionFunctionMessage(name, regionFunctionRemedy(ctx, name, fn, called))
 }
 
-/** Whether `name` is a function parameter of a function around the region arrow being checked. */
-export const isRegionOuterFunction = (ctx: CheckContext, name: string): boolean =>
-  ctx.arrowMode() === CAPTURE_REGION && ctx.outerFunction(name) !== null
-
 /** The refusal for an arrow that captures nothing assigning `name` of a function around it. */
 export const uncapturedWriteMessage = (ctx: CheckContext, name: string): string =>
-  isRegionOuterFunction(ctx, name)
+  regionOuterFunction(ctx, name) !== null
     ? regionFunctionMessage(name, "a function parameter cannot be assigned, inside the arrow or outside it")
     : noCaptureMessage(ctx.arrowMode(), name)
 

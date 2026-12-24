@@ -39,9 +39,9 @@ import { nullableOfChecked, resolveType } from "./annotations"
 import {
   captureOuter,
   checkGenericCall,
-  isRegionOuterFunction,
   outerFunctionMessage,
   refuseOnce,
+  regionOuterFunction,
   thisCaptureMessageFor,
   uncapturedWriteMessage,
 } from "./generics"
@@ -1423,7 +1423,7 @@ const checkIncrement = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   }
   // The read below would tell a region arrow to do this outside, where a
   // function parameter cannot be assigned either.
-  if (scope.lookup(target.text) === null && isRegionOuterFunction(ctx, target.text)) {
+  if (scope.lookup(target.text) === null && regionOuterFunction(ctx, target.text) !== null) {
     return refuseOuterWrite(ctx, target)
   }
   // WP31: the target keeps its range on its node, which is how the emitter
