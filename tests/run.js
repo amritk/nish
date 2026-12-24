@@ -35943,6 +35943,42 @@ export const main = (): i32 => {
       entryRun.status === 0 && whichIr.includes("ret i32 11"),
       `${shown(entryRun)}\n${whichIr}`
     )
+
+    // A private class two packages declare is named for its package, in either
+    // import order, so two whose paths spell one qualifier stay two types.
+    const boxes = path.join(elsewhere, "boxes")
+    fs.mkdirSync(path.join(boxes, "app", "node_modules"), { recursive: true })
+    fs.writeFileSync(path.join(boxes, "app", "package.json"), '{ "name": "app" }\n')
+    for (const [name, dir, field, value] of [
+      ["one", "box-a", "i32", "7"],
+      ["two", "box_a", "string", '"four"']
+    ]) {
+      const at = path.join(boxes, dir)
+      fs.mkdirSync(at)
+      const manifest = { name, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } }
+      fs.writeFileSync(path.join(at, "package.json"), JSON.stringify(manifest))
+      const text = `class Box {\n  held: ${field};\n  constructor(held: ${field}) {\n    this.held = held;\n  }\n}\n\n`
+      const read = field === "string" ? ".held.length" : ".held"
+      fs.writeFileSync(path.join(at, "index.ts"), `${text}export const get = (): i32 => new Box(${value})${read};\n`)
+      fs.symlinkSync(path.join("..", "..", dir), path.join(boxes, "app", "node_modules", name))
+    }
+    const boxImports = [
+      'import { get as pathA } from "../box-a/index";\nimport { get as pathB } from "../box_a/index";\n',
+      'import { get as nameA } from "one";\nimport { get as nameB } from "two";\n'
+    ]
+    const boxRuns = [boxImports, [...boxImports].reverse()].map((imports) => {
+      const body = "export const main = (): i32 => pathA() * 10 + pathB() + nameA() - nameB();\n"
+      fs.writeFileSync(path.join(boxes, "app", "main.ts"), `${imports.join("")}\n${body}`)
+      const exe = path.join(boxes, "boxes-bin")
+      fs.rmSync(exe, { force: true })
+      const built = spawnNish(["main.ts", "--link", exe], { cwd: path.join(boxes, "app"), encoding: "utf8" })
+      return { built, status: built.status === 0 ? spawnSync(exe).status : null }
+    })
+    check(
+      "capabilities: a private class two linked packages declare is each package's own in both import orders",
+      boxRuns.every((run) => run.status === 77),
+      boxRuns.map((run) => `${shown(run.built)}\nexit ${run.status}`).join("\n--- swapped\n")
+    )
     fs.rmSync(elsewhere, { recursive: true, force: true })
 
     // CAPS-22: the sandbox is narrowed by the grants of the package directory.
