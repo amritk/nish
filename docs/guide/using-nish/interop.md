@@ -241,6 +241,8 @@ build line says `wasm-opt -Oz -g`. `--strip-target-features` runs as before.
 module is several times larger, so ship the build without `-g`; without it,
 the module is the same bytes as before.
 
+#### Building with Vite
+
 With Vite, `nish/vite` does all of this in `vite build`:
 
 ```js
@@ -265,6 +267,16 @@ naming it:
 ```log
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
+
+An entry is one Nish file, besides the host modules it imports. One that
+imports another Nish file, the standard library's included, stops the build
+with `modules would be written`. `vite serve` can still run such an entry, so
+try a `vite build` too.
+
+A page cannot tell when a call changed the state a module keeps. The plugin's
+`store` option makes an entry a store the page subscribes to, with bindings
+for React, Vue and Solid and Svelte's own store contract:
+[The Nish store: sharing state with a page](store.md).
 
 #### Putting a framebuffer on a canvas: `nish/page/frame`
 

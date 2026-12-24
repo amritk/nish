@@ -79,8 +79,9 @@ Four more rules come from compiling the whole program at once:
   one need not be: two files may each keep their own private `helper`, as
   [the next section](#private-functions-of-one-name) shows. (Packages are kept
   apart for you too, so a dependency's `helper` does not clash with yours.)
-- **A class or interface name is unique across the program too**, for the
-  same reason.
+- **An exported class or interface name is unique across the program too**,
+  your dependencies' included. A private one need not be: see
+  [private classes of one name](#private-classes-of-one-name).
 - **Classes and interfaces cannot be renamed on import.** `import { Point as P }`
   is refused, because the type's name is part of the compiled program; anything
 else, generic classes and interfaces included, can be renamed with `as`.
@@ -151,6 +152,55 @@ what it answers fits an `i32`. Each private `add` gets a symbol named after its 
 one ran. Exported functions are still unique across the program, and so are
 private ones when you build with `--no-strict-exports`, which keeps every
 function's own name as its symbol so a C driver can call it.
+
+## Private classes of one name
+
+Two files may each declare a private class or interface of the same name,
+generic or not. They are two different types.
+
+<!-- nish:ok -->
+```ts shapes.ts
+// shapes.ts
+class Node {
+  width: f64;
+
+  constructor(width: f64) {
+    this.width = width;
+  }
+}
+
+export const doubled = (width: f64): f64 => new Node(width).width * 2;
+```
+
+<!-- nish:ok -->
+```ts main.ts
+// main.ts
+import { doubled } from "./shapes";
+
+class Node {
+  label: string;
+
+  constructor(label: string) {
+    this.label = label;
+  }
+}
+
+export const main = (): i32 => {
+  console.log(`${new Node("wide").label} ${doubled(1.5)}`);
+  return 0;
+};
+```
+
+This prints `wide 3`. If a function of `shapes.ts` answered its own `Node`,
+`main.ts` could hold it and read its fields, but could not pass it where
+`main.ts`'s `Node` is expected, even if the two had the same fields. The error
+then says which file the other one comes from.
+
+Give a class its own name, or share one declaration by importing it, when the
+class is exported or when you build with `--no-strict-exports`: in both cases
+its own name is its symbol, and two of one name are refused. Two generic classes
+are refused only where the program uses both at the same type arguments, such as
+`Box<i32>` in each.
 
 ## Built-in modules: `nish:`
 

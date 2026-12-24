@@ -99,7 +99,7 @@ import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
 import { EmittedProgram, emitTypeScript } from "./emit-ts/emit-ts"
 import { emitFaultEvals } from "./contracts/fault-eval"
-import { fixProgram, loadRoots } from "./diagnostics/fix"
+import { fixProgram } from "./diagnostics/fix"
 import {
   internalErrorFor,
   simulatedInternalError,
@@ -1583,9 +1583,10 @@ const commandMain = (): number => {
     return 2
   }
 
-  // WP78 S1: a `--link` for another machine is a cross link, and only one
-  // kind is built: Linux to the other Linux architecture, with lld and a
-  // sysroot (docs/guide/using-nish/cross-compiling.md). The rest are refused
+  // WP78: a `--link` for another machine is a cross link: Linux to the other
+  // Linux architecture or to Windows, with lld and a sysroot, and macOS to the
+  // other macOS architecture, against the SDK
+  // (docs/guide/using-nish/cross-compiling.md). The rest are refused
   // here, before anything compiles, naming what is missing; `--target` alone
   // still writes the IR for any triple.
   const cross = crossLinkFor(link, profile, opts.target)
@@ -1694,7 +1695,7 @@ const commandMain = (): number => {
   // The tree is printed from what parsed and validated, so pass 1's refusals
   // do not stop the load — stage0 records them and reaches its dump first.
   compilation.dumpOnly = emitAst
-  const loaded = loadRoots(compilation, roots, false)
+  const loaded = compilation.loadAll(roots, false)
   // A watch needs the modules even of a build that fails, so that fixing an
   // imported one rebuilds; the build that succeeds writes its binary over this.
   if (runMode && watchStateFile.length > 0) {
@@ -1709,10 +1710,10 @@ const commandMain = (): number => {
   // stage0 answers it from. The tree is this compiler's own, not a mirror of
   // stage0's (`ast-text.ts` says why), so the two goldens differ by design.
   //
-  // *Validated*, though, is the half that used to be missing: `load` reported
+  // *Validated*, though, is the half that used to be missing: loading reported
   // a Phase 0 refusal into the sink and answered true anyway, so a program
   // with `any` in it dumped a tree and exited 0 here while stage0 printed the
-  // refusal, dumped nothing and exited 1. `load` answers false for that now,
+  // refusal, dumped nothing and exited 1. `loadAll` answers false for that now,
   // so the failure is reported above and this is only ever reached with a
   // validated program — a dump flag does not turn a refused program into a
   // compiling one (WP19 §A3, `tests/cases/dump_ast_reject`).
@@ -2854,7 +2855,7 @@ const cachedTool = (
   // no panic, and a user could not change it if it were refused.
   opts.denyPanics = false
   const compilation = new Compilation(opts)
-  if (!loadRoots(compilation, [file], false) || !compilation.check()) {
+  if (!compilation.loadAll([file], false) || !compilation.check()) {
     report(compilation, json)
     tool.status = internalErrorFor(`${what} did not compile`, json)
     return tool
@@ -3259,8 +3260,9 @@ const hasCompactClass = (compilation: Compilation): boolean => compilation.opts.
 
 /**
  * What a `--link` is built for, beyond the profile: the triple and sysroot
- * `scripts/build.sh` takes for a cross link (WP78 S1), both empty for a link
- * for this machine, and the refusal when the link cannot be built here.
+ * `scripts/build.sh` takes for a cross link (WP78), both empty for a link
+ * for this machine, and the refusal when the link cannot be built here. A
+ * macOS triple has no sysroot: build.sh asks `xcrun` for the SDK.
  */
 class CrossLink {
   triple: string
@@ -3283,11 +3285,11 @@ const nativeLink = (): CrossLink => new CrossLink("", "", "")
 /**
  * The cross link `--link` with `--target` asks for. A link for this machine,
  * for wasm32, or under `--profile wasi` is native: none of them takes a
- * sysroot. A macOS binary is linked on macOS against its SDK, never from
- * Linux; a Linux one is not yet linked from macOS; Linux to the other Linux
- * architecture needs `NISH_SYSROOT` and `ld.lld`, and is refused without
- * either rather than left to fail in build.sh after the IR is written. A
- * Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
+ * sysroot. A macOS binary, for either architecture (WP78 S2), is linked on
+ * macOS against its SDK, never from Linux; a Linux one is not yet linked from
+ * macOS. Linux to the other Linux architecture needs `NISH_SYSROOT` and
+ * `ld.lld`, and is refused without either rather than left to fail in build.sh.
+ * A Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
  * names another root (WP79 S2).
  */
 const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {
@@ -3301,7 +3303,7 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
   }
   if (target.indexOf("-apple-darwin") >= 0) {
     if (hostTriple.indexOf("-apple-darwin") >= 0) {
-      return nativeLink()
+      return new CrossLink(target, "", "")
     }
     return new CrossLink(
       "",
@@ -3400,8 +3402,10 @@ const pushRecipeFlags = (
   if (cross.triple.length > 0) {
     argv.push("--target")
     argv.push(cross.triple)
-    argv.push("--sysroot")
-    argv.push(cross.sysroot)
+    if (cross.sysroot.length > 0) {
+      argv.push("--sysroot")
+      argv.push(cross.sysroot)
+    }
   }
 }
 

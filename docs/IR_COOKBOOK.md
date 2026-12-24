@@ -12815,7 +12815,7 @@ export const valid = (d: JsonDecoder): boolean => {
 %struct.JsonCheckState = type { i32, %struct.JsonHeldPatterns* }
 %struct.JsonLimits = type { i32, i32, i32, i32, i32 }
 %struct.JsonHeldPatterns = type {}
-%struct.Regex = type { i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i8*, i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, double, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1 }
+%struct.Regex = type { i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i8*, i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1 }
 %struct.RegexParser = type { i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1 }
 %struct.RegexMatch = type { i8*, %struct.nish_array*, %struct.nish_array* }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
@@ -12963,7 +12963,7 @@ declare noundef zeroext i1 @nish.Regex.prefixIsScan(%struct.Regex* noundef nonnu
 declare noundef zeroext i1 @nish.Regex.classHas(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef) #3
 declare noundef zeroext i1 @nish.Regex.assertHolds(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8, i32 noundef) #2
 declare void @nish.Regex.newGeneration(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture) #0
-declare noundef i32 @nish.Regex.addThread(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.Regex.addThread(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.Regex.findPrefix(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #3
 declare noundef i32 @nish.Regex.findPrefixScan(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #3
 declare noundef i32 @nish.Regex.scanTo(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #3
@@ -12988,7 +12988,7 @@ declare noundef i32 @nish.Regex.dfaReverse(%struct.Regex* noundef nonnull align 
 declare noundef i32 @nish.Regex.dfaInner(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i1 noundef zeroext) #0
 declare noundef zeroext i1 @nish.Regex.run(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef) #0
 declare void @nish.Regex.setBounds(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef) #1
-declare noundef zeroext i1 @nish.Regex.vm(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef, i1 noundef zeroext) #0
+declare noundef zeroext i1 @nish.Regex.vm(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef zeroext i1 @nish.Regex.test(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.Regex.exec(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, %struct.RegexMatch* noundef nonnull align 8 dereferenceable(24) nocapture) #0
 declare noundef align 8 %struct.RegexMatch* @nish.Regex.find(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
@@ -34961,8 +34961,10 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 wasm32 has no wide multiply, and an `i128` multiply there is a call to
 compiler-rt's `__multi3`, so the same source is four 32×32 products and their
-carries, with no `i128` in the IR and no branch on the operands.
-`mulHighIsNative()` is `false`.
+carries, with no `i128` in the IR and no branch on the operands. The middle
+column takes one cross product whole and the low half of the other, a sum of at
+most 2^64 − 1, so it needs one `and` and cannot wrap. `mulHighIsNative()` is
+`false`.
 
 <!-- cookbook:begin builtin-mul-high-wasm32 -->
 Compiled with `--target wasm32`.
@@ -34988,17 +34990,14 @@ entry:
   %6 = mul i64 %1, %2
   %7 = mul i64 %1, %3
   %8 = lshr i64 %4, 32
-  %9 = and i64 %5, 4294967295
-  %10 = and i64 %6, 4294967295
-  %11 = add i64 %8, %9
-  %12 = add i64 %11, %10
-  %13 = lshr i64 %5, 32
-  %14 = lshr i64 %6, 32
-  %15 = lshr i64 %12, 32
-  %16 = add i64 %7, %13
-  %17 = add i64 %16, %14
-  %18 = add i64 %17, %15
-  ret i64 %18
+  %9 = and i64 %6, 4294967295
+  %10 = add i64 %8, %9
+  %11 = add i64 %10, %5
+  %12 = lshr i64 %6, 32
+  %13 = lshr i64 %11, 32
+  %14 = add i64 %7, %12
+  %15 = add i64 %14, %13
+  ret i64 %15
 }
 
 define internal noundef zeroext i1 @native() #0 {
@@ -36311,9 +36310,10 @@ export const sendAll = (
   lens: readonly i32[],
   addrs: readonly u8[],
   addrOffs: readonly i32[],
-  segs: readonly i32[]
+  segs: readonly i32[],
+  ecns: readonly i32[]
 ): i32 => {
-  const r = udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, offs.length)
+  const r = udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, ecns, offs.length)
   return r.ok ? r.value : -1
 }
 
@@ -36331,7 +36331,7 @@ export const takeWaiting = (fd: i32, buf: u8[], lens: i32[], from: u8[]): i32 =>
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
-declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #0
+declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #0
 declare noundef i32 @nish_udp_recv_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture) #0
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
@@ -36358,13 +36358,13 @@ slow:
   ret i8* %grown
 }
 
-define noundef i32 @sendAll(i32 noundef %fd, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %offs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %lens, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrOffs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %segs) #0 {
+define noundef i32 @sendAll(i32 noundef %fd, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %offs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %lens, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %addrOffs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %segs, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %ecns) #0 {
 entry:
   %r.addr = alloca %struct.nish_result.i32.i32*, align 8
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %offs, i64 0, i32 0
   %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %2 = trunc i64 %1 to i32
-  %3 = call i32 @nish_udp_send_batch(i32 %fd, %struct.nish_array* %buf, %struct.nish_array* %offs, %struct.nish_array* %lens, %struct.nish_array* %addrs, %struct.nish_array* %addrOffs, %struct.nish_array* %segs, i32 %2)
+  %3 = call i32 @nish_udp_send_batch(i32 %fd, %struct.nish_array* %buf, %struct.nish_array* %offs, %struct.nish_array* %lens, %struct.nish_array* %addrs, %struct.nish_array* %addrOffs, %struct.nish_array* %segs, %struct.nish_array* %ecns, i32 %2)
   %4 = call i8* @nish_alloc_struct(i64 12)
   %5 = bitcast i8* %4 to %struct.nish_result.i32.i32*
   %6 = icmp sge i32 %3, 0
@@ -41482,7 +41482,7 @@ declare noundef i32 @nish_connect_result(i32 noundef) #2
 declare noundef i32 @nish_udp_bind(i8* noundef nonnull readonly align 8 nocapture, i32 noundef, i32 noundef) #2
 declare noundef i32 @nish_udp_send_to(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i64 noundef, i64 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef, i32 noundef) #3
 declare noundef i32 @nish_udp_recv_from(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef, i64 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture) #3
-declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #3
+declare noundef i32 @nish_udp_send_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, %struct.nish_array* noundef nonnull align 8 nocapture readonly, i32 noundef) #3
 declare noundef i32 @nish_udp_recv_batch(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i32 noundef, i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, %struct.nish_array* noundef nonnull align 8 nocapture) #3
 declare noundef i32 @nish_poll_create() #2
 declare noundef i32 @nish_net_ring_state() #2

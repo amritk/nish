@@ -44,25 +44,26 @@ the record that found it. The notes below the table name each such finding.
 | Outbound policy | [outbound.md](outbound.md) | `std/net/outbound.ts` | 0 / 1 / 2 / 3 | 0 / 0 / 0 / 4 |
 | HTTP/2 | [http2.md](http2.md) | `std/net/http2.ts`, `std/net/http2-tls.ts`, `std/net/hpack.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 ⁷ |
 | HTTP/2 over cleartext (h2c) | [http2-cleartext.md](http2-cleartext.md) | `std/net/http2-cleartext.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 1 |
+| HTTP/2 client connection | [http2-client.md](http2-client.md) | `std/net/http2-client.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | HTTP/3 | [http3.md](http3.md) | `std/net/http3.ts`, `std/net/http3-server.ts` | 0 / 0 / 0 / 10 | 0 / 0 / 0 / 1 ⁷ |
 | QUIC on every core | [quic-multicore.md](quic-multicore.md) | the UDP path of `nish/net/prefork`; the worker byte in `std/net/quic.ts`, `std/net/quic-listener.ts` and `std/net/quic-conn-cid.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ²⁷ |
 | WebTransport | [webtransport.md](webtransport.md) | `std/net/webtransport.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ⁷ |
-| JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` | 0 / 0 / 2 / 7 | 0 / 0 / 0 / 2 ¹⁰ |
+| JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the recovering reader: `std/json-recover.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` | 0 / 0 / 2 / 9 | 0 / 0 / 0 / 2 ¹⁰ |
 | Percent-decoding and encoding, query strings, form bodies and URL parsing | [url.md](url.md) | `std/net/url.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check, and the cost of key, anchor and tag lookups) | 0 / 0 / 7 / 2 | 0 / 0 / 0 / 0 |
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/features/secret/secret.ts`; `Compilation.checkSecrets` in `src/driver/compilation.ts`; the field rule's `src/checker/structs.ts`, `src/checker/members.ts`, `src/interop/header.ts`, `src/analysis/attributes.ts`, `src/diagnostics/codes.ts` and `src/checker/types.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 |
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 1 / 4 ³² |
-| Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 6 | 0 / 0 / 1 / 0 ¹⁴ |
+| Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 7 | 0 / 0 / 1 / 0 ¹⁴ |
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
 | `--sandbox` | [sandbox.md](sandbox.md) | `runtime/runtime-sandbox.c`; the wrapper and the scope constants in `src/codegen/emit.ts`; the flag, its refusals and the directory scopes in `src/compile.ts`, `src/driver/options.ts`; the `ffi` widening in `src/driver/compilation.ts`; the spawn handed to the sandbox in `runtime/runtime-os.c` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 0 |
 | io_uring ring layer | [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md) | `runtime/runtime-uring.c`; the ring slot layer in `runtime/runtime-net.c` | 0 / 2 / 11 / 20 | 0 / 0 / 0 / 6 ³⁸ |
 | Shared memory between processes | [shm.md](shm.md) | `runtime/runtime-shm.c`, `std/sync/shm.ts`, `std/sync/ring.ts`, `src/features/shm-window/window.ts`, `src/features/shm-window/emit.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 1 |
-| SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 5 |
-| Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 5 |
+| SQLite amalgamation and `nish/sqlite` | [sqlite.md](sqlite.md) | `runtime/sqlite/sqlite3.c`, `runtime/sqlite/sqlite3.h`, `runtime/sqlite/nish-sqlite.c`, `std/sqlite.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 1 / 5 |
+| Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 7 |
 | A dependency's capabilities | [capabilities.md](capabilities.md) | `src/driver/compilation.ts` (`readCapabilityPolicy`, `packageDirectory`, `settleOwner`, `dependencyAbove`, `rootPackageDirFor`, `grantOf`, `lockRows`, `refuseDependencyCapabilities`), `src/capabilities/report.ts` (`dependencyPackages`, `dependencyMasks`, `dependencyWitness`, `chargeOutside`), `src/driver/manifest.ts` (`manifestReadGrants`, `grantPlace`); the grant arguments (`grantArgument`, `refuseNarrowGrants`, `narrowSandbox` in `src/driver/compilation.ts`, `literalReaches` in `src/capabilities/report.ts`) | 0 / 1 / 0 / 0 | 0 / 0 / 1 / 0 ¹⁶ |
 | A package's C link | [package-link.md](package-link.md) | `src/driver/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkSourceProblem`), `src/compile.ts` (`readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `readLinkIncludes`, `linkProgram`), `src/driver/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (`--link-lib`, `--link-source`, `--link-depends`) | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ³⁰ |
 | PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 9 | 0 / 0 / 0 / 1 ¹⁷ |
@@ -87,7 +88,7 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/tools/proto/lex.ts`, `src/tools/proto/parse.ts`, `src/tools/proto/emit.ts`, `src/tools/proto/cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 2 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 29 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-input.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 29 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; `std/net/multipart-random.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 2 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 3 ³⁹ |
@@ -95,6 +96,7 @@ the record that found it. The notes below the table name each such finding.
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
+| `nish schema`: the text of the module and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
 | **Total** ⁸ | | | **3 / 22 / 121 / 266** | **0 / 1 / 5 / 93** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
@@ -295,6 +297,10 @@ the record that found it. The notes below the table name each such finding.
     (Low), the `multipleOf` steps one body can ask for, were closed by #3558
     and are counted as fixed Lows; the accepted half of JSON-25, a body's
     pattern compiled for `format: "regex"`, is not counted again.
+    JSON-29 (Low), keys with no value that `nish/json-recover` held to no limit
+    but the text's, and JSON-31 (Low), memory each of its reads left behind,
+    are counted as fixed Lows; JSON-30 (Low), strings that reader leaves as
+    invalid UTF-8, is accepted and not counted.
 
     JSON-3, duplicate keys
     reported as tokens, was left open by the tokenizer stage and is fixed for
@@ -359,10 +365,9 @@ the record that found it. The notes below the table name each such finding.
     counted, as SC-17 is not.
 14. REGEX-4 (Medium), iterating matches in time quadratic in the subject when
     a preferred branch reads to the end before a short one wins, is accepted,
-    with the reason in its record, and is not counted: one search is linear
-    by the audit, and the docs now say iterating may not be. The open 1 is
-    REGEX-9, the fuzz target's timeouts, which leaves open whether a search
-    can be slower than linear.
+    with the reason in its record, and is not counted: one search is linear,
+    and the docs now say iterating may not be. The open 1 is REGEX-9, the
+    fuzz target's timeouts, whose time goes to that iteration.
 15. BROWSER-2 (Low), the module's state outliving a `NishExit`, and BROWSER-4
     (Low), a lone surrogate the core reads as U+FFFD, are accepted, with the
     reason in their record, and are not counted. The guide says what a
@@ -746,7 +751,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 
 | Record | Targets |
 | --- | --- |
-| [json.md](json.md) | `json-tokenizer`, `json-typed`, `json-value` |
+| [json.md](json.md) | `json-tokenizer`, `json-typed`, `json-value`, `json-recover` |
 | [url.md](url.md) | `url` |
 | [regex.md](regex.md) | `regex` |
 | [tls.md](tls.md) | `tls-client-hello`, `tls-record`, `tls-server-flight` |
@@ -788,11 +793,14 @@ only.
 | --- | --- | --- | --- | --- |
 | CAPS-19 | Medium | `src/capabilities/capabilities.ts` (`refuseNarrowGrants`), the sandbox's seccomp filter | A `net=<host>` grant binds only literal hosts: a host computed at run time is not checked, with or without `--sandbox` | — |
 | PKI-17 | Medium | `std/crypto/pki.ts` | Revocation is not checked: no CRL, OCSP or stapled response is read, so a revoked certificate chains until it expires | — |
-| REGEX-9 | Medium, until a cause is known | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; no cause is established | — |
+| REGEX-9 | Medium | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; the time goes to iterating every match (REGEX-4), not to one search | — |
+| SQL-11 | Medium | `runtime/sqlite/sqlite3.c` (`sqlite3ExprCodeGeneratedColumn`; `flattenSubquery`, `substExpr`) | The expression depth limit is checked on each expression as written; one SQLite builds out of several is not bounded and can overflow the stack, which ends a native process and can corrupt a wasi module's memory | — |
 | HTTPSRV-38 | Medium | `std/net/http-server.ts` (`h3Expire`) | An HTTP/3 response waiting for its client's window has no deadline but QUIC's `maxIdleTimeout`, so it holds its request until the connection ends | — |
 | STATIC-17 | Medium | `std/net/static.ts` (`serve`, `serveHandler`, `tryServeHandler`) | A pooled request keeps the largest body buffer it has had, so memory after many large files can approach the pool times the largest of them | — |
 | HC-1 | Low | `std/net/http1-client-codec.ts` (`http1ClientFieldLine`) | In the default strings mode each response's fields and reason are kept as strings, about 59 bytes a response of three fields, until the program resets its arena; bounded for each response by `maxHeaderBytes`. Spans mode (`fieldsAsSpans`) allocates nothing per response | Move `fetch.ts` and `websocket.ts` to spans mode |
 | H2C-1 | Low | `std/net/http2-cleartext.ts` | Cleartext by design: no confidentiality or integrity on the path. Serve h2c only behind a TLS-terminating proxy, on loopback or a private network | — |
+| H2CL-1 | Low | `std/net/http2-client.ts` (`expired`) | A response that keeps moving without finishing (a byte of body, an interim head or a PING now and then) passes neither of the connection's deadlines and holds its stream; a deadline on the whole request is the program's or the carrier's. Memory does not grow | — |
+| H2CL-2 | Low | `std/net/http2-client.ts` (`feed`, `gather`, `sendHead`, `frameData`) | The connection's buffers and HPACK table keep the octets last written to them, credentials included, until they are overwritten or the connection is dropped; they hold one program's own exchanges and no key | — |
 | AEAD-4 | Low | `runtime/runtime-aes.c` (`nish_aes_schedule`, `nish_aes_block`, `nish_aes_ctr`, `nish_aes_ghash`) | Each kernel now clears every vector register and caller-saved general register before it returns (`nish_aes_clear`), spills no vector register, and wipes the two stack buffers it owns; tests/run.js reads all three in the `-O2` assembly on x86-64, x86-64-v3 and aarch64. What is left: the `debug` profile's `-O0` stack, a signal frame taken while a kernel runs, and the operating system's saved context, none of which a store or clear in the kernel reaches | — |
 | AEAD-6 | Low | `std/crypto/chacha20poly1305.ts` (`chacha20Poly1305TagMatch`, `chacha20Poly1305Open`) | A downstream program (vector) reports five sites, four in `chacha20Poly1305TagMatch` and one call in `chacha20Poly1305Open`, that every build here counts as 0, open-world and under `--link`; unreproduced until a `tests/link` case shaped like vector's tests reaches them | — |
 | SHA256HW-2 | Low | `runtime/runtime-sha256.c` (`nish_sha256_compress`) | On the SHA-NI and ARMv8 SHA-256 path the state, the message words and every round's intermediates pass through vector registers, and on x86-64 seven spills of them, which no store from C or the language can wipe; the kernel keeps no buffer and writes only the new state to `h`, which HMAC wipes (K1-7). Recorded rather than reached, as AEAD-4 | — |
@@ -823,6 +831,8 @@ only.
 | CRED-3 | Low | `std/credential.ts` (`replaceFile`, `sweep`) | A writer killed before its rename leaves the secret in a private `.tmp` file until the next writer | — |
 | CRED-4 | Low | `std/credential.ts` (`baseDirectory`, `set`) | The owner and mode of the base directory are not checked, so a user who can write to it can take the store away | — |
 | CRED-7 | Low | `std/credential.ts` | Guards no test reaches, listed in the record | — |
+| CRED-8 | Low | `std/credential.ts` (`findItem`), `runtime/runtime-os.c` (`nish_spawn_piped_within`) | A buffer the runtime outgrew while reading `security`'s answer keeps part of the secret until the arena reuses it | — |
+| CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says the Keychain holds an account, and not in which file, so a lost index or another keychain path leaves an item that `delete` answers is not there | — |
 | SERVE-14 | Low | `std/net/serve.ts` (`serveOn`, `serveFreeSlot`) | No per-peer share of `inFlight`: one client with `inFlight` connections, each holding a slow request, has every other request answered 503 | #1278 |
 | STATIC-9 | Low | `std/net/static.ts` (`staticFill`) | A file streamed from disk that shrinks while it is sent goes out at its declared length, the missing tail as zero bytes: no carrier offers an abort | — |
 | STATIC-10 | Low | `std/net/static.ts` (`staticResolve`) | The path is checked by `realpathSync` and then opened by name, so a writer of the served directory can swap a link between the two | — |
@@ -839,6 +849,7 @@ only.
 | HD-3 | Low | `runtime/page-datagram.mjs` (`opened`) | Only Chromium was run against a real server; the `createWritable()` branch is pinned by a stand-in | — |
 | HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | A 307 or 308 sends a `POST`'s body on to another origin, and the program learns of it only afterwards | — |
 | HF-3 | Low | `runtime/page-fetch.mjs` (`run`) | What a browser does with cookies, CORS and redirects was run by hand in Chromium alone, not in CI | — |
+| SCHEMA-2 | Low | `src/tools/schema/cli.ts` (`schemaCommand`, `schemaUsage`) | A message names the schema's path, the `-o` path or a refused argument as the command line gave it, control characters included; the module is not affected. Untested | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in

@@ -1,0 +1,1 @@
+Class `Base` is also declared in tests/wordings/nl3028_class_no_strict_exports.ts, and under `--no-strict-exports` every class and interface keeps its bare name as its symbol; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol

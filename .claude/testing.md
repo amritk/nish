@@ -103,7 +103,7 @@ test is **data, not code**: a source file next to the output it must produce.
   nothing, which the reseed after the release retires. A nish-cmp entry names a
   program, a file or an `undo`: one naming none excuses every difference, and
   the tool refuses it before compiling. The PR that moves the IR declares it
-  ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)). Declare only what the
+  ([`selfhost.md`](./selfhost.md#the-goldens)). Declare only what the
   comparison reaches. CI's `nish-cmp` job runs both against the seed,
   since the `test` job has none.
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
@@ -161,15 +161,14 @@ test is **data, not code**: a source file next to the output it must produce.
   `runtime_sanitize` rows and the fuzz replays to `fuzz-smoke`. A third,
   `--delegate-bench-timing`, is honoured on a `pull_request` event only: it
   keeps crypto-bench's builds and checksum asserts and leaves its timed
-  portability proofs to the push-to-main run of the same job, a later run
-  rather than the same one (the next push to `main` whose run is not
-  cancelled by a newer one), which a check holds to `ci.yml`'s `push:
-  branches: [main]`. The flags are honoured only inside GitHub
+  portability proofs to the Release PR's dispatched run of the same job, a
+  later run rather than the same one, which a check holds to
+  `release-lock.yml` dispatching `ci.yml`. The flags are honoured only inside GitHub
   Actions, so a local `npm test` still runs it, and a check reads `ci.yml` so
   each delegation cannot outlive the job it names. Do not delegate anything
   that is not already proved elsewhere in the same workflow run; the one
   named exception is `--delegate-bench-timing`, whose timed proofs only
-  measure and assert no output, and whose lane is the push-to-main run.
+  measure and assert no output, and whose lane is the Release PR's run.
 - **A delegated-to job is a scoped lane, so its read set is part of the
   claim.** `bootstrap` and `fuzz-smoke` skip their steps on a pull request
   that changes nothing `scripts/ci-scope.mjs` says they read
@@ -244,9 +243,10 @@ before pushing.
 
 **A shortened rule is compiled before it lands.** An edit that shortens or
 restates a language or library rule in `docs/AI.md`, `docs/guide/` or
-`skills/` compiles one program per sentence it changes, the accepted form and
-the refused one, and names the diagnostic the compiler prints. A cut
-exception is named in the PR body with the page that still states it.
+`skills/` compiles two programs for each sentence it changes, the accepted
+form and the refused one, and the PR body names the diagnostic the compiler
+prints for the refused one. A cut exception is named in the PR body with the
+page that still states it.
 
 **A new error path lands with the check that provokes it.** A `std/` change
 that adds an error code or a new failing return lands with a `tests/link`
@@ -627,8 +627,12 @@ they move, and they have.
 
 ## Fuzzing
 
-The parsers that take untrusted bytes have libFuzzer targets, one file each in
-`tests/fuzz/targets/`: list the directory for what is covered.
+Some of the parsers that take untrusted bytes have a libFuzzer target, one file
+each in `tests/fuzz/targets/`: JSON, regular expressions, collation, time zone
+files, URLs, HTTP/1, HPACK, WebSocket, QUIC packets and frames, TLS records and
+handshakes, X.509 and JWT. The others have none, among them YAML, DNS messages,
+HTTP/2 frames, QPACK, protobuf, multipart and the PostgreSQL protocol. The
+directory is the current list.
 `tests/fuzz/README.md` is the full guide. It covers the target interface,
 adding a target, regressions and the corpus, CI's jobs, and "Reading a crash".
 The rules a change has to keep:

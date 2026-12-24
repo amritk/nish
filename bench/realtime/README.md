@@ -38,12 +38,13 @@ Until then the harness lists it under "No code to run yet".
 | --- | --- | --- | --- | --- |
 | Building a frame's draw data (`draw-data`) | `frame` | Culling the scene and writing its instances, in blocks of 100 frames | 40 µs | S3 |
 | Loop-thread time a frame (`loop-thread`) | `frame` | Time inside the animation-frame callback on the thread the loop runs on, 1920x1080, 4 samples | p50 0.23 ms, p99 1.2 ms | S3 to S5 |
-| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame | set from S5's commit; S6 has to lower it | S5 |
+| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame, on a small canvas | 305 µs, S6's reading | S5 |
+| Uploading a frame's instances (`upload`) | `frame` | Writing 1,150 instances to the GPU, in blocks of 20 frames: `writeBuffer` against a ring of mapped buffers, 32 bytes an instance against 16 | recorded, no budget: it races the paths | S6 |
 | Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S5 |
-| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
-| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
+| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99, 640x360. The page stands in for the pointer lock, because headless Chromium answers a real one by moving its own cursor without end | p50 14 ms, p99 38 ms, S9's baseline; S7 may not raise it | S9 |
+| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99, 640x360 | 44 ms, S9's baseline; S7 has to lower it | S9 |
 | First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S5 |
-| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | set from S5's commit; S6 has to lower it | S5 |
+| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 615 ms, S6's reading | S5 |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of the time from when a tick is due to a group's first answer, for every group on the core, 128 clients, 60 seconds | 1 ms | S14 |
 | Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
@@ -93,6 +94,20 @@ between several processes are the same delay. Three rules say what is left out:
   99 answers in 100 arrived and 95 in 100 were timed. Any other run reads as the
   longest time the echo counts, about 200 ms, and never as the few answers that
   were quick. A server that answers fewer than half fails the row.
+
+## Racing two checkouts or four builds
+
+The scene is linked with `--opt speed --cpu simd128`, the build that won
+[the race below](#wp111-s6-builds). Two variables make its rows print a line for
+each candidate:
+
+- `NISH_BENCH_BASE=<checkout>` races another checkout, called "base", against
+  this one, called "here". That checkout needs a `build/nish` of its own. Both
+  are linked with the same flags.
+- `NISH_BENCH_BUILDS=1` races this checkout's scene linked four ways: for size
+  and for speed, each with and without `--cpu simd128`.
+- `NISH_BENCH_CULL=plain` makes the `draw-data` row cull with the scene's plain
+  loop and not with `nish:simd`. It goes with either of the two above.
 
 ## The `--gpu` reading
 
@@ -179,8 +194,7 @@ Each entry gives the table as the harness printed it, with the commit, the CPU
 and the round count it prints first. The commit is one `main` can reach. A run
 with `--quick`, or with fewer than five rounds, is not recorded.
 
-`draw-data` and `loop-thread` run `scene.ts` and have no recorded run yet: the
-first waits for a commit `main` can reach.
+`loop-thread` runs `scene.ts` and has no recorded run yet.
 
 ### The server rows, S14
 
@@ -243,3 +257,364 @@ was chosen, and why, is in
 | Memory, x86-64-v3 | each further 16 | 3.084 MB | 3.083 (3.073 to 3.108) | 3.085 (3.058 to 3.13) | 0.001953 | 4 MB |  |
 | Memory, profile-guided | 16 clients | 5.947 MB | 5.949 (5.938 to 5.996) | 5.934 (5.902 to 6.004) | 0.01563 | 12 MB |  |
 | Memory, profile-guided | each further 16 | 3.083 MB | 3.08 (3.062 to 3.088) | 3.086 (3.061 to 3.121) | 0.005859 | 4 MB |  |
+
+### The server races, S16
+
+What S16 tried on the set-up S14 chose, a process a group of 16 on one core. Each
+race ran the rig's own `serve` (`bench/realtime/server/rig.mjs`) on an Intel(R)
+Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node v22.24.0. One round is
+four seconds of every server in a race, one after the other, in an order that
+moves on by one each round. Race 1 had 7 rounds, race 2 had 15 and the others 11.
+Every run was kept: no generator was out of room and none lost track of its
+inputs. The generator's busiest core was at most 9% busy at the median.
+
+A and A′ are the same program, the echo with the `std` of `14084446`, which sends
+each flight with a call of its own. Each cell is the median with the distance
+from the smallest to the largest round in brackets, in microseconds, and the last
+column is in megabytes. The band is the gap between the medians of A and A′. "Held"
+counts the rounds in which the p99 lateness was at most 1 ms and the p99 round
+trip at most a tick.
+
+Only the batch of 8 is in the repository. `node bench/realtime/run.mjs --only server`
+on the commit that adds this section times it. To time A again, check out
+`14084446`, take `bench/realtime/server/echo.ts` from the commit that adds this
+section, and run the same command. The echo has to be the new one: it puts the
+ticks of every process on one shared grid, and the echo in `14084446` does not.
+The rows under [the server rows, S14](#the-server-rows-s14)
+came from that older echo, so do not compare them with these. The other servers were changes to `std`,
+the runtime or the echo that did not win and were not kept. What they were, and
+what the figures decide, is in
+[section 9 of the design](../../docs/wp111-realtime-3d-pages.md#9-how-the-server-sends-receives-and-wakes-s16).
+
+| Race | Clients | Server | Late p50 | Late p99 | In to out p50 | In to out p99 | Round trip p50 | Round trip p99 | Held | Peak MB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 128 | A, a call a flight (before S16) | 821 (386) | 4046 (3793) | 1018 (482) | 4545 (3489) | 1073 (464) | 4546 (3775) | 0/7 | 30.80 (0.16) |
+| 1 | 128 | A′ | 839 (187) | 3447 (1584) | 1039 (216) | 3995 (1849) | 1108 (215) | 4250 (1434) | 0/7 | 30.80 (0.10) |
+| 1 | 128 | *band* | 18 | 599 | 21 | 550 | 35 | 296 |  | 0.00 |
+| 1 | 128 | one batch of 64, no ECN | 678 (145) | 3479 (2075) | 836 (175) | 4062 (2219) | 976 (228) | 4351 (2194) | 0/7 | 32.36 (0.11) |
+| 1 | 128 | `udpRecvBatch` for the GRO receive | 775 (355) | 4062 (3092) | 965 (410) | 4482 (3040) | 1051 (511) | 4593 (3500) | 0/7 | 31.22 (0.20) |
+| 1 | 128 | whole milliseconds, rounded up | 1124 (123) | 3734 (6056) | 1306 (155) | 4342 (5311) | 1329 (154) | 4437 (5846) | 0/7 | 30.77 (0.17) |
+| 1 | 128 | `pollWaitUs`, to the microsecond | 839 (130) | 4149 (3364) | 1027 (159) | 4545 (3394) | 1069 (189) | 4641 (3878) | 0/7 | 30.79 (0.20) |
+| 1 | 64 | A, a call a flight (before S16) | 298 (63) | 1398 (931) | 461 (122) | 1735 (1046) | 502 (110) | 2514 (1154) | 0/7 | 16.61 (0.18) |
+| 1 | 64 | A′ | 303 (51) | 1268 (671) | 483 (89) | 1618 (992) | 518 (84) | 1920 (1192) | 0/7 | 16.65 (0.06) |
+| 1 | 64 | *band* | 5 | 130 | 22 | 117 | 16 | 594 |  | 0.04 |
+| 1 | 64 | one batch of 64, no ECN | 252 (41) | 1273 (1364) | 397 (65) | 1682 (1426) | 496 (74) | 2349 (1325) | 2/7 | 17.49 (0.15) |
+| 1 | 64 | `udpRecvBatch` for the GRO receive | 310 (84) | 1493 (1289) | 484 (127) | 1904 (1374) | 517 (124) | 2121 (1526) | 1/7 | 16.90 (0.16) |
+| 1 | 64 | whole milliseconds, rounded up | 624 (99) | 1987 (1273) | 817 (179) | 2307 (1401) | 831 (142) | 2330 (1642) | 0/7 | 16.64 (0.11) |
+| 1 | 64 | `pollWaitUs`, to the microsecond | 339 (36) | 1510 (1340) | 495 (59) | 1972 (1374) | 541 (67) | 2423 (1421) | 0/7 | 16.66 (0.11) |
+| 2 | 128 | A, a call a flight (before S16) | 698 (252) | 3134 (3419) | 852 (316) | 3554 (3200) | 930 (341) | 3838 (4029) | 0/15 | 30.79 (0.16) |
+| 2 | 128 | A′ | 686 (144) | 3066 (3070) | 852 (171) | 3468 (3364) | 919 (215) | 3940 (3780) | 0/15 | 30.81 (0.15) |
+| 2 | 128 | *band* | 12 | 68 | 0 | 86 | 11 | 102 |  | 0.02 |
+| 2 | 128 | one batch of 64, no ECN | 592 (209) | 2833 (1952) | 745 (260) | 3136 (2219) | 880 (288) | 3692 (2571) | 0/15 | 32.38 (0.21) |
+| 2 | 64 | A, a call a flight (before S16) | 293 (172) | 1566 (40273) | 463 (262) | 1917 (3672) | 495 (283) | 2071 (3443) | 1/15 | 16.66 (0.17) |
+| 2 | 64 | A′ | 313 (120) | 1670 (1277) | 490 (190) | 2220 (1358) | 517 (178) | 2440 (1945) | 0/15 | 16.64 (0.15) |
+| 2 | 64 | *band* | 20 | 104 | 27 | 303 | 22 | 369 |  | 0.02 |
+| 2 | 64 | one batch of 64, no ECN | 271 (109) | 1333 (1221) | 422 (167) | 1750 (1282) | 522 (181) | 2290 (1463) | 2/15 | 17.49 (0.11) |
+| 2 | 48 | A, a call a flight (before S16) | 196 (105) | 1616 (9672) | 337 (167) | 1984 (9573) | 385 (179) | 2296 (13791) | 3/15 | 13.08 (0.10) |
+| 2 | 48 | A′ | 196 (156) | 1454 (4748) | 351 (235) | 1840 (4431) | 390 (235) | 2069 (5994) | 3/15 | 13.10 (0.13) |
+| 2 | 48 | *band* | 0 | 162 | 14 | 144 | 5 | 227 |  | 0.02 |
+| 2 | 48 | one batch of 64, no ECN | 181 (48) | 1184 (1730) | 321 (81) | 1353 (2034) | 425 (111) | 1785 (1867) | 6/15 | 13.78 (0.15) |
+| 3 | 128 | A, a call a flight (before S16) | 785 (266) | 3328 (2543) | 972 (323) | 3674 (2874) | 1034 (307) | 4233 (2823) | 0/11 | 30.77 (0.25) |
+| 3 | 128 | A′ | 814 (283) | 3751 (7604) | 1008 (357) | 4073 (6882) | 1081 (341) | 4286 (14842) | 0/11 | 30.78 (0.14) |
+| 3 | 128 | *band* | 29 | 423 | 36 | 399 | 47 | 53 |  | 0.01 |
+| 3 | 128 | one batch of 64, with ECN | 738 (134) | 3663 (2037) | 917 (175) | 4011 (2101) | 1053 (183) | 4638 (2475) | 0/11 | 30.79 (0.23) |
+| 3 | 64 | A, a call a flight (before S16) | 354 (133) | 1764 (1512) | 546 (208) | 2162 (1468) | 576 (202) | 2499 (1303) | 0/11 | 16.62 (0.12) |
+| 3 | 64 | A′ | 343 (117) | 2616 (6411) | 526 (172) | 3021 (7133) | 579 (156) | 3210 (13148) | 0/11 | 16.63 (0.16) |
+| 3 | 64 | *band* | 11 | 852 | 20 | 859 | 3 | 711 |  | 0.01 |
+| 3 | 64 | one batch of 64, with ECN | 295 (86) | 1565 (5987) | 459 (133) | 1821 (5812) | 583 (145) | 2334 (9494) | 0/11 | 16.63 (0.16) |
+| 3 | 48 | A, a call a flight (before S16) | 219 (73) | 1412 (2578) | 394 (108) | 1881 (2716) | 436 (102) | 2144 (2401) | 0/11 | 13.12 (0.18) |
+| 3 | 48 | A′ | 229 (91) | 1355 (1037) | 409 (151) | 1835 (1874) | 437 (126) | 2232 (1493) | 1/11 | 13.11 (0.09) |
+| 3 | 48 | *band* | 10 | 57 | 15 | 46 | 1 | 88 |  | 0.01 |
+| 3 | 48 | one batch of 64, with ECN | 214 (40) | 1106 (1158) | 381 (83) | 1490 (1523) | 484 (105) | 1997 (1475) | 4/11 | 13.12 (0.14) |
+| 4 | 128 | A, a call a flight (before S16) | 952 (292) | 4439 (3604) | 1173 (377) | 5076 (4061) | 1243 (397) | 5414 (4023) | 0/11 | 30.79 (0.21) |
+| 4 | 128 | A′ | 812 (462) | 3470 (3046) | 1000 (581) | 3710 (3137) | 1083 (582) | 3899 (4141) | 0/11 | 30.82 (0.17) |
+| 4 | 128 | *band* | 140 | 969 | 173 | 1366 | 160 | 1515 |  | 0.03 |
+| 4 | 128 | one batch of 64, with ECN | 767 (450) | 3170 (2517) | 963 (550) | 3431 (2632) | 1131 (552) | 4082 (2564) | 0/11 | 30.84 (0.23) |
+| 4 | 128 | one batch of 8, with ECN (chosen) | 757 (263) | 2921 (3235) | 936 (316) | 3158 (3430) | 1048 (325) | 3711 (3388) | 0/11 | 30.82 (0.20) |
+| 4 | 128 | one batch of 64, smaller buffers | 744 (141) | 2959 (1946) | 924 (179) | 3358 (1857) | 1063 (195) | 3568 (1957) | 0/11 | 30.37 (0.06) |
+| 4 | 64 | A, a call a flight (before S16) | 362 (158) | 1654 (1364) | 567 (250) | 2281 (1539) | 599 (231) | 2441 (1364) | 0/11 | 16.63 (0.12) |
+| 4 | 64 | A′ | 358 (170) | 1849 (1269) | 557 (252) | 2263 (1897) | 591 (253) | 2467 (1721) | 0/11 | 16.66 (0.15) |
+| 4 | 64 | *band* | 4 | 195 | 10 | 18 | 8 | 26 |  | 0.03 |
+| 4 | 64 | one batch of 64, with ECN | 319 (131) | 1484 (1311) | 488 (185) | 1770 (1359) | 604 (211) | 2323 (1946) | 1/11 | 16.71 (0.10) |
+| 4 | 64 | one batch of 8, with ECN (chosen) | 323 (66) | 1580 (1465) | 491 (93) | 2095 (1546) | 568 (118) | 2246 (1475) | 1/11 | 16.66 (0.13) |
+| 4 | 64 | one batch of 64, smaller buffers | 315 (134) | 1362 (1218) | 486 (208) | 1784 (1263) | 595 (231) | 2224 (1444) | 0/11 | 16.42 (0.05) |
+| 4 | 48 | A, a call a flight (before S16) | 239 (104) | 1406 (2407) | 427 (192) | 1987 (2285) | 463 (170) | 2047 (2523) | 4/11 | 13.09 (0.12) |
+| 4 | 48 | A′ | 236 (54) | 1087 (676) | 411 (123) | 1512 (819) | 443 (102) | 1750 (645) | 4/11 | 13.11 (0.12) |
+| 4 | 48 | *band* | 3 | 319 | 16 | 475 | 20 | 297 |  | 0.02 |
+| 4 | 48 | one batch of 64, with ECN | 216 (57) | 785 (1308) | 382 (105) | 1184 (2149) | 476 (132) | 1575 (1550) | 6/11 | 13.11 (0.10) |
+| 4 | 48 | one batch of 8, with ECN (chosen) | 217 (88) | 1066 (3084) | 380 (156) | 1423 (1426) | 443 (188) | 1832 (1410) | 5/11 | 13.10 (0.12) |
+| 4 | 48 | one batch of 64, smaller buffers | 213 (61) | 1042 (2063) | 366 (122) | 1284 (1730) | 470 (129) | 1692 (1395) | 5/11 | 12.96 (0.06) |
+| 5 | 128 | A, a call a flight (before S16) | 818 (454) | 3332 (7257) | 1006 (586) | 3641 (7201) | 1089 (531) | 3937 (7591) | 0/11 | 30.77 (0.20) |
+| 5 | 128 | A′ | 838 (625) | 4186 (2589) | 1020 (809) | 4441 (2554) | 1082 (777) | 4923 (3393) | 0/11 | 30.79 (0.15) |
+| 5 | 128 | *band* | 20 | 854 | 14 | 800 | 7 | 986 |  | 0.02 |
+| 5 | 128 | one batch of 8, with ECN (chosen) | 754 (246) | 3550 (3013) | 935 (321) | 3964 (3247) | 1037 (323) | 4309 (3637) | 0/11 | 30.80 (0.16) |
+| 5 | 64 | A, a call a flight (before S16) | 319 (122) | 1720 (3692) | 496 (198) | 2082 (2280) | 556 (169) | 2333 (2845) | 0/11 | 16.62 (0.18) |
+| 5 | 64 | A′ | 316 (112) | 1883 (1238) | 494 (173) | 2174 (1551) | 550 (185) | 2399 (1477) | 0/11 | 16.64 (0.12) |
+| 5 | 64 | *band* | 3 | 163 | 2 | 92 | 6 | 66 |  | 0.02 |
+| 5 | 64 | one batch of 8, with ECN (chosen) | 289 (87) | 1552 (1335) | 445 (131) | 2090 (1537) | 533 (146) | 2426 (1555) | 1/11 | 16.63 (0.20) |
+| 5 | 48 | A, a call a flight (before S16) | 219 (45) | 1088 (1050) | 392 (79) | 1516 (1479) | 432 (86) | 2066 (1404) | 5/11 | 13.08 (0.12) |
+| 5 | 48 | A′ | 222 (60) | 1042 (3230) | 397 (88) | 1430 (4427) | 435 (108) | 1705 (3944) | 5/11 | 13.11 (0.18) |
+| 5 | 48 | *band* | 3 | 46 | 5 | 86 | 3 | 361 |  | 0.03 |
+| 5 | 48 | one batch of 8, with ECN (chosen) | 204 (46) | 1077 (1636) | 352 (78) | 1334 (1658) | 434 (88) | 1788 (1675) | 5/11 | 13.12 (0.20) |
+
+### The latency rows, S9
+
+`node bench/realtime/run.mjs --only latency`, 5 rounds of A and A′, on an
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node v22.24.0, at
+`47111bda`, a commit of S9's pull request. Chromium was headless and drew in
+software at 640x360.
+
+The budgets were set from an earlier run of the same rows on the same kind of
+machine, before the pull request's review fixes. Its medians were 42.77 ms,
+12.99 ms and 37.38 ms, so two runs differ by up to 1.6 ms, more than the band
+inside one of them on two of the three lines. The budgets stay above both.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Frame interval under page work | p99 | 41.55 ms | 41.56 (40.8 to 43.81) | 41.54 (40.55 to 43.28) | 0.02026 | 44 ms |  |
+| Input to draw | p50 | 11.85 ms | 10.7 (9.965 to 12.75) | 12.04 (10.65 to 12.86) | 1.35 | 14 ms |  |
+| Input to draw | p99 | 35.74 ms | 35.38 (34.24 to 36.69) | 36.08 (34.52 to 36.79) | 0.71 | 38 ms |  |
+
+Each timing of the first row covers 999 or 1000 intervals, and each of the
+second about 600 mouse events with a stand-in for the pointer lock.
+
+### WP111 S6: the stage against S5
+
+`NISH_BENCH_BASE` at `ba916c2e6`, the commit that landed S5 on `main`, as "base",
+and the stage's own code as "here". 5 rounds of A and A′, and more where the text
+says so, on an Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Linux x64, Node
+v22.24.0. Both are linked with `--opt speed --cpu simd128`. Chromium draws in
+software, with SwiftShader, on the same four cores.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Garbage a frame, here | frame | 559.6 B | 559.6 (559.6 to 559.6) | 559.6 (559.6 to 559.6) | 0 | 64 B | OVER |
+| Garbage a frame, base | frame | 2985 B | 2985 (2985 to 2985) | 2985 (2985 to 2985) | 0 | 64 B | OVER |
+| First-paint download, here | download | 87.88 kB | 87.88 (87.88 to 87.88) | 87.88 (87.88 to 87.88) | 0 | 100 kB |  |
+| First-paint download, here | stripped | 65.3 kB | 65.3 (65.3 to 65.3) | 65.3 (65.3 to 65.3) | 0 | recorded, no budget |  |
+| First-paint download, base | download | 85.55 kB | 85.55 (85.55 to 85.55) | 85.55 (85.55 to 85.55) | 0 | 100 kB |  |
+| First-paint download, base | stripped | 63.95 kB | 63.95 (63.95 to 63.95) | 63.95 (63.95 to 63.95) | 0 | recorded, no budget |  |
+| Building a frame's draw data, here | frame | 8.55 µs | 8.55 (8.5 to 15.2) | 8.55 (8.55 to 8.6) | 0 | 40 µs |  |
+| Building a frame's draw data, base | frame | 9.1 µs | 9.1 (9.05 to 14.95) | 9.1 (9 to 9.45) | 0 | 40 µs |  |
+
+The two timing rows, each run three times. The machine's speed changed by up to a
+third between runs, so compare "here" only with the "base" of its own run:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Encoding a frame, here | frame | 392.5 µs | 405 (350 to 425) | 390 (350 to 405) | 15 | 305 µs | OVER |
+| Encoding a frame, base | frame | 412.5 µs | 400 (370 to 440) | 425 (395 to 435) | 25 | 305 µs | OVER |
+| Encoding a frame, here | frame | 295 µs | 295 (285 to 345) | 295 (270 to 360) | 0 | 305 µs |  |
+| Encoding a frame, base | frame | 315 µs | 320 (300 to 370) | 315 (295 to 370) | 5 | 305 µs | OVER |
+| Encoding a frame, here | frame | 290 µs | 290 (265 to 355) | 295 (265 to 350) | 5 | 305 µs |  |
+| Encoding a frame, base | frame | 307.5 µs | 305 (280 to 375) | 310 (285 to 375) | 5 | 305 µs | OVER |
+| Time to first frame, here | first frame | 803.6 ms | 803.2 (677.7 to 923.9) | 804 (716.8 to 996.1) | 0.85 | 615 ms | OVER |
+| Time to first frame, base | first frame | 831.2 ms | 832.9 (770.4 to 1002) | 829.4 (724.9 to 1013) | 3.525 | 615 ms | OVER |
+| Time to first frame, here | first frame | 614.8 ms | 631 (577.1 to 738.5) | 598.4 (545.2 to 687.9) | 32.59 | 615 ms |  |
+| Time to first frame, base | first frame | 621.9 ms | 621.9 (578.8 to 719.3) | 621.9 (584.9 to 756) | 0.01 | 615 ms | OVER |
+| Time to first frame, here | first frame | 575.9 ms | 575.7 (540.7 to 665.7) | 577.8 (540.3 to 634.3) | 2.06 | 615 ms |  |
+| Time to first frame, base | first frame | 584.4 ms | 587.3 (555.2 to 749.2) | 579.5 (554.9 to 701.6) | 7.78 | 615 ms |  |
+
+- **Encoding**: the first run has 5 rounds and the other two 21. "Here" is 20, 20
+  and 17.5 µs sooner. The two long runs are outside their bands of 5, and the
+  short one is inside its band of 25.
+- **First frame**: 21 rounds, 21, then 41. "Here" is 27.6, 7.1 and 8.5 ms sooner.
+  The second run is inside its band of 32.59 and the third is only just outside
+  its band of 7.78, so the gain is small, about 1 to 3 percent, and single rounds
+  of the two overlap widely.
+- **The budgets** of these two rows are S6's first readings, 302.5 µs and
+  614.2 ms, rounded up to the next 5, and were not raised when the machine
+  slowed. The table under this list has the two readings.
+- **The download is worse than S5, not level with it**: 2.33 kB more, or 1.35 kB
+  without comments. 0.6 kB of it is the bench scene's plain cull and the export
+  that compares the two culls: with neither, "here" read 87.28 kB, or 64.7 kB
+  stripped.
+- **Draw data** ran three times: 8.55 µs here against 9.1, 8.7 against 9.225, and
+  14.9 against 15.93 while the machine was slow.
+
+The readings that set the two budgets, on the same machine, of S6 before `main`
+was merged into it. That commit is not on `main`, so they cannot be taken again:
+
+| Row | Rounds | Median | A | A′ | Band | Budget set |
+| --- | --- | --- | --- | --- | --- | --- |
+| Encoding a frame | 5 | 302.5 µs | 305 (295 to 320) | 300 (280 to 315) | 5 | 305 µs |
+| Time to first frame | 21 | 614.2 ms | 612.3 (565.6 to 722.8) | 616 (562.4 to 738.7) | 3.69 | 615 ms |
+
+`gpu-time` is not measured: the machine has no GPU. With `--gpu` its Chromium
+finds a software adapter that loses the device at the first frame, so the row
+fails there and no figure is quoted.
+
+The encoding row draws on a canvas of 192x108. The replay does the same work at
+any size, and at 1920x1080 SwiftShader's own threads were on the cores that the
+replay was timed on.
+
+### WP111 S6: garbage and encoding
+
+The replay makes its pass descriptor, attachments, clear colours, submit list
+and dynamic offsets once and sets their fields for each pass.
+
+The garbage budget is still missed. A sampling profile puts what is left in the
+frame loop (`frame` about 400 B, `poll` about 60 B, `now` and `settle` about
+30 B), which makes a promise and an input poll's lists each frame; none of it is
+the replay's. S9's input part, merged after that profile, adds 56 B to both sides
+of the race. A frame of sprites also makes its batch runs anew, which this row's
+scene does not draw.
+
+Not built: one walk that checks a command as it encodes it. The most it could
+save is the whole of the checking walk (`passesDrawable`), which timed alone took
+5.7 to 6.5 µs at the median of two runs, 2 percent of the frame. It would not
+save all of that: the one walk still has to make every check, and it would also
+have to undo the passes it had already encoded when a later command is refused.
+
+### WP111 S6: starting
+
+`startGfx` asks for the GPU before it fetches the module, and starts every
+pipeline before it waits for any. Its figures are the first-frame rows above.
+
+### WP111 S6: uploads
+
+`node bench/realtime/run.mjs --only upload`, 5 rounds, on the same machine and in
+the same Chromium. The page does nothing but the uploads.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Uploading a frame's instances, writeBuffer, 32 B | frame | 107.6 µs | 109 (99.75 to 112.3) | 106.2 (98.25 to 114.5) | 2.75 | recorded, no budget: it races the paths |  |
+| Uploading a frame's instances, ring, 32 B | frame | 136 µs | 133 (111.3 to 144.5) | 139 (121.7 to 155.5) | 6 | recorded, no budget: it races the paths |  |
+| Uploading a frame's instances, writeBuffer, 16 B | frame | 97.87 µs | 96.75 (87.5 to 103.5) | 99 (83.75 to 109.5) | 2.25 | recorded, no budget: it races the paths |  |
+| Uploading a frame's instances, ring, 16 B | frame | 132.6 µs | 131.5 (122.5 to 143.2) | 133.2 (112.5 to 144.7) | 1.75 | recorded, no budget: it races the paths |  |
+
+Neither candidate shipped, and the page still calls `writeBuffer` once a frame
+with whole floats:
+
+- **The ring of mapped buffers** took 28 µs longer than `writeBuffer` with 32
+  bytes an instance and 35 µs longer with 16. Each frame of it also makes the
+  promise of a `mapAsync`.
+- **Packing** eight floats into 16 bytes takes 10 µs off the upload. Writing the
+  1,150 packed instances took about 27 µs in the module (a loop timed alone
+  under Node, without SIMD), so the frame would be slower.
+
+SwiftShader's GPU memory is the machine's own. A GPU with memory of its own may
+rank the ring differently, and no run here can say.
+
+### WP111 S6: builds
+
+The scene with its vector cull, linked four ways (`NISH_BENCH_BUILDS=1`), one row
+a run, 5 rounds, and 21 for the first frame. The machine was in a slow spell, so
+compare these rows only with each other. Draw data is in the next section:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Encoding a frame, size | frame | 372.5 µs | 380 (355 to 430) | 365 (315 to 400) | 15 | 305 µs | OVER |
+| Encoding a frame, size-simd128 | frame | 390 µs | 395 (360 to 425) | 385 (315 to 420) | 10 | 305 µs | OVER |
+| Encoding a frame, speed | frame | 385 µs | 375 (355 to 420) | 410 (325 to 410) | 35 | 305 µs | OVER |
+| Encoding a frame, speed-simd128 | frame | 387.5 µs | 370 (350 to 390) | 405 (345 to 430) | 35 | 305 µs | OVER |
+| First-paint download, size | download | 87.17 kB | 87.17 (87.17 to 87.17) | 87.17 (87.17 to 87.17) | 0 | 100 kB |  |
+| First-paint download, size | stripped | 64.59 kB | 64.59 (64.59 to 64.59) | 64.59 (64.59 to 64.59) | 0 | recorded, no budget |  |
+| First-paint download, size-simd128 | download | 87.1 kB | 87.1 (87.1 to 87.1) | 87.1 (87.1 to 87.1) | 0 | 100 kB |  |
+| First-paint download, size-simd128 | stripped | 64.52 kB | 64.52 (64.52 to 64.52) | 64.52 (64.52 to 64.52) | 0 | recorded, no budget |  |
+| First-paint download, speed | download | 87.42 kB | 87.42 (87.42 to 87.42) | 87.42 (87.42 to 87.42) | 0 | 100 kB |  |
+| First-paint download, speed | stripped | 64.83 kB | 64.83 (64.83 to 64.83) | 64.83 (64.83 to 64.83) | 0 | recorded, no budget |  |
+| First-paint download, speed-simd128 | download | 87.88 kB | 87.88 (87.88 to 87.88) | 87.88 (87.88 to 87.88) | 0 | 100 kB |  |
+| First-paint download, speed-simd128 | stripped | 65.3 kB | 65.3 (65.3 to 65.3) | 65.3 (65.3 to 65.3) | 0 | recorded, no budget |  |
+| Time to first frame, size | first frame | 650.2 ms | 642.1 (580.1 to 790.7) | 657.7 (592.7 to 784.6) | 15.55 | 615 ms | OVER |
+| Time to first frame, size-simd128 | first frame | 663.3 ms | 658.3 (600.6 to 815.6) | 670.4 (602.1 to 760) | 12.05 | 615 ms | OVER |
+| Time to first frame, speed | first frame | 651.7 ms | 641.1 (577 to 769) | 656.9 (622.3 to 801.6) | 15.81 | 615 ms | OVER |
+| Time to first frame, speed-simd128 | first frame | 650.9 ms | 642.7 (610.9 to 739.3) | 663.7 (609.2 to 724.4) | 20.98 | 615 ms | OVER |
+
+The encoding and first-frame rows are ties: their differences, 17.5 µs and
+13.1 ms, are smaller than the widest band of the four. The four downloads are
+within 0.78 kB. `--opt speed --cpu simd128` is the largest, 0.71 kB more than the
+default.
+
+`loop-thread` was raced too and gave no figure: at 1920x1080 in software, none of
+the four builds drew the row's 2,000 frames within its limit of 600 seconds.
+
+### WP111 S6: building draw data
+
+`scene.ts` culls four boxes at a time with `nish:simd`, and
+`NISH_BENCH_CULL=plain` puts the plain loop back. Both with `NISH_BENCH_BUILDS=1`,
+5 rounds, the plain loop first and then the vector one, twice over. Medians, with
+the bands in brackets:
+
+| Build | Plain loop | `nish:simd` | Plain loop, again | `nish:simd`, again |
+| --- | --- | --- | --- | --- |
+| size | 11.55 µs (0.1) | 12.1 µs (0.4) | 11.85 µs (7.45) | 12.3 µs (0.9) |
+| size, `simd128` | 11.38 µs (0.15) | 10.12 µs (0.2) | 11.4 µs (0.05) | 10.05 µs (0.15) |
+| speed | 10.7 µs (0) | 11.23 µs (0.15) | 10.95 µs (0) | 11.07 µs (0.15) |
+| speed, `simd128` | 10.45 µs (0.05) | 10.05 µs (5.4) | 10.55 µs (0.1) | 8.625 µs (0.1) |
+
+- **The vector cull with `--opt speed --cpu simd128` read the lowest both times**, so
+  the scene keeps both. Only the second pair of runs shows it: in the first it is
+  0.07 µs under the size build with `simd128`, inside both bands. The band of 5.4
+  is a slow spell in one side's rounds; the other side of that run read 8.75 µs.
+- **Without `--cpu simd128` the vector cull does not pay.** Each vector runs a
+  lane at a time. The speed build read 0.53 µs slower than with the plain loop in
+  the first pair, and 0.12 µs slower in the second, inside its band of 0.15.
+- **With the plain loop, `--cpu simd128` is worth little**: 0.25 and 0.4 µs of the
+  speed build.
+
+An earlier pair of runs in a slow spell read every cell 1.5 to 1.8 times as
+long. The fastest cell was the same, at 14.9 and 14.85 µs against 18.1 and
+19.05 with the plain loop.
+
+The cull works in 32 bits with a margin of a millimetre. `node tests/run.js
+realtime-bench` compares it with the plain loop over 20,000 frames, and fails if
+it drops a box that the plain loop keeps. It keeps one box more in 191 of them.
+
+### WP111 S6: what is left in a frame
+
+A CPU profile of the scene at 192x108 in the same Chromium, one sample each
+50 µs over 1,000 frames. Shares are of the time inside the animation-frame
+callback, which also holds the program's own functions:
+
+| Part | µs a frame | Share |
+| --- | --- | --- |
+| WebGPU's own calls: `submit` 32, `writeBuffer` 17, `getCurrentTexture` 14, `createView` 9, `beginRenderPass` 9 and four more | 97 | 39% |
+| The frame loop: `requestAnimationFrame` 32, `getGamepads` 19, `pollPads` 12, the wait on the GPU and the redraw test | 80 | 32% |
+| The replay's JavaScript: `flush` 12, `render` 6, `replay` 5, `beginPass` 4, `passesDrawable` 2 | 29 | 12% |
+| The program's wasm functions | 15 | 6% |
+| Everything under 0.5 percent, and the module's loader | 26 | 11% |
+
+The replay's own JavaScript is 29 µs of 247, so the encoding row can fall much
+further only by making fewer WebGPU calls or by doing less in the frame loop.
+Reading the gamepads costs 31 µs on a page that has none connected. A second
+profile took 286 µs a frame, with 41 µs on the gamepads and the same five calls
+at the top. The profiler slows what it samples, so take shares from this table
+and not a reading of a row.
+
+The profile was taken before S9's input part was merged into this branch.
+
+### WP111 S6: `gfxStatic` was not shipped
+
+A draw marked `gfxStatic(true)` was to go into a render bundle that is made
+again only when its records change. A bundle saves JavaScript calls and costs the
+GPU a state reset at each use, so it ships only if the encoding row falls and a
+`--gpu` run on a real GPU shows no rise. No machine of this stage has a GPU, and
+SwiftShader's passes run on the CPU, so the second reading cannot be had. It was
+therefore not built, and there is no figure for it here.
+
+## Rows S6 fills in place of S5
+
+The table names S5 for `encoding`, `garbage`, `first-paint`, `first-frame` and
+`gpu-time`. S5 writes the pass those rows measure and records no figure for
+them: S6 writes their code, and races S5's commit against its own.
+
+### What S5's scene does to the latency rows
+
+S9's budgets were set on a scene with no shadow map and one sample. S5's scene
+adds a 2048x2048 map and draws at four samples, and Chromium draws both in
+software here. `node bench/realtime/run.mjs --only latency`, 5 rounds of A and
+A′, on one Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node
+v22.24.0. Before is `af16522e1`, `main` with S9 in it, and after is that commit
+merged into S5's branch.
+
+| Row | Metric | Before | After | Budget |
+| --- | --- | --- | --- | --- |
+| Frame interval under page work | p99 | 56.99 ms | 93.88 ms | 44 ms |
+| Input to draw | p50 | 16.05 ms | 37.16 ms | 14 ms |
+| Input to draw | p99 | 36.29 ms | 84.15 ms | 38 ms |
+
+This machine was already over two of the budgets before S5, so it is slower
+than the one they were set on. S5 puts all three over, by more than that
+difference explains. The budgets are unchanged, and a later stage needs a new
+baseline before it can be held to them.

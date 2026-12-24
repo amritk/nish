@@ -278,6 +278,7 @@ shown).
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
+| [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
@@ -300,7 +301,7 @@ shown).
 | [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
-| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read |
+| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, or in the macOS Keychain |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
 | [`nish:secret`](#nishsecret) | `Secret<T>`: key material the compiler keeps from leaking, and wipes |
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
@@ -596,6 +597,12 @@ repeat count over 1,000, more than 1,024 capturing groups, more than 10,000
 ranges in one class, more than 100,000 instructions once its repeats are
 written out, or property escapes and case folding that add more than 100,000
 ranges to its classes.
+
+A counted repeat is written out as that many copies: `a{0,500}` is 500
+optional `a`s, and `(?:a{0,500}){0,20}` is 10,000 of them. A search can cost
+a few steps per copy for each character it reads, so a short pattern with
+large nested counts can be slow on a long text. When a pattern comes from
+someone else, limit its counts or the length of the text.
 
 Offsets are UTF-8 bytes, as `s.length` is, and `\w`,
 `\d` and `\b` are ASCII, as they are in JavaScript. The `i` flag folds every
@@ -1849,6 +1856,93 @@ them, so walk a large object once with `keys` (or `keyAt`) and `at` rather than 
 `parseText` and the builders take one byte per character, so non-ASCII text
 differs from the native build there; `parse` over bytes reads the same both
 ways. Its security record is
+[docs/security/json.md](../../security/json.md).
+
+## `nish/json-recover`
+
+`JsonDocument` stops at the first thing wrong with a document. A linter or an
+editor has to say everything that is wrong with it, and still look at the rest.
+`JsonRecoverReader` reads on past every error, and answers the errors with
+their ranges and a tree of what it could read.
+
+<!-- nish:ok -->
+```ts
+import { jsonRecoverErrorName, JsonRecoverReader } from "nish/json-recover";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+
+export const main = (): i32 => {
+  const text = `{"name":"tea","size":,"tags":["green",],"name":"mate"}`;
+  const doc = new JsonDocument(new JsonLimits());
+  let root = doc.parseTextRanged(text);
+  if (root < 0) {
+    const reader = new JsonRecoverReader();
+    root = reader.read(text, doc);
+    for (let i: i32 = 0; i < reader.errorCount(); i += 1) {
+      const name = jsonRecoverErrorName(reader.errorCode(i));
+      console.log(`${reader.errorStart(i)}-${reader.errorEnd(i)} ${name}`);
+    }
+    // 21-22 ValueExpected
+    // 38-39 ValueExpected
+    // 40-46 DuplicateKey
+  }
+  if (root < 0) {
+    console.log(`nothing to look at: code ${root}`);
+    return 1;
+  }
+  console.log(doc.stringify(root)); // {"name":"mate","tags":["green"]}
+  return 0;
+};
+```
+
+Try the strict parser first, as here. A document it accepts never reaches the
+recovering reader. That parser refuses a repeated key unless you set
+`doc.duplicates = JSON_VALUE_DUPLICATE_LAST`; leave it as it is when repeats
+have to be reported.
+
+**The errors are the ones jsonc-parser 2.2 gives**, at the same offsets, as
+`@stoplight/json` passes them to Spectral. `errorCode(i)` is a
+`JSON_RECOVER_ERR_*` constant, `jsonRecoverErrorName` its jsonc-parser name, and
+`errorStart(i)` and `errorEnd(i)` its range in bytes. One mistake can be two
+errors: `{"a":1,}` is `PropertyNameExpected` and then `ValueExpected`, both at
+the brace. And some texts the strict parser refuses have no error, as with
+jsonc-parser: a vertical tab, a form feed or a Unicode space between tokens is
+white space here, and a string need not be valid UTF-8.
+
+**The tree holds only what has a value.** `size` above is not in the object,
+and a missing array element is not in its array, so the ones after it move
+down by one. The values and keys keep their source ranges, as
+`parseTextRanged` gives them. `read` answers a negative code, and no root,
+for a text with no value at all (`JSON_RECOVER_ERR_NO_VALUE`), one that is
+longer than the document's `maxTotalBytes`, one with more values, or more keys,
+than its `maxValues`, or one that nests too deeply. The errors found up to
+there, repeated keys among them, are listed all the same.
+
+**A repeated key** is a `DuplicateKey` at the repeat. The object keeps the last
+value, at the place of the first. `@stoplight/json` moves the key to the end of
+the object instead, so a program that walks members in order can see another
+order than Spectral does.
+
+**Comments** are skipped, and each is an error unless you set
+`reader.comments = true`, as Spectral does. A trailing comma is an error either
+way.
+
+**Two limits** are the reader's own. Arrays and objects nest at most
+`maxDepth` deep, which is 64 unless you set it lower. It cannot go higher; the
+container that is one too deep is the last error, `TooDeep`, unless `maxErrors`
+came first, and `read` answers `JSON_RECOVER_ERR_DEPTH`. jsonc-parser has no
+limit, so it reads documents this reader stops in. And `maxErrors`, 65,536 at
+first, is how many errors are kept. Those past it are counted in `dropped`, and
+the tree is the same. Of the document's own limits the reader keeps
+`maxTotalBytes` and `maxValues`; those on the length of one string or number
+and on the depth are not looked at.
+
+Keep one reader and one document for many texts. Both keep the memory they have
+grown to and use it again, so reading the same text again and again takes no
+more.
+
+`read` takes a `string`. Under Node, where a string is UTF-16, it expects one
+byte in each character, as `parseText` does. Its security record is
 [docs/security/json.md](../../security/json.md).
 
 ## `nish/json-number`
@@ -3978,8 +4072,8 @@ until there is one. Your program draws the nodes in its `painter`. See
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with
 `get`, `set`, `delete` and `accounts`, each secret a `Secret` in a file only
-this user can read, and every failure a code. The files are not encrypted. It
-has a page of its own, [Stored credentials](credentials.md).
+this user can read or in the macOS Keychain, and every failure a code. The files
+are not encrypted. It has a page of its own, [Stored credentials](credentials.md).
 
 ## `nish/threads`
 
@@ -4516,6 +4610,20 @@ connection accepted into it (an `Http2TlsServer` builds slot 0 in its
 constructor), so a pool's size is a ceiling on its connections. What start-up
 still takes grows with it: the tables sized from the cap, such as an
 `Http3Server`'s connection-ID index, timer wheel and rings.
+
+`nish/net/http2-client` is the client side of one HTTP/2 connection, sans-IO:
+`Http2ClientConnection` runs many requests at once over whatever carries its
+bytes. `start` queues its preface, `request` opens a stream and answers its
+id, and `writeData` sends a body as far as the server's windows and the output
+buffer let it. Hand `feed` what the server sent and call `next` until it
+answers `H2_CLIENT_NEED_MORE`, or `H2_CLIENT_ERROR`, which is final and is
+what every later `next` answers. Before that it answers response heads, data,
+trailers and resets as they come, and `notProcessed` on a reset says the server
+promised it never acted on that request, so it is safe to send again. The
+connection has no clock of its own: pass `begin(now)` the time you started, set
+`lastActive` to the time whenever you have read or written bytes, and ask
+`expired(now)` from your loop. Neither of its deadlines ends a response that
+keeps trickling, so keep your own for the whole request.
 
 `nish/net/tls/client` and `nish/net/tls/record-client` are the client side of
 TLS 1.3, sans-IO like the server. `nish/net/tls/verify` checks the server for

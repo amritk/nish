@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 96 programs, and the
+//     --instructions    count the instructions each of the 102 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1087,6 +1087,10 @@ const STD_COUNTED = [
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
+  {
+    name: "std-net-http2-client",
+    what: "HTTP/2 requests sent on a client connection and their responses read",
+  },
   { name: "std-net-static", what: "StaticFiles answering a cached file, as its .br and as itself" },
   {
     name: "std-net-quic-streams",
@@ -1184,6 +1188,10 @@ const STD_COUNTED = [
   {
     name: "std-json-pointer",
     what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
+  },
+  {
+    name: "std-json-recover",
+    what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
   },
   {
     name: "std-release",

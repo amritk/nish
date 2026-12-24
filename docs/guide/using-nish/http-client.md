@@ -384,8 +384,10 @@ export const main = (): i32 => {
   `HTTP_E_BODY_TOO_LARGE` when it passes the cap.
 - **A coding the client cannot decode fails** with `HTTP_E_CONTENT_CODING`:
   Brotli, Zstandard, or two codings one on the other. A corrupt or cut-off
-  stream is `HTTP_E_PROTOCOL`. When you read in pieces, the bytes before the
-  fault have already been given to you: use them only once `read` answers 0.
+  stream is `HTTP_E_PROTOCOL`, and so is a gzip header longer than 16,384 bytes,
+  such as one with a very long file name. When you read in pieces, the bytes
+  before the fault have already been given to you: use them only once `read`
+  answers 0.
 - **Where a decoding error arrives depends on the client.** `fetchSync` answers
   with the response, and the first read of its body that meets the fault fails.
   The async `fetch` reads the body before it answers, so the `fetch` itself
