@@ -407,6 +407,7 @@ fi
 # a profile other than wasm-host,
 # which would link one memory under a flag that asked for two, is refused; the
 # check at the link below holds the compile and the link to one answer.
+one_memory_ir=""
 if [ -n "$memories_flag" ]; then
   wasm_memories="$memories_flag"
   memories_named="--memories $memories_flag"
@@ -424,6 +425,7 @@ elif [ "$profile" = wasm-host ] && [ "$threads" = 0 ]; then
       *.ll)
         if ! grep -q '^; nish\.memories 2$' "$i" && grep -q '^define ' "$i"; then
           wasm_memories=1
+          one_memory_ir="$i"
           break
         fi ;;
     esac
@@ -442,7 +444,11 @@ esac
 # static data, so 4096 MiB of exchange would pass wasm32's 4 GiB.
 if [ -n "$exchange_mib" ]; then
   [ "$profile" = wasm-host ] || { echo "error: --exchange takes the wasm-host profile, not '$profile'" >&2; exit 2; }
-  [ "$wasm_memories" = 2 ] || { echo "error: --exchange sizes memory 1, which only a two-memory link has: drop --memories 1 or NISH_WASM_MEMORIES=1" >&2; exit 2; }
+  if [ -n "$one_memory_ir" ]; then
+    echo "error: --exchange sizes memory 1, which only a two-memory link has, and $one_memory_ir was compiled for one memory: compile it with --target wasm32 and without --threads, --memories 1 or NISH_WASM_MEMORIES=1" >&2
+    exit 2
+  fi
+  [ "$wasm_memories" = 2 ] || { echo "error: --exchange sizes memory 1, which only a two-memory link has: drop --threads, --memories 1 or NISH_WASM_MEMORIES=1" >&2; exit 2; }
   case "$exchange_mib" in
     *[!0-9]*|0*) exchange_ok=0 ;;
     *) if [ "${#exchange_mib}" -le 4 ] && [ "$exchange_mib" -le 4095 ]; then exchange_ok=1; else exchange_ok=0; fi ;;
@@ -1472,14 +1478,22 @@ case "$profile" in
     # imported, which the rewrite does not take. One memory links what it
     # always did.
     # A runtime linked only for the page helpers exports none of the arena's
-    # entry points: no loader of such a module calls them (WP59 S3, §5.8).
+    # entry points (WP59 S3, §5.8), unless the module's loader calls them,
+    # which the compiler marks `; nish.arena` (src/codegen/emit.ts).
     page_only_runtime=0
     if [ "$wasm_memories" = 2 ]; then
       if [ "$threads" = 1 ]; then
         echo "error: $memories_named cannot link --threads: a threaded page's memory is shared and imported" >&2
         exit 2
       fi
-      if [ "$round_wanted" = 0 ] && [ "$wasm_named" = 0 ]; then page_only_runtime=1; fi
+      if [ "$round_wanted" = 0 ] && [ "$wasm_named" = 0 ]; then
+        page_only_runtime=1
+        for i in ${inputs[@]+"${inputs[@]}"}; do
+          case "$i" in
+            *.ll) if grep -q '^; nish\.arena$' "$i"; then page_only_runtime=0; break; fi ;;
+          esac
+        done
+      fi
       round_wanted=1
     fi
     # The compile and the link must agree (WP59 S2): a module compiled for two

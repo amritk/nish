@@ -98,6 +98,7 @@ import {
   emitParamRangeChecks,
   emitRangeEntry,
   isIdentifierBuiltinCall,
+  takesRange,
 } from "./builtins"
 import {
   callbackEntry,
@@ -669,8 +670,12 @@ export class Emitter {
       this.declareGlobal("; nish.memories 2")
     }
     if (crossesPage(this.opts)) {
-      for (const name of this.crossingHelpers()) {
+      const crossing = this.crossingHelpers()
+      for (const name of crossing) {
         this.declareGlobal(`; nish.crossing ${name}`)
+      }
+      if (crossing.length > 0 || this.exportTakesRange()) {
+        this.declareGlobal("; nish.arena")
       }
     }
     // `%struct.X = type { ... }` for every class or interface the module can see.
@@ -2054,6 +2059,28 @@ export class Emitter {
       names.push("nish_exchange_high")
     }
     return names
+  }
+
+  /**
+   * WP59 S3: whether an export takes a ranged integer. Its loader brackets
+   * every call with the arena's mark and release even when no value crosses
+   * (`wasmBridged`'s `needsRuntime` in `src/interop/wasm.ts`), and the
+   * `; nish.arena` line tells `scripts/build.sh` to export both when the link
+   * does not name the runtime. Root storage, the other such reason, needs no
+   * line: its keep calls the runtime, which links it as one that is named.
+   */
+  exportTakesRange(): boolean {
+    for (const sig of this.program.functions) {
+      if (
+        !privateAbi(this.opts, sig.exported) &&
+        sig.definedIn(this.program.source) &&
+        !sig.foreign() &&
+        takesRange(this.table, sig)
+      ) {
+        return true
+      }
+    }
+    return false
   }
 
   /**

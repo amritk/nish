@@ -8342,9 +8342,8 @@ design note has the figures.
 ## WP59 S3: two memories against one
 
 What the wasm-host profile's new default, two memories, costs against the
-`--memories 1` fallback: `node bench/wasm-memories/run.mjs`. Every side but
-`base` is built by the same compiler from the same source, so those compare
-links, not compilers. Design and the reading of these figures are in
+`--memories 1` fallback: `node bench/wasm-memories/run.mjs`. Design and the
+reading of these figures are in
 [`docs/wp59-wasm-arena-memory.md`](https://github.com/amritk/nish/blob/main/docs/wp59-wasm-arena-memory.md#58-what-the-copies-cost-measured-s3).
 
 The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 15 --base
@@ -8429,7 +8428,8 @@ Every ratio lies far past its row's A-vs-A band, whose widest is
 3.03 µs a plain call against WP59 §5.7's estimate of 2.3–2.4 µs, and 2.98 ms for
 an export that calls an import 1,000 times against the estimated
 2.3–2.4 ms, both inside WP59 §5.7's "good to within 2×". The one-memory `touch`
-column is at the timer's floor.
+column is rounded to two decimals; its ratios are taken from the unrounded
+medians.
 
 ## WP56 S0: a file generator's peak memory by file count
 

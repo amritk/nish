@@ -34308,7 +34308,7 @@ const DECLARED = [
     program,
     file,
     changelog: "two memories by default for the wasm-host profile",
-    why: "a --target wasm32 build without --threads now crosses two memories with no flag: each module gains the `; nish.memories 2` marker line, which moves every line below it, and a module that calls a host import also declares the nish_import_* crossing helpers and a __wrap_ function per import",
+    why: "a --target wasm32 build without --threads now crosses two memories with no flag: each module gains the `; nish.memories 2` marker line, which moves every line below it; a module whose exports pass arrays or strings gains a `; nish.crossing` line per helper the loader calls and declares nish_lend_result; one whose loader calls the arena's mark and release gains a `; nish.arena` line; one whose storage the page shares gains a `; nish.mirror` line per storage; one that calls a host import declares the nish_import_* crossing helpers and a __wrap_ function per import; and a loop pass that rewinds the arena always calls nish_arena_release, with no inline rewind",
   })),
   // WP59 S3: the loaders of the same builds.
   ...[

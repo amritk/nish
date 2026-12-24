@@ -95,7 +95,7 @@ returns an array:
 ```console
 $ nish stats.ts -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm --profile wasm
-stats.wasm: 1667 bytes (wasm)
+stats.wasm: 1699 bytes (wasm)
 ```
 
 ```js
@@ -144,19 +144,21 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports only what the loader calls: your exported
-functions, `memory`, and the arena entry points when `runtime-wasm.c` is
-linked. The one-memory module (`--memories 1`, below) is smaller than the
-`wasm` profile's (`examples/arrays.ts`: 3,178 bytes down to 2,249); the
+profile instead. It exports your exported functions, `memory`, and the
+runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
+`nish_arena_release` and the rest) when `runtime-wasm.c` is linked or your
+module's own loader calls them, and in a two-memory module the page helpers
+(`nish_page_copy_in` and the others). The one-memory module (`--memories 1`, below) is smaller than the
+`wasm` profile's (`examples/arrays.ts`: 3,148 bytes down to 2,249); the
 default two-memory module carries the code that copies each value across
-memories, about 1.8 KB more (4,090 bytes). `--inline` also writes the bytes as
+memories, about 1.5 KB more (3,741 bytes). `--inline` also writes the bytes as
 an ES module, so the page needs no `fetch` and no `await`:
 
 ```console
 $ nish stats.ts --target wasm32 -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm \
     --profile wasm-host --inline stats.bytes.mjs
-stats.wasm: 2575 bytes (wasm-host, no wasm-opt)
+stats.wasm: 2230 bytes (wasm-host, no wasm-opt)
 ```
 
 ```js
@@ -176,7 +178,8 @@ Two flags work with `wasm-host` only. `--memory <MiB>` fixes the memory size,
 initial and maximum (1 to 4096); an allocation that outgrows it is a panic
 of kind `memory` ([below](#when-the-module-panics)) in a program that keeps
 storage or imports a host module, and a bare `RuntimeError` in one that does
-neither. Without the flag the
+neither. In a two-memory module (below) it fixes the
+[exchange area](#the-exchange-area) too. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
 module. Any other profile refuses either flag with exit 2.
 
@@ -200,20 +203,39 @@ the IR: IR compiled for one memory, such as the `stats.ll` a host
 `--emit-dts` compile writes above, links one, with no warning, and a link
 that asks for two with `--memories 2` or `NISH_WASM_MEMORIES=2` warns
 about it.
-`--exchange <MiB>` (1 to 4095, 1 MiB by default) sizes the exchange
-area of a two-memory module; a one-memory link refuses it with exit 2. The
-stack is a
-fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
-`wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`, one memory:
-2,249 bytes down to 1,851), and the build line says whether it ran.
+The stack is a fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`,
+`build.sh` runs `wasm-opt -Oz --strip-target-features` on the module (`-O2`
+under `--opt speed`, below; `examples/arrays.ts`, one memory: 2,249 bytes
+down to 1,851), and the build line says whether it ran.
 `NISH_WASM_OPT=0` skips it even when binaryen is installed, and so does
 clang's own `wasm-opt` call after the link:
 
 ```console
 $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
-stats.wasm: 2575 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
+stats.wasm: 2230 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
+
+#### The exchange area
+
+The strings and arrays a call passes and returns cross a two-memory module
+through its exchange area, 1 MiB unless `--exchange <MiB>` (1 to 4095) says
+otherwise. A one-memory link refuses the flag with exit 2.
+
+Without `--memory` the area grows when a call needs more. With `--memory`
+it cannot, however much room the arena has: a call whose values do not fit
+panics with `exchange area full` in a program that keeps storage or imports a
+host module, and ends in a bare `RuntimeError: unreachable` in one that does
+neither. Under `--memory 16`, an export that sums a `Float64Array` takes
+100,000 elements (800 KB) and not 200,000 (1.6 MB). Raise the area with
+`--exchange` to fit the largest call you make:
+
+```console
+$ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host --memory 16 --exchange 4
+```
+
+#### Size or speed
 
 A wasm build is linked for size by default. Two `build.sh` flags trade some
 of that for speed, on the `wasm`, `wasm-host` and `wasi` profiles; any other
@@ -284,6 +306,15 @@ the project root. An import of a file listed in `entries` may leave out the
 `.ts` (`"../stats"`) or name the directory whose `index.ts` it is; any other
 import is left to Vite. Vite's extension order still holds: with a `stats.js`
 beside `stats.ts`, `"../stats"` is the JavaScript file.
+
+The wasm build has two memories, which stable Safari does not run yet. For a
+page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
+build: the plugin's compile and link both read it, and the module has one
+memory. The plugin has no option for it.
+
+```console
+$ NISH_WASM_MEMORIES=1 npx vite build
+```
 
 The generated module calls the loader's `loadSync`, which a compiler older
 than 0.36.0 does not write. With one, the build stops with an error

@@ -1603,7 +1603,8 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
 
-The module has two memories: its own, which `--memory <MiB>` pins, and the
+Unless it is linked with `--threads`, which keeps one shared memory, the
+module has two memories: its own, which `--memory <MiB>` pins, and the
 one the page reads, which holds a copy of every storage the game keeps
 (`nish/gfx`'s textures, sprite instances, sounds and the rest) plus the
 1 MiB exchange area through which a call's values cross (`--exchange <MiB>`

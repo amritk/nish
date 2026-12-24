@@ -919,6 +919,18 @@ const caseArgs = (name) => {
 }
 
 /**
+ * The flags a case compiles with: its `.args`, and `--memories 1` for a wasm32
+ * case that names no count. A case's golden `.ll` pins the one-memory lowering:
+ * the two-memory default (WP59) is pinned by the `wasm-memories` checks, and the
+ * goldens keep reading the lowering each case was written for.
+ */
+const caseCompileArgs = (name) => {
+  const named = caseArgs(name)
+  const wasmCase = named.some((arg) => arg.startsWith("wasm32"))
+  return wasmCase && !named.includes("--threads") && !named.includes("--memories") ? [...named, "--memories", "1"] : named
+}
+
+/**
  * `<name>.env`: one `NAME=value` per line, layered over the environment the
  * harness inherited. A case that reads the environment (`getenv`, WP19 R1)
  * cannot pin the answer itself — the language has no `setenv` — so the runner
@@ -1229,16 +1241,7 @@ const runNative = async (name, exe, argv, opts = {}, limit = NATIVE_RUN_LIMIT) =
 const runCase = async (name) => {
   const src = path.join(casesDir, `${name}.ts`)
   const side = (ext) => path.join(casesDir, `${name}.${ext}`)
-  // A case's golden `.ll` pins the one-memory lowering of a wasm32 build:
-  // the two-memory default (WP59) is pinned by the `wasm-memories` checks,
-  // and the goldens keep reading the lowering each case was written for
-  // unless its `.args` names a count itself.
-  const named = caseArgs(name)
-  const wasmCase = named.some((arg) => arg.startsWith("wasm32"))
-  const args =
-    wasmCase && !named.includes("--threads") && !named.includes("--memories")
-      ? [...named, "--memories", "1"]
-      : named
+  const args = caseCompileArgs(name)
   const outLl = path.join(buildDir, `${name}.ll`)
   const steps = []
   const expect = (label, ok, detail) => {
@@ -1662,7 +1665,7 @@ const caseReaders = ({ made, dir, compile, writesNone, lost }) => {
 const { compileOf: caseCompile, llOf: caseLl } = caseReaders({
   made: new Map(selectedCases.map((name, at) => [name, caseRuns[at].compiled])),
   dir: buildDir,
-  compile: (name, ll) => spawnNish([path.join(casesDir, `${name}.ts`), "-o", ll, ...caseArgs(name)], { cwd: root }),
+  compile: (name, ll) => spawnNish([path.join(casesDir, `${name}.ts`), "-o", ll, ...caseCompileArgs(name)], { cwd: root }),
   writesNone: (name) => ["err", "stdout"].some((ext) => fs.existsSync(path.join(casesDir, `${name}.${ext}`))),
   lost: (name, r) =>
     check(`${name}: its compile leaves the .ll later checks read`, false, `exit ${r.status}, signal ${r.signal}\n${r.stderr}`),
@@ -47479,8 +47482,8 @@ const wasmHostCompile = (dir, stem, flags = []) => {
   return r.status === 0 ? ll : null
 }
 /** scripts/build.sh on <inputs> with <flags>; the spawn result. */
-const wasmHostLink = (inputs, flags) =>
-  spawnSync("bash", ["scripts/build.sh", ...inputs, ...flags], { cwd: root, encoding: "utf8", timeout: 300000 })
+const wasmHostLink = (inputs, flags, env = process.env) =>
+  spawnSync("bash", ["scripts/build.sh", ...inputs, ...flags], { cwd: root, encoding: "utf8", timeout: 300000, env })
 /**
  * What in a loader keeps a bundler from inlining it as it is: a static or dynamic
  * `import`, `import.meta.url`, `new URL(`, or an `await` outside a function (a line at
@@ -47507,7 +47510,8 @@ if (!only || "wasm-host".includes(only)) {
     const dir = path.join(buildDir, "wasm-host")
     // These checks pin the one-memory module (`--memories 1`, the Safari fallback):
     // its bytes beside clang's `--export-all` link, its exports, its fixed memory.
-    // The two-memory default is pinned under wasm-memories.
+    // The two-memory default's link, exports and calls are pinned under wasm-memories;
+    // the bundler, `-g` and async `load` checks below read the one-memory module only.
     const one = ["--memories", "1"]
     const addLl = wasmHostCompile(dir, "add", one)
     const arraysLl = wasmHostCompile(dir, "arrays", one)
@@ -48395,6 +48399,12 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
           linkAs("one", "ex.wasm", ["--memories", "1", "--exchange", "2"]).status === 2,
         shown(one)
       )
+      const unnamedExchange = linkAs("one", "ex.wasm", ["--exchange", "2"])
+      check(
+        "wasm-memories flag: --exchange on IR compiled for one memory, with no count at the link, exits 2 naming the IR to recompile",
+        unnamedExchange.status === 2 && unnamedExchange.stderr.includes("one.ll was compiled for one memory: compile it with --target wasm32"),
+        shown(unnamedExchange)
+      )
     }
     // The one-shot link (`nish --link`) hands build.sh the compile's
     // --memories, so a module compiled for one memory is linked with one. A
@@ -49061,6 +49071,79 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(path.join(dir, "arrays.unnamed.wasm")))).some((e) => e.name === "nish_page_grow"),
       shown(unnamed)
     )
+    // The plainest build a page makes: a default compile, and a link that names neither
+    // a count nor the runtime. A module whose loader calls the arena's mark and release has
+    // to export both (the compiler marks it `; nish.arena`); the others keep neither.
+    const bareDir = path.join(dir, "bare")
+    fs.mkdirSync(path.join(bareDir, "host"), { recursive: true })
+    fs.writeFileSync(
+      path.join(bareDir, "host", "ticker.ts"),
+      "export function tick(n: i32): i32 {\n  return n + 1\n}\n"
+    )
+    fs.writeFileSync(
+      path.join(bareDir, "drive.mjs"),
+      [
+        'import { readFileSync } from "node:fs"',
+        "const [stem, name, ...args] = process.argv.slice(2)",
+        "const { loadSync } = await import(`./${stem}.mjs`)",
+        "const host = { tick: (n) => n + 1 }",
+        "const page = loadSync(readFileSync(new URL(`./${stem}.wasm`, import.meta.url)), { host })",
+        "const given = args.map((a) => (a.startsWith('[') ? new Uint8Array(JSON.parse(a)) : Number(a)))",
+        "// Twice: the second call runs on the arena the first one released.",
+        "const answers = [page[name](...given), page[name](...given)]",
+        "console.log(JSON.stringify(answers.map((v) => (ArrayBuffer.isView(v) ? [...v] : v))))",
+        "",
+      ].join("\n")
+    )
+    for (const [stem, source, call, want, arena, flags = []] of [
+      ["text", 'export const greet = (): string => "hello"\n', ["greet"], '["hello","hello"]', true],
+      ["bytes", "export const first = (xs: u8[]): i32 => (xs.length > 0 ? toI32(xs[0]) : -1)\n", ["first", "[7,8]"], "[7,7]", true],
+      ["table", "export const three = (): i32[] => [1, 2, 3]\n", ["three"], "[[1,2,3],[1,2,3]]", true],
+      ["number", "export const same = (n: i32): i32 => n\n", ["same", "5"], "[5,5]", false],
+      // No value crosses in the last three: a guarded loader (module storage or a host import)
+      // brackets every call once an export takes a ranged integer (its range check) or the
+      // module has root storage (its keep, whose call links the runtime by itself).
+      [
+        "ranged",
+        "const store: i32[] = new Array<i32>(4)\nexport const digit = (n: integer<0, 9>): i32 => {\n  store[n % 4] = n\n  return n + 1\n}\n",
+        ["digit", "3"],
+        "[4,4]",
+        true,
+        ["--allow-panics"],
+      ],
+      [
+        "rooted",
+        "class Link {\n  next: Link | null = null\n}\nconst head = new Array<Link | null>(1)\nexport const push = (n: i32): i32 => {\n  const link = new Link()\n  link.next = head[0]\n  head[0] = link\n  let count = n\n  let at: Link | null = head[0]\n  while (at !== null) {\n    count = count + 1\n    at = at.next\n  }\n  return count\n}\n",
+        ["push", "3"],
+        "[4,5]",
+        true,
+        ["--allow-panics"],
+      ],
+      [
+        "imported",
+        'import { tick } from "./host/ticker.ts"\nexport const go = (n: integer<0, 9>): i32 => tick(n)\n',
+        ["go", "3"],
+        "[4,4]",
+        true,
+        ["--allow-panics", "--host", path.join(bareDir, "host", "ticker.ts")],
+      ],
+    ]) {
+      const file = (ext) => path.join(bareDir, `${stem}.${ext}`)
+      const env = { ...process.env, NISH_WASM_MEMORIES: "" }
+      fs.writeFileSync(file("ts"), source)
+      const compiled = spawnNish([file("ts"), "--target", "wasm32", ...flags, "--emit-dts", file("d.ts"), "-o", file("ll")], { cwd: root, encoding: "utf8", env })
+      const linked =
+        compiled.status === 0
+          ? wasmHostLink([file("ll")], ["-o", file("wasm"), "--profile", "wasm-host"], env)
+          : compiled
+      const ran = linked.status === 0 ? spawnSync(process.execPath, [path.join(bareDir, "drive.mjs"), stem, ...call], { encoding: "utf8", timeout: 60000 }) : linked
+      const names = linked.status === 0 ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(file("wasm")))).map((e) => e.name) : []
+      check(
+        `wasm-memories: a default link that names no runtime answers ${call[0]} through the loader, ${arena ? "with" : "without"} the arena's mark and release`,
+        ran.status === 0 && ran.stdout.trim() === want && ["nish_arena_mark", "nish_arena_release"].every((name) => names.includes(name) === arena),
+        `${shown(ran)}\nexports: ${names.join(", ")}`
+      )
+    }
     const bad = link("arrays.bad.wasm", [], "3")
     check(
       "wasm-memories: NISH_WASM_MEMORIES=3 is refused with exit 2",
@@ -49600,6 +49683,14 @@ if (!only || "wasm-multi3".includes(only)) {
       const host = wasmHostLink([at("main.ll")], ["-o", at("host.wasm"), "--profile", "wasm-host", "--memories", "1"])
       const plain = wasmHostLink([at("main.ll")], ["-o", at("plain.wasm"), "--profile", "wasm"])
       check("wasm-multi3: the module links with --profile wasm-host and with --profile wasm, no __multi3 given", host.status === 0 && plain.status === 0, `${shown(host)}\n${shown(plain)}`)
+      // The default, two memories, is a link command of its own in build.sh.
+      const twoIr = spawnNish([at("main.ts"), "--target", "wasm32", "-o", at("two.ll")], { cwd: root, encoding: "utf8" })
+      const two = twoIr.status === 0 ? wasmHostLink([at("two.ll")], ["-o", at("two.wasm"), "--profile", "wasm-host"]) : twoIr
+      check(
+        "wasm-multi3: the default two-memory module links too, no __multi3 given",
+        two.status === 0 && /^; nish\.memories 2$/m.test(fs.readFileSync(at("two.ll"), "utf8")),
+        shown(two)
+      )
       fs.writeFileSync(at("own.c"), "__int128 __multi3(__int128 a, __int128 b) { (void)b; return a; }\n")
       const own = wasmHostLink([at("main.ll"), at("own.c")], ["-o", at("own.wasm"), "--profile", "wasm"])
       // The stand-in answers `a`, so 3 * 5 is 3 (or a trap, if LLVM checks the overflow first).
@@ -49622,7 +49713,7 @@ if (!only || "wasm-multi3".includes(only)) {
         plainLinked.status === 0 && plainExports.includes("addI64") && !plainExports.includes("__multi3"),
         `${shown(plainLinked)}\nexports: ${plainExports.join(", ")}`
       )
-      if (host.status === 0 && plain.status === 0) {
+      if (host.status === 0 && plain.status === 0 && two.status === 0) {
         fs.writeFileSync(
           at("agree.mjs"),
           [
@@ -49665,7 +49756,7 @@ if (!only || "wasm-multi3".includes(only)) {
             "",
           ].join("\n")
         )
-        const run = spawnSync(process.execPath, [at("agree.mjs"), at("host.wasm"), at("plain.wasm")], { cwd: dir, encoding: "utf8" })
+        const run = spawnSync(process.execPath, [at("agree.mjs"), at("host.wasm"), at("two.wasm"), at("plain.wasm")], { cwd: dir, encoding: "utf8" })
         let result = null
         try {
           result = JSON.parse(run.stdout)
@@ -49673,8 +49764,8 @@ if (!only || "wasm-multi3".includes(only)) {
           result = null
         }
         check(
-          "wasm-multi3: in both modules mulI64 returns BigInt's product where it fits and traps where it overflows",
-          run.status === 0 && result !== null && result.wrong === 0 && result.fitting > 1000 && result.fitting < result.pairs * 2,
+          "wasm-multi3: in all three modules mulI64 returns BigInt's product where it fits and traps where it overflows",
+          run.status === 0 && result !== null && result.wrong === 0 && result.fitting > 1000 && result.fitting < result.pairs * 3,
           shown(run)
         )
       }

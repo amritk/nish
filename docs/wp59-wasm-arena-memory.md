@@ -577,17 +577,17 @@ Every ratio lies far past its row's A-vs-A band, whose widest is
 3.03 µs a plain call against §5.7's estimate of 2.3–2.4 µs, and 2.98 ms for
 an export that calls an import 1,000 times against the estimated
 2.3–2.4 ms, both inside §5.7's "good to within 2×". The one-memory `touch`
-column is at the timer's floor.
+column is rounded to two decimals; its ratios are taken from the unrounded
+medians.
 
 **What this says for §8.1.** S-copy's cost is the storage's size on every
-crossing, as §5.7 estimated: 64 KiB costs 3.03 µs a call against the
-estimated 2.3–2.4 µs, and 1,000 imports over 64 KiB cost 2.98 ms against the
-estimated 2.3–2.4 ms, both inside §5.7's "good to within 2×". Up to a few
-KiB of storage it is a fraction of a microsecond a call. From 64 KiB it is
-microseconds a call, and an export that calls an import in a loop over 1 MiB
-or more spends tens to hundreds of milliseconds a call in the sync. S-copy
-stays the default this stage ships; a program with large storage and a
-chatty import pays this, and §10.3 is how it would be cut.
+crossing, as §5.7 estimated. An export that calls no import costs 0.08 µs a
+call at 4 KiB of storage and 3.03 µs at 64 KiB. Each import it calls syncs
+the storage again, so `chatter`'s 1,000 imports cost 71.73 µs a call at
+4 KiB, and an export that calls an import in a loop over 1 MiB or more
+spends tens to hundreds of milliseconds a call in the sync. S-copy stays the
+default this stage ships; a program with large storage and a chatty import
+pays this, and §10.3 is how it would be cut.
 
 ## 6. Engines, and the fallback
 
@@ -1020,7 +1020,7 @@ Tests:
 3. **Narrowing the sync.** A storage annotation for direction (page writes,
    module writes, both), or an import marked as not touching storage, would
    cut S-copy's cost. Each is a construct (§7). S3's sweep (§5.8) shows the
-   cost: 3.42 µs a call over 64 KiB of storage, and 86 ms for an export
+   cost: 3.03 µs a call over 64 KiB of storage, and 85 ms for an export
    that calls an import 1,000 times over 1 MiB.
 4. **The plain `wasm` profile.** It exports everything and has no loader.
    Whether it should get two memories too is left out. Nothing traces its
