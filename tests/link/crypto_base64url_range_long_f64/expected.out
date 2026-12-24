@@ -1,0 +1,7 @@
+PASS  encode from a long array
+PASS  encode into a long array
+PASS  decode from a long array
+PASS  decode into a long array
+PASS  nothing was written
+PASS  a text longer than an i32 can say
+base64 byte ranges, long arrays: 6 passed, 0 failed, 0 skipped
