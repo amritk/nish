@@ -1155,7 +1155,10 @@ export class Http3Connection {
 
   /** Gives `data` back to `dataPool`, zeroed as far as reads wrote, if it is borrowed; `false` when the pool refuses it. */
   private giveData(): boolean {
-    const taken: boolean = this.data.length === 0 || this.dataPool.give(this.data, this.dataUsed)
+    if (this.data.length === 0) {
+      return true
+    }
+    const taken: boolean = this.dataPool.give(this.data, this.dataUsed)
     this.data = this.none
     this.dataUsed = 0
     return taken
@@ -1208,7 +1211,10 @@ export class Http3Connection {
 
   /** Gives `section` back to `sectionPool`, zeroed over `[0, used)`, if it is borrowed; `false` when the pool refuses it. */
   private giveSection(used: i32): boolean {
-    const taken: boolean = this.section.length === 0 || this.sectionPool.give(this.section, used)
+    if (this.section.length === 0) {
+      return true
+    }
+    const taken: boolean = this.sectionPool.give(this.section, used)
     this.section = this.none
     return taken
   }

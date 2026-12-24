@@ -39,14 +39,14 @@ export const JSON_OBJECT: i32 = 3
 
 /** i64's largest value, which an integer may not pass: 2^63 - 1, spelt as arithmetic over exact literals. */
 const JSON_HALF: i64 = 2147483648 * 2147483648
-const JSON_I64_MAX: i64 = JSON_HALF - 1 + JSON_HALF
+export const JSON_I64_MAX: i64 = JSON_HALF - 1 + JSON_HALF
 
 /**
  * `a + b` for two values that are not negative, or -1 when it passes
  * `JSON_I64_MAX`: the room left below the limit is a difference that always
  * fits, so the sum is checked without one that could overflow.
  */
-const relayJsonAdd = (a: i64, b: i64): i64 => {
+export const relayJsonAdd = (a: i64, b: i64): i64 => {
   if (a < 0 || b < 0) {
     return -1
   }

@@ -37,6 +37,7 @@ import {
   x509ParseCertificate,
   x509ParseP256PrivateKey,
 } from "nish/crypto/x509"
+import { JSON_I64_MAX, relayJsonAdd } from "./json"
 
 /**
  * Days a self-signed certificate is minted for: thirteen rather than the
@@ -47,10 +48,6 @@ export const SELF_SIGNED_DAYS: i32 = 13
 
 /** Milliseconds in a day. */
 export const MILLIS_PER_DAY: i64 = 86400000
-
-/** i64's largest value, 2^63 - 1, spelt as arithmetic over exact literals. */
-const RELAY_I64_HALF: i64 = 2147483648 * 2147483648
-const RELAY_I64_MAX: i64 = RELAY_I64_HALF - 1 + RELAY_I64_HALF
 
 /** The common name the self-signed certificate carries. */
 const RELAY_COMMON_NAME: string = "localhost"
@@ -117,16 +114,11 @@ export const relayDottedHex = (bytes: u8[]): string => {
 /**
  * The Unix millisecond `SELF_SIGNED_DAYS` after `wall`. A clock before 1970
  * counts from 0, and one so late the sum would pass i64 answers i64's
- * largest value: the room left below it is a difference that always fits.
+ * largest value.
  */
 const relayExpiry = (wall: i64): i64 => {
-  const span: i64 = toI64(SELF_SIGNED_DAYS) * MILLIS_PER_DAY
-  const from: i64 = wall < 0 ? 0 : wall
-  if (from < 0 || span < 0) {
-    return span
-  }
-  const left: i64 = RELAY_I64_MAX - from - span
-  return left < 0 ? RELAY_I64_MAX : RELAY_I64_MAX - left
+  const end: i64 = relayJsonAdd(wall < 0 ? 0 : wall, toI64(SELF_SIGNED_DAYS) * MILLIS_PER_DAY)
+  return end < 0 ? JSON_I64_MAX : end
 }
 
 /**

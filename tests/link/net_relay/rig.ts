@@ -53,6 +53,16 @@ export const rigRelaySocket = (): i32 => {
 };
 
 
+/** The caps of a small relay that logs nothing. */
+export const small = (): RelayConfig => {
+  const config = new RelayConfig();
+  config.verbose = false;
+  config.maxSessions = 2;
+  config.maxPerPeer = 2;
+  config.spareSlots = 0;
+  return config;
+};
+
 /** A grant for `host:port`, good until long after the rig's wall clock, signed with grant.rs's SECRET. */
 export const rigGrant = (host: string, port: i32): string =>
   signGrant(`{"host":"${host}","port":${port},"expiresAt":4102444800000,"nonce":"rig"}`, SECRET);

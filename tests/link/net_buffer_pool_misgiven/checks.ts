@@ -163,6 +163,9 @@ const recordServer = (t: Suite): void => {
 
 export const get = (): string[] => [":method", "GET", ":scheme", "https", ":authority", "localhost", ":path", "/"];
 
+/** The connection failed with INTERNAL_ERROR. */
+export const h2Failed = (c: Client): boolean => c.conn.errorCode === toI64(H2_INTERNAL_ERROR);
+
 /** The pools a connection of its own borrows from, which its first borrow made. */
 export const poolsOf = (c: Client): Http2Pools => {
   const pools: Http2Pools | null = c.conn.pools;
@@ -216,14 +219,14 @@ const http2 = (t: Suite): void => {
   let c: Client = halfFrame();
   forget(poolsOf(c).input);
   c.conn.drop();
-  t.ok("http2: drop with the input refused is INTERNAL_ERROR", c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: drop with the input refused is INTERNAL_ERROR", h2Failed(c));
   c = halfFrame();
   c.conn.drop();
-  t.ok("http2: drop with the input taken back is not", c.conn.errorCode !== toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: drop with the input taken back is not", !h2Failed(c));
   c = halfFrame();
   forget(poolsOf(c).input);
   c.conn.restart();
-  t.ok("http2: restart with the input refused fails the next connection", c.conn.next() === H2_ERROR && c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: restart with the input refused fails the next connection", c.conn.next() === H2_ERROR && h2Failed(c));
   c = halfFrame();
   c.conn.restart();
   t.ok("http2: restart with the input taken back does not", c.conn.next() !== H2_ERROR);
@@ -232,11 +235,11 @@ const http2 = (t: Suite): void => {
   t.ok("http2: a connection between frames holds its input", poolsOf(c).input.lent() === 1);
   forget(poolsOf(c).input);
   c.conn.rest();
-  t.ok("http2: rest with the input refused is INTERNAL_ERROR", c.conn.next() === H2_ERROR && c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: rest with the input refused is INTERNAL_ERROR", c.conn.next() === H2_ERROR && h2Failed(c));
   c = pinged();
   forget(poolsOf(c).output);
   c.conn.consume(c.conn.outputEnd - c.conn.outputStart);
-  t.ok("http2: the last byte sent with the output refused is INTERNAL_ERROR", c.conn.next() === H2_ERROR && c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: the last byte sent with the output refused is INTERNAL_ERROR", c.conn.next() === H2_ERROR && h2Failed(c));
   c = pinged();
   c.conn.consume(c.conn.outputEnd - c.conn.outputStart);
   t.ok("http2: with the output taken back it is not", poolsOf(c).output.lent() === 0 && c.conn.next() !== H2_ERROR);
@@ -244,7 +247,7 @@ const http2 = (t: Suite): void => {
   t.ok("http2: a PING's answer is held to be sent", c.conn.outputEnd > c.conn.outputStart);
   forget(poolsOf(c).output);
   c.conn.drop();
-  t.ok("http2: drop with the output refused is INTERNAL_ERROR", c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: drop with the output refused is INTERNAL_ERROR", h2Failed(c));
   // `consume` gives the output back with its last byte, so `rest` meets a held one only if that byte is marked sent by hand.
   c = pinged();
   c.conn.outputStart = c.conn.outputEnd;
@@ -254,16 +257,16 @@ const http2 = (t: Suite): void => {
   forget(poolsOf(c).output);
   c.conn.outputStart = c.conn.outputEnd;
   c.conn.rest();
-  t.ok("http2: rest with the output refused is INTERNAL_ERROR", c.conn.next() === H2_ERROR && c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: rest with the output refused is INTERNAL_ERROR", c.conn.next() === H2_ERROR && h2Failed(c));
   c = openBlock();
   c.conn.rest();
   forget(poolsOf(c).block);
   c.conn.drop();
-  t.ok("http2: drop with the header block refused is INTERNAL_ERROR", c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: drop with the header block refused is INTERNAL_ERROR", h2Failed(c));
   c = openBlock();
   c.conn.rest();
   c.conn.drop();
-  t.ok("http2: drop with the header block taken back is not", poolsOf(c).block.lent() === 0 && c.conn.errorCode !== toI64(H2_INTERNAL_ERROR));
+  t.ok("http2: drop with the header block taken back is not", poolsOf(c).block.lent() === 0 && !h2Failed(c));
   c = openBlock();
   t.eqStr("http2: a header block that ends with its buffer taken back is a request", endBlock(c), "request 1 GET / end");
   c = openBlock();

@@ -332,7 +332,7 @@ const RELAY_SLOT_MAX: i32 = 65536
 const RELAY_PAYLOAD_MAX: i32 = 1200
 
 /** Above any datagram's offset, and below an i32's top by more than any payload. */
-const RELAY_WINDOW_MAX: i32 = 0x3fff0000
+const RELAY_OFFSET_MAX: i32 = 0x3fff0000
 
 /**
  * The deadline `ms` after `now`, put back together from the millisecond's
@@ -696,10 +696,7 @@ export class Relay {
     }
     row.state = RELAY_CONNECTING
     const last: i64 = this.nextId
-    let id: i64 = 1
-    if (last >= 0 && last < RELAY_U32) {
-      id = relayCount32(last)
-    }
+    const id: i64 = last >= 0 && last < RELAY_U32 ? relayCount32(last) : 1
     this.nextId = id
     row.id = id
     row.session = RELAY_NONE64
@@ -768,12 +765,9 @@ export class Relay {
 
   /** When a connecting slot is looked at next: in `RELAY_RECHECK`, or at its deadline if that is sooner. */
   recheck(slot: i32, now: i64): i64 {
-    const row: RelaySlot | null = this.row(slot)
-    if (row === null) {
-      return relayAfter(now, RELAY_RECHECK)
-    }
     const next: i64 = relayAfter(now, RELAY_RECHECK)
-    return row.connectBy < next ? row.connectBy : next
+    const row: RelaySlot | null = this.row(slot)
+    return row !== null && row.connectBy < next ? row.connectBy : next
   }
 
   /** Gives back what `slot` holds: its place in both caps, its upstream socket and its timer. */
@@ -1114,7 +1108,7 @@ export class Relay {
         return
       }
       row.fromClient = relayCount32(row.fromClient)
-      this.sendUp(slot, wt.data, f.payloadStart, f.payloadLength)
+      this.sendUp(row, slot, wt.data, f.payloadStart, f.payloadLength)
     } else if (type === RELAY_PING) {
       // Dwell is how long the PING spent inside the relay, which the client subtracts from its round trip.
       const dwell: i64 = relaySince(monotonicNanos() / 1000, this.stepMicros)
@@ -1130,15 +1124,11 @@ export class Relay {
   }
 
   /**
-   * Forwards `buf[off .. off + len)` upstream. Without offload, one send;
+   * Forwards `buf[off .. off + len)` upstream for `slot`, whose row is `row`. Without offload, one send;
    * with it, into the pass's batch while the payloads are the same size, a
    * shorter one ending it, so one GSO send carries them.
    */
-  sendUp(slot: i32, buf: u8[], off: i32, len: i32): void {
-    const row: RelaySlot | null = this.row(slot)
-    if (row === null) {
-      return
-    }
+  sendUp(row: RelaySlot, slot: i32, buf: u8[], off: i32, len: i32): void {
     const fd: i32 = row.upstream
     if (fd < 0) {
       return
@@ -1147,7 +1137,7 @@ export class Relay {
     if (!this.config.offload || len === 0) {
       this.flushBatch()
       // A failed send is dropped rather than fatal: the path is unreliable by construction.
-      if (off >= 0 && off < RELAY_WINDOW_MAX && len >= 0 && len <= RELAY_PAYLOAD_MAX) {
+      if (off >= 0 && off < RELAY_OFFSET_MAX && len >= 0 && len <= RELAY_PAYLOAD_MAX) {
         const end: i32 = off + len
         if (off <= end && end <= toI32(buf.length)) {
           udpSendTo(fd, buf, off, end - off, row.upstreamAddress, RELAY_ZERO, RELAY_ZERO)
@@ -1195,14 +1185,11 @@ export class Relay {
     if (length < 0 || length > toI32(batch.length) || segment <= 0 || segment > RELAY_PAYLOAD_MAX) {
       return
     }
-    let sent: i32 = -1
-    if (length >= 0 && length <= toI32(batch.length)) {
-      if (count === 1) {
-        udpSendTo(fd, batch, 0, length, to, RELAY_ZERO, RELAY_ZERO)
-        return
-      }
-      sent = udpSendTo(fd, batch, 0, length, to, segment, RELAY_ZERO)
+    if (count === 1) {
+      udpSendTo(fd, batch, 0, length, to, RELAY_ZERO, RELAY_ZERO)
+      return
     }
+    const sent: i32 = udpSendTo(fd, batch, 0, length, to, segment, RELAY_ZERO)
     if (sent >= 0) {
       this.gsoSends = h3Count(this.gsoSends)
       return

@@ -72,7 +72,7 @@ const RELAY_NEVER: i64 = 1125899906842624
 const RELAY_DELAY_MAX: i64 = 1048576
 const RELAY_SLOT_MAX: i32 = 65536
 const RELAY_PAYLOAD_MAX: i32 = 1200
-const RELAY_WINDOW_MAX: i32 = 1073676288
+const RELAY_OFFSET_MAX: i32 = 1073676288
 const RELAY_ZERO: i32 = 0
 const RELAY_NONE: i32 = -1
 const RELAY_NONE64: i64 = -1
@@ -399,12 +399,12 @@ function Relay.reconcile(this: Relay, slot: i32, now: i64): void -> @Relay.recon
   callee -5:7 Relay.place -> @Relay.place
   callee -1:7 Relay.release -> @Relay.release
   local +7:11 last: i64 (const)
-  local +8:9 id: i64 (let)
-  callee +10:12 relayCount32 -> @relayCount32
-  callee +16:21 relayAfter -> @relayAfter
-  callee +17:5 Http3Wheel.file -> @nish.Http3Wheel.file
-  callee +17:27 Relay.recheck -> @Relay.recheck
-  callee +18:5 Relay.place -> @Relay.place
+  local +8:11 id: i64 (const)
+  callee +8:53 relayCount32 -> @relayCount32
+  callee +13:21 relayAfter -> @relayAfter
+  callee +14:5 Http3Wheel.file -> @nish.Http3Wheel.file
+  callee +14:27 Relay.recheck -> @Relay.recheck
+  callee +15:5 Relay.place -> @Relay.place
 function Relay.place(this: Relay, slot: i32, now: i64): void -> @Relay.place [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -431,11 +431,10 @@ function Relay.recheck(this: Relay, slot: i32, now: i64): i64 -> @Relay.recheck 
   calls: Relay.row relayAfter
   pointer this: size=288 writesThrough=false captured=false passedTo=Relay.row#0
   stackSites=0 stackLocals=0
-  local +0:11 row: RelaySlot | null (const)
-  callee +0:35 Relay.row -> @Relay.row
-  callee +2:14 relayAfter -> @relayAfter
-  local +4:11 next: i64 (const)
-  callee +4:23 relayAfter -> @relayAfter
+  local +0:11 next: i64 (const)
+  callee +0:23 relayAfter -> @relayAfter
+  local +1:11 row: RelaySlot | null (const)
+  callee +1:35 Relay.row -> @Relay.row
 function Relay.release(this: Relay, slot: i32): void -> @Relay.release [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -641,16 +640,15 @@ function Relay.pump(this: Relay, slot: i32, wt: WebTransport, now: i64): void ->
   callee +27:27 h3Count -> @nish.h3Count
   callee +28:7 Relay.close -> @Relay.close
   callee +31:24 h3Count -> @nish.h3Count
-function Relay.sendUp(this: Relay, slot: i32, buf: u8[], off: i32, len: i32): void -> @Relay.sendUp [exported method]
+function Relay.sendUp(this: Relay, row: RelaySlot, slot: i32, buf: u8[], off: i32, len: i32): void -> @Relay.sendUp [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: len off slot
-  calls: Relay.flushBatch Relay.row nish.h3Count nish.quicPacketCopy nish_panic_slice nish_udp_send_to
-  pointer this: size=288 writesThrough=true captured=false passedTo=Relay.row#0 Relay.flushBatch#0 Relay.flushBatch#0 Relay.flushBatch#0
+  calls: Relay.flushBatch nish.h3Count nish.quicPacketCopy nish_panic_slice nish_udp_send_to
+  pointer this: size=288 writesThrough=true captured=false passedTo=Relay.flushBatch#0 Relay.flushBatch#0 Relay.flushBatch#0
+  pointer row: size=104 writesThrough=false captured=false
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.quicPacketCopy#2
   stackSites=0 stackLocals=0
-  local -8:11 row: RelaySlot | null (const)
-  callee -8:35 Relay.row -> @Relay.row
   local -4:11 fd: i32 (const)
   callee +0:24 h3Count -> @nish.h3Count
   callee +2:7 Relay.flushBatch -> @Relay.flushBatch
@@ -675,10 +673,10 @@ function Relay.flushBatch(this: Relay): void -> @Relay.flushBatch [exported meth
   local +7:27 to: u8[] (const)
   local +8:11 batch: u8[] (const)
   local +8:20 segment: i32 (const)
-  local +12:9 sent: i32 (let)
-  callee +21:23 h3Count -> @nish.h3Count
-  local +27:9 at: i32 (let)
-  local +29:11 end: i32 (let)
+  local +16:11 sent: i32 (const)
+  callee +18:23 h3Count -> @nish.h3Count
+  local +24:9 at: i32 (let)
+  local +26:11 end: i32 (let)
 function Relay.upstreamReady(this: Relay, slot: i32): void -> @Relay.upstreamReady [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:13

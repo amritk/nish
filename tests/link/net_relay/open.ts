@@ -5,21 +5,11 @@ import { netClose } from "nish:net";
 import { Suite } from "nish/testing";
 import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener";
 import { GrantVerifier, RelayGrant } from "../../../examples/relay/grant";
-import { RelayConfig, openRelay, relayQuicConfig } from "../../../examples/relay/relay";
+import { openRelay, relayQuicConfig } from "../../../examples/relay/relay";
 import { bytesOf, toHex } from "../crypto_x509/hex";
 import { n32 } from "../net_quic_frame/typed";
 import { leafCertificate } from "../net_tls_common/server";
-import { rigRelay, rigRelaySocket } from "./rig";
-
-/** The caps of a small relay that logs nothing. */
-const small = (): RelayConfig => {
-  const config = new RelayConfig();
-  config.verbose = false;
-  config.maxSessions = 2;
-  config.maxPerPeer = 2;
-  config.spareSlots = 0;
-  return config;
-};
+import { rigRelay, rigRelaySocket, small } from "./rig";
 
 /** A grant naming `host` at port 7777. */
 const granted = (host: string): RelayGrant => {

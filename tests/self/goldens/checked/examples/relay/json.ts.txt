@@ -8,7 +8,7 @@ const JSON_STRING: i32 = 1 [exported]
 const JSON_INTEGER: i32 = 2 [exported]
 const JSON_OBJECT: i32 = 3 [exported]
 const JSON_HALF: i64 = 4611686018427387904
-const JSON_I64_MAX: i64 = 9223372036854775807
+const JSON_I64_MAX: i64 = 9223372036854775807 [exported]
 const RELAY_JSON_WINDOW_MAX: i32 = 1073676288
 const JSON_NO_MEMBER: i32 = -1
 const JSON_SUPPLEMENTARY: i32 = 65536
@@ -43,7 +43,7 @@ struct RelayJson (class) size=72 align=8 exported
   method number -> @RelayJson.number
   method find -> @RelayJson.find
   method keyIs -> @RelayJson.keyIs
-function relayJsonAdd(a: i64, b: i64): i64 -> @relayJsonAdd
+function relayJsonAdd(a: i64, b: i64): i64 -> @relayJsonAdd [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 left: i64 (const)

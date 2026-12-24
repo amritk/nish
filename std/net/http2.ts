@@ -987,8 +987,11 @@ export class Http2Connection {
    * H2_DATA's window. Answers `false` when the pool refuses it.
    */
   private giveInput(): boolean {
-    const taken: boolean = this.input.length === 0 || this.lender().input.give(this.input, this.inputUsed)
-    this.input = this.empty
+    let taken: boolean = true
+    if (this.input.length > 0) {
+      taken = this.lender().input.give(this.input, this.inputUsed)
+      this.input = this.empty
+    }
     this.inputStart = 0
     this.inputEnd = 0
     this.inputUsed = 0
@@ -1003,8 +1006,11 @@ export class Http2Connection {
    * Answers `false` when the pool refuses it.
    */
   private giveOutput(): boolean {
-    const taken: boolean = this.output.length === 0 || this.lender().output.give(this.output, this.outputUsed)
-    this.output = this.empty
+    let taken: boolean = true
+    if (this.output.length > 0) {
+      taken = this.lender().output.give(this.output, this.outputUsed)
+      this.output = this.empty
+    }
     this.outputStart = 0
     this.outputEnd = 0
     this.outputUsed = 0
@@ -1014,8 +1020,11 @@ export class Http2Connection {
 
   /** Gives `block` back, zeroing what was gathered into it. Answers `false` when the pool refuses it. */
   private giveBlock(): boolean {
-    const taken: boolean = this.block.length === 0 || this.lender().block.give(this.block, this.blockUsed)
-    this.block = this.empty
+    let taken: boolean = true
+    if (this.block.length > 0) {
+      taken = this.lender().block.give(this.block, this.blockUsed)
+      this.block = this.empty
+    }
     this.blockLength = 0
     this.blockUsed = 0
     return taken

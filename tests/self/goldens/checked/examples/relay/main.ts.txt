@@ -30441,7 +30441,7 @@ function Http3Connection.giveData(this: Http3Connection): boolean -> @nish.Http3
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 taken: boolean (const)
-  callee -1:54 BufferPool.give -> @nish.BufferPool.give
+  callee -1:28 BufferPool.give -> @nish.BufferPool.give
 function Http3Connection.readData(this: Http3Connection, id: i64, want: i32): i32 -> @nish.Http3Connection.readData [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -30480,7 +30480,7 @@ function Http3Connection.giveSection(this: Http3Connection, used: i32): boolean 
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 taken: boolean (const)
-  callee -1:57 BufferPool.give -> @nish.BufferPool.give
+  callee -1:28 BufferPool.give -> @nish.BufferPool.give
 function Http3Connection.nextEvent(this: Http3Connection): i32 -> @nish.Http3Connection.nextEvent [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

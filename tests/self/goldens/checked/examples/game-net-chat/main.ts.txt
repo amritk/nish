@@ -47907,31 +47907,31 @@ function Http2Connection.holdBlock(this: Http2Connection): boolean -> @nish.Http
   callee -4:34 Http2Connection.lender -> @nish.Http2Connection.lender
 function Http2Connection.giveInput(this: Http2Connection): boolean -> @nish.Http2Connection.giveInput [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   calls: nish.BufferPool.give nish.Http2Connection.lender
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
-  local -1:11 taken: boolean (const)
-  callee -1:55 BufferPool.give -> @nish.BufferPool.give
-  callee -1:55 Http2Connection.lender -> @nish.Http2Connection.lender
+  local -3:9 taken: boolean (let)
+  callee -1:15 BufferPool.give -> @nish.BufferPool.give
+  callee -1:15 Http2Connection.lender -> @nish.Http2Connection.lender
 function Http2Connection.giveOutput(this: Http2Connection): boolean -> @nish.Http2Connection.giveOutput [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   calls: nish.BufferPool.give nish.Http2Connection.lender
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
-  local -1:11 taken: boolean (const)
-  callee -1:56 BufferPool.give -> @nish.BufferPool.give
-  callee -1:56 Http2Connection.lender -> @nish.Http2Connection.lender
+  local -3:9 taken: boolean (let)
+  callee -1:15 BufferPool.give -> @nish.BufferPool.give
+  callee -1:15 Http2Connection.lender -> @nish.Http2Connection.lender
 function Http2Connection.giveBlock(this: Http2Connection): boolean -> @nish.Http2Connection.giveBlock [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   calls: nish.BufferPool.give nish.Http2Connection.lender
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
-  local -1:11 taken: boolean (const)
-  callee -1:55 BufferPool.give -> @nish.BufferPool.give
-  callee -1:55 Http2Connection.lender -> @nish.Http2Connection.lender
+  local -3:9 taken: boolean (let)
+  callee -1:15 BufferPool.give -> @nish.BufferPool.give
+  callee -1:15 Http2Connection.lender -> @nish.Http2Connection.lender
 function Http2Connection.giveAll(this: Http2Connection): boolean -> @nish.Http2Connection.giveAll [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.giveInput
@@ -51106,7 +51106,7 @@ function Http3Connection.giveData(this: Http3Connection): boolean -> @nish.Http3
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 taken: boolean (const)
-  callee -1:54 BufferPool.give -> @nish.BufferPool.give
+  callee -1:28 BufferPool.give -> @nish.BufferPool.give
 function Http3Connection.readData(this: Http3Connection, id: i64, want: i32): i32 -> @nish.Http3Connection.readData [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -51145,7 +51145,7 @@ function Http3Connection.giveSection(this: Http3Connection, used: i32): boolean 
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 taken: boolean (const)
-  callee -1:57 BufferPool.give -> @nish.BufferPool.give
+  callee -1:28 BufferPool.give -> @nish.BufferPool.give
 function Http3Connection.nextEvent(this: Http3Connection): i32 -> @nish.Http3Connection.nextEvent [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

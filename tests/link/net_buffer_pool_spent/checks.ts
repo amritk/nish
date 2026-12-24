@@ -13,7 +13,7 @@ import { H3_AGAIN, H3_CLOSED, H3_DATA, H3_ERROR, H3_REQUEST, H3_WRITABLE } from 
 import { H3_FRAME_DATA, H3_INTERNAL_ERROR } from "nish/net/http3-frame";
 import { QUIC_ERROR_INTERNAL } from "nish/net/quic-frame";
 import { QUIC_STREAM_ERR_UNKNOWN, QuicStreamPools, QuicStreams } from "nish/net/quic-stream";
-import { SUITE, closed, deliver, failedInternal, gap, get, opened, poolsOf, streamPools, table } from "../net_buffer_pool_misgiven/checks";
+import { SUITE, closed, deliver, failedInternal, gap, get, h2Failed, opened, poolsOf, streamPools, table } from "../net_buffer_pool_misgiven/checks";
 import { serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { feed } from "../net_tls_record_common/bytes";
 import { clearRecord, recordHello } from "../net_tls_record_common/client";
@@ -82,9 +82,6 @@ const responded = (): Client => {
   c.takeFrames();
   return c;
 };
-
-/** The connection failed with INTERNAL_ERROR. */
-const h2Failed = (c: Client): boolean => c.conn.errorCode === toI64(H2_INTERNAL_ERROR);
 
 /** `Http2Connection`: with no buffer to borrow, the connection fails with INTERNAL_ERROR. */
 const http2 = (t: Suite): void => {
