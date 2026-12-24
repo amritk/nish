@@ -139,7 +139,8 @@ and duplicates; here `b` belongs to the outer one.
 Bytes that are not UTF-8 stay in the
 string they are in, and a `\u` escape of half a surrogate pair is kept as its
 own three bytes, where the strict parser refuses the text for either. A tree
-written back can then be a text the strict parser refuses.
+written back can then be a text the strict parser refuses. In the `--emit-ts`
+output, where a string is text, each such byte reads as U+FFFD.
 
 </scalar-detail>
 
