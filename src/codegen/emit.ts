@@ -418,6 +418,29 @@ const lentElemSize = (table: TypeTable, t: i32): i32 => {
 const unviewable = (table: TypeTable, t: i32): boolean =>
   table.kindOf(t) === K_ARRAY && lentElemSize(table, t) === 0
 
+/**
+ * WP59 S3: whether the loader lists `sig`: a function the build describes to
+ * its host (`FunctionSig.described`: the root package's own, so no std or
+ * dependency function) that is an external symbol (every one under
+ * `--no-strict-exports`: `privateAbi`), as `externalFunctions` in
+ * `src/interop/abi.ts` lists them.
+ */
+const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
+  sig.described && !privateAbi(opts, sig.exported)
+
+/**
+ * WP59 S3: whether the loader may carry `sig` to the page. A string argument
+ * or an array the page has no typed array for keeps a function off the bridge
+ * (`wasmSkipReason` in `src/interop/wasm.ts`), so none of its values cross.
+ * This may let through a signature the loader skips (a class), which costs
+ * only its helpers' bytes; it must never stop one the loader carries, which
+ * would break the page.
+ */
+const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
+  listedToPage(opts, sig) &&
+  !sig.paramTypes.some((type) => type === T_STRING || unviewable(table, type)) &&
+  !unviewable(table, sig.returnType)
+
 export class Emitter {
   program: CheckedProgram
   table: TypeTable
@@ -2018,34 +2041,6 @@ export class Emitter {
   }
 
   /**
-   * WP59 S3: whether the loader lists `sig`: a function the build describes to
-   * its host (`FunctionSig.described`: the root package's own, so no std or
-   * dependency function) that is an external symbol (every one under
-   * `--no-strict-exports`: `privateAbi`), as `externalFunctions` in
-   * `src/interop/abi.ts` lists them.
-   */
-  listedToPage(sig: FunctionSig): boolean {
-    return sig.described && !privateAbi(this.opts, sig.exported)
-  }
-
-  /**
-   * WP59 S3: whether the loader may carry `sig` to the page. A string argument
-   * or an array the page has no typed array for keeps a function off the
-   * bridge (`wasmSkipReason` in `src/interop/wasm.ts`), so none of its values
-   * cross. This may let through a signature the loader skips (a class), which
-   * costs only its helpers' bytes; it must never stop one the loader carries,
-   * which would break the page.
-   */
-  bridgesPage(sig: FunctionSig): boolean {
-    const { table } = this
-    return (
-      this.listedToPage(sig) &&
-      !sig.paramTypes.some((type) => type === T_STRING || unviewable(table, type)) &&
-      !unviewable(table, sig.returnType)
-    )
-  }
-
-  /**
    * WP59 S3: the runtime's crossing helpers the loader calls for this module's
    * exports, which `scripts/build.sh` exports and no others, so a module whose
    * exports take and return only numbers links none of their code: a typed
@@ -2060,7 +2055,7 @@ export class Emitter {
     let arrayOut = false
     let stringOut = false
     for (const sig of this.program.functions) {
-      if (!this.bridgesPage(sig)) {
+      if (!bridgesPage(this.table, this.opts, sig)) {
         continue
       }
       for (const type of sig.paramTypes) {
@@ -2102,12 +2097,8 @@ export class Emitter {
    * calls the runtime, which links it as one that is named.
    */
   exportTakesRange(): boolean {
-    for (const sig of this.program.functions) {
-      if (this.listedToPage(sig) && takesRange(this.table, sig)) {
-        return true
-      }
-    }
-    return false
+    const { table, opts } = this
+    return this.program.functions.some((sig) => listedToPage(opts, sig) && takesRange(table, sig))
   }
 
   /**
@@ -2119,7 +2110,7 @@ export class Emitter {
    * call, which only hints the call may be the last.
    */
   lendResult(sig: FunctionSig, type: i32, result: string): void {
-    if (!crossesPage(this.opts) || !this.bridgesPage(sig)) {
+    if (!crossesPage(this.opts) || !bridgesPage(this.table, this.opts, sig)) {
       return
     }
     let elem = 0

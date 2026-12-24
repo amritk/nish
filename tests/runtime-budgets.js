@@ -1906,7 +1906,7 @@ export const WASM_THREADS_CODE_FLAGS = [
  * loader is 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight
  * module-storage views and the two host imports that take a string.
  *
- * tests/wasm-memories/encoded.ts is the row of a program over a standard module
+ * tests/host-import/wasm-memories/encoded.ts is the row of a program over a standard module
  * (`modules`: one `.ll` each, linked together, WP59 S3, measured 2026-12-24). Its
  * one export takes and returns a number, while `nish/base64` exports functions
  * over strings and arrays, which the page never sees, so no crossing helper may be
@@ -1967,7 +1967,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     two: { wasm: [14191, 12451, 11811], loader: [4306, 1692, 1474], inline: [49832, 16627, 14425] },
   },
   {
-    src: "tests/wasm-memories/encoded.ts",
+    src: "tests/host-import/wasm-memories/encoded.ts",
     modules: true,
     crosses: false,
     runtime: false,
