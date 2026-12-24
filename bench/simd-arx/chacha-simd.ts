@@ -119,8 +119,8 @@ export const main = (): i32 => {
     permute(s)
   }
   let sum: u32 = 0
-  for (let i: i32 = 0; i < s.length; i++) {
-    sum = sum ^ s[i]
+  for (const x of s) {
+    sum = sum ^ x
   }
   console.log(sum)
   return 0

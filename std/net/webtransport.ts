@@ -472,8 +472,8 @@ export class WebTransportWaiting {
       return false
     }
     let salt: i64 = 0
-    for (let j: i32 = 0; j < toI32(entropy.length); j++) {
-      salt = (salt << toI64(8)) | toI64(toI32(entropy[j]))
+    for (const el of entropy) {
+      salt = (salt << toI64(8)) | toI64(toI32(el))
     }
     this.salt = salt
     this.salted = true
@@ -854,16 +854,14 @@ export class WebTransport {
   private restart(): void {
     this.generation = this.h3.generation
     const table: WebTransportSession[] = this.table
-    for (let s: i32 = 0; s < toI32(table.length); s++) {
-      const w: WebTransportSession = table[s]
+    for (const w of table) {
       w.state = WT_FREE
       w.id = -1
       this.publish(w)
     }
     this.sessionAt.fill(WT_NONE)
     const slots: WebTransportStream[] = this.slots
-    for (let k: i32 = 0; k < toI32(slots.length); k++) {
-      const t: WebTransportStream = slots[k]
+    for (const t of slots) {
       t.id = -1
       t.session = -1
     }
@@ -1547,8 +1545,7 @@ export class WebTransport {
     let wait: i64 = idle
     let n: i32 = 0
     const table: WebTransportSession[] = this.table
-    for (let s: i32 = 0; s < toI32(table.length); s++) {
-      const w: WebTransportSession = table[s]
+    for (const w of table) {
       const state: i32 = w.state
       if (state !== WT_FREE) {
         const last: i64 = w.lastActive
@@ -1581,8 +1578,7 @@ export class WebTransport {
     }
     let wait: i64 = idle
     const table: WebTransportSession[] = this.table
-    for (let s: i32 = 0; s < toI32(table.length); s++) {
-      const w: WebTransportSession = table[s]
+    for (const w of table) {
       if (w.state !== WT_FREE) {
         const last: i64 = w.lastActive
         const quiet: i64 = last >= 0 && last <= now ? now - last : WT_ZERO64

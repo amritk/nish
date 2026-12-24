@@ -1,0 +1,11 @@
+PASS  held: the WebSocket opens
+PASS  held: a message is held
+PASS  held: its peer sends another
+PASS  held: the wait sleeps while its peer sends
+PASS  held: and so does the next
+PASS  held: neither hands anything over
+PASS  held: the message is echoed
+PASS  held: the message behind it comes once it is let go
+PASS  held: and is echoed too
+PASS  held: both echoes arrive
+http2 end stream held: 10 passed, 0 failed, 0 skipped

@@ -216,7 +216,6 @@ bounds.ok:
   %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 1
   store i64 %11, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !16
   %16 = call i8* @nish_alloc_struct(i64 %11)
-  call void @llvm.memset.p0i8.i64(i8* align 8 %16, i8 0, i64 %11, i1 false), !alias.scope !4, !noalias !3
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 2
   store i8* %16, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   store %struct.nish_array* %13, %struct.nish_array** %data.addr, align 8

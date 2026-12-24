@@ -717,16 +717,47 @@ export const main = (): i32 => {
 
 Some answers are not errors, or not the error you might expect:
 
-- **A read with no current row is not an error.** Before the first `step`, or
-  after `step` answers `false`, `columnInto` answers `Ok(0)` and writes
-  nothing, and the other reads answer 0, `SQLITE_NULL` or `null`, as for a
-  `NULL` column. Only a column index the statement does not have is
-  `Err(SQLITE_RANGE)`.
-- **Too many open handles is "out of memory".** A thread holds at most 65,535
-  open connections and 65,535 open statements, and a slot reused 32,767 times
-  is retired, which takes some two billion opens or prepares. When no slot is left, `openDatabase` and `prepare` fail with
-  `SQLITE_NOMEM` and the message `out of memory`. Close and finalize what you
-  are done with.
+**A read with no current row is not an error.** Before the first `step`, or
+after `step` answers `false`, `columnInto` answers `Ok(0)` and writes
+nothing, and the other reads answer 0, `SQLITE_NULL` or `null`, as for a
+`NULL` column. Only a column index the statement does not have is
+`Err(SQLITE_RANGE)`.
+
+**Too many open handles is "out of memory".** A thread holds at most 65,535
+open connections and 65,535 open statements, and a slot reused 32,767 times
+is retired, which takes some two billion opens or prepares. When no slot is left, `openDatabase` and `prepare` fail with
+`SQLITE_NOMEM` and the message `out of memory`. Close and finalize what you
+are done with.
+
+**An expression written more than 100 levels deep is refused.** `nish` builds SQLite
+with a limit of 100, where SQLite's own default is 1000. `prepare` and `exec`
+answer code 1 (`SQLITE_ERROR`) and the message `Expression tree is too large
+(maximum depth 100)`. Each `+`, `AND`, `OR` or `||` in a chain is a level, so
+a generated `id = 1 OR id = 2 OR …` reaches the limit at about a hundred
+terms: write `id IN (1, 2, …)`, whose list is not counted by its length.
+Nested subqueries, views that read views, and `WITH` tables count towards the
+same limit in ways that are hard to predict, so a statement can be refused
+with no expression that deep. 13 scalar subqueries nested one directly in
+another are refused, and so is a chain of 100 views. The message is the one
+above or `VIEWs and/or subqueries nested too deep`. To raise the limit, build
+with `NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000`
+([compile-time options](cli.md#sqlite-is-linked-when-your-program-calls-it)); a deeper limit takes more stack.
+
+**A database file can be refused for its schema.** An expression written more
+than 100 levels deep in a view, index or generated column stored in a file is refused
+too, whoever wrote the file. The first statement that reads the file's schema
+answers code 11 (`SQLITE_CORRUPT`) and a message that starts `malformed
+database schema`. A stored view that is refused for its nesting instead
+answers code 1 when a statement reads the view.
+
+**The limit does not make a file from someone you do not trust safe to open.**
+SQLite can build a deeper expression out of several that each pass, and a
+file made that way can overflow the stack, during `PRAGMA quick_check` too. In
+a native build that ends your program, so open such a file in a separate
+process, and treat that process crashing as a refusal of the file. Under
+`--profile wasi` the program need not crash: its memory can be silently
+corrupted, even in a separate process. Do not open a file from someone you do
+not trust there.
 
 ## What it costs
 

@@ -13,9 +13,9 @@ enclosing function
 
 The builtins backed by the C runtime can be imported instead of reached for as
 globals. `nish:` is the only bare specifier the language accepts; but for
-`nish:secret` and `nish:region`, which have source behind them
-([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion)), it
-resolves to no file, and the import *renames a builtin rather than introducing one* —
+`nish:secret`, `nish:region` and `nish:string`, which have source behind
+them ([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion),
+[Builders](#builders-nishstring)), it resolves to no file, and the import *renames a builtin rather than introducing one* —
 the call checks through the same rule and emits the same IR as the global
 spelling, which `tests/run.js` pins by compiling `tests/cases/io_nish_import`
 and `io_nish_import_global` and comparing the two bodies.
@@ -27,6 +27,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:io`](../nish-io.md) | standard output and error, panic |
 | [`nish:secret`](../nish-secret.md) | secrets that are wiped |
 | [`nish:region`](../nish-region.md) | region allocation |
+| [`nish:string`](../nish-string.md) | building a long text piece by piece |
 | [`nish:net`](../nish-net.md) | sockets and the readiness loop |
 | [`nish:term`](../nish-term.md) | terminal input |
 | [`nish:unsafe`](../nish-unsafe.md) | unchecked access, wrapping arithmetic |
@@ -52,12 +53,15 @@ import of a [removed `…Result` name](#the-removed-result-names) is refused.
 `writeBytes`, `panic`.
 
 **[`nish:secret`](../nish-secret.md)** exports `Secret`, `secret`,
-`expose`, `exposeWith`, `wipe`. It is the one module with source behind it
+`expose`, `exposeWith`, `wipe`. It has source behind it
 ([Secrets](#secrets-nishsecret)).
 
 **[`nish:region`](../nish-region.md)** exports `Region`, `region`,
 `regionWith`, `enter`, `enterWith`, `free`. It has source behind it too
 ([Regions](#regions-nishregion)).
+
+**[`nish:string`](../nish-string.md)** exports `Builder`, `builder`.
+It is the third with source behind it ([Builders](#builders-nishstring)).
 
 **[`nish:net`](../nish-net.md)** exports `netAddress`,
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
@@ -79,7 +83,8 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 
 **[`nish:unsafe`](../nish-unsafe.md)** exports `uncheckedGet`,
 `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`,
-`readCString`, `readStruct`, `cErrno`. They are **reached only through the import**
+`readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno`. They are
+**reached only through the import**
 ([`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)).
 
 **[`nish:async`](../nish-async.md)** exports `spawn`, `awaitAll`,
@@ -356,11 +361,13 @@ emit-ts differential holds that subset to the same lines. The reference for each
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class
 `PlainDate`, in an annotation, a parameter, a return type or an array's element
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
-two spellings are the same type. A class name is still program-wide, so a
-program that declares its own `PlainDate` and uses the global does not compile:
-the error is that `PlainDate` is declared in two packages, and it points at
-`std/temporal.ts`'s declaration, not the program's, as it does for a program
-that imports `nish/temporal`.
+two spellings are the same type. A module that declares a private `PlainDate` of
+its own keeps it, and `Temporal.PlainDate` is still the library's
+(`tests/link/temporal_global_own_class`). An *exported* one, or any under
+`--no-strict-exports`, does not compile beside the global: the error is that
+`PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
+declaration, not the program's, as it does for a program that imports
+`nish/temporal`.
 
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
@@ -518,11 +525,12 @@ never `readonly` ([wp7-runtime.md](https://github.com/amritk/nish/blob/main/docs
 Two things the language otherwise never does are each a decision about one
 site: reading or writing an element without the bounds check, and letting a
 signed `+ - *` wrap. `nish:unsafe` holds the five functions that make them,
-two, `readCString` and `readStruct`, that read a C string or a C struct
-through a pointer nothing proves, and an eighth, `cErrno`, that reads the
-errno a C call left. A program reaches them only through an import, so every module that
-gives up a check or defines a wrap says so at its top and every site that does
-is a call a reader can find.
+four, `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, that copy
+a C string, a C struct or a run of bytes through a pointer nothing proves, and
+a tenth, `cErrno`, that reads the errno a C call left. A program
+reaches them only through an import, so every module that gives up a check or
+defines a wrap says so at its top and every site that does is a call a reader
+can find.
 
 Reference: [`nish:unsafe`](../nish-unsafe.md).
 
@@ -536,8 +544,10 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
 | `readCString(p: CPtr): string` | a NULL test that panics `ffi-null`, then a call to `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses ([`readCString`](declarations.md#readcstring-a-string-out-of-a-buffer-c-owns)) | read; allocates; may panic | `ffi_owned_string`, `panics_ffi_read_cstring_null`; `reject_unsafe_read_cstring`, `reject_ffi_owned_string_arena` |
 | `readStruct(p: CPtr): T` | a NULL test that panics `ffi-null`, then `nish_alloc_struct` of the layout's size and one `llvm.memcpy` into it, `T` the `declare class` the context names ([`readStruct`](declarations.md#readstruct-a-struct-out-of-memory-c-owns)) | read; allocates; may panic | `ffi_struct_read`, `panics_ffi_read_struct_null`; `reject_unsafe_read_struct_context`, `_null`, `_type_args` |
 | `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](declarations.md#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_global` |
+| `readCBytes(p: CPtr, n: i32): u8[]` | the check that `n` is not negative, unless it is proven, then a new `u8[]` of `n` bytes and one `llvm.memcpy` into it ([`readCBytes`](declarations.md#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)) | read; allocates; may panic | `ffi_bytes`, `panics_ffi_read_c_bytes_count`; `reject_unsafe_c_bytes`, `reject_ffi_bytes_arena`, `reject_ffi_read_c_bytes_deny` |
+| `writeCBytes(p: CPtr, src: readonly u8[]): void` | one `llvm.memmove` of `src.length` bytes to `p`; a statement | write | `ffi_bytes`; `reject_unsafe_c_bytes`, `reject_ffi_write_c_bytes_deny` |
 
-**The import is required.** The seven are declared as globals in
+**The import is required.** The ten are declared as globals in
 `runtime/nish.d.ts`, as every `nish:` export is, so `tsc` reads either
 spelling; the compiler refuses the global one with
 `` `uncheckedGet` is a `nish:unsafe` function and is called only through an import of it ``
@@ -577,10 +587,11 @@ refused ([Module constants](declarations.md#module-constants)).
 `xs[i]`, `xs[i] = v`, `(a + b) | 0`, `(a - b) | 0` and `Math.imul` on an
 `i32`, and `BigInt.asIntN(64, …)` on the BigInt an `i64` is there; a program
 that stays in range prints the same as natively (`unsafe_get_set` and
-`unsafe_wrapping` are run both ways by `tests/run.js`). `readCString` and
-`readStruct` have no Node form: a `CPtr` comes only from a `declare function`, which Node cannot
-call, so a program that reads one is native only, as every FFI program is
-outside the differential oracle (`docs/wp27-ffi.md` §5).
+`unsafe_wrapping` are run both ways by `tests/run.js`). `readCString`,
+`readStruct`, `readCBytes` and `writeCBytes` have no Node form: a `CPtr`
+comes only from a `declare function`, which Node cannot call, so a program
+that uses one is native only, as every FFI program is outside the
+differential oracle (`docs/wp27-ffi.md` §5).
 
 **Every import and every call is a recorded fact.** `--emit-checked` prints,
 per module, an `unsafe import <line>:<col> <name> from "nish:unsafe"` line for
@@ -598,7 +609,9 @@ range is the author's to rule out ([The no-panic scope](semantics-decisions/the-
 its pointer for `NULL`, an `ffi-null` site no proof removes
 (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
 `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
-refuses a call to either. The
+refuses a call to either. `readCBytes` is an `array-length` site, which a
+literal count or a guard on it proves away
+(`panics_ffi_read_c_bytes_count`), and `writeCBytes` is no site. The
 `wrapping*` three are not sites at all: they are defined for every pair.
 
 **To the bounds proof `uncheckedGet` and `uncheckedSet` are the load and
@@ -1691,8 +1704,15 @@ Reference: [`nish:region`](../nish-region.md).
 | `enter(r, f)`, `enterWith(r, arg, f)` | `f(root)` (or `f(root, arg)`), allocating in the region |
 | `free(r)` | gives the region's memory back; `r` and every copy of it are dead. Freeing a parent frees its children first, deepest first; freeing a child unlinks it from its parent |
 
-`f` is an arrow or a named function, and an arrow captures nothing (NL2335),
-so the ways into a region are its root, `arg` and module state. The checker
+`f` is an arrow or a named function, and an arrow captures nothing: a local, a
+parameter or `this` of the function around it, read or assigned, is NL2335 in
+each of the six calls that take one (`tests/link/region_capture_refused`,
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). Where
+`f` is an arrow, an arrow written inside it that is not itself given to one of
+the six reads none of `f`'s own locals either, as in any arrow inside an arrow
+(NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
+arrows read its locals as any function's do.
+So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
@@ -1812,6 +1832,102 @@ region as an entry in a table, `free` drops it, and the same handle checks
 throw. `--emit-ts` output is different: the runtime it imports
 (`nish/runtime`) has no regions yet, so it refuses the module (NL4015,
 `reject_emit_ts_region`).
+
+## Builders: `nish:string`
+
+A builder collects text a piece at a time and keeps its bytes outside the
+arena. A loop that appends to a builder made before it therefore still gives
+its own memory back after every pass, where `s = s + piece` and
+`parts.push(piece)` hold every piece until the function returns.
+
+Reference: [`nish:string`](../nish-string.md).
+
+```ts
+import { builder } from "nish:string"
+
+const interfaceText = (name: string, fields: readonly string[]): string => {
+  const out = builder()
+  out.append(`export interface ${name} {\n`)
+  for (const field of fields) {
+    out.append(`  ${field}: string;\n`)
+  }
+  out.append("}\n")
+  return out.toString()
+}
+```
+
+| Export | Meaning |
+| --- | --- |
+| `builder()` | a new, empty `Builder`. It has no block of bytes until the first append or `reserve` |
+| `b.append(text)` | adds `text`. A template literal adds its parts one by one, with no temporary string |
+| `b.appendBytes(bytes, start, end)` | adds `bytes[start]` up to, but not including, `bytes[end]`; a range that is not `0 <= start <= end <= bytes.length` stops the program |
+| `b.appendBuilder(other)` | adds what `other` holds now; `other` may be `b` |
+| `b.toString()` | the text as a new string: one copy, in the arena. The builder can still be used |
+| `b.clear()` | empties the builder and keeps its block for the next text |
+| `b.reserve(bytes)` | makes room for `bytes` bytes in total, never less than it has |
+| `b.length` | how many UTF-8 bytes it holds |
+
+**`append` of a template literal builds no string for the literal.** Every part is evaluated
+first, from left to right, and then each is appended in order. A string part is
+copied into the builder, and a number is written straight into it, in the form
+the template would give it. A part that reads or appends to `b` itself runs
+before this `append` adds anything (`tests/cases/mem_builder_template`). A part
+whose value has to be computed as a string first, such as a call that answers
+one, still allocates that string.
+
+**A builder has no `close`.** It lives as long as the memory its `builder()`
+call allocated: the function, loop pass, `using a = arena()` block or
+`nish:region` that gives that memory back frees the builder's block too
+(`tests/cases/mem_builder_scopes`, `tests/cases/mem_builder_region`). A builder
+that is returned or stored in an object lives as long as that object, and one
+made where nothing gives memory back lives until the program ends. Code that
+makes no builder pays nothing: only a scope that may have made one checks, with
+one load and one compare, whether there is a block to free. `--emit-arena`
+lists those scopes under an optional `"builders"` key of the function's record,
+one `{"scope","line","column"}` each, where `scope` is `function`, `pass` or
+`block`; a function with none has no such key. A call that answers a string may
+also free the builders its callee left, and the key does not list those calls.
+
+| Refused | Code |
+| --- | --- |
+| `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2912** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
+| an import of the module as `nish/string` | **NL2917** (`builder_reject_std_name`) |
+| a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2913** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
+| the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
+| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
+| `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
+
+- **A capture is seen only on a function handed over by itself.** The type of a
+  function does not say what it captured, so one that captured a builder and
+  sits in a record or an array given to `spawn` is not refused. Do not hand one
+  to a task that way: the builder is still the spawner's.
+- **A function that frees its builders and calls itself keeps a stack frame for
+  every call.** Such a function is not turned into a loop
+  (`tests/cases/mem_builder_recursion`), and it need not make the builder
+  itself: calling a function that does is enough, even one that answers a
+  `string`. Write a deep recursion of that kind, such as
+  `return text(n).length + down(n - 1)`, as a loop.
+- **A `builder()` call is an allocation like any other.** One that outlives its
+  `using a = arena()` block or its region is refused with that construct's own
+  codes, NL2418 to NL2421 for the block and NL2609 and NL2610 for the region.
+- **`length` is the only field.** Any other name is an unknown field
+  (`reject_builder_field`), and a spread of a builder is refused
+  (`reject_builder_spread`).
+- **A builder holds at most 2,147,483,647 bytes.** An append past that stops
+  the program as running out of memory does, with exit status 1. A bad
+  `appendBytes` range stops it with
+  `slice out of range: [start, end) of length n`.
+- **An `appendBytes` range is the caller's to prove.** Its check is a caller
+  contract, so a call whose range the compiler can prove passes the default
+  build, and one it cannot is a panic site at that call, which `--allow-panics`
+  admits. Test the range first, or pass `0` and `bytes.length`.
+- Under Node, and in `--emit-ts` output, a builder is a list of parts that
+  `toString()` joins, and `length` still counts UTF-8 bytes. The one
+  difference is `appendBytes` with bytes that are not UTF-8, such as a range
+  that cuts a character in two: there each broken sequence reads back as U+FFFD,
+  where native code keeps the bytes as they are. `length` is the same in both.
 
 ## `process`
 
@@ -3215,7 +3331,7 @@ if (connectResult(fd) === 0) {
 | `udpBind` | `string, i32, i32` | `i32` | write |
 | `udpSendTo` | `i32`, a range, `to`, `segment`, `ecn` | `i32` | write |
 | `udpRecvFrom` | `i32`, a range, `from`, `meta` | `i32` | write |
-| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `i32` | `Result<i32, i32>` | write |
+| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `ecns`, `i32` | `Result<i32, i32>` | write |
 | `udpRecvBatch` | `i32`, `buf`, `stride`, `i32`, `lens`, `from` | `Result<i32, i32>` | write |
 
 **`udpBind(host: string, port: i32, flags: i32): i32`** answers a datagram
@@ -3256,11 +3372,11 @@ sender in `from`, its **GRO** segment size in `meta[0]` and its ECN bits in
   `reject_net_udp_meta_element`, `reject_net_udp_element`,
   `reject_net_udp_region`.
 
-**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], n: i32): Result<i32, i32>`**
+**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], ecns: readonly i32[], n: i32): Result<i32, i32>`**
 sends `n` messages, message `i` being `buf[offs[i], offs[i] + lens[i])` to the
 18-byte address at `addrs[addrOffs[i]]`, cut into datagrams of `segs[i]` bytes
-when that is above `0`, as `udpSendTo`'s `segment` is. It answers `Ok` with the
-count of messages sent, short when the kernel took fewer or refused a later
+when that is above `0`, as `udpSendTo`'s `segment` is, each carrying the ECN bits
+`ecns[i]`, `0..3`, as its `ecn` is. It answers `Ok` with the count of messages sent, short when the kernel took fewer or refused a later
 message, or `Err` with the positive errno the kernel refused the first one
 with: `Err(97)` for an IPv6 address on an IPv4 socket on Linux.
 
@@ -3277,7 +3393,7 @@ with `udpRecvFrom`.
 runtime rather than the compiled code: a negative `n` or `stride`, a `stride`
 of `0` with `n` above `0`, an index
 array shorter than `n`, a message range outside `buf`, an address outside
-`addrs`, a `segs[i]` outside `0..65535`, a `buf` shorter than `n * stride`
+`addrs`, a `segs[i]` outside `0..65535`, an `ecns[i]` outside `0..3`, a `buf` shorter than `n * stride`
 (in 64 bits, so no product wraps) or a `from` shorter than `n * 18` is
 `Err(22)`, and nothing is sent or taken. At most 1,024 messages a call: a
 larger `n` is clamped before these checks, so they hold the arrays to the
@@ -3285,19 +3401,21 @@ clamped count, and the count answered says how many went. `n` of `0` is
 `Ok(0)` with no system call.
 
 *Lowering:* on Linux one `sendmmsg`, with a `UDP_SEGMENT` control message on
-each message whose `segs[i]` is above `0`, or one `recvmmsg` with
+each message whose `segs[i]` is above `0` and an `IP_TOS` or `IPV6_TCLASS` one
+on each whose `ecns[i]` is, or one `recvmmsg` with
 `MSG_DONTWAIT`, per 64 messages, the kernel's records built on the stack; a
 short chunk ends the call. On Darwin a `sendmsg` or `recvmsg` each, and a
-`segs[i]` above `0` anywhere in the batch is `Err(95)` before anything is
+`segs[i]` or `ecns[i]` above `0` anywhere in the batch is `Err(95)` before anything is
 sent. The answer is a `Result`, so a call standing as a statement is refused
 as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
 
 *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
-in one call, the stride cut, 19 refusals, the 12 send ones sending nothing
+in one call, the stride cut, 22 refusals, the 15 send ones sending nothing
 and the 7 receive ones taking nothing from a socket with a datagram
 waiting, the clamp on both calls, a send of 1,100 answering `Ok(1024)`, and
 a message the kernel refuses first, at a chunk's start and mid-chunk),
-`net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
+`net_udp_batch_gso` (two segment sizes and three ECN marks in one batch, read
+back datagram by datagram; on Darwin the
 `Err(95)` with nothing sent); `net_udp_batch_dropped`,
 `net_udp_batch_element`, `net_udp_batch_readonly`.
 
@@ -3648,8 +3766,8 @@ up to 65,535 among them, so it is an `i32[]`, and anything else is
 `` `udpRecvFrom` fills an `i32[]`, got u8[] `` (NL2406;
 `reject_net_udp_meta_element`), and so is `pollWait`'s `ready`, whose tokens
 are the program's own `i32`s (`` `pollWait` fills an `i32[]`, got u8[] ``,
-`reject_net_poll_element`), and so are the offsets, lengths and segment sizes
-of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
+`reject_net_poll_element`), and so are the offsets, lengths, segment
+sizes and ECN marks of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
 `net_udp_batch_element`), and so is `unixSocketPair`'s `fds`
 (`` `unixSocketPair` fills an `i32[]`, got u8[] ``,
 `reject_net_unix_pair_element`), and so are `recvFd`'s `fd` and
@@ -5043,10 +5161,11 @@ though: as for any class name in scope, a module that also uses the global
 `Map` refuses a type parameter of that name with
 `` `Map` is generic: it must be written with its type arguments ``
 (`tests/cases/reject_map_type_param_beside_global`), where `tsc` would
-shadow it. A class name is program-wide, though, so a
-program in which one module declares `Map` and another names the global is
-refused at the declaration:
-`` `Map` is declared here and main.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both ``
+shadow it. A module may keep a private `Map` while another names the global
+(`tests/link/map_private_beside_global`). An exported one, or any under
+`--no-strict-exports`, would share the global's symbol and is refused at the
+declaration:
+`` `Map` is declared here and main.ts uses the global `Map`; only a private class or interface, under `--strict-exports`, may share a global one's name ``
 (`tests/link/map_clash`, NL3030).
 
 **Interop**: `--emit-header` declares an instance as an opaque struct,
@@ -5427,8 +5546,12 @@ unless the ordered comparison holds (`fcmp ult` for a minimum, `fcmp ugt`
 for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
 `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
 number's text (an integer's is a remainder),
-and a number too long to decide fails. A length counts code points. A
-pattern is compiled on each check and matched in time linear in the
+and a number too long to decide fails. Those divisions share
+`JsonLimits.maxMultipleOfSteps` over one input (16,777,216 digit steps by
+default, and a fresh budget after `reset`); a value whose division would pass
+what is left fails its `multipleOf`, and spends nothing. A length counts code
+points. A pattern is compiled once per decoder, the first time that decoder
+checks it, kept over `reset`, and matched in time linear in the
 string; a format is `nish/json-format`'s check. A `null` in a
 `| null` field is not checked, and encoding checks nothing. Every keyword
 and value is checked where the class is declared (NL2894 to NL2900, in the
@@ -5709,7 +5832,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |
 | `tty` | every `nish:term` export (`caps_tty`) |
-| `unsafe` | the eight `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the eight `nish:unsafe` exports carries `unsafe` at its call") |
+| `unsafe` | the ten `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the ten `nish:unsafe` exports carries `unsafe` at its call") |
 
 Everything else is none: printing (`console.*`, `write`, `writeError`, `writeBytes`),
 `process.argv`, `process.platform` and `process.arch`, `availableParallelism` and `totalMemory` (`caps_host`), `panic`, `Arena.*` and `arena()`,
@@ -6088,7 +6211,9 @@ withholds reading files and directories; without `fs.write`, writing,
 making, removing, renaming and linking (within one directory too) and
 truncating, and seccomp
 answers `EPERM` to `chmod`, `chown`, `utimensat`, `setxattr` and their
-siblings, which Landlock does not decide. Without `process.spawn`,
+siblings, which Landlock does not decide, and, with `net` and
+`process.spawn` granted, to `io_uring_setup` and `io_uring_register`, in
+the program and in those it starts. Without `process.spawn`,
 `execve`, `execveat`, `fork`, `vfork` and a `clone` without
 `CLONE_THREAD` kill the process, `clone3` answers `ENOSYS`, and Landlock
 withholds executing files and device `ioctl`s (ABI 5); with it, executing
@@ -6125,7 +6250,9 @@ the scoped access beneath each directory and nothing else, except that a
 `main` reaching `process.spawn` keeps reading every file beneath `/`
 (`READ_FILE`, so that `exec` can load a program), scope or not; `chmod`,
 `chown`, `utimensat`, `setxattr` and their siblings still answer `EPERM`
-inside an `fs.write` scope, since seccomp cannot read a path. A main that
+inside an `fs.write` scope, since seccomp cannot read a path, and
+`io_uring_setup` and `io_uring_register` are refused as they are without
+`fs.write`. A main that
 reaches `ffi` is widened by the policy's `net`, `fs.read`, `fs.write` and
 `process.spawn` grants, a scope included, since foreign code reaches them
 without the checker seeing it. A directory cannot hold a comma.
@@ -6148,7 +6275,8 @@ a call from any other architecture's entry kills. A killed process ends by
 process cannot signal or reach the abstract sockets of a process outside
 it.
 
-**The premade rings.** With `net` granted and `process.spawn` not, a
+**The premade rings.** With `net` granted, and `process.spawn` or
+`fs.write` for every directory not, a
 program whose `main` reaches `tcpListenFlags` with `NET_LISTEN_RING` gets
 its rings before the filter loads: `nish.netRings` in the root
 `package.json` (an integer from 1 to 64, default 1; anything else is
@@ -6162,7 +6290,8 @@ after that serves descriptors, and a kernel or limit that refuses them
 leaves the process on descriptors for good, which `netRingState()`
 reports. One more ring, the keeper, takes only `NOP` and is entered by
 nothing; a ring a closed listener held has the keeper put at its
-descriptor number, so no premade ring's number is ever free. `close`,
+descriptor number, so no premade ring's number is ever free. Without
+`process.spawn`, `close`,
 `dup2` and `dup3` naming a ring's or the keeper's number as the descriptor
 they close or replace kill, except a `dup3` from the keeper, which is how
 the runtime puts the keeper at a freed ring's number, and `close_range`

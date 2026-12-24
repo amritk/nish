@@ -55,6 +55,7 @@ import {
   openOffscreenGpu,
 } from "nish/gpu/context"
 import {
+  GPU_BUFFER_INDEX,
   GPU_BUFFER_STORAGE,
   GPU_BUFFER_UNIFORM,
   GPU_BUFFER_VERTEX,
@@ -82,7 +83,7 @@ import {
   createSampler,
   createTexture,
 } from "nish/gpu/texture"
-import { RenderTarget, createRenderTarget } from "nish/gpu/frame"
+import { GPU_INDEX_U16, RenderTarget, createRenderTarget } from "nish/gpu/frame"
 import {
   NishGfxBindGroup,
   NishGfxBuffer,
@@ -98,16 +99,16 @@ import {
   NishGfxShader,
   NishGfxTexture,
   NishGfxView,
+  NishGfxWindowTarget,
   NISHGFX_ERROR_DEVICE_LOST,
-  NISHGFX_DEPTH_ATTACHED,
-  NISHGFX_DEPTH_TEST,
-  NISHGFX_DEPTH_TEST_WRITE,
   NISHGFX_CREATED_BUFFERS,
   NISHGFX_CREATED_TEXTURES,
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
   NISHGFX_EVENT_RESIZED,
+  NISHGFX_FILTER_COMPARE,
   nishgfx_bind_group_buffer,
+  nishgfx_bind_group_depth,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
   nishgfx_bind_group_new_pass,
@@ -133,41 +134,59 @@ import {
   nishgfx_event_read,
   nishgfx_events_poll,
   nishgfx_events_wait,
-  nishgfx_offscreen_create_depth,
+  nishgfx_offscreen_create_samples,
   nishgfx_offscreen_create_format,
   nishgfx_offscreen_release,
+  nishgfx_offscreen_resize,
+  nishgfx_offscreen_srgb_views,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
+  nishgfx_pass_begin_depth,
   nishgfx_pass_draw,
+  nishgfx_pass_draw_indexed,
   nishgfx_pass_end,
   nishgfx_pass_set_bind_group,
   nishgfx_pass_set_bind_group_offset,
+  nishgfx_pass_set_index_buffer,
   nishgfx_pass_set_viewport,
   nishgfx_pass_set_pipeline,
   nishgfx_pass_set_vertex_buffer,
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
-  nishgfx_pipeline_desc_depth,
+  nishgfx_pipeline_desc_cull,
+  nishgfx_pipeline_desc_depth_state,
+  nishgfx_pipeline_desc_instance_attribute,
+  nishgfx_pipeline_desc_instances,
   nishgfx_pipeline_desc_new,
   nishgfx_pipeline_desc_pass_layout,
+  nishgfx_pipeline_desc_samples,
   nishgfx_pipeline_desc_step,
   nishgfx_pipeline_release,
   nishgfx_queue_write_f32,
   nishgfx_queue_write_f32_first,
+  nishgfx_queue_write_u16,
   nishgfx_queue_write_u32,
   nishgfx_sampler_create,
   nishgfx_sampler_release,
   nishgfx_shader_create,
   nishgfx_shader_release,
+  nishgfx_shader_shared,
+  nishgfx_shader_shared_clear,
   nishgfx_surface_acquire,
+  nishgfx_surface_frame,
   nishgfx_surface_present,
   nishgfx_surface_present_mode,
+  nishgfx_surface_srgb,
   nishgfx_adapter_name,
+  nishgfx_adapter_srgb_views,
   nishgfx_texture_create,
   nishgfx_texture_release,
   nishgfx_texture_write,
   nishgfx_window_set_fullscreen,
+  nishgfx_window_target_create,
+  nishgfx_window_target_release,
+  nishgfx_window_target_view,
 } from "nish/gpu/sys"
 import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz, renderDivisor } from "nish/gfx/scale"
 import {
@@ -182,10 +201,14 @@ import {
   GFX_APP_STARTED,
   GFX_APP_STEPS_PER_SECOND,
   GFX_APP_WIDTH,
+  GFX_APP_WINDOW_DEPTH,
+  GFX_APP_WINDOW_SAMPLES,
+  GFX_APP_WINDOW_SRGB,
   GFX_MAX_STEPS_PER_FRAME,
   GFX_RUN_CONTINUOUS,
   GFX_RUN_WAIT_EVENTS,
   gfxTakeRedraw,
+  gfxWindowKnown,
 } from "nish/gfx/clock"
 import {
   GFX_FRAME,
@@ -200,10 +223,14 @@ import {
 import { GFX_MAX_TEXELS, GFX_TEXELS, GFX_TEXTURES } from "nish/gfx/texture"
 import {
   GFX_COMMAND_FLOATS,
-  GFX_DEPTH_OFF,
-  GFX_DEPTH_TEST,
-  GFX_DEPTH_TEST_WRITE,
+  GFX_COMPARE_ALWAYS,
+  GFX_FORMAT_DEPTH24,
+  GFX_FORMAT_DEPTH32F,
+  GFX_FORMAT_NONE,
+  GFX_FORMAT_WINDOW,
   GFX_COMPUTE_UNIFORM_BINDING,
+  GFX_DEPTH_BINDING,
+  GFX_DEPTH_SAMPLER_BINDING,
   GFX_MAX_COMMANDS,
   GFX_MAX_COMPUTES,
   GFX_MAX_INSTANCES,
@@ -217,11 +244,16 @@ import {
   GFX_OP_DISPATCH,
   GFX_OP_WRITE,
   GFX_OP_DRAW,
+  GFX_OP_MESH,
   GFX_OP_PASS,
   GFX_PASS_COMMANDS,
   GFX_PASS_COMMANDS_AT,
   GFX_PASS_COMPUTES_AT,
   GFX_PASS_DRAWS_AT,
+  GFX_PASS_MESHES_AT,
+  GFX_PASS_MESH_INDEX_WORDS_AT,
+  GFX_PASS_MESH_INSTANCE_FLOATS_AT,
+  GFX_PASS_MESH_VERTEX_WORDS_AT,
   GFX_PASS_PRESENT_AT,
   GFX_PASS_READY_AT,
   GFX_PASS_GROUPS_BUILT_AT,
@@ -236,11 +268,20 @@ import {
   GFX_PASS_TARGETS,
   GFX_PASS_TARGETS_AT,
   GFX_PASS_UNIFORMS,
+  GFX_PASS_WINDOW_DEPTH_AT,
+  GFX_PASS_WINDOW_HEIGHT_AT,
+  GFX_PASS_WINDOW_WIDTH_AT,
   GFX_PASS_WRITES,
+  GFX_SHADER_COMPARE_AT,
+  GFX_SHADER_CULL_AT,
+  GFX_SHADER_DEPTH_AT,
   GFX_SHADER_INTS,
+  GFX_SHADER_LAYOUT_AT,
+  GFX_SHADER_SAMPLES_AT,
   GFX_STORAGE_BINDING,
   GFX_TARGET_FLOATS,
   GFX_TARGET_SCENE,
+  GFX_TARGET_WINDOW,
   gfxPassBeginFrame,
   gfxPassComputeBuilt,
   gfxPassComputeEntry,
@@ -250,8 +291,26 @@ import {
   gfxPassSceneFormat,
   gfxPassSceneSize,
   gfxPassShaderBuilt,
+  gfxPassShaderEntry,
   gfxPassShaderSource,
+  gfxPassWindow,
+  gfxPassWindowFrame,
 } from "nish/gfx/pass"
+import {
+  GFX_ATTRIBUTE_INTS,
+  GFX_FRAME_UNIFORM_FLOATS,
+  GFX_MAX_ATTRIBUTES,
+  GFX_MAX_INSTANCE_FLOATS,
+  GFX_MAX_MESHES,
+  GFX_MAX_MESH_FLOATS,
+  GFX_MESH_ATTRIBUTES,
+  GFX_MESH_FRAME,
+  GFX_MESH_INDICES,
+  GFX_MESH_INSTANCES,
+  GFX_MESH_INTS,
+  GFX_MESH_POOL,
+  GFX_MESH_TABLE,
+} from "nish/gfx/mesh"
 import {
   GFX_FRAMEBUFFER,
   GFX_FRAMEBUFFER_LENT,
@@ -276,6 +335,10 @@ import {
   GFX_WINDOW_EVENT_WORDS,
   GFX_WINDOW_QUIT,
   GFX_WINDOW_RESIZED,
+  gfxLockPointer,
+  gfxPointerLockChange,
+  gfxPointerLocked,
+  gfxPushMotion,
   gfxPushWindowEvent,
 } from "nish/gfx/input"
 
@@ -591,8 +654,6 @@ export class App {
   adapter: string
   /** Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. */
   fakeFrameMs: f64
-  /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
-  pixels: u8[]
   /** The lowest scale dynamic resolution draws at, a multiple of 0.0625 from 0.0625 to 1: 0.5 by default. */
   minScale: f64
   /** The highest scale dynamic resolution draws at, and the first: 1 by default. */
@@ -612,6 +673,8 @@ export class App {
    * already in pixels.
    */
   maxPixelRatio: f64
+  /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
+  pixels: u8[]
   /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
   draw: GfxFrameHook
   /** Called `stepsPerSecond` times a second, or never when null. */
@@ -667,6 +730,19 @@ export class App {
    * it, else `GFX_PRESENT_IMMEDIATE`, else Fifo. 0 offscreen.
    */
   presentMode: i32
+  /**
+   * The samples a pixel a pass into the window (`GFX_TARGET_WINDOW`) takes:
+   * 1, the default, or 4, which smooths each edge. With 4 the runner keeps a
+   * multisampled texture of the window's size and resolves it into the window
+   * after the last pass. `runApp` answers 1 for any other count.
+   */
+  windowSamples: i32
+  /**
+   * The depth format a pass into the window tests against:
+   * `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`, or 0, the default, for
+   * none. `runApp` answers 1 for any other value.
+   */
+  windowDepth: i32
   /** Whether the window fills its display. */
   fullscreen: boolean
   /** Whether a frame waits for the display's refresh: true by default. */
@@ -680,6 +756,16 @@ export class App {
    * GPU is slow to draw does not lower the scale.
    */
   dynamicResolution: boolean
+  /**
+   * Draw into the window through its sRGB view: false by default. A shader
+   * then writes linear light, which the GPU blends and resolves before it
+   * encodes it. Not every GPU driver has the view: after `setup`, `runApp`
+   * sets this to whether the GPU encodes what the window's shaders write, so
+   * a `scene` hook that reads false has its shader encode. A native program
+   * with no shader for the window gets no view, and its clears are stored as
+   * its window's format takes them.
+   */
+  windowSrgb: boolean
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -713,6 +799,9 @@ export class App {
     this.presentMode = 0
     this.refreshHz = 0.0
     this.maxPixelRatio = 0.0
+    this.windowSamples = 1
+    this.windowDepth = 0
+    this.windowSrgb = false
     this.adapter = ""
     this.frames = 0
     this.fakeFrameMs = 0.0
@@ -737,6 +826,9 @@ const gfxStoreSettings = (app: App): void => {
   GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
   GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
   GFX_APP[GFX_APP_MAX_PIXEL_RATIO] = app.maxPixelRatio
+  GFX_APP[GFX_APP_WINDOW_SAMPLES] = toF64(app.windowSamples)
+  GFX_APP[GFX_APP_WINDOW_DEPTH] = toF64(app.windowDepth)
+  GFX_APP[GFX_APP_WINDOW_SRGB] = app.windowSrgb ? 1.0 : 0.0
   GFX_APP[GFX_APP_STARTED] = 1.0
 }
 
@@ -803,11 +895,19 @@ export const appScheduler = (app: App): FrameScheduler =>
  *
  * @param app the game
  * @returns 0 when it ran and closed, `GFX_EXIT_NO_ADAPTER` when no GPU
- * adapter answers, or 1 when the GPU failed, after printing why
+ * adapter answers, or 1 when the GPU failed, after printing why, or for a
+ * `windowSamples` or `windowDepth` no window takes
  */
 export const runApp = (app: App): i32 => {
   gfxStoreSettings(app)
+  if (!gfxWindowKnown(app.windowSamples, app.windowDepth)) {
+    console.error("nish/gfx: App.windowSamples is 1 or 4, and App.windowDepth 0 or a depth format")
+    return 1
+  }
   const r = gfxRun(app)
+  // The lock went with the window, and the next window's program asks anew.
+  gfxLockPointer(false)
+  gfxPointerLocked(false)
   if (r.isErr()) {
     const e = r.error
     console.error(`nish/gfx: gpu error ${e.kind}: ${e.message}`)
@@ -1029,6 +1129,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   gfxPassReset()
   gfxPassSceneFormat(toI32(sceneFormat))
   gfxPassSceneSize(toI32(gpu.width), toI32(gpu.height))
+  // Read once: the pipelines setup's shaders get are built for it.
+  const windowDepth: i32 = app.windowDepth
+  gfxPassWindow(toI32(gpu.width), toI32(gpu.height), windowDepth)
   const setup = app.setup
   if (setup !== null) {
     setup()
@@ -1036,6 +1139,17 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   const setUp = native.drainErrors(gpu, message)
   if (setUp !== null) {
     return Err(setUp)
+  }
+  // The window's view is settled before the pipelines that name its format
+  // are built and before the first frame takes a texture of it.
+  GFX_WINDOW_VIEW[0] = 0
+  GFX_WINDOW_VIEW[1] = app.windowSamples
+  if (hooks) {
+    const shaded: boolean = windowShaded()
+    GFX_WINDOW_VIEW[0] = native.windowFormat(gpu, shaded, app.windowSrgb)
+    if (shaded) {
+      app.windowSrgb = windowEncodes(GFX_WINDOW_VIEW[0])
+    }
   }
   // Every shader the setup declared is built before the first frame, and a
   // WGSL error is the shader's, not the run's: gfxShaderError reads it.
@@ -1052,6 +1166,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   using passStorages = new GfxPassStorages(gpu, hooks, message)
   using passComputes = new GfxPassComputes(gpu, passStorages, passKit, message)
   passComputes.attach(passStorages)
+  // The meshes the setup declared go up in one write each buffer.
+  using passMeshes = new GfxPassMeshes(gpu, hooks)
+  using passTargets = new GfxPassTargets(gpu, hooks)
   const built = native.drainErrors(gpu, message)
   if (built !== null) {
     return Err(built)
@@ -1076,13 +1193,20 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
     // Offscreen, the target is the size of this turn's frame, read back
     // into app.pixels when the turn ends.
     using target = createRenderTarget(gpu).orReturn()
+    if (GFX_WINDOW_VIEW[0] === GFX_WINDOW_OFFSCREEN_SRGB) {
+      native.windowSrgbViews(target)
+    }
     using scene = new GfxScene(gpu, scenePipeline, sceneFormat, useOff)
     gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
+    gfxPassWindow(toI32(sceneWidth), toI32(sceneHeight), windowDepth)
     gfxPassForgetGroups()
-    using passTargets = new GfxPassTargets(gpu, hooks)
+    passTargets.resize()
+    using passWindow = new GfxWindowTarget(gpu, hooks)
     // The target the upscale samples, rebound only when the post hook
     // presents another.
     let presented: i32 = GFX_TARGET_SCENE
+    // Whether the last frame drew into the window, at scale 1.
+    let wasWindow = false
     scene.bind(table, atlas, frame, cameraBuffer)
     // The texture gfxPresentPixels lends a caller's buffer to, as tall as
     // this turn's window needs: bound in the shim until the turn ends.
@@ -1167,24 +1291,22 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             return Err(failed)
           }
         }
-        gfxFillTable(words, fbw, fbh)
-        const tabled = native.writeU32(gpu, table, toI32(0), words)
-        if (tabled !== null) {
-          return Err(tabled)
-        }
         const fullWidth: i32 = toI32(sceneWidth)
         const fullHeight: i32 = toI32(sceneHeight)
         // The scene's sides the frame draws, which a pass into the scene or
         // a scaled target covers: the controller's side, then a divisor's
         // share of it, rounded up. The camera shrinks by the divisor only
         // when the frame draws to the scene target the upscale stretches.
-        const dw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
-        const dh: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
+        // After a window frame, which runs at scale 1, the controller's side
+        // waits for a frame the upscale shows.
+        const shrinks: boolean = resizing && !wasWindow
+        const dw: f64 = shrinks && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
+        const dh: f64 = shrinks && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
         const aw: f64 = gfxDivided(dw, divisor)
         const ah: f64 = gfxDivided(dh, divisor)
         const sx: f64 = fullWidth > 0 ? dw / toF64(fullWidth) / (scaled ? toF64(divisor) : 1.0) : 1.0
         const sy: f64 = fullHeight > 0 ? dh / toF64(fullHeight) / (scaled ? toF64(divisor) : 1.0) : 1.0
-        app.scale = resizing ? controller.scale : 1.0
+        app.scale = shrinks ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         // The hooks record the frame's passes, after draw staged its sprites.
         gfxPassBeginFrame(sx)
@@ -1197,25 +1319,37 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
         if (postHook !== null) {
           postHook(sched.clock.alpha)
         }
+        const framebuffer: boolean = fbw > 0 && fbh > 0
         const runs: i32 = GFX_RUNS[0]
+        // The passes replay only when every one can be drawn; otherwise
+        // the frame shows the sprites alone and gfxPassesReady says so.
+        const ready: boolean =
+          scaled &&
+          hooks &&
+          gfxPassesDrawable(
+            passShaders,
+            passComputes,
+            passStorages,
+            passMeshes,
+            passTargets,
+            scene,
+            passWindow
+          )
+        // A frame whose passes draw into the window has no scene to draw and
+        // none to stretch, and a bare one no sprites either: it writes none
+        // of what sprites read.
+        const direct: boolean = ready && gfxPassWindowFrame()
+        wasWindow = direct
+        const bare: boolean = direct && runs <= 0 && !framebuffer
+        if (direct) {
+          app.scale = 1.0
+          GFX_STATUS[GFX_STATUS_SCALE] = app.scale
+        }
         const overlayAt: f64 = GFX_FRAME[GFX_FRAME_OVERLAY]
         let sceneRuns: i32 = overlayAt >= 1.0 ? toI32(overlayAt - 1.0) : runs
         if (sceneRuns < 0 || sceneRuns > runs) {
           sceneRuns = runs
         }
-        if (scaled) {
-          gfxFillCamera(view, 1.0, 1.0)
-          const overlaid = native.writeF32(gpu, overlayCamera, toI32(0), view)
-          if (overlaid !== null) {
-            return Err(overlaid)
-          }
-        }
-        gfxFillCamera(view, sx, sy)
-        const viewed = native.writeF32(gpu, cameraBuffer, toI32(0), view)
-        if (viewed !== null) {
-          return Err(viewed)
-        }
-        const records = gfxUsedRecords()
         const drawn: i32 = app.framesDrawn
         let offset: i32 = 0
         if (drawn > 0) {
@@ -1224,17 +1358,40 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             offset = part * GFX_PART_BYTES
           }
         }
-        for (let c: i32 = 0; c < GFX_CHUNKS; c++) {
-          const first: i32 = c * GFX_CHUNK_RECORDS
-          if (first >= records) {
-            break
+        if (!bare) {
+          gfxFillTable(words, fbw, fbh)
+          const tabled = native.writeU32(gpu, table, toI32(0), words)
+          if (tabled !== null) {
+            return Err(tabled)
           }
-          gfxCopyChunk(chunk, first)
-          const at: i32 = first * GFX_INSTANCE_BYTES
-          if (offset >= 0 && offset <= GFX_RING_LAST_PART) {
-            const staged = native.writeF32(gpu, instances, offset + at, chunk)
-            if (staged !== null) {
-              return Err(staged)
+          if (scaled) {
+            gfxFillCamera(view, 1.0, 1.0)
+            const overlaid = native.writeF32(gpu, overlayCamera, toI32(0), view)
+            if (overlaid !== null) {
+              return Err(overlaid)
+            }
+          }
+          // Only the scene's own sprites read this one.
+          if (!direct) {
+            gfxFillCamera(view, sx, sy)
+            const viewed = native.writeF32(gpu, cameraBuffer, toI32(0), view)
+            if (viewed !== null) {
+              return Err(viewed)
+            }
+          }
+          const records = gfxUsedRecords()
+          for (let c: i32 = 0; c < GFX_CHUNKS; c++) {
+            const first: i32 = c * GFX_CHUNK_RECORDS
+            if (first >= records) {
+              break
+            }
+            gfxCopyChunk(chunk, first)
+            const at: i32 = first * GFX_INSTANCE_BYTES
+            if (offset >= 0 && offset <= GFX_RING_LAST_PART) {
+              const staged = native.writeF32(gpu, instances, offset + at, chunk)
+              if (staged !== null) {
+                return Err(staged)
+              }
             }
           }
         }
@@ -1246,18 +1403,17 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
         // The frame is recorded on the shim's objects directly, as
         // RenderPass and GpuContext.endFrame would, so that a frame boxes no
         // Result and allocates nothing (docs/wp89-gfx.md, section 7).
-        const framebuffer: boolean = fbw > 0 && fbh > 0
         if (scaled) {
-          // The passes replay only when every one can be drawn; otherwise
-          // the frame shows the sprites alone and gfxPassesReady says so.
-          const ready: boolean =
-            hooks && gfxPassesDrawable(passShaders, passComputes, passStorages, passTargets, scene)
           // The groups this frame's replay makes, which a steady chain
           // keeps at 0 after its first frame.
           GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
           if (ready) {
             native.writePassUniforms(gpu, passKit, uniformData, toI32(GFX_PASS_STATE[GFX_PASS_DRAWS_AT]))
-            const split: i32 = toI32(GFX_PASS_STATE[GFX_PASS_SPLIT_AT])
+            passMeshes.writeFrame(gpu, passKit)
+            // A window frame has no scene pass to split its own passes around.
+            const split: i32 = toI32(
+              direct ? GFX_PASS_STATE[GFX_PASS_COMMANDS_AT] : GFX_PASS_STATE[GFX_PASS_SPLIT_AT]
+            )
             const count: i32 = toI32(GFX_PASS_STATE[GFX_PASS_COMMANDS_AT])
             const kept: boolean = GFX_PASS_STATE[GFX_PASS_SCENE_DRAWN_AT] !== 0.0
             // The storage writes all come before the first dispatch, and
@@ -1266,6 +1422,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
             // The dispatches all come before the first pass, so they run
             // before any draw reads what they write.
             gfxReplayDispatches(gpu, count, passComputes)
+            if (direct) {
+              native.takeFrame(gpu, target)
+            }
             gfxReplay(
               gpu,
               toI32(0),
@@ -1275,11 +1434,16 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
               passGroups,
               scene,
               passStorages,
+              passMeshes,
               passKit,
+              passWindow,
+              target,
               aw,
               ah
             )
-            scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, kept, sceneRuns)
+            if (!direct) {
+              scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, kept, sceneRuns)
+            }
             gfxReplay(
               gpu,
               split,
@@ -1289,32 +1453,59 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
               passGroups,
               scene,
               passStorages,
+              passMeshes,
               passKit,
+              passWindow,
+              target,
               aw,
               ah
             )
           } else {
             scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, false, sceneRuns)
           }
-          const show: i32 = ready ? toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]) : GFX_TARGET_SCENE
-          if (show !== presented && passTargets.bindUp(upGroup, show, scene)) {
-            presented = show
+          if (direct) {
+            // Sprites, when there are any, draw over the resolved frame, at
+            // the window's scale.
+            if (!bare) {
+              native.present(
+                gpu,
+                target,
+                true,
+                pipeline,
+                overlayGroup,
+                false,
+                instances,
+                offset,
+                partBytes,
+                framebuffer,
+                pipeline,
+                overlayGroup,
+                toI32(0),
+                toI32(0)
+              )
+            }
+          } else {
+            const show: i32 = ready ? toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]) : GFX_TARGET_SCENE
+            if (show !== presented && passTargets.bindUp(upGroup, show, scene)) {
+              presented = show
+            }
+            native.present(
+              gpu,
+              target,
+              false,
+              upPipeline,
+              upGroup,
+              true,
+              instances,
+              offset,
+              partBytes,
+              false,
+              pipeline,
+              overlayGroup,
+              sceneRuns,
+              runs
+            )
           }
-          native.present(
-            gpu,
-            target,
-            upPipeline,
-            upGroup,
-            true,
-            instances,
-            offset,
-            partBytes,
-            false,
-            pipeline,
-            overlayGroup,
-            sceneRuns,
-            runs
-          )
         } else {
           if (hooks) {
             GFX_PASS_STATE[GFX_PASS_READY_AT] = 0.0
@@ -1322,6 +1513,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
           native.present(
             gpu,
             target,
+            false,
             pipeline,
             group,
             false,
@@ -1340,7 +1532,9 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
           return Err(ended)
         }
         native.countCreated(gpu, app)
-        if (resizing) {
+        // A window frame is not drawn at the controller's scale, so its cost
+        // says nothing about it.
+        if (resizing && !direct) {
           const ms: f64 = app.fakeFrameMs > 0.0 ? app.fakeFrameMs : GFX_CPU[0]
           controller.observe(ms)
         }
@@ -1806,6 +2000,10 @@ class GfxNative {
         break
       }
     }
+    gfxPushMotion()
+    if (playLock()) {
+      sched.request()
+    }
     gfxPlayRumble()
     gfxPlayAudio()
     return quit
@@ -1897,14 +2095,65 @@ class GfxNative {
   }
 
   /**
-   * Records and submits the frame into the window's next image, or the
-   * offscreen target: through the scene, one draw of the upscale and then
+   * Takes the window's next image for the frame's passes to draw into.
+   * Without one, as while the window is minimised, they record nothing.
+   *
+   * @param gpu the context
+   * @param target the frame's target
+   */
+  takeFrame(gpu: GpuContext, target: RenderTarget): void {
+    const s = gpu.surface
+    const o = target.offscreen
+    if (o === null && s !== null) {
+      nishgfx_surface_acquire(s)
+    }
+  }
+
+  /**
+   * Settles which format the window's passes draw in: the window's own, or
+   * its other sRGB form where a shader asks for it. A program with no shader
+   * for the window never asks, because a GPU driver may lack the other form.
+   *
+   * @param gpu the context
+   * @param shaded whether a shader draws into the window
+   * @param srgb whether that shader wants the GPU to encode sRGB
+   * @returns the format, the window's own when the adapter or the format has
+   * no other form, or 0 for a surface no device has configured
+   */
+  windowFormat(gpu: GpuContext, shaded: boolean, srgb: boolean): i32 {
+    const { surface: s, adapter: a } = gpu
+    if (s === null) {
+      return shaded && srgb && a !== null && nishgfx_adapter_srgb_views(a, 0) !== 0
+        ? GFX_WINDOW_OFFSCREEN_SRGB
+        : GFX_WINDOW_OFFSCREEN
+    }
+    if (!shaded || a === null) {
+      return toI32(gpu.colorFormat())
+    }
+    return toI32(nishgfx_surface_srgb(s, a, srgb ? toU32(1) : toU32(0)))
+  }
+
+  /**
+   * Lets the window's passes draw into `target` through its sRGB form.
+   *
+   * @param target the turn's target, whose texture is still empty
+   */
+  windowSrgbViews(target: RenderTarget): void {
+    const offscreen = target.offscreen
+    if (offscreen !== null) {
+      nishgfx_offscreen_srgb_views(offscreen)
+    }
+  }
+
+  /**
+   * Records and submits the frame into `target`'s texture: through the scene, one draw of the upscale and then
    * the overlay's runs, unstyled; without it the framebuffer when one is
    * presented and then one instanced draw a run. It calls the shim as
    * RenderPass does, with nothing to box.
    *
    * @param gpu the context
-   * @param target the frame's target
+   * @param target the frame's target, whose texture this takes unless `over`: with none to take it records nothing
+   * @param over whether the frame's own passes drew into the window, so that this one draws over them
    * @param pipeline the pass's pipeline
    * @param group its bind group 0
    * @param upscale whether the pass is dynamic resolution's upscale
@@ -1920,6 +2169,7 @@ class GfxNative {
   present(
     gpu: GpuContext,
     target: RenderTarget,
+    over: boolean,
     pipeline: RenderPipeline,
     group: BindGroup,
     upscale: boolean,
@@ -1935,12 +2185,11 @@ class GfxNative {
     const d = gpu.device
     const o = target.offscreen
     const s = gpu.surface
-    // Windowed, a null view is a frame to skip: the surface has no texture.
     let view: NishGfxView | null = null
     if (o !== null) {
       view = nishgfx_offscreen_view(o)
     } else if (s !== null) {
-      view = nishgfx_surface_acquire(s)
+      view = over ? nishgfx_surface_frame(s) : nishgfx_surface_acquire(s)
     }
     let e: NishGfxEncoder | null = null
     if (d !== null && view !== null) {
@@ -1951,7 +2200,15 @@ class GfxNative {
     }
     const p = upscale
       ? nishgfx_pass_begin(e, view, 0, 0.0, 0.0, 0.0, 1.0)
-      : nishgfx_pass_begin(e, view, 0, GFX_FRAME[0], GFX_FRAME[1], GFX_FRAME[2], GFX_FRAME[3])
+      : nishgfx_pass_begin(
+          e,
+          view,
+          over ? toU32(1) : toU32(0),
+          GFX_FRAME[0],
+          GFX_FRAME[1],
+          GFX_FRAME[2],
+          GFX_FRAME[3]
+        )
     const rp = pipeline.pipeline
     const g = group.group
     const b = instances.buffer
@@ -2222,27 +2479,30 @@ class GfxScene {
 const GFX_PASS_GROUPS: i32 = 16
 
 /**
- * The pass groups' keys: the targets bound at 1, 2 and 3 and the storage
- * bound at 6 for each of `GFX_PASS_GROUPS` cached groups (-2 for an empty
+ * The pass groups' keys: the targets bound at 1, 2 and 3, the storage bound
+ * at 6 and the target whose depth is bound at 8 for each of `GFX_PASS_GROUPS` cached groups (-2 for an empty
  * one), then the round robin's last slot.
  */
-const GFX_PASS_GROUP_KEYS = new Int32Array(65)
+const GFX_PASS_GROUP_KEYS = new Int32Array(81)
 
 /** The ints of one cached group's key in `GFX_PASS_GROUP_KEYS`. */
-const GFX_PASS_GROUP_KEY_INTS: i32 = 4
+const GFX_PASS_GROUP_KEY_INTS: i32 = 5
 
 /** `GFX_PASS_GROUP_KEYS`'s slot of the group the last miss took. */
-const GFX_PASS_GROUP_CURSOR: i32 = 64
+const GFX_PASS_GROUP_CURSOR: i32 = 80
 // The first float of the last command, `(GFX_MAX_COMMANDS - 1) *
 // GFX_COMMAND_FLOATS`, spelled out: the prover folds a literal, not a
 // product of imported constants.
-const GFX_PASS_LAST_COMMAND: i32 = 2295
+const GFX_PASS_LAST_COMMAND: i32 = 2805
 
 /** The bytes from one pass uniform slot to the next, WebGPU's offset step. */
 const GFX_PASS_SLOT_BYTES: i32 = 256
 
 /** The bytes of the pass uniform buffer: one slot a draw. */
 const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 16384
+
+/** The bytes of binding 7's block, `GFX_FRAME_UNIFORM_FLOATS` floats. */
+const GFX_PASS_FRAME_BYTES: i32 = 1024
 
 /** The floats of the pass uniform buffer, staged to be written. */
 const GFX_PASS_UNIFORM_FLOATS: i32 = 4096
@@ -2262,6 +2522,36 @@ const GFX_COMPUTE_NO_STORAGE: string = "a compute shader needs at least one gfxS
 /** Why a compute shader is dead in a game with no scene or post hook. */
 const GFX_COMPUTE_NO_PASSES: string = "a compute shader needs a scene or post hook"
 
+/**
+ * What a pass into `GFX_TARGET_WINDOW` draws into: the format of the view of
+ * the window's texture it writes, 0 before the runner has asked for one, and
+ * the samples a pixel holds. A shader of `GFX_FORMAT_WINDOW` is built for both.
+ */
+const GFX_WINDOW_VIEW = new Int32Array(2)
+
+/** The format an offscreen frame's window passes write: `RGBA8Unorm`. */
+const GFX_WINDOW_OFFSCREEN: i32 = 0x16
+
+/** `GFX_WINDOW_OFFSCREEN`'s sRGB view: `RGBA8UnormSrgb`. */
+const GFX_WINDOW_OFFSCREEN_SRGB: i32 = 0x17
+
+/** Whether the GPU encodes sRGB as it writes `format`, a window's format. */
+const windowEncodes = (format: i32): boolean =>
+  format === GFX_WINDOW_OFFSCREEN_SRGB || format === GFX_FORMAT_BGRA8_SRGB
+
+/** Whether setup declared a shader that draws into the window. */
+const windowShaded = (): boolean => {
+  for (let i: i32 = 0; i < GFX_MAX_SHADERS; i++) {
+    if (shaderInt(i, toI32(2)) === GFX_FORMAT_WINDOW) {
+      return true
+    }
+  }
+  return false
+}
+
+/** The window's depth format in a pass, or 0 for a window with none. */
+const windowDepthFormat = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_WINDOW_DEPTH_AT])
+
 /** Empties every cached pass group, for targets made again. */
 const gfxPassForgetGroups = (): void => {
   for (let i: i32 = 0; i < GFX_PASS_GROUP_CURSOR && i < toI32(GFX_PASS_GROUP_KEYS.length); i++) {
@@ -2272,44 +2562,236 @@ const gfxPassForgetGroups = (): void => {
   }
 }
 
-/** Whether a declared target carries a depth attachment. */
-const gfxPassTargetDeep = (i: i32): boolean =>
-  gfxPassTargetMade(true, i) && gfxPassTargetU32(i, toI32(4)) !== toU32(0)
+/** Declared target `i`'s depth format, or 0 for one with no depth attachment, which the scene never has. */
+const targetDepthFormat = (i: i32): i32 => {
+  if (i === GFX_TARGET_WINDOW) {
+    return windowDepthFormat()
+  }
+  if (!gfxPassTargetMade(true, i)) {
+    return 0
+  }
+  const format: u32 = gfxPassTargetU32(i, toI32(4))
+  if (format === toU32(GFX_FORMAT_DEPTH24)) {
+    return GFX_FORMAT_DEPTH24
+  }
+  return format === toU32(GFX_FORMAT_DEPTH32F) ? GFX_FORMAT_DEPTH32F : toI32(0)
+}
 
-/** Whether any declared target carries a depth attachment. */
-const gfxPassAnyTargetDeep = (): boolean => {
+/** Whether any declared target of `samples` a pixel carries a depth attachment of `format`. */
+const anyTargetHasDepth = (format: i32, samples: i32): boolean => {
   let any = false
   for (let i: i32 = 0; !any && i < GFX_MAX_TARGETS; i++) {
-    any = gfxPassTargetDeep(i)
+    any = targetDepthFormat(i) === format && targetSampleCount(i) === samples
   }
   return any
 }
 
-/**
- * The shim's depth mode for a shader declared with `depth`, in a pass whose
- * target has a depth attachment: a `GFX_DEPTH_OFF` shader names the
- * attachment and neither tests nor writes it.
- */
-const gfxPassDeepMode = (depth: i32): i32 => {
-  if (depth === GFX_DEPTH_TEST) {
-    return NISHGFX_DEPTH_TEST
+/** Int `field` of shader `i`'s `GFX_PASS_SHADERS` row, of either sign, or 0 for one never declared. */
+const shaderBits = (i: i32, field: i32): i32 => {
+  if (i < 0 || i >= GFX_MAX_SHADERS || field < 0 || field >= GFX_SHADER_INTS) {
+    return 0
   }
-  return depth === GFX_DEPTH_TEST_WRITE ? NISHGFX_DEPTH_TEST_WRITE : NISHGFX_DEPTH_ATTACHED
+  const at: i32 = i * GFX_SHADER_INTS + field
+  if (toF64(i) >= GFX_PASS_STATE[GFX_PASS_SHADERS_AT] || at < 0 || at >= toI32(GFX_PASS_SHADERS.length)) {
+    return 0
+  }
+  return GFX_PASS_SHADERS[at]
+}
+
+/** Int `field` of shader `i`'s `GFX_PASS_SHADERS` row, or 0 for one never declared or a value below 0. */
+const shaderInt = (i: i32, field: i32): i32 => {
+  const value: i32 = shaderBits(i, field)
+  return value < 0 ? toI32(0) : value
+}
+
+/** The first shader declared with shader `i`'s WGSL, whose module the shaders of that source share. */
+const shaderSlot = (i: i32): i32 => {
+  const start: i32 = shaderInt(i, toI32(0))
+  const end: i32 = shaderInt(i, toI32(1))
+  for (let slot: i32 = 0; slot < i && slot < GFX_MAX_SHADERS; slot++) {
+    if (shaderInt(slot, toI32(0)) === start && shaderInt(slot, toI32(1)) === end) {
+      return slot
+    }
+  }
+  return i < 0 ? toI32(0) : i
+}
+
+/**
+ * One shader's compiled WGSL while its pipelines are built. The shim keeps
+ * the module of a slot, so shaders of one source compile it once.
+ */
+class GfxPassModule {
+  /** The module, or null for a shader with none. */
+  readonly module: NishGfxShader | null
+  /** Whether every pipeline asked of it so far built with every setting it was given. */
+  sound: boolean
+
+  /**
+   * Compiles shader `i`'s source, or takes the module an earlier shader of
+   * the same source left.
+   *
+   * @param gpu the context
+   * @param i the shader's id
+   * @param on whether the game declared it
+   */
+  constructor(gpu: GpuContext, i: i32, on: boolean) {
+    const d = gpu.device
+    const source: string = gfxPassShaderSource(i)
+    this.module =
+      on && d !== null && source.indexOf("\u0000") < 0
+        ? nishgfx_shader_shared(d, toU32(shaderSlot(i)), source)
+        : null
+    this.sound = true
+  }
+
+  /** Releases this shader's hold on the module. */
+  [Symbol.dispose](): void {
+    const module = this.module
+    if (module !== null) {
+      nishgfx_shader_release(module)
+    }
+  }
+}
+
+/** One of a shader's pipelines, built from its `GFX_PASS_SHADERS` row and its attributes. */
+class GfxPassBuilt {
+  /** The pipeline, or null when the shader has no such one or it did not build. */
+  readonly pipeline: NishGfxPipeline | null
+
+  /**
+   * Builds the pipeline of shader `i`: its layout, blend, culled faces,
+   * strides, attributes and depth state. A shader that uses no depth names
+   * the attachment of a target that has one, and neither tests nor writes it.
+   *
+   * @param gpu the context
+   * @param source the shader's module
+   * @param i the shader's id
+   * @param on whether the shader has this pipeline
+   * @param depth the depth format of the targets it draws into, or 0 for a target with none
+   */
+  constructor(gpu: GpuContext, source: GfxPassModule, i: i32, on: boolean, depth: i32) {
+    const d = gpu.device
+    const module = source.module
+    const vertex: string = gfxPassShaderEntry(i, false)
+    const fragment: string = gfxPassShaderEntry(i, true)
+    // nishgfx_pipeline_create frees the builder, whether or not it builds; a
+    // setting it refuses fails the shader.
+    const window: boolean = shaderInt(i, toI32(2)) === GFX_FORMAT_WINDOW
+    const format: i32 = window ? GFX_WINDOW_VIEW[0] : shaderInt(i, toI32(2))
+    const samples: i32 = window ? GFX_WINDOW_VIEW[1] : shaderInt(i, GFX_SHADER_SAMPLES_AT)
+    const desc: NishGfxPipelineDesc | null =
+      on && module !== null && vertex.indexOf("\u0000") < 0 && fragment.indexOf("\u0000") < 0
+        ? nishgfx_pipeline_desc_new(
+            module,
+            vertex,
+            fragment,
+            toU32(format),
+            toU64(shaderInt(i, GFX_SHADER_LAYOUT_AT))
+          )
+        : null
+    let set = true
+    if (d !== null && desc !== null) {
+      set = nishgfx_pipeline_desc_pass_layout(desc, d) === 0
+      set = nishgfx_pipeline_desc_samples(desc, toU32(samples)) === 0 && set
+      set = nishgfx_pipeline_desc_blend(desc, toU32(shaderInt(i, toI32(4)))) === 0 && set
+      set = nishgfx_pipeline_desc_cull(desc, toU32(shaderInt(i, GFX_SHADER_CULL_AT))) === 0 && set
+      const stride: i32 = shaderInt(i, GFX_SHADER_LAYOUT_AT + 1)
+      if (stride > 0) {
+        set = nishgfx_pipeline_desc_instances(desc, toU64(stride)) === 0 && set
+      }
+      const count: i32 = shaderInt(i, GFX_SHADER_LAYOUT_AT + 2)
+      for (let a: i32 = 0; a < count && a < GFX_MAX_ATTRIBUTES; a++) {
+        const kind: i32 = attributeInt(i, a, toI32(0))
+        const offset: i32 = attributeInt(i, a, toI32(1))
+        const location: i32 = attributeInt(i, a, toI32(2))
+        const status: i32 =
+          attributeInt(i, a, toI32(3)) === 0
+            ? nishgfx_pipeline_desc_attribute(desc, toU32(kind), toU64(offset), toU32(location))
+            : nishgfx_pipeline_desc_instance_attribute(desc, toU32(kind), toU64(offset), toU32(location))
+        set = status === 0 && set
+      }
+      if (depth > 0) {
+        const uses: boolean = shaderInt(i, GFX_SHADER_DEPTH_AT) !== 0
+        set =
+          nishgfx_pipeline_desc_depth_state(
+            desc,
+            toU32(depth),
+            toU32(uses ? shaderInt(i, GFX_SHADER_COMPARE_AT) : GFX_COMPARE_ALWAYS),
+            toU32(uses ? shaderInt(i, GFX_SHADER_COMPARE_AT + 1) : toI32(0)),
+            uses ? shaderBits(i, GFX_SHADER_COMPARE_AT + 2) : toI32(0),
+            uses ? bitsToF32(shaderBits(i, GFX_SHADER_COMPARE_AT + 3)) : toF32(0.0)
+          ) === 0 && set
+      }
+    }
+    this.pipeline = d !== null && desc !== null ? nishgfx_pipeline_create(d, desc) : null
+    const made = this.pipeline
+    if (!set || (on && made === null)) {
+      source.sound = false
+    }
+  }
+
+  /**
+   * Sets the pipeline on `run`'s pass.
+   *
+   * @param run the pass being recorded
+   * @returns whether there was one to set
+   */
+  setOn(run: GfxPassRun): boolean {
+    const pass = run.pass
+    const p = this.pipeline
+    if (pass === null || p === null) {
+      return false
+    }
+    nishgfx_pass_set_pipeline(pass, p)
+    return true
+  }
+
+  /** Releases the pipeline. */
+  [Symbol.dispose](): void {
+    const p = this.pipeline
+    if (p !== null) {
+      nishgfx_pipeline_release(p)
+    }
+  }
+}
+
+/** Int `field` of attribute `a` of shader `i` in `GFX_MESH_ATTRIBUTES`, or 0 for one outside it or below 0. */
+const attributeInt = (i: i32, a: i32, field: i32): i32 => {
+  if (
+    i < 0 ||
+    i >= GFX_MAX_SHADERS ||
+    a < 0 ||
+    a >= GFX_MAX_ATTRIBUTES ||
+    field < 0 ||
+    field >= GFX_ATTRIBUTE_INTS
+  ) {
+    return 0
+  }
+  const at: i32 = (i * GFX_MAX_ATTRIBUTES + a) * GFX_ATTRIBUTE_INTS + field
+  if (at < 0 || at >= toI32(GFX_MESH_ATTRIBUTES.length)) {
+    return 0
+  }
+  const value: i32 = GFX_MESH_ATTRIBUTES[at]
+  return value < 0 ? toI32(0) : value
 }
 
 /**
  * One shader's pipelines in the pass layout, built once before the first
- * frame: one for a target with no depth attachment, which only a
- * `GFX_DEPTH_OFF` shader has, and one for a target with one, which a
- * `GFX_DEPTH_OFF` shader has only when some target was declared with depth.
+ * frame, one per depth format of the targets it draws into. A shader that
+ * uses depth has the one of its own format. One that does not has one for a
+ * target with no depth, and one for each format some target of its sample
+ * count was declared with. A shader of the window has the one the window's
+ * depth asks for.
  * WGSL the device refuses, or a pipeline it does not make, marks the
  * shader dead with the device's first message, and it is never bound.
  */
 class GfxPassPipeline {
-  /** The pipeline for a target with no depth, or null for none. */
-  readonly pipeline: NishGfxPipeline | null
-  /** The pipeline for a target with depth, or null for none. */
-  readonly deep: NishGfxPipeline | null
+  /** The pipeline for a target with no depth. */
+  readonly pipeline: GfxPassBuilt
+  /** The pipeline for a target with a `GFX_FORMAT_DEPTH24` depth. */
+  readonly depth24: GfxPassBuilt
+  /** The pipeline for a target with a `GFX_FORMAT_DEPTH32F` depth. */
+  readonly depth32: GfxPassBuilt
   /** Whether the shader built and its pipelines may be bound. */
   usable: boolean
 
@@ -2322,47 +2804,24 @@ class GfxPassPipeline {
    */
   constructor(gpu: GpuContext, i: i32, message: u8[]) {
     const d = gpu.device
-    let format: i32 = -1
-    let blend: i32 = 0
-    let depth: i32 = GFX_DEPTH_OFF
-    if (d !== null && i >= 0 && i < GFX_MAX_SHADERS && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]) {
-      const at: i32 = i * GFX_SHADER_INTS + 2
-      if (at >= 0 && at + 3 < toI32(GFX_PASS_SHADERS.length)) {
-        format = GFX_PASS_SHADERS[at]
-        blend = GFX_PASS_SHADERS[at + 2]
-        depth = GFX_PASS_SHADERS[at + 3]
-      }
-    }
-    const source: string = gfxPassShaderSource(i)
-    const module: NishGfxShader | null =
-      d !== null && format >= 0 && source.indexOf("\u0000") < 0 ? nishgfx_shader_create(d, source) : null
-    const flat: boolean = depth === GFX_DEPTH_OFF
-    const deepened: boolean = !flat || gfxPassAnyTargetDeep()
-    // Each builder is freed by nishgfx_pipeline_create, whether or not it
-    // builds; a setting a builder refuses fails the shader below.
-    const flatDesc: NishGfxPipelineDesc | null =
-      module !== null && flat ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0)) : null
-    const deepDesc: NishGfxPipelineDesc | null =
-      module !== null && deepened
-        ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0))
-        : null
-    let set: boolean = blend >= 0
-    if (d !== null && flatDesc !== null) {
-      set = nishgfx_pipeline_desc_pass_layout(flatDesc, d) === 0 && set
-      set = blend >= 0 && nishgfx_pipeline_desc_blend(flatDesc, toU32(blend)) === 0 && set
-    }
-    if (d !== null && deepDesc !== null) {
-      set = nishgfx_pipeline_desc_pass_layout(deepDesc, d) === 0 && set
-      set = blend >= 0 && nishgfx_pipeline_desc_blend(deepDesc, toU32(blend)) === 0 && set
-      set = nishgfx_pipeline_desc_depth(deepDesc, toU32(gfxPassDeepMode(depth))) === 0 && set
-    }
-    this.pipeline = d !== null && flatDesc !== null ? nishgfx_pipeline_create(d, flatDesc) : null
-    this.deep = d !== null && deepDesc !== null ? nishgfx_pipeline_create(d, deepDesc) : null
-    if (module !== null) {
-      nishgfx_shader_release(module)
-    }
+    const declared: boolean = d !== null && i >= 0 && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]
+    const own: i32 = declared ? shaderInt(i, GFX_SHADER_DEPTH_AT) : toI32(0)
+    const window: boolean = declared && shaderInt(i, toI32(2)) === GFX_FORMAT_WINDOW
+    const samples: i32 = shaderInt(i, GFX_SHADER_SAMPLES_AT)
+    const flat: boolean = own === 0
+    const on0: boolean = flat && (!window || windowDepthFormat() === 0)
+    const on24: boolean = window
+      ? (flat || own === GFX_FORMAT_DEPTH24) && windowDepthFormat() === GFX_FORMAT_DEPTH24
+      : own === GFX_FORMAT_DEPTH24 || (flat && anyTargetHasDepth(GFX_FORMAT_DEPTH24, samples))
+    const on32: boolean = window
+      ? (flat || own === GFX_FORMAT_DEPTH32F) && windowDepthFormat() === GFX_FORMAT_DEPTH32F
+      : own === GFX_FORMAT_DEPTH32F || (flat && anyTargetHasDepth(GFX_FORMAT_DEPTH32F, samples))
+    using source = new GfxPassModule(gpu, i, declared)
+    this.pipeline = new GfxPassBuilt(gpu, source, i, on0, toI32(0))
+    this.depth24 = new GfxPassBuilt(gpu, source, i, on24, GFX_FORMAT_DEPTH24)
+    this.depth32 = new GfxPassBuilt(gpu, source, i, on32, GFX_FORMAT_DEPTH32F)
     let built = false
-    if (d !== null && format >= 0) {
+    if (d !== null && declared) {
       gpu.poll()
       if (toI32(message.length) > 0) {
         message[0] = 0
@@ -2370,10 +2829,7 @@ class GfxPassPipeline {
       // The first error is this shader's: its message is kept before the
       // rest are drained into the same bytes.
       let kind = nishgfx_error_next(d, message, toU64(message.length))
-      const flatMade = this.pipeline
-      const deepMade = this.deep
-      built =
-        kind === NISHGFX_ERROR_NONE && set && (!flat || flatMade !== null) && (!deepened || deepMade !== null)
+      built = kind === NISHGFX_ERROR_NONE && source.sound
       gfxPassShaderBuilt(i, built, message)
       while (kind !== NISHGFX_ERROR_NONE) {
         kind = nishgfx_error_next(d, message, toU64(message.length))
@@ -2383,44 +2839,25 @@ class GfxPassPipeline {
   }
 
   /**
-   * Sets the pipeline on `run`'s pass: the one that matches whether the
-   * pass's target has a depth attachment.
+   * Sets the pipeline on `run`'s pass: the one for the depth
+   * format of the pass's target.
    *
    * @param run the pass being recorded
    * @returns whether it was set: false for a shader that did not build, or
    *   that has no pipeline for the pass's target
    */
   setOn(run: GfxPassRun): boolean {
-    const p = run.pass
-    if (!this.usable || p === null) {
+    if (!this.usable) {
       return false
     }
-    if (run.deep) {
-      const dp = this.deep
-      if (dp === null) {
-        return false
-      }
-      nishgfx_pass_set_pipeline(p, dp)
-      return true
+    if (run.depth === GFX_FORMAT_DEPTH24) {
+      return this.depth24.setOn(run)
     }
-    const rp = this.pipeline
-    if (rp === null) {
-      return false
-    }
-    nishgfx_pass_set_pipeline(p, rp)
-    return true
+    return run.depth === GFX_FORMAT_DEPTH32F ? this.depth32.setOn(run) : this.pipeline.setOn(run)
   }
 
-  /** Releases the pipelines. */
   [Symbol.dispose](): void {
-    const dp = this.deep
-    if (dp !== null) {
-      nishgfx_pipeline_release(dp)
-    }
-    const rp = this.pipeline
-    if (rp !== null) {
-      nishgfx_pipeline_release(rp)
-    }
+    // Each pipeline releases its own.
   }
 }
 
@@ -2462,6 +2899,38 @@ class GfxPassShaders {
   readonly p14: GfxPassPipeline
   /** Shader 15's pipeline. */
   readonly p15: GfxPassPipeline
+  /** Shader 16's pipeline. */
+  readonly p16: GfxPassPipeline
+  /** Shader 17's pipeline. */
+  readonly p17: GfxPassPipeline
+  /** Shader 18's pipeline. */
+  readonly p18: GfxPassPipeline
+  /** Shader 19's pipeline. */
+  readonly p19: GfxPassPipeline
+  /** Shader 20's pipeline. */
+  readonly p20: GfxPassPipeline
+  /** Shader 21's pipeline. */
+  readonly p21: GfxPassPipeline
+  /** Shader 22's pipeline. */
+  readonly p22: GfxPassPipeline
+  /** Shader 23's pipeline. */
+  readonly p23: GfxPassPipeline
+  /** Shader 24's pipeline. */
+  readonly p24: GfxPassPipeline
+  /** Shader 25's pipeline. */
+  readonly p25: GfxPassPipeline
+  /** Shader 26's pipeline. */
+  readonly p26: GfxPassPipeline
+  /** Shader 27's pipeline. */
+  readonly p27: GfxPassPipeline
+  /** Shader 28's pipeline. */
+  readonly p28: GfxPassPipeline
+  /** Shader 29's pipeline. */
+  readonly p29: GfxPassPipeline
+  /** Shader 30's pipeline. */
+  readonly p30: GfxPassPipeline
+  /** Shader 31's pipeline. */
+  readonly p31: GfxPassPipeline
 
   /**
    * Builds every declared shader's pipeline.
@@ -2486,6 +2955,28 @@ class GfxPassShaders {
     this.p13 = new GfxPassPipeline(gpu, toI32(13), message)
     this.p14 = new GfxPassPipeline(gpu, toI32(14), message)
     this.p15 = new GfxPassPipeline(gpu, toI32(15), message)
+    this.p16 = new GfxPassPipeline(gpu, toI32(16), message)
+    this.p17 = new GfxPassPipeline(gpu, toI32(17), message)
+    this.p18 = new GfxPassPipeline(gpu, toI32(18), message)
+    this.p19 = new GfxPassPipeline(gpu, toI32(19), message)
+    this.p20 = new GfxPassPipeline(gpu, toI32(20), message)
+    this.p21 = new GfxPassPipeline(gpu, toI32(21), message)
+    this.p22 = new GfxPassPipeline(gpu, toI32(22), message)
+    this.p23 = new GfxPassPipeline(gpu, toI32(23), message)
+    this.p24 = new GfxPassPipeline(gpu, toI32(24), message)
+    this.p25 = new GfxPassPipeline(gpu, toI32(25), message)
+    this.p26 = new GfxPassPipeline(gpu, toI32(26), message)
+    this.p27 = new GfxPassPipeline(gpu, toI32(27), message)
+    this.p28 = new GfxPassPipeline(gpu, toI32(28), message)
+    this.p29 = new GfxPassPipeline(gpu, toI32(29), message)
+    this.p30 = new GfxPassPipeline(gpu, toI32(30), message)
+    this.p31 = new GfxPassPipeline(gpu, toI32(31), message)
+    // The pipelines keep what they need of a module, so the ones shaders
+    // of one source shared are let go.
+    const d = gpu.device
+    if (d !== null) {
+      nishgfx_shader_shared_clear(d)
+    }
   }
 
   /**
@@ -2542,6 +3033,54 @@ class GfxPassShaders {
     }
     if (i === 15) {
       return this.p15.usable
+    }
+    if (i === 16) {
+      return this.p16.usable
+    }
+    if (i === 17) {
+      return this.p17.usable
+    }
+    if (i === 18) {
+      return this.p18.usable
+    }
+    if (i === 19) {
+      return this.p19.usable
+    }
+    if (i === 20) {
+      return this.p20.usable
+    }
+    if (i === 21) {
+      return this.p21.usable
+    }
+    if (i === 22) {
+      return this.p22.usable
+    }
+    if (i === 23) {
+      return this.p23.usable
+    }
+    if (i === 24) {
+      return this.p24.usable
+    }
+    if (i === 25) {
+      return this.p25.usable
+    }
+    if (i === 26) {
+      return this.p26.usable
+    }
+    if (i === 27) {
+      return this.p27.usable
+    }
+    if (i === 28) {
+      return this.p28.usable
+    }
+    if (i === 29) {
+      return this.p29.usable
+    }
+    if (i === 30) {
+      return this.p30.usable
+    }
+    if (i === 31) {
+      return this.p31.usable
     }
     return false
   }
@@ -2602,6 +3141,54 @@ class GfxPassShaders {
     if (i === 15) {
       return this.p15.setOn(run)
     }
+    if (i === 16) {
+      return this.p16.setOn(run)
+    }
+    if (i === 17) {
+      return this.p17.setOn(run)
+    }
+    if (i === 18) {
+      return this.p18.setOn(run)
+    }
+    if (i === 19) {
+      return this.p19.setOn(run)
+    }
+    if (i === 20) {
+      return this.p20.setOn(run)
+    }
+    if (i === 21) {
+      return this.p21.setOn(run)
+    }
+    if (i === 22) {
+      return this.p22.setOn(run)
+    }
+    if (i === 23) {
+      return this.p23.setOn(run)
+    }
+    if (i === 24) {
+      return this.p24.setOn(run)
+    }
+    if (i === 25) {
+      return this.p25.setOn(run)
+    }
+    if (i === 26) {
+      return this.p26.setOn(run)
+    }
+    if (i === 27) {
+      return this.p27.setOn(run)
+    }
+    if (i === 28) {
+      return this.p28.setOn(run)
+    }
+    if (i === 29) {
+      return this.p29.setOn(run)
+    }
+    if (i === 30) {
+      return this.p30.setOn(run)
+    }
+    if (i === 31) {
+      return this.p31.setOn(run)
+    }
     return false
   }
 
@@ -2634,10 +3221,42 @@ const gfxPassTargetU32 = (i: i32, field: i32): u32 => {
   return toU32(GFX_PASS_TARGETS[at])
 }
 
+/** Whether target `i` has no colour, so no draw reads it and no frame shows it. */
+const targetColorless = (i: i32): boolean => gfxPassTargetU32(i, 3) === toU32(GFX_FORMAT_NONE)
+
+/** The samples a pixel of target `i` holds: 4 or 1, and the scene's is always 1. */
+const targetSampleCount = (i: i32): i32 => (gfxPassTargetU32(i, 6) === toU32(4) ? toI32(4) : toI32(1))
+
+/** Whether target `i`'s depth can be bound at 8: a depth format, declared sampled, of one sample a pixel. */
+const targetDepthSampled = (i: i32): boolean =>
+  gfxPassTargetMade(true, i) &&
+  targetDepthFormat(i) !== 0 &&
+  gfxPassTargetU32(i, 5) !== toU32(0) &&
+  targetSampleCount(i) === 1
+
 /**
- * The targets a game declared, made at a window size and made again when
- * it changes.
+ * Whether the pipeline shader `shader`'s row describes fits a pass
+ * into target `target`: the target's own depth format or no depth at all, a
+ * colour format exactly when the target has a colour, and the target's own
+ * samples a pixel. A shader of `GFX_FORMAT_WINDOW` fits the window alone, and
+ * no other shader fits it.
  */
+const shaderFits = (shader: i32, target: i32): boolean => {
+  const depth: i32 = shaderInt(shader, GFX_SHADER_DEPTH_AT)
+  const format: i32 = shaderInt(shader, toI32(2))
+  if (depth !== 0 && depth !== targetDepthFormat(target)) {
+    return false
+  }
+  if (target === GFX_TARGET_WINDOW || format === GFX_FORMAT_WINDOW) {
+    return target === GFX_TARGET_WINDOW && format === GFX_FORMAT_WINDOW
+  }
+  return (
+    (format === GFX_FORMAT_NONE) === targetColorless(target) &&
+    shaderInt(shader, GFX_SHADER_SAMPLES_AT) === targetSampleCount(target)
+  )
+}
+
+/** The targets a game declared, made once and resized with the window. */
 class GfxPassTargets {
   /** Target 0. */
   readonly o0: NishGfxOffscreen | null
@@ -2667,84 +3286,140 @@ class GfxPassTargets {
     const d = gpu.device
     this.o0 =
       gfxPassTargetMade(on, toI32(0)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(0), toI32(0)),
             gfxPassTargetU32(toI32(0), toI32(1)),
             gfxPassTargetU32(toI32(0), toI32(3)),
-            gfxPassTargetU32(toI32(0), toI32(4))
+            gfxPassTargetU32(toI32(0), toI32(4)),
+            gfxPassTargetU32(toI32(0), toI32(5)),
+            gfxPassTargetU32(toI32(0), toI32(6))
           )
         : null
     this.o1 =
       gfxPassTargetMade(on, toI32(1)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(1), toI32(0)),
             gfxPassTargetU32(toI32(1), toI32(1)),
             gfxPassTargetU32(toI32(1), toI32(3)),
-            gfxPassTargetU32(toI32(1), toI32(4))
+            gfxPassTargetU32(toI32(1), toI32(4)),
+            gfxPassTargetU32(toI32(1), toI32(5)),
+            gfxPassTargetU32(toI32(1), toI32(6))
           )
         : null
     this.o2 =
       gfxPassTargetMade(on, toI32(2)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(2), toI32(0)),
             gfxPassTargetU32(toI32(2), toI32(1)),
             gfxPassTargetU32(toI32(2), toI32(3)),
-            gfxPassTargetU32(toI32(2), toI32(4))
+            gfxPassTargetU32(toI32(2), toI32(4)),
+            gfxPassTargetU32(toI32(2), toI32(5)),
+            gfxPassTargetU32(toI32(2), toI32(6))
           )
         : null
     this.o3 =
       gfxPassTargetMade(on, toI32(3)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(3), toI32(0)),
             gfxPassTargetU32(toI32(3), toI32(1)),
             gfxPassTargetU32(toI32(3), toI32(3)),
-            gfxPassTargetU32(toI32(3), toI32(4))
+            gfxPassTargetU32(toI32(3), toI32(4)),
+            gfxPassTargetU32(toI32(3), toI32(5)),
+            gfxPassTargetU32(toI32(3), toI32(6))
           )
         : null
     this.o4 =
       gfxPassTargetMade(on, toI32(4)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(4), toI32(0)),
             gfxPassTargetU32(toI32(4), toI32(1)),
             gfxPassTargetU32(toI32(4), toI32(3)),
-            gfxPassTargetU32(toI32(4), toI32(4))
+            gfxPassTargetU32(toI32(4), toI32(4)),
+            gfxPassTargetU32(toI32(4), toI32(5)),
+            gfxPassTargetU32(toI32(4), toI32(6))
           )
         : null
     this.o5 =
       gfxPassTargetMade(on, toI32(5)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(5), toI32(0)),
             gfxPassTargetU32(toI32(5), toI32(1)),
             gfxPassTargetU32(toI32(5), toI32(3)),
-            gfxPassTargetU32(toI32(5), toI32(4))
+            gfxPassTargetU32(toI32(5), toI32(4)),
+            gfxPassTargetU32(toI32(5), toI32(5)),
+            gfxPassTargetU32(toI32(5), toI32(6))
           )
         : null
     this.o6 =
       gfxPassTargetMade(on, toI32(6)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(6), toI32(0)),
             gfxPassTargetU32(toI32(6), toI32(1)),
             gfxPassTargetU32(toI32(6), toI32(3)),
-            gfxPassTargetU32(toI32(6), toI32(4))
+            gfxPassTargetU32(toI32(6), toI32(4)),
+            gfxPassTargetU32(toI32(6), toI32(5)),
+            gfxPassTargetU32(toI32(6), toI32(6))
           )
         : null
     this.o7 =
       gfxPassTargetMade(on, toI32(7)) && d !== null
-        ? nishgfx_offscreen_create_depth(
+        ? nishgfx_offscreen_create_samples(
             d,
             gfxPassTargetU32(toI32(7), toI32(0)),
             gfxPassTargetU32(toI32(7), toI32(1)),
             gfxPassTargetU32(toI32(7), toI32(3)),
-            gfxPassTargetU32(toI32(7), toI32(4))
+            gfxPassTargetU32(toI32(7), toI32(4)),
+            gfxPassTargetU32(toI32(7), toI32(5)),
+            gfxPassTargetU32(toI32(7), toI32(6))
           )
         : null
+  }
+
+  /**
+   * Gives every target the size `GFX_PASS_TARGETS` holds now. One whose size
+   * has not changed keeps what it holds, so a shadow map of a fixed size
+   * drawn once outlives a resize of the window.
+   */
+  resize(): void {
+    const o0 = this.o0
+    if (o0 !== null) {
+      nishgfx_offscreen_resize(o0, gfxPassTargetU32(toI32(0), toI32(0)), gfxPassTargetU32(toI32(0), toI32(1)))
+    }
+    const o1 = this.o1
+    if (o1 !== null) {
+      nishgfx_offscreen_resize(o1, gfxPassTargetU32(toI32(1), toI32(0)), gfxPassTargetU32(toI32(1), toI32(1)))
+    }
+    const o2 = this.o2
+    if (o2 !== null) {
+      nishgfx_offscreen_resize(o2, gfxPassTargetU32(toI32(2), toI32(0)), gfxPassTargetU32(toI32(2), toI32(1)))
+    }
+    const o3 = this.o3
+    if (o3 !== null) {
+      nishgfx_offscreen_resize(o3, gfxPassTargetU32(toI32(3), toI32(0)), gfxPassTargetU32(toI32(3), toI32(1)))
+    }
+    const o4 = this.o4
+    if (o4 !== null) {
+      nishgfx_offscreen_resize(o4, gfxPassTargetU32(toI32(4), toI32(0)), gfxPassTargetU32(toI32(4), toI32(1)))
+    }
+    const o5 = this.o5
+    if (o5 !== null) {
+      nishgfx_offscreen_resize(o5, gfxPassTargetU32(toI32(5), toI32(0)), gfxPassTargetU32(toI32(5), toI32(1)))
+    }
+    const o6 = this.o6
+    if (o6 !== null) {
+      nishgfx_offscreen_resize(o6, gfxPassTargetU32(toI32(6), toI32(0)), gfxPassTargetU32(toI32(6), toI32(1)))
+    }
+    const o7 = this.o7
+    if (o7 !== null) {
+      nishgfx_offscreen_resize(o7, gfxPassTargetU32(toI32(7), toI32(0)), gfxPassTargetU32(toI32(7), toI32(1)))
+    }
   }
 
   /**
@@ -2886,8 +3561,10 @@ class GfxPassTargets {
  * The passes' lifetime resources, made once before the first frame and
  * only for a game with a scene or post hook: the 1 by 1 texture a binding
  * no target fills samples, binding 5's nearest sampler, the uniform
- * buffer of one 256 byte slot a draw or dispatch, and the 256 byte storage
- * binding 6 reads for a draw with no `gfxStorageBind`.
+ * buffer of one 256 byte slot a draw or dispatch, the 256 byte storage
+ * binding 6 reads for a draw with no `gfxStorageBind`, the block of
+ * `gfxFrameUniform` every draw reads at 7, the 1 by 1 depth of 1 binding 8
+ * reads with no `gfxBindDepth`, and binding 9's comparison sampler.
  */
 class GfxPassKit {
   /** The placeholder texture, or null without passes. */
@@ -2898,9 +3575,15 @@ class GfxPassKit {
   readonly uniforms: NishGfxBuffer | null
   /** Binding 6's placeholder storage, or null without passes. */
   readonly storage: NishGfxBuffer | null
+  /** Binding 7's block, zero until a game fills it, or null without passes. */
+  readonly frame: NishGfxBuffer | null
+  /** Binding 8's placeholder, a depth of 1, or null without passes. */
+  readonly depth: NishGfxOffscreen | null
+  /** Binding 9's sampler, or null without passes. */
+  readonly compare: NishGfxSampler | null
 
   /**
-   * Makes the four when `on`.
+   * Makes all seven when `on`.
    *
    * @param gpu the context
    * @param on whether the game draws passes
@@ -2929,10 +3612,45 @@ class GfxPassKit {
             null
           )
         : null
+    this.frame =
+      on && d !== null
+        ? nishgfx_buffer_new(
+            d,
+            toU64(GFX_PASS_FRAME_BYTES),
+            toU32(GPU_BUFFER_UNIFORM) | toU32(GFX_PASS_COPY_DST),
+            toU32(0),
+            null
+          )
+        : null
+    this.depth =
+      on && d !== null
+        ? nishgfx_offscreen_create_samples(
+            d,
+            toU32(1),
+            toU32(1),
+            toU32(GFX_FORMAT_NONE),
+            toU32(GFX_FORMAT_DEPTH32F),
+            toU32(1),
+            toU32(1)
+          )
+        : null
+    this.compare = on && d !== null ? nishgfx_sampler_create(d, toU32(NISHGFX_FILTER_COMPARE)) : null
+    // A new texture reads zero, which would put everything in shadow: a pass
+    // with no draw clears it to 1, the far side.
+    const o = this.depth
+    const v: NishGfxView | null = o !== null ? nishgfx_offscreen_view(o) : null
+    const e: NishGfxEncoder | null = d !== null && v !== null ? nishgfx_encoder_create(d) : null
+    if (e !== null && v !== null) {
+      const far: NishGfxPass | null = nishgfx_pass_begin_depth(e, v, 0, 0.0, 0.0, 0.0, 0.0, 1.0)
+      if (far !== null) {
+        nishgfx_pass_end(far)
+      }
+      nishgfx_encoder_finish(e)
+    }
   }
 
   /**
-   * Whether the device gave it all four.
+   * Whether the device gave it all seven.
    *
    * @returns false when it refused one, or without passes
    */
@@ -2941,11 +3659,26 @@ class GfxPassKit {
     const n = this.nearest
     const u = this.uniforms
     const st = this.storage
-    return t !== null && n !== null && u !== null && st !== null
+    const f = this.frame
+    const o = this.depth
+    const c = this.compare
+    return t !== null && n !== null && u !== null && st !== null && f !== null && o !== null && c !== null
   }
 
   /** Releases what was made. */
   [Symbol.dispose](): void {
+    const c = this.compare
+    if (c !== null) {
+      nishgfx_sampler_release(c)
+    }
+    const o = this.depth
+    if (o !== null) {
+      nishgfx_offscreen_release(o)
+    }
+    const f = this.frame
+    if (f !== null) {
+      nishgfx_buffer_release(f)
+    }
     const st = this.storage
     if (st !== null) {
       nishgfx_buffer_release(st)
@@ -3588,7 +4321,8 @@ class GfxPassComputes {
 
 /**
  * One cached pass group: the samplers and the uniform block bound once,
- * the three textures and the storage at 6 bound when a draw takes it.
+ * the three textures, the storage at 6 and the depth at 8 bound when a draw
+ * takes it.
  */
 class GfxPassGroup {
   /** The group, or null without passes. */
@@ -3600,7 +4334,7 @@ class GfxPassGroup {
    * @param gpu the context
    * @param on whether the game draws passes
    * @param linear binding 0's sampler
-   * @param kit binding 5's sampler and the uniform blocks, bound at 4 with an offset a draw
+   * @param kit binding 5's sampler, the uniform blocks, bound at 4 with an offset a draw, binding 7's block and binding 9's sampler
    */
   constructor(gpu: GpuContext, on: boolean, linear: Sampler, kit: GfxPassKit) {
     const d = gpu.device
@@ -3608,16 +4342,20 @@ class GfxPassGroup {
     const ns = kit.nearest
     const u = kit.uniforms
     const st = kit.storage
+    const f = kit.frame
+    const cs = kit.compare
     this.group =
-      on && d !== null && ls !== null && ns !== null && u !== null && st !== null
+      on && d !== null && ls !== null && ns !== null && u !== null && st !== null && f !== null && cs !== null
         ? nishgfx_bind_group_new_pass(d)
         : null
     const g = this.group
-    if (g !== null && ls !== null && ns !== null && u !== null && st !== null) {
+    if (g !== null && ls !== null && ns !== null && u !== null && st !== null && f !== null && cs !== null) {
       nishgfx_bind_group_sampler(g, 0, ls)
       nishgfx_bind_group_sampler(g, 5, ns)
       nishgfx_bind_group_buffer(g, 4, u, toU64(0), toU64(GFX_PASS_BLOCK_BYTES))
       nishgfx_bind_group_buffer(g, toU32(GFX_STORAGE_BINDING), st, toU64(0), toU64(0))
+      nishgfx_bind_group_buffer(g, 7, f, toU64(0), toU64(0))
+      nishgfx_bind_group_sampler(g, toU32(GFX_DEPTH_SAMPLER_BINDING), cs)
     }
   }
 
@@ -3699,6 +4437,61 @@ class GfxPassGroup {
     if (t === 7) {
       const o = targets.o7
       return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    return false
+  }
+
+  /**
+   * Binds target `t`'s depth at `GFX_DEPTH_BINDING`: the placeholder for -1.
+   *
+   * @param t the target's id
+   * @param targets the declared targets
+   * @param kit the passes' resources, whose placeholder depth a draw with none reads
+   * @returns whether it was bound: false for a target whose depth is not sampled
+   */
+  bindDepth(t: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean {
+    const g = this.group
+    if (g === null) {
+      return false
+    }
+    if (t === -1) {
+      const placeholder = kit.depth
+      return placeholder !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), placeholder) === 0
+    }
+    if (!targetDepthSampled(t)) {
+      return false
+    }
+    if (t === 0) {
+      const o = targets.o0
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
+    }
+    if (t === 1) {
+      const o = targets.o1
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
+    }
+    if (t === 2) {
+      const o = targets.o2
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
+    }
+    if (t === 3) {
+      const o = targets.o3
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
+    }
+    if (t === 4) {
+      const o = targets.o4
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
+    }
+    if (t === 5) {
+      const o = targets.o5
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
+    }
+    if (t === 6) {
+      const o = targets.o6
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
+    }
+    if (t === 7) {
+      const o = targets.o7
+      return o !== null && nishgfx_bind_group_depth(g, toU32(GFX_DEPTH_BINDING), o) === 0
     }
     return false
   }
@@ -3912,14 +4705,72 @@ class GfxPassGroups {
   }
 
   /**
-   * The cached group with `b1`, `b2` and `b3` bound at 1, 2 and 3 and
-   * storage `b4` at 6: a hit reuses one, a miss rebinds the next slot
-   * round robin and counts.
+   * Binds target `t`'s depth at 8 in cached group `k`.
+   *
+   * @returns whether it was bound
+   */
+  bindDepthAt(k: i32, t: i32, targets: GfxPassTargets, kit: GfxPassKit): boolean {
+    if (k === 0) {
+      return this.g0.bindDepth(t, targets, kit)
+    }
+    if (k === 1) {
+      return this.g1.bindDepth(t, targets, kit)
+    }
+    if (k === 2) {
+      return this.g2.bindDepth(t, targets, kit)
+    }
+    if (k === 3) {
+      return this.g3.bindDepth(t, targets, kit)
+    }
+    if (k === 4) {
+      return this.g4.bindDepth(t, targets, kit)
+    }
+    if (k === 5) {
+      return this.g5.bindDepth(t, targets, kit)
+    }
+    if (k === 6) {
+      return this.g6.bindDepth(t, targets, kit)
+    }
+    if (k === 7) {
+      return this.g7.bindDepth(t, targets, kit)
+    }
+    if (k === 8) {
+      return this.g8.bindDepth(t, targets, kit)
+    }
+    if (k === 9) {
+      return this.g9.bindDepth(t, targets, kit)
+    }
+    if (k === 10) {
+      return this.g10.bindDepth(t, targets, kit)
+    }
+    if (k === 11) {
+      return this.g11.bindDepth(t, targets, kit)
+    }
+    if (k === 12) {
+      return this.g12.bindDepth(t, targets, kit)
+    }
+    if (k === 13) {
+      return this.g13.bindDepth(t, targets, kit)
+    }
+    if (k === 14) {
+      return this.g14.bindDepth(t, targets, kit)
+    }
+    if (k === 15) {
+      return this.g15.bindDepth(t, targets, kit)
+    }
+    return false
+  }
+
+  /**
+   * The cached group with `b1`, `b2` and `b3` bound at 1, 2 and 3, storage
+   * `b4` at 6 and the depth of `b5` at 8: a hit reuses one, a miss rebinds
+   * the next slot round robin and counts.
    *
    * @param b1 the target at binding 1, -1 for the placeholder
    * @param b2 the target at binding 2
    * @param b3 the target at binding 3
    * @param b4 the storage at binding 6, -1 for the placeholder
+   * @param b5 the target whose depth is at binding 8, -1 for the placeholder
    * @param targets the declared targets
    * @param scene the scene
    * @param storages the declared storages
@@ -3931,6 +4782,7 @@ class GfxPassGroups {
     b2: i32,
     b3: i32,
     b4: i32,
+    b5: i32,
     targets: GfxPassTargets,
     scene: GfxScene,
     storages: GfxPassStorages,
@@ -3940,11 +4792,12 @@ class GfxPassGroups {
       const at: i32 = k * GFX_PASS_GROUP_KEY_INTS
       if (
         at >= 0 &&
-        at + 3 < toI32(GFX_PASS_GROUP_KEYS.length) &&
+        at + 4 < toI32(GFX_PASS_GROUP_KEYS.length) &&
         GFX_PASS_GROUP_KEYS[at] === b1 &&
         GFX_PASS_GROUP_KEYS[at + 1] === b2 &&
         GFX_PASS_GROUP_KEYS[at + 2] === b3 &&
-        GFX_PASS_GROUP_KEYS[at + 3] === b4
+        GFX_PASS_GROUP_KEYS[at + 3] === b4 &&
+        GFX_PASS_GROUP_KEYS[at + 4] === b5
       ) {
         return k
       }
@@ -3963,17 +4816,18 @@ class GfxPassGroups {
     GFX_PASS_GROUP_KEYS[GFX_PASS_GROUP_CURSOR] = k
     GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] + 1.0
     const at: i32 = k * GFX_PASS_GROUP_KEY_INTS
-    if (at < 0 || at + 3 >= toI32(GFX_PASS_GROUP_KEYS.length)) {
+    if (at < 0 || at + 4 >= toI32(GFX_PASS_GROUP_KEYS.length)) {
       return -1
     }
-    // The slot is empty until all four are bound, so a failed bind is
+    // The slot is empty until all five are bound, so a failed bind is
     // never taken for a hit.
     GFX_PASS_GROUP_KEYS[at] = -2
     if (
       !this.bindAt(k, toI32(1), b1, targets, scene, kit) ||
       !this.bindAt(k, toI32(2), b2, targets, scene, kit) ||
       !this.bindAt(k, toI32(3), b3, targets, scene, kit) ||
-      !this.bindStorageAt(k, b4, storages, kit)
+      !this.bindStorageAt(k, b4, storages, kit) ||
+      !this.bindDepthAt(k, b5, targets, kit)
     ) {
       return -1
     }
@@ -3981,6 +4835,7 @@ class GfxPassGroups {
     GFX_PASS_GROUP_KEYS[at + 1] = b2
     GFX_PASS_GROUP_KEYS[at + 2] = b3
     GFX_PASS_GROUP_KEYS[at + 3] = b4
+    GFX_PASS_GROUP_KEYS[at + 4] = b5
     return k
   }
 
@@ -4074,7 +4929,8 @@ class GfxPassEncoder {
  * The side of `t` a pass into it draws, from its top left: the scene's
  * active side for the scene, `ceil(active ÷ divisor)` for a scaled target,
  * at least 1 and at most its whole side, and a fixed-size target's whole
- * side. 0 for a target that is not declared.
+ * side. The window is drawn whole whatever the scale. 0 for a target that is
+ * not declared.
  *
  * @param t the pass's target
  * @param active the scene's side the frame draws, at its scale
@@ -4084,6 +4940,9 @@ class GfxPassEncoder {
 const gfxPassActiveSide = (t: i32, active: f64, height: boolean): f64 => {
   if (t === GFX_TARGET_SCENE) {
     return active
+  }
+  if (t === GFX_TARGET_WINDOW) {
+    return height ? GFX_PASS_STATE[GFX_PASS_WINDOW_HEIGHT_AT] : GFX_PASS_STATE[GFX_PASS_WINDOW_WIDTH_AT]
   }
   if (t < 0 || t >= GFX_MAX_TARGETS) {
     return 0.0
@@ -4124,12 +4983,86 @@ class GfxComputeRun {
   }
 }
 
+/**
+ * What the passes into the window draw into besides the window's own texture:
+ * its multisampled colour and its depth, for one size of the window.
+ */
+class GfxWindowTarget {
+  /** The attachments, or null for a program with no hooks or when the device refused them. */
+  readonly target: NishGfxWindowTarget | null
+
+  /**
+   * Makes them at the size of the window when `on`.
+   *
+   * @param gpu the context
+   * @param on whether the program has hooks, whose passes may draw into the window
+   */
+  constructor(gpu: GpuContext, on: boolean) {
+    const d = gpu.device
+    this.target =
+      on && d !== null
+        ? nishgfx_window_target_create(
+            d,
+            toU32(gpu.width),
+            toU32(gpu.height),
+            toU32(GFX_WINDOW_VIEW[0]),
+            toU32(windowDepthFormat()),
+            toU32(GFX_WINDOW_VIEW[1])
+          )
+        : null
+  }
+
+  /** Whether the device made them. */
+  has(): boolean {
+    const t = this.target
+    return t !== null
+  }
+
+  /** Releases them. */
+  [Symbol.dispose](): void {
+    const t = this.target
+    if (t !== null) {
+      nishgfx_window_target_release(t)
+    }
+  }
+}
+
+/**
+ * Whether the pass at `at` is the frame's last into the window: the one that
+ * resolves its samples and keeps neither them nor the depth.
+ *
+ * @param at the pass command's first float in `GFX_PASS_COMMANDS`
+ */
+const lastWindowPass = (at: i32): boolean => {
+  const count: f64 = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
+  if (at < 0 || at > GFX_PASS_LAST_COMMAND) {
+    return true
+  }
+  const next: i32 = at / GFX_COMMAND_FLOATS + 1
+  for (let c: i32 = next; c >= 0 && c < GFX_MAX_COMMANDS && toF64(c) < count; c++) {
+    const later: i32 = c * GFX_COMMAND_FLOATS
+    if (
+      later >= 0 &&
+      later + 1 < toI32(GFX_PASS_COMMANDS.length) &&
+      GFX_PASS_COMMANDS[later] === toF64(GFX_OP_PASS) &&
+      GFX_PASS_COMMANDS[later + 1] === toF64(GFX_TARGET_WINDOW)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 /** One recorded pass of a frame, ended when it is disposed. */
 class GfxPassRun {
   /** The pass, or null for a target that was not made. */
   readonly pass: NishGfxPass | null
-  /** Whether the pass's target has a depth attachment. */
-  readonly deep: boolean
+  /** The depth format of the pass's target, or 0 for one with no depth attachment. */
+  readonly depth: i32
+  /** The mesh whose vertices are set, or -1 before the pass's first mesh draw. */
+  mesh: i32
+  /** The shader whose pipeline is set, or -1 before the pass's first draw. */
+  shader: i32
 
   /**
    * Begins the pass command `at` of `GFX_PASS_COMMANDS` records.
@@ -4137,6 +5070,9 @@ class GfxPassRun {
    * @param enc the frame's encoder
    * @param targets the declared targets
    * @param scene the scene
+   * @param window what a pass into the window draws into besides the frame's own texture
+   * @param gpu the context, whose surface has the window's texture this frame
+   * @param shown the frame's target, which has it without a window
    * @param at the command's first float
    * @param activeWidth the scene's width the frame draws, at its scale
    * @param activeHeight the scene's height the frame draws, at its scale
@@ -4145,6 +5081,9 @@ class GfxPassRun {
     enc: GfxPassEncoder,
     targets: GfxPassTargets,
     scene: GfxScene,
+    window: GfxWindowTarget,
+    gpu: GpuContext,
+    shown: RenderTarget,
     at: i32,
     activeWidth: f64,
     activeHeight: f64
@@ -4156,19 +5095,35 @@ class GfxPassRun {
     let g: f64 = 0.0
     let b: f64 = 0.0
     let a: f64 = 0.0
-    if (at >= 0 && at <= GFX_PASS_LAST_COMMAND && at + 7 <= toI32(GFX_PASS_COMMANDS.length)) {
+    let clearDepth: f64 = 1.0
+    if (at >= 0 && at <= GFX_PASS_LAST_COMMAND && at + 8 <= toI32(GFX_PASS_COMMANDS.length)) {
       t = toI32(GFX_PASS_COMMANDS[at + 1])
       keep = GFX_PASS_COMMANDS[at + 2] !== 0.0 ? toU32(1) : toU32(0)
       r = GFX_PASS_COMMANDS[at + 3]
       g = GFX_PASS_COMMANDS[at + 4]
       b = GFX_PASS_COMMANDS[at + 5]
       a = GFX_PASS_COMMANDS[at + 6]
+      clearDepth = GFX_PASS_COMMANDS[at + 7]
     }
     let v: NishGfxView | null = null
     if (t === GFX_TARGET_SCENE) {
       const s = scene.offscreen
       if (s !== null) {
         v = nishgfx_offscreen_view(s)
+      }
+    }
+    if (t === GFX_TARGET_WINDOW) {
+      const w = window.target
+      const surface = gpu.surface
+      const offscreen = shown.offscreen
+      let f: NishGfxView | null = null
+      if (offscreen !== null) {
+        f = nishgfx_offscreen_view(offscreen)
+      } else if (surface !== null) {
+        f = nishgfx_surface_frame(surface)
+      }
+      if (w !== null && f !== null) {
+        v = nishgfx_window_target_view(w, f, lastWindowPass(at) ? toU32(1) : toU32(0))
       }
     }
     if (t === 0) {
@@ -4219,8 +5174,10 @@ class GfxPassRun {
         v = nishgfx_offscreen_view(o)
       }
     }
-    this.pass = e !== null && v !== null ? nishgfx_pass_begin(e, v, keep, r, g, b, a) : null
-    this.deep = gfxPassTargetDeep(t)
+    this.pass = e !== null && v !== null ? nishgfx_pass_begin_depth(e, v, keep, r, g, b, a, clearDepth) : null
+    this.depth = targetDepthFormat(t)
+    this.mesh = -1
+    this.shader = -1
     // The draws cover the part of the target the frame's scale draws, so
     // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
     const w: f64 = gfxPassActiveSide(t, activeWidth, false)
@@ -4254,9 +5211,261 @@ class GfxPassRun {
 }
 
 /**
+ * What `nish/gfx/mesh` draws from: the vertices and 16-bit indices of
+ * every mesh declared in `App.setup`, uploaded once, and the instances of
+ * a frame. A game that declares no mesh makes none of the three buffers.
+ */
+class GfxPassMeshes {
+  /** Every mesh's vertices, or null without meshes. */
+  readonly vertices: NishGfxBuffer | null
+  /** Every mesh's indices, or null without meshes. */
+  readonly indices: NishGfxBuffer | null
+  /** The frame's instances, or null without meshes. */
+  readonly instances: NishGfxBuffer | null
+  /** `GFX_MESH_INSTANCES` is copied here to be written: module storage does not lend. */
+  private readonly staged: f32[]
+  /** The block binding 7 holds, so that a frame that changes none of it writes none. */
+  private readonly frame: f32[]
+  /** The floats `vertices` holds. */
+  private readonly heldFloats: f64
+  /** The 16-bit indices `indices` holds. */
+  private readonly heldIndices: f64
+
+  /**
+   * Uploads the declared meshes when `on`, and marks each one drawable.
+   *
+   * @param gpu the context
+   * @param on whether the game draws passes
+   */
+  constructor(gpu: GpuContext, on: boolean) {
+    const d = gpu.device
+    const count: f64 = GFX_PASS_STATE[GFX_PASS_MESHES_AT]
+    const floats: i32 = toI32(GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT])
+    const words: i32 = toI32(GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT])
+    const vertexFloats: i32 = floats > 0 && floats <= GFX_MAX_MESH_FLOATS ? floats : toI32(0)
+    const indexWords: i32 = words > 0 && words <= 16384 ? words : toI32(0)
+    const any: boolean = on && d !== null && count > 0.0 && vertexFloats > 0 && indexWords > 0
+    this.vertices =
+      any && d !== null
+        ? nishgfx_buffer_new(
+            d,
+            toU64(vertexFloats) * toU64(4),
+            toU32(GPU_BUFFER_VERTEX) | toU32(GFX_PASS_COPY_DST),
+            toU32(0),
+            null
+          )
+        : null
+    this.indices =
+      any && d !== null
+        ? nishgfx_buffer_new(
+            d,
+            toU64(indexWords) * toU64(4),
+            toU32(GPU_BUFFER_INDEX) | toU32(GFX_PASS_COPY_DST),
+            toU32(0),
+            null
+          )
+        : null
+    this.instances =
+      any && d !== null
+        ? nishgfx_buffer_new(
+            d,
+            toU64(GFX_MAX_INSTANCE_FLOATS * 4),
+            toU32(GPU_BUFFER_VERTEX) | toU32(GFX_PASS_COPY_DST),
+            toU32(0),
+            null
+          )
+        : null
+    this.staged = any ? new Array<f32>(65536) : new Array<f32>(0)
+    this.frame = on ? new Array<f32>(256) : new Array<f32>(0)
+    this.heldFloats = any ? toF64(vertexFloats) : 0.0
+    this.heldIndices = any ? toF64(indexWords) * 2.0 : 0.0
+    const v = this.vertices
+    if (d === null || v === null || vertexFloats < 1 || indexWords < 1 || indexWords > 16384) {
+      return
+    }
+    const pool = new Array<f32>(vertexFloats)
+    for (
+      let i: i32 = 0;
+      i < GFX_MAX_MESH_FLOATS && i < toI32(pool.length) && i < toI32(GFX_MESH_POOL.length);
+      i++
+    ) {
+      pool[i] = GFX_MESH_POOL[i]
+    }
+    nishgfx_queue_write_f32(d, v, toU64(0), pool, toU64(pool.length))
+    const x = this.indices
+    if (x === null) {
+      return
+    }
+    const halves: u16[] = []
+    for (let w: i32 = 0; w < indexWords && w < 16384 && w < toI32(GFX_MESH_INDICES.length); w++) {
+      const pair: i32 = GFX_MESH_INDICES[w]
+      halves.push(toU16(pair & 0xffff))
+      halves.push(toU16((pair >>> 16) & 0xffff))
+    }
+    nishgfx_queue_write_u16(d, x, toU64(0), halves, toU64(halves.length))
+    for (let m: i32 = 0; m < GFX_MAX_MESHES && toF64(m) < count; m++) {
+      const at: i32 = m * GFX_MESH_INTS
+      if (at >= 0 && at + 5 < toI32(GFX_MESH_TABLE.length)) {
+        GFX_MESH_TABLE[at + 5] = 1
+      }
+    }
+  }
+
+  /**
+   * Writes what the frame's draws read: the instance floats they use, in
+   * one write, and binding 7's block when it changed.
+   *
+   * @param gpu the context
+   * @param kit the passes' resources, which hold binding 7's buffer
+   */
+  writeFrame(gpu: GpuContext, kit: GfxPassKit): void {
+    const d = gpu.device
+    const f = kit.frame
+    if (d === null || f === null) {
+      return
+    }
+    const frame = this.frame
+    let changed = false
+    for (
+      let i: i32 = 0;
+      i < GFX_FRAME_UNIFORM_FLOATS && i < toI32(frame.length) && i < toI32(GFX_MESH_FRAME.length);
+      i++
+    ) {
+      const value: f32 = GFX_MESH_FRAME[i]
+      changed = changed || frame[i] !== value
+      frame[i] = value
+    }
+    if (changed) {
+      nishgfx_queue_write_f32(d, f, toU64(0), frame, toU64(frame.length))
+    }
+    const b = this.instances
+    const used: i32 = toI32(GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT])
+    if (b === null || used < 1 || used > GFX_MAX_INSTANCE_FLOATS) {
+      return
+    }
+    const staged = this.staged
+    for (
+      let i: i32 = 0;
+      i < used &&
+      i < GFX_MAX_INSTANCE_FLOATS &&
+      i < toI32(staged.length) &&
+      i < toI32(GFX_MESH_INSTANCES.length);
+      i++
+    ) {
+      staged[i] = GFX_MESH_INSTANCES[i]
+    }
+    nishgfx_queue_write_f32_first(d, b, toU64(0), staged, toU64(staged.length), toU64(used))
+  }
+
+  /**
+   * Whether mesh draw command `at` can be drawn: a mesh whose vertices and
+   * indices lie inside the buffers the device holds, instances inside what
+   * the frame uploads, and a largest index that is a vertex at the shader's
+   * stride.
+   *
+   * @param at the command's first float in `GFX_PASS_COMMANDS`
+   * @returns whether the runner may make the draw
+   */
+  drawable(at: i32): boolean {
+    const b = this.instances
+    if (at < 0 || at + 9 >= toI32(GFX_PASS_COMMANDS.length) || b === null) {
+      return false
+    }
+    const shader: i32 = toI32(GFX_PASS_COMMANDS[at + 1])
+    const mesh: i32 = toI32(GFX_PASS_COMMANDS[at + 2])
+    const instances: f64 = GFX_PASS_COMMANDS[at + 7]
+    const first: f64 = GFX_PASS_COMMANDS[at + 9]
+    const vertexFloats: f64 = toF64(shaderInt(shader, GFX_SHADER_LAYOUT_AT)) / 4.0
+    const instanceFloats: f64 = toF64(shaderInt(shader, GFX_SHADER_LAYOUT_AT + 1)) / 4.0
+    if (mesh < 0 || mesh >= GFX_MAX_MESHES || !(vertexFloats > 0.0) || !(first >= 0.0)) {
+      return false
+    }
+    const row: i32 = mesh * GFX_MESH_INTS
+    if (row + 5 >= toI32(GFX_MESH_TABLE.length)) {
+      return false
+    }
+    const start: f64 = toF64(GFX_MESH_TABLE[row])
+    const floats: f64 = toF64(GFX_MESH_TABLE[row + 1])
+    const firstIndex: f64 = toF64(GFX_MESH_TABLE[row + 2])
+    const indices: f64 = toF64(GFX_MESH_TABLE[row + 3])
+    return (
+      GFX_MESH_TABLE[row + 5] === 1 &&
+      start >= 0.0 &&
+      floats >= 1.0 &&
+      start + floats <= this.heldFloats &&
+      firstIndex >= 0.0 &&
+      indices >= 1.0 &&
+      firstIndex + indices <= this.heldIndices &&
+      (toF64(GFX_MESH_TABLE[row + 4]) + 1.0) * vertexFloats <= floats &&
+      (first + instances) * instanceFloats <= GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT]
+    )
+  }
+
+  /**
+   * Draws `mesh` in `run`'s pass with the pipeline and group set on it. The
+   * index and instance buffers are set by the pass's first mesh, and a
+   * change of mesh moves only where its vertices start.
+   *
+   * @param run the pass being recorded
+   * @param mesh the mesh's id
+   * @param first the first instance
+   * @param instances the instance count
+   */
+  drawOn(run: GfxPassRun, mesh: i32, first: f64, instances: f64): void {
+    const p = run.pass
+    const v = this.vertices
+    if (p === null || v === null || mesh < 0 || mesh >= GFX_MAX_MESHES) {
+      return
+    }
+    const row: i32 = mesh * GFX_MESH_INTS
+    if (row + 5 >= toI32(GFX_MESH_TABLE.length)) {
+      return
+    }
+    const start: i32 = GFX_MESH_TABLE[row]
+    const firstIndex: i32 = GFX_MESH_TABLE[row + 2]
+    const indices: i32 = GFX_MESH_TABLE[row + 3]
+    if (start < 0 || firstIndex < 0 || indices < 1 || !(first >= 0.0) || !(instances >= 1.0)) {
+      return
+    }
+    if (run.mesh < 0) {
+      const x = this.indices
+      if (x !== null) {
+        nishgfx_pass_set_index_buffer(p, x, toU32(GPU_INDEX_U16), toU64(0), toU64(0))
+      }
+      const b = this.instances
+      if (b !== null) {
+        nishgfx_pass_set_vertex_buffer(p, toU32(1), b, toU64(0), toU64(0))
+      }
+    }
+    if (run.mesh !== mesh) {
+      nishgfx_pass_set_vertex_buffer(p, toU32(0), v, toU64(start) * toU64(4), toU64(0))
+      run.mesh = mesh
+    }
+    nishgfx_pass_draw_indexed(p, toU32(indices), toU32(instances), toU32(firstIndex), toI32(0), toU32(first))
+  }
+
+  /** Releases the buffers. */
+  [Symbol.dispose](): void {
+    const b = this.instances
+    if (b !== null) {
+      nishgfx_buffer_release(b)
+    }
+    const x = this.indices
+    if (x !== null) {
+      nishgfx_buffer_release(x)
+    }
+    const v = this.vertices
+    if (v !== null) {
+      nishgfx_buffer_release(v)
+    }
+  }
+}
+
+/**
  * Whether the frame's recorded passes can all be drawn: every pass's
- * target, every draw's pipeline, bound targets and storage and every
- * dispatch's compute shader exist, the draws and dispatches fit the
+ * target, every draw follows a pass whose attachments its shader's formats
+ * fit, every draw's pipeline, bound targets, storage and sampled depth and
+ * every dispatch's compute shader exist, the draws and dispatches fit the
  * uniform slots, and the presented target exists. A frame that cannot is
  * marked not ready, so `gfxPassesReady` says so.
  *
@@ -4266,8 +5475,10 @@ const gfxPassesDrawable = (
   shaders: GfxPassShaders,
   computes: GfxPassComputes,
   storages: GfxPassStorages,
+  meshes: GfxPassMeshes,
   targets: GfxPassTargets,
-  scene: GfxScene
+  scene: GfxScene,
+  window: GfxWindowTarget
 ): boolean => {
   const count: f64 = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
   const draws: f64 = GFX_PASS_STATE[GFX_PASS_DRAWS_AT]
@@ -4277,32 +5488,43 @@ const gfxPassesDrawable = (
     count <= toF64(GFX_MAX_COMMANDS) &&
     draws >= 0.0 &&
     draws <= toF64(GFX_MAX_DRAWS) &&
-    targets.has(toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]), scene)
+    targets.has(toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]), scene) &&
+    !targetColorless(toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]))
+  // The open pass's target, -1 before the first pass.
+  let target: i32 = -1
   for (let c: i32 = 0; ok && toF64(c) < count && c < GFX_MAX_COMMANDS; c++) {
     const at: i32 = c * GFX_COMMAND_FLOATS
-    if (at < 0 || at + 8 >= toI32(GFX_PASS_COMMANDS.length)) {
+    if (at < 0 || at + 10 >= toI32(GFX_PASS_COMMANDS.length)) {
       ok = false
     } else {
       const op: f64 = GFX_PASS_COMMANDS[at]
       if (op === toF64(GFX_OP_PASS)) {
-        ok = targets.has(toI32(GFX_PASS_COMMANDS[at + 1]), scene)
-      } else if (op === toF64(GFX_OP_DRAW)) {
+        target = toI32(GFX_PASS_COMMANDS[at + 1])
+        ok = target === GFX_TARGET_WINDOW ? window.has() : targets.has(target, scene)
+      } else if (op === toF64(GFX_OP_DRAW) || op === toF64(GFX_OP_MESH)) {
         const slot: f64 = GFX_PASS_COMMANDS[at + 3]
         const b1: i32 = toI32(GFX_PASS_COMMANDS[at + 4])
         const b2: i32 = toI32(GFX_PASS_COMMANDS[at + 5])
         const b3: i32 = toI32(GFX_PASS_COMMANDS[at + 6])
         const instances: f64 = GFX_PASS_COMMANDS[at + 7]
         const storage: i32 = toI32(GFX_PASS_COMMANDS[at + 8])
+        const depth: i32 = toI32(GFX_PASS_COMMANDS[at + 10])
         ok =
           shaders.usable(toI32(GFX_PASS_COMMANDS[at + 1])) &&
+          target !== -1 &&
+          shaderFits(toI32(GFX_PASS_COMMANDS[at + 1]), target) &&
           slot >= 0.0 &&
           slot < toF64(GFX_MAX_DRAWS) &&
           instances >= 1.0 &&
           instances <= toF64(GFX_MAX_INSTANCES) &&
-          (b1 === -1 || targets.has(b1, scene)) &&
-          (b2 === -1 || targets.has(b2, scene)) &&
-          (b3 === -1 || targets.has(b3, scene)) &&
-          (storage === -1 || (storage >= 0 && storage < storages.count()))
+          (b1 === -1 || (targets.has(b1, scene) && !targetColorless(b1))) &&
+          (b2 === -1 || (targets.has(b2, scene) && !targetColorless(b2))) &&
+          (b3 === -1 || (targets.has(b3, scene) && !targetColorless(b3))) &&
+          (storage === -1 || (storage >= 0 && storage < storages.count())) &&
+          (depth === -1 || (depth !== target && targetDepthSampled(depth) && targets.has(depth, scene))) &&
+          (op === toF64(GFX_OP_MESH)
+            ? meshes.drawable(at)
+            : shaderInt(toI32(GFX_PASS_COMMANDS[at + 1]), GFX_SHADER_LAYOUT_AT) === 0)
       } else if (op === toF64(GFX_OP_DISPATCH)) {
         const slot: f64 = GFX_PASS_COMMANDS[at + 5]
         ok = computes.usable(toI32(GFX_PASS_COMMANDS[at + 1])) && slot >= 0.0 && slot < toF64(GFX_MAX_DRAWS)
@@ -4391,9 +5613,10 @@ const gfxReplayDraw = (
   groups: GfxPassGroups,
   scene: GfxScene,
   storages: GfxPassStorages,
+  meshes: GfxPassMeshes,
   kit: GfxPassKit
 ): void => {
-  if (at < 0 || at + 8 >= toI32(GFX_PASS_COMMANDS.length)) {
+  if (at < 0 || at + 10 >= toI32(GFX_PASS_COMMANDS.length)) {
     return
   }
   const k = groups.groupFor(
@@ -4401,6 +5624,7 @@ const gfxReplayDraw = (
     toI32(GFX_PASS_COMMANDS[at + 5]),
     toI32(GFX_PASS_COMMANDS[at + 6]),
     toI32(GFX_PASS_COMMANDS[at + 8]),
+    toI32(GFX_PASS_COMMANDS[at + 10]),
     targets,
     scene,
     storages,
@@ -4409,15 +5633,20 @@ const gfxReplayDraw = (
   const vertices: f64 = GFX_PASS_COMMANDS[at + 2]
   const instances: f64 = GFX_PASS_COMMANDS[at + 7]
   const slot: i32 = toI32(GFX_PASS_COMMANDS[at + 3])
+  const shader: i32 = toI32(GFX_PASS_COMMANDS[at + 1])
   if (
     k >= 0 &&
     slot >= 0 &&
     slot < GFX_MAX_DRAWS &&
-    vertices >= 1.0 &&
-    shaders.setOn(toI32(GFX_PASS_COMMANDS[at + 1]), run) &&
+    (run.shader === shader || shaders.setOn(shader, run)) &&
     groups.setOn(k, run, slot)
   ) {
-    run.draw(vertices, instances)
+    run.shader = shader
+    if (GFX_PASS_COMMANDS[at] === toF64(GFX_OP_MESH)) {
+      meshes.drawOn(run, toI32(vertices), GFX_PASS_COMMANDS[at + 9], instances)
+    } else {
+      run.draw(vertices, instances)
+    }
   }
 }
 
@@ -4460,7 +5689,10 @@ const gfxReplay = (
   groups: GfxPassGroups,
   scene: GfxScene,
   storages: GfxPassStorages,
+  meshes: GfxPassMeshes,
   kit: GfxPassKit,
+  window: GfxWindowTarget,
+  shown: RenderTarget,
   activeWidth: f64,
   activeHeight: f64
 ): void => {
@@ -4479,7 +5711,7 @@ const gfxReplay = (
     }
     c = c + 1
     if (GFX_PASS_COMMANDS[at] === toF64(GFX_OP_PASS)) {
-      using run = new GfxPassRun(enc, targets, scene, at, activeWidth, activeHeight)
+      using run = new GfxPassRun(enc, targets, scene, window, gpu, shown, at, activeWidth, activeHeight)
       // The draws after a pass are its own, up to the next pass.
       let more = true
       while (more && c < to && c < GFX_MAX_COMMANDS) {
@@ -4487,11 +5719,11 @@ const gfxReplay = (
         if (
           dat < 0 ||
           dat + 7 >= toI32(GFX_PASS_COMMANDS.length) ||
-          GFX_PASS_COMMANDS[dat] !== toF64(GFX_OP_DRAW)
+          (GFX_PASS_COMMANDS[dat] !== toF64(GFX_OP_DRAW) && GFX_PASS_COMMANDS[dat] !== toF64(GFX_OP_MESH))
         ) {
           more = false
         } else {
-          gfxReplayDraw(run, dat, shaders, targets, groups, scene, storages, kit)
+          gfxReplayDraw(run, dat, shaders, targets, groups, scene, storages, meshes, kit)
           c = c + 1
         }
       }
@@ -4604,6 +5836,26 @@ class GfxFrameLend {
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_pad_rumble(slot: i32, low: i32, high: i32, ms: i32): i32
 
+/**
+ * nish-gfx.c's: turns relative mouse mode on (1) or off (0) for the window
+ * polled last. Answers 1 when SDL did, 0 when it refused or no window polled.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_relative_mouse(on: i32): i32
+
+/**
+ * Locks or releases the pointer as the player's last click, Escape or the
+ * program asked. Answers whether it had something to do.
+ */
+const playLock = (): boolean => {
+  const change = gfxPointerLockChange()
+  if (change < 0) {
+    return false
+  }
+  gfxPointerLocked(nishgfx_relative_mouse(change) === 1 && change === 1)
+  return true
+}
+
 /** Plays and clears each rumble `gfxPadRumble` asked for since the last turn. */
 const gfxPlayRumble = (): void => {
   for (let slot: i32 = 0; slot < GFX_PADS; slot++) {
@@ -4631,20 +5883,29 @@ declare function nishgfx_audio_sound(
 ): i32
 
 /**
- * nish-gfx.c's: plays sound `sound` on `voice` at `volume` 0 to 1 and `pan`
- * -1 to 1, silent when `muted`. Answers 1 for a play heard, 0 for one counted
+ * nish-gfx.c's: plays sound `sound` on `voice` at `volume` 0 to 1, `pan` -1 to
+ * 1 and `rate` times its speed, low-passed at `cutoff` Hz, silent when
+ * `muted`. Answers 1 for a play heard, 0 for one counted
  * and not heard (muted, no device, or a sound it never took).
  */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
-declare function nishgfx_audio_play(voice: i32, sound: i32, volume: f64, pan: f64, muted: i32): i32
+declare function nishgfx_audio_play(
+  voice: i32,
+  sound: i32,
+  volume: f64,
+  pan: f64,
+  rate: f64,
+  cutoff: f64,
+  muted: i32
+): i32
 
 /** nish-gfx.c's: stops what `voice` plays. */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_audio_stop(voice: i32): void
 
-/** nish-gfx.c's: mutes (`on` 1) or unmutes every voice. */
+/** nish-gfx.c's: sets every voice's shared volume, 0 to 1, before the limit on their sum. */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
-declare function nishgfx_audio_mute(on: i32): void
+declare function nishgfx_audio_gain(gain: f64): void
 
 /** nish-gfx.c's: 1 while `voice`'s last play has time left to sound, else 0. */
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
@@ -4659,7 +5920,6 @@ declare function nishgfx_audio_busy(voice: i32): i32
  */
 const gfxPlayAudio = (): void => {
   const muted: i32 = GFX_AUDIO[2] !== 0.0 ? 1 : 0
-  nishgfx_audio_mute(muted)
   const loaded: f64 = GFX_AUDIO[6]
   const sounds: f64 = GFX_AUDIO[0]
   for (let id: i32 = 0; id < GFX_SOUND_MAX; id++) {
@@ -4671,11 +5931,13 @@ const gfxPlayAudio = (): void => {
     }
   }
   GFX_AUDIO[6] = sounds
+  // After the loads, the first of which opens the device, and before the plays.
+  nishgfx_audio_gain(muted === 1 ? 0.0 : 1.0 - GFX_AUDIO[8])
   GFX_AUDIO[4] = GFX_AUDIO[4] + GFX_AUDIO[7]
   GFX_AUDIO[7] = 0.0
   for (let voice: i32 = 0; voice < GFX_VOICES; voice++) {
     const at: i32 = GFX_VOICE_WORDS * voice
-    if (at + 7 < toI32(GFX_VOICE_TABLE.length)) {
+    if (at + 9 < toI32(GFX_VOICE_TABLE.length)) {
       gfxPlayVoice(voice, at, muted)
     }
   }
@@ -4688,7 +5950,7 @@ const gfxLoadSound = (id: i32, pool: Float32Array, start: i32, length: i32, rate
 
 /** Plays, stops or frees `voice`, whose record starts at word `at`, by what changed since the last turn. */
 const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
-  if (at < 0 || at + 7 >= toI32(GFX_VOICE_TABLE.length)) {
+  if (at < 0 || at + 9 >= toI32(GFX_VOICE_TABLE.length)) {
     return
   }
   const play: f64 = GFX_VOICE_TABLE[at]
@@ -4702,7 +5964,15 @@ const gfxPlayVoice = (voice: i32, at: i32, muted: i32): void => {
       nishgfx_audio_stop(voice)
     } else {
       const sound: i32 = toI32(GFX_VOICE_TABLE[at + 1])
-      const heard = nishgfx_audio_play(voice, sound, GFX_VOICE_TABLE[at + 2], GFX_VOICE_TABLE[at + 3], muted)
+      const heard = nishgfx_audio_play(
+        voice,
+        sound,
+        GFX_VOICE_TABLE[at + 2],
+        GFX_VOICE_TABLE[at + 3],
+        GFX_VOICE_TABLE[at + 8],
+        GFX_VOICE_TABLE[at + 9],
+        muted
+      )
       GFX_AUDIO[3] = GFX_AUDIO[3] + 1.0
       GFX_AUDIO[5] = heard === 1 ? GFX_AUDIO[5] : GFX_AUDIO[5] + 1.0
     }

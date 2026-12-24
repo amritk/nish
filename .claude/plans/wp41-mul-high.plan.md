@@ -83,13 +83,13 @@ stages:
     todos:
       - id: ct-p256-swap
         content: Replace p256FiatMulxU64Hi in tests/cases/ct_asm_p256.ts with mulHigh at every call, delete the helper and its ct-check line, and reword the header comment — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
       - id: ct-p256-check
         content: Regenerate ct_asm_p256.ll and the goldens, confirm tests/ct-asm.js still holds every remaining ct-check function on x86-64 and aarch64 with the mul, mulx or umulh inline, and that ct_asm_p256.out is unchanged — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
       - id: ct-p256-docs
         content: Update the P-256 fixture's description in docs/security/ct-verification.md and docs/security/crypto-ecc.md where they name the helper — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
 ---
 
 # WP41: a 64×64→128 high product with a wasm fallback

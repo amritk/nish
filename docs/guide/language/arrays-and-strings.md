@@ -238,6 +238,44 @@ export const main = (): i32 => {
 };
 ```
 
+### Room ahead and growing
+
+`new Array<T>(n)` gives `n` zero elements. Where the very next statement is a
+counted loop that stores every slot before anything reads one, as below, the
+compiler leaves the zeroing out: the loop's stores are the only writes. It
+does so only for a number or boolean `T`, a loop from `0` by one up to `n`
+(or `a.length`) whose body is one store `a[i] = e`, and an `e` that does not
+read `a` and assigns nothing (no `=`, `++` or `--` inside it). Any other shape keeps the fill, so a read never sees memory the
+program did not write.
+
+`withCapacity(xs, n)` and `grow(xs, n)` from `nish/array` cover the other two
+ways an array is sized ahead. `withCapacity` copies `xs` with room for `n`, so
+pushing up to `n` never moves the storage, and fills nothing past the copy.
+`grow` raises the length of `xs` to `n` in place: the old elements are copied
+at most once and only the new slots are zeroed. Call it with the final length:
+each call that needs room makes a block of exactly `n` slots, so growing by one
+in a loop copies the whole array every time. Use `push` for that, which doubles
+its room.
+
+<!-- nish:ok -->
+```ts
+import { grow, withCapacity } from "nish/array"
+
+export const main = (): i32 => {
+  const xs = new Array<i32>(4)
+  for (let i = 0; i < xs.length; i++) xs[i] = i  // no zero fill first
+  grow(xs, 6)                                     // 0 1 2 3 0 0
+  const none: i32[] = []
+  const out = withCapacity(none, 3)
+  if (xs.length === 6) {
+    const last = xs[5]
+    out.push(xs[3])
+    console.log(`${xs.length} ${last} ${out.length}`)  // 6 0 1
+  }
+  return 0
+}
+```
+
 ### Bounds
 
 Every `xs[i]` is checked. The compiler must prove the index is in range, as

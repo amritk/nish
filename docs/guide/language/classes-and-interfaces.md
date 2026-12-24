@@ -46,15 +46,18 @@ export const main = (): i32 => {
 reads a test of a local, and that test is what proves the sum fits an `i32`.
 
 **Every field has a type annotation.** A field initializer, like
-`count: i32 = 0`, is a literal, an empty array (`items: i32[] = []`) or a
-`new` of a non-generic class with literal arguments
-(`left: Leaf = new Leaf(7)`); anything computed goes in the constructor.
-Initializers are stored before the constructor body runs, in declaration
-order, and each object gets its own array and its own child (the
-example below). An initializer that constructs its own class again is
-refused: it would never end. If an exported class has no constructor, or
-is generic, and an initializer constructs another class, export that class
-too: another module's `new` of the exported class runs the initializer.
+`count: i32 = 0`, `items: i32[] = []`,
+`seen: Map<string, i32> = new Map<string, i32>()` or `id: i32 = nextId()`, may
+be any expression that reads neither `this` nor the constructor's parameters or
+locals; one that does goes in the constructor. Initializers run before the
+constructor body, in declaration order, and each object gets its own array, map
+and child (the example below). A field holding a `Secret` takes only a literal,
+and a `new` of a handle class or a C struct layout goes in the constructor.
+
+An initializer that constructs its own class again is refused: it would never
+end. If an exported class has no constructor, or is generic, and a literal
+initializer constructs another class, export that class too: another module's
+`new` of the exported class runs the initializer.
 
 **Every field holds a value when the constructor returns.** The compiler
 checks this, and refuses a read of `this.f` (or a method call on `this`)

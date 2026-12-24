@@ -67,19 +67,37 @@ performance warning about the same check is not printed beside the error.
 
 ## Calling other code
 
-- **A call out of the scope is refused at the call** (NL2458): the standard
-  library and a dependency are not in the scope — their author, not this one,
-  proves them — but a call from the scope into one of their functions that may
-  panic names the callee and the site it reaches (`reject_deny_panics_call`,
-  `tests/link/no_panic_transitive`). A call into a function that is itself in
-  the scope is not refused again: its own sites are.
-- **The standard library is not yet wholly panic-free.** `Map`, `Set`,
-  `std/array`, `std/sort`, `std/json` and most of `std/text` and `std/regex`
-  keep no panic site, so a module in the scope calls them freely. A call that
-  reaches one of the sites left — the typed `JSON` decoder (`std/json-typed`),
-  `JsonDocument.stringify` and `textOf`, `toFixed`, and the `std/net`,
-  `std/threads` and `std/crypto` modules among them — is NL2458, and such a
-  program builds with `--allow-panics` until that code is proven.
+**A call out of the scope is refused at the call** (NL2458): the standard
+library and a dependency are not in the scope — their author, not this one,
+proves them — but a call from the scope into one of their functions that may
+panic names the callee and the site it reaches (`reject_deny_panics_call`,
+`tests/link/no_panic_transitive`). A guard at the call can remove the site
+where the callee's checks are held as its contract
+(`tests/link/std_text_to_fixed_guarded`). Which checks are held, and which
+guards prove them, is the `contract` entry of [Panic sites](panic-sites.md):
+repeating the callee's comparison is not always enough. For example,
+`tests/link/no_panic_contract_and_index` guards each call with the
+comparison its callee makes and has most of them refused,
+`copy3` in `tests/link/std_bytes_copy_held_forward` guards a direct call of
+`copyBytes`, which is refused because `copyBytes` is also a forward's target
+and another call into it is unproven, and
+`tests/link/no_panic_contract_exported` calls a function a host may call
+too.
+
+A call into a function that is itself in the scope is not refused again: its
+own sites are.
+
+**The standard library is not yet wholly panic-free.** `Map`, `Set`,
+`std/array`, `std/sort`, `std/json`, `std/text` and `std/regex` keep no
+panic site the scope refuses but a guard's own, which its caller proves, so
+a module in the scope calls them freely. A call that reaches a site another module keeps is
+NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
+`` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in; … ``,
+because the function panics on more than 2^31 - 1 bytes. A program that
+makes such a call builds with `--allow-panics`. `tests/std-panics.json`
+counts the sites left, module by module, and names each function that keeps
+a `panic` on purpose
+([Panics the standard library keeps](panics-the-standard-library-keeps.md)).
 
 <a id="settings-in-packagejson" style="scroll-margin-top: 65px"></a>
 

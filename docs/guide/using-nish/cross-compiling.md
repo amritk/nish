@@ -3,7 +3,8 @@
 On a Linux machine, `nish --link --target` builds a binary for another
 machine: for [Windows on x86-64](#windows), or for the other 64-bit Linux
 architecture: an ARM64 (`aarch64`) binary on an x86-64 machine,
-or an x86-64 one on an ARM64 machine. The binary carries your program, the
+or an x86-64 one on an ARM64 machine. On a Mac, it builds for the
+[other Mac architecture](#macos). The binary carries your program, the
 Nish runtime and SQLite (when your program uses it), all compiled for the
 target, so you can copy it to that machine and run it there.
 
@@ -13,13 +14,16 @@ target, so you can copy it to that machine and run it there.
 | an x86-64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target x86_64-unknown-linux-gnu` |
 | to try it on this machine | `qemu-aarch64 -L /usr/aarch64-linux-gnu ./app` |
 | a Windows x86-64 executable | `nish app.ts --link app.exe --target x86_64-w64-windows-gnu` |
+| an Intel Mac binary, on a Mac | `nish app.ts --link app --target x86_64-apple-darwin` |
+| an Apple silicon binary, on a Mac | `nish app.ts --link app --target aarch64-apple-darwin` |
 | a Windows executable that draws | [`sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu`](#a-program-that-draws), then the same |
 
 The flags are described on [the CLI page](cli.md#compiling-ir-and-binaries).
 
 ## What you need
 
-A cross link needs two things beyond what a native link needs:
+A cross link to Linux needs two things beyond what a native link needs
+([macOS](#macos) and [Windows](#windows) have their own lists):
 
 - **The target's C library and headers**, which the build links against.
   On Debian and Ubuntu, install the target's `libc6-dev` cross package and its
@@ -75,8 +79,8 @@ native build of the same program.
 
 ## What is refused
 
-A cross link that cannot be done is a usage error: `nish` exits with status
-2, before it compiles anything, and names what is missing.
+These cross links are usage errors: `nish` exits with status 2, before it
+compiles anything, and names what is missing.
 
 - **No sysroot.** Without `NISH_SYSROOT`, with it empty, or naming no
   directory (that case adds `; <path> is not a directory`). A relative path
@@ -98,15 +102,50 @@ A cross link that cannot be done is a usage error: `nish` exits with status
 - **A Linux target from macOS.** A Mac does not link a Linux binary yet;
   build it on Linux.
 
+A problem that shows only at the link, after your program has compiled, exits
+with status 3 instead. A missing macOS SDK is one, and so are missing SDL3 and
+wgpu-native libraries for a program that draws.
+
 `--target` with the host's own triple (or `--target host`) is a native link
 and needs neither a sysroot nor lld. A cross link takes the `debug`,
 `speed` and `size` profiles; a profile-guided build (`--pgo-generate`,
 `--pgo-use`) is not cross-linked.
 
 A program that imports `nish/gpu` or `nish:gfx` cross-links only for
-[Windows](#a-program-that-draws). For another Linux architecture its link reads
-the host's SDL3 and wgpu libraries, which are the wrong architecture, so it
-fails at the link with the linker's error.
+[Windows](#a-program-that-draws) and [macOS](#macos). For another Linux
+architecture its link reads the host's SDL3 and wgpu libraries, which are the
+wrong architecture, so it fails at the link with the linker's error.
+
+## macOS
+
+On a Mac, `--target x86_64-apple-darwin` builds an Intel binary and
+`--target aarch64-apple-darwin` an Apple silicon one, whichever kind of Mac
+you are on:
+
+```sh
+nish app.ts --link app --target x86_64-apple-darwin
+```
+
+One macOS SDK holds both architectures, so there is nothing to download for the
+other one. `nish` compiles and links against the SDK that
+`xcrun --show-sdk-path` prints; if it prints none, the link stops and says to
+run `xcode-select --install`. `NISH_SYSROOT` and lld are not used.
+
+`lipo -archs app` prints the architecture a binary holds (`x86_64` or `arm64`).
+
+To ship one file that runs on both, build each and join them with `lipo`:
+
+```sh
+nish app.ts --link app-x86_64 --target x86_64-apple-darwin
+nish app.ts --link app-arm64 --target aarch64-apple-darwin
+lipo -create -output app app-x86_64 app-arm64
+```
+
+A program that draws links the SDL3 and wgpu-native built for the target's
+architecture, from `build/gfx/macos-x86_64/` or `build/gfx/macos-aarch64/`.
+`scripts/fetch-gfx.sh` fetches them only for the Mac it runs on, so run it on a
+Mac of the other architecture and copy that directory over, or name an install
+with `NISH_GFX_PREFIX`.
 
 ## Windows
 
@@ -170,8 +209,8 @@ differences:
   rounds up. A server that holds tens of thousands of connections belongs
   on Linux.
 - `udpSendBatch` and `udpRecvBatch` send and receive one datagram at a
-  time: the same results, without Linux's batching and segmentation
-  offload, which answer `-95` here as on macOS.
+  time: the same results, without Linux's batching. A segment size
+  or an ECN mark above `0` answers `-95` here, as on macOS.
 - `unixSocketPair` builds its pair from a listener on a fresh random path
   in the temporary directory, which it deletes once the pair is connected.
   Where Windows has no Unix sockets (before Windows 10 1803, and Wine), it
@@ -249,6 +288,6 @@ names the `fetch-gfx.sh` command to run. Run the program on Windows.
 
 A cross link keeps its compiled runtime and SQLite in the
 [build cache](cli.md#running-a-program-nish-run) beside the native ones, keyed by the
-target and the sysroot (a Windows link keeps only the runtime units Windows
-has), so a second cross link compiles only your program,
+target and, for Linux and Windows, the sysroot (a Windows link keeps only the
+runtime units Windows has), so a second cross link compiles only your program,
 and switching between the native and the cross build rebuilds neither.

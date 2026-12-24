@@ -327,6 +327,14 @@ under `f64`, a negative `i32` or `i64` (a ranged integer is read as an
 `i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
 literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
 `tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](../../security/codegen.md), CG-1 and CG-2).
+The fill is left out where nothing can read it: for a number or boolean `T`,
+when the declaration `const a = new Array<T>(n)` is followed at once by
+`for (let i = 0; i < n; i++) a[i] = e` (`i < a.length`, `++i` and
+`i += 1` too, the body one store), and `e` names `a` nowhere and assigns
+nothing (`src/analysis/fill-dead.ts`; `tests/cases/arr_nofill`, with each refused
+shape in `arr_nofill_kept`). A pointer or record `T` keeps its fill.
+In `nish/array`, `withCapacity(xs, n)` fills nothing and `grow(xs, n)` fills
+only the new slots ([std/array](../array.md); `tests/cases/arr_with_capacity`, `arr_grow`, `arr_grow_bool`).
 
 `new Int32Array(n)`, `new Float64Array(n)`, `new BigInt64Array(n)`: the
 same as `new Array<i32>(n)`, `new Array<f64>(n)`, `new Array<i64>(n)`, with
@@ -557,10 +565,14 @@ that, for a local and a path alike:
     ternary, a `while`, a string path, a generic class and f64 mode);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
-    `a[i] = v` reads `a` and `i`, runs `v`, then checks, so it is proved only if
-    `v` leaves `i` and `a` alone: `xs[i] = (i = 0)` keeps its check
-    (`arr_bounds_store_rhs`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A field store evaluates its receiver before
+    `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
+    only if `v` leaves alone `a`, every local the index reads and any length it
+    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
+    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
+    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
+    the last one proven. A field store evaluates its receiver before
     its value, and `g.hs[i].n = (i = 0)` is judged that way round
     (`arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
@@ -691,8 +703,21 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](forbidden-constructs-phase-0-validator.md): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](forbidden-constructs-phase-0-validator.md). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that is
+a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with such
+an operand to a binary operator or `~` (`reject_index_assignment`, and its
+`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
+operand of a unary `-` and a call's arguments are not looked into, so
+`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
+it needs `--allow-panics`. The array is read before the index, and a
+call in the index that may replace the array keeps the check. `a[i] = v` reads
+both before `v` and checks after it, so a call or a write in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`,
+`arr_index_bitwise_rewritten`).
 
 ## Array literals
 

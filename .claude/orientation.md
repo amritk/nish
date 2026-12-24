@@ -107,7 +107,11 @@ test skipped, such as a slow iterated vector, is a SKIP line too, and a run
 that passed no clause fails. The rest are run by hand: `build-spec`,
 `extract`, `check`, `frozen` and `mutate`, with the vector that
 `.vector-version` pins (`bash scripts/fetch-vector.sh`); `contracts/README.md`
-has the commands and the `vector-spec` skill is the walkthrough. Which modules
+has the commands and names vector's guide to writing a spec; the `vector-spec`
+skill, the walkthrough, is in `amritk/vector`, not here or in the `ai` plugin.
+What vector cannot express yet is listed in
+[#2680](https://github.com/amritk/nish/issues/2680), which files the requests
+upstream. Which modules
 must land this way is `node scripts/rfc-specs.mjs`'s, in `npm run lint`: an RFC
 a `std/` file cites needs a spec of that module (its contract, spec and pinned test)
 or a line in `scripts/rfc-unspecified.txt`, whose lines from before the rule
@@ -163,7 +167,7 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | I am quoting a measurement, moving an instruction baseline or writing a security record | [`evidence.md`](./evidence.md) |
 | How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" |
 | What does the language allow? | `docs/LANGUAGE.md` |
-| I am writing a *program*, not the compiler | `docs/AI.md` — the same rules in one pass, examples compiled by `npm test` |
+| I am writing a *program*, not the compiler | `docs/AI.md` — a digest of the same rules, examples compiled by `npm test` |
 | How do I learn the language, or teach a change to it? | `docs/guide/index.md` — the user guide; its page rules are `docs/README.md` → "Writing a guide page" |
 | What IR does X compile to? | `docs/IR_COOKBOOK.md` |
 | How do I write the code? | [`typescript.md`](./typescript.md) |

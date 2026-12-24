@@ -1998,7 +1998,8 @@ spelling; the two compile to identical IR, instruction for instruction
   each of which the block form has always had.
 - **A capture-free top-level function is a value** in either spelling: a
   name bound to a non-generic, non-async function this program defines, with
-  no rest parameter, is a value of its function type, so
+  no rest parameter, no default, no function parameter and no `MutexGuard`
+  parameter, is a value of its function type, so
   `const alias = double` is a [function reference](#function-references). It
   can be held in a local, a field, an array element, a return value or a type
   alias, passed, called and compared with `===` and `!==`, and nothing else
@@ -2834,8 +2835,8 @@ and their `.ll` goldens are byte-identical files.
     enum or one of its member types: `readonly kind: Kind = Kind.If` stores the
     integer before the constructor runs, as a numeric literal would
     (`enum_member_type_slots`). Another enum's member, a member the enum does
-    not declare, a member given to a number field and any other dotted
-    initializer are refused (`reject_enum_member_type_field_init_enum`,
+    not declare, a member given to a number field, and a value of the enum
+    given to a field of one member are refused (`reject_enum_member_type_field_init_enum`,
     `_field_init_level`, `_field_init_unknown`, `_field_init_i32`,
     `_field_init_dotted`).
   - **Typed JSON refuses a member-typed field** (`tests/cases/json_reject_enum_member`):
@@ -3617,32 +3618,51 @@ class Point {
 
 - **Fields** need a type annotation (`` Field `x` of class `Point` needs a type annotation ``,
   `tests/cases/reject_cls_field_no_type`). An initializer is one of
-  (`tests/cases/cls_initializers`, `cls_field_init`):
+  (`tests/cases/cls_initializers`, `cls_field_init`, `cls_field_init_evaluated`,
+  `cls_field_init_new`, `cls_field_init_no_ctor`, `cls_field_init_shadow`):
   - a literal (a number, a negated number, a string, or a boolean) of the
     field's type, or `null`, or an enum member;
   - `[]` when the field's type is an array (`kind: i32[] = []`): a fresh,
     empty array of the declared element type, one per object;
-  - `new C(args)` (`child: Leaf = new Leaf(0)`) where `C` is a class with no
-    type parameters and the field's type is `C` or `C | null` (not a union or
-    interface `C` converts to), and each argument is itself a literal or enum
-    member of its parameter's type.
+  - any other expression of the field's type that reads neither `this` nor
+    the constructor's parameters or locals: a call (`id: i32 = nextId()`), a
+    `new` of a collection (`seen: Map<string, i32> = new Map<string, i32>()`,
+    `cells: i32[] = new Array<i32>(16)`), an array literal with elements, a
+    `new` of a class whose arguments are computed, a module constant.
 
-  **An initializer reads nothing.** It may not name `this`, a constructor
-  parameter, another field, a local or a module constant; an argument of its
-  `new` is a literal too. Anything else, a call that is not `new` included,
-  is `initializers must be literals` *(CLI only)*
-  (`reject_cls_field_init_call`, `reject_cls_field_init_new_arg`), and a `new`
-  of a generic, handle or layout class is refused the same way
-  (`reject_cls_field_init_new_generic`). Assign a value computed from those
-  in the constructor. The constructor stores every initializer before the
-  first statement of its body, in declaration order; a class without a
-  constructor stores them at its `new`. So a class whose initializers
-  construct the class itself, directly or through another class's
+  The constructor runs every initializer before the first statement of its
+  body, in declaration order; a class without a constructor runs them at its
+  `new`. An initializer that names `this` is refused
+  (`` its initializer reads `this`, whose fields are not all stored when it runs ``,
+  `reject_cls_field_init_reads_this`), and so is one that names a parameter
+  or a local of the constructor, which the initializer runs before
+  (`` reads `size`, which the constructor declares ``,
+  `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
+  assign those in the constructor. A name an arrow in the initializer
+  declares itself is the arrow's from its declaration to the end of its
+  block, loop or `if` arm, whatever the constructor calls its own
+  (`cls_field_init_shadow`); read outside that, it is still the constructor's
+  (`reject_cls_field_init_reads_before_local`,
+  `reject_cls_field_init_reads_iterable`,
+  `reject_cls_field_init_reads_other_arm`). A `new` of a handle class is
+  `initializers must be literals` *(CLI only)*
+  (`reject_cls_field_init_handle`), a field of a C struct layout takes no
+  initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,
+  `reject_cls_field_init_evaluated_layout`), and a field holding a
+  `Secret` takes only a literal (`` holds a secret, so its initializer must be a literal ``,
+  `reject_cls_field_init_secret`). A class kept in root storage still may
+  not reach a `Map` (`reject_cls_field_init_root_map`), and module storage
+  holds no class (`reject_cls_field_init_storage`). A class whose initializers
+  construct the class itself, directly or through another class's literal
   initializers, would construct forever, and is refused
-  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`),
+  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`,
+  `reject_cls_field_init_cycle_arg`),
   once per loop however many classes are on it (`tests/link/cls_field_init_cycle`).
+  Only a `new` written in an initializer is followed: one reached through a
+  call (`n = mk()`, where `mk` returns `new B()`) is not refused, and the
+  program recurses until its stack runs out, as any unbounded recursion does.
   An exported class with no constructor, and an exported generic class, has
-  its initializers run in the module that builds it, so a class they
+  its literal initializers run in the module that builds it, so a class they
   construct is exported too (`` `Pin` is not exported, but this class's
   initializers run in the module that builds it ``,
   `tests/link/cls_field_init_private`, `reject_cls_field_init_private`).
@@ -3950,11 +3970,10 @@ export const main = (): i32 => {
   `…_same_name_itself`, `…_same_name_class`). The constraint may still be the
   asking module's own declaration when the template's module imports that very
   declaration (`tests/link/generic_constraint_import_back`).
-  Two modules can no longer declare a `Shape` each at all (*A class or
-  interface name is program-wide*, under
-  [Generic classes and interfaces](#generic-classes-and-interfaces)), so the
-  four programs above are refused at the second declaration now, before any
-  call is checked; this rule is still what decides a constraint.
+  In those programs the asking module's `Shape` is private; two exported ones
+  are refused at the second declaration, before any call is checked (*Two
+  classes or interfaces may not share a symbol*, under
+  [Generic classes and interfaces](#generic-classes-and-interfaces)).
   Every position a type
   argument can be written in is a request of its own — a field, an array
   element, a `Result` arm, inside another instantiation, an `implements`
@@ -4041,38 +4060,57 @@ export const main = (): i32 => {
   the structs pass runs before the functions pass, so the template is always
   the one already there (`tests/cases/reject_generic_class_fn_clash`,
   `reject_generic_class_after_fn`, `reject_generic_class_redeclared`).
-- **A class or interface name is program-wide**, because a struct type is
-  identified by its name alone: `%struct.Base`, and a type id interned by that
-  name. So two modules may not both declare a class or interface of one name,
-  whether or not either is exported, whether it has fields only, and however
-  different the two field lists are. The later declaration in load order is
-  refused, once per name per module, naming the module that declared it first:
-  `` Class `Base` is also declared in main.ts; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone ``
-  (`tests/link/class_clash_fields`, `tests/link/iface_clash_private`; NL3028).
-  Left alone, a value of one was accepted where the other was expected and its
-  fields were read at the other's offsets, with no diagnostic (#193). Two
-  classes that share a name and a constructor or method are refused in the
-  same words, once (`tests/link/class_clash_constructor`, `…_method`,
-  `…_package`), and across two packages the wording is the one
-  `tests/link/two_packages_struct` pins. A declaration is compared with the
-  first of its name in its own package before any other, so when a third
-  package declared the name first, the first of the two is refused across
-  packages and the second in these words
-  (`tests/link/class_clash_after_package`, `…_package_after_root`). Importing
-  the one declaration is how two modules share a struct
-  (`tests/link/iface_same_name_imported`).
-- **An instantiation's name is program-wide**, because `%struct.Box$i32` and
-  `@Box$i32.constructor` are. So two modules may not both declare a generic
-  class or interface of one name once both instantiate it:
-  `` Generic class `Holder` is also declared in helper.ts; a class or interface name must be unique across the program, and an instantiation is named after its template ``
-  (`tests/link/generic_class_clash`), once per template even when signatures
-  have made both instantiations, constructor and methods included, before any
-  body is checked (`tests/link/generic_class_clash_signature`), and across two
-  packages the wording is the one `tests/link/package_generic_class_clash` pins.
-  As for a declared name, a template is compared with the first of its
-  instantiation's name in its own package before any other, so when a third
-  package instantiated the name first, the second module of the package is
-  refused in these words (`tests/link/generic_class_clash_after_package`). Nothing about the two
+- **Two modules may each keep a private class or interface of one name**
+  (WP57 S3d). A struct type is identified by its symbol, not its name. A class
+  or interface that is not exported, generic or not, and whose name any other
+  module of the program also declares, a dependency's included, has a symbol
+  qualified by its module's path, as
+  [a private function's](#export-and-import) is: `<package prefix><module>$.<name>`. So
+  `a.ts` and `b.ts` may each keep a `class Node` with fields of its own:
+  they are `%struct.a$.Node` and `%struct.b$.Node`, their members
+  `@a$.Node.constructor` and `@b$.Node.constructor`
+  (`tests/link/class_private_pair`, `class_clash_constructor`, `…_method`,
+  `class_private_package`). The two are different types: a value of one is
+  refused where the other is expected
+  (`tests/link/class_clash_fields`, `iface_clash_private`), and a message that
+  would read `expected Node, got Node` names the module of the one the
+  reported module does not declare. An exported class keeps its bare name as
+  its symbol, and a private one beside it is qualified
+  (`tests/link/class_private_reach`). A name no other module declares keeps its
+  bare symbol, so a program with one declaration of each name emits exactly
+  what it did. Two declarations of one name could build before where at least
+  one was generic, or was a program's own beside a package's; there the private
+  one's symbols are now qualified (`package_generic_class`,
+  `builder_export_hidden`, `map_own_class`). The answer does not depend on the order of the roots or of the imports.
+- **Two classes or interfaces may not share a symbol.** What stays refused is:
+  - two *exported* ones of one name, in one package or two, because each keeps
+    its bare name:
+    `` Class `Base` is also declared in main.ts, and both are exported, so each keeps its bare name as its symbol; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol ``
+    (NL3028), or across two packages
+    `` an exported class or interface name is still program-wide `` (NL3009);
+  - any two of one name under `--no-strict-exports`, where every class and
+    interface keeps its bare name (`tests/link/module_private_no_strict` is the
+    rule for functions);
+  - two private ones whose module paths spell one qualifier (`lib/util.ts` and
+    `lib_util.ts`): `` both modules' paths qualify it to one symbol ``
+    (`tests/link/class_private_residual`).
+
+  A generic class or interface has no symbol until it is instantiated, so two
+  templates of one name are refused only as the next point says.
+
+  The later declaration in load order is refused, once per name per module,
+  naming the module that declared it first. Left alone, a value of one was
+  accepted where the other was expected and its fields were read at the
+  other's offsets, with no diagnostic (#193). Importing the one declaration is
+  how two modules share a struct (`tests/link/iface_same_name_imported`).
+- **An instantiation is named after its template's symbol**, so a private
+  `Box<T>` in each of two modules gives `%struct.a$.Box$i32` and
+  `%struct.b$.Box$i32` (`tests/link/generic_class_clash`, `…_signature`,
+  `…_after_package`, `package_generic_class_clash`). Two templates that share a
+  symbol are refused where both are instantiated at the same type arguments,
+  once per template and before any body is checked:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported, so each keeps its bare name as its symbol; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template ``
+  (NL3013), and across two packages in NL3009's words. Nothing about the two
   declarations is visible at a call, so left unreported the second layout would
   simply replace the first and a field read would land on the wrong offset.
 - **`implements` may name an instantiation.** `class Box<T> implements
@@ -4297,7 +4335,9 @@ export const main = (): i32 => {
     (NL2501, `reject_fnarg_capture_nested`).
 
   An arrow given to `expose` or `exposeWith` still captures nothing (NL2335,
-  NL2589; `reject_secret_expose_capture`, `_forwarded`), an arrow handed on to
+  NL2589; `reject_secret_expose_capture`, `_forwarded`), nor does one given
+  to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith`, an
+  arrow handed on to
   a parallel form or `spawn` meets their rules where it runs
   (`reject_fnarg_capture_parallel_write`, `_spawn_write`,
   `tests/link/fnarg_capture_forward`), and a recursive function that passes
@@ -4353,8 +4393,9 @@ export const main = (): i32 => {
   other value is refused and named by its type,
   `` `n` is `i32`, which is not a function `` (`reject_fnarg_not_name`). The
   builtins that check the body they are handed — `parallelMap`,
-  `parallelMapInto`, `parallelReduce`, a scope's `spawn`, `expose`,
-  `exposeWith`, `region` and `enterWith` — take only a function or an arrow
+  `parallelMapInto`, `parallelReduce`, `parallelFrom`, a scope's `spawn`,
+  `expose`, `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`,
+  `child` and `childWith` — take only a function or an arrow
   named at the call, so a reference there is
   `` `h` is a function reference: `parallelMap` takes a top-level function or an arrow named at the call ``
   (NL2734, `tests/wordings/nl2734_fnref_to_function_parameter`). A generic function names no one function
@@ -4544,8 +4585,8 @@ export const main = (): void => {
   (`<callee>$fn.ref.<n>`), and every call whose argument holds the same set
   shares that instance, which calls through the set's dispatcher
   (`fnref_arg_set_shared`). A reference forwarded through such a parameter
-  into `parallelMap`, `parallelMapInto`, `parallelReduce`, a scope's `spawn`,
-  `expose`, `exposeWith`, `region` or `enterWith` is refused as one passed to
+  into one of the builtins that check the body they are handed, listed under
+  [Function parameters](#function-parameters), is refused as one passed to
   it directly is (`reject_fnarg_ref_parallel_forwarded`). A `Map`
   may hold an array of references or a nullable of either as its value
   (`fnref_map_array`, `fnref_map_nullable`); `??` on a nullable reference
@@ -5848,11 +5889,12 @@ export const main = (): i32 => {
   the scope joins; under Node each runs and stores where it is spawned. Two
   rules keep the program's meaning the same either way:
   - A `spawn`'s destination is a `const` local bound to a literal array or
-    `new Array(...)` in the same function, used only by index, `.length`, its
-    methods, a `for...of` and as a destination — never an argument, a task's
-    argument, a stored value or a returned one — so nothing else can reach it.
-    Anything else is
-    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, its methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
+    `new Array(...)` in the same function, used only by index, `.length`, a
+    `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
+    `join`, `set` or `fill` — never an argument, a task's argument, a stored
+    value or a returned one, and never through `slice` or a method that takes
+    a callback — so nothing else can reach it. Anything else is
+    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
     (`tests/cases/reject_thread_region_dst_not_fresh`, and
     `reject_thread_region_dst_as_arg` for one handed to a later task).
   - From the first statement of the block that holds a `spawn` on the scope
@@ -6325,8 +6367,8 @@ breaks one is refused with that rule's own code:
   read and stored directly — `g.value = g.value + 1` on a `Mutex<i32>` — and
   the store reaches the `Mutex` under Node as natively, because the guard is
   the `Mutex`'s own storage rather than a copy (`tests/link/thread_mutex_scalar`).
-- **R4: a store through a guard stores a scalar or a string, and no method is
-  called through it.** A number, a `boolean`, an enum or a `string`, into a
+- **R4: a store through a guard stores a scalar or a string, and the only
+  methods called through it are a string's.** A number, a `boolean`, an enum or a `string`, into a
   field or an element of an array that already exists:
   `` This stores `string[]` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined; build the value into the one the `Mutex` is made with, or store what it holds one at a time into slots that already exist, `g.value.names[i] = v[i]` ``
   (NL2468, `reject_mutex_guard_store`; `reject_mutex_guard_store_class` for a
@@ -6356,9 +6398,11 @@ breaks one is refused with that rule's own code:
   peaked at 89 MB against 11 MB for the same loop without the store. The
   record of those copies is one for the process, behind a lock of its own, so
   stores through two different `Mutex`es wait on each other while it is held.
-  `push` — which can move the array into the task's arena — and every other
-  method are
-  `` `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
+  A string's method, `g.value.name.indexOf("x")`, reads the copy, so it is
+  called as on any other string. `push` — which can move the array into the
+  task's arena — and every other method of an array, a `Map`, a `Set` or a
+  class are
+  `` `push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
   (NL2469, `reject_mutex_guard_push`). So a `Mutex<i32[]>` or a class with an
   `i32[]` field holds a histogram, sized when it is made.
 - **R5: one lock at a time, and nothing waited on while it is held.** Inside a
@@ -7277,7 +7321,10 @@ export const main = (): i32 => {
   is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
   and `nish/net/http-server`, leaves a proven call proven
-  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`). A
+  program that forwards to `copyBytes` or passes it as a value makes it all or
+  nothing instead (`std_bytes_copy_held_forward`, `std_bytes_copy_held_value`;
+  the [`contract`](#panic-sites) entry of Panic sites).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -7984,6 +8031,61 @@ ffi.copy:
   a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
   the link; whether the program links there is the `declare function`'s
   question, answered by the libc the target has.
+
+#### `readCBytes` and `writeCBytes`: bytes copied out of and into C memory
+
+**`readCBytes(p: CPtr, n: i32): u8[]` and
+`writeCBytes(p: CPtr, src: readonly u8[]): void`, from
+[`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping), copy bytes
+between C memory and a `u8[]`.** `readCBytes` answers a new array of the `n`
+bytes at `p`, and `writeCBytes` stores every byte of `src` at `p`. They are for
+a buffer C owns, so no C shim has to copy it (`tests/cases/ffi_bytes`,
+[cookbook](IR_COOKBOOK.md#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)):
+
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe";
+
+declare function calloc(count: u64, size: u64): CPtr | null;
+declare function free(p: CPtr): void;
+
+const throughC = (bytes: readonly u8[]): u8[] => {
+  const p = calloc(16, 1);
+  if (p === null || bytes.length > 16) {
+    return [];
+  }
+  writeCBytes(p, bytes);
+  const back = readCBytes(p, bytes.length);
+  free(p);
+  return back;
+};
+```
+
+- **They are `nish:unsafe` because nothing proves the memory is there.** A `p`
+  that is `NULL`, dangling, already freed, or to fewer bytes than the count is
+  undefined behaviour, and so is a `writeCBytes` to memory C declared `const`.
+  Each is an `unsafe` call to `--deny unsafe`. The `CPtr` came from a
+  `declare function`, which is `ffi`, so `--deny ffi` refuses a program that
+  uses either (`reject_ffi_read_c_bytes_deny`, `reject_ffi_write_c_bytes_deny`).
+- **Neither tests its pointer.** The parameter is `CPtr`, so a `CPtr | null` is
+  refused until it is narrowed (`reject_unsafe_c_bytes`). Unlike
+  [`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns), there is no
+  `ffi-null` panic behind that: declare a result that may be `NULL` as
+  `CPtr | null`. A count of 0 touches no memory, so `NULL` is allowed there.
+- **A negative count is the only panic of `readCBytes`.** The count is the new
+  array's length, checked as `new Array<u8>(n)`'s is, with the
+  [`array-length`](#panic-sites) kind: `array length out of range`, exit 1
+  (`tests/cases/panics_ffi_read_c_bytes_count`). A literal, a `.length` or a
+  guard such as `if (n >= 0)` proves it away, and the IR then has no check. The
+  count is an `i32`; narrow a `size_t` that C answered with `toI32`, which
+  keeps the low 32 bits, so test it against an upper bound before that.
+  `writeCBytes` takes its count from `src` and is no panic site.
+- **The copy `readCBytes` makes is the calling function's allocation**, as
+  `readCString`'s is: C's buffer is never held past the call, so `free(p)`
+  straight after it is safe, and a copy held outside a
+  `using a = arena()` block is refused inside it (`reject_ffi_bytes_arena`).
+- **`writeCBytes` copies as if through a buffer in between**, so `p` may point
+  into `src` itself. It is one `llvm.memmove`; `readCBytes` is one
+  `llvm.memcpy`, since its new array overlaps nothing.
 
 #### `cErrno`: the errno a C call left
 
@@ -8961,7 +9063,8 @@ Each of these is refused, and each refusal is pinned by a case:
   is a parameter written as a function type, given a top-level function by
   name ([above](#a-c-callback-a-top-level-function-c-calls-back)).
 - **A read through a `CPtr`.** `p[0]` is `Cannot index a value of type CPtr`
-  (`reject_ffi_pointer_deref`); `readCString` and `readStruct` above are the two reads.
+  (`reject_ffi_pointer_deref`); `readCString`,
+  `readStruct` and `readCBytes` above are the three reads.
 - **Inline assembly.** `asm("nop")` is an unknown function (`reject_ffi_asm`).
 - **An allocator from C memory.** `arena()` takes no argument, so `using a =
   arena(p)` is refused (`reject_ffi_allocator`).
@@ -10054,6 +10157,14 @@ divide with overflow` is simply unreachable on an unsigned type.
   `i32`, so it is checked as one), or a NaN. A narrower unsigned length and a
   literal or named integer `const` from 0 to 2^31 − 1 are not checked (`tests/cases/cg_sec_new_array_guard`, `cg_sec_new_array_negative`,
   `tests/link/cg_sec_new_array_*`; [docs/security/codegen.md](security/codegen.md), CG-1 and CG-2).
+  The fill is left out where nothing can read it: for a number or boolean `T`,
+  when the declaration `const a = new Array<T>(n)` is followed at once by
+  `for (let i = 0; i < n; i++) a[i] = e` (`i < a.length`, `++i` and
+  `i += 1` too, the body one store), and `e` names `a` nowhere and assigns
+  nothing (`src/analysis/fill-dead.ts`; `tests/cases/arr_nofill`, with each refused
+  shape in `arr_nofill_kept`). A pointer or record `T` keeps its fill.
+  In `nish/array`, `withCapacity(xs, n)` fills nothing and `grow(xs, n)` fills
+  only the new slots ([std/array](reference/array.md); `tests/cases/arr_with_capacity`, `arr_grow`, `arr_grow_bool`).
 - `new Int32Array(n)`, `new Float64Array(n)`, `new BigInt64Array(n)`: the
   same as `new Array<i32>(n)`, `new Array<f64>(n)`, `new Array<i64>(n)`, with
   the same lowering (`tests/cases/arr_typed_views`), and no `push` or `pop`
@@ -10282,10 +10393,14 @@ that, for a local and a path alike:
     ternary, a `while`, a string path, a generic class and f64 mode);
   - an element store is judged where its check runs against the values it
     stores through. `a[i] op= v` checks before `v` runs and is judged there.
-    `a[i] = v` reads `a` and `i`, runs `v`, then checks, so it is proved only if
-    `v` leaves `i` and `a` alone: `xs[i] = (i = 0)` keeps its check
-    (`arr_bounds_store_rhs`, `arr_path_store_rhs`,
-    `arr_path_store_rhs_compound`). A field store evaluates its receiver before
+    `a[i] = v` reads `a` and the index, runs `v`, then checks, so it is proved
+    only if `v` leaves alone `a`, every local the index reads and any length it
+    is taken from: `xs[i] = (i = 0)`, `ring[n % 4] = n++` and
+    `xs[xs.length - 1] = shrink(xs)`, where `shrink` may resize `xs`, keep
+    their checks (`arr_bounds_store_rhs`, `arr_index_bitwise_rebound`,
+    `arr_index_bitwise_rewritten`, `arr_path_store_rhs`,
+    `arr_path_store_rhs_compound`). A callee known only to read `xs` leaves
+    the last one proven. A field store evaluates its receiver before
     its value, and `g.hs[i].n = (i = 0)` is judged that way round
     (`arr_path_store_rhs_field`);
   - a `for` update and a `do/while` condition are reached from the end of the
@@ -10416,8 +10531,21 @@ and makes an out-of-range index there undefined behaviour.
 String-keyed access is forbidden by the
 validator (`reject_string_key_access`, `reject_non_numeric_index`), and so
 is an index outside the "numeric-shaped" forms listed under
-[Forbidden constructs](#forbidden-constructs-phase-0-validator): `a[k++]`
-and `a[--k]` are `Element access requires a numeric index` *(CLI only)*.
+[Forbidden constructs](#forbidden-constructs-phase-0-validator). An index may
+use the bitwise operators: `a[i & 3]`, `a[(h >> 4) | 1]` and `a[~i]` compile as
+the same expression bound to a local does, and a mask or a shift that bounds the
+index drops the check as it does there (`arr_index_bitwise`). An index that is
+a write, `a[k = 1]`, `a[k++]` or `a[--k]`, or a conditional is
+`Element access requires a numeric index` *(CLI only)*, and so is one with such
+an operand to a binary operator or `~` (`reject_index_assignment`, and its
+`_postfix`, `_prefix`, `_left`, `_right`, `_not` and `_conditional` forms). The
+operand of a unary `-` and a call's arguments are not looked into, so
+`a[-(k = 1)]` is not refused as non-numeric. It is still an unproven index, so
+it needs `--allow-panics`. The array is read before the index, and a
+call in the index that may replace the array keeps the check. `a[i] = v` reads
+both before `v` and checks after it, so a call or a write in `v` that may change
+what was read keeps the check too (`arr_index_bitwise_rebound`,
+`arr_index_bitwise_rewritten`).
 
 ### Array literals
 
@@ -10615,9 +10743,9 @@ enclosing function
 
 The builtins backed by the C runtime can be imported instead of reached for as
 globals. `nish:` is the only bare specifier the language accepts; but for
-`nish:secret` and `nish:region`, which have source behind them
-([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion)), it
-resolves to no file, and the import *renames a builtin rather than introducing one* —
+`nish:secret`, `nish:region` and `nish:string`, which have source behind
+them ([Secrets](#secrets-nishsecret), [Regions](#regions-nishregion),
+[Builders](#builders-nishstring)), it resolves to no file, and the import *renames a builtin rather than introducing one* —
 the call checks through the same rule and emits the same IR as the global
 spelling, which `tests/run.js` pins by compiling `tests/cases/io_nish_import`
 and `io_nish_import_global` and comparing the two bodies.
@@ -10629,6 +10757,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:io`](reference/nish-io.md) | standard output and error, panic |
 | [`nish:secret`](reference/nish-secret.md) | secrets that are wiped |
 | [`nish:region`](reference/nish-region.md) | region allocation |
+| [`nish:string`](reference/nish-string.md) | building a long text piece by piece |
 | [`nish:net`](reference/nish-net.md) | sockets and the readiness loop |
 | [`nish:term`](reference/nish-term.md) | terminal input |
 | [`nish:unsafe`](reference/nish-unsafe.md) | unchecked access, wrapping arithmetic |
@@ -10654,12 +10783,15 @@ import of a [removed `…Result` name](#the-removed-result-names) is refused.
 `writeBytes`, `panic`.
 
 **[`nish:secret`](reference/nish-secret.md)** exports `Secret`, `secret`,
-`expose`, `exposeWith`, `wipe`. It is the one module with source behind it
+`expose`, `exposeWith`, `wipe`. It has source behind it
 ([Secrets](#secrets-nishsecret)).
 
 **[`nish:region`](reference/nish-region.md)** exports `Region`, `region`,
 `regionWith`, `enter`, `enterWith`, `free`. It has source behind it too
 ([Regions](#regions-nishregion)).
+
+**[`nish:string`](reference/nish-string.md)** exports `Builder`, `builder`.
+It is the third with source behind it ([Builders](#builders-nishstring)).
 
 **[`nish:net`](reference/nish-net.md)** exports `netAddress`,
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
@@ -10681,7 +10813,8 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 
 **[`nish:unsafe`](reference/nish-unsafe.md)** exports `uncheckedGet`,
 `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`,
-`readCString`, `readStruct`, `cErrno`. They are **reached only through the import**
+`readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno`. They are
+**reached only through the import**
 ([`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)).
 
 **[`nish:async`](reference/nish-async.md)** exports `spawn`, `awaitAll`,
@@ -10957,11 +11090,13 @@ emit-ts differential holds that subset to the same lines. The reference for each
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class
 `PlainDate`, in an annotation, a parameter, a return type or an array's element
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
-two spellings are the same type. A class name is still program-wide, so a
-program that declares its own `PlainDate` and uses the global does not compile:
-the error is that `PlainDate` is declared in two packages, and it points at
-`std/temporal.ts`'s declaration, not the program's, as it does for a program
-that imports `nish/temporal`.
+two spellings are the same type. A module that declares a private `PlainDate` of
+its own keeps it, and `Temporal.PlainDate` is still the library's
+(`tests/link/temporal_global_own_class`). An *exported* one, or any under
+`--no-strict-exports`, does not compile beside the global: the error is that
+`PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
+declaration, not the program's, as it does for a program that imports
+`nish/temporal`.
 
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
@@ -11119,11 +11254,12 @@ never `readonly` ([wp7-runtime.md](wp7-runtime.md#string-to-number)).
 Two things the language otherwise never does are each a decision about one
 site: reading or writing an element without the bounds check, and letting a
 signed `+ - *` wrap. `nish:unsafe` holds the five functions that make them,
-two, `readCString` and `readStruct`, that read a C string or a C struct
-through a pointer nothing proves, and an eighth, `cErrno`, that reads the
-errno a C call left. A program reaches them only through an import, so every module that
-gives up a check or defines a wrap says so at its top and every site that does
-is a call a reader can find.
+four, `readCString`, `readStruct`, `readCBytes` and `writeCBytes`, that copy
+a C string, a C struct or a run of bytes through a pointer nothing proves, and
+a tenth, `cErrno`, that reads the errno a C call left. A program
+reaches them only through an import, so every module that gives up a check or
+defines a wrap says so at its top and every site that does is a call a reader
+can find.
 
 Reference: [`nish:unsafe`](reference/nish-unsafe.md).
 
@@ -11137,8 +11273,10 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
 | `readCString(p: CPtr): string` | a NULL test that panics `ffi-null`, then a call to `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses ([`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns)) | read; allocates; may panic | `ffi_owned_string`, `panics_ffi_read_cstring_null`; `reject_unsafe_read_cstring`, `reject_ffi_owned_string_arena` |
 | `readStruct(p: CPtr): T` | a NULL test that panics `ffi-null`, then `nish_alloc_struct` of the layout's size and one `llvm.memcpy` into it, `T` the `declare class` the context names ([`readStruct`](#readstruct-a-struct-out-of-memory-c-owns)) | read; allocates; may panic | `ffi_struct_read`, `panics_ffi_read_struct_null`; `reject_unsafe_read_struct_context`, `_null`, `_type_args` |
 | `cErrno(): i32` | a `load i32` of `@nish_errno_slot`; naming it brackets every `declare function` call with a zero of errno and a save into the slot ([`cErrno`](#cerrno-the-errno-a-c-call-left)) | read | `ffi_errno`, `ffi_errno_threads`; `reject_ffi_errno_arg`, `reject_ffi_errno_import`, `reject_ffi_errno_wasm`, `reject_ffi_errno_global` |
+| `readCBytes(p: CPtr, n: i32): u8[]` | the check that `n` is not negative, unless it is proven, then a new `u8[]` of `n` bytes and one `llvm.memcpy` into it ([`readCBytes`](#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)) | read; allocates; may panic | `ffi_bytes`, `panics_ffi_read_c_bytes_count`; `reject_unsafe_c_bytes`, `reject_ffi_bytes_arena`, `reject_ffi_read_c_bytes_deny` |
+| `writeCBytes(p: CPtr, src: readonly u8[]): void` | one `llvm.memmove` of `src.length` bytes to `p`; a statement | write | `ffi_bytes`; `reject_unsafe_c_bytes`, `reject_ffi_write_c_bytes_deny` |
 
-- **The import is required.** The seven are declared as globals in
+- **The import is required.** The ten are declared as globals in
   `runtime/nish.d.ts`, as every `nish:` export is, so `tsc` reads either
   spelling; the compiler refuses the global one with
   `` `uncheckedGet` is a `nish:unsafe` function and is called only through an import of it ``
@@ -11175,10 +11313,11 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   `xs[i]`, `xs[i] = v`, `(a + b) | 0`, `(a - b) | 0` and `Math.imul` on an
   `i32`, and `BigInt.asIntN(64, …)` on the BigInt an `i64` is there; a program
   that stays in range prints the same as natively (`unsafe_get_set` and
-  `unsafe_wrapping` are run both ways by `tests/run.js`). `readCString` and
-  `readStruct` have no Node form: a `CPtr` comes only from a `declare function`, which Node cannot
-  call, so a program that reads one is native only, as every FFI program is
-  outside the differential oracle (`docs/wp27-ffi.md` §5).
+  `unsafe_wrapping` are run both ways by `tests/run.js`). `readCString`,
+  `readStruct`, `readCBytes` and `writeCBytes` have no Node form: a `CPtr`
+  comes only from a `declare function`, which Node cannot call, so a program
+  that uses one is native only, as every FFI program is outside the
+  differential oracle (`docs/wp27-ffi.md` §5).
 - **Every import and every call is a recorded fact.** `--emit-checked` prints,
   per module, an `unsafe import <line>:<col> <name> from "nish:unsafe"` line for
   each name imported and an `unsafe call <line>:<col> <name> (node <id>)` line
@@ -11194,7 +11333,9 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   its pointer for `NULL`, an `ffi-null` site no proof removes
   (`panics_ffi_read_cstring_null`, `tests/ffi-string.js`;
   `panics_ffi_read_struct_null`, `tests/ffi-struct.js`), so the scope
-  refuses a call to either. The
+  refuses a call to either. `readCBytes` is an `array-length` site, which a
+  literal count or a guard on it proves away
+  (`panics_ffi_read_c_bytes_count`), and `writeCBytes` is no site. The
   `wrapping*` three are not sites at all: they are defined for every pair.
 - **To the bounds proof `uncheckedGet` and `uncheckedSet` are the load and
   the store** `xs[i]` and `xs[i] = v` are, less the check: a call moves no
@@ -12237,8 +12378,15 @@ Reference: [`nish:region`](reference/nish-region.md).
 | `enter(r, f)`, `enterWith(r, arg, f)` | `f(root)` (or `f(root, arg)`), allocating in the region |
 | `free(r)` | gives the region's memory back; `r` and every copy of it are dead. Freeing a parent frees its children first, deepest first; freeing a child unlinks it from its parent |
 
-`f` is an arrow or a named function, and an arrow captures nothing (NL2335),
-so the ways into a region are its root, `arg` and module state. The checker
+`f` is an arrow or a named function, and an arrow captures nothing: a local, a
+parameter or `this` of the function around it, read or assigned, is NL2335 in
+each of the six calls that take one (`tests/link/region_capture_refused`,
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). Where
+`f` is an arrow, an arrow written inside it that is not itself given to one of
+the six reads none of `f`'s own locals either, as in any arrow inside an arrow
+(NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
+arrows read its locals as any function's do.
+So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
@@ -12350,6 +12498,102 @@ what a callee answers from outside). A number, a `boolean`, an `enum` and a
   throw. `--emit-ts` output is different: the runtime it imports
   (`nish/runtime`) has no regions yet, so it refuses the module (NL4015,
   `reject_emit_ts_region`).
+
+### Builders: `nish:string`
+
+A builder collects text a piece at a time and keeps its bytes outside the
+arena. A loop that appends to a builder made before it therefore still gives
+its own memory back after every pass, where `s = s + piece` and
+`parts.push(piece)` hold every piece until the function returns.
+
+Reference: [`nish:string`](reference/nish-string.md).
+
+```ts
+import { builder } from "nish:string"
+
+const interfaceText = (name: string, fields: readonly string[]): string => {
+  const out = builder()
+  out.append(`export interface ${name} {\n`)
+  for (const field of fields) {
+    out.append(`  ${field}: string;\n`)
+  }
+  out.append("}\n")
+  return out.toString()
+}
+```
+
+| Export | Meaning |
+| --- | --- |
+| `builder()` | a new, empty `Builder`. It has no block of bytes until the first append or `reserve` |
+| `b.append(text)` | adds `text`. A template literal adds its parts one by one, with no temporary string |
+| `b.appendBytes(bytes, start, end)` | adds `bytes[start]` up to, but not including, `bytes[end]`; a range that is not `0 <= start <= end <= bytes.length` stops the program |
+| `b.appendBuilder(other)` | adds what `other` holds now; `other` may be `b` |
+| `b.toString()` | the text as a new string: one copy, in the arena. The builder can still be used |
+| `b.clear()` | empties the builder and keeps its block for the next text |
+| `b.reserve(bytes)` | makes room for `bytes` bytes in total, never less than it has |
+| `b.length` | how many UTF-8 bytes it holds |
+
+**`append` of a template literal builds no string for the literal.** Every part is evaluated
+first, from left to right, and then each is appended in order. A string part is
+copied into the builder, and a number is written straight into it, in the form
+the template would give it. A part that reads or appends to `b` itself runs
+before this `append` adds anything (`tests/cases/mem_builder_template`). A part
+whose value has to be computed as a string first, such as a call that answers
+one, still allocates that string.
+
+**A builder has no `close`.** It lives as long as the memory its `builder()`
+call allocated: the function, loop pass, `using a = arena()` block or
+`nish:region` that gives that memory back frees the builder's block too
+(`tests/cases/mem_builder_scopes`, `tests/cases/mem_builder_region`). A builder
+that is returned or stored in an object lives as long as that object, and one
+made where nothing gives memory back lives until the program ends. Code that
+makes no builder pays nothing: only a scope that may have made one checks, with
+one load and one compare, whether there is a block to free. `--emit-arena`
+lists those scopes under an optional `"builders"` key of the function's record,
+one `{"scope","line","column"}` each, where `scope` is `function`, `pass` or
+`block`; a function with none has no such key. A call that answers a string may
+also free the builders its callee left, and the key does not list those calls.
+
+| Refused | Code |
+| --- | --- |
+| `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2912** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
+| an import of the module as `nish/string` | **NL2917** (`builder_reject_std_name`) |
+| a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2913** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
+| the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
+| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
+| `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
+
+- **A capture is seen only on a function handed over by itself.** The type of a
+  function does not say what it captured, so one that captured a builder and
+  sits in a record or an array given to `spawn` is not refused. Do not hand one
+  to a task that way: the builder is still the spawner's.
+- **A function that frees its builders and calls itself keeps a stack frame for
+  every call.** Such a function is not turned into a loop
+  (`tests/cases/mem_builder_recursion`), and it need not make the builder
+  itself: calling a function that does is enough, even one that answers a
+  `string`. Write a deep recursion of that kind, such as
+  `return text(n).length + down(n - 1)`, as a loop.
+- **A `builder()` call is an allocation like any other.** One that outlives its
+  `using a = arena()` block or its region is refused with that construct's own
+  codes, NL2418 to NL2421 for the block and NL2609 and NL2610 for the region.
+- **`length` is the only field.** Any other name is an unknown field
+  (`reject_builder_field`), and a spread of a builder is refused
+  (`reject_builder_spread`).
+- **A builder holds at most 2,147,483,647 bytes.** An append past that stops
+  the program as running out of memory does, with exit status 1. A bad
+  `appendBytes` range stops it with
+  `slice out of range: [start, end) of length n`.
+- **An `appendBytes` range is the caller's to prove.** Its check is a caller
+  contract, so a call whose range the compiler can prove passes the default
+  build, and one it cannot is a panic site at that call, which `--allow-panics`
+  admits. Test the range first, or pass `0` and `bytes.length`.
+- Under Node, and in `--emit-ts` output, a builder is a list of parts that
+  `toString()` joins, and `length` still counts UTF-8 bytes. The one
+  difference is `appendBytes` with bytes that are not UTF-8, such as a range
+  that cuts a character in two: there each broken sequence reads back as U+FFFD,
+  where native code keeps the bytes as they are. `length` is the same in both.
 
 ### `process`
 
@@ -13753,7 +13997,7 @@ if (connectResult(fd) === 0) {
 | `udpBind` | `string, i32, i32` | `i32` | write |
 | `udpSendTo` | `i32`, a range, `to`, `segment`, `ecn` | `i32` | write |
 | `udpRecvFrom` | `i32`, a range, `from`, `meta` | `i32` | write |
-| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `i32` | `Result<i32, i32>` | write |
+| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `ecns`, `i32` | `Result<i32, i32>` | write |
 | `udpRecvBatch` | `i32`, `buf`, `stride`, `i32`, `lens`, `from` | `Result<i32, i32>` | write |
 
 **`udpBind(host: string, port: i32, flags: i32): i32`** answers a datagram
@@ -13794,11 +14038,11 @@ sender in `from`, its **GRO** segment size in `meta[0]` and its ECN bits in
   `reject_net_udp_meta_element`, `reject_net_udp_element`,
   `reject_net_udp_region`.
 
-**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], n: i32): Result<i32, i32>`**
+**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], ecns: readonly i32[], n: i32): Result<i32, i32>`**
 sends `n` messages, message `i` being `buf[offs[i], offs[i] + lens[i])` to the
 18-byte address at `addrs[addrOffs[i]]`, cut into datagrams of `segs[i]` bytes
-when that is above `0`, as `udpSendTo`'s `segment` is. It answers `Ok` with the
-count of messages sent, short when the kernel took fewer or refused a later
+when that is above `0`, as `udpSendTo`'s `segment` is, each carrying the ECN bits
+`ecns[i]`, `0..3`, as its `ecn` is. It answers `Ok` with the count of messages sent, short when the kernel took fewer or refused a later
 message, or `Err` with the positive errno the kernel refused the first one
 with: `Err(97)` for an IPv6 address on an IPv4 socket on Linux.
 
@@ -13815,25 +14059,27 @@ with `udpRecvFrom`.
   runtime rather than the compiled code: a negative `n` or `stride`, a `stride`
   of `0` with `n` above `0`, an index
   array shorter than `n`, a message range outside `buf`, an address outside
-  `addrs`, a `segs[i]` outside `0..65535`, a `buf` shorter than `n * stride`
+  `addrs`, a `segs[i]` outside `0..65535`, an `ecns[i]` outside `0..3`, a `buf` shorter than `n * stride`
   (in 64 bits, so no product wraps) or a `from` shorter than `n * 18` is
   `Err(22)`, and nothing is sent or taken. At most 1,024 messages a call: a
   larger `n` is clamped before these checks, so they hold the arrays to the
   clamped count, and the count answered says how many went. `n` of `0` is
   `Ok(0)` with no system call.
 - *Lowering:* on Linux one `sendmmsg`, with a `UDP_SEGMENT` control message on
-  each message whose `segs[i]` is above `0`, or one `recvmmsg` with
+  each message whose `segs[i]` is above `0` and an `IP_TOS` or `IPV6_TCLASS` one
+  on each whose `ecns[i]` is, or one `recvmmsg` with
   `MSG_DONTWAIT`, per 64 messages, the kernel's records built on the stack; a
   short chunk ends the call. On Darwin a `sendmsg` or `recvmsg` each, and a
-  `segs[i]` above `0` anywhere in the batch is `Err(95)` before anything is
+  `segs[i]` or `ecns[i]` above `0` anywhere in the batch is `Err(95)` before anything is
   sent. The answer is a `Result`, so a call standing as a statement is refused
   as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
 - *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
-  in one call, the stride cut, 19 refusals, the 12 send ones sending nothing
+  in one call, the stride cut, 22 refusals, the 15 send ones sending nothing
   and the 7 receive ones taking nothing from a socket with a datagram
   waiting, the clamp on both calls, a send of 1,100 answering `Ok(1024)`, and
   a message the kernel refuses first, at a chunk's start and mid-chunk),
-  `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
+  `net_udp_batch_gso` (two segment sizes and three ECN marks in one batch, read
+  back datagram by datagram; on Darwin the
   `Err(95)` with nothing sent); `net_udp_batch_dropped`,
   `net_udp_batch_element`, `net_udp_batch_readonly`.
 
@@ -14171,8 +14417,8 @@ and `pollWait` never writes past `ready.length`, so it has no range to check.
   `` `udpRecvFrom` fills an `i32[]`, got u8[] `` (NL2406;
   `reject_net_udp_meta_element`), and so is `pollWait`'s `ready`, whose tokens
   are the program's own `i32`s (`` `pollWait` fills an `i32[]`, got u8[] ``,
-  `reject_net_poll_element`), and so are the offsets, lengths and segment sizes
-  of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
+  `reject_net_poll_element`), and so are the offsets, lengths, segment
+  sizes and ECN marks of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
   `net_udp_batch_element`), and so is `unixSocketPair`'s `fds`
   (`` `unixSocketPair` fills an `i32[]`, got u8[] ``,
   `reject_net_unix_pair_element`), and so are `recvFd`'s `fd` and
@@ -15521,10 +15767,11 @@ and every decision below are [wp32-map.md](wp32-map.md)'s.
   `Map` refuses a type parameter of that name with
   `` `Map` is generic: it must be written with its type arguments ``
   (`tests/cases/reject_map_type_param_beside_global`), where `tsc` would
-  shadow it. A class name is program-wide, though, so a
-  program in which one module declares `Map` and another names the global is
-  refused at the declaration:
-  `` `Map` is declared here and main.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both ``
+  shadow it. A module may keep a private `Map` while another names the global
+  (`tests/link/map_private_beside_global`). An exported one, or any under
+  `--no-strict-exports`, would share the global's symbol and is refused at the
+  declaration:
+  `` `Map` is declared here and main.ts uses the global `Map`; only a private class or interface, under `--strict-exports`, may share a global one's name ``
   (`tests/link/map_clash`, NL3030).
 - **Interop**: `--emit-header` declares an instance as an opaque struct,
   `typedef struct nish_gen_Map_str_i32 nish_gen_Map_str_i32;`, so a C host can
@@ -15892,8 +16139,12 @@ anything it would not otherwise have.
   for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
   `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
   number's text (an integer's is a remainder),
-  and a number too long to decide fails. A length counts code points. A
-  pattern is compiled on each check and matched in time linear in the
+  and a number too long to decide fails. Those divisions share
+  `JsonLimits.maxMultipleOfSteps` over one input (16,777,216 digit steps by
+  default, and a fresh budget after `reset`); a value whose division would pass
+  what is left fails its `multipleOf`, and spends nothing. A length counts code
+  points. A pattern is compiled once per decoder, the first time that decoder
+  checks it, kept over `reset`, and matched in time linear in the
   string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
   and value is checked where the class is declared (NL2894 to NL2900, in the
@@ -16165,7 +16416,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |
 | `tty` | every `nish:term` export (`caps_tty`) |
-| `unsafe` | the eight `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the eight `nish:unsafe` exports carries `unsafe` at its call") |
+| `unsafe` | the ten `nish:unsafe` exports: `uncheckedGet`, `uncheckedSet`, `wrappingAdd`, `wrappingSub`, `wrappingMul`, `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` (`tests/link/caps_policy_deny_unsafe`; "capabilities: each of the ten `nish:unsafe` exports carries `unsafe` at its call") |
 
 Everything else is none: printing (`console.*`, `write`, `writeError`, `writeBytes`),
 `process.argv`, `process.platform` and `process.arch`, `availableParallelism` and `totalMemory` (`caps_host`), `panic`, `Arena.*` and `arena()`,
@@ -16533,7 +16784,9 @@ entry:
   making, removing, renaming and linking (within one directory too) and
   truncating, and seccomp
   answers `EPERM` to `chmod`, `chown`, `utimensat`, `setxattr` and their
-  siblings, which Landlock does not decide. Without `process.spawn`,
+  siblings, which Landlock does not decide, and, with `net` and
+  `process.spawn` granted, to `io_uring_setup` and `io_uring_register`, in
+  the program and in those it starts. Without `process.spawn`,
   `execve`, `execveat`, `fork`, `vfork` and a `clone` without
   `CLONE_THREAD` kill the process, `clone3` answers `ENOSYS`, and Landlock
   withholds executing files and device `ioctl`s (ABI 5); with it, executing
@@ -16569,7 +16822,9 @@ entry:
   `main` reaching `process.spawn` keeps reading every file beneath `/`
   (`READ_FILE`, so that `exec` can load a program), scope or not; `chmod`,
   `chown`, `utimensat`, `setxattr` and their siblings still answer `EPERM`
-  inside an `fs.write` scope, since seccomp cannot read a path. A main that
+  inside an `fs.write` scope, since seccomp cannot read a path, and
+  `io_uring_setup` and `io_uring_register` are refused as they are without
+  `fs.write`. A main that
   reaches `ffi` is widened by the policy's `net`, `fs.read`, `fs.write` and
   `process.spawn` grants, a scope included, since foreign code reaches them
   without the checker seeing it. A directory cannot hold a comma.
@@ -16589,7 +16844,8 @@ entry:
   `SIGSYS`, exit status 159 from a shell. From Landlock ABI 6 a sandboxed
   process cannot signal or reach the abstract sockets of a process outside
   it.
-- **The premade rings.** With `net` granted and `process.spawn` not, a
+- **The premade rings.** With `net` granted, and `process.spawn` or
+  `fs.write` for every directory not, a
   program whose `main` reaches `tcpListenFlags` with `NET_LISTEN_RING` gets
   its rings before the filter loads: `nish.netRings` in the root
   `package.json` (an integer from 1 to 64, default 1; anything else is
@@ -16603,7 +16859,8 @@ entry:
   leaves the process on descriptors for good, which `netRingState()`
   reports. One more ring, the keeper, takes only `NOP` and is entered by
   nothing; a ring a closed listener held has the keeper put at its
-  descriptor number, so no premade ring's number is ever free. `close`,
+  descriptor number, so no premade ring's number is ever free. Without
+  `process.spawn`, `close`,
   `dup2` and `dup3` naming a ring's or the keeper's number as the descriptor
   they close or replace kill, except a `dup3` from the keeper, which is how
   the runtime puts the keeper at a freed ring's number, and `close_range`
@@ -19347,7 +19604,8 @@ entry
 
 **`array-length`**: `new Array<T>(n)` whose length type could make a bad
 header or a negative byte count (an `i64`, a float, an `i32` or a ranged
-integer, a `u32` under `--number-mode i32`)
+integer, a `u32` under `--number-mode i32`), and `readCBytes(p, n)`, whose
+`i32` count is the length of the array it makes
 
 - *What proves it away:* a narrower unsigned length, or a literal or named
   integer constant (as for `divide`) from 0 to 2^31 - 1 inclusive, one more than
@@ -19361,7 +19619,8 @@ integer, a `u32` under `--number-mode i32`)
   call reads a ranged value as its base `i32`, so it is a site, proven as it
   stands), a guard such as `if (n >= 0)`, or a literal, a `.length` or a sum of
   them; the site is listed as proven and the IR has no check
-  (`deny_panics_ranges`; `reject_deny_panics_array_length_unguarded` and
+  (`deny_panics_ranges`, and `panics_ffi_read_c_bytes_count` for `readCBytes`;
+  `reject_deny_panics_array_length_unguarded` and
   `reject_deny_panics_array_length`, an `i64`, stay refused)
 
 ##### `panic`: your own `panic` call
@@ -19605,8 +19864,11 @@ what follows is the function's own. A constructor holds one as a function does.
 A run may end in a **forward**: a call, alone or as a `const`'s value, into
 another function's contract whose arguments are the holder's own parameters of
 the same type or literals, so that contract's comparisons become the holder's
-own. A task, a generator, a function with a default or rest parameter, and a
-window or fault guard hold no such contract.
+own.
+
+A task, a generator, a function with a default or rest parameter, a generic
+function, a method with type parameters, any method or constructor of a generic
+class, and a window or fault guard hold no such contract.
 
 In `p > toI32(b.length) - q` the subtraction is an `overflow` site of its own,
 which no contract proof stands in for: a run that tests `q < 0` first proves it
@@ -19636,20 +19898,39 @@ which no contract proof stands in for: a run that tests `q < 0` first proves it
 
   `p === C` is false where the range leaves `C` out or, for `C` 0 or -1, where a
   guard like `if (by === 0) { return … }` kept `p` off it, and `p !== C` only
-  where `p` is `C` itself (`tests/link/caller_contract_const_eq`). The callee's
-  `panic` is held only when every call into it is proven and it is not exported
-  to a host (`caller_contract_exported`), passed as a value or dispatched
-  (`caller_contract_value`, `caller_contract_value_std`): then it is listed
-  proven at its own line and a call answers for it only through its `contract`
-  site.
+  where `p` is `C` itself (`tests/link/caller_contract_const_eq`).
 
-  A forward's own call is proven exactly when its holder's `panic`s would be
-  held, so a forward a host may call holds nothing
-  (`caller_contract_exported_forward`). One call nothing proves leaves the
-  `panic` the callee's, and every call reaches it as any call does
+  A guard on a number field is not carried to a call that passes the field:
+  `longer(b.w, b.h)` behind `if (b.w < 0 || b.h < 0) { return 0 }` is unproven.
+  Copy the fields into locals first, then guard and pass the locals (`ofFields`
+  and `ofLocals` in `tests/link/no_panic_contract_and_index`).
+
+  The callee's own `panic` is listed proven, at its own line, only when every
+  call into it is proven; a call then answers for it only through its `contract`
+  site. One call nothing proves leaves the `panic` the callee's own unproven
+  site, which that call reaches through a plain `call` site
   (`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`, and
   `caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its caller
-  chooses).
+  chooses). Every other call is judged alone: one whose guard proves the
+  comparisons keeps its proven `contract` site and cannot reach the `panic`,
+  even beside the unproven one (`tests/link/std_bytes_copy_held_mixed`).
+
+  Three kinds of callee are not held call by call.
+
+  A function a host may call holds nothing, since no call in the program proves
+  the host's (`caller_contract_exported`).
+
+  A function passed as a value or dispatched is all or nothing: one unproven
+  call, which a dispatcher's always is, leaves every call reaching the `panic`
+  (`caller_contract_value`, `caller_contract_value_std`,
+  `std_bytes_copy_held_value`).
+
+  A forward's target and every function whose run ends in a forward to it are
+  all or nothing together: one unproven call of any of them leaves every call of
+  each reaching the `panic`, a proven direct call of the target included
+  (`std_bytes_copy_held_forward`). A forward's own call is proven exactly when
+  its holder's `panic`s would be held, so a forward a host may call holds
+  nothing, and neither does its target (`caller_contract_exported_forward`).
 
   No call into one hides outside a function: a module constant's or a field's
   initializer is no proven call (`caller_contract_initializer`,
@@ -19889,15 +20170,32 @@ performance warning about the same check is not printed beside the error.
   library and a dependency are not in the scope — their author, not this one,
   proves them — but a call from the scope into one of their functions that may
   panic names the callee and the site it reaches (`reject_deny_panics_call`,
-  `tests/link/no_panic_transitive`). A call into a function that is itself in
-  the scope is not refused again: its own sites are.
+  `tests/link/no_panic_transitive`). A guard at the call can remove the site
+  where the callee's checks are held as its contract
+  (`tests/link/std_text_to_fixed_guarded`). Which checks are held, and which
+  guards prove them, is the `contract` entry of [Panic sites](#panic-sites):
+  repeating the callee's comparison is not always enough. For example,
+  `tests/link/no_panic_contract_and_index` guards each call with the
+  comparison its callee makes and has most of them refused,
+  `copy3` in `tests/link/std_bytes_copy_held_forward` guards a direct call of
+  `copyBytes`, which is refused because `copyBytes` is also a forward's target
+  and another call into it is unproven, and
+  `tests/link/no_panic_contract_exported` calls a function a host may call
+  too.
+
+  A call into a function that is itself in the scope is not refused again: its
+  own sites are.
 - **The standard library is not yet wholly panic-free.** `Map`, `Set`,
-  `std/array`, `std/sort`, `std/json` and most of `std/text` and `std/regex`
-  keep no panic site, so a module in the scope calls them freely. A call that
-  reaches one of the sites left — the typed `JSON` decoder (`std/json-typed`),
-  `JsonDocument.stringify` and `textOf`, `toFixed`, and the `std/net`,
-  `std/threads` and `std/crypto` modules among them — is NL2458, and such a
-  program builds with `--allow-panics` until that code is proven.
+  `std/array`, `std/sort`, `std/json`, `std/text` and `std/regex` keep no
+  panic site the scope refuses but a guard's own, which its caller proves, so
+  a module in the scope calls them freely. A call that reaches a site another module keeps is
+  NL2458: `base64urlEncode([1, 2, 3])`, from `nish/crypto/base64url`, is
+  `` This call to `base64urlEncode` may panic: it reaches the `panic` site at std/crypto/base64url.ts:…, outside the no-panic scope this call is in; … ``,
+  because the function panics on more than 2^31 - 1 bytes. A program that
+  makes such a call builds with `--allow-panics`. `tests/std-panics.json`
+  counts the sites left, module by module, and names each function that keeps
+  a `panic` on purpose
+  ([Panics the standard library keeps](#panics-the-standard-library-keeps)).
 
 #### Settings in `package.json`
 
@@ -20158,12 +20456,14 @@ function, fails; the record must exist and name the function.
 #### Checks that belong to the caller
 
 **A guard's own `panic` is its callers' obligation, not a kept site.** The
-leading check of a caller [`contract`](#panic-sites), a [`window`](#panic-sites)
-guard or a [`fault`](#panic-sites) guard panics only when a call breaks it. A
-call into a window or fault guard is a `window` or `fault` site its caller
-proves or answers for, and so is a call into a caller contract while every call
-holds it; a caller that leaves the contract unproven reaches the `panic` through
-a plain `call` site instead.
+leading check of a caller [`contract`](#panic-sites), a
+[`window`](#panic-sites) guard or a [`fault`](#panic-sites) guard panics only
+when a call breaks it. A call into a window or fault guard is a `window` or
+`fault` site its caller proves or answers for. A call that proves a caller
+contract is a `contract` site, unless its callee holds nothing or is all or
+nothing with an unproven call (the [`contract`](#panic-sites) entry lists
+both). Any other call into one reaches the `panic` through a plain `call`
+site instead.
 
 `--emit-panics` marks such a `panic` `"obligation": true` while it is not
 proven, and the section counts it once, in the file's `obligations` map, by
@@ -21048,13 +21348,14 @@ fragment `tests/run.js` matches and the case that proves it.
 | `x.prototype` | `` `.prototype` access is forbidden in Nish (no prototype chain) `` | `reject_prototype_access` |
 | `Object.assign/create/defineProperty/defineProperties/setPrototypeOf/getPrototypeOf` | `` `Object.assign` is forbidden in Nish (object layout is fixed at compile time) `` (and analogous) | `reject_object_assign`, `reject_object_define_property`, `reject_object_set_prototype` |
 | `o["x"]`, `` o[`x`] `` | `` String-keyed element access is forbidden in Nish; use `obj.name` (no dynamic property lookup) `` | `reject_string_key_access` |
-| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index` |
+| `o[true]`, `o[{}]`, ... (non-numeric-shaped key) | `Element access requires a numeric index in Nish (no dynamic property lookup)` | `reject_non_numeric_index`, `reject_index_assignment` |
 | dynamic `import(...)` | `` Dynamic `import()` is forbidden in Nish (modules are resolved at compile time) `` | `reject_dynamic_import` |
 | `import.meta`, and a member access or a call through it (`import.foo` stays a syntax error, and `meta` is a name everywhere else: `tests/parser/names-meta.ts`) | `` `import.meta` is forbidden in Nish (a module has no runtime object; resolve paths at compile time) `` | `reject_import_meta`, `reject_import_meta_call` |
 
 "Numeric-shaped" index keys pass the validator (identifiers, numeric
-literals, parentheses, unary `+`/`-`, `+ - * / %` over those, calls,
-property and element access); the checker then requires a numeric type.
+literals, parentheses, unary `+`/`-`/`~`, `+ - * / %` and
+`& | ^ << >> >>>` over those, calls, property and element access); the checker
+then requires a numeric type.
 
 Each of these is parsed and refused by its rule, once: a module with several
 reports the first in source order (`reject_expr_forms_together`). `typeof`,

@@ -95,6 +95,7 @@ import {
   nishModuleExports,
   REGION_SPECIFIER,
   SECRET_SPECIFIER,
+  STRING_SPECIFIER,
   unsafeModule,
 } from "../checker/nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
@@ -228,6 +229,9 @@ import {
   wasmTwinOf,
   windowsTwinOf,
 } from "../checker/std-modules"
+import { STRING_STD_SPECIFIER } from "../features/builder/builder"
+import { BUILDER_WASM_MESSAGE, builderFindings, threadMakerMessage } from "../features/builder/check"
+import { BUILDER_TEXT } from "../features/builder/module"
 import { twinMismatch } from "../features/module-storage/twins"
 import {
   HOST_IMPORT_MODULE,
@@ -247,6 +251,7 @@ import {
 import {
   allocationWarning,
   arenaMessage,
+  intrinsicName,
   escapeMessage,
   captureReachesDstMessage,
   parallelBodyOf,
@@ -360,6 +365,26 @@ export class PackageCopy {
     this.realDir = realDir
     this.namedDir = namedDir
     this.version = version
+  }
+}
+
+/** One root `loadAll` has discovered: the modules it brought in, and what reading them reported. */
+class RootLoad {
+  /** The modules it brought in are `[first, end)` of `Compilation.modules`. */
+  first: i32
+  end: i32
+  /** What `discover` answered. */
+  discovered: boolean
+  items: Diagnostic[]
+  /** The path of the root, when it could not be opened. */
+  unreadableRoot: string
+
+  constructor(first: i32) {
+    this.first = first
+    this.end = first
+    this.discovered = false
+    this.items = []
+    this.unreadableRoot = ""
   }
 }
 
@@ -549,7 +574,7 @@ export class Compilation {
    */
   workingDir: string
   /**
-   * The root file `load` could not read, or `""`. A root has no importer to
+   * The root file `loadAll` could not read, or `""`. A root has no importer to
    * point at, so the failure is not a diagnostic with a span; the driver owns
    * the wording and the stream, which is how it can answer `--json` with the
    * object stage0 answers with (`src/compile.ts`).
@@ -564,6 +589,8 @@ export class Compilation {
   hostIdentities: StringSet
   /** The identity `nish/gfx/page` resolves to once a library module imports it, and empty before. */
   pageIdentity: string
+  /** The identity `nish:string`'s source resolves to once a module imports it, and empty before. */
+  builderIdentity: string
   /** The library's `std/` identity with a trailing `/`, once `isLibraryFile` first asks, and empty before. */
   stdPrefix: string
   /**
@@ -694,6 +721,7 @@ export class Compilation {
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
     this.pageIdentity = ""
+    this.builderIdentity = ""
     this.stdPrefix = ""
     this.hostRefused = false
     this.tzdataWaiting = []
@@ -821,8 +849,8 @@ export class Compilation {
    * binds that interface before pass 1, the one import that may be
    * implemented).
    */
-  collectFailureSignatures(first: i32): void {
-    for (let i = first; i < this.modules.length; i++) {
+  collectFailureSignatures(first: i32, end: i32): void {
+    for (let i = first; i < end && i < this.modules.length; i++) {
       const unit = this.modules[i]
       if (!unit.refused && unit.checker.program.isFailure()) {
         this.collectUnitSignatures(unit)
@@ -833,7 +861,9 @@ export class Compilation {
   /** Pass 1 of one module, noting whether it reported against itself. */
   collectUnitSignatures(unit: ModuleUnit): void {
     const before = this.sink.count()
+    this.table.viewer = unit.source.path
     unit.checker.collectSignatures()
+    this.table.viewer = ""
     // Only what it reported against itself: an imported alias is resolved
     // in its own module, so a broken one is that module's diagnostic, and
     // the walk has to reach that module to keep it.
@@ -845,41 +875,105 @@ export class Compilation {
   }
 
   /**
-   * Load `path` and everything it imports. Answers false when a file could not
-   * be read or a module failed to parse or Phase 0. A module's own errors are
-   * in the sink; a *root* that could not be opened is in `unreadableRoot`,
-   * because it has no span and no importer to report it against.
+   * Load each of `roots` and everything it imports, in order. Answers false
+   * when a file could not be read or a module failed to parse or Phase 0. A
+   * module's own errors are in the sink; a *root* that could not be opened is
+   * in `unreadableRoot`, because it has no span and no importer to report it
+   * against. `keepGoing` false is the plain run, which stops at the first root
+   * that fails, so its report says nothing about the roots after it. `--fix`
+   * collects with `keepGoing` true, because a Phase 0 refusal is exactly what a
+   * fix answers, and reports from a plain load.
    *
-   * Call it once per root: the second and later ones are modules nothing
-   * imports, and a path already loaded answers true without reparsing.
+   * Call it once, with every root: the second and later ones are modules
+   * nothing imports, and a root an earlier one imports is not read again.
    *
-   * Three steps, each over every module the root brings in before the next
-   * starts. `discover` parses the import graph, sweeps each module with Phase 0
-   * and declares its names (pass 1a); `bindTypeImports` binds the enums and
-   * aliases each one imports; then pass 1 collects the signatures. Pass 1 used
-   * to run as each module was parsed, before anything it imports had been
-   * read, so a name it imported was resolved provisionally as a class — which
-   * an enum or an alias, having no layout, cannot stand in for. A module an
-   * earlier root loaded is already through all three, so a later root's
-   * modules may bind to it.
+   * `discover` parses each root's import graph, sweeps each module with Phase
+   * 0 and declares its names (pass 1a), for every root before any goes
+   * further: which private classes need a symbol of their own (WP57 S3d) is a
+   * question about the whole program, and a type id has to be settled before
+   * an annotation is resolved to it. Then, root by root, `collectRoot` binds
+   * the imported types and collects the signatures. What discovering a root
+   * reported is held aside until its turn, so the report is the one a load of
+   * the roots one after another makes.
    */
-  load(path: string, name: string, packageOverride: string): boolean {
-    const first = this.modules.length
-    if (first === 0) {
-      this.settleDialect(path)
+  loadAll(roots: string[], keepGoing: boolean): boolean {
+    if (roots.length > 0 && this.modules.length === 0) {
+      this.settleDialect(roots[0])
     }
+    const self = this
+    const loads = roots.map((root) => self.discoverRoot(root))
+    this.qualifyClashingStructs()
+    let loaded = true
+    for (const load of loads) {
+      if (!this.collectRoot(load)) {
+        loaded = false
+        if (!keepGoing) {
+          return false
+        }
+      }
+    }
+    return loaded
+  }
+
+  /** Read one root's import graph, and take what that reported out of the sink. */
+  discoverRoot(path: string): RootLoad {
+    const load = new RootLoad(this.modules.length)
+    const read = this.discover(path, path, "")
+    load.discovered = this.tzdataSettle() && read
+    load.end = this.modules.length
+    load.items = this.sink.items
+    load.unreadableRoot = this.unreadableRoot
+    this.sink.items = []
+    this.sink.fileOrder = new StringMap()
+    this.unreadableRoot = ""
+    return load
+  }
+
+  /**
+   * WP57 S3d: every private class and interface another module also declares
+   * gets its own symbol and type id (`Checker.qualifyClashingStructs`).
+   */
+  qualifyClashingStructs(): void {
+    if (this.modules.length < 2) {
+      return
+    }
+    const parties = new StringMap()
+    for (const unit of this.modules) {
+      unit.checker.countStructNames(parties)
+    }
+    const entryName = this.modules[0].name
+    for (const unit of this.modules) {
+      unit.checker.qualifyClashingStructs(parties, entryName)
+    }
+    for (const unit of this.modules) {
+      unit.checker.markClashingStructs(parties)
+    }
+  }
+
+  /**
+   * Bind the imported types of the modules one root brought in and collect
+   * their signatures, each step over all of them before the next starts. A
+   * module an earlier root loaded is already through both, so these may bind
+   * to it. Answers whether the root loaded.
+   */
+  collectRoot(load: RootLoad): boolean {
+    const first = load.first
     const firstDiagnostic = this.sink.count()
     const filesBefore = this.sink.fileOrder.size()
-    const read = this.discover(path, name, packageOverride)
-    const discovered = this.tzdataSettle() && read
+    for (const item of load.items) {
+      this.sink.add(item)
+    }
+    if (load.unreadableRoot.length > 0) {
+      this.unreadableRoot = load.unreadableRoot
+    }
     // A refused `nish.host` is reported against `package.json`, which no
     // import edge reaches, so `settleLoad` would drop it; there is nothing past
     // the entry to settle.
-    if (this.modules.length === first || this.hostRefused) {
-      return discovered // already loaded, unreadable, or it did not parse
+    if (load.end === first || this.hostRefused) {
+      return load.discovered // already loaded, unreadable, or it did not parse
     }
     let i = first
-    while (i < this.modules.length) {
+    while (i < load.end && i < this.modules.length) {
       const unit = this.modules[i]
       if (!unit.refused) {
         // Beside `imports`, as `check` builds them for pass 1b, with `null`
@@ -897,7 +991,7 @@ export class Compilation {
     // out a field: the entry module runs pass 1 first and may hold a link to
     // a class one of its imports declares.
     i = first
-    while (i < this.modules.length) {
+    while (i < load.end && i < this.modules.length) {
       if (!this.modules[i].refused) {
         this.modules[i].checker.markCompact()
       }
@@ -905,9 +999,9 @@ export class Compilation {
     }
     // WP67: `std/failure.ts` first, so `Error`'s fields are collected before
     // a class in any other module checks its `implements Error` against them.
-    this.collectFailureSignatures(first)
+    this.collectFailureSignatures(first, load.end)
     i = first
-    while (i < this.modules.length) {
+    while (i < load.end && i < this.modules.length) {
       const unit = this.modules[i]
       if (!unit.refused && !unit.checker.program.isFailure()) {
         this.collectUnitSignatures(unit)
@@ -917,7 +1011,7 @@ export class Compilation {
     // A load that reported nothing has nothing to drop or reorder, and every
     // parse or Phase 0 failure reports, so `discovered` is already the answer.
     if (this.sink.count() === firstDiagnostic) {
-      return discovered
+      return load.discovered
     }
     return this.settleLoad(first, firstDiagnostic, filesBefore)
   }
@@ -1024,9 +1118,10 @@ export class Compilation {
     if (at >= 0) {
       return true
     }
+    const own = identity === this.builderIdentity
     const page = identity === this.pageIdentity
-    let text = PAGE_GFX_TEXT
-    if (!page) {
+    let text = own ? BUILDER_TEXT : PAGE_GFX_TEXT
+    if (!own && !page) {
       const loaded = readFileSync(path)
       if (loaded.isErr()) {
         // A root has no importer to point at, so this is not a diagnostic with a
@@ -1173,7 +1268,7 @@ export class Compilation {
     this.validationErrors = this.validationErrors + (this.sink.count() - beforeValidation)
     if (failedValidation) {
       // Phase 0 refused the file, and that ends the compilation rather than
-      // going on to pass 1: stage0's validator `throw`s out of `load` and the
+      // going on to pass 1: stage0's validator `throw`s out of its load and the
       // driver reports the one diagnostic (stage0's `src/validator.ts`, `fail`). Going
       // on meant the checker refused `any` a second time, from the annotation
       // resolver, for one `any` in the source (WP19 §A3).
@@ -1226,7 +1321,17 @@ export class Compilation {
         failedDecl = imp.decl
         continue
       }
-      const found = pageImport ? this.pageModule() : this.resolveImport(unit, identity, dir, imp.specifier)
+      const stringImport = imp.specifier === STRING_SPECIFIER
+      if (stringImport && isWasmBuild(this.opts)) {
+        checker.ctx.errorAtSpecifier(imp.decl, BUILDER_WASM_MESSAGE)
+        checker.ctx.errored = false
+        failedDecl = imp.decl
+        continue
+      }
+      const fileless = pageImport || stringImport
+      const found = fileless
+        ? this.filelessModule(imp.specifier)
+        : this.resolveImport(unit, identity, dir, imp.specifier)
       if (found.error.length > 0) {
         // At the module specifier, where stage0 points
         // (`imp.node.moduleSpecifier` in stage0's `src/compilation.ts`).
@@ -1245,7 +1350,7 @@ export class Compilation {
       }
       const target = found.path
       let missing = false
-      if (!pageImport) {
+      if (!fileless) {
         // The file's text is read only to see that it is there; the pass drops it.
         using _a = arena()
         missing = readFileSync(target).isErr()
@@ -1364,6 +1469,21 @@ export class Compilation {
     this.pageIdentity = this.identityOf(path)
     this.hostIdentities.add(this.pageIdentity)
     return { path, name: stdModuleName(PAGE_GFX_SPECIFIER), packageName: CLI, error: "" }
+  }
+
+  /**
+   * `nish:string`'s source: a library module with no file, whose text
+   * `discover` reads from `src/features/builder/module.ts`.
+   */
+  stringModule(): ResolvedModule {
+    const path = stdModulePath(this.libraryRoot(), STRING_STD_SPECIFIER)
+    this.builderIdentity = this.identityOf(path)
+    return { path, name: stdModuleName(STRING_STD_SPECIFIER), packageName: CLI, error: "" }
+  }
+
+  /** The library module with no file that `specifier` names: the gfx page's, or `nish:string`'s. */
+  filelessModule(specifier: string): ResolvedModule {
+    return specifier === PAGE_GFX_SPECIFIER ? this.pageModule() : this.stringModule()
   }
 
   /**
@@ -1530,6 +1650,15 @@ export class Compilation {
         name: "",
         packageName: "",
         error: `\`${REGION_STD_SPECIFIER}\` is the builtin module \`${REGION_SPECIFIER}\`: import \`Region\`, \`region\`, \`regionWith\`, \`child\`, \`childWith\`, \`enter\`, \`enterWith\` and \`free\` from \`${REGION_SPECIFIER}\``,
+      }
+      return spelled
+    }
+    if (specifier === STRING_STD_SPECIFIER) {
+      const spelled: ResolvedModule = {
+        path: "",
+        name: "",
+        packageName: "",
+        error: `\`${STRING_STD_SPECIFIER}\` is the builtin module \`${STRING_SPECIFIER}\`: import \`Builder\` and \`builder\` from \`${STRING_SPECIFIER}\``,
       }
       return spelled
     }
@@ -1906,25 +2035,33 @@ export class Compilation {
         const index = isBuiltinSpecifier(imp.specifier) ? -1 : unit.resolved.get(imp.specifier, -1)
         targets.push(index < 0 ? unit.checker.program : this.modules[index].checker.program)
       }
+      this.table.viewer = unit.source.path
       unit.checker.bindImports(targets)
     }
+    this.table.viewer = ""
     // WP18 G7: `Box<i32>` in a signature annotation, where `Box` is imported.
     // Pass 1 could only write the request down — it runs before any import but
     // an enum or an alias is bound — and it is made here, once every module
     // can answer one and can resolve its own imports while doing so.
     for (const unit of this.modules) {
+      this.table.viewer = unit.source.path
       unit.checker.makeDeferredInstantiations()
     }
+    this.table.viewer = ""
     // WP50 §5.1: a generic class implementing an imported interface, which
     // pass 1 could not resolve, before the constants fold and storage reads it.
     for (const unit of this.modules) {
+      this.table.viewer = unit.source.path
       unit.checker.markBoundImplements()
     }
+    this.table.viewer = ""
     // A typed JSON class's `rest` field names `JsonRaw` and the global `Map`,
     // which resolve only now.
     for (const unit of this.modules) {
+      this.table.viewer = unit.source.path
       unit.checker.checkJsonRests()
     }
+    this.table.viewer = ""
     // After every module is bound, so a struct reached through a chain of
     // modules does not depend on the order they were bound in.
     const clashed = new StringSet()
@@ -1935,8 +2072,10 @@ export class Compilation {
     // A `new` field initializer may name an imported class, and a loop of
     // them may pass through one.
     for (const unit of this.modules) {
+      this.table.viewer = unit.source.path
       unit.checker.resolveInitializers()
     }
+    this.table.viewer = ""
     const cycles = new StringSet()
     for (const unit of this.modules) {
       unit.checker.checkInitializerCycles(cycles)
@@ -1956,8 +2095,10 @@ export class Compilation {
     // Constants fold once every module has its signatures, because an
     // initialiser may name a constant imported from a module checked later.
     for (const unit of this.modules) {
+      this.table.viewer = unit.source.path
       unit.checker.foldConstants()
     }
+    this.table.viewer = ""
     // The window, fault and caller contracts (#2296) before any body: bounds reads them at each call.
     const contracted: CheckedProgram[] = []
     for (const unit of this.modules) {
@@ -1967,8 +2108,10 @@ export class Compilation {
     noteFaultContracts(contracted)
     noteCallerContracts(contracted, this.table)
     for (const unit of this.modules) {
+      this.table.viewer = unit.source.path
       unit.checker.checkBodies()
     }
+    this.table.viewer = ""
     if (this.sink.hasErrors()) {
       return false
     }
@@ -1986,11 +2129,13 @@ export class Compilation {
     while (working) {
       working = false
       for (const unit of this.modules) {
+        this.table.viewer = unit.source.path
         if (unit.checker.drainInstantiations()) {
           working = true
         }
       }
     }
+    this.table.viewer = ""
     // Once every instantiation is drained, so a generic function's or
     // class's instance, which `externalFunctions` lists like any function,
     // is marked too; nothing asks a `Result` ABI before the facts below.
@@ -2013,9 +2158,11 @@ export class Compilation {
       return false
     }
     // A call to a rest parameter gathers its trailing arguments into an array
-    // node while it is checked (`gatherRest`), so the links are taken again.
+    // node while it is checked (`gatherRest`), and a field initializer that is
+    // not a literal becomes a statement of its constructor
+    // (`lowerFieldInitializers`), so the links are taken again.
     // A generic body is checked from the module that instantiates it, so one
-    // gathering module relinks every module.
+    // such module relinks every module.
     let gathered = false
     for (const unit of this.modules) {
       gathered = gathered || unit.checker.program.gathered
@@ -3627,12 +3774,14 @@ export class Compilation {
   /**
    * WP32 (docs/wp32-map.md §4.2): one module declares a `Map` or `Set` of its
    * own and another names the global one. Each module's own is legal by itself
-   * — it shadows the global, as it does under `tsc` — but a class name is
-   * program-wide (NL3028), so the two classes would be one struct type and one
-   * set of method symbols. Refused at the declaration, naming the first module
-   * that uses the global, once per declaring module and name. Using it means
-   * importing it from `nish/collections`, which the implicit import and an
-   * explicit one both are.
+   * — it shadows the global, as it does under `tsc` — and a private class or
+   * interface keeps that name beside the global one, under a symbol of its own
+   * (WP57 S3d, `qualifyClashingStructs`). An exported one, and any one under
+   * `--no-strict-exports`, keeps its bare symbol, so the two would be one struct
+   * type and one set of method symbols. That is refused at the declaration,
+   * naming the first module that uses the global, once per declaring module and
+   * name. Using it means importing it from `nish/collections`, which the
+   * implicit import and an explicit one both are.
    */
   rejectCollectionsClash(): void {
     for (const unit of this.modules) {
@@ -3646,7 +3795,7 @@ export class Compilation {
   /** The refusal for one name, when `unit` declares it and another module uses the global. */
   reportCollectionClash(unit: ModuleUnit, name: string): void {
     const at = declarationNameOf(unit.checker.program, name)
-    if (at === null) {
+    if (at === null || unit.checker.program.qualifiesStruct(name)) {
       return
     }
     let user: ModuleUnit | null = null
@@ -3662,7 +3811,7 @@ export class Compilation {
       unit.source,
       at.start,
       at.end,
-      `\`${name}\` is declared here and ${user.name} uses the global \`${name}\`; a class or interface name is program-wide, so one program cannot have both (rename this one)`
+      `\`${name}\` is declared here and ${user.name} uses the global \`${name}\`; only a private class or interface, under \`--strict-exports\`, may share a global one's name (rename this one)`
     )
   }
 
@@ -3679,6 +3828,7 @@ export class Compilation {
     this.checkScopes(facts)
     this.checkSecrets(facts)
     this.checkRegions(facts)
+    this.checkBuilders(facts)
     this.checkReferenceSites(facts)
     for (const unit of this.modules) {
       const program = unit.checker.program
@@ -3700,6 +3850,7 @@ export class Compilation {
         messages.push(sharedWriteMessage(program, this.table, sig, fn, facts, call.node))
         messages.push(bodyLockMessageFor(program, this.table, call.node, sig, fn, facts))
         messages.push(arenaMessage(sig, fn, facts))
+        messages.push(threadMakerMessage(intrinsicName(sig), fn, facts))
         messages.push(escapeMessage(program, this.table, sig, fn, facts, call.node))
         messages.push(
           reduceMessage(sig, fn, identity, program.source.text.substring(identity.start, identity.end))
@@ -3810,6 +3961,23 @@ export class Compilation {
           )
         }
         s = s + 1
+      }
+    }
+  }
+
+  /**
+   * `nish:string`: a builder's bytes are freed by the exits of the scopes on its
+   * own thread, so none may be made or used where another thread or an
+   * interleaved task opens and closes scopes of its own.
+   */
+  checkBuilders(facts: FactsTable): void {
+    if (this.builderIdentity.length === 0) {
+      return
+    }
+    const programs = this.modules.map((unit) => unit.checker.program)
+    for (const program of programs) {
+      for (const finding of builderFindings(programs, this.table, facts, program)) {
+        this.sink.report(program.source, finding.node.start, finding.node.end, finding.message)
       }
     }
   }
@@ -4032,6 +4200,7 @@ export class Compilation {
           messages.push(sharedWriteMessage(program, this.table, call.sig, fn, facts, call.node))
         }
         messages.push(arenaMessage(call.sig, fn, facts))
+        messages.push(threadMakerMessage(intrinsicName(call.sig), fn, facts))
         // The one with a fix: a scalar answer nothing stores gets a destination to store it in.
         const none: Edit[] = []
         const edits = isVoidSpawn(call.sig)
@@ -4344,32 +4513,25 @@ export class Compilation {
   }
 
   /**
-   * WP18 G5 + WP21 section 9c: the struct-name rule, one pass later.
+   * WP18 G5 + WP21 section 9c: the struct-symbol rule, one pass later.
    *
-   * `Holder$i32` is a program-wide name exactly as `Node` is, so two packages
-   * that both declare `Holder<T>` and both instantiate it at `i32` produce two
-   * different `%struct.Holder$i32`. `declaredStructs` catches that when both
-   * instantiations came from a *signature*, because it runs before bodies are
-   * checked; an instantiation a body asked for does not exist yet then, so the
-   * set is only final here.
+   * An instantiation is named after its template's symbol, so two templates
+   * that share the symbol `Holder` and are both instantiated at `i32` produce
+   * two different `%struct.Holder$i32`. `declaredStructs` catches that when
+   * both instantiations came from a *signature*, because it runs before bodies
+   * are checked; an instantiation a body asked for does not exist yet then, so
+   * the set is only final here.
    *
    * It has to be caught rather than left: the second module's registration
    * replaces the layout the first one's objects were built with, so a field
    * read through an imported signature lands on the wrong offset. That is a
    * miscompile, not a link error.
    *
-   * Two modules of one package clash for the same reason and are refused here
-   * too. Packages are what make `Holder` and `Holder` two names in
-   * `rejectSymbolClashes`; they make no difference at all to `Holder$i32`,
-   * which is a program-wide `%struct` name and a program-wide method symbol
-   * whichever package asked for it. A declared `class Holder` in two modules of
-   * one package is caught before bodies, by `declaredStructs`, and so is a
-   * generic one that a signature instantiated; the generic spelling has no
-   * layout until an instantiation exists, and no symbol either, so one only a
-   * body instantiated reached the emitter unremarked and produced two
-   * different `%struct.Holder$i32` and an invalid redefinition of
-   * `@Holder$i32.constructor`, with no diagnostic at all
-   * (`tests/link/generic_class_clash`).
+   * WP57 S3d leaves few pairs to catch: a private template another module's
+   * name clashes with is qualified (`qualifyClashingStructs`), so what still
+   * shares a symbol is two exported templates, two under
+   * `--no-strict-exports`, and two private ones whose module paths qualify to
+   * one symbol. Whether the two are in one package makes no difference.
    *
    * One message per template rather than per instantiation: two modules that
    * both declare `Holder<T>` and both use it at `i32` and at `string` have made
@@ -4390,7 +4552,7 @@ export class Compilation {
         if (instance.template.origin !== unit.source) {
           continue
         }
-        const name = instance.info.name
+        const name = instance.info.symbol
         // A template is one declaration in one module, so its module's path and
         // its own name name it uniquely -- which is the object identity stage0
         // keys this set on.
@@ -4420,31 +4582,24 @@ export class Compilation {
         if (!reported.add(templateKey)) {
           continue
         }
-        const at = instance.template.decl.children[0]
-        const what = instance.info.kind === STRUCT_CLASS ? "Class" : "Interface"
-        const here = describePackage(unit.packageName)
-        const there = describePackage(ownerPackages[seen])
-        this.sink.report(
-          unit.source,
-          at.start,
-          at.end,
-          `${what} \`${this.table.typeName(instance.info.type)}\` is declared in package ${there} and again in package ${here}; a class or interface name is still program-wide, so two packages cannot both declare one`
-        )
+        this.reportPackageClash(unit, instance.info, instance.template.decl, ownerPackages[seen])
       }
     }
   }
 
   /**
-   * Every class and interface declared anywhere in the program, by name, and
-   * the refusal of a name declared twice.
+   * Every class and interface declared anywhere in the program, by type, and
+   * the refusal of a symbol declared twice.
    *
-   * A struct's identity is its bare name -- `%struct.<name>`, and type equality
-   * compares type ids interned by name -- so two declarations of `Base` are one
-   * type to everything after this point, whichever modules and packages they
-   * sit in and whether or not either is exported. Left alone, a value of one is
-   * accepted where the other is expected and its fields are read at the other's
-   * offsets, with no diagnostic (#193). So the second declaration is refused,
-   * once per name per module, naming the module that declared it first.
+   * A struct's identity is its symbol -- `%struct.<symbol>`, and type equality
+   * compares type ids interned by symbol. `qualifyClashingStructs` has already
+   * given a private one whose name another module also declares a symbol of its
+   * own (WP57 S3d), so what still shares one is two exported declarations of
+   * `Base`, any two under `--no-strict-exports`, and two private ones whose
+   * modules' paths spell one qualifier. Left alone, a value of one is accepted
+   * where the other is expected and its fields are read at the other's offsets,
+   * with no diagnostic (#193). So the second declaration is refused, once per
+   * symbol per module, naming the module that declared it first.
    *
    * Across packages the words are docs/wp21-packages.md section 7's, for a
    * declared struct and an instantiation alike. Inside one package a second
@@ -4452,10 +4607,10 @@ export class Compilation {
    * `rejectInstantiatedStructClashes` uses for one a body asked for later,
    * because the mistake is the template's name.
    *
-   * A declaration is compared with the first one of its name in its own
+   * A declaration is compared with the first one of its symbol in its own
    * package before the first one anywhere, so that two modules of one package
    * are refused as one package's mistake even when a third package declared the
-   * name before either of them. Every name refused inside one package goes into
+   * name before either of them. Every symbol refused inside one package goes into
    * `clashed`, so that `rejectSymbolClashes` does not report the constructor or
    * method the two classes share as a second mistake: it is the same one.
    *
@@ -4468,8 +4623,8 @@ export class Compilation {
     const owners = new StringMap()
     const ownerPackages: string[] = []
     const ownerPaths: string[] = []
-    // `<package> <name>` -> the path of the first module of that package to
-    // declare the name. A space cannot occur in either half.
+    // `<package> <symbol>` -> the path of the first module of that package to
+    // declare the symbol. A space cannot occur in either half.
     const packageOwners = new StringMap()
     const packageOwnerPaths: string[] = []
     const reportedTemplates = new StringSet()
@@ -4485,9 +4640,7 @@ export class Compilation {
         if (info.instance === null && isInstantiationName(info.name)) {
           continue
         }
-        const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
-        const at = info.decl.children[0]
-        const key = `${unit.packageName} ${info.name}`
+        const key = `${unit.packageName} ${info.symbol}`
         const inPackage = packageOwners.get(key, -1)
         if (inPackage < 0) {
           packageOwners.set(key, packageOwnerPaths.length)
@@ -4498,36 +4651,50 @@ export class Compilation {
           const first = packageOwnerPaths[inPackage]
           const instance = info.instance
           if (instance === null) {
-            this.sink.report(
-              unit.source,
-              at.start,
-              at.end,
-              `${what} \`${this.table.typeName(info.type)}\` is also declared in ${first}; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone`
-            )
+            this.reportStructClash(unit, info, first)
           } else if (reportedTemplates.add(`${unit.path}#${instance.template.sourceName}`)) {
             this.reportTemplateClash(unit, instance.template, first)
           }
-          clashed.add(info.name)
+          clashed.add(info.symbol)
           continue
         }
-        const seen = owners.get(info.name, -1)
+        const seen = owners.get(info.symbol, -1)
         if (seen < 0) {
-          owners.set(info.name, ownerPackages.length)
+          owners.set(info.symbol, ownerPackages.length)
           ownerPackages.push(unit.packageName)
           ownerPaths.push(unit.name)
         } else if (ownerPackages[seen] !== unit.packageName) {
-          const here = describePackage(unit.packageName)
-          const there = describePackage(ownerPackages[seen])
-          this.sink.report(
-            unit.source,
-            at.start,
-            at.end,
-            `${what} \`${this.table.typeName(info.type)}\` is declared in package ${there} and again in package ${here}; a class or interface name is still program-wide, so two packages cannot both declare one`
-          )
+          this.reportPackageClash(unit, info, info.decl, ownerPackages[seen])
         }
       }
     }
     return declared
+  }
+
+  /** The refusal of a class or interface that `first`, a module of its package, also declares. */
+  reportStructClash(unit: ModuleUnit, info: StructInfo, first: string): void {
+    const at = info.decl.children[0]
+    const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
+    this.sink.report(
+      unit.source,
+      at.start,
+      at.end,
+      `${what} \`${this.table.typeName(info.type)}\` is also declared in ${first}${this.structClashReason(info.symbol, info.qualified)}; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol`
+    )
+  }
+
+  /** The refusal of a class or interface, declared at `decl`, that the package `owner` also declares. */
+  reportPackageClash(unit: ModuleUnit, info: StructInfo, decl: Node, owner: string): void {
+    const at = decl.children[0]
+    const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
+    const here = describePackage(unit.packageName)
+    const there = describePackage(owner)
+    this.sink.report(
+      unit.source,
+      at.start,
+      at.end,
+      `${what} \`${this.table.typeName(info.type)}\` is declared in package ${there} and again in package ${here}; ${this.packageClashReason()}, so two packages cannot both declare it`
+    )
   }
 
   /**
@@ -4543,8 +4710,30 @@ export class Compilation {
       unit.source,
       at.start,
       at.end,
-      `Generic ${kindWord} \`${template.sourceName}\` is also declared in ${first}; a class or interface name must be unique across the program, and an instantiation is named after its template`
+      `Generic ${kindWord} \`${template.sourceName}\` is also declared in ${first}${this.structClashReason(template.symbol, template.qualified())}; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template`
     )
+  }
+
+  /**
+   * Why two structs of one package came out with one symbol (WP57 S3d): both
+   * are private and their modules' paths spell one qualifier, or nothing was
+   * qualified because both are exported or `--strict-exports` is off.
+   */
+  structClashReason(symbol: string, qualified: boolean): string {
+    if (qualified) {
+      return `, and both modules' paths qualify it to one symbol, \`${symbol}\`, so rename one of the modules or one of the two`
+    }
+    if (this.opts.strictExports) {
+      return ", and both are exported, so each keeps its bare name as its symbol"
+    }
+    return ", and under `--no-strict-exports` every class and interface keeps its bare name as its symbol"
+  }
+
+  /** The same for two packages, whose qualified symbols never meet: each carries its package's prefix. */
+  packageClashReason(): string {
+    return this.opts.strictExports
+      ? "an exported class or interface name is still program-wide"
+      : "under `--no-strict-exports` a class or interface name is still program-wide"
   }
 
   /** Whether any module of the program declares module storage. */
@@ -4684,8 +4873,8 @@ export class Compilation {
    *
    * A constructor or method of a class in `clashed` is skipped: `declaredStructs`
    * has already refused the second class, and the member the two share is a
-   * consequence of that one mistake rather than a second one. The bare name is
-   * enough of a key, because a member symbol carries its package's prefix, so
+   * consequence of that one mistake rather than a second one. The class's symbol
+   * is enough of a key, because a member symbol carries its package's prefix, so
    * only two classes of one package can share one.
    */
   rejectSymbolClashes(clashed: StringSet): void {
@@ -4744,7 +4933,7 @@ export class Compilation {
           continue // an imported signature is the exporter's symbol, not a second one
         }
         const owner = sig.owner
-        if (owner !== null && clashed.has(owner.name)) {
+        if (owner !== null && clashed.has(owner.symbol)) {
           continue
         }
         if (sig.foreign() && !(sig.name === "main" && hasWrapper)) {
@@ -4828,7 +5017,7 @@ export class Compilation {
     const classes: StructInfo[] = []
     for (const unit of this.modules) {
       for (const info of unit.checker.program.structList) {
-        if (info.kind === STRUCT_CLASS && info.implementsNames.length > 0) {
+        if (info.kind === STRUCT_CLASS && info.implementsInfos.length > 0) {
           classes.push(info)
         }
       }
@@ -4841,7 +5030,7 @@ export class Compilation {
     for (const unit of this.modules) {
       const program = unit.checker.program
       for (const copy of program.spreadCopies) {
-        const iface = program.struct(this.table.nameOf(copy.source))
+        const iface = program.structByType(copy.source)
         if (iface === null || iface.kind === STRUCT_CLASS) {
           continue
         }
@@ -5076,7 +5265,7 @@ export class Compilation {
   /** The `--emit-arena` file: every allocation site and its placement (`arenaJson`). */
   arenaText(): string {
     const facts = this.analyze()
-    return arenaJson(this.analysisUnits, facts)
+    return arenaJson(this.analysisUnits, facts, this.table)
   }
 
   /**
@@ -5153,7 +5342,7 @@ export class Compilation {
 
   /**
    * WP48 stage 3: runs the compact-class rule and makes its picks compact.
-   * Each picked class's name joins the shared names `computeLayout` reads,
+   * Each picked class's symbol joins the shared ones `computeLayout` reads,
    * every module's copy of it is marked, and every struct is laid out again,
    * so a field typed a picked class becomes a link wherever it is declared;
    * an interface a picked class implements then promises only `align 4`,
@@ -5177,22 +5366,22 @@ export class Compilation {
       return
     }
     for (const info of decision.compact) {
-      this.compactNames.add(info.name)
+      this.compactNames.add(info.symbol)
     }
     const implemented = new StringSet()
     for (const unit of this.modules) {
       for (const info of unit.checker.program.structList) {
-        if (this.compactNames.has(info.name)) {
+        if (this.compactNames.has(info.symbol)) {
           info.compact = true
-          for (const name of info.implementsNames) {
-            implemented.add(name)
+          for (const iface of info.implementsInfos) {
+            implemented.add(iface.symbol)
           }
         }
       }
     }
     for (const unit of this.modules) {
       for (const info of unit.checker.program.structList) {
-        if (implemented.has(info.name)) {
+        if (implemented.has(info.symbol)) {
           info.compactImplementer = true
         }
         computeLayout(unit.checker.ctx, info)
@@ -5208,11 +5397,11 @@ export class Compilation {
   /**
    * WP32: the modules that write no `.ll` and are copied into each module that
    * uses them instead: `std/collections.ts`, once a module names `Map` or
-   * `Set`, `std/secret.ts`, once one imports `nish:secret`, and `std/math.ts`,
-   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`, and `std/failure.ts`,
-   * once one names `Error` or `Failure`. Each is
-   * checked like any module; what a module uses of it is emitted into that
-   * module (docs/wp32-map.md §4.1).
+   * `Set`, `std/secret.ts`, once one imports `nish:secret`, `nish:string`'s
+   * source, once one imports that, `std/math.ts`, once one calls `Math.atan2`,
+   * `Math.tan` or `Math.hypot`, and `std/failure.ts`, once one names `Error` or
+   * `Failure`. Each is checked like any module; what a module uses of it is
+   * emitted into that module (docs/wp32-map.md §4.1).
    */
   libraryUnits(units: AnalysisUnit[]): AnalysisUnit[] {
     const out: AnalysisUnit[] = []
@@ -5223,6 +5412,7 @@ export class Compilation {
         program.isCollections() ||
         program.isSecretLibrary() ||
         program.isRegionLibrary() ||
+        program.isBuilderLibrary() ||
         program.isMathLibrary() ||
         program.isFailure()
       ) {
@@ -5683,11 +5873,11 @@ const describePackage = (packageName: string): string =>
  * than assembled from a shared fragment, because a diagnostic's literal run is
  * what its stable `NL` code in `src/diagnostics/codes.ts` is keyed on.
  *
- * A constructor or method is a symbol named after its class, so two classes
- * that share a name collide here when both declare the same member. That
+ * A constructor or method is a symbol named after its class's, so two classes
+ * that share a symbol collide here when both declare the same member. That
  * sentence names the class and both files rather than the symbol
  * `Base.constructor`, which is not a name the reader wrote (#174). Since #193 two
- * same-named classes of one package -- declared ones, or two templates'
+ * classes that share a symbol -- declared ones, or two templates'
  * instantiations -- are refused by `declaredStructs` before their members are
  * looked at, and only such a pair can share a member symbol, so no program
  * reaches it today; it stays as the wording of a rule that still holds, and its
@@ -5710,9 +5900,9 @@ const clashMessage = (
         : `declares method \`${sig.decl.children[0].text}\``
     const both = `Class \`${table.typeName(owner.type)}\` ${member} in both ${previousFile} and ${file}`
     if (packageName === ROOT_PACKAGE) {
-      return `${both}; a constructor or method is named after its class, so two classes that share a name anywhere in the program cannot both declare it, whether or not either is exported; rename one of the classes`
+      return `${both}; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes`
     }
-    return `${both}; a constructor or method is named after its class, so two classes that share a name within one package cannot both declare it, whether or not either is exported; rename one of the classes`
+    return `${both}; a constructor or method is named after its class, so two classes that share a symbol within one package cannot both declare it; rename one of the classes`
   }
   const where = `\`${sig.sourceName}\` is also defined in ${previousFile}`
   if (sig.exported && previous.exported) {

@@ -443,8 +443,10 @@ nothing was given before the call: not stored in a field or a list, not
 passed to a function, not bound to a second name, not built into an object
 and not written by an earlier `parallelMapInto`.
 
-Indexing it, reading its `length`, calling its methods and walking it with
-`for...of` give it to no one. After the call you may hand `dst` on, except
+Indexing it, reading its `length`, walking it with `for...of` and calling its
+`push`, `pop`, `indexOf`, `join`, `set` or `fill` give it to no one; `slice` and
+a method that takes a callback, such as `map` or `sort`, count as giving it
+away. After the call you may hand `dst` on, except
 inside a loop around the call that `dst` was declared outside of, where the
 next pass's call comes after it; a loop that declares its own `dst` each pass
 is fine.
@@ -575,8 +577,12 @@ stored after the last one finishes. That happens at every way out of the
 block — its end, a `return`, a `break` — so no task is ever left running.
 
 **Read the answers after the block.** A destination is a `const` bound to a
-fresh array (`[0]`, `new Array<i32>(n)`) that you only index; never pass it
-on. Inside the block, don't read a destination, and don't write memory a
+fresh array (`[0]`, `new Array<i32>(n)`) that you only index, walk with
+`for...of`, measure with `.length`, give as a destination, or use through
+`push`, `pop`, `indexOf`, `join`, `set` or `fill`. Never pass, bind, return or
+`slice` it, or call a method on it that takes a callback (`NL2394`).
+
+Inside the block, don't read a destination, and don't write memory a
 task could read — through a constructor either: `new Bump(counter)` whose
 constructor writes `counter` is refused like a call that does.
 
@@ -888,8 +894,10 @@ neither side keeps a pointer the other can free. For a `Mutex<i32>` that is
 `const n = g.value;`, then `if (n < 1000000) { g.value = n + 1; }`: the test is
 the bound the no-panic default needs before it accepts the `+ 1`.
 
-Store only into a field or an element that already exists, and call no
-method through the guard: there is no `g.value.bins.push(1)`.
+Store only into a field or an element that already exists. A string's methods
+may be called through the guard, `g.value.name.indexOf("x")`; an array's, a
+`Map`'s, a `Set`'s or a class's may not, so there is no `g.value.bins.push(1)`
+(`NL2469`).
 
 You may hand `g` to a
 function of your own, called by name — `bump(g)` with

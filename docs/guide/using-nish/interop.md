@@ -241,6 +241,8 @@ build line says `wasm-opt -Oz -g`. `--strip-target-features` runs as before.
 module is several times larger, so ship the build without `-g`; without it,
 the module is the same bytes as before.
 
+#### Building with Vite
+
 With Vite, `nish/vite` does all of this in `vite build`:
 
 ```js
@@ -265,6 +267,16 @@ naming it:
 ```log
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
+
+An entry is one Nish file, besides the host modules it imports. One that
+imports another Nish file, the standard library's included, stops the build
+with `modules would be written`. `vite serve` can still run such an entry, so
+try a `vite build` too.
+
+A page cannot tell when a call changed the state a module keeps. The plugin's
+`store` option makes an entry a store the page subscribes to, with bindings
+for React, Vue and Solid and Svelte's own store contract:
+[The Nish store: sharing state with a page](store.md).
 
 #### Putting a framebuffer on a canvas: `nish/page/frame`
 
@@ -1006,10 +1018,23 @@ An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
 returns stays valid until you call `nish_reset_arena()` or
 `nish_arena_release()`. The comment at the top of the header says how to pass
-a buffer of your own. A function that returns a `readonly T[]` returns a
-`const nish_array *`: the array may be a
-[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only memory, so
-the host must not write through it.
+a buffer of your own.
+
+A [string builder](../../reference/nish-string.md) keeps its text outside the
+arena. An exported function that builds with one frees it before it returns, if
+you built with `--emit-header`, `--emit-napi` or `--emit-napi-async` and nothing
+but the answer outlives the call. A function whose answer can hold a closure
+does not free it, because the closure may use the builder: a function that
+answers an `Error` is one if any `Error` class of the program has a closure
+field. Where the function does not free it, a C host calls `nish_builders_release(0)` where it
+calls `nish_reset_arena()`, or the text stays allocated until the program ends.
+Node has no such call: there, build the text in a function that answers the
+`string`, and nothing is left behind.
+
+A function that returns a `readonly T[]` returns a `const nish_array *`: the
+array may be a
+[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only
+memory, so the host must not write through it.
 
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See
@@ -1401,6 +1426,43 @@ pointer first: `NULL` stops the program with
 `` `readCString` read a NULL pointer `` on stderr and exit status 1, and
 the no-panic default refuses the call for that reason. Declare a result that may be
 `NULL` as `CPtr | null` and narrow it instead.
+
+Bytes that are not a C string are copied with `readCBytes` and `writeCBytes`,
+also from `nish:unsafe`. `readCBytes(p, n)` answers a new `u8[]` of the `n`
+bytes at `p`, and `writeCBytes(p, src)` stores every byte of `src` at `p`:
+
+<!-- nish:ok -->
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe";
+
+declare function calloc(count: u64, size: u64): CPtr | null;
+declare function free(p: CPtr): void;
+
+export const main = (): i32 => {
+  const p = calloc(4, 1);
+  if (p === null) {
+    return 1;
+  }
+  const sent: u8[] = [1, 0, 255];
+  writeCBytes(p, sent);
+  const back = readCBytes(p, 4);
+  free(p);
+  for (const byte of back) {
+    console.log(`${byte}`);
+  }
+  return 0;
+};
+```
+
+`back` is an ordinary array, so it outlives `free(p)`. Nothing checks the
+memory at `p`: a freed pointer, or fewer bytes there than the count, is
+undefined behaviour. Neither function tests for `NULL` either, so declare a
+result that may be `NULL` as `CPtr | null`. The count is an `i32`, and a
+negative one stops the program with `array length out of range`; the no-panic
+default asks for a count it can prove, such as a literal, a `.length`, or one
+inside `if (n >= 0)`. A `size_t` that C answered is a `u64`, and `toI32` keeps
+only its low 32 bits: compare it with the most bytes the program expects,
+convert it, then guard the result.
 
 A `NULL` reaches C only where the source spells it. A nullable pointer held in
 a variable is refused, because the path that passes it `NULL` is one nobody
@@ -1796,8 +1858,8 @@ callback, because nothing can prove C keeps those rules. The callback's
 parameters are numbers, `boolean` or `CPtr`, and its result a number,
 `boolean` or `void`, which is all C passes, and a callback is the one function you define
 that may take a `CPtr`: the pointers C hands it, a user-data argument
-included, are read with `readCString` and `readStruct` as above. Name the
-function at the call itself: an arrow, a method, a generic function, or a
+included, are read with `readCString`, `readStruct` and `readCBytes` as
+above. Name the function at the call itself: an arrow, a method, a generic function, or a
 function reference kept in a variable is refused, since none of them is one
 function with one address. The rules are in
 [A C callback](../../reference/language/declarations.md#a-c-callback-a-top-level-function-c-calls-back).

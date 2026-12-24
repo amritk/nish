@@ -340,7 +340,8 @@ entry
 
 **`array-length`**: `new Array<T>(n)` whose length type could make a bad
 header or a negative byte count (an `i64`, a float, an `i32` or a ranged
-integer, a `u32` under `--number-mode i32`)
+integer, a `u32` under `--number-mode i32`), and `readCBytes(p, n)`, whose
+`i32` count is the length of the array it makes
 
 *What proves it away:* a narrower unsigned length, or a literal or named
 integer constant (as for `divide`) from 0 to 2^31 - 1 inclusive, one more than
@@ -354,7 +355,8 @@ known non-negative: a local of a range from 0 such as `integer<0, N>` (the
 call reads a ranged value as its base `i32`, so it is a site, proven as it
 stands), a guard such as `if (n >= 0)`, or a literal, a `.length` or a sum of
 them; the site is listed as proven and the IR has no check
-(`deny_panics_ranges`; `reject_deny_panics_array_length_unguarded` and
+(`deny_panics_ranges`, and `panics_ffi_read_c_bytes_count` for `readCBytes`;
+`reject_deny_panics_array_length_unguarded` and
 `reject_deny_panics_array_length`, an `i64`, stay refused)
 
 ### `panic`: your own `panic` call
@@ -599,8 +601,11 @@ what follows is the function's own. A constructor holds one as a function does.
 A run may end in a **forward**: a call, alone or as a `const`'s value, into
 another function's contract whose arguments are the holder's own parameters of
 the same type or literals, so that contract's comparisons become the holder's
-own. A task, a generator, a function with a default or rest parameter, and a
-window or fault guard hold no such contract.
+own.
+
+A task, a generator, a function with a default or rest parameter, a generic
+function, a method with type parameters, any method or constructor of a generic
+class, and a window or fault guard hold no such contract.
 
 In `p > toI32(b.length) - q` the subtraction is an `overflow` site of its own,
 which no contract proof stands in for: a run that tests `q < 0` first proves it
@@ -630,20 +635,39 @@ proven `deflate(6)`, `caller_contract_const_unproven`).
 
 `p === C` is false where the range leaves `C` out or, for `C` 0 or -1, where a
 guard like `if (by === 0) { return … }` kept `p` off it, and `p !== C` only
-where `p` is `C` itself (`tests/link/caller_contract_const_eq`). The callee's
-`panic` is held only when every call into it is proven and it is not exported
-to a host (`caller_contract_exported`), passed as a value or dispatched
-(`caller_contract_value`, `caller_contract_value_std`): then it is listed
-proven at its own line and a call answers for it only through its `contract`
-site.
+where `p` is `C` itself (`tests/link/caller_contract_const_eq`).
 
-A forward's own call is proven exactly when its holder's `panic`s would be
-held, so a forward a host may call holds nothing
-(`caller_contract_exported_forward`). One call nothing proves leaves the
-`panic` the callee's, and every call reaches it as any call does
+A guard on a number field is not carried to a call that passes the field:
+`longer(b.w, b.h)` behind `if (b.w < 0 || b.h < 0) { return 0 }` is unproven.
+Copy the fields into locals first, then guard and pass the locals (`ofFields`
+and `ofLocals` in `tests/link/no_panic_contract_and_index`).
+
+The callee's own `panic` is listed proven, at its own line, only when every
+call into it is proven; a call then answers for it only through its `contract`
+site. One call nothing proves leaves the `panic` the callee's own unproven
+site, which that call reaches through a plain `call` site
 (`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`, and
 `caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its caller
-chooses).
+chooses). Every other call is judged alone: one whose guard proves the
+comparisons keeps its proven `contract` site and cannot reach the `panic`,
+even beside the unproven one (`tests/link/std_bytes_copy_held_mixed`).
+
+Three kinds of callee are not held call by call.
+
+A function a host may call holds nothing, since no call in the program proves
+the host's (`caller_contract_exported`).
+
+A function passed as a value or dispatched is all or nothing: one unproven
+call, which a dispatcher's always is, leaves every call reaching the `panic`
+(`caller_contract_value`, `caller_contract_value_std`,
+`std_bytes_copy_held_value`).
+
+A forward's target and every function whose run ends in a forward to it are
+all or nothing together: one unproven call of any of them leaves every call of
+each reaching the `panic`, a proven direct call of the target included
+(`std_bytes_copy_held_forward`). A forward's own call is proven exactly when
+its holder's `panic`s would be held, so a forward a host may call holds
+nothing, and neither does its target (`caller_contract_exported_forward`).
 
 No call into one hides outside a function: a module constant's or a field's
 initializer is no proven call (`caller_contract_initializer`,

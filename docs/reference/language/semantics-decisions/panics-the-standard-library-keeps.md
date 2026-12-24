@@ -76,12 +76,14 @@ function, fails; the record must exist and name the function.
 ## Checks that belong to the caller
 
 **A guard's own `panic` is its callers' obligation, not a kept site.** The
-leading check of a caller [`contract`](panic-sites.md), a [`window`](panic-sites.md)
-guard or a [`fault`](panic-sites.md) guard panics only when a call breaks it. A
-call into a window or fault guard is a `window` or `fault` site its caller
-proves or answers for, and so is a call into a caller contract while every call
-holds it; a caller that leaves the contract unproven reaches the `panic` through
-a plain `call` site instead.
+leading check of a caller [`contract`](panic-sites.md), a
+[`window`](panic-sites.md) guard or a [`fault`](panic-sites.md) guard panics only
+when a call breaks it. A call into a window or fault guard is a `window` or
+`fault` site its caller proves or answers for. A call that proves a caller
+contract is a `contract` site, unless its callee holds nothing or is all or
+nothing with an unproven call (the [`contract`](panic-sites.md) entry lists
+both). Any other call into one reaches the `panic` through a plain `call`
+site instead.
 
 `--emit-panics` marks such a `panic` `"obligation": true` while it is not
 proven, and the section counts it once, in the file's `obligations` map, by
