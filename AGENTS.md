@@ -278,7 +278,7 @@ assumed:
 
 - `npm run check` green, and `node tests/run.js <filter>` green for every
   section or program the change touches (a `src/` change adds the `wasi` and
-  `performance` sections and regenerated goldens; [`CLAUDE.md`](./CLAUDE.md)).
+  `selfhost` sections and regenerated goldens; [`CLAUDE.md`](./CLAUDE.md)).
 - Every CI `test` shard green **and not degraded** on the current head. Read
   each shard's skip count, per *Trusting a test run* above: a `DEGRADED:`
   banner, or a skip that is not one of the three environmental ones (no WASI
