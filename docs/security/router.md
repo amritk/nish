@@ -105,7 +105,9 @@ nor make the seal itself, from a literal, a lookalike class or one named
 `RouteSeal`
 (``link/net_router_handle_sealed: rejected with "main.ts:15:47: error: `RouteSeal` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new RouteSeal(...)`"``,
 ``link/net_router_handle_shaped: rejected with "main.ts:20:47: error: Argument 1 of `new RouteHandle`: expected RouteSeal, got Seal"``,
-``link/net_router_handle_lookalike: rejected with "std/net/router.ts:187:7: error: Class `RouteSeal` is declared in package the program itself and again in package `nish`; a class or interface name is still program-wide, so two packages cannot both declare one"``),
+``link/net_router_handle_lookalike: rejected with "main.ts:22:47: error: Argument 1 of `new RouteHandle`: expected RouteSeal ("``:
+a program may declare a class of that name since WP57 S3d, and it is another
+type),
 and since `RouteHandle` has a method, `added`, an object literal shaped like
 one is refused at each of twelve sites, an annotation, an argument, a return
 and an array element among them (#2558;

@@ -105,21 +105,48 @@ the end of the object's key order (`swapKey`, `:138` to `:141`, `:282` to
 `:291`), where `JSON.parse`, and `JsonDocument` under
 `JSON_VALUE_DUPLICATE_LAST`, keep it where it was first written.
 
-**Build**, on top of `parseRanged`'s ranges:
+**Built** as `nish/json-recover` (`std/json-recover.ts`), a module beside the
+strict parsers and not a mode of them: `JsonTokenizer` and `JsonDocument.parse`
+are as they were. The linter calls `parseRanged` first and gives
+`JsonRecoverReader.read` only the document it refuses, so a valid document pays
+nothing. The reader fills a `JsonDocument` with ranges, as `parseRanged` does,
+and:
 
-- a recovering mode that answers the list of errors jsonc-parser 2.2 reports
-  for the same text, at the same offsets and lengths, and the same partial
-  tree, with codes of this module's own, one per jsonc `ParseErrorCode`, so
-  the linter maps each to jsonc's name;
-- comments accepted, each skipped, as an option the linter turns on;
-- duplicate keys reported with the repeated key's range, the last value
-  kept, as `JsonDocument` already keeps it under `JSON_VALUE_DUPLICATE_LAST`;
-- a nesting-depth limit the caller sets, reported as an error, never a stack
-  overflow.
+- answers the errors jsonc-parser 2.2 reports for the same text, at the same
+  offsets and lengths, with one code of its own per `ParseErrorCode` and
+  jsonc's name for each from `jsonRecoverErrorName`;
+- leaves out of the tree a member whose value could not be read, and gives the
+  member its key's place and the last value when the key is repeated;
+- reports each repeated key at the repeated key's range;
+- skips comments, which are errors unless `comments` is `true`.
 
-**Done:** a differential against jsonc-parser 2.2, driven as `@stoplight/json`
-drives it, over valid and broken documents (truncations, stray and trailing
-commas, comments, bad escapes, lone surrogates, deep nesting, duplicate keys).
+It is a pushdown machine written for this module: jsonc-parser recurses, and a
+text's nesting may use no stack here.
+
+**Where it differs from Spectral**, each held by a line of
+`tests/link/std_json_recover`:
+
+- **Depth.** `maxDepth` is at most 64, `JsonDocument`'s own limit, and one more
+  container is an error that ends the read. Spectral has no limit.
+- **A repeated key's place.** It stays where it was first written, where
+  `swapKey` moves it to the end. A rule that walks an object's keys in order
+  can report in another order.
+- **An unclosed comment's end.** It is the end of the text; jsonc-parser's is
+  one past it.
+- **The member after an object that ends without a value.**
+  `@stoplight/json` never closes an object whose last member has no value, so
+  what follows is stored in the wrong object. Here it goes where the text puts
+  it.
+
+**The differential** is over the documents of `tests/json-recover`: valid ones,
+truncations, stray and trailing commas, comments, bad escapes, lone
+surrogates, deep nesting and repeated keys. `recovered.json` holds what
+jsonc-parser 2.2.1, driven as `@stoplight/json` 3.21.7 drives it, answers for
+each, and `node tests/run.js std_json_recover` compares errors and tree with
+it, natively, under Node and in the `--emit-ts` output, where each byte of a
+lone surrogate is U+FFFD. CI does not run jsonc-parser: `node
+scripts/gen-json-recover.mjs --check` does, by hand, and says when the fixture
+is not what the package answers.
 
 ## 3. YAML as Spectral loads it (S3)
 
@@ -210,13 +237,15 @@ and a hand-written loop over `charCodeAt` reads bytes natively but UTF-16
 units under Node (`docs/LANGUAGE.md:12674`), so its order differs between the
 two outside ASCII.
 
-**Build** `std/collate.ts`:
+**Built** in `std/collate.ts`:
 
 - **`collateCompare(a, b)`**: the Unicode Collation Algorithm with CLDR's root
   collation (English adds no tailoring to it), tertiary strength and
   non-ignorable variable weighting, which is what Node with full ICU answers
   for `a.localeCompare(b, "en")`. The locale is pinned, so the linter's
   output does not depend on the machine it runs on, which Spectral's does.
+  vacuum's `OpenLintV1Draft` order is matched up to the difference between two
+  CLDR releases: the one in Go's `x/text` and the one in Node's ICU.
 
 Code point order, vacuum's default, is not built: the linter follows
 Spectral, and a program that wants a byte order already has one in the
@@ -229,16 +258,27 @@ hash, and the CLDR release is the one in the ICU of the Node that
 `.github/workflows/ci.yml` pins, so the differential below is exact. The
 differential's answers are generated fixtures, made under that Node by a
 generator that refuses when `process.versions.cldr` differs from the pinned
-release, so no test reads the test machine's ICU. A
-program that never calls `collateCompare` carries none of them; the stage
-states how much one that does carries. Strings that are all ASCII take a fast
-path. A comparison on the ASCII and common paths allocates nothing; only a
-string that needs canonical reordering or a contraction buffer may (the
-plan's open decision on this). The data's licence is handled per
-`.claude/licensing.md`.
+release, so no test reads the test machine's ICU.
 
-**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE.txt` passes; a
-differential against Node's `localeCompare(b, "en")` over generated strings
+A program that never calls `collateCompare` carries none of the tables. One
+that does carries about 274 KB, 259 KB of it tables, and a `tests/run.js`
+check holds the difference to 280,000 bytes. The comparison has three paths. A
+loop over ASCII and a walk over other text allocate nothing, which a check
+reads from their `.ll`; only a string with combining marks out of canonical
+order, or with a contraction, takes the third path, which copies both strings
+into arrays. Sort keys, built once per side, would allocate on every
+comparison and were rejected. The data's licence is in the module, above the
+tables, and in `THIRD_PARTY_NOTICES.md`.
+
+One answer differs from Node's under the same release. The Gurung Khema vowel
+signs U+1611E and U+16121 to U+16128 decompose canonically, and ICU orders two
+canonically equivalent spellings of them apart (U+16121 U+1611E after
+U+1611E U+16121); the module answers that they are equal, as UTS #10 requires,
+and the fixtures leave those sequences out.
+
+**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE_SHORT.txt` passes on
+206,268 of its 206,298 lines, all but the 30 that hold a lone surrogate, which
+the module reads as U+FFFD; the differential against Node's `localeCompare(b, "en")`
 agrees, and fails on a fast path that compares ASCII bytes (`"a"` against
 `"B"`); invalid UTF-8 neither panics nor recurses.
 

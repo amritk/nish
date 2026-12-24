@@ -1,7 +1,8 @@
 // A `--sandbox` probe whose main reaches net, a `NET_LISTEN_RING` listen and
-// process.spawn (WP63 S3): with both granted the filter leaves io_uring open
-// and the sandbox makes no ring. The guarded calls are never made; they are
-// there so that main's capability set holds what they name.
+// process.spawn but not fs.write (WP63 S3): the sandbox makes its restricted
+// ring before the filter loads, and the filter then answers EPERM to
+// io_uring_setup and io_uring_register. The guarded calls are never made; they
+// are there so that main's capability set holds what they name.
 import { NET_LISTEN_RING, tcpListenFlags } from "nish:net"
 
 declare function sb_probe(op: string, path: string): i32

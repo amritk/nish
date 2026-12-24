@@ -361,4 +361,4 @@ function main(): i32 -> @nish_main [exported entry]
   local +6:13 y: i32 (const)
   callee +6:17 label -> @label$
   local +12:7 sum: i64 (let)
-  local +13:12 i: i32 (let)
+  local +13:14 x: i32 (const)

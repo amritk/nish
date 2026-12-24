@@ -10,7 +10,7 @@ the tree.
 
 ## What the npm package ships
 
-Ten of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
+Thirteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
 formatter is adapted from Zmij. The package carries `runtime/LICENSE-zmij` beside
 it, because `package.json`'s `files` names the whole `runtime/` directory, and
 the release tarball and the platform packages copy that directory too. Zmij is
@@ -87,8 +87,115 @@ no exception for object code: a program built with `nish/regex` holds the
 tables, so when distributed it carries the Unicode notice with it, as one
 built with `nish/crypto/aes` carries BearSSL's.
 
+The eleventh is `std/collate.ts`, whose tables (the region
+`scripts/gen-collate.mjs` writes) are derived from CLDR 48's root collation and
+the Unicode Character Database 17.0.0. The licence text is in the file itself,
+above the tables, and a program built with `nish/collate` holds the tables, so
+when distributed it carries the Unicode notice too.
+
+The twelfth is `std/signals.ts`, whose reactive graph is ported from
+alien-signals. The package carries `std/LICENSE-alien-signals` beside it, for
+the same reason. alien-signals is under the MIT License, which makes no
+exception for object code: a program built with `nish/signals` and distributed
+carries its notice with it, as one built with `nish/crypto/aes` carries
+BearSSL's.
+
+The thirteenth is `std/crypto/public-suffix.ts`, whose table (the region
+`scripts/gen-public-suffix.mjs` writes) is the ICANN section of the Public
+Suffix List in another form. The list is under the Mozilla Public License 2.0,
+which applies file by file, so this one file is under it and the rest of the
+package is not. The package carries `std/crypto/LICENSE-public-suffix-list`
+beside it. The licence covers object code too: whoever distributes a program
+that holds the table, as every one built with `nish/crypto/pki` does, must
+tell its recipients how to get that file in source form (section 3.2). The
+rest of the program may be under any terms.
+
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.
+
+## What the playground ships
+
+The playground (`playground/`, built by `playground/build.mjs`) is a web page
+that is not part of the npm package. It serves this repository's compiler,
+`std/` and runtime, and the third-party code below, unchanged apart from
+bundling. The site serves the whole text of each licence, and `licenses/index.html`,
+which the page links to, lists them. The last column is where each one is in
+`playground/dist/licenses/`.
+
+| Shipped | From | Licence | Text |
+| --- | --- | --- | --- |
+| clang and wasm-ld (LLVM 22), and the resource headers beside them | [`@yowasp/clang`](https://github.com/YoWASP/clang) 22.0.0-git20695-13, its `gen/` directory | Apache-2.0 WITH LLVM-exception ([LLVM](https://github.com/llvm/llvm-project)) | `toolchain/LICENSE-clang.txt`, `toolchain/LICENSE-lld.txt`, `toolchain/LICENSE-llvm.txt` |
+| Code inside LLVM and libc++ under other terms: BLAKE3, the OpenBSD regex, Unicode conversion and tables, xxHash, MD5, Ryu and others | the same package | CC0 or Apache-2.0, BSD, Unicode, public domain, Boost, as each notice says | `toolchain/LICENSE-llvm-blake3.txt`, `toolchain/LICENSE-llvm-regex.txt`, `toolchain/NOTICES-llvm.txt` |
+| The JavaScript that loads them | the YoWASP wrapper in the same package | Apache-2.0, as its package README states ("the same as the (base) LLVM license"); its `package.json` says ISC | `npm/@yowasp/clang.txt` |
+| The `wasi_snapshot_preview1` adapter in `llvm.core2.wasm`, and the glue around it in `bundle.js` | [Wasmtime](https://github.com/bytecodealliance/wasmtime), and [jco](https://github.com/bytecodealliance/jco), which generated the glue; in the same package | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-wasi-libc-apache-llvm.txt`, the same licence |
+| The libc++, libc++abi and compiler-rt archives and the libc++ headers and module sources, in `llvm-resources.tar` | [LLVM](https://github.com/llvm/llvm-project), in the same package | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-libcxx.txt`, `toolchain/LICENSE-libcxxabi.txt`, `toolchain/LICENSE-compiler-rt.txt` |
+| compiler-rt's wasm32 builtins, copied from the WASI sysroot | [LLVM](https://github.com/llvm/llvm-project) | Apache-2.0 WITH LLVM-exception | `toolchain/LICENSE-compiler-rt.txt` |
+| `crt1-command.o` and `libc.a`, copied from the WASI sysroot, and the headers and libraries in `llvm-resources.tar` | [wasi-libc](https://github.com/WebAssembly/wasi-libc) | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; its parts keep their own: dlmalloc (CC0), cloudlibc (BSD-2-Clause), musl-fts (BSD-3-Clause) | `toolchain/LICENSE-wasi-libc.txt`, `toolchain/LICENSE-wasi-libc-apache-llvm.txt`, `toolchain/LICENSE-wasi-libc-apache.txt`, `toolchain/LICENSE-wasi-libc-mit.txt`, `toolchain/LICENSE-wasi-libc-cloudlibc.txt`, `toolchain/LICENSE-musl-fts.txt` |
+| the musl code in wasi-libc | [musl](https://musl.libc.org/), Copyright © 2005-2020 Rich Felker, et al. | MIT | `toolchain/LICENSE-musl.txt` |
+| Code inside musl and wasi-libc whose files keep their own notice: FreeBSD's and Arm's maths functions, the TRE regex, dlmalloc, musl-fts and others | the same `libc.a` | as each notice says | `toolchain/NOTICES-wasi-libc.txt` |
+| `@yowasp/runtime`, bundled into the YoWASP JavaScript | [YoWASP/runtime-js](https://github.com/YoWASP/runtime-js), Catherine (whitequark) | ISC | `npm/@yowasp/runtime.txt` |
+| `nanotar`, bundled into the same, which unpacks `llvm-resources.tar` | [nanotar](https://github.com/unjs/nanotar) | MIT | `npm/nanotar.txt` |
+| The editor: CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`) | [CodeMirror](https://codemirror.net/) | MIT | `npm/<package>.txt` |
+| The terminal: `@xterm/xterm`, `@xterm/addon-fit` and `xterm.css` | [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | `npm/@xterm/<package>.txt`; `npm/@xterm/NOTICES-xterm.txt`, for the code it takes from VS Code and from Fabrice Bellard's terminal |
+| `std/` and the runtime objects, where they are derived from other work | the files under "Files" below | as listed there | `std/**/LICENSE-*.txt`, `runtime/LICENSE-*.txt`; `std/collate.ts` and `std/regex.ts` are served with the Unicode licence in their header |
+| The nish compiler, `std/` and runtime | this repository | MIT | `nish.txt` |
+
+The texts are copied, never retyped. The CodeMirror, Lezer and xterm.js ones are
+each package's own `LICENSE`, and those of `std/` and the runtime are the files in
+this repository. `playground/licenses/` holds the ones no installed package
+carries: LLVM's are from the LLVM 22.1.8 source release, wasi-libc's and musl's
+from the wasi-libc source, `@yowasp/runtime`'s and `nanotar`'s from their npm
+packages, and `NOTICES-xterm.txt` is from the sources in xterm.js's source map.
+`@yowasp/clang` has no licence file, so its text is
+`playground/llvm/LICENSE-yowasp-clang.txt`.
+
+The bundlers strip licence comments, so the notices of the MIT code in the
+page's bundle, and of `nanotar` in YoWASP's, are recorded here:
+
+- CodeMirror: Copyright (C) 2018-2021 by Marijn Haverbeke and others.
+- Lezer: Copyright (C) 2018 by Marijn Haverbeke and others.
+- `@marijn/find-cluster-break`, `crelt`, `style-mod` and `w3c-keyname`:
+  Copyright (C) Marijn Haverbeke (2024, 2020, 2018 and 2016).
+- xterm.js: Copyright (c) 2014-2024, The xterm.js authors; Copyright (c)
+  2014-2016, SourceLair Private Company; Copyright (c) 2012-2013, Christopher
+  Jeffrey; Copyright (c) Microsoft Corporation; Copyright (c) 2011 Fabrice
+  Bellard.
+- `@xterm/addon-fit`: Copyright (c) 2019, The xterm.js authors.
+- `nanotar`: Copyright (c) Pooya Parsa.
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+`@yowasp/runtime`, under the ISC licence:
+
+> Copyright (C) Catherine <whitequark@whitequark.org>
+>
+> Permission to use, copy, modify, and/or distribute this software for any
+> purpose with or without fee is hereby granted, provided that the above
+> copyright notice and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+> WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+> ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+> WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+> ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+> OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Notices
 
@@ -340,6 +447,17 @@ under the MIT licence. The port reads `src/modinv32_impl.h` and
 Ported from libsecp256k1 (https://github.com/bitcoin-core/secp256k1), src/modinv32_impl.h. Copyright (c) 2020 Peter Dettman. Used under the MIT licence; see std/crypto/LICENSE-libsecp256k1.
 ```
 
+### `std/crypto/LICENSE-public-suffix-list`
+
+The [Public Suffix List](https://publicsuffix.org/), maintained by Mozilla and
+volunteers, under the Mozilla Public License 2.0; the licence text is the
+list's own `LICENSE`, verbatim. `scripts/gen-public-suffix.mjs` takes the ICANN
+section and writes it as one string, grouped by parent name.
+
+```notice
+Data from the Public Suffix List (https://publicsuffix.org/), its ICANN section rewritten as the string below. This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. See std/crypto/LICENSE-public-suffix-list.
+```
+
 ### `std/LICENSE-fast-float`
 
 [fast_float](https://github.com/fastfloat/fast_float), Copyright (c) 2021 The
@@ -363,6 +481,19 @@ Inc., under its own permissive notice. The port reads FreeBSD msun's
 
 ```notice
 Ported from fdlibm (https://www.netlib.org/fdlibm/), as FreeBSD msun carries it, lib/msun/src/k_tan.c, k_sin.c, k_cos.c, s_tan.c, s_sin.c, s_cos.c, e_rem_pio2.c, k_rem_pio2.c, e_atan2.c, s_atan.c, e_hypot.c, e_exp.c, e_log.c, e_pow.c and e_fmod.c. Copyright (C) 1993 and (C) 2004 by Sun Microsystems, Inc. Used under the fdlibm licence; see std/LICENSE-fdlibm.
+```
+
+### `std/LICENSE-alien-signals`
+
+[alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
+(c) 2024-present Johnson Chu, under the MIT License. The licence text is
+upstream's `LICENSE`, verbatim. `std/signals.ts` ports its `createReactiveSystem`
+and the queue and update functions around it,
+and `tests/cases/signals_upstream/main.ts`, which ships in no package, ports its
+tests.
+
+```notice
+Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals). Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICENSE-alien-signals.
 ```
 
 ### `tests/json-suite/LICENSE-jsontestsuite`
@@ -400,13 +531,13 @@ Test cases from the yaml-test-suite (https://github.com/yaml/yaml-test-suite). C
 
 The [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite),
 Copyright (c) 2012 Julian Berman, under the MIT licence. The licence text is
-upstream's `LICENSE`, verbatim. Twelve files of its `tests/draft2020-12/` at
+upstream's `LICENSE`, verbatim. Nineteen files of its `tests/draft2020-12/` at
 commit `89e83a7` (each pinned by sha256) are packed into one file, one test
 group per line, by
 [`tests/json-schema-suite/pack.js`](tests/json-schema-suite/pack.js), which
 drops the whitespace between tokens and changes nothing else. The pack ships
-in no package: `tests/link/std_json_equal`, `tests/link/std_json_number` and
-`tests/link/std_json_pointer` read it.
+in no package: `tests/link/std_json_equal`, `tests/link/std_json_number`,
+`tests/link/std_json_pointer` and `tests/json-schema-suite/drive.js` read it.
 
 ```notice
 Test cases from the JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite/LICENSE-json-schema-test-suite.
@@ -489,6 +620,26 @@ tables in `std/regex.ts`, the one file that holds them.
 Derived from the Unicode Character Database 16.0.0 (https://www.unicode.org/Public/16.0.0/ucd/), the files scripts/gen-regex-unicode.mjs names. Copyright © 1991-2026 Unicode, Inc. Used under the Unicode License v3, whose text follows.
 ```
 
+### `std/collate.ts`
+
+The [Unicode CLDR](https://cldr.unicode.org/), Copyright © 1991-2026 Unicode,
+Inc., under the Unicode License v3. The tables read `allkeys_CLDR.txt` and
+`FractionalUCA.txt` of release 48 (`common/uca/` at the tag `release-48`), and
+`UnicodeData.txt` of the Unicode Character Database 17.0.0, each pinned by its
+sha256 in the generator. The licence text is
+`https://www.unicode.org/license.txt`, verbatim, in a comment above the tables
+in `std/collate.ts`.
+
+`tests/collate/cldr-non-ignorable-short.txt.gz` is the same release's
+`CollationTest_CLDR_NON_IGNORABLE_SHORT.txt`, compressed and otherwise unchanged,
+under the same licence. It does not ship, and it has no row under "Files"
+because a compressed file cannot be read for a notice; its first lines are
+upstream's own.
+
+```notice
+The tables below are derived from CLDR 48's root collation and the Unicode Character Database 17.0.0, which reach this file through scripts/gen-collate.mjs under the Unicode License v3: COPYRIGHT AND PERMISSION NOTICE Copyright © 1991-2026 Unicode, Inc.
+```
+
 ### `tests/link/std_temporal_zoned/zones.zi`
 
 The [IANA time zone database](https://www.iana.org/time-zones), release
@@ -552,10 +703,21 @@ Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256
 
 [alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
 (c) 2024-present Johnson Chu, under the MIT License: the reactive graph a WP92
-design sketch ports. `std/` ships none of it.
+design sketch ports. What `std/` ships is a port of its own, under
+`std/LICENSE-alien-signals`.
 
 ```notice
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), createReactiveSystem. Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see docs/wp92-signals/lib/LICENSE-alien-signals.
+```
+
+### `playground/llvm/LICENSE-yowasp-clang.txt`
+
+[YoWASP/clang](https://github.com/YoWASP/clang)'s `build.sh`, under the Apache
+License, Version 2.0. The file under it is a build script for the playground's
+own clang and wasm-ld, and nothing it builds ships today.
+
+```notice
+Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 944dd7c774954180e621cc8e12984023a7f8bcbe), Licensed under the Apache License, Version 2.0; the licence text is in playground/llvm/LICENSE-yowasp-clang.txt.
 ```
 
 ## Files
@@ -606,8 +768,10 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), c
 | `std/crypto/p256.ts` | libsecp256k1 v0.6.0, `src/modinv32_impl.h` (`secp256k1_modinv32_divsteps_30`, `_update_de_30`, `_update_fg_30`, `_normalize_30` and `secp256k1_modinv32`) and the signed-30 conversions of `src/scalar_8x32_impl.h`, as `p256Divsteps30`, `p256UpdateDe30`, `p256UpdateFg30`, `p256Normalize30`, `p256ScalarInverse`, `p256ToSigned30` and `p256FromSigned30` | MIT | `std/crypto/LICENSE-libsecp256k1` |
 | `tests/cases/ct_asm_p256.ts` | the same: copies of `std/crypto/p256.ts`'s `p256Divsteps30`, `p256UpdateDe30` and `p256UpdateFg30`, for the assembly check | MIT | `std/crypto/LICENSE-libsecp256k1` |
 | `std/crypto/p384.ts` | fiat-crypto, `fiat-c/src/p384_32.c` (`mul`, `add`, `sub`, `nonzero`, `selectznz`, `set_one` and the `addcarryx`, `subborrowx`, `mulx` and `cmovznz` helpers) and `fiat-c/src/p384_scalar_32.c` (`mul`, `set_one`), as the `p384Fiat*` functions | MIT | `std/crypto/LICENSE-fiat-crypto-p384` |
+| `std/crypto/public-suffix.ts` | the Public Suffix List, `public_suffix_list.dat` of 2026-12-21 at commit `d05b01ec35110f1268d564f005a2b9d9eb48b9b0`: its ICANN section, as the table `scripts/gen-public-suffix.mjs` writes | MPL-2.0 | `std/crypto/LICENSE-public-suffix-list` |
 | `std/json-tokenizer.ts` | fast_float `include/fast_float/decimal_to_binary.h` (`compute_float` and `compute_product_approximation` for binary64), as `jsonTokEiselLemire`, `power_of_five_128`, as `jsonTokPowerOfFive`, and `include/fast_float/ascii_number.h` (`is_made_of_eight_digits_fast` and `parse_eight_digits_unrolled`), as `jsonTokEightDigits` and `jsonTokParseEight`; the table is regenerated by `scripts/gen-json-pow5.mjs` | BSL-1.0 | `std/LICENSE-fast-float` |
 | `std/regex.ts` | the Unicode Character Database 16.0.0: the General_Category, Script, Script_Extensions and binary-property range lists, their names and aliases, and the simple case folding (CaseFolding.txt, statuses C and S), as `REGEX_PROPERTY_NAMES`, `REGEX_PROPERTY_DATA` and `REGEX_FOLD_DATA`; the tables are regenerated by `scripts/gen-regex-unicode.mjs` | Unicode-3.0 | `std/regex.ts` |
+| `std/collate.ts` | CLDR 48's root collation (`allkeys_CLDR.txt`, `FractionalUCA.txt`) and the Unicode Character Database 17.0.0 (`UnicodeData.txt`: canonical decompositions and combining classes), packed as the tables `collateCompare` reads; the tables are regenerated by `scripts/gen-collate.mjs` | Unicode-3.0 | `std/collate.ts` |
 | `scripts/gen-json-pow5.mjs` | fast_float `script/table_generation.py`, written again with BigInt | BSL-1.0 | `std/LICENSE-fast-float` |
 | `tests/link/crypto_wycheproof/aes_gcm.ts` | Wycheproof `testvectors_v1/aes_gcm_test.json` at `3fa63dd`: the 213 cases with a 128- or 256-bit key and a 128-bit tag, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof/ecdh_secp256r1.ts` | Wycheproof `testvectors_v1/ecdh_secp256r1_ecpoint_test.json` at `3fa63dd`: all 355 cases, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof/LICENSE-wycheproof` |
@@ -628,7 +792,7 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), c
 | `tests/link/crypto_pki_limbo/certs.ts` | x509-limbo `limbo.json` at `1080e565`: every certificate those cases name, once each, as base64 DER | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/json-suite/test-parsing.txt` | JSONTestSuite `test_parsing/` at `1ef36fa`: all 318 files (95 `y_`, 188 `n_`, 35 `i_`), packed one per line by `tests/json-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-suite/LICENSE-jsontestsuite` |
 | `tests/yaml-suite/cases.txt` | yaml-test-suite (npm `yaml-test-suite@0.1.0`): all 402 cases (350 files), packed one per line by `tests/yaml-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/yaml-suite/LICENSE-yaml-test-suite` |
-| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 60 groups (290 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
+| `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 76 groups (348 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (tag `23.2.0`): all 478 cases of `tests/draft2020-12/optional/format/` (20 files), packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
 | `tests/json-conformance/test262.txt` | test262 `test/built-ins/JSON/parse` and `test/built-ins/JSON/stringify` at `2e0a567`: the 772 `JSON.parse` and `JSON.stringify` calls of 64 files that are about JSON text, each with the answer the file's assertions require, extracted by `tests/json-conformance/extract.js` | BSD-3-Clause | `tests/json-conformance/LICENSE-test262` |
 | `tests/json-conformance/v8.txt` | V8 `test/mjsunit/json*.js` at `a74948b`: the 684 `JSON.parse` and `JSON.stringify` calls of 9 files that are about JSON text, extracted the same way; the 65,536 of `json.js`'s loop over every UTF-16 code unit are generated by `tests/run.js` instead | BSD-3-Clause | `tests/json-conformance/LICENSE-v8` |
@@ -636,6 +800,9 @@ Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals), c
 | `specs/rfc8439-chacha20-poly1305.md` | vector v0.2.1 `specs/rfc8439-chacha20-poly1305.md`: its requirements, properties, test vectors and exclusions, with a dated front matter, a Nish author, an out-of-scope section, the chacha20QuarterRound export with the Section 2.1.1 and 2.2.1 requirements and rows, and rows for the Appendix A.1 to A.4 test vectors | MIT | `specs/rfc8439-chacha20-poly1305.md` |
 | `specs/rfc5869-hkdf-sha256.md` | vector v0.2.1 `specs/rfc5869-hkdf-sha256.md`, with an Out of Scope section and a Secret Forms section added | MIT | `specs/rfc5869-hkdf-sha256.md` |
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
+| `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
+| `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
+| `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs
 
@@ -726,13 +893,14 @@ Trust's Legal Provisions Relating to IETF Documents
 
 RFC 7748, 8032 and 8439 are IRTF-stream documents, for which TLP §4's BSD
 grant may not apply (§8); their excerpts rely on §3.c.iii alone, as do those of
-RFC 4231 and 4648, which were published before the IETF Trust's Legal
+RFC 3986, 4231 and 4648, which were published before the IETF Trust's Legal
 Provisions and carry The Internet Society's notice, and of RFC 2046, published
 before them with no copyright notice. These portions are derived from IETF
-RFC 2046, 4231, 4648, 5802, 5869, 6234, 6979, 7578, 7677, 7748, 7914, 8017,
-8032, 8439 and 8446; please reproduce this note if possible.
+RFC 2046, 3986, 4231, 4648, 5802, 5869, 6234, 6455, 6979, 7578, 7677, 7748,
+7914, 8017, 8032, 8439, 8446, 9001 and 9636; please reproduce this note if
+possible.
 
-`.refcache/reference.RFC.{2046,2119,4231,4648,5802,5869,6234,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446}.xml` are the `<reference>`
+`.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9636}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
 offline; `specs/*.xml` embeds them in its back matter. Each is bibliographic
@@ -794,3 +962,9 @@ marked.
 `contracts/rfc1950-adler32.json`, `contracts/rfc1952-crc32.json` and the tests
 vector emits from them quote short, unmodified sentences of these RFCs, each
 citing its RFC and section.
+
+`.refcache/reference.RFC.1950.xml` and `.refcache/reference.RFC.1952.xml` are
+their `<reference>` elements from the IETF BibXML Service, kept unedited as the
+others are; `specs/*.xml` embeds them. Each is bibliographic metadata and the
+RFC's abstract as that service gives it, which is an excerpt under the
+permission above.

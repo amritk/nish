@@ -137,12 +137,14 @@ known at compile time.
 - **Types:** `number`, fixed-width integers (`i32`, `u8`, `i64`, ...), ranged
   `integer<Lo, Hi>`, `f64`, `boolean`, `string`, arrays, `Map` and `Set`,
   classes, interfaces, enums, discriminated unions and `T | null`.
-- **Code:** arrow functions, generics by monomorphisation, modules and
-  packages, `for...of`, exhaustive `switch`, `async`/`await`.
+- **Code:** arrow functions, closures that copy what they capture, generics by
+  monomorphisation, modules and packages, `for...of`, exhaustive `switch`,
+  `async`/`await`.
 - **Errors:** `Result<T, E>` with `orReturn()` (Rust's `?`), and `panic` for
   what a caller should not handle. No `throw`, no unwinding.
 - **Refused, with the idiom to use instead:** `any`, `unknown`, `var`, `==`,
-  `try`, `typeof`, `instanceof`, prototypes, closures stored as values.
+  `try`, `typeof`, `instanceof`, prototypes, a closure that reads a `let`
+  of the function around it.
 
 Some answers differ from JavaScript on purpose: signed overflow and integer
 division by zero panic, and `.length` counts UTF-8 bytes.
@@ -286,7 +288,7 @@ files below are its sources.
 | [The user guide](docs/guide/index.md) | Learning Nish page by page, every example compiled by the test suite |
 | [Installation](docs/guide/getting-started/installation.md) | Platforms, LLVM, WASI, building from source |
 | [Language reference](docs/LANGUAGE.md) | Every rule, each citing the test that proves it |
-| [docs/AI.md](docs/AI.md), [llms.txt](llms.txt) | The whole language in one pass, for people and models writing it |
+| [docs/AI.md](docs/AI.md), [llms.txt](llms.txt) | The language as rules, for people and models writing it: read the loop and what you must unlearn first, then the sections your program needs |
 | [`std/` README](std/README.md) | Every standard library module |
 | [FAQ](docs/FAQ.md) | Why the design is the way it is |
 | [IR cookbook](docs/IR_COOKBOOK.md) | The exact IR of every construct |

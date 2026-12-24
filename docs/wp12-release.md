@@ -170,43 +170,89 @@ Releases ride a train; nothing is published from a developer machine.
    rendered from it. A `feat` moves the minor and anything else the patch;
    before 1.0 a break also moves the minor. Only conventional subjects become
    entries, and each skipped subject is named on stderr. The notes are
-   reviewed, and corrected in the JSON on that branch, before anyone can read
-   them. `scripts/changelog-gen.mjs` also honours a `Release-As: X.Y.Z`
-   trailer, which can only raise the version; the project stays on 0.x until
-   its owner says otherwise and does not use it (`CLAUDE.md`).
+   reviewed before anyone can read them, and corrected in the JSON on that
+   branch once it is locked, since a merge rewrites it until then.
+   `scripts/changelog-gen.mjs` also honours a `Release-As: X.Y.Z` trailer,
+   which can only raise the version; the project stays on 0.x until its owner
+   says otherwise and does not use it (`CLAUDE.md`).
    `scripts/changelog-gen.test.mjs` pins the version rules.
 
    Opening the pull request needs **Settings > Actions > General > Workflow
    permissions > "Allow GitHub Actions to create and approve pull requests"**.
    Without it the branch is still pushed and the job warns with a link to open
-   the pull request by hand. The release train reads no repository secret.
+   the pull request by hand. Neither this workflow nor the `release` and `npm` jobs read a
+   repository secret; `playground`, beside `npm`, reads two.
 
-   CI on the Release pull request needs no token and no approval. The job
-   pushes `release/next` with the default `GITHUB_TOKEN`, whose `pull_request`
-   runs wait as `action_required` until a maintainer approves them, so it also
-   dispatches `ci.yml` and `pr-title.yml` at `release/next`. A dispatched run
-   needs no approval and reports its checks on the pull request's head commit.
-   A pull request's required checks never count a dispatched run's check
-   runs, so `ci.yml`'s gate also reports its outcome as a `ci-gate` commit
-   status, which the ruleset's required `ci-gate` does count.
-   GitHub refuses the merge while any run at the head waits for approval,
-   required or not, so the job then deletes the waiting `pull_request` runs
-   (for a minute after the push, as they appear). A run it cannot delete is
-   named in a warning, and approving or deleting it by hand clears the merge.
-   A dispatched title check reads the commit's subject, which the job also
-   uses as the title, and fails on any branch but `release/next`.
+2. **Approve the Release pull request's waiting run.** "Approve and run" on it
+   is the start of a release, and a person's decision. Until it, the required
+   `ci-gate` is unreported and the pull request cannot merge: `ci.yml`'s gate
+   takes that name on `release/next` only in the run the approval dispatches.
 
-2. **Merge the Release pull request.** That is the act of releasing, and it is
+   The button is `release-lock.yml`'s run. The job pushes `release/next` with
+   the default `GITHUB_TOKEN`, whose `pull_request` runs GitHub holds as
+   `action_required`; `release-pr.yml` keeps that one and deletes the other
+   held runs, and the held runs of the commits it replaced. The approved run
+   (`scripts/release-lock.mjs`) adds the **`release: locked`** label, then
+   dispatches `ci.yml`, `pr-title.yml` and `interop.yml` at `release/next`.
+   While the label is on, `release-pr.yml` leaves the branch alone, so the run
+   finishes on the commit that was approved. Before the lock, each merge to
+   `main` replaced that commit and cancelled its run: of the 58 `ci.yml` runs
+   dispatched in the 34 hours after 0.74.0, 49 were cancelled and 3 passed.
+
+   - `main` stays open. What merges during a lock is in the next release.
+   - **To unlock**, remove the label. `release-pr.yml` rebuilds the branch from
+     `main`, and the new commit waits for approval again. That is how a fix for
+     a red run gets into the release: merge it to `main`, then unlock.
+   - **To lock by hand**, add the label: it does what the approval does.
+   - A person's push to a locked branch, a corrected note say, keeps the lock
+     and tests the new commit. **Do not use "Update branch"**: it brings in
+     commits the notes do not name. The lock compares the branch's base with the
+     commit the notes were written at and refuses it, so no check starts and it
+     cannot merge until it is unlocked and rebuilt.
+   - A merge that changes `docs/site/break/` or the version files conflicts
+     with a locked Release pull request. Unlock it. GitHub starts no `pull_request` workflow on a
+     conflicted pull request, so the rebuild then waits for the next merge to
+     `main`, or for `release-pr.yml` run by hand.
+   - A lock that lands while the job is pushing a new commit is taken off
+     again, with a comment, because nobody approved that commit.
+
+   A dispatched run reports its checks on the pull request's head commit. A
+   pull request's required checks never count a dispatched run's check runs,
+   so `ci.yml`'s gate also reports its outcome as a `ci-gate` commit status,
+   which the ruleset's required `ci-gate` does count. GitHub refuses the merge
+   while any run at the head waits for approval, required or not, which is why
+   the others are deleted; one that cannot be is named in a warning, and
+   approving or deleting it by hand clears the merge. A dispatched title check
+   reads the commit's subject, which the job also uses as the title, and fails
+   on any branch but `release/next`.
+
+3. **Merge the Release pull request.** That is the act of releasing, and it is
    a human's decision. The workflow sees `changelog/<version>.json` without a
-   `v<version>` tag, creates the tag and **dispatches `release.yml` at it**.
+   `v<version>` tag, tags **the Release pull request's head**, and
+   **dispatches `release.yml` at the tag**. The head is the commit that was
+   tested and that the notes describe; the merge commit also carries whatever
+   merged during the lock. A squash leaves the head out of `main`'s history, so
+   GitHub says the tagged commit "does not belong to any branch", `git
+   describe` on `main` does not find the tag, and a plain `git fetch` does not
+   bring it (`git fetch --tags` does). `changelog-gen.mjs --last-tag` answers
+   by version instead, and the next release's range is `<tag>..main`. Tagging
+   the merge lost a change from the notes whenever something had slipped in
+   before it, as #3289 was from 0.70.0 and #3499 from 0.73.0. The same job then
+   opens the next Release pull request when something merged during the lock.
+
+   GitHub can refuse a workflow's token a ref whose `.github/workflows/` differs
+   from `main`'s, which a workflow edit merged during the lock would make so. If
+   the tag push is refused, nothing is released, the job is red on every push to
+   `main`, and its error holds the commands to push the tag by hand, which
+   starts `release.yml` through its `push: tags` trigger.
    The dispatch is what starts the release: a tag pushed with the default
    `GITHUB_TOKEN` raises no `push` event, which is why `v0.1.0` was tagged and
    never built. `release.yml` keeps its `push: tags` trigger for a tag a human
    pushes.
 
-3. **`release.yml`** runs on the tag:
+4. **`release.yml`** runs on the tag:
    - `verdict` (`scripts/ci-verdict.mjs`) looks for a green `ci.yml` run that
-     release-pr.yml dispatched at `release/next` on a commit with the tag's
+     release-lock.yml dispatched at `release/next` on a commit with the tag's
      tree, and `ci` calls `ci.yml` through `workflow_call` only when it finds
      none ([wp10](wp10-ci.md#the-release-reuses-the-release-prs-run));
    - `targets` refuses anything but a tag equal to `package.json#version`, then
@@ -225,7 +271,7 @@ Releases ride a train; nothing is published from a developer machine.
      and one `SHA256SUMS`. It `needs` the whole matrix, so one broken target
      stops the release rather than publishing three binaries of four.
 
-4. **`npm`** publishes by npm's trusted publishing, platform packages first and
+5. **`npm`** publishes by npm's trusted publishing, platform packages first and
    the main package last, so a half-finished publish never leaves an
    installable main package whose binaries are missing. There is no token:
    each package trusts `release.yml` in `amritk/nish`, the job is the only one
@@ -240,6 +286,15 @@ Releases ride a train; nothing is published from a developer machine.
    published as the server image's seed; a red `interop` after a good publish
    is re-run alone (or fixed in a patch release), not a reason to delete the
    release.
+   `playground` runs there too: it calls `playground.yml`, which builds
+   `playground/dist` from the tag and deploys it to playground.nishlang.com on
+   Cloudflare Pages. Nothing waits on it, and a red one leaves the last site up:
+   re-run it alone while its release is the newest (an older one would put the
+   older site back), or run the `playground` workflow by hand from `main` with
+   `deploy` ticked. Unlike `npm` it does need a token, a repository secret; until
+   the owner has done the one-time setup in
+   [`playground/README.md`](../playground/README.md#deploying) the job fails and
+   names the secret that is missing.
 
 If a release is wrong, delete the GitHub release and the tag, fix, and release
 a *new* patch version; never move a tag CI has already built. To preview the

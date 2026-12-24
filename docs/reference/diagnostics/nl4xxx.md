@@ -2,7 +2,7 @@
 
 # NL4xxx\: the interop sidecars
 
-The 21 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 22 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL4001
 
@@ -374,4 +374,12 @@ export const main = (): number => total(4)
 
 ```log
 `Cell` implements `Compact`, and `--emit-napi` builds an addon Node loads into its own process, which Nish does not own, so nothing keeps free the range its 32-bit links count from; build a C host with `--emit-header`, or drop the marker
+```
+
+## NL4022
+
+The message of an error contains:
+
+```log
+`), which no host can make or free: export a function that answers its `toString()`
 ```

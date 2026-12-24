@@ -1,0 +1,31 @@
+<!doctype html>
+<title>bench/realtime's own page that goes wrong</title>
+<script type="module">
+  const search = new URLSearchParams(location.search)
+  if (search.has("frame")) {
+    const frame = () => {
+      requestAnimationFrame(frame)
+      throw new Error("the frame broke")
+    }
+    requestAnimationFrame(frame)
+  }
+  if (search.has("worker")) {
+    new Worker(`./${search.get("worker")}`, { type: "module" })
+  }
+  if (search.has("logged")) {
+    // What startGfx does with a frame that throws.
+    console.error(new Error("the frame broke, and was caught"))
+  }
+  if (search.has("gpu")) {
+    const device = await (await navigator.gpu.requestAdapter()).requestDevice()
+    // No usage at all is refused, and does not throw.
+    device.createBuffer({ size: 4, usage: 0 })
+    await device.queue.onSubmittedWorkDone()
+  }
+  if (search.has("missing")) {
+    // One that is not there, and two that no file name can spell.
+    await Promise.all(["/none.png", "/a%", "/%00"].map((url) => fetch(url)))
+  }
+  // Two frames, so that the first one has thrown before the row reads the page.
+  requestAnimationFrame(() => requestAnimationFrame(() => (globalThis.ready = true)))
+</script>

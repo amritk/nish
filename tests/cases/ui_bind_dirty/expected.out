@@ -1,0 +1,54 @@
+PASS  a new tree is laid out from the top
+PASS  a mark stops at the fixed box
+PASS  which is where layout starts
+PASS  what is inside the box marks the box alone
+PASS  its own width marks what is around it
+PASS  and so does a flex
+PASS  with one the box is not fixed
+PASS  losing it marks around the box too
+PASS  a marked box that stops being fixed marks on
+PASS  and is laid out once
+PASS  a width alone is not fixed
+PASS  nor is a height alone
+PASS  a width and a height of 0 are fixed
+PASS  a box in a marked page is laid out through it, once
+PASS  two trees are two starts
+PASS  a box between two marked parts is left alone
+PASS  and each part is laid out once
+PASS  a gap of a fixed box is its own
+PASS  so is a padding
+PASS  a font size
+PASS  and a text
+PASS  a width is not
+PASS  nor is a height
+PASS  a new child marks the box and not the column
+PASS  and is laid out in it
+PASS  a bound text of a fixed box is its own too
+PASS  and so are bound lengths
+PASS  a width marks a parent that is fixed
+PASS  so does a height
+PASS  and a flex
+PASS  and the end of one
+PASS  a node of another Ui is refused for layout
+PASS  for its size
+PASS  and for paint
+PASS  and stays unmarked
+PASS  and no frame is asked for
+PASS  its own Ui takes it
+PASS  a painted node can still need layout
+PASS  and is then not painted twice
+PASS  nor when layout came first
+PASS  the marks are gone after a frame
+PASS  and the next has nothing to do
+PASS  a widget can ask for paint
+PASS  or for layout
+PASS  a node is queued for paint once
+PASS  and painted once
+PASS  and the queue is empty after
+PASS  without a hook a mark still waits
+PASS  an unchanged write asks for no frame
+PASS  any number of writes to any node ask for one
+PASS  a frame asks for none
+PASS  the next write asks again
+PASS  a tree of any depth is laid out
+ui_bind_dirty: 53 passed, 0 failed, 0 skipped

@@ -281,15 +281,14 @@ const heldLayout = (
   if (kind !== K_STRUCT) {
     return null
   }
-  const name = table.nameOf(t)
-  const info = program.struct(name)
-  if (info === null || seen.has(name)) {
+  const info = program.structByType(t)
+  if (info === null || seen.has(info.symbol)) {
     return null
   }
   if (info.layout) {
     return info
   }
-  seen.add(name)
+  seen.add(info.symbol)
   for (const field of info.fields) {
     const held = heldLayout(program, table, field.type, seen)
     if (held !== null) {
@@ -943,7 +942,7 @@ const resolveUnion = (node: Node, ctx: CheckContext): i32 => {
   let i = 0
   while (i < variants.length && i < spelledAt.length) {
     const variant = variants[i]
-    const info = ctx.program.struct(ctx.table.nameOf(variant))
+    const info = ctx.program.structByType(variant)
     if (info === null) {
       return ctx.errorType(spelledAt[i], UNION_REFUSED + LANGUAGE + " (values have one fixed layout)")
     }

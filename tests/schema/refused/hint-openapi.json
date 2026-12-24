@@ -1,0 +1,21 @@
+{
+  "openapi": "3.1.0",
+  "x-nish": {
+    "coerce": true
+  },
+  "components": {
+    "schemas": {
+      "A": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n"
+        ]
+      }
+    }
+  }
+}

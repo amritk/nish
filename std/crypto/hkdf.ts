@@ -93,6 +93,7 @@
  * Written from RFC 5869 and RFC 8446 §7.1, not ported from another
  * implementation.
  */
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 import {
   HmacSha256,
   HmacSha256Scratch,
@@ -192,6 +193,7 @@ export const hkdfExpandSha256 = (prk: u8[], info: u8[], length: i32): u8[] | nul
   ) {
     return null
   }
+  const entered: boolean = ditEnter()
   // At most 255 blocks of 32 bytes, so `toU16` keeps every length exactly.
   const out: u8[] = new Array<u8>(toU16(length))
   const counter: u8[] = new Array<u8>(1)
@@ -218,6 +220,7 @@ export const hkdfExpandSha256 = (prk: u8[], info: u8[], length: i32): u8[] | nul
     i += 1
   }
   wipe(previous)
+  ditLeave(entered)
   return out
 }
 
@@ -242,6 +245,7 @@ export const hkdfExpandSha384 = (prk: u8[], info: u8[], length: i32): u8[] | nul
   ) {
     return null
   }
+  const entered: boolean = ditEnter()
   // At most 255 blocks of 48 bytes, so `toU16` keeps every length exactly.
   const out: u8[] = new Array<u8>(toU16(length))
   const counter: u8[] = new Array<u8>(1)
@@ -267,6 +271,7 @@ export const hkdfExpandSha384 = (prk: u8[], info: u8[], length: i32): u8[] | nul
     i += 1
   }
   wipe(previous)
+  ditLeave(entered)
   return out
 }
 
@@ -311,7 +316,9 @@ const hkdfExpandSha384Exposed = (prk: u8[], request: HkdfExpandRequest): u8[] | 
  * @returns The 32-byte PRK, held as a `Secret` the caller wipes.
  */
 export const hkdfExtractSha256Secret = (salt: u8[], ikm: Secret<u8[]>): Secret<u8[]> => {
+  const entered: boolean = ditEnter()
   const prk: u8[] = exposeWith(ikm, salt, hkdfExtractSha256Exposed)
+  ditLeave(entered)
   return secret(prk)
 }
 
@@ -325,7 +332,9 @@ export const hkdfExtractSha256Secret = (salt: u8[], ikm: Secret<u8[]>): Secret<u
  * @returns The 48-byte PRK, held as a `Secret` the caller wipes.
  */
 export const hkdfExtractSha384Secret = (salt: u8[], ikm: Secret<u8[]>): Secret<u8[]> => {
+  const entered: boolean = ditEnter()
   const prk: u8[] = exposeWith(ikm, salt, hkdfExtractSha384Exposed)
+  ditLeave(entered)
   return secret(prk)
 }
 
@@ -341,7 +350,9 @@ export const hkdfExtractSha384Secret = (salt: u8[], ikm: Secret<u8[]>): Secret<u
  */
 export const hkdfExpandSha256Secret = (prk: Secret<u8[]>, info: u8[], length: i32): Secret<u8[]> | null => {
   const request: HkdfExpandRequest = { info: info, length: length }
+  const entered: boolean = ditEnter()
   const okm: u8[] | null = exposeWith(prk, request, hkdfExpandSha256Exposed)
+  ditLeave(entered)
   if (okm === null) {
     return null
   }
@@ -360,7 +371,9 @@ export const hkdfExpandSha256Secret = (prk: Secret<u8[]>, info: u8[], length: i3
  */
 export const hkdfExpandSha384Secret = (prk: Secret<u8[]>, info: u8[], length: i32): Secret<u8[]> | null => {
   const request: HkdfExpandRequest = { info: info, length: length }
+  const entered: boolean = ditEnter()
   const okm: u8[] | null = exposeWith(prk, request, hkdfExpandSha384Exposed)
+  ditLeave(entered)
   if (okm === null) {
     return null
   }
@@ -694,11 +707,13 @@ export const hkdfExtractInto = (
   if (at < 0 || at > toI32(out.length) || toI32(out.length) - at < hkdfHashLength(hash)) {
     return false
   }
+  const entered: boolean = ditEnter()
   const done: boolean =
     hkdfMacBegin(s, hash, salt, HKDF_FROM, toI32(salt.length)) &&
     hkdfMacUpdateAll(s, hash, ikm) &&
     hkdfMacFinish(s, hash, out, at)
   hkdfWipe(s, hash)
+  ditLeave(entered)
   return done
 }
 
@@ -817,7 +832,10 @@ export const hkdfExpandInto = (
   ) {
     return false
   }
-  return hkdfExpandWindow(s, hash, prk, info, toI32(info.length), out, at, length)
+  const entered: boolean = ditEnter()
+  const done: boolean = hkdfExpandWindow(s, hash, prk, info, toI32(info.length), out, at, length)
+  ditLeave(entered)
+  return done
 }
 
 /**
@@ -916,8 +934,11 @@ export const hkdfExpandLabelInto = (
   ) {
     return false
   }
+  const entered: boolean = ditEnter()
   const p: i32 = hkdfLabelInto(s, label, context, contextOff, contextLen, length)
-  return hkdfExpandWindow(s, hash, prk, s.label, p, out, at, length)
+  const done: boolean = hkdfExpandWindow(s, hash, prk, s.label, p, out, at, length)
+  ditLeave(entered)
+  return done
 }
 
 /**
@@ -1010,6 +1031,20 @@ const hkdfHeld = (
   label: string,
   context: u8[]
 ): boolean => {
+  const entered: boolean = ditEnter()
+  const out: boolean = heldBody(hash, dst, prk, label, context)
+  ditLeave(entered)
+  return out
+}
+
+/** `hkdfHeld`, for it to run with data-independent timing on. */
+const heldBody = (
+  hash: HkdfHash,
+  dst: Secret<u8[]>,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[]
+): boolean => {
   const okm: u8[] | null = hkdfHeldDerive(hash, prk, label, context, expose(dst, hkdfHeldLength))
   if (okm === null) {
     return false
@@ -1079,6 +1114,22 @@ export const hkdfExpandLabelSha384Held = (
  *   where `hkdfExpandLabelInto` answers `false`.
  */
 export const hkdfExpandLabelHeldInto = (
+  hash: HkdfHash,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[],
+  out: u8[],
+  at: i32,
+  length: i32
+): boolean => {
+  const entered: boolean = ditEnter()
+  const written: boolean = expandLabelHeldBody(hash, prk, label, context, out, at, length)
+  ditLeave(entered)
+  return written
+}
+
+/** `hkdfExpandLabelHeldInto`, for it to run with data-independent timing on. */
+const expandLabelHeldBody = (
   hash: HkdfHash,
   prk: Secret<u8[]>,
   label: string,

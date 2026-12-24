@@ -1,0 +1,50 @@
+PASS  100 idle streams send nothing
+PASS  one stream written among 99 idle ones is the packet
+PASS  and leaves nothing for the next
+PASS  streams go in the order they became ready, each once, not in the order of their slots
+PASS  a stream with more than a packet fills the first one alone
+PASS  it goes on in the next packet, before the stream behind it
+PASS  the stream behind it then sends the rest
+PASS  a stream that is refilled as it sends gives way after a buffer's worth
+PASS  a stream with all of it in flight is not looked for
+PASS  a lost chunk makes its stream ready again, once
+PASS  and then it is idle
+PASS  a chunk acknowledged and then declared lost sends nothing
+PASS  a lost chunk goes before the new bytes of the streams that were waiting
+PASS  a stream with new bytes left gave way to the next
+PASS  what it lost goes in the next packet, not after a turn of all the others
+PASS  and its new bytes still wait for their turn
+PASS  streams that lost a chunk are resent in the order they lost it
+PASS  a stream that keeps losing its bytes does not renew the turn of the one it goes before
+PASS  a chunk acknowledged before its resend leaves the packet to the stream's new bytes
+PASS  a stream out of its own credit lets the next one send
+PASS  a stream takes what is left of the connection's credit
+PASS  and lets lost bytes behind it go, which need none
+PASS  a stream that spends the connection's credit each time does not hold back the others
+PASS  a stream spends the rest of the connection's credit
+PASS  a FIN alone goes past it, with no credit
+PASS  once
+PASS  but not into a packet with no room for it
+PASS  and it goes in the next
+PASS  a stream out of credit sends all it lost before the next one
+PASS  a stream sends up to its credit
+PASS  and nothing past it
+PASS  a MAX_STREAM_DATA resumes it
+PASS  streams share the connection's credit
+PASS  and wait when it is spent
+PASS  a MAX_DATA resumes them
+PASS  a reset stream's slot goes to the next one
+PASS  whose first packet has nothing of the old one
+PASS  and which sends what it is given
+PASS  a stream reset while it waits sends no STREAM frame
+PASS  100 streams ready at once each send once a round
+PASS  a table put back for another peer has nothing to send
+PASS  and the same slot sends for the new one
+PASS  a stream that waited at the reset has no place kept in the turns
+PASS  nor one among the resends
+PASS  and the first stream has a whole turn, not what the last peer's left
+PASS  150 writes to a stream take one place in the turns
+PASS  and 150 losses one among the resends
+PASS  new bytes do not go ahead of a resend that does not fit
+PASS  which starts the next packet
+quic streams ready to send: 49 passed, 0 failed, 0 skipped

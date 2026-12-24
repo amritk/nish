@@ -1,0 +1,24 @@
+{
+  "title": "HintUnion",
+  "type": "object",
+  "required": ["pet", "toy"],
+  "properties": {
+    "pet": {
+      "x-nish": { "name": "Animal" },
+      "oneOf": [
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "cat" } } },
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "dog" } } }
+      ]
+    },
+    "toy": { "$ref": "#/$defs/Toy" }
+  },
+  "$defs": {
+    "Toy": {
+      "x-nish": { "name": "Plaything" },
+      "oneOf": [
+        { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "ball" } } },
+        { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "rope" } } }
+      ]
+    }
+  }
+}

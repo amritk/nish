@@ -2,11 +2,12 @@
 
 # nish\:unsafe
 
-Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, and the errno a C call left.
+Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, bytes copied out of and into C memory, and the errno a C call left.
 
 ```ts
 import {
   cErrno,
+  readCBytes,
   readCString,
   readStruct,
   uncheckedGet,
@@ -14,6 +15,7 @@ import {
   wrappingAdd,
   wrappingMul,
   wrappingSub,
+  writeCBytes,
 } from "nish:unsafe";
 ```
 
@@ -34,6 +36,12 @@ export const mix = (h: i32[], i: i32, x: i32): void => {
 <scalar-card title="c​Errno" icon="phosphor/regular/function" href="#cerrno">
 
 The errno the most recent `declare function` call on this thread left: a program that names `cErrno` zeroes errno just before every foreign call and saves it just after, before any result marshalling.
+
+</scalar-card>
+
+<scalar-card title="read​CBytes" icon="phosphor/regular/function" href="#readcbytes">
+
+The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite its buffer straight after.
 
 </scalar-card>
 
@@ -79,6 +87,12 @@ A copy of the C struct at `p` in a new instance of the `declare class` the call'
 
 </scalar-card>
 
+<scalar-card title="write​CBytes" icon="phosphor/regular/function" href="#writecbytes">
+
+Every byte of `src`, copied to `p`.
+
+</scalar-card>
+
 </scalar-grid>
 
 <scalar-callout type="info">
@@ -91,11 +105,12 @@ for each name imported and an `unsafe call` line for each site.
 
 </scalar-callout>
 
-The global spelling is refused (NL2456): the eight are called only through an
+The global spelling is refused (NL2456): the ten are called only through an
 import of `nish:unsafe`. An index outside `[0, xs.length)` is undefined
 behaviour, which is the whole of the trade. There is no flag that turns the
 checks off: `--unchecked-indexing` and `--wrapping` are gone, and the CLI
-refuses each with exit 2. `readCString`, `readStruct` and `cErrno` have no Node form,
+refuses each with exit 2. `readCString`, `readStruct`, `readCBytes`,
+`writeCBytes` and `cErrno` have no Node form,
 because their `CPtr` or errno comes only from a `declare function`, which Node
 cannot call.
 
@@ -115,8 +130,9 @@ In the scope, every module of the package by default,
 the import has already said that an index out of range is the author's to
 rule out. `readCString` and `readStruct` are not: each tests its pointer and
 panics with `ffi-null` on `NULL`, a site no proof removes, so the scope
-refuses them. The wrapping three are not sites at all: they are defined for
-every pair.
+refuses them. `readCBytes` is an `array-length` site, which a literal count
+or a guard on it discharges, and `writeCBytes` is no site. The wrapping
+three are not sites at all: they are defined for every pair.
 
 </scalar-detail>
 
@@ -139,6 +155,35 @@ const cErrno: () => i32
 
 The saved errno; 0 before any foreign call, and 0 after one that
   did not set it.
+
+</scalar-field>
+
+### readCBytes
+
+The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite
+its buffer straight after. It reads and allocates, and is native only.
+
+```ts
+const readCBytes: (p: CPtr, n: i32) => u8[]
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+A pointer from a `declare function`. Undefined behaviour unless
+  it points at `n` readable bytes; `NULL` is allowed where `n` is 0.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+The number of bytes. A negative count panics with
+  `array-length`, unless a guard proves it is not.
+
+</scalar-field>
+
+<scalar-field name="returns" type="u8[]">
+
+A copy of the bytes; C keeps its buffer.
 
 </scalar-field>
 
@@ -339,5 +384,27 @@ The same type as `a`.
 <scalar-field name="returns" type="T">
 
 The difference, wrapped to the operands' width.
+
+</scalar-field>
+
+### writeCBytes
+
+Every byte of `src`, copied to `p`. It allocates nothing, never panics,
+and is native only.
+
+```ts
+const writeCBytes: (p: CPtr, src: readonly u8[]) => void
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+A pointer from a `declare function`. Undefined behaviour unless
+  it points at `src.length` writable bytes.
+
+</scalar-field>
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+The bytes to write, which the call only reads.
 
 </scalar-field>

@@ -56,7 +56,7 @@ function relayDottedHex(bytes: u8[]): string -> @relayDottedHex [exported]
   stackSites=1 stackLocals=1
   local +0:9 digits: string (const)
   local +1:9 parts: string[] (const)
-  local +2:12 k: i32 (let)
+  local +2:14 x: u8 (const)
   local +3:11 v: i32 (const)
 function relayMintIdentity(wall: i64, id: RelayIdentity): Secret<u8[]> | null -> @relayMintIdentity [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

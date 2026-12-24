@@ -84,8 +84,8 @@ node out/entry.ts
 Node 22.18 or newer runs it, the floor the `nish` package supports, and Node has to find the `nish` package from
 `out/`. Your modules keep their paths, each standard-library module the
 program imports is written under `out/nish/`, and every `nish:` import,
-`nish:secret` included, becomes `nish/runtime` (`nish:async` becomes
-`nish/runtime/async.mjs`). Its `wipe` zero-fills the array under
+`nish:secret` and `nish:string` included, becomes `nish/runtime` (`nish:async` becomes
+`nish/runtime/async.mjs`). The `wipe` of `nish:secret` zero-fills the array under
 Node but cannot erase a copy the engine made, so a key that must be erased
 stays in the native build ([the record](../../security/secret.md), SECRET-6).
 

@@ -1,0 +1,1 @@
+schema: refused/hint-integer-number.json: #/properties/a/x-nish/type: `i64` holds no fraction, which a `number` schema allows; use `f64` or `JsonNumber`

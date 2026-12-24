@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Enums",
+  "description": "A string or an integer enum is a constraint; a const is an enum of one.",
+  "properties": {
+    "color": {"type": "string", "enum": ["red", "green"]},
+    "again": {"type": "string", "enum": ["a", "a", "b"]},
+    "level": {"type": "integer", "enum": [3, 1, 2]},
+    "wide": {"type": "integer", "enum": [1, 4294967296]},
+    "whole": {"type": "integer", "enum": [1.0, 2]},
+    "only": {"type": "string", "const": "v1"},
+    "answer": {"type": "integer", "const": 42},
+    "both": {"type": "string", "enum": ["x", "y"], "const": "y"},
+    "bare": {"enum": ["on", "off"]},
+    "one": {"const": "k"},
+    "maybe": {"type": ["string", "null"], "enum": ["a", "b", null]},
+    "never": {"type": ["string", "null"], "enum": ["a", "b"]},
+    "bareNull": {"enum": ["a", null]},
+    "some": {"type": ["integer", "null"], "enum": [1, 2]},
+    "long": {"type": "string", "enum": ["a", "bcd"], "minLength": 2},
+    "ref": {"$ref": "#/$defs/Shade"},
+    "shade": {"type": ["string", "null"], "$comment": "beside the shared enum"}
+  },
+  "$defs": {
+    "Shade": {"type": "string", "enum": ["dark", "light"]}
+  }
+}

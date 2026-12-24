@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Doc",
+  "type": "object",
+  "properties": {
+    "step": { "type": "integer", "multipleOf": 1000000000000000000 },
+    "whole": { "type": "number", "minimum": -9007199254740992, "maximum": 9007199254740992 },
+    "past": { "type": "number", "maximum": 9007199254740994 },
+    "power": { "type": "number", "maximum": 1e20 }
+  }
+}
