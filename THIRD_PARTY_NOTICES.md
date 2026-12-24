@@ -600,6 +600,41 @@ each `{"format": "<name>"}`, are not kept. The pack ships in no package:
 Test cases from JSON-Schema-Test-Suite (https://github.com/json-schema-org/JSON-Schema-Test-Suite). Copyright (c) 2012 Julian Berman. Used under the MIT licence; see tests/json-schema-suite-format/LICENSE-json-schema-test-suite.
 ```
 
+### `tests/schema-corpus/documents/changesets/LICENSE`
+
+[`@changesets/config`](https://github.com/changesets/changesets), Copyright (c)
+2019 Ben Conolly, under the MIT licence. The licence text is the `LICENSE` of
+the npm package `@changesets/config` 4.1.0, verbatim, and
+[`schema.json`](tests/schema-corpus/documents/changesets/schema.json) is that
+package's `schema.json` (sha256
+`d36a21e24843cb2cb8e13eeca47e4ae3c664b99b1ba1eace4de2684a500a497b`) with a
+root `$comment` holding the notice below. The package's integrity is
+`sha512-uS45o0lR2ZcfTIIzFkYJbcYnftXgBuGMcqAf7oQhw+6MUvKh2BkP/Ohqjm01ewmxuCPAtaPjO1w8blyGqVPeEw==`.
+`schema.ts.expected` beside it is what `nish schema` writes for it, with its
+descriptions. They ship in no package: `tests/schema-corpus/corpus.js` reads
+them.
+
+```notice
+schema.json of @changesets/config 4.1.0 (https://github.com/changesets/changesets). Copyright (c) 2019 Ben Conolly. Used under the MIT licence; see tests/schema-corpus/documents/changesets/LICENSE.
+```
+
+### `tests/schema-corpus/documents/metadata-types/LICENSE`
+
+[datamodel-code-generator](https://github.com/koxudaxi/datamodel-code-generator),
+Copyright (c) 2019 Koudai Aono, under the MIT licence. The licence text is the
+`LICENSE` of the PyPI source distribution of `datamodel-code-generator` 0.116.0
+(sha256 `8a4110c78f5d6e6952699121b2ecec7954c32062460cbc51a51ff4d3d9e6cf1f`),
+verbatim, and
+[`schema.json`](tests/schema-corpus/documents/metadata-types/schema.json) is its
+test fixture `tests/data/generation_platform/binding/metadata-types.json`
+(sha256 `c4550095ff56357eabda98c5044b2ebd9c7838a6338937ece42f246ccd3850f8`)
+with a root `$comment` holding the notice below. It ships in no package:
+`tests/schema-corpus/corpus.js` reads it.
+
+```notice
+tests/data/generation_platform/binding/metadata-types.json of datamodel-code-generator 0.116.0 (https://github.com/koxudaxi/datamodel-code-generator). Copyright (c) 2019 Koudai Aono. Used under the MIT licence; see tests/schema-corpus/documents/metadata-types/LICENSE.
+```
+
 ### `tests/json-conformance/LICENSE-test262`
 
 [test262](https://github.com/tc39/test262), the ECMAScript conformance suite,
@@ -837,6 +872,9 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/yaml-suite/cases.txt` | yaml-test-suite (npm `yaml-test-suite@0.1.0`): all 402 cases (350 files), packed one per line by `tests/yaml-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/yaml-suite/LICENSE-yaml-test-suite` |
 | `tests/json-schema-suite/cases.txt` | JSON-Schema-Test-Suite `tests/draft2020-12/` at `89e83a7`: all 76 groups (348 tests) of `const`, `enum`, `uniqueItems`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `minProperties`, `maxProperties`, `optional/bignum`, `optional/float-overflow` and `optional/format/json-pointer` and `relative-json-pointer`, packed one group per line by `tests/json-schema-suite/pack.js` with the whitespace between tokens dropped | MIT | `tests/json-schema-suite/LICENSE-json-schema-test-suite` |
 | `tests/json-schema-suite-format/cases.txt` | JSON-Schema-Test-Suite (tag `23.2.0`): all 478 cases of `tests/draft2020-12/optional/format/` (20 files), packed one per line by `tests/json-schema-suite-format/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-schema-suite-format/LICENSE-json-schema-test-suite` |
+| `tests/schema-corpus/documents/changesets/schema.json` | `@changesets/config` 4.1.0, `schema.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
+| `tests/schema-corpus/documents/changesets/schema.ts.expected` | the same, through `nish schema`: its names and descriptions | MIT | `tests/schema-corpus/documents/changesets/LICENSE` |
+| `tests/schema-corpus/documents/metadata-types/schema.json` | `datamodel-code-generator` 0.116.0, `tests/data/generation_platform/binding/metadata-types.json`, unchanged but for the root `$comment` | MIT | `tests/schema-corpus/documents/metadata-types/LICENSE` |
 | `tests/json-conformance/test262.txt` | test262 `test/built-ins/JSON/parse` and `test/built-ins/JSON/stringify` at `2e0a567`: the 772 `JSON.parse` and `JSON.stringify` calls of 64 files that are about JSON text, each with the answer the file's assertions require, extracted by `tests/json-conformance/extract.js` | BSD-3-Clause | `tests/json-conformance/LICENSE-test262` |
 | `tests/json-conformance/v8.txt` | V8 `test/mjsunit/json*.js` at `a74948b`: the 684 `JSON.parse` and `JSON.stringify` calls of 9 files that are about JSON text, extracted the same way; the 65,536 of `json.js`'s loop over every UTF-16 code unit are generated by `tests/run.js` instead | BSD-3-Clause | `tests/json-conformance/LICENSE-v8` |
 | `scripts/build-spec.sh` | vector v0.2.1 `scripts/build-spec.sh`, verbatim under the notice | MIT | `scripts/build-spec.sh` |

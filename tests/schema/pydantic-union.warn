@@ -1,0 +1,2 @@
+schema: pydantic-union.json: warning: #/$defs/Cat/properties/pet_type/title: it annotates no class or field, so no comment carries it
+schema: pydantic-union.json: warning: #/$defs/Dog/properties/pet_type/title: it annotates no class or field, so no comment carries it
