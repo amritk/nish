@@ -9,6 +9,8 @@ assignedBackInner: flat true 1 1
 exchanged: flat true 3 7
 assignedInside: flat true 3 7
 exchangedInside: flat true 3 7
+chainedInside: flat true 4 8
+inHeaderInside: flat true 1 1
 pickedRead: flat true 3 7
 pickedBack: flat true 3 7
 pickedHandedOn: flat true 10 22

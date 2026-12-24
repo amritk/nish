@@ -238,6 +238,8 @@ entry:
   %arr.hdr.3 = alloca %struct.nish_array, align 8
   %arr.data.2 = alloca [2 x i32], align 8
   %words.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr.4 = alloca %struct.nish_array, align 8
+  %arr.data.3 = alloca [8 x i8*], align 8
   %join.total = alloca i64, align 8
   %join.at = alloca i64, align 8
   %join.p = alloca i8*, align 8
@@ -374,123 +376,121 @@ bounds.ok:
   %79 = call i8* @nish_str_from_i32(i32 %78)
   %80 = call i8* @nish_str_concat(i8* %69, i8* %79)
   call void @nish_print(i8* %80)
-  %81 = call i8* @nish_alloc_struct(i64 24)
-  %82 = bitcast i8* %81 to %struct.nish_array*
-  %83 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %82, i64 0, i32 0
-  store i64 8, i64* %83, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %84 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %82, i64 0, i32 1
-  store i64 8, i64* %84, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %85 = call i8* @nish_alloc_struct(i64 64)
-  %86 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %82, i64 0, i32 2
-  store i8* %85, i8** %86, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %87 = bitcast i8* %85 to i8**
-  %88 = getelementptr inbounds i8*, i8** %87, i64 0
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*), i8** %88, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %89 = getelementptr inbounds i8*, i8** %87, i64 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.4 to i8*), i8** %89, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %90 = getelementptr inbounds i8*, i8** %87, i64 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*), i8** %90, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %91 = getelementptr inbounds i8*, i8** %87, i64 3
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8** %91, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %92 = getelementptr inbounds i8*, i8** %87, i64 4
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.7 to i8*), i8** %92, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %93 = getelementptr inbounds i8*, i8** %87, i64 5
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*), i8** %93, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %94 = getelementptr inbounds i8*, i8** %87, i64 6
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.9 to i8*), i8** %94, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %95 = getelementptr inbounds i8*, i8** %87, i64 7
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.10 to i8*), i8** %95, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  store %struct.nish_array* %82, %struct.nish_array** %words.addr, align 8
-  %96 = load %struct.nish_array*, %struct.nish_array** %words.addr, align 8
-  %97 = call %struct.nish_array* @sorted$str$fn.16.nish_main$arrow1(%struct.nish_array* %96)
-  %98 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %97, i64 0, i32 0
-  %99 = load i64, i64* %98, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %100 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*) to i64*
-  %101 = load i64, i64* %100, align 8
-  %102 = sub i64 %99, 1
-  %103 = mul i64 %101, %102
-  %104 = icmp eq i64 %99, 0
-  %105 = select i1 %104, i64 0, i64 %103
-  store i64 %105, i64* %join.total, align 8
+  %81 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 0
+  store i64 8, i64* %81, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %82 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 1
+  store i64 8, i64* %82, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %83 = bitcast [8 x i8*]* %arr.data.3 to i8*
+  %84 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.4, i64 0, i32 2
+  store i8* %83, i8** %84, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %85 = bitcast i8* %83 to i8**
+  %86 = getelementptr inbounds i8*, i8** %85, i64 0
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*), i8** %86, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %87 = getelementptr inbounds i8*, i8** %85, i64 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.4 to i8*), i8** %87, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %88 = getelementptr inbounds i8*, i8** %85, i64 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*), i8** %88, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %89 = getelementptr inbounds i8*, i8** %85, i64 3
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8** %89, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %90 = getelementptr inbounds i8*, i8** %85, i64 4
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.7 to i8*), i8** %90, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %91 = getelementptr inbounds i8*, i8** %85, i64 5
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*), i8** %91, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %92 = getelementptr inbounds i8*, i8** %85, i64 6
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.9 to i8*), i8** %92, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %93 = getelementptr inbounds i8*, i8** %85, i64 7
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.10 to i8*), i8** %93, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  store %struct.nish_array* %arr.hdr.4, %struct.nish_array** %words.addr, align 8
+  %94 = load %struct.nish_array*, %struct.nish_array** %words.addr, align 8
+  %95 = call %struct.nish_array* @sorted$str$fn.16.nish_main$arrow1(%struct.nish_array* %94)
+  %96 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %95, i64 0, i32 0
+  %97 = load i64, i64* %96, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %98 = bitcast i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*) to i64*
+  %99 = load i64, i64* %98, align 8
+  %100 = sub i64 %97, 1
+  %101 = mul i64 %99, %100
+  %102 = icmp eq i64 %97, 0
+  %103 = select i1 %102, i64 0, i64 %101
+  store i64 %103, i64* %join.total, align 8
   store i64 0, i64* %join.at, align 8
   br label %join.sum
 
 join.sum:
-  %106 = load i64, i64* %join.at, align 8
-  %107 = icmp ult i64 %106, %99
-  br i1 %107, label %join.sum.body, label %join.copy
+  %104 = load i64, i64* %join.at, align 8
+  %105 = icmp ult i64 %104, %97
+  br i1 %105, label %join.sum.body, label %join.copy
 
 join.sum.body:
-  %108 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %97, i64 0, i32 2
-  %109 = load i8*, i8** %108, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %110 = bitcast i8* %109 to i8**
-  %111 = getelementptr inbounds i8*, i8** %110, i64 %106
-  %112 = load i8*, i8** %111, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %113 = load i64, i64* %join.total, align 8
-  %114 = bitcast i8* %112 to i64*
-  %115 = load i64, i64* %114, align 8
-  %116 = add i64 %113, %115
-  store i64 %116, i64* %join.total, align 8
-  %117 = add i64 %106, 1
-  store i64 %117, i64* %join.at, align 8
+  %106 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %95, i64 0, i32 2
+  %107 = load i8*, i8** %106, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %108 = bitcast i8* %107 to i8**
+  %109 = getelementptr inbounds i8*, i8** %108, i64 %104
+  %110 = load i8*, i8** %109, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %111 = load i64, i64* %join.total, align 8
+  %112 = bitcast i8* %110 to i64*
+  %113 = load i64, i64* %112, align 8
+  %114 = add i64 %111, %113
+  store i64 %114, i64* %join.total, align 8
+  %115 = add i64 %104, 1
+  store i64 %115, i64* %join.at, align 8
   br label %join.sum
 
 join.copy:
-  %118 = load i64, i64* %join.total, align 8
-  %119 = icmp ugt i64 %118, 2147483647
-  %120 = add i64 %118, 9
-  %121 = select i1 %119, i64 4611686018427387904, i64 %120
-  %122 = call i8* @nish_alloc_struct(i64 %121)
-  %123 = bitcast i8* %122 to i64*
-  store i64 %118, i64* %123, align 8
-  %124 = getelementptr inbounds i8, i8* %122, i64 8
-  store i8* %124, i8** %join.p, align 8
+  %116 = load i64, i64* %join.total, align 8
+  %117 = icmp ugt i64 %116, 2147483647
+  %118 = add i64 %116, 9
+  %119 = select i1 %117, i64 4611686018427387904, i64 %118
+  %120 = call i8* @nish_alloc_struct(i64 %119)
+  %121 = bitcast i8* %120 to i64*
+  store i64 %116, i64* %121, align 8
+  %122 = getelementptr inbounds i8, i8* %120, i64 8
+  store i8* %122, i8** %join.p, align 8
   store i64 0, i64* %join.at, align 8
   br label %join.copy.body
 
 join.copy.body:
-  %125 = load i64, i64* %join.at, align 8
-  %126 = icmp ult i64 %125, %99
-  br i1 %126, label %join.part, label %join.end
+  %123 = load i64, i64* %join.at, align 8
+  %124 = icmp ult i64 %123, %97
+  br i1 %124, label %join.part, label %join.end
 
 join.part:
-  %127 = load i8*, i8** %join.p, align 8
-  %128 = icmp eq i64 %125, 0
-  %129 = select i1 %128, i64 0, i64 %101
-  %130 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*), i64 8
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %127, i8* %130, i64 %129, i1 false)
-  %131 = getelementptr inbounds i8, i8* %127, i64 %129
-  %132 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %97, i64 0, i32 2
-  %133 = load i8*, i8** %132, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %134 = bitcast i8* %133 to i8**
-  %135 = getelementptr inbounds i8*, i8** %134, i64 %125
-  %136 = load i8*, i8** %135, align 8, !alias.scope !4, !noalias !3, !tbaa !16
-  %137 = bitcast i8* %136 to i64*
-  %138 = load i64, i64* %137, align 8
-  %139 = getelementptr inbounds i8, i8* %136, i64 8
-  %140 = icmp eq i64 %138, 1
-  br i1 %140, label %join.byte, label %join.bulk
+  %125 = load i8*, i8** %join.p, align 8
+  %126 = icmp eq i64 %123, 0
+  %127 = select i1 %126, i64 0, i64 %99
+  %128 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*), i64 8
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %125, i8* %128, i64 %127, i1 false)
+  %129 = getelementptr inbounds i8, i8* %125, i64 %127
+  %130 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %95, i64 0, i32 2
+  %131 = load i8*, i8** %130, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %132 = bitcast i8* %131 to i8**
+  %133 = getelementptr inbounds i8*, i8** %132, i64 %123
+  %134 = load i8*, i8** %133, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %135 = bitcast i8* %134 to i64*
+  %136 = load i64, i64* %135, align 8
+  %137 = getelementptr inbounds i8, i8* %134, i64 8
+  %138 = icmp eq i64 %136, 1
+  br i1 %138, label %join.byte, label %join.bulk
 
 join.byte:
-  %141 = load i8, i8* %139, align 1
-  store i8 %141, i8* %131, align 1
+  %139 = load i8, i8* %137, align 1
+  store i8 %139, i8* %129, align 1
   br label %join.next
 
 join.bulk:
-  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %131, i8* %139, i64 %138, i1 false)
+  call void @llvm.memcpy.p0i8.p0i8.i64(i8* %129, i8* %137, i64 %136, i1 false)
   br label %join.next
 
 join.next:
-  %142 = getelementptr inbounds i8, i8* %131, i64 %138
-  store i8* %142, i8** %join.p, align 8
-  %143 = add i64 %125, 1
-  store i64 %143, i64* %join.at, align 8
+  %140 = getelementptr inbounds i8, i8* %129, i64 %136
+  store i8* %140, i8** %join.p, align 8
+  %141 = add i64 %123, 1
+  store i64 %141, i64* %join.at, align 8
   br label %join.copy.body
 
 join.end:
-  %144 = load i8*, i8** %join.p, align 8
-  store i8 0, i8* %144, align 1
-  call void @nish_print(i8* %122)
+  %142 = load i8*, i8** %join.p, align 8
+  store i8 0, i8* %142, align 1
+  call void @nish_print(i8* %120)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

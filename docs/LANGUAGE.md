@@ -14943,7 +14943,9 @@ does one that keeps an object, a string or a nested array it read out of the
 answer, or one whose comparator keeps an element (`arr_sort_loop_kept`), nor one
 that hands its array to a function that gives its parameter a second name as it
 is, alone or as one of two arms (`const ys = xs`,
-`const ys = up ? xs.sort(cmp) : xs`).
+`const ys = up ? xs.sort(cmp) : xs`). What keeps a pass's memory without a sort
+keeps it with one: an element the pass allocated (an object, a nested array, a
+built string), or a `push` onto a `let`.
 `e.wrap(code, message)`
 keeps `e` as the new error's `cause`, so a loop that wraps an error gives
 neither back, even when it drops the answer. The scratch is

@@ -1813,6 +1813,7 @@ entry:
   %few.addr = alloca i64, align 8
   %sum.addr = alloca i32, align 4
   %grew.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @otherKept(i32 2)
   store i32 %0, i32* %first.addr, align 4
   %1 = call i64 @nish_arena_used()
@@ -1853,6 +1854,7 @@ ovf.ok.1:
   %26 = call i8* @nish_str_from_i32(i32 %25)
   %27 = call i8* @nish_str_concat(i8* %24, i8* %26)
   call void @nish_print(i8* %27)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:
