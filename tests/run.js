@@ -49066,6 +49066,7 @@ if (!only || "web_store".includes(only)) {
     fs.writeFileSync(at("src/counter.ts"), counter)
     fs.copyFileSync(path.join(root, "examples", "add.ts"), at("src/add.ts"))
     fs.writeFileSync(at("src/uses.ts"), 'import { count } from "./counter"\nexport const twice = (): i32 => count()\n')
+    fs.writeFileSync(at("src/shadow.ts"), "export const Set = (): i32 => 1\nexport const Object = (): i32 => 2\n")
     fs.writeFileSync(at("src/taken-subscribe.ts"), "export const subscribe = (): i32 => 1\n")
     fs.writeFileSync(at("src/taken-version.ts"), "export const version = (): i32 => 1\n")
 
@@ -49122,6 +49123,12 @@ if (!only || "web_store".includes(only)) {
       seen.writeInside = thrown(() => store.subscribe((m) => m.increment()))
       store.increment()
       seen.refusedBeforeItRan = store.count()
+      // The same for a subscriber told of a change, not only at once.
+      let writes = false
+      const stopWriter = store.subscribe((m) => { if (writes) { m.increment() } })
+      writes = true
+      seen.writeWhenTold = [thrown(() => store.increment()), store.count()]
+      stopWriter()
 
       // A subscription stopped by an earlier one, in the same change, is not told.
       const order = []
@@ -49138,9 +49145,16 @@ if (!only || "web_store".includes(only)) {
       const late = []
       const stopThrower = store.subscribe(() => { if (armed) { throw new Error("from a subscriber") } })
       const stopLate = store.subscribe((m) => late.push(m.count()))
+      const stopSecondThrower = store.subscribe(() => { if (armed) { throw new Error("from another") } })
       armed = true
+      const logged = []
+      const log = console.error
+      console.error = (e) => logged.push(e.message)
       seen.thrower = [thrown(() => store.increment()), late.join()]
+      console.error = log
+      seen.otherErrors = logged.join()
       stopThrower()
+      stopSecondThrower()
 
       // A host function that calls the store again: its subscribers read, so they are
       // told once the outer call is over and the module takes calls again.
@@ -49172,8 +49186,10 @@ if (!only || "web_store".includes(only)) {
       silent: "0,1,1,2,2,3",
       writeInside: refusedInside,
       refusedBeforeItRan: 5,
+      writeWhenTold: [refusedInside, 6],
       stoppedWhileTold: "a,b,a",
-      thrower: ["from a subscriber", "6,7"],
+      thrower: ["from a subscriber", "7,8"],
+      otherErrors: "from another",
       nested: [1, 1],
       throwing: ["from the host", 1, 1],
     }
@@ -49197,6 +49213,25 @@ if (!only || "web_store".includes(only)) {
     const [builtText, servedText] = await Promise.all([generate(built, "./counter.ts"), generate(served, "./counter")].map((p) => p.catch((e) => String(e.stderr || e))))
     await contract("the module a build generates", "built.mjs", builtText, "ask,count,increment,layout,memory,subscribe,version,views")
     await contract("the module `vite serve` gets", "served.mjs", servedText, "ask,count,increment,subscribe,version")
+
+    // The store's own code sits in the generated module, beside the exports.
+    const shadowing = []
+    for (const command of ["build", "serve"]) {
+      shadowing.push(await refusal(async () => {
+        const made = plugin(command, ["src/shadow.ts"], { "src/shadow.ts": { readOnly: [] } })
+        const module = await importText(`shadow-${command}.mjs`, await generate(made, "./shadow.ts"))
+        return [module.Set(), module.Object(), module.version()].join()
+      }))
+    }
+    check(
+      "web_store: an entry may export a name the store's own code uses, `Set` or `Object`",
+      shadowing.every((s) => s === "no error: 1,2,2"),
+      shadowing.join("\n")
+    )
+
+    // Until Vite gives its root, a relative path and an absolute one do not match.
+    const mixed = await refusal(async () => generate(plugin("serve", [at("src/counter.ts")], marks), "./counter.ts"))
+    check("web_store: `store` may name by a relative path what `entries` names by an absolute one", mixed === `no error: ${servedText}`, mixed)
 
     // Outside the option nothing moved: the text is what the plugin wrote before stores.
     const cached = path.join(at(".cache-build"), "nish", "src_add.ts")
@@ -49340,7 +49375,7 @@ if (!only || "web_store".includes(only)) {
       "const list = (m) => { reads += 1; return [m.count()] }",
       "const first = useReact(mod, list)",
       "const { subscribe, snapshot, serverSnapshot } = react.asked[0]",
-      "const cached = snapshot() === first && serverSnapshot() === first && reads === 1",
+      "const cached = snapshot() === snapshot() && serverSnapshot() === snapshot() && reads === 1",
       "let renders = 0",
       "const stopReact = subscribe(() => { renders += 1 })",
       "store.increment()",
@@ -49348,7 +49383,17 @@ if (!only || "web_store".includes(only)) {
       "const otherStore = useReact({ ...mod, count: () => -1 }, list)[0]",
       "const otherRead = useReact(mod, (m) => m.count() * 10) - store.count() * 10",
       "stopReact()",
-      "got.react = { cached, subscribed: subscribe === mod.subscribe, renders, moved: second[0] - first[0], reads, otherStore, otherRead, refused: thrown(() => useReact(mod, unmarked)) }",
+      "// React renders again when the snapshot is another one after a change.",
+      "const rendersFor = (read) => {",
+      "  useReact(mod, read)",
+      "  const { snapshot } = react.asked.at(-1)",
+      "  const before = snapshot()",
+      "  store.increment()",
+      "  return snapshot() !== before",
+      "}",
+      "const held = [0]",
+      "const again = [(m) => { held[0] = m.count(); return held }, () => since, () => 7, () => null].map(rendersFor)",
+      "got.react = { cached, subscribed: subscribe === mod.subscribe, renders, moved: second[0] - first[0], reads, otherStore, otherRead, again, refused: thrown(() => useReact(mod, unmarked)) }",
       "",
       "const view = [0]",
       "const trialOf = (use, valueOf, mounted, gone) => {",
@@ -49357,6 +49402,7 @@ if (!only || "web_store".includes(only)) {
       "  const from = store.count()",
       "  const plain = use(mod, (m) => { calls += 1; return m.count() - from })",
       "  const same = use(mod, (m) => { view[0] = m.count(); return view })",
+      "  use(mod, () => since)",
       "  const steady = use(mod, () => 7)",
       "  const none = use(mod, () => null)",
       "  // Back at its first value after the second write.",
@@ -49397,21 +49443,21 @@ if (!only || "web_store".includes(only)) {
     const refusedBy = (name) => `nish/${name}: \`read\` called an export that counts as a write. Name the exports it calls in the entry's \`readOnly\`.`
     const same = (got, want) => JSON.stringify(got) === JSON.stringify(want)
     check(
-      "web_store: nish/react subscribes to the store, reads once a version, reads again for a new `read`, and refuses a `read` that writes",
-      same(bound.react, { cached: true, subscribed: true, renders: 2, moved: 1, reads: 3, otherStore: -1, otherRead: 0, refused: refusedBy("react") }),
+      "web_store: nish/react subscribes to the store, reads once a version, reads again for a new `read`, renders again for an object or function given twice and not for an equal value, and refuses a `read` that writes",
+      same(bound.react, { cached: true, subscribed: true, renders: 2, moved: 1, reads: 3, otherStore: -1, otherRead: 0, again: [true, true, false, false], refused: refusedBy("react") }),
       shown(ran)
     )
     // A write between setup and mount is seen at the mount; nothing subscribes before it.
-    const life = (name) => ({ atSetup: [0, 0], mounted: [1, 5], written: [2, 2, 7, null, 0], gone: [2, 0, 0], refused: refusedBy(name) })
+    const life = (name) => ({ atSetup: [0, 0], mounted: [1, 6], written: [2, 2, 7, null, 0], gone: [2, 0, 0], refused: refusedBy(name) })
     check(
-      "web_store: nish/vue subscribes on mount, follows each write, announces an object it was given twice, and stops on unmount",
-      same(bound.vue, life("vue")) && bound.vueTriggered === 2,
+      "web_store: nish/vue subscribes on mount, follows each write, announces an object or function it was given twice, and stops on unmount",
+      same(bound.vue, life("vue")) && bound.vueTriggered === 4,
       shown(ran)
     )
     for (const version of [1, 2]) {
       check(
         `web_store: nish/solid subscribes on mount, follows each write untracked, holds a function as a value, and stops on cleanup, on Solid ${version}`,
-        same(bound[`solid${version}`], life("solid")) && same(bound[`solid${version}Set`], [6, 10]) && bound[`solid${version}Function`] === true,
+        same(bound[`solid${version}`], life("solid")) && same(bound[`solid${version}Set`], [8, 12]) && bound[`solid${version}Function`] === true,
         shown(ran)
       )
     }

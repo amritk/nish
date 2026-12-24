@@ -18,11 +18,11 @@ function readStore(mod, read) {
 }
 
 /**
- * Whether `next` is to be shown after `last`. The same object is, since the
- * call that changed the store may have changed what it holds.
+ * Whether `next` is to be shown after `last`. The same object or function is,
+ * since the call that changed the store may have changed what it holds.
  */
 function changed(last, next) {
-  return !Object.is(last, next) || (typeof next === "object" && next !== null);
+  return !Object.is(last, next) || Object(next) === next;
 }
 
 /** A ref of what `read` makes of the store, set again after each change. */

@@ -145,7 +145,11 @@ function nishStoreOf(raw, readOnly) {
       // A call made by a host function waits for the outer call: until that
       // returns, the module refuses the reads a subscriber makes.
       if (running === 0) tell([...subscriptions], errors);
-      if (errors.length > 0) throw errors[0];
+      if (errors.length > 0) {
+        // The caller gets one error, so the others are logged.
+        for (const error of errors.slice(1)) console.error(error);
+        throw errors[0];
+      }
       return result;
     };
   };
@@ -195,10 +199,14 @@ export default function nish(options = {}) {
     building = config.command === "build";
     cacheDir = config.cacheDir ?? path.join(root, "node_modules", ".vite");
     entries = new Set((options.entries ?? []).map((e) => path.resolve(root, e)));
-    stores = new Map();
+    stores = new Map(Object.entries(options.store ?? {}).map(([key, marks]) => [path.resolve(root, key), marks?.readOnly]));
+  };
+  configure({ root });
+
+  /** Refuses a wrong `store` option, once Vite's root says which files it names. */
+  const checkStores = () => {
     for (const [key, marks] of Object.entries(options.store ?? {})) {
-      const entry = path.resolve(root, key);
-      if (!entries.has(entry)) {
+      if (!entries.has(path.resolve(root, key))) {
         throw new Error(`nish/vite: \`store\` names ${key}, which is not in \`entries\`.`);
       }
       if (!Array.isArray(marks?.readOnly)) {
@@ -207,10 +215,8 @@ export default function nish(options = {}) {
             "It may be empty: every other export counts as a write.",
         );
       }
-      stores.set(entry, marks.readOnly);
     }
   };
-  configure({ root });
 
   /** Compile one entry, with no link; resolves to its cache directory, its stem there and its `.d.ts`. */
   const compileEntry = async (entry) => {
@@ -280,18 +286,25 @@ export default function nish(options = {}) {
         `nish/vite: \`readOnly\` names \`${unknown}\`, which ${file} does not export to JavaScript. It exports ${names.join(", ")}.`,
       );
     }
+    // The exports are bound under a prefix: one named `Set` or `Object` would
+    // shadow the global `nishStoreOf` uses.
+    const exported = [...named, "subscribe", "version"];
     return [
       `const __nishStoreOf = ${nishStoreOf};`,
       `const __nishExports = __nishStoreOf(${raw}, ${JSON.stringify(readOnly)});`,
       "export default __nishExports;",
-      `export const { ${[...named, "subscribe", "version"].join(", ")} } = __nishExports;`,
+      `const { ${exported.map((n) => `${n}: __nish_${n}`).join(", ")} } = __nishExports;`,
+      `export { ${exported.map((n) => `__nish_${n} as ${n}`).join(", ")} };`,
     ];
   };
 
   return {
     name: "nish",
     enforce: "pre",
-    configResolved: configure,
+    configResolved(config) {
+      configure(config);
+      checkStores();
+    },
     async resolveId(source, importer) {
       // `vite serve` answers only the store entries.
       const answered = building ? entries : stores;
