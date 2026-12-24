@@ -187,7 +187,7 @@ function exportsOf(instance, state) {
     value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));
   };
   const layout = {
-    GFX_APP: { at: raw["nish_storage_2_GFX_APP.data"].value, length: 16, stride: 8 },
+    GFX_APP: { at: raw["nish_storage_2_GFX_APP.data"].value, length: 19, stride: 8 },
     GFX_INSTANCES: { at: raw["nish_storage_4_GFX_INSTANCES.data"].value, length: 262160, stride: 4 },
     GFX_RUNS: { at: raw["nish_storage_4_GFX_RUNS.data"].value, length: 49153, stride: 4 },
     GFX_SPRITES_USED: { at: raw["nish_storage_4_GFX_SPRITES_USED.data"].value, length: 1, stride: 4 },
@@ -256,7 +256,7 @@ function exportsOf(instance, state) {
       i64: new BigInt64Array(buffer),
       u64: new BigUint64Array(buffer),
       storage: {
-        GFX_APP: new Float64Array(buffer, layout.GFX_APP.at, 16),
+        GFX_APP: new Float64Array(buffer, layout.GFX_APP.at, 19),
         GFX_INSTANCES: new Float32Array(buffer, layout.GFX_INSTANCES.at, 262160),
         GFX_RUNS: new Int32Array(buffer, layout.GFX_RUNS.at, 49153),
         GFX_SPRITES_USED: new Int32Array(buffer, layout.GFX_SPRITES_USED.at, 1),
