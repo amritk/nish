@@ -3980,7 +3980,7 @@ import nodeName from "../syntax/nodes" -> function @nodeName
 import compatMetadata from "../features/compat/compat" -> function @compatMetadata
 import Options from "../driver/options" -> struct Options
 import typedView from "../interop/abi" -> function @typedView
-import wasmSkipReason from "../interop/wasm" -> function @wasmSkipReason
+import wasmCarries from "../interop/wasm" -> function @wasmCarries
 import TbaaCache from "./tbaa" -> struct TbaaCache
 import irEscapeInto from "../support/strings" -> function @irEscapeInto
 import StringBuilder from "../support/strings" -> struct StringBuilder
@@ -4227,15 +4227,14 @@ function listedToPage(opts: Options, sig: FunctionSig): boolean -> @listedToPage
   stackSites=0 stackLocals=0
   callee +0:21 privateAbi -> @privateAbi
 function bridgesPage(table: TypeTable, opts: Options, sig: FunctionSig): boolean -> @bridgesPage
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.constructor listedToPage wasmSkipReason
-  pointer table: size=224 writesThrough=true captured=true passedTo=wasmSkipReason#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: listedToPage wasmCarries
+  pointer table: size=224 writesThrough=true captured=true passedTo=wasmCarries#0
   pointer opts: size=264 writesThrough=false captured=false passedTo=listedToPage#0
-  pointer sig: size=336 writesThrough=false captured=false passedTo=listedToPage#1 wasmSkipReason#1
-  stackSites=1 stackLocals=0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=listedToPage#1 wasmCarries#1
+  stackSites=0 stackLocals=0
   callee +0:3 listedToPage -> @listedToPage
-  callee +0:30 wasmSkipReason -> @wasmSkipReason
-  callee +0:57 new StringSet -> @StringSet.constructor
+  callee +0:30 wasmCarries -> @wasmCarries
 function Emitter.constructor(this: Emitter, unit: AnalysisUnit, table: TypeTable, opts: Options, runtime: RuntimeTable, facts: FactsTable, libraries: AnalysisUnit[]): void -> @Emitter.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via DebugInfo.constructor

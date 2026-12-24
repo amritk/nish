@@ -46,7 +46,6 @@ import {
   POS_PARAM,
   POS_RETURN,
   pushAll,
-  structsHoldingVectors,
   tsKeyword,
   tsSignatureLine,
   TypedView,
@@ -173,15 +172,35 @@ const wasmCrosses = (table: TypeTable, t: i32, position: i32): boolean =>
   wasmType(table, t, position).length > 0
 
 /**
+ * Whether the loader carries this function: the one rule the loader, the
+ * `.d.ts` (`wasmSkipReason`) and the emitter (`bridgesPage` in
+ * `src/codegen/emit.ts`, to name the helpers a two-memory module links for its
+ * loader: WP59 S3) all ask, so none describes a function another leaves out.
+ */
+export const wasmCarries = (table: TypeTable, sig: FunctionSig): boolean => {
+  if (sig.name === "main") {
+    return false
+  }
+  for (const type of sig.paramTypes) {
+    if (!wasmCrosses(table, type, POS_PARAM)) {
+      return false
+    }
+  }
+  return wasmCrosses(table, sig.returnType, POS_RETURN)
+}
+
+/**
  * Why this function is not on the bridge, or `""` when it is. Naming the
  * position and the type is the whole point: a reader of the `.d.ts` sees which
  * argument stopped it rather than the blanket sentence this used to be (and
  * that the N-API shim still writes for its own skips). `--emit-dts` writes it
  * as a comment and the loader omits exactly the same functions, because both
- * ask this. So does the emitter (`bridgesPage` in `src/codegen/emit.ts`), to
- * name the helpers a two-memory module links for its loader (WP59 S3).
+ * ask `wasmCarries`.
  */
 export const wasmSkipReason = (table: TypeTable, sig: FunctionSig, vectored: StringSet): string => {
+  if (wasmCarries(table, sig)) {
+    return ""
+  }
   if (sig.name === "main") {
     return "`main` is reserved for a process entry"
   }
@@ -192,10 +211,7 @@ export const wasmSkipReason = (table: TypeTable, sig: FunctionSig, vectored: Str
     }
     i = i + 1
   }
-  if (!wasmCrosses(table, sig.returnType, POS_RETURN)) {
-    return `the result is ${wasmMissing(table, sig.returnType, vectored)}`
-  }
-  return ""
+  return `the result is ${wasmMissing(table, sig.returnType, vectored)}`
 }
 
 /**
@@ -451,15 +467,10 @@ const returnsText = (bridged: ExternalFunction[]): boolean => {
   return false
 }
 
-export const wasmBridged = (
-  table: TypeTable,
-  fns: ExternalFunction[],
-  vectored: StringSet,
-  keepsRoots: boolean
-): WasmBridge => {
+export const wasmBridged = (table: TypeTable, fns: ExternalFunction[], keepsRoots: boolean): WasmBridge => {
   const bridged: ExternalFunction[] = []
   for (const fn of fns) {
-    if (wasmSkipReason(table, fn.sig, vectored).length === 0) {
+    if (wasmCarries(table, fn.sig)) {
       bridged.push(fn)
     }
   }
@@ -1086,7 +1097,7 @@ export const generateWasmLoader = (
 ): string => {
   const table = compilation.table
   const keepsRoots = compilation.rootSymbols().length > 0
-  const bridge = wasmBridged(table, fns, structsHoldingVectors(compilation), keepsRoots)
+  const bridge = wasmBridged(table, fns, keepsRoots)
   const layouts = storageLayouts(compilation)
   const lines: string[] = []
   lines.push(banner(compilation, "--emit-dts", "// "))

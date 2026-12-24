@@ -3823,7 +3823,7 @@ function generateDts(compilation: Compilation, fns: ExternalFunction[], dtsFile:
   callee +1:20 structsHoldingVectors -> @structsHoldingVectors
   local +2:9 bridge: WasmBridge (const)
   callee +2:18 wasmBridged -> @wasmBridged
-  callee +2:52 Compilation.rootSymbols -> @Compilation.rootSymbols
+  callee +2:42 Compilation.rootSymbols -> @Compilation.rootSymbols
   local +3:9 lines: string[] (const)
   callee +4:14 banner -> @banner
   callee +17:7 namesString -> @namesString

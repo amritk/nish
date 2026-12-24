@@ -251,7 +251,7 @@ import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../sy
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
 import { typedView } from "../interop/abi"
-import { wasmSkipReason } from "../interop/wasm"
+import { wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
 
@@ -392,12 +392,11 @@ const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
 
 /**
  * WP59 S3: whether the loader carries `sig` to the page. It asks the loader's
- * own rule (`wasmSkipReason` in `src/interop/wasm.ts`, whose last argument
- * only words the reason), so a module links the crossing helpers its loader
- * calls and no others.
+ * own rule (`wasmCarries` in `src/interop/wasm.ts`), so a module links the
+ * crossing helpers its loader calls and no others.
  */
 const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
-  listedToPage(opts, sig) && wasmSkipReason(table, sig, new StringSet()).length === 0
+  listedToPage(opts, sig) && wasmCarries(table, sig)
 
 export class Emitter {
   program: CheckedProgram
