@@ -157,6 +157,11 @@ const TRAIL_PINK: i32 = 0xff4fa0
 const TRAIL_GOLD: i32 = 0xffc860
 const BALL_GLOW: i32 = 0x705020
 const FLASH_GLOW: i32 = 0x605038
+/**
+ * The radius of a broken brick's glow. The shockwave has dozens of them lit at
+ * once, and they are most of the slowest frame: a radius of 14 takes it past 12 ms.
+ */
+const FLASH_GLOW_R: f64 = 10.0
 const RING_COLOUR: i32 = 0xffe8b0
 
 /** One ball, and the streak behind it: pink along its length, gold over the newest half. */
@@ -609,7 +614,7 @@ const introDrawFlashes = (intro: BreakIntro, view: View, time: f64): void => {
     const x: f64 = brickX(i % WALL_COLS)
     const y: f64 = brickY(i / WALL_COLS)
     if (intro.effects !== 0) {
-      glow(view, x, y, 14.0, FLASH_GLOW, 1.0 - age)
+      glow(view, x, y, FLASH_GLOW_R, FLASH_GLOW, 1.0 - age)
     }
     blendRect(
       view,
