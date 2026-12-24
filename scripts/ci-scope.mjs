@@ -16,7 +16,8 @@
 // one platform's code no other job runs (NEON and the ARMv8 kernels, Apple's
 // detection, Windows, the graphics drivers) and a live server. A pull request
 // runs one only when it changes a path of the lane's `pullRequestPaths`, the
-// code that platform path or that server exchange is in, and otherwise leaves
+// code that platform path or that server exchange is in (`cross_macos` lists
+// none, so no file a pull request changes there runs it), and otherwise leaves
 // it, with the other platforms' `bootstrap` and `nish-cmp-elision` rows
 // (`rows=native`), to the Release PR's dispatched run and the release, which
 // run every lane. `ci:full`, NISH_CI_SCOPE=full and a file list this script
@@ -127,6 +128,7 @@ const GFX_PATHS = [
   "runtime/page-gfx.mjs",
   "runtime/page-gfx-advice.mjs",
   "runtime/page-gfx-audio.mjs",
+  "runtime/page-gfx-input.mjs",
   "runtime/page-gfx-mesh.mjs",
   "runtime/page-gfx-sprite.mjs",
   "runtime/page-game.mjs",
@@ -424,6 +426,23 @@ export const LANES = [
     // tests/run.js "compact debugger" (tests/cases/compact_list.ts and
     // tools/lldb/ref32.py); tests/run.js imports bench/*.mjs before any section runs.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "tools/lldb/**", "tools/gdb/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
+  {
+    name: "cross_macos",
+    jobs: ["cross-macos"],
+    names: ["cross link (macos-latest)"],
+    // An estimate until a run records the job: a seed fetch, the stage1
+    // link, and one SQLite program linked for each macOS architecture.
+    minutes: 4,
+    // The one job that links a Mach-O for the other macOS architecture. It is
+    // a release check: with no `pullRequestPaths`, no file a pull request
+    // changes in the compiler, the link or the runtime runs it, and it waits
+    // for the Release PR and the release. `ci:full` still runs it.
+    pullRequests: false,
+    // tests/run.js "cross_link"; tests/run.js imports bench/*.mjs before any section runs.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },

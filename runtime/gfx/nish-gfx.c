@@ -121,6 +121,7 @@ struct NishGfxSurface {
   NishGfxDevice *owner;
   WGPUTexture texture;
   NishGfxView *view;
+  WGPUTextureFormat other; /* the other sRGB form a frame may be viewed in; Undefined for none */
 };
 
 struct NishGfxAdapter {
@@ -161,6 +162,7 @@ struct NishGfxPipelineDesc {
   int depth_write;
   int32_t depth_bias;
   float depth_slope;
+  uint32_t samples;
   uint32_t step;
   WGPUPipelineLayout layout; /* null for the automatic layout */
   WGPUCullMode cull;
@@ -214,7 +216,21 @@ struct NishGfxPass {
 
 struct NishGfxView {
   WGPUTextureView view;
-  WGPUTextureView depth; /* null for a view with no depth attachment */
+  WGPUTextureView depth;   /* null for a view with no depth attachment */
+  WGPUTextureView resolve; /* where a multisampled `view` resolves; null for none */
+  int discard;             /* the pass keeps no depth, and no colour it resolved */
+  WGPUTexture texture;     /* the one-sample colour behind it, borrowed */
+  WGPUTextureFormat format; /* that texture's, for a view of its other sRGB form */
+};
+
+struct NishGfxWindowTarget {
+  WGPUTexture color; /* multisampled; null at one sample */
+  WGPUTexture depth; /* null with no depth attachment */
+  WGPUTextureView color_view, depth_view;
+  WGPUTextureView frame; /* this frame's own view in `format`; null while the frame's is in it */
+  WGPUTextureFormat format;
+  uint32_t width, height;
+  NishGfxView view;
 };
 
 struct NishGfxOffscreen {
@@ -222,7 +238,11 @@ struct NishGfxOffscreen {
   uint32_t width, height;
   uint32_t padded_row; /* bytesPerRow, width * 4 rounded up to 256 */
   WGPUTexture texture;
-  WGPUTexture depth; /* null with no depth attachment */
+  WGPUTextureView color; /* the view of `texture`, which a draw samples */
+  WGPUTexture many;      /* the multisampled colour that resolves into it; null at one sample */
+  WGPUTexture depth;     /* null with no depth attachment */
+  int sampled;           /* whether a draw may sample `depth` */
+  int srgb_views;        /* whether `texture` may be viewed in its other sRGB form */
   NishGfxView view;
   WGPUBuffer readback; /* null for a format the readback does not take */
 };
@@ -329,7 +349,8 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
 }
 
 /* The window whose events were polled last: nishgfx_pad_rumble rumbles its
- * pads, since std/gfx.ts plays a rumble right after that window's turn. */
+ * pads and nishgfx_relative_mouse locks its pointer, since std/gfx.ts asks for
+ * both right after that window's turn. */
 static NishGfxWindow *rumble_window = NULL;
 
 void nishgfx_window_release(NishGfxWindow *w) {
@@ -354,6 +375,7 @@ void nishgfx_window_release(NishGfxWindow *w) {
 #endif
 
 int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms);
+int32_t nishgfx_relative_mouse(int32_t on);
 
 /* The slot a gamepad's joystick id is open in, or -1. */
 static int pad_slot(const NishGfxWindow *w, SDL_JoystickID id) {
@@ -392,6 +414,7 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
     case SDL_EVENT_KEY_UP:
       e.kind = ev.type == SDL_EVENT_KEY_DOWN ? NISHGFX_EVENT_KEY_DOWN : NISHGFX_EVENT_KEY_UP;
       e.key = ev.key.key;
+      e.dx = (float)ev.key.scancode;
       e.button = ev.type == SDL_EVENT_KEY_DOWN && ev.key.repeat ? 1 : 0;
       e.modifiers = ev.key.mod;
       break;
@@ -399,13 +422,17 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.kind = NISHGFX_EVENT_MOUSE_MOVE;
       e.x = ev.motion.x * density;
       e.y = ev.motion.y * density;
-      e.dx = ev.motion.xrel * density;
-      e.dy = ev.motion.yrel * density;
+      /* A finger's motion stands for no turn of a locked mouse. */
+      if (ev.motion.which != SDL_TOUCH_MOUSEID) {
+        e.dx = ev.motion.xrel * 256.0f;
+        e.dy = ev.motion.yrel * 256.0f;
+      }
       break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
       e.kind = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? NISHGFX_EVENT_MOUSE_DOWN : NISHGFX_EVENT_MOUSE_UP;
       e.button = ev.button.button;
+      e.dx = ev.button.which == SDL_TOUCH_MOUSEID ? 1.0f : 0.0f;
       e.x = ev.button.x * density;
       e.y = ev.button.y * density;
       break;
@@ -573,6 +600,17 @@ uint32_t nishgfx_events_dropped(NishGfxWindow *w) { return w == NULL ? 0 : w->dr
 
 /* ---- surface ----------------------------------------------------------- */
 
+/* `format`'s other sRGB form, or Undefined for one with none. */
+static WGPUTextureFormat other_srgb(WGPUTextureFormat format) {
+  switch (format) {
+  case WGPUTextureFormat_RGBA8Unorm: return WGPUTextureFormat_RGBA8UnormSrgb;
+  case WGPUTextureFormat_RGBA8UnormSrgb: return WGPUTextureFormat_RGBA8Unorm;
+  case WGPUTextureFormat_BGRA8Unorm: return WGPUTextureFormat_BGRA8UnormSrgb;
+  case WGPUTextureFormat_BGRA8UnormSrgb: return WGPUTextureFormat_BGRA8Unorm;
+  default: return WGPUTextureFormat_Undefined;
+  }
+}
+
 NishGfxSurface *nishgfx_surface_create(NishGfxInstance *inst, NishGfxWindow *w) {
   if (inst == NULL || w == NULL) return NULL;
   NishGfxSurface *s = calloc(1, sizeof *s);
@@ -686,11 +724,32 @@ int32_t nishgfx_surface_configure(NishGfxSurface *s, NishGfxAdapter *adapter, Ni
   config.alphaMode = caps.alphaModeCount > 0 ? caps.alphaModes[0] : WGPUCompositeAlphaMode_Auto;
   config.presentMode = mode;
   wgpuSurfaceCapabilitiesFreeMembers(caps);
+  config.viewFormatCount = s->other != WGPUTextureFormat_Undefined ? 1 : 0;
+  config.viewFormats = &s->other;
   surface_drop_frame(s);
   wgpuSurfaceConfigure(s->surface, &config);
   s->config = config;
   s->owner = device;
   return 0;
+}
+
+uint32_t nishgfx_surface_srgb(NishGfxSurface *s, NishGfxAdapter *adapter, uint32_t srgb) {
+  if (s == NULL || s->config.device == NULL) return 0;
+  WGPUTextureFormat format = s->config.format;
+  WGPUTextureFormat other = other_srgb(format);
+  int is_srgb = format == WGPUTextureFormat_RGBA8UnormSrgb || format == WGPUTextureFormat_BGRA8UnormSrgb;
+  if (other == WGPUTextureFormat_Undefined || is_srgb == (srgb != 0)) return (uint32_t)format;
+  if (s->other != other) {
+    /* wgpu-native ends the process on a view format the adapter does not take. */
+    if (!nishgfx_adapter_srgb_views(adapter, 1)) return (uint32_t)format;
+    /* A surface takes its view formats only when it is configured. */
+    s->other = other;
+    s->config.viewFormatCount = 1;
+    s->config.viewFormats = &s->other;
+    surface_drop_frame(s);
+    wgpuSurfaceConfigure(s->surface, &s->config);
+  }
+  return (uint32_t)other;
 }
 
 uint32_t nishgfx_surface_format(NishGfxSurface *s) { return s == NULL ? 0 : (uint32_t)s->config.format; }
@@ -730,8 +789,12 @@ NishGfxView *nishgfx_surface_acquire(NishGfxSurface *s) {
     return NULL;
   }
   s->view->view = wgpuTextureCreateView(frame.texture, NULL);
+  s->view->texture = frame.texture;
+  s->view->format = s->config.format;
   return s->view;
 }
+
+NishGfxView *nishgfx_surface_frame(NishGfxSurface *s) { return s == NULL ? NULL : s->view; }
 
 void nishgfx_surface_present(NishGfxSurface *s) {
   if (s == NULL || s->texture == NULL) return;
@@ -809,6 +872,102 @@ void nishgfx_adapter_release(NishGfxAdapter *a) {
   if (a == NULL) return;
   wgpuAdapterRelease(a->adapter);
   free(a);
+}
+
+/* What the check below reads of Vulkan, whose headers the shim does not need
+ * otherwise. The layouts are fixed by the Vulkan 1.0 ABI. */
+typedef void (*VkCall)(void);
+typedef VkCall (*VkProc)(void *instance, const char *name);
+typedef struct VkBareInstance { /* VkInstanceCreateInfo, asking for nothing */
+  int32_t type;
+  const void *next;
+  uint32_t flags;
+  const void *app;
+  uint32_t layers;
+  const void *layer_names;
+  uint32_t extensions;
+  const void *extension_names;
+} VkBareInstance;
+typedef struct VkExtension { /* VkExtensionProperties */
+  char name[256];
+  uint32_t version;
+} VkExtension;
+/* VkPhysicalDeviceProperties is 824 bytes and starts with four uint32_t: the
+ * API and driver versions, then the vendor and device IDs. */
+typedef union VkProperties {
+  uint32_t word[512];
+  uint64_t align;
+} VkProperties;
+#define VK_DEVICES 16
+
+/* Whether the Vulkan device `gpu` lists VK_KHR_swapchain_mutable_format. */
+static int vk_mutable_swapchain(void *gpu, int32_t (*list)(void *, const char *, uint32_t *, VkExtension *)) {
+  uint32_t count = 0;
+  if (list(gpu, NULL, &count, NULL) != 0 || count == 0) return 0;
+  VkExtension *all = calloc(count, sizeof *all);
+  if (all == NULL) return 0;
+  int found = 0;
+  if (list(gpu, NULL, &count, all) == 0)
+    for (uint32_t i = 0; i < count && !found; i++)
+      found = strncmp(all[i].name, "VK_KHR_swapchain_mutable_format", sizeof all[i].name) == 0;
+  free(all);
+  return found;
+}
+
+/* wgpu-native takes a surface's view formats on Vulkan only over a device with
+ * VK_KHR_swapchain_mutable_format, and webgpu.h has no way to ask, so this asks
+ * Vulkan. Every device with the adapter's IDs has to have it; anything that
+ * cannot be asked answers no. */
+static int vk_surface_views(uint32_t vendor, uint32_t device) {
+  SDL_SharedObject *lib = SDL_LoadObject("libvulkan.so.1");
+  if (lib == NULL) return 0;
+  int known = 0, all = 1;
+  VkProc proc = (VkProc)SDL_LoadFunction(lib, "vkGetInstanceProcAddr");
+  int32_t (*create)(const VkBareInstance *, const void *, void **) =
+      proc != NULL ? (int32_t (*)(const VkBareInstance *, const void *, void **))proc(NULL, "vkCreateInstance") : NULL;
+  VkBareInstance bare;
+  memset(&bare, 0, sizeof bare);
+  bare.type = 1; /* VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO */
+  void *vk = NULL;
+  if (create != NULL && create(&bare, NULL, &vk) == 0 && vk != NULL) {
+    int32_t (*gpus)(void *, uint32_t *, void **) =
+        (int32_t (*)(void *, uint32_t *, void **))proc(vk, "vkEnumeratePhysicalDevices");
+    void (*about)(void *, VkProperties *) =
+        (void (*)(void *, VkProperties *))proc(vk, "vkGetPhysicalDeviceProperties");
+    int32_t (*list)(void *, const char *, uint32_t *, VkExtension *) =
+        (int32_t (*)(void *, const char *, uint32_t *, VkExtension *))proc(vk, "vkEnumerateDeviceExtensionProperties");
+    void (*destroy)(void *, const void *) = (void (*)(void *, const void *))proc(vk, "vkDestroyInstance");
+    void *found[VK_DEVICES];
+    uint32_t count = VK_DEVICES;
+    /* More devices than fit is VK_INCOMPLETE, which is not 0. */
+    if (gpus != NULL && about != NULL && list != NULL && gpus(vk, &count, found) == 0)
+      for (uint32_t i = 0; i < count; i++) {
+        VkProperties is;
+        memset(&is, 0, sizeof is);
+        about(found[i], &is);
+        if (is.word[2] != vendor || is.word[3] != device) continue;
+        known = 1;
+        all = all && vk_mutable_swapchain(found[i], list);
+      }
+    if (destroy != NULL) destroy(vk, NULL);
+  }
+  SDL_UnloadObject(lib);
+  return known && all;
+}
+
+uint32_t nishgfx_adapter_srgb_views(NishGfxAdapter *a, uint32_t surface) {
+  if (a == NULL) return 0;
+  WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
+  if (wgpuAdapterGetInfo(a->adapter, &info) != WGPUStatus_Success) return 0;
+  WGPUBackendType backend = info.backendType;
+  uint32_t vendor = info.vendorID, device = info.deviceID;
+  wgpuAdapterInfoFreeMembers(info);
+  switch (backend) {
+  case WGPUBackendType_Metal:
+  case WGPUBackendType_D3D12: return 1;
+  case WGPUBackendType_Vulkan: return !surface || vk_surface_views(vendor, device);
+  default: return 0; /* wgpu-native's GL takes no view format at all */
+  }
 }
 
 typedef struct DeviceAnswer {
@@ -1201,13 +1360,14 @@ static WGPUShaderStage pass_storage_stages(WGPUDevice device) {
  * sampler at 5, each seen by both stages, a read-only storage buffer at 6,
  * seen by each stage the device allows a storage buffer in
  * (`pass_storage_stages`), and a uniform block of NISHGFX_PASS_FRAME_BYTES
- * or more at 7, seen by both stages. Null when the device refuses it, which its error
- * ring reports. */
+ * or more at 7, a depth 2D texture at 8 and a comparison sampler at 9, each
+ * seen by both stages. Null when the device refuses it, which its error ring
+ * reports. */
 static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
   if (dev->pass_layout != NULL) return dev->pass_layout;
   if (dev->pass_group_layout == NULL) {
-    WGPUBindGroupLayoutEntry entries[8];
-    for (uint32_t i = 0; i < 8; i++) {
+    WGPUBindGroupLayoutEntry entries[10];
+    for (uint32_t i = 0; i < 10; i++) {
       WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
       entries[i] = init;
       entries[i].binding = i;
@@ -1228,8 +1388,11 @@ static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
     entries[6].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
     entries[7].buffer.type = WGPUBufferBindingType_Uniform;
     entries[7].buffer.minBindingSize = NISHGFX_PASS_FRAME_BYTES;
+    entries[8].texture.sampleType = WGPUTextureSampleType_Depth;
+    entries[8].texture.viewDimension = WGPUTextureViewDimension_2D;
+    entries[9].sampler.type = WGPUSamplerBindingType_Comparison;
     WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    desc.entryCount = 8;
+    desc.entryCount = 10;
     desc.entries = entries;
     dev->pass_group_layout = wgpuDeviceCreateBindGroupLayout(dev->device, &desc);
     if (dev->pass_group_layout == NULL) return NULL;
@@ -1239,6 +1402,12 @@ static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
   desc.bindGroupLayouts = &dev->pass_group_layout;
   dev->pass_layout = wgpuDeviceCreatePipelineLayout(dev->device, &desc);
   return dev->pass_layout;
+}
+
+int32_t nishgfx_pipeline_desc_samples(NishGfxPipelineDesc *d, uint32_t samples) {
+  if (d == NULL || (samples != 1 && samples != 4)) return -1;
+  d->samples = samples;
+  return 0;
 }
 
 int32_t nishgfx_pipeline_desc_pass_layout(NishGfxPipelineDesc *d, NishGfxDevice *dev) {
@@ -1328,6 +1497,7 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
   depth.depthBias = d->depth_bias;
   depth.depthBiasSlopeScale = d->depth_slope;
   if (d->depth_format != WGPUTextureFormat_Undefined) desc.depthStencil = &depth;
+  if (d->samples != 0) desc.multisample.count = d->samples; /* unset keeps 1 */
   WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(dev->device, &desc);
   if (stand_in != NULL) wgpuShaderModuleRelease(stand_in);
   pipeline_desc_free(d);
@@ -1471,11 +1641,20 @@ int32_t nishgfx_bind_group_texture(NishGfxBindGroup *g, uint32_t binding, NishGf
 }
 
 int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *g, uint32_t binding, NishGfxOffscreen *o) {
-  if (g == NULL || o == NULL || o->view.view == NULL) return -1;
+  if (g == NULL || o == NULL || o->color == NULL) return -1;
   WGPUBindGroupEntry *e = group_entry(g, binding);
   if (e == NULL) return -1;
-  wgpuTextureViewAddRef(o->view.view);
-  e->textureView = o->view.view;
+  wgpuTextureViewAddRef(o->color);
+  e->textureView = o->color;
+  return 0;
+}
+
+int32_t nishgfx_bind_group_depth(NishGfxBindGroup *g, uint32_t binding, NishGfxOffscreen *o) {
+  if (g == NULL || o == NULL || !o->sampled) return -1;
+  WGPUBindGroupEntry *e = group_entry(g, binding);
+  if (e == NULL) return -1;
+  wgpuTextureViewAddRef(o->view.depth);
+  e->textureView = o->view.depth;
   return 0;
 }
 
@@ -1554,15 +1733,16 @@ void nishgfx_texture_release(NishGfxTexture *t) {
 }
 
 NishGfxSampler *nishgfx_sampler_create(NishGfxDevice *dev, uint32_t filter) {
-  if (dev == NULL || (filter != NISHGFX_FILTER_NEAREST && filter != NISHGFX_FILTER_LINEAR)) return NULL;
+  if (dev == NULL || (filter > NISHGFX_FILTER_LINEAR && filter != NISHGFX_FILTER_COMPARE)) return NULL;
   WGPUSamplerDescriptor desc = WGPU_SAMPLER_DESCRIPTOR_INIT;
   desc.addressModeU = WGPUAddressMode_ClampToEdge;
   desc.addressModeV = WGPUAddressMode_ClampToEdge;
   desc.addressModeW = WGPUAddressMode_ClampToEdge;
-  WGPUFilterMode mode = filter == NISHGFX_FILTER_LINEAR ? WGPUFilterMode_Linear : WGPUFilterMode_Nearest;
+  WGPUFilterMode mode = filter == NISHGFX_FILTER_NEAREST ? WGPUFilterMode_Nearest : WGPUFilterMode_Linear;
   desc.magFilter = mode;
   desc.minFilter = mode;
   desc.mipmapFilter = WGPUMipmapFilterMode_Nearest;
+  if (filter == NISHGFX_FILTER_COMPARE) desc.compare = WGPUCompareFunction_LessEqual;
   WGPUSampler sampler = wgpuDeviceCreateSampler(dev->device, &desc);
   if (sampler == NULL) return NULL;
   NishGfxSampler *s = calloc(1, sizeof *s);
@@ -1626,7 +1806,8 @@ NishGfxPass *nishgfx_pass_begin_depth(NishGfxEncoder *e, NishGfxView *view, uint
   color.view = view->view;
   color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
   color.loadOp = load ? WGPULoadOp_Load : WGPULoadOp_Clear;
-  color.storeOp = WGPUStoreOp_Store;
+  color.resolveTarget = view->resolve;
+  color.storeOp = view->discard && view->resolve != NULL ? WGPUStoreOp_Discard : WGPUStoreOp_Store;
   color.clearValue.r = r;
   color.clearValue.g = g;
   color.clearValue.b = b;
@@ -1638,7 +1819,7 @@ NishGfxPass *nishgfx_pass_begin_depth(NishGfxEncoder *e, NishGfxView *view, uint
   WGPURenderPassDepthStencilAttachment depth = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
   depth.view = view->depth;
   depth.depthLoadOp = load ? WGPULoadOp_Load : WGPULoadOp_Clear;
-  depth.depthStoreOp = WGPUStoreOp_Store;
+  depth.depthStoreOp = view->discard ? WGPUStoreOp_Discard : WGPUStoreOp_Store;
   depth.depthClearValue = (float)depth_clear;
   if (view->depth != NULL) desc.depthStencilAttachment = &depth;
   WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(e->encoder, &desc);
@@ -1710,6 +1891,22 @@ void nishgfx_pass_end(NishGfxPass *p) {
 
 /* ---- offscreen --------------------------------------------------------- */
 
+/* A texture a pass draws into, of `samples` samples; null when the device refuses it. */
+static WGPUTexture attachment(NishGfxDevice *dev, uint32_t width, uint32_t height, WGPUTextureFormat format,
+                              uint32_t samples, WGPUTextureUsage more) {
+  WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
+  desc.usage = WGPUTextureUsage_RenderAttachment | more;
+  desc.dimension = WGPUTextureDimension_2D;
+  desc.size.width = width;
+  desc.size.height = height;
+  desc.size.depthOrArrayLayers = 1;
+  desc.format = format;
+  desc.sampleCount = samples;
+  WGPUTexture texture = wgpuDeviceCreateTexture(dev->device, &desc);
+  created(dev, NISHGFX_CREATED_TEXTURES, texture);
+  return texture;
+}
+
 NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *dev, uint32_t width, uint32_t height) {
   return nishgfx_offscreen_create_format(dev, width, height, WGPUTextureFormat_RGBA8Unorm);
 }
@@ -1721,6 +1918,15 @@ NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *dev, uint32_t w
 
 NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t width, uint32_t height,
                                                  uint32_t format, uint32_t depth) {
+  return nishgfx_offscreen_create_samples(dev, width, height, format, depth, 0, 1);
+}
+
+/* `srgb_views` declares the format's other sRGB form as one the texture is
+ * viewed in, which a GL adapter refuses, so only a caller that asked has it. */
+static NishGfxOffscreen *offscreen_make(NishGfxDevice *dev, uint32_t width, uint32_t height, uint32_t format,
+                                        uint32_t depth, uint32_t sampled, uint32_t samples, int srgb_views) {
+  /* WebGPU cannot sample a multisampled depth as a texture_depth_2d. */
+  if ((samples != 1 && samples != 4) || (sampled && (depth == 0 || samples != 1))) return NULL;
   /* The two 8-bit formats are four bytes a pixel, which the readback's rows
    * assume; the float format is eight, so it gets no readback buffer. */
   int wide = format == WGPUTextureFormat_RGBA16Float;
@@ -1746,6 +1952,12 @@ NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t wi
   tex.size.height = height;
   tex.size.depthOrArrayLayers = 1;
   tex.format = (WGPUTextureFormat)format;
+  WGPUTextureFormat other = other_srgb(tex.format);
+  if (srgb_views) {
+    tex.viewFormatCount = 1;
+    tex.viewFormats = &other;
+  }
+  o->srgb_views = srgb_views;
   if (colored) {
     o->texture = wgpuDeviceCreateTexture(dev->device, &tex);
     created(dev, NISHGFX_CREATED_TEXTURES, o->texture);
@@ -1758,15 +1970,19 @@ NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t wi
     o->readback = wgpuDeviceCreateBuffer(dev->device, &buf);
     created(dev, NISHGFX_CREATED_BUFFERS, o->readback);
   }
-  o->view.view = o->texture != NULL ? wgpuTextureCreateView(o->texture, NULL) : NULL;
+  o->color = o->texture != NULL ? wgpuTextureCreateView(o->texture, NULL) : NULL;
+  o->view.view = o->color;
+  o->view.texture = o->texture;
+  o->view.format = tex.format;
+  if (o->color != NULL && samples > 1) {
+    o->many = attachment(dev, width, height, tex.format, samples, WGPUTextureUsage_None);
+    o->view.view = o->many != NULL ? wgpuTextureCreateView(o->many, NULL) : NULL;
+    o->view.resolve = o->color;
+  }
   if (depth) {
-    WGPUTextureDescriptor deep = WGPU_TEXTURE_DESCRIPTOR_INIT;
-    deep.usage = WGPUTextureUsage_RenderAttachment;
-    deep.dimension = WGPUTextureDimension_2D;
-    deep.size = tex.size;
-    deep.format = (WGPUTextureFormat)depth;
-    o->depth = wgpuDeviceCreateTexture(dev->device, &deep);
-    created(dev, NISHGFX_CREATED_TEXTURES, o->depth);
+    o->sampled = sampled != 0;
+    o->depth = attachment(dev, width, height, (WGPUTextureFormat)depth, samples,
+                          sampled ? WGPUTextureUsage_TextureBinding : WGPUTextureUsage_None);
     o->view.depth = o->depth != NULL ? wgpuTextureCreateView(o->depth, NULL) : NULL;
   }
   if ((colored && o->view.view == NULL) || (readable && o->readback == NULL) || (depth && o->view.depth == NULL)) {
@@ -1776,17 +1992,113 @@ NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *dev, uint32_t wi
   return o;
 }
 
+NishGfxOffscreen *nishgfx_offscreen_create_samples(NishGfxDevice *dev, uint32_t width, uint32_t height,
+                                                   uint32_t format, uint32_t depth, uint32_t sampled,
+                                                   uint32_t samples) {
+  return offscreen_make(dev, width, height, format, depth, sampled, samples, 0);
+}
+
+/* Make `o`'s textures again, empty, under the same pointer. */
+static int32_t offscreen_remake(NishGfxOffscreen *o, uint32_t width, uint32_t height, int srgb_views) {
+  WGPUTexture drawn = o->many != NULL ? o->many : o->texture != NULL ? o->texture : o->depth;
+  NishGfxOffscreen *made = offscreen_make(
+      o->device, width, height, o->texture != NULL ? wgpuTextureGetFormat(o->texture) : NISHGFX_COLOR_NONE,
+      o->depth != NULL ? wgpuTextureGetFormat(o->depth) : 0, (uint32_t)o->sampled,
+      wgpuTextureGetSampleCount(drawn), srgb_views);
+  if (made == NULL) return -1;
+  /* The caller's pointer, and the view in it, now name the new textures. */
+  NishGfxOffscreen was = *o;
+  *o = *made;
+  *made = was;
+  nishgfx_offscreen_release(made);
+  return 0;
+}
+
+int32_t nishgfx_offscreen_resize(NishGfxOffscreen *o, uint32_t width, uint32_t height) {
+  if (o == NULL) return -1;
+  if (o->width == width && o->height == height) return 0;
+  return offscreen_remake(o, width, height, o->srgb_views);
+}
+
+int32_t nishgfx_offscreen_srgb_views(NishGfxOffscreen *o) {
+  if (o == NULL || other_srgb(o->view.format) == WGPUTextureFormat_Undefined) return -1;
+  return o->srgb_views ? 0 : offscreen_remake(o, o->width, o->height, 1);
+}
+
 void nishgfx_offscreen_release(NishGfxOffscreen *o) {
   if (o == NULL) return;
-  if (o->view.view != NULL) wgpuTextureViewRelease(o->view.view);
+  if (o->many != NULL && o->view.view != NULL) wgpuTextureViewRelease(o->view.view);
+  if (o->color != NULL) wgpuTextureViewRelease(o->color);
   if (o->view.depth != NULL) wgpuTextureViewRelease(o->view.depth);
   if (o->texture != NULL) wgpuTextureRelease(o->texture);
+  if (o->many != NULL) wgpuTextureRelease(o->many);
   if (o->depth != NULL) wgpuTextureRelease(o->depth);
   if (o->readback != NULL) wgpuBufferRelease(o->readback);
   free(o);
 }
 
 NishGfxView *nishgfx_offscreen_view(NishGfxOffscreen *o) { return o == NULL ? NULL : &o->view; }
+
+/* ---- the window's own attachments --------------------------------------- */
+
+NishGfxWindowTarget *nishgfx_window_target_create(NishGfxDevice *dev, uint32_t width, uint32_t height,
+                                                  uint32_t format, uint32_t depth, uint32_t samples) {
+  if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX ||
+      (samples != 1 && samples != 4) || format == 0 || (depth != 0 && !is_depth_format(depth)))
+    return NULL;
+  NishGfxWindowTarget *t = calloc(1, sizeof *t);
+  if (t == NULL) return NULL;
+  t->format = (WGPUTextureFormat)format;
+  t->width = width;
+  t->height = height;
+  if (samples > 1) {
+    t->color = attachment(dev, width, height, t->format, samples, WGPUTextureUsage_None);
+    t->color_view = t->color != NULL ? wgpuTextureCreateView(t->color, NULL) : NULL;
+  }
+  if (depth) {
+    t->depth = attachment(dev, width, height, (WGPUTextureFormat)depth, samples, WGPUTextureUsage_None);
+    t->depth_view = t->depth != NULL ? wgpuTextureCreateView(t->depth, NULL) : NULL;
+  }
+  if ((samples > 1 && t->color_view == NULL) || (depth && t->depth_view == NULL)) {
+    nishgfx_window_target_release(t);
+    return NULL;
+  }
+  return t;
+}
+
+NishGfxView *nishgfx_window_target_view(NishGfxWindowTarget *t, NishGfxView *frame, uint32_t last) {
+  if (t == NULL || frame == NULL || frame->texture == NULL) return NULL;
+  /* A surface reconfigured since the target was made has another size, and
+   * attachments of two sizes are a device error. */
+  if (wgpuTextureGetWidth(frame->texture) != t->width || wgpuTextureGetHeight(frame->texture) != t->height) return NULL;
+  if (t->frame != NULL) wgpuTextureViewRelease(t->frame);
+  t->frame = NULL;
+  WGPUTextureView into = frame->view;
+  if (frame->format != t->format) {
+    WGPUTextureViewDescriptor desc = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
+    desc.format = t->format;
+    desc.mipLevelCount = 1;
+    desc.arrayLayerCount = 1;
+    t->frame = wgpuTextureCreateView(frame->texture, &desc);
+    into = t->frame;
+  }
+  if (into == NULL) return NULL;
+  t->view.view = t->color_view != NULL ? t->color_view : into;
+  t->view.depth = t->depth_view;
+  t->view.resolve = t->color_view != NULL && last ? into : NULL;
+  t->view.discard = last != 0;
+  return &t->view;
+}
+
+void nishgfx_window_target_release(NishGfxWindowTarget *t) {
+  if (t == NULL) return;
+  if (t->frame != NULL) wgpuTextureViewRelease(t->frame);
+  if (t->color_view != NULL) wgpuTextureViewRelease(t->color_view);
+  if (t->depth_view != NULL) wgpuTextureViewRelease(t->depth_view);
+  if (t->color != NULL) wgpuTextureRelease(t->color);
+  if (t->depth != NULL) wgpuTextureRelease(t->depth);
+  free(t);
+}
 
 typedef struct MapAnswer {
   int done;
@@ -2165,6 +2477,15 @@ int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms) 
   NishGfxWindow *w = rumble_window;
   if (w == NULL || w->pads[slot] == NULL) return 0;
   return SDL_RumbleGamepad(w->pads[slot], (Uint16)low, (Uint16)high, (Uint32)ms) ? 1 : 0;
+}
+
+/* Hides the pointer of the window polled last and holds it there, so a mouse
+ * event gives only its motion, or gives it back for `on` 0. Answers 1 when SDL
+ * did it, and 0 when it refused or no window has polled. */
+int32_t nishgfx_relative_mouse(int32_t on) {
+  NishGfxWindow *w = rumble_window;
+  if (w == NULL) return 0;
+  return SDL_SetWindowRelativeMouseMode(w->window, on != 0) ? 1 : 0;
 }
 
 /* WP101 S3: game audio. std/gfx/audio.ts keeps the sounds and voices, and

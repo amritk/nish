@@ -315,15 +315,16 @@ dependency's own relative imports (`src/driver/packages.ts`).
 
 ### 9c. Where S1 deliberately stops
 
-- **Struct names are program-wide.** `%struct.<name>` is a module-level LLVM
-  type and `StaticType` equality compares names, so two packages declaring
-  `Node` would silently share one type. Rather than half-scope that, the
-  compiler refuses it, naming both packages (`tests/link/two_packages_struct`).
+- **An exported struct's name is program-wide.** `%struct.<symbol>` is a
+  module-level LLVM type and a struct is identified by its symbol, so two
+  packages that both export a `Node` would silently share one type. The
+  compiler refuses it, naming both packages (NL3009). A private `Node` in
+  either package is qualified by its module since WP57 S3d, prefix and all, so
+  that pair builds (`tests/link/two_packages_struct`,
+  `class_private_package`). Before S3d every such pair was refused.
   [#197](https://github.com/amritk/nish/pull/197) closed the same hole inside
-  one package (NL3028, `tests/link/class_clash_fields`,
-  `class_clash_after_package`), and an instantiated generic's name is held to
-  the same rule (`tests/link/package_generic_class_clash`,
-  `generic_class_clash_after_package`). Scoping the layouts is §7's question.
+  one package (NL3028), and an instantiated generic's symbol is held to the
+  same rule (NL3013).
 - **Versions are not in the identity**: reading one means reading a manifest,
   which §6 refused.
 - **The mangling is not injective** (`@scope/hash` and `scope_hash` share a

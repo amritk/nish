@@ -342,6 +342,18 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/interop" }]
                 }
               },
+              "/store": {
+                "type": "page",
+                "title": "The Nish store: sharing state with a page",
+                "filepath": "docs/guide/using-nish/store.md",
+                "head": {
+                  "title": "The Nish store: sharing state with a page · Nish",
+                  "meta": [
+                    { "property": "og:title", "content": "The Nish store: sharing state with a page" }
+                  ],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/store" }]
+                }
+              },
               "/c-import": {
                 "type": "page",
                 "title": "Binding a C library",
@@ -479,6 +491,16 @@
                   "title": "Networking · Nish",
                   "meta": [{ "property": "og:title", "content": "Networking" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/networking" }]
+                }
+              },
+              "/datagram-server": {
+                "type": "page",
+                "title": "A fixed-tick datagram server",
+                "filepath": "docs/guide/using-nish/datagram-server.md",
+                "head": {
+                  "title": "A fixed-tick datagram server · Nish",
+                  "meta": [{ "property": "og:title", "content": "A fixed-tick datagram server" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/datagram-server" }]
                 }
               },
               "/unix-sockets": {
@@ -1476,6 +1498,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/json-pointer"
+                            }
+                          ]
+                        }
+                      },
+                      "/json-recover": {
+                        "type": "page",
+                        "title": "json-recover",
+                        "filepath": "docs/reference/json-recover.md",
+                        "head": {
+                          "title": "json-recover · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-recover" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-recover"
                             }
                           ]
                         }
