@@ -72333,30 +72333,119 @@ if (selects("class-private")) {
     irOf("imports", ["main.ts"]) === irOf("imports-swapped", ["swapped.ts"])
   )
 
-  // A struct is looked up by its type. Its name finds the module's own class
-  // where the type is another module's, which is a wrong layout and no error.
-  const byName = /\.struct\(\s*[\w.]*(?:nameOf|sourceNameOf|symbolOf|typeName)\(|\bstructArguments\(\s*[\w.]*nameOf\(/
-  const local = /const (\w+) = [\w.]*(?:nameOf|sourceNameOf|symbolOf)\([^\n]*\n(?:[^\n]*\n){0,3}?[^\n]*\.struct\(\1\)/
-  const offenders = []
-  const visit = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const file = path.join(dir, entry.name)
-      if (entry.isDirectory()) {
-        visit(file)
-      } else if (entry.name.endsWith(".ts")) {
-        const text = fs.readFileSync(file, "utf8")
-        if (byName.test(text) || local.test(text)) {
-          offenders.push(path.relative(root, file))
-        }
-      }
+  // A class of another module has its file in the name a message shows
+  // (`typeName`). The name the program stores for a method has none, so no path
+  // reaches the debug info, the checked source or the panic list.
+  const stored = path.join(outDir, "stored")
+  fs.rmSync(stored, { recursive: true, force: true })
+  fs.mkdirSync(stored, { recursive: true })
+  const storedProgram = path.join(root, "tests", "link", "class_private_stored_name", "main.ts")
+  const panicList = path.join(stored, "panics.json")
+  const storedRes = spawnNish(
+    [storedProgram, "--allow-panics", "-g", "--emit-panics", panicList, "-o", `${stored}/`],
+    { cwd: root, encoding: "utf8" }
+  )
+  check("class-private: a generic class beside a private one of its name compiles under -g", storedRes.status === 0, shown(storedRes))
+  if (storedRes.status === 0) {
+    const debug = fs.readdirSync(stored).filter((f) => f.endsWith(".ll")).map((f) => fs.readFileSync(path.join(stored, f), "utf8")).join("\n")
+    const names = [...debug.matchAll(/DISubprogram\(name: "([^"]*)"/g)].map((m) => m[1])
+    check(
+      "class-private: -g names a method of an instantiation without its file",
+      names.includes("Box<i32>.peek") && !names.some((n) => n.includes(".ts)")),
+      names.join(", ")
+    )
+    // `--emit-checked` writes no module, so it is a compile of its own.
+    const checkedRes = spawnNish([storedProgram, "--allow-panics", "--emit-checked"], { cwd: root, encoding: "utf8" })
+    const reports = { "--emit-checked": checkedRes.stdout, "--emit-panics": fs.readFileSync(panicList, "utf8") }
+    for (const [flag, text] of Object.entries(reports)) {
+      check(
+        `class-private: ${flag} names a method of an instantiation without its file`,
+        text.includes("Box<i32>.peek") && !text.includes(".ts)."),
+        text
+      )
     }
   }
-  visit(path.join(root, "src"))
+
+  // A struct is looked up by its type. Its name finds the module's own class
+  // where the type is another module's, which is a wrong layout and no error.
+  // So every lookup by name in `src/` is listed here with its argument, and each
+  // starts from a name the source wrote. A lookup that is not in the list fails,
+  // however its argument was made: use `structByType`, or add the call here if
+  // the name is one the module being checked wrote.
+  const NAMED_LOOKUPS = {
+    "src/analysis/compact-rule.ts": ["struct(callee.text)"],
+    "src/checker/annotations.ts": ["struct(name)", "struct(name)"],
+    "src/checker/checker.ts": ["struct(stmt.children[0].text)", "structs.has(name)", "structs.has(name)", "structs.has(name)", "struct(imp.importedName)", "structs.has(imp.localName)", "struct(imp.importedName)", "structs.has(imp.localName)", "structs.has(imp.localName)", "structs.has(localName)"],
+    "src/checker/expressions.ts": ["struct(name)"],
+    "src/checker/generics.ts": ["structArguments(outer)", "structArguments(arg)"],
+    "src/checker/members.ts": ["struct(`${TEMPORAL_GLOBAL}.${info.name}`)", "struct(dotted)", "struct(name)"],
+    "src/checker/program.ts": ["structs.get(name, -1)", "structs.get(info.symbol, -1)", "struct(name)"],
+    "src/checker/structs.ts": ["structs.has(name)", "struct(name)", "struct(iface.text)", "struct(iface.text)"],
+    "src/driver/compilation.ts": ["struct(name)"],
+    "src/features/handles/handles.ts": ["struct(parents[at - 2].children[0].text)", "struct(node.text)"],
+    "src/features/json/typed.ts": ["struct(value.children[0].text)"],
+    "src/features/parallel/parallel.ts": ["struct(decl.children[0].text)"],
+  }
+  const structLookups = (text) => {
+    const found = []
+    for (const m of text.matchAll(/\.\s*(struct|structArguments|structs\s*\.\s*(?:get|has))\s*\(/g)) {
+      const from = m.index + m[0].length
+      let depth = 1
+      let at = from
+      while (at < text.length && depth > 0) {
+        depth += text[at] === "(" ? 1 : text[at] === ")" ? -1 : 0
+        at++
+      }
+      found.push(`${m[1].replace(/\s+/g, "")}(${text.slice(from, at - 1).replace(/\s+/g, " ").trim()})`)
+    }
+    return found
+  }
+  // The lookups `text` has past the list's, and the list's that `text` lost.
+  const strayLookups = (rel, text) => {
+    const left = [...(NAMED_LOOKUPS[rel] ?? [])]
+    const extra = structLookups(text).filter((call) => {
+      const at = left.indexOf(call)
+      if (at >= 0) {
+        left.splice(at, 1)
+      }
+      return at < 0
+    })
+    return [...extra.map((call) => `${rel}: ${call} is not listed`), ...left.map((call) => `${rel}: ${call} is listed and gone`)]
+  }
+  const stray = []
+  const unseen = new Set(Object.keys(NAMED_LOOKUPS))
+  for (const entry of fs.readdirSync(path.join(root, "src"), { recursive: true }).map(String)) {
+    if (entry.endsWith(".ts")) {
+      const rel = `src/${entry.split(path.sep).join("/")}`
+      unseen.delete(rel)
+      stray.push(...strayLookups(rel, fs.readFileSync(path.join(root, rel), "utf8")))
+    }
+  }
   check(
     "class-private: src/ finds a struct by its type, never by its type's name",
-    offenders.length === 0,
-    `use structByType in ${offenders.join(", ")}`
+    stray.length === 0 && unseen.size === 0,
+    [...stray, ...unseen].join("\n")
   )
+  // The ways to write the old lookup, each added to a file that has a listed one.
+  const planted = {
+    "a call as the argument": "const info = program.struct(table.nameOf(type))",
+    "a const": "const key = table.nameOf(type)\nconst info = program.struct(key)",
+    "a let": "let key = table.nameOf(type)\nconst info = program.struct(key)",
+    "a const with its type written": "const key: string = table.nameOf(type)\nconst info = program.struct(key)",
+    "a conditional": 'const key = type < 0 ? "" : table.nameOf(type)\nconst info = program.struct(key)',
+    "a parameter": "const find = (key: string): StructInfo | null => program.struct(key)\nfind(table.nameOf(type))",
+    "a listed argument once more": "const info = program.struct(decl.children[0].text)",
+    "structArguments through a local": "const key = table.nameOf(type)\nconst args = program.structArguments(key)",
+    "a call over several lines": "const key = table.nameOf(type)\nconst info = program\n  .struct(\n    key\n  )",
+    "a template string": "const info = program.struct(`${table.typeName(type)}`)",
+    "the map itself": "const info = program.structs.get(table.nameOf(type))",
+  }
+  const host = "src/features/parallel/parallel.ts"
+  const hostText = fs.readFileSync(path.join(root, host), "utf8")
+  for (const [form, code] of Object.entries(planted)) {
+    const seen = strayLookups(host, `${hostText}\n${code}\n`)
+    check(`class-private: the lookup check sees ${form}`, seen.length === 1, seen.join("\n"))
+  }
 }
 
 // --- a server that serves no files needs no fs.read ---

@@ -2061,11 +2061,6 @@ export class Checker {
     imp.struct = struct
     this.program.addStruct(imp.localName, struct)
     this.program.typeNames.add(imp.localName)
-    // `Temporal.PlainDate` is the class `PlainDate`, and a value's type is
-    // looked up by that name (`structOf`), so the class is also bound under it.
-    if (imp.localName !== imp.importedName) {
-      this.program.addStruct(imp.importedName, struct)
-    }
   }
 
   /**

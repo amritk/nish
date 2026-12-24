@@ -1028,7 +1028,7 @@ export const main = (): i32 => {
   or `` Duplicate declaration of `Box` `` for a second class.
 - **Two modules may each keep a private generic class of one name**: each has
   its own `%struct.<module>$.Box$i32`. Two *exported* ones are refused once
-  both are instantiated:
+  both are instantiated at the same type arguments:
   `` Generic class `Holder` is also declared in helper.ts, and both are exported ``.
 - **A generic class or interface may be imported**, and the rule is a generic
   function's: `%struct.Box$i32` and every `@Box$i32.*` symbol are defined once,

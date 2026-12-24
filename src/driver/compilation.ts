@@ -4582,16 +4582,7 @@ export class Compilation {
         if (!reported.add(templateKey)) {
           continue
         }
-        const at = instance.template.decl.children[0]
-        const what = instance.info.kind === STRUCT_CLASS ? "Class" : "Interface"
-        const here = describePackage(unit.packageName)
-        const there = describePackage(ownerPackages[seen])
-        this.sink.report(
-          unit.source,
-          at.start,
-          at.end,
-          `${what} \`${this.table.typeName(instance.info.type)}\` is declared in package ${there} and again in package ${here}; ${this.packageClashReason()}, so two packages cannot both declare it`
-        )
+        this.reportPackageClash(unit, instance.info, instance.template.decl, ownerPackages[seen])
       }
     }
   }
@@ -4649,8 +4640,6 @@ export class Compilation {
         if (info.instance === null && isInstantiationName(info.name)) {
           continue
         }
-        const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
-        const at = info.decl.children[0]
         const key = `${unit.packageName} ${info.symbol}`
         const inPackage = packageOwners.get(key, -1)
         if (inPackage < 0) {
@@ -4662,12 +4651,7 @@ export class Compilation {
           const first = packageOwnerPaths[inPackage]
           const instance = info.instance
           if (instance === null) {
-            this.sink.report(
-              unit.source,
-              at.start,
-              at.end,
-              `${what} \`${this.table.typeName(info.type)}\` is also declared in ${first}${this.structClashReason(info.symbol, info.qualified)}; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol`
-            )
+            this.reportStructClash(unit, info, first)
           } else if (reportedTemplates.add(`${unit.path}#${instance.template.sourceName}`)) {
             this.reportTemplateClash(unit, instance.template, first)
           }
@@ -4680,18 +4664,37 @@ export class Compilation {
           ownerPackages.push(unit.packageName)
           ownerPaths.push(unit.name)
         } else if (ownerPackages[seen] !== unit.packageName) {
-          const here = describePackage(unit.packageName)
-          const there = describePackage(ownerPackages[seen])
-          this.sink.report(
-            unit.source,
-            at.start,
-            at.end,
-            `${what} \`${this.table.typeName(info.type)}\` is declared in package ${there} and again in package ${here}; ${this.packageClashReason()}, so two packages cannot both declare it`
-          )
+          this.reportPackageClash(unit, info, info.decl, ownerPackages[seen])
         }
       }
     }
     return declared
+  }
+
+  /** The refusal of a class or interface that `first`, a module of its package, also declares. */
+  reportStructClash(unit: ModuleUnit, info: StructInfo, first: string): void {
+    const at = info.decl.children[0]
+    const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
+    this.sink.report(
+      unit.source,
+      at.start,
+      at.end,
+      `${what} \`${this.table.typeName(info.type)}\` is also declared in ${first}${this.structClashReason(info.symbol, info.qualified)}; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol`
+    )
+  }
+
+  /** The refusal of a class or interface, declared at `decl`, that the package `owner` also declares. */
+  reportPackageClash(unit: ModuleUnit, info: StructInfo, decl: Node, owner: string): void {
+    const at = decl.children[0]
+    const what = info.kind === STRUCT_CLASS ? "Class" : "Interface"
+    const here = describePackage(unit.packageName)
+    const there = describePackage(owner)
+    this.sink.report(
+      unit.source,
+      at.start,
+      at.end,
+      `${what} \`${this.table.typeName(info.type)}\` is declared in package ${there} and again in package ${here}; ${this.packageClashReason()}, so two packages cannot both declare it`
+    )
   }
 
   /**

@@ -727,7 +727,7 @@ const refuseTemporalBag = (
   name: string,
   args: Node
 ): boolean => {
-  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${ctx.table.typeName(info.type)}`)
+  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${info.name}`)
   if (bound === null || bound !== info) {
     return false
   }
@@ -1244,7 +1244,7 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
   if (info.kind === STRUCT_CLASS && hasMethods(info) && !isThreadsStruct(info)) {
-    return ctx.errorType(expr, classLiteralMessage(ctx.table.typeName(info.type)))
+    return ctx.errorType(expr, classLiteralMessage(ctx.table.plainTypeName(info.type)))
   }
   // WP60: an interface that declares methods is made only by `new` of a class
   // that implements it, for the reason above: a literal has no methods to run.

@@ -385,6 +385,13 @@ const leastPaddingFirst = (ctx: CheckContext, fields: FieldInfo[], start: i32): 
 const spelled = (ctx: CheckContext, info: StructInfo): string => ctx.table.typeName(info.type)
 
 /**
+ * The same name for a signature to keep. `spelled` answers for the module being
+ * checked and may add the declaring file, and a kept name outlives that module:
+ * `-g`, `--emit-checked` and `--emit-panics` print it.
+ */
+const storedName = (ctx: CheckContext, info: StructInfo): string => ctx.table.plainTypeName(info.type)
+
+/**
  * How many fields an interface declares. Read off the declaration rather than
  * `fields` because a class may name an interface declared further down the
  * file, whose members pass 1 has not collected yet when the class's layout is
@@ -1311,7 +1318,8 @@ const collectMethod = (ctx: CheckContext, owner: StructInfo, decl: Node): void =
     declareMethodTemplate(ctx, owner, decl)
     return
   }
-  const sig = collectMethodSignature(ctx, owner, decl, `${owner.symbol}.${name}`, `${shown}.${name}`)
+  const shownName = `${storedName(ctx, owner)}.${name}`
+  const sig = collectMethodSignature(ctx, owner, decl, `${owner.symbol}.${name}`, shownName)
   owner.methodIndex.set(name, owner.methodSigs.length)
   owner.methodSigs.push(sig)
   ctx.program.functions.push(sig)
@@ -1352,8 +1360,7 @@ const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): voi
     duplicateMember(ctx, owner, decl)
     return
   }
-  const shown = spelled(ctx, owner)
-  const sig = new FunctionSig(`${owner.symbol}.${name}`, `${shown}.${name}`, decl)
+  const sig = new FunctionSig(`${owner.symbol}.${name}`, `${storedName(ctx, owner)}.${name}`, decl)
   sig.origin = ctx.source
   sig.owner = owner
   sig.role = ROLE_METHOD
@@ -1426,7 +1433,7 @@ export const collectMethodSignature = (
  */
 const declareMethodTemplate = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
-  const template = new TemplateInfo(`${spelled(ctx, owner)}.${name}`, decl, ctx.source, ctx)
+  const template = new TemplateInfo(`${storedName(ctx, owner)}.${name}`, decl, ctx.source, ctx)
   template.owner = owner
   template.exported = owner.exported
   template.typeParams = collectTypeParamNames(decl)
@@ -1691,7 +1698,7 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   const modifiers = `Constructor of class \`${shown}\``
   rejectMemberModifiers(ctx, decl, modifiers)
   const symbol = `${owner.symbol}.constructor`
-  const sig = new FunctionSig(symbol, `${shown}.constructor`, decl)
+  const sig = new FunctionSig(symbol, `${storedName(ctx, owner)}.constructor`, decl)
   sig.origin = ctx.source
   sig.exported = owner.exported
   sig.owner = owner

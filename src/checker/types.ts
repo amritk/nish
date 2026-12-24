@@ -393,8 +393,6 @@ export class TypeTable {
    * (WP57 S3d), an instantiation's template included, or empty.
    */
   homes: string[]
-  /** Whether any struct has a home, so `structName` can answer without asking. */
-  hasHomes: boolean
   /** An instantiated struct's type arguments, or `noArgs`. */
   structArgs: i32[][]
   /** The one empty list of every type that is no instantiated struct. */
@@ -405,11 +403,6 @@ export class TypeTable {
    * `expected Shape (b.ts), got Shape`.
    */
   viewer: string
-  /**
-   * Whether `mangle` spells a struct by its source name. Set only while
-   * `instanceStructType` writes one: such a name is no identity.
-   */
-  manglesSource: boolean
   /**
    * WP66 S3: whether a struct id names an opaque `declare class`, one with no
    * members, which C hands out and takes back. It is a flag beside the kind,
@@ -468,6 +461,13 @@ export class TypeTable {
    */
   hostCallsAll: boolean
   hostCallsExports: boolean
+  /** Whether any struct has a home, so `structName` can answer without asking. */
+  hasHomes: boolean
+  /**
+   * Whether `mangle` spells a struct by its source name. Set only while
+   * `instanceStructType` writes one: such a name is no identity.
+   */
+  manglesSource: boolean
   /** The variant ids of each union, ascending; a union's `refs` entry indexes this. */
   unions: i32[][]
   /** Each union's tags, parallel to `unions`. */

@@ -558,8 +558,9 @@ modules may each keep a private class or interface of one name`.
 - **`class_clash_fields` and `iface_clash_private` stay negative tests**: the
   pair builds, and what is refused is passing one's value as the other's.
   Every other private pair turned positive.
-- **`new C()` for a class never imported** finds only an exported `C` a value
-  of which reached the module; a qualified private one is unknown
+- **`new C()` for a class never imported** finds a `C` a value of which reached
+  the module only by its bare symbol: an exported one, or a private one whose
+  name clashes with nothing. A qualified private one is unknown
   (`class_private_new_unimported`).
 - **Three programs that built before have a symbol respelled**, because their
   modules already shared a name the old checks let through: a generic class

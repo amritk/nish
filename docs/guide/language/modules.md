@@ -198,7 +198,9 @@ then says which file the other one comes from.
 
 Give a class its own name, or share one declaration by importing it, when the
 class is exported or when you build with `--no-strict-exports`: in both cases
-its own name is its symbol, and two of one name are refused.
+its own name is its symbol, and two of one name are refused. Two generic classes
+are refused only where the program uses both at the same type arguments, such as
+`Box<i32>` in each.
 
 ## Built-in modules: `nish:`
 
