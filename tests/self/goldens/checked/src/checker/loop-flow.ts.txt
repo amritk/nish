@@ -4298,7 +4298,7 @@ function flowSwitch(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowSubject#0 flowLabelBits#0 flowLabelBits#0 flowExec#0
   pointer f: size=192 writesThrough=true captured=false passedTo=flowSubject#1 flowLabelBits#1 flowLabelBits#1 flowExec#1 flowJoin#0 flowJoin#0 flowJoin#0
   pointer node: size=40 writesThrough=false captured=false
-  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowSubject#3 flowSet#0 flowSet#0 flowSet#0 flowJoin#2 flowJoin#2
+  pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowSubject#3 flowSet#0 flowDead#0 flowExec#3 flowJoin#2 flowJoin#1 flowJoin#1 flowJoin#1 flowDead#0 flowSet#0 flowSet#0 flowJoin#2 flowJoin#2
   stackSites=0 stackLocals=0
   callee -4:7 flowDead -> @flowDead
   local -1:9 breaks: i32[] (const)
@@ -4358,7 +4358,7 @@ function flowFixpoint(ctx: CheckContext, f: LoopFlow, before: i32[]): void -> @f
   calls: flowCond flowCopy flowExec flowJoin flowStatementOf flowWithin nish_panic_index nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowExec#0 flowCond#0 flowExec#0 flowExec#0 flowCond#0 flowCond#0 flowCond#0
   pointer f: size=192 writesThrough=true captured=false passedTo=flowExec#1 flowCond#1 flowExec#1 flowJoin#0 flowJoin#0 flowExec#1 flowJoin#0 flowCond#1 flowJoin#0 flowCond#1 flowJoin#0 flowJoin#0 flowCond#1 flowJoin#0
-  pointer before: size=0 writesThrough=true captured=true passedTo=flowExec#3
+  pointer before: size=0 writesThrough=true captured=true passedTo=flowExec#3 flowCopy#0 flowExec#3 flowJoin#1 flowJoin#2 flowWithin#0 flowJoin#2 flowExec#3 flowJoin#2 flowJoin#2 flowCond#3 flowJoin#2 flowCond#3 flowJoin#1 flowCond#3 flowWithin#1 flowJoin#1 flowCond#3 flowJoin#1 flowJoin#1 flowJoin#1 flowJoin#1
   stackSites=1 stackLocals=0
   local -30:9 stmt: Node (const)
   local -29:7 start: i32[] (let)

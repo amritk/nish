@@ -156,6 +156,8 @@ cases/arr_sort_cmp_f64 added after R6: no rewriter to freeze it with
 cases/arr_sort_cmp_record added after R6: no rewriter to freeze it with
 cases/arr_sort_edge added after R6: no rewriter to freeze it with
 cases/arr_sort_loop added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_again added after R6: no rewriter to freeze it with
+cases/arr_sort_loop_again_kept added after R6: no rewriter to freeze it with
 cases/arr_sort_loop_answer added after R6: no rewriter to freeze it with
 cases/arr_sort_loop_answer_kept added after R6: no rewriter to freeze it with
 cases/arr_sort_loop_async added after R6: no rewriter to freeze it with

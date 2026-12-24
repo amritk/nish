@@ -4673,7 +4673,7 @@ function captureWriteRemedy(program: CheckedProgram, target: Node): string -> @c
   sharedWrite: via ParentTable.constructor
   calls: ParentTable.constructor ParentTable.parentOf freshName inlinable nish_panic_index nish_panic_slice nish_str_concat nish_str_eq nish_str_new oneLine
   pointer program: size=1016 writesThrough=false captured=false passedTo=oneLine#0 oneLine#0 oneLine#0 oneLine#0 oneLine#0 oneLine#0 oneLine#0
-  pointer target: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 ParentTable.parentOf#1 inlinable#0
+  pointer target: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 ParentTable.parentOf#1 ParentTable.parentOf#1 ParentTable.parentOf#1 inlinable#0
   stackSites=1 stackLocals=1
   local +0:9 text: string (const)
   local +1:9 name: string (const)
@@ -5249,7 +5249,7 @@ function letCaptureEdits(text: string, host: Node, arrow: Node, name: string): E
   escaping: host name text
   calls: Edit.constructor arrowsNamingBefore assignsName childHolding freshName identsNamed indentBefore nish_alloc_struct nish_array_grow nish_panic_index nish_panic_slice nish_str_at nish_str_concat nish_str_new
   pointer host: size=40 writesThrough=true captured=true passedTo=arrowsNamingBefore#0
-  pointer arrow: size=40 writesThrough=false captured=false passedTo=childHolding#1 identsNamed#0 assignsName#0
+  pointer arrow: size=40 writesThrough=false captured=false passedTo=childHolding#1 childHolding#0 identsNamed#0 assignsName#0
   stackSites=3 stackLocals=3
   local +0:9 edits: Edit[] (const)
   local +1:9 path: Node[] (const)

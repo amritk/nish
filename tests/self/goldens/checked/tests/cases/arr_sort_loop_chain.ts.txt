@@ -163,10 +163,10 @@ function chained(b0: i32[]): i32 -> @chained
   local +25:9 b26: i32[] (const)
   callee +25:15 larger -> @larger
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via chained
-  calls: chained nish_print nish_str_from_i32
-  stackSites=0 stackLocals=0
+  calls: chained nish_arena_mark nish_arena_release nish_print nish_str_from_i32
+  stackSites=1 stackLocals=1
   local +0:7 last: i32 (let)
   local +1:12 i: i32 (let)
   local +2:11 xs: i32[] (const)

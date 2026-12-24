@@ -5846,8 +5846,8 @@ function HttpHandler.startCore(this: HttpHandler, r: HttpRequest, status: i32, n
   calls: nish.Http1Connection.respond nish.Http1Server.tryConnection nish.HttpHandler.abandon nish.HttpHandler.closeSlot nish.HttpHandler.live nish.HttpHandler.refused nish.handlerWithAdded nish_str_concat nish_str_from_i32
   pointer this: size=304 writesThrough=true captured=false passedTo=nish.HttpHandler.refused#0 nish.HttpHandler.refused#0 nish.HttpHandler.refused#0 nish.HttpHandler.live#0 nish.HttpHandler.closeSlot#0 nish.HttpHandler.abandon#0 nish.HttpHandler.refused#0
   pointer r: size=160 writesThrough=true captured=false passedTo=nish.HttpHandler.live#1 nish.HttpHandler.abandon#1
-  pointer names: size=0 writesThrough=true captured=true passedTo=nish.handlerWithAdded#1
-  pointer values: size=0 writesThrough=true captured=true passedTo=nish.handlerWithAdded#1
+  pointer names: size=0 writesThrough=true captured=true passedTo=nish.handlerWithAdded#1 nish.Http1Connection.respond#2
+  pointer values: size=0 writesThrough=true captured=true passedTo=nish.handlerWithAdded#1 nish.Http1Connection.respond#3
   stackSites=0 stackLocals=0
   callee -8:14 HttpHandler.refused -> @nish.HttpHandler.refused
   callee -5:14 HttpHandler.refused -> @nish.HttpHandler.refused
@@ -24321,7 +24321,7 @@ function p256SignScalar(priv: u8[], z: u32[]): u8[] | null -> @nish.p256SignScal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.P256PointScratch.constructor nish.P256ProjectivePoint.constructor nish.p256AffineX nish.p256BaseMult nish.p256FiatNonzero nish.p256FiatScalarAdd nish.p256FiatScalarMul nish.p256Limbs nish.p256LimbsFromBytes nish.p256LimbsToBytes nish.p256NonceKey nish.p256NonceValue nish.p256Order nish.p256ReduceOnce nish.p256ScalarInRange nish.p256ScalarInverse nish.p256ScalarR2 nish.p256WipePoint nish.p256WipeScratch nish.wipe$arr.u32 nish.wipe$arr.u8
-  pointer priv: size=0 writesThrough=false captured=false passedTo=nish.p256NonceKey#3 nish.p256NonceKey#3 nish.p256LimbsFromBytes#1
+  pointer priv: size=0 writesThrough=false captured=false passedTo=nish.p256NonceKey#3 nish.p256NonceKey#0 nish.wipe$arr.u8#0 nish.p256NonceValue#0 nish.p256NonceKey#0 nish.wipe$arr.u8#0 nish.p256NonceValue#0 nish.p256NonceValue#0 nish.p256NonceKey#0 nish.wipe$arr.u8#0 nish.p256NonceValue#0 nish.wipe$arr.u8#0 nish.p256NonceKey#1 nish.p256NonceValue#1 nish.wipe$arr.u8#0 nish.p256NonceKey#1 nish.p256NonceValue#1 nish.wipe$arr.u8#0 nish.p256NonceValue#1 nish.wipe$arr.u8#0 nish.p256ScalarInRange#0 nish.p256BaseMult#1 nish.p256LimbsFromBytes#1 nish.p256NonceKey#1 nish.p256NonceValue#1 nish.wipe$arr.u8#0 nish.wipe$arr.u8#0 nish.p256NonceKey#3 nish.p256LimbsFromBytes#1
   pointer z: size=0 writesThrough=true captured=false passedTo=nish.p256LimbsToBytes#2 nish.p256FiatScalarAdd#2
   stackSites=4 stackLocals=4
   local -10:9 n: u32[] (const)
@@ -44903,7 +44903,7 @@ function x509Sec1Key(der: u8[], start: i32, end: i32, needCurve: boolean): Secre
   sharedWrite: via nish.p256PublicKey
   escaping: end start
   calls: nish.p256PublicKey nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish.x509BytesEqual nish.x509DerBitStringOctets nish.x509DerExpect nish.x509DerIsOnlyOid nish.x509DerPeek nish.x509DerRead nish.x509DerSize nish.x509DerSlice nish.x509DerSmallInteger nish.x509OidPrime256v1
-  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerExpect#0 nish.x509DerRead#0 nish.x509DerSmallInteger#0 nish.x509DerExpect#0 nish.x509DerSize#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerIsOnlyOid#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerExpect#0 nish.x509DerBitStringOctets#0 nish.x509DerSlice#0 nish.secret$arr.u8#0
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerExpect#0 nish.x509DerRead#0 nish.x509DerSmallInteger#0 nish.x509DerExpect#0 nish.x509DerSize#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerIsOnlyOid#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerExpect#0 nish.x509DerBitStringOctets#0 nish.x509BytesEqual#0 nish.x509DerSlice#0 nish.secret$arr.u8#0
   stackSites=0 stackLocals=0
   local +0:9 seq: X509DerElement | null (const)
   callee +0:38 x509DerExpect -> @nish.x509DerExpect
@@ -44938,7 +44938,7 @@ function x509Pkcs8Key(der: u8[]): Secret<u8[]> | null -> @nish.x509Pkcs8Key
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.x509Sec1Key
   calls: nish.X509DerElement.constructor nish.p256PublicKey nish.wipe$$Secret$arr.u8 nish.x509BytesEqual nish.x509DerBitStringOctets nish.x509DerExpect nish.x509DerIsAlgorithm nish.x509DerPeek nish.x509DerRead nish.x509DerSmallInteger nish.x509OidEcPublicKey nish.x509OidPrime256v1 nish.x509Sec1Key
-  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerExpect#0 nish.x509DerRead#0 nish.x509DerSmallInteger#0 nish.x509DerRead#0 nish.x509DerIsAlgorithm#0 nish.x509DerExpect#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerBitStringOctets#0 nish.x509Sec1Key#0
+  pointer der: size=0 writesThrough=false captured=false passedTo=nish.x509DerExpect#0 nish.x509DerRead#0 nish.x509DerSmallInteger#0 nish.x509DerRead#0 nish.x509DerIsAlgorithm#0 nish.x509DerExpect#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerPeek#0 nish.x509DerRead#0 nish.x509DerBitStringOctets#0 nish.x509BytesEqual#0 nish.x509Sec1Key#0
   stackSites=1 stackLocals=1
   local +0:9 total: i32 (const)
   local +1:9 seq: X509DerElement | null (const)

@@ -1370,9 +1370,9 @@ function flat<literalKept>(run: void, name: string): void -> @flat$fn.11.literal
   callee +4:15 literalKept -> @literalKept
   local +5:9 grew: i64 (const)
 function flat<otherKept>(run: void, name: string): void -> @flat$fn.9.otherKept [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 otherKept
+  calls: nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 otherKept
   stackSites=0 stackLocals=0
   local +0:9 first: i32 (const)
   callee +0:17 otherKept -> @otherKept
