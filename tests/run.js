@@ -56241,7 +56241,7 @@ if (selects("ci-scope", "ci.yml")) {
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
   const simdOnly = ownPath.simd
-  const srcDecision = on(["src/compile.ts"])
+  const srcDecision = on(["src/analysis/bounds.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
     deferred.join() === "simd,sha256_macos,postgres,gfx_macos,gfx_windows,ref32_macos,cross_macos" &&
@@ -56264,7 +56264,7 @@ if (selects("ci-scope", "ci.yml")) {
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
-  const srcChange = on(["src/compile.ts"])
+  const srcChange = on(["src/analysis/bounds.ts"])
   const inertRename = on([{ path: "docs/b.md", status: "renamed", previous: "docs/a.md" }])
   check(
     "ci-scope: a docs-only change skips every lane, a src/ change runs every pull request lane, an inert rename skips",
