@@ -36734,6 +36734,12 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
                               cores, at most 8 and one per 3 GiB of half the
                               memory; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
+      --report <file>         also write what the run found as JSON: every
+                              undeclared difference, where the text above
+                              prints the first 20, every declaration the
+                              release notes do not name, and every program both
+                              compilers refuse. Written only by a run that
+                              compared; no file means no result
   -h, --help                  this text
 
 A compiler is a native binary, or a .js/.mjs/.cjs entry point run under node —
@@ -36751,6 +36757,7 @@ const main = async (argv) => {
   let candidateSpec = null
   let changelog = "CHANGELOG.md"
   let verbose = false
+  let report = null
   const named = []
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -36772,6 +36779,8 @@ const main = async (argv) => {
       jobs = Number(argv[++i])
     } else if (arg === "--verbose") {
       verbose = true
+    } else if (arg === "--report") {
+      report = argv[++i]
     } else if (arg.startsWith("-")) {
       process.stderr.write(`nish-cmp: unknown option: ${arg}\n${HELP}\n`)
       return 2
@@ -36782,6 +36791,7 @@ const main = async (argv) => {
   if (
     referenceSpec === undefined ||
     candidateSpec === undefined ||
+    report === undefined ||
     Number.isNaN(options.lines) ||
     !Number.isInteger(jobs) ||
     jobs < 1
@@ -36867,6 +36877,7 @@ const main = async (argv) => {
   const declared = []
   const dumps = []
   const refused = []
+  const refusedPrograms = []
   const twoStds = []
   let agreed = 0
   let files = 0
@@ -36886,6 +36897,7 @@ const main = async (argv) => {
       dumps.push(`${program}: ${result.dump}`)
     } else if (result.refused !== undefined) {
       refused.push(`${program}: both refuse it: ${result.refused}`)
+      refusedPrograms.push(program)
     } else if (result.differences !== undefined) {
       for (const difference of result.differences) {
         if (isTwoStds(program, difference)) {
@@ -37015,6 +37027,16 @@ const main = async (argv) => {
       `reference ${pair.reference.label}, candidate ${pair.candidate.label}` +
       `${refusedNote}${twoStdsNote}${dumpNote}${rootedNote}${versionedNote}${declaredNote}, ${undeclared.length} undeclared difference(s)\n`
   )
+  if (report !== null) {
+    const found = {
+      reference: `${pair.reference.label} (${pair.reference.version})`,
+      compared,
+      undeclared: undeclared.map(({ program, surface, detail }) => ({ program, surface, detail })),
+      unnamed: unnamed.map((reason) => reason.changelog),
+      refused: refusedPrograms,
+    }
+    fs.writeFileSync(report, `${JSON.stringify(found, null, 2)}\n`)
+  }
   return undeclared.length === 0 && unnamed.length === 0 ? 0 : 1
 }
 

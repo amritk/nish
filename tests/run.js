@@ -107,6 +107,7 @@ import {
   selfCheckVersions,
   withoutOwnRoot,
 } from "./nish-cmp.js"
+import { nishCmpMain } from "./nish-cmp-main.js"
 import { adopt as adoptSplit, differences as splitDifferences, split as splitSuite } from "../scripts/split-suite.mjs"
 import { rewrite as arrowify } from "../scripts/arrowify.mjs"
 import {
@@ -60185,6 +60186,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     `${waiters.length} jobs need it; the job:\n${sitePublish}`
   )
 }
+if (selects("nish-cmp-main", "release.yml", "ci.yml")) {
+  for (const [label, failure] of nishCmpMain()) {
+    check(`nish-cmp-main: ${label}`, failure === null, String(failure))
+  }
+}
 // release.yml runs ci.yml again only when no green run tested the tag's tree
 // (docs/wp10-ci.md, "The release reuses the Release PR's run"). These checks
 // hold scripts/ci-verdict.mjs to taking only a dispatched, green ci.yml run of
@@ -60360,7 +60366,9 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       ifOf(job("npm")) === "${{ !cancelled() && needs.targets.result == 'success' && needs.release.result == 'success' }}" &&
       JSON.stringify(permsOf(job("ci"))) ===
         JSON.stringify(["attestations: read", "contents: read", "statuses: write"]) &&
-      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 1 &&
+      // The one other job with an `actions` scope dispatches nish-cmp-main.yml.
+      JSON.stringify(permsOf(job("nish-cmp-main"))) === JSON.stringify(["actions: write"]) &&
+      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 2 &&
       /^ {6}actions: read$/m.test(verdictJob),
     `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci permissions: ${permsOf(job("ci")).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
