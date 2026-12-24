@@ -1,1 +1,2 @@
-b.ts:26:5: error: The argument of `spawn` is `Outer`, which reaches a `Mutex` through `outer.inner.m`
+a.ts:18:5: error: The argument of `spawn` is `Outer`, which reaches a `Mutex` through `outer.shelf.inner.m`
+b.ts:35:5: error: The argument of `spawn` is `Outer`, which reaches a `Mutex` through `outer.inner.m`

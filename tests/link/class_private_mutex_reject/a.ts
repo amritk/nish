@@ -1,4 +1,5 @@
 import { scope } from "nish/threads"
+import { Shelf } from "./b"
 
 class Inner {
   n: i32 = 1
@@ -6,6 +7,7 @@ class Inner {
 
 class Outer {
   inner: Inner = new Inner()
+  shelf: Shelf = new Shelf()
 }
 
 export const runA = (): i32 => {

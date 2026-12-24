@@ -12,6 +12,15 @@ class Outer {
   inner: Inner = new Inner()
 }
 
+/** Hands this module's private `Inner` to whoever holds a `Shelf`. */
+export class Shelf {
+  inner: Inner
+
+  constructor() {
+    this.inner = new Inner()
+  }
+}
+
 const bump = (o: Outer): i32 => {
   using g = o.inner.m.lock()
   g.value.total = g.value.total + 1
