@@ -3,44 +3,19 @@
 %struct.Line = type {}
 %struct.Clock = type {}
 %struct.Fixed = type {}
-%struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
-@nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.dbg.value(metadata, metadata, metadata)
 declare void @llvm.dbg.declare(metadata, metadata, metadata)
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
-declare extern_weak void @nish_panic_overflow(i32 noundef) #4
+declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #2
-
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
-entry:
-  %size.p7 = add i64 %size, 7
-  %size.aligned = and i64 %size.p7, -8
-  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  %off = load i64, i64* %off.ptr, align 8
-  %new.off = add i64 %off, %size.aligned
-  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
-  %cap = load i64, i64* %cap.ptr, align 8
-  %fits = icmp ule i64 %new.off, %cap
-  br i1 %fits, label %fast, label %slow
-
-fast:
-  store i64 %new.off, i64* %off.ptr, align 8
-  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %buf = load i8*, i8** %buf.ptr, align 8
-  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
-  ret i8* %obj
-
-slow:
-  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
-  ret i8* %grown
-}
 
 define internal void @Square.constructor(%struct.Square* noundef nonnull noalias align 8 dereferenceable(4) nocapture %this, i32 noundef %side) #0 !dbg !11 {
 entry:
@@ -98,55 +73,55 @@ entry:
 define noundef i32 @nish_main() #1 !dbg !62 {
 entry:
   %square.addr = alloca { i32, %struct.Shape* }, align 8
+  %Square.obj = alloca %struct.Square, align 8
   %clock.addr = alloca %struct.Fixed*, align 8
   %Fixed.obj = alloca %struct.Fixed, align 8
-  %0 = call i8* @nish_alloc_struct(i64 4), !dbg !65
-  %1 = bitcast i8* %0 to %struct.Square*, !dbg !65
-  call void @Square.constructor(%struct.Square* %1, i32 3), !dbg !65
-  %2 = bitcast %struct.Square* %1 to %struct.Shape*, !dbg !65
-  %3 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0, !dbg !65
-  %4 = insertvalue { i32, %struct.Shape* } %3, %struct.Shape* %2, 1, !dbg !65
-  store { i32, %struct.Shape* } %4, { i32, %struct.Shape* }* %square.addr, align 8, !dbg !64
+  %Line.obj = alloca %struct.Line, align 8
+  %arena.mark = call i64 @nish_arena_mark(), !dbg !63
+  call void @Square.constructor(%struct.Square* %Square.obj, i32 3), !dbg !65
+  %0 = bitcast %struct.Square* %Square.obj to %struct.Shape*, !dbg !65
+  %1 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0, !dbg !65
+  %2 = insertvalue { i32, %struct.Shape* } %1, %struct.Shape* %0, 1, !dbg !65
+  store { i32, %struct.Shape* } %2, { i32, %struct.Shape* }* %square.addr, align 8, !dbg !64
   call void @llvm.dbg.declare(metadata { i32, %struct.Shape* }* %square.addr, metadata !67, metadata !DIExpression()), !dbg !64
   store %struct.Fixed* %Fixed.obj, %struct.Fixed** %clock.addr, align 8, !dbg !68
   call void @llvm.dbg.declare(metadata %struct.Fixed** %clock.addr, metadata !70, metadata !DIExpression()), !dbg !68
-  %5 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %square.addr, align 8, !dbg !74
-  %6 = call i32 @areaOf({ i32, %struct.Shape* } %5), !dbg !73
-  %7 = call i8* @nish_str_from_i32(i32 %6), !dbg !72
-  %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !72
-  %9 = call i8* @nish_alloc_struct(i64 0), !dbg !76
-  %10 = bitcast i8* %9 to %struct.Line*, !dbg !76
-  %11 = bitcast %struct.Line* %10 to %struct.Shape*, !dbg !76
-  %12 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0, !dbg !76
-  %13 = insertvalue { i32, %struct.Shape* } %12, %struct.Shape* %11, 1, !dbg !76
-  %14 = call i32 @areaOf({ i32, %struct.Shape* } %13), !dbg !75
-  %15 = call i8* @nish_str_from_i32(i32 %14), !dbg !72
-  %16 = call i8* @nish_str_concat(i8* %8, i8* %15), !dbg !72
-  %17 = call i8* @nish_str_concat(i8* %16, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !72
-  %18 = load %struct.Fixed*, %struct.Fixed** %clock.addr, align 8, !dbg !78
-  %19 = call i32 @read$(%struct.Fixed* %18), !dbg !77
-  %20 = call i8* @nish_str_from_i32(i32 %19), !dbg !72
-  %21 = call i8* @nish_str_concat(i8* %17, i8* %20), !dbg !72
-  call void @nish_print(i8* %21), !dbg !71
+  %3 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %square.addr, align 8, !dbg !74
+  %4 = call i32 @areaOf({ i32, %struct.Shape* } %3), !dbg !73
+  %5 = call i8* @nish_str_from_i32(i32 %4), !dbg !72
+  %6 = call i8* @nish_str_concat(i8* %5, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !72
+  %7 = bitcast %struct.Line* %Line.obj to %struct.Shape*, !dbg !76
+  %8 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0, !dbg !76
+  %9 = insertvalue { i32, %struct.Shape* } %8, %struct.Shape* %7, 1, !dbg !76
+  %10 = call i32 @areaOf({ i32, %struct.Shape* } %9), !dbg !75
+  %11 = call i8* @nish_str_from_i32(i32 %10), !dbg !72
+  %12 = call i8* @nish_str_concat(i8* %6, i8* %11), !dbg !72
+  %13 = call i8* @nish_str_concat(i8* %12, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*)), !dbg !72
+  %14 = load %struct.Fixed*, %struct.Fixed** %clock.addr, align 8, !dbg !78
+  %15 = call i32 @read$(%struct.Fixed* %14), !dbg !77
+  %16 = call i8* @nish_str_from_i32(i32 %15), !dbg !72
+  %17 = call i8* @nish_str_concat(i8* %13, i8* %16), !dbg !72
+  call void @nish_print(i8* %17), !dbg !71
+  call void @nish_arena_release(i64 %arena.mark), !dbg !79
   ret i32 0, !dbg !79
 }
 
-define internal noundef i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } noundef %$d) #1 !dbg !81 {
+define internal noundef i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } noundef %this) #1 !dbg !81 {
 entry:
-  call void @llvm.dbg.value(metadata { i32, %struct.Shape* } %$d, metadata !83, metadata !DIExpression()), !dbg !82
-  %0 = extractvalue { i32, %struct.Shape* } %$d, 0, !dbg !82
+  call void @llvm.dbg.value(metadata { i32, %struct.Shape* } %this, metadata !83, metadata !DIExpression()), !dbg !82
+  %0 = extractvalue { i32, %struct.Shape* } %this, 0, !dbg !82
   switch i32 %0, label %sw.default [
     i32 1, label %sw.case
   ], !dbg !82
 
 sw.case:
-  %1 = extractvalue { i32, %struct.Shape* } %$d, 1, !dbg !82
+  %1 = extractvalue { i32, %struct.Shape* } %this, 1, !dbg !82
   %2 = bitcast %struct.Shape* %1 to %struct.Square*, !dbg !82
   %3 = call i32 @Square.area(%struct.Square* %2), !dbg !82
   ret i32 %3, !dbg !82
 
 sw.default:
-  %4 = extractvalue { i32, %struct.Shape* } %$d, 1, !dbg !82
+  %4 = extractvalue { i32, %struct.Shape* } %this, 1, !dbg !82
   %5 = bitcast %struct.Shape* %4 to %struct.Line*, !dbg !82
   %6 = call i32 @Line.area(%struct.Line* %5), !dbg !82
   ret i32 %6, !dbg !82
@@ -162,9 +137,7 @@ entry:
 attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 
 !llvm.dbg.cu = !{!0}
 !llvm.module.flags = !{!2, !3, !86, !87, !88, !89, !90}
@@ -251,7 +224,7 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !80 = !DILocation(line: 43, column: 10, scope: !62)
 !81 = distinct !DISubprogram(name: "$dyn.0.Shape.area.0", linkageName: "$dyn.0.Shape.area.0", scope: !1, file: !1, line: 0, type: !51, scopeLine: 0, flags: DIFlagPrototyped | DIFlagArtificial, spFlags: DISPFlagDefinition | DISPFlagLocalToUnit, unit: !0)
 !82 = !DILocation(line: 0, scope: !81)
-!83 = !DILocalVariable(name: "$d", arg: 1, scope: !81, file: !1, line: 0, type: !44)
+!83 = !DILocalVariable(name: "this", arg: 1, scope: !81, file: !1, line: 0, type: !44, flags: DIFlagArtificial | DIFlagObjectPointer)
 !84 = distinct !DISubprogram(name: "main", linkageName: "main", scope: !1, file: !1, line: 39, type: !61, scopeLine: 39, flags: DIFlagPrototyped | DIFlagArtificial, spFlags: DISPFlagDefinition, unit: !0)
 !85 = !DILocation(line: 39, column: 1, scope: !84)
 !86 = !{i32 8, !"cf-protection-branch", i32 1}
