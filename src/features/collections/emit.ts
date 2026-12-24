@@ -1360,7 +1360,7 @@ const routeOwnerOf = (table: TypeTable, sig: FunctionSig): StructInfo | null => 
     return null
   }
   const template = instance.template
-  return template?.home.program.struct(table.nameOf(sig.paramTypes[0])) ?? null
+  return template?.home.program.structByType(sig.paramTypes[0]) ?? null
 }
 
 /**

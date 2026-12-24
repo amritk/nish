@@ -1,0 +1,1 @@
+{"file":"tests/link/iface_clash_private/main.ts","line":13,"column":22,"endLine":13,"endColumn":23,"severity":"error","code":"NL2117","doc":"docs/reference/diagnostics/nl2xxx.md#nl2117","message":"Argument 1 of `nameOf`: expected Shape (tests/link/iface_clash_private/lib.ts), got Shape"}
