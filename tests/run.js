@@ -5452,30 +5452,53 @@ if (dealtHere("fnref")) {
   // through the set that keeps nothing must peak alike; the half that calls
   // `slot.use`, whose set keeps `p`, grows the arena as a direct call of
   // `keepIt` does, so it is pinned to that direct call instead. Each check
-  // bounds growth only: the second peak may not exceed the first by one arena
-  // chunk (128 KB), the smallest step a leak can take. A leak only raises the
-  // second peak, so a second peak lower than the first is measurement noise
-  // and passes.
+  // bounds growth only: the second peak may not reach 128 KB over the first.
+  // Linux counts a process's resident pages in batches of 32 per CPU, so
+  // 128 KB is the step a reading moves by when a leak takes one more arena
+  // chunk (64 KB). A leak only raises the second peak, so a second peak lower
+  // than the first passes.
+  //
+  // One reading can be a whole batch out either way: address randomisation
+  // moves a program across a batch's edge, and a move to another CPU leaves
+  // part of the count behind. So each program is built once and run
+  // `PEAK_RUNS` times, on one CPU with randomisation off where the host has
+  // `setarch` and `taskset`, and the lowest reading is its peak. The lowest
+  // alone is not enough: it picks out the readings a CPU move left short.
   const rssExe = path.join(fnrefDir, "rss")
   const rssBuilt = spawnSync("clang", ["-O2", path.join(root, "bench", "rss.c"), "-o", rssExe], { encoding: "utf8" })
+  const PEAK_RUNS = 5
+  const procStatus = fs.existsSync("/proc/self/status") ? fs.readFileSync("/proc/self/status", "utf8") : ""
+  const firstCpu = /^Cpus_allowed_list:\s*(\d+)/m.exec(procStatus)?.[1] ?? "0"
+  const pinned = ["setarch", "-R", "taskset", "-c", firstCpu]
+  const steady = spawnSync(pinned[0], [...pinned.slice(1), "true"]).status === 0
+  const [peakCmd, ...peakArgs] = steady ? [...pinned, rssExe] : [rssExe]
+  // -1 when any run failed or printed no number, with that run's output.
+  const lowestPeak = (runs) => {
+    const readings = runs.map((r) => (r.status === 0 ? Number(r.stdout.trim()) : -1))
+    const bad = readings.findIndex((kb) => !(kb > 0))
+    return bad === -1
+      ? { kb: Math.min(...readings), detail: `readings ${readings.join(" ")}` }
+      : { kb: -1, detail: `run ${bad + 1} of ${runs.length}: ${shown(runs[bad])}` }
+  }
   const peakOf = (label, source) => {
     const ts = path.join(fnrefDir, `${label}.ts`)
     const exe = path.join(fnrefDir, label)
     fs.writeFileSync(ts, source)
     const linked = spawnNish([ts, "--link", exe], { cwd: root, encoding: "utf8" })
-    const r = linked.status === 0 ? spawnSync(rssExe, [exe], { encoding: "utf8" }) : linked
-    return { kb: r.status === 0 ? Number(r.stdout.trim()) : -1, detail: shown(r) }
+    if (linked.status !== 0) return { kb: -1, detail: shown(linked) }
+    return lowestPeak(
+      Array.from({ length: PEAK_RUNS }, () => spawnSync(peakCmd, [...peakArgs, exe], { encoding: "utf8" }))
+    )
   }
   const scaled = (name, bound, times, edit = (t) => t) =>
     edit(fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8"))
       .replace(`while (i < ${bound})`, `while (i < ${bound * times})`)
       .replaceAll("new P(i)", "new P(i % 8)")
-  const flat = (label, few, many) =>
-    check(
-      label,
-      rssBuilt.status === 0 && few.kb > 0 && many.kb > 0 && many.kb - few.kb < 128,
-      `peak ${few.kb} KB and ${many.kb} KB\n${rssBuilt.stderr}${few.detail}\n${many.detail}`
-    )
+  const measured = (few, many) => rssBuilt.status === 0 && few.kb > 0 && many.kb > 0
+  const grew = (few, many) => many.kb - few.kb >= 128
+  const peaks = (few, many) =>
+    `peak ${few.kb} KB and ${many.kb} KB\n${rssBuilt.stderr}${few.detail}\n${many.detail}`
+  const flat = (label, few, many) => check(label, measured(few, many) && !grew(few, many), peaks(few, many))
   flat(
     "fnref_place_set: 10x the loop peaks where 1x does",
     peakOf("place_set_1x", scaled("fnref_place_set", 9, 1000)),
@@ -5501,6 +5524,28 @@ if (dealtHere("fnref")) {
     "fnref_escape_join: at 10x, the call through the keeping set peaks where a direct call of `keepIt` does",
     peakOf("escape_join_direct", scaled("fnref_escape_join", 4, 10000, direct)),
     peakOf("escape_join_10x_keep", scaled("fnref_escape_join", 4, 10000))
+  )
+  // The controls: `fnref_place_set` made to keep an object on every pass, and
+  // on every fourth, which is two arena chunks more over the longer loop. The
+  // second needs the steady readings. One chunk more reads as 128 KB exactly,
+  // so a reading a few pages short would fail it by chance.
+  const leaky = (every) => (t) =>
+    t.replace("    i = i + 1", `    if (i % ${every} === 0) sum = sum + keepIt(new P(i), k)\n    i = i + 1`)
+  for (const every of steady ? [1, 4] : [1]) {
+    const few = peakOf(`place_set_leak${every}_1x`, scaled("fnref_place_set", 9, 1000, leaky(every)))
+    const many = peakOf(`place_set_leak${every}_10x`, scaled("fnref_place_set", 9, 10000, leaky(every)))
+    check(
+      `fnref_place_set: a leak on 1 pass in ${every} is reported as growing`,
+      measured(few, many) && grew(few, many),
+      peaks(few, many)
+    )
+  }
+  const ran = (status, stdout) => ({ status, stdout, stderr: "" })
+  const spoiled = [ran(1, "1248\n"), ran(0, ""), ran(0, "none\n")].map((r) => lowestPeak([ran(0, "1248\n"), r]))
+  check(
+    "fnref peaks: one run that fails or prints no number spoils the lowest of its runs",
+    spoiled.every((p) => p.kb === -1 && p.detail.startsWith("run 2 of 2")),
+    JSON.stringify(spoiled)
   )
 
   const speedLl = path.join(casesDir, "fnref_debug_check.ll")
