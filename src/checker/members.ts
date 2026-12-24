@@ -985,14 +985,18 @@ const classLiteralMessage = (name: string, written: string): string =>
  */
 const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string => {
   const name = ctx.table.typeName(info.type)
-  let maker = "a class"
+  let found: StructInfo | null = null
   for (const cls of ctx.program.structList) {
     if (cls.kind === STRUCT_CLASS && cls.implementsInfos.indexOf(info) >= 0) {
-      const made = localTypeName(ctx, cls, ctx.table.typeName(cls.type))
-      maker = `\`new ${made}(...)\` for a class`
+      found = cls
       break
     }
   }
+  // Built after the loop, which can then release what each pass allocates.
+  const maker =
+    found === null
+      ? "a class"
+      : `\`new ${localTypeName(ctx, found, ctx.table.typeName(found.type))}(...)\` for a class`
   return (
     `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
     `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${localTypeName(ctx, info, name)}\``
