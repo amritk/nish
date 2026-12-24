@@ -38,13 +38,13 @@ Until then the harness lists it under "No code to run yet".
 | --- | --- | --- | --- | --- |
 | Building a frame's draw data (`draw-data`) | `frame` | Culling the scene and writing its instances, in blocks of 100 frames | 40 µs | S3 |
 | Loop-thread time a frame (`loop-thread`) | `frame` | Time inside the animation-frame callback on the thread the loop runs on, 1920x1080, 4 samples | p50 0.23 ms, p99 1.2 ms | S3 to S5 |
-| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame | set from S5's commit; S6 has to lower it | S5 |
-| Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S5 |
+| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame, on a small canvas | 335 µs, S5's reading; S6 has to lower it | S6, on S5's commit |
+| Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S6, on S5's commit |
 | Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
 | Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
-| First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S5 |
-| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | set from S5's commit; S6 has to lower it | S5 |
-| GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
+| First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S6, on S5's commit |
+| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 620 ms, S5's reading; S6 has to lower it | S6, on S5's commit |
+| GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | not yet: it waits for a real GPU |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of the time from when a tick is due to a group's first answer, for every group on the core, 128 clients, 60 seconds | 1 ms | S14 |
 | Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
 | Datagram out to answer in (`round-trip`) | `server` | At the client, from sending an input to its answer, less the same wait. It also sees what a relay adds | recorded, no budget | S14 |
@@ -243,3 +243,27 @@ was chosen, and why, is in
 | Memory, x86-64-v3 | each further 16 | 3.084 MB | 3.083 (3.073 to 3.108) | 3.085 (3.058 to 3.13) | 0.001953 | 4 MB |  |
 | Memory, profile-guided | 16 clients | 5.947 MB | 5.949 (5.938 to 5.996) | 5.934 (5.902 to 6.004) | 0.01563 | 12 MB |  |
 | Memory, profile-guided | each further 16 | 3.083 MB | 3.08 (3.062 to 3.088) | 3.086 (3.061 to 3.121) | 0.005859 | 4 MB |  |
+
+### WP111 S6: what S5 left to beat
+
+`node bench/realtime/run.mjs --only <row>`, 5 rounds of A and A′, on an
+Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Linux x64, Node v22.24.0. The
+compiler, `std` and page runtime are those of `29be4935`, the last commit of S5's
+pull request ([#3957](https://github.com/amritk/nish/pull/3957)); the rows are
+S6's. Chromium draws in software, with SwiftShader, on the same four cores.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Encoding a frame | frame | 335 µs | 340 (295 to 380) | 310 (300 to 385) | 30 | none yet |  |
+| Garbage a frame | frame | 2929 B | 2929 (2929 to 2929) | 2929 (2929 to 2929) | 0 | 64 B | OVER |
+| Time to first frame | first frame | 619.6 ms | 641.2 (578.8 to 723.4) | 587.5 (565.1 to 638.7) | 53.75 | none yet |  |
+| First-paint download | download | 76.66 kB | 76.66 (76.66 to 76.66) | 76.66 (76.66 to 76.66) | 0 | 100 kB |  |
+| First-paint download | stripped | 56.97 kB | 56.97 (56.97 to 56.97) | 56.97 (56.97 to 56.97) | 0 | recorded, no budget |  |
+
+`gpu-time` is not measured: the machine has no GPU. With `--gpu` its Chromium
+finds a software adapter that loses the device at the first frame, so the row
+fails there and no figure is quoted.
+
+The encoding row draws on a canvas of 192x108. The replay does the same work at
+any size, and at 1920x1080 SwiftShader's own threads were on the cores that the
+replay was timed on.

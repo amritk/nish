@@ -39,6 +39,9 @@ const HTML = `<!doctype html>
 <style>html, body { margin: 0 } canvas { display: block; width: 1920px; height: 1080px }</style>
 <canvas id="screen" width="1920" height="1080"></canvas>
 <script type="module">
+if (location.search === "?small") {
+  document.getElementById("screen").style.cssText = "width: 192px; height: 108px"
+}
 const next = globalThis.requestAnimationFrame.bind(globalThis)
 window.times = []
 window.replays = []
@@ -141,8 +144,12 @@ export const buildScene = (candidate) => {
  * scene's own counts and throws unless every frame was ready and drew something,
  * and one that times the frames to come. Answers `{ notMeasured }` where
  * there is no compiler or no browser, and throws when the scene does not build.
+ *
+ * `small` draws a tenth of the width and height, which is for a row that times
+ * the replay alone. The replay does the same work at any size, and on a software
+ * adapter the threads that fill the pixels are on the cores that it is timed on.
  */
-export const openScene = async (openPage, candidate) => {
+export const openScene = async (openPage, candidate, small = false) => {
   const { root, notMeasured } = buildScene(candidate)
   if (notMeasured !== undefined) {
     return { notMeasured }
@@ -150,7 +157,7 @@ export const openScene = async (openPage, candidate) => {
   if (!hasPlaywright()) {
     return { notMeasured: "Playwright is not installed" }
   }
-  const opened = await openPage({ path: "/build/realtime-scene/index.html", root })
+  const opened = await openPage({ path: `/build/realtime-scene/index.html${small ? "?small" : ""}`, root })
   const { page } = opened
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
   const counts = async () => {
