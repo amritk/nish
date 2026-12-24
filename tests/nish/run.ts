@@ -75,8 +75,8 @@
  * `tests/run.js` gives it: `--profile debug` unless `tests/speed-link.txt`
  * names it or its `args` name a profile. An `expected.status` beside
  * `expected.err` is the status that refusal exits with, 1 (a diagnostic)
- * without the file; 2 is a usage error, and that compile runs with
- * `NISH_SYSROOT` empty.
+ * without the file; 2 is a usage error, and any other value, or no
+ * `expected.err`, fails the case. That compile runs with `NISH_SYSROOT` empty.
  *
  * Five things are skipped rather than passed over in silence, because a skip that
  * is counted is a to-do list and one that is not is a green run that proved less
@@ -979,8 +979,12 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   // before anything compiles. `--link` provokes it, so it is passed with no clang.
   const statusRead = readFileSync(`${dir}/expected.status`);
   const statusText: string | null = statusRead.isErr() ? null : statusRead.value;
-  const refusedStatus = statusText === null ? 1 : parseInt(trim(statusText));
+  const refusedStatus = statusText !== null && trim(statusText) === "2" ? 2 : 1;
   if (statusText !== null) {
+    if (!refused || (trim(statusText) !== "1" && trim(statusText) !== "2")) {
+      t.fail(label, `expected.status is 1 or 2, beside an expected.err: ${trim(statusText)}`);
+      return;
+    }
     const hostTriple = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`;
     const target = targetAt >= 0 && targetAt + 1 < flags.length ? flags[targetAt + 1] : "";
     if (target.length > 0 && (process.platform !== "linux" || target === hostTriple)) {

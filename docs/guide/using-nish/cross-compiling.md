@@ -127,6 +127,9 @@ you are on:
 nish app.ts --link app --target x86_64-apple-darwin
 ```
 
+This needs a Nish release newer than 0.75.0. That one builds for the Mac you are
+on, whichever of the two you name.
+
 One macOS SDK holds both architectures, so there is nothing to download for the
 other one. `nish` compiles and links against the SDK that
 `xcrun --show-sdk-path` prints; if it prints none, the link stops and says to

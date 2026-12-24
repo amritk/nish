@@ -100,6 +100,9 @@ jobs:
           mkdir -p dist/macos-x86_64 dist/macos-arm64
           nish main.ts --link dist/macos-x86_64/hello --target x86_64-apple-darwin
           nish main.ts --link dist/macos-arm64/hello --target aarch64-apple-darwin
+          # Stops here if a binary is not for the architecture its name says.
+          lipo dist/macos-x86_64/hello -verify_arch x86_64
+          lipo dist/macos-arm64/hello -verify_arch arm64
       - name: Archive
         run: |
           mkdir release
@@ -153,8 +156,12 @@ nothing. The release it creates holds four archives and two lists of sums:
 
 `NISH_SYSROOT` and the two `-arm64-cross` packages are what the ARM64 Linux
 build needs; [Cross-compiling](cross-compiling.md#what-you-need) explains them.
-`npm install -g nish` installs the latest Nish. Name a version
-(`nish@<version>`) to build every release with the same compiler.
+
+The `macos` job needs a Nish release newer than 0.75.0. On a Mac, 0.75.0 builds
+both binaries for the runner's own architecture, and the `lipo` lines in
+`Build` then fail the job. `npm install -g nish` installs the latest Nish. To
+build every release with the same compiler, name a version newer than 0.75.0
+(`nish@<version>`).
 
 ## Checking a download
 
@@ -203,9 +210,13 @@ kind of Mac. Add these lines to the `macos` job's `Archive` step, before
 `cd release`, so that the list of sums covers the new archive too:
 
 ```sh
-lipo -create -output hello-universal dist/macos-x86_64/hello dist/macos-arm64/hello
-tar -czf release/hello-macos-universal.tar.gz hello-universal
+mkdir dist/macos-universal
+lipo -create -output dist/macos-universal/hello dist/macos-x86_64/hello dist/macos-arm64/hello
+tar -czf release/hello-macos-universal.tar.gz -C dist/macos-universal hello
 ```
+
+The release then has a fifth archive, `hello-macos-universal.tar.gz`. Like the
+others, it unpacks to `hello`.
 
 The workflow does not sign the macOS binaries with a Developer ID or notarize
 them, so macOS may refuse to open one that was downloaded with a browser.

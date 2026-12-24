@@ -10988,7 +10988,8 @@ if (dealtHere("fix")) {
 // expected stdout (empty for now). Other optional files:
 //   expected.err   compile must fail and stderr must contain this text
 //   expected.status  beside expected.err: the status the refused compile exits with, 1
-//                  (a diagnostic) without the file; 2 is a usage error. With it the
+//                  (a diagnostic) without the file; 2 is a usage error. Any other
+//                  value, or no expected.err, fails the case. With it the
 //                  compile runs with NISH_SYSROOT empty, and the case is a counted
 //                  skip where its `--target` is the host's own or the host is not
 //                  Linux, since what `--link --target` refuses depends on the host
@@ -11211,7 +11212,16 @@ const runLinkProgram = async (name) => {
     return record
   }
   const usageRefusal = fs.existsSync(side("expected.status"))
-  const refusedStatus = usageRefusal ? Number(read("expected.status")) : 1
+  const statusText = usageRefusal ? read("expected.status").trim() : "1"
+  if ((statusText !== "1" && statusText !== "2") || (usageRefusal && !fs.existsSync(side("expected.err")))) {
+    expect(
+      `link/${name}: expected.status is 1 or 2, beside an expected.err`,
+      false,
+      `expected.status: ${JSON.stringify(statusText)}`
+    )
+    return record
+  }
+  const refusedStatus = Number(statusText)
   if (usageRefusal && targetAt >= 0) {
     const hostTriple = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`
     if (process.platform !== "linux" || args[targetAt + 1] === hostTriple) {
@@ -18169,14 +18179,18 @@ export const main = (): i32 => {
       encoding: "utf8",
       env: env({ PATH: `${path.join(recipeDir(job), "bin")}${path.delimiter}${process.env.PATH}`, NISH_SYSROOT: "" }),
     })
-  const recipeTool = (job, name, script) =>
-    fs.writeFileSync(path.join(recipeDir(job), "bin", name), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
-  /** Runs the page's `job` on the example, and checks what it archived and that the page's checksum line accepts it. `note` ends each check's name. */
-  const recipeBuild = (job, nish = `exec '${NISH}' "$@"`, note = "") => {
-    const sumFile = `SHA256SUMS-${job}`
+  /** Makes the directory `job` is built in: the example, and the `tools` its PATH starts with, by name. */
+  const recipeCheckout = (job, tools) => {
     fs.mkdirSync(path.join(recipeDir(job), "bin"), { recursive: true })
     fs.copyFileSync(path.join(root, "examples/release-binaries/main.ts"), path.join(recipeDir(job), "main.ts"))
-    recipeTool(job, "nish", nish)
+    for (const [name, script] of Object.entries(tools)) {
+      fs.writeFileSync(path.join(recipeDir(job), "bin", name), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+    }
+  }
+  /** Runs the page's `job` on the example, and checks what it archived and that the page's checksum line accepts it. `note` ends each check's name. */
+  const recipeBuild = (job, tools = { nish: `exec '${NISH}' "$@"` }, note = "") => {
+    const sumFile = `SHA256SUMS-${job}`
+    recipeCheckout(job, tools)
     const built = recipeRun(job, recipeStep(job, "Build"))
     const archived = recipeRun(job, recipeStep(job, "Archive"))
     const release = path.join(recipeDir(job), "release")
@@ -18209,7 +18223,9 @@ export const main = (): i32 => {
   }
   /** Runs the macOS `Archive` step again with the page's universal-binary lines where the page puts them. */
   const recipeUniversal = () => {
-    const lines = `${recipeLine("lipo -create")}\n${recipeLine("hello-macos-universal")}\n`
+    const lines = ["mkdir dist/macos-universal", "lipo -create", "hello-macos-universal"]
+      .map((needle) => `${recipeLine(needle)}\n`)
+      .join("")
     const r = recipeRun("macos", `rm -r release\n${recipeStep("macos", "Archive").replace(/^cd release$/m, (cd) => lines + cd)}`)
     const sums = path.join(recipeDir("macos"), "release", "SHA256SUMS-macos")
     const listed = fs.existsSync(sums) ? fs.readFileSync(sums, "utf8") : ""
@@ -18217,14 +18233,26 @@ export const main = (): i32 => {
   }
   /** Whether a run of an unpacked binary exited 0 and named the machine it was built for. */
   const greets = (r, machine) => r.status === 0 && r.stdout === `hello from ${machine}\n`
-  // The page ends its statements with `;`, as every guide page does, and the formatted example does not.
+  // The page ends its statements with `;`, as every guide page does, and the
+  // formatted example does not. The example alone opens with a doc comment.
   const pageProgram = (/^```ts\n([\s\S]*?)^```/m.exec(recipe)?.[1] ?? "").replace(/;$/gm, "")
   check(
     "cross_link: the release guide's program is examples/release-binaries/main.ts",
     pageProgram.length > 0 &&
-      fs.readFileSync(path.join(root, "examples/release-binaries/main.ts"), "utf8").endsWith(pageProgram),
+      fs
+        .readFileSync(path.join(root, "examples/release-binaries/main.ts"), "utf8")
+        .replace(/^\/\*\*[\s\S]*?\*\/\n/, "") === pageProgram,
     pageProgram
   )
+  /** A counted skip for `what`, or a failure on CI's x86-64 Linux runner, which installs every tool this section uses. */
+  const lacking = (what, missing) => {
+    const text = `cross_link: ${what}: ${missing.join(", ")} not installed`
+    if (process.env.GITHUB_ACTIONS === "true" && process.platform === "linux" && process.arch === "x64") {
+      check(text, false, "CI installs these, and a skip there would read as a pass nobody ran")
+    } else {
+      skip(text)
+    }
+  }
 
   if (process.platform === "darwin") {
     // A Linux triple from macOS: refused before anything is compiled.
@@ -18288,12 +18316,12 @@ export const main = (): i32 => {
         only("x86_64", "arm64") && only("arm64", "x86_64")
       )
       const joined = recipeUniversal()
-      const universal = recipeRun("macos", "./hello-universal")
+      const universal = recipeRun("macos", "./dist/macos-universal/hello")
       check(
         "cross_link: the release guide's lipo command makes one binary for both architectures, and it runs",
         joined.ok &&
-          holds("recipe-macos/hello-universal", "x86_64") &&
-          holds("recipe-macos/hello-universal", "arm64") &&
+          holds("recipe-macos/dist/macos-universal/hello", "x86_64") &&
+          holds("recipe-macos/dist/macos-universal/hello", "arm64") &&
           greets(universal, `darwin ${process.arch}`),
         `${joined.detail}\n${detail(universal)}`
       )
@@ -18308,23 +18336,37 @@ export const main = (): i32 => {
       detail(mac)
     )
     if (!has("shasum")) {
-      skip("cross_link: the release guide's macos job with stand-in tools: shasum not installed")
+      lacking("the release guide's macos job with stand-in tools", ["shasum"])
     } else {
       // The stand-in's "binary" is the triple it was asked for, so what is unpacked says which build it came from.
-      recipeBuild(
-        "macos",
-        `[ "$*" = "main.ts --link $3 --target $5" ] || exit 2\necho "$5" > "$3"`,
-        " (stand-in nish)"
-      )
+      const nish = (triple) => `[ "$*" = "main.ts --link $3 --target $5" ] || exit 2\necho "${triple}" > "$3"`
+      // `-verify_arch` as the real one answers it, by its exit status, and `-create` as a concatenation.
+      const lipo = `case "$2 $#" in
+"-verify_arch 3") [ "$(sed 's/^aarch64/arm64/; s/-.*//' "$1")" = "$3" ] ;;
+"-output 5") [ "$1" = "-create" ] || exit 2; cat "$4" "$5" > "$3" ;;
+*) exit 2 ;;
+esac`
+      recipeBuild("macos", { nish: nish("$5"), lipo }, " (stand-in nish and lipo)")
+      // Nish 0.75.0 on a Mac ignores which macOS triple it is given.
+      for (const triple of ["aarch64-apple-darwin", "x86_64-apple-darwin"]) {
+        const job = `macos-only-${triple}`
+        recipeCheckout(job, { nish: nish(triple), lipo })
+        const built = recipeRun(job, recipeStep("macos", "Build"))
+        check(
+          `cross_link: the release guide's macos job fails when nish builds both binaries for ${triple} (stand-in nish and lipo)`,
+          built.status === 1 &&
+            ["x86_64", "arm64"].every((arch) => fs.existsSync(path.join(recipeDir(job), `dist/macos-${arch}/hello`))),
+          detail(built)
+        )
+      }
       const triples = recipeRun("macos", "cat download-x86_64/hello download-arm64/hello")
       check(
-        "cross_link: each of the release guide's macOS archives holds the build for its own triple (stand-in nish)",
+        "cross_link: each of the release guide's macOS archives holds the build for its own triple (stand-in nish and lipo)",
         triples.stdout === "x86_64-apple-darwin\naarch64-apple-darwin\n",
         detail(triples)
       )
-      recipeTool("macos", "lipo", `[ "$1 $2 $#" = "-create -output 5" ] || exit 2\ncat "$4" "$5" > "$3"`)
       const joined = recipeUniversal()
-      const inside = recipeRun("macos", "tar -xzOf release/hello-macos-universal.tar.gz hello-universal")
+      const inside = recipeRun("macos", "tar -xzOf release/hello-macos-universal.tar.gz hello")
       check(
         "cross_link: the release guide's universal binary is archived from both builds, and the sums list it (stand-in nish and lipo)",
         joined.ok && inside.stdout === triples.stdout,
@@ -18362,7 +18404,7 @@ export const main = (): i32 => {
       fs.existsSync(path.join("/usr", gnu, "lib", "libc.so")) ? "" : `/usr/${gnu}/lib/libc.so (libc6-dev-*-cross)`,
     ].filter((m) => m.length > 0)
     if (missing.length > 0) {
-      skip(`cross_link: the ${other} link and its qemu run: ${missing.join(", ")} not installed`)
+      lacking(`the ${other} link and its qemu run`, missing)
     } else {
       const input = path.join(crossDir, "input.txt")
       fs.writeFileSync(input, "one\ntwo lines\nthree\n\nfour, the longest line\n")
