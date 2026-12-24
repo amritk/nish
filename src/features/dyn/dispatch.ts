@@ -15,65 +15,12 @@
 
 import { FunctionSig, ROLE_METHOD, StructInfo } from "../../checker/program"
 import { Local, Scope, STORAGE_PARAM } from "../../checker/symbols"
-import { T_VOID, TypeTable } from "../../checker/types"
-import { checkSyntheticBody, RefModule } from "../fnrefs/places"
+import { TypeTable } from "../../checker/types"
+import { Builder, checkSyntheticBody, exposeMember, RefModule } from "../fnrefs/places"
 import { DynPlace, walkDynPlaces } from "./places"
 import { StringMap } from "../../support/map"
 import { basename } from "../../support/paths"
 import { Node, NodeKind } from "../../syntax/nodes"
-
-/** Builds a dispatcher's tree, numbering each node in its module's id space. */
-class DynBuilder {
-  module: RefModule
-
-  constructor(module: RefModule) {
-    this.module = module
-  }
-
-  node(kind: NodeKind, text: string, children: Node[]): Node {
-    const made = new Node(kind, 0, 0)
-    made.id = this.module.nodeCount
-    this.module.nodeCount = this.module.nodeCount + 1
-    made.text = text
-    made.children = children
-    return made
-  }
-
-  empty(): Node {
-    const none: Node[] = []
-    return this.node(NodeKind.Empty, "", none)
-  }
-
-  ident(name: string): Node {
-    const none: Node[] = []
-    return this.node(NodeKind.Ident, name, none)
-  }
-
-  /** The dispatcher's receiver. */
-  receiver(): Node {
-    const none: Node[] = []
-    return this.node(NodeKind.This, "", none)
-  }
-
-  /** `return this.$mk($a0, ...)`, or the call and a bare `return` when the result is `void`. */
-  arm(k: i32, arity: i32, returnType: i32): Node {
-    const args: Node[] = []
-    let i = 0
-    while (i < arity) {
-      args.push(this.ident(`$a${i}`))
-      i = i + 1
-    }
-    const callee = this.node(NodeKind.Member, `$m${k}`, [this.receiver()])
-    const call = this.node(NodeKind.Call, "", [callee, this.node(NodeKind.List, "", args)])
-    if (returnType === T_VOID) {
-      return this.node(NodeKind.Block, "", [
-        this.node(NodeKind.ExprStmt, "", [call]),
-        this.node(NodeKind.Return, "", [this.empty()]),
-      ])
-    }
-    return this.node(NodeKind.Block, "", [this.node(NodeKind.Return, "", [call])])
-  }
-}
 
 /** The struct `type` as the first module that registers it has it, `program`'s own first. */
 const structAnywhere = (modules: RefModule[], first: RefModule, type: i32): StructInfo | null => {
@@ -91,23 +38,6 @@ const structAnywhere = (modules: RefModule[], first: RefModule, type: i32): Stru
 }
 
 /**
- * A member another module defines is declared in this one, and one that
- * module does not export is given a symbol the link can reach, as WP51's
- * members are (`refHidden`).
- */
-const exposeMember = (module: RefModule, sig: FunctionSig): void => {
-  if (sig.definedIn(module.program.source)) {
-    return
-  }
-  if (!sig.exported && !sig.foreign()) {
-    sig.refHidden = true
-  }
-  if (module.program.externalInstanceNames.add(sig.name)) {
-    module.program.externalInstances.push(sig)
-  }
-}
-
-/**
  * The dispatcher of `method` (`I`'s signature) on `dynType`, defined in
  * `module` as `name`: `this` is the receiver and `$a0...` the arguments.
  */
@@ -120,43 +50,25 @@ const makeDynDispatcher = (
   members: FunctionSig[],
   tags: i32[]
 ): FunctionSig => {
-  const build = new DynBuilder(module)
+  const build = new Builder(module)
   const arity = method.paramTypes.length - 1
   const returnType = method.returnType
-  const paramNodes: Node[] = []
+  const none: Node[] = []
+  const callees: Node[] = []
   let i = 0
-  while (i < arity) {
-    paramNodes.push(build.node(NodeKind.Param, "", [build.ident(`$a${i}`), build.empty()]))
+  while (i < members.length) {
+    callees.push(build.node(NodeKind.Member, `$m${i}`, [build.node(NodeKind.This, "", none)]))
     i = i + 1
   }
-  let statements: Node[] = []
-  if (members.length === 1) {
-    statements = build.arm(0, arity, returnType).children
-  } else {
-    const clauses: Node[] = []
-    let k = 0
-    for (const tag of tags) {
-      const arm = build.arm(k, arity, returnType)
-      if (k === tags.length - 1) {
-        clauses.push(build.node(NodeKind.Default, "", [arm]))
-      } else {
-        const none: Node[] = []
-        const label = build.node(NodeKind.Number, `${tag}`, none)
-        clauses.push(build.node(NodeKind.Case, "", [label, arm]))
-      }
-      k = k + 1
-    }
-    const read = build.node(NodeKind.Member, "$tag", [build.receiver()])
-    statements.push(build.node(NodeKind.Switch, "", [read, build.node(NodeKind.List, "", clauses)]))
+  const read = build.node(NodeKind.Member, "$tag", [build.node(NodeKind.This, "", none)])
+  const body = build.body(read, callees, tags, arity, returnType)
+  const names: string[] = []
+  i = 0
+  while (i < arity) {
+    names.push(`$a${i}`)
+    i = i + 1
   }
-  const typeParams: Node[] = []
-  const arrow = build.node(NodeKind.Arrow, "", [
-    build.empty(),
-    build.node(NodeKind.List, "", paramNodes),
-    build.empty(),
-    build.node(NodeKind.Block, "", statements),
-    build.node(NodeKind.List, "", typeParams),
-  ])
+  const arrow = build.arrow(names, body)
   const ctx = module.ctx
   const fn = new FunctionSig(name, name, arrow)
   fn.origin = ctx.source
@@ -166,9 +78,9 @@ const makeDynDispatcher = (
   fn.owner = owner
   fn.returnType = returnType
   fn.dynDispatcher = true
-  fn.dynMembers = members
   fn.dynTags = tags
-  // WP51's escape-join check judges the call through the members it reaches (§2.5).
+  // The arms call these (`checkDynArm`), and WP51's escape-join check judges
+  // the call through them (§2.5).
   fn.refMembers = members
   const scope = new Scope(null)
   scope.declare(new Local("this", dynType, false, STORAGE_PARAM))
@@ -183,7 +95,9 @@ const makeDynDispatcher = (
     i = i + 1
   }
   module.growTables()
-  checkSyntheticBody(module, fn, members, scope)
+  // An arm names its member as `this.$mk`, so the body has no `$mk` to bind.
+  const unbound: FunctionSig[] = []
+  checkSyntheticBody(module, fn, unbound, scope)
   module.program.functions.push(fn)
   return fn
 }
@@ -337,8 +251,8 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
       let k = 0
       for (const cls of classes) {
         const reaches = place === null || place.classes.indexOf(cls) >= 0
-        const member = dynMethodOf(modules, module, cls, name)
-        if (reaches && member !== null) {
+        const member: FunctionSig | null = reaches ? dynMethodOf(modules, module, cls, name) : null
+        if (member !== null) {
           members.push(member)
           tags.push(k + 1)
           set.push(`${k + 1}`)
@@ -364,7 +278,7 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
         }
         // With one class in the whole program the value is the class's own
         // pointer, so no dispatcher or tag stands between it and the call.
-        if (classes.length > 1) {
+        if (table.dynSole(iface) < 0) {
           dispatcher = makeDynDispatcher(
             module,
             `$dyn.${m}.${table.symbolOf(iface)}.${name}.${made.length}`,

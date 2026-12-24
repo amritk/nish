@@ -388,9 +388,9 @@ export class DebugInfo {
    */
   dynValue(type: i32): string {
     const iface = this.table.dynInterface(type)
-    const members = this.table.dynMembersOf(iface)
-    if (members.length === 1) {
-      return this.typeRef(members[0])
+    const sole = this.table.dynSole(iface)
+    if (sole >= 0) {
+      return this.typeRef(sole)
     }
     const ref = this.module.reserveMetadata()
     const tag = this.member("tag", ref, this.typeRef(T_I32), 32, 0, "", 0)
@@ -829,8 +829,8 @@ export class DebugInfo {
     // WP51 §5.3: a reference's dispatcher is shared by every call whose set is
     // the same, so it has no source line of its own: it is artificial, and its
     // code carries line 0 in its own scope, the convention for generated code.
-    this.synthetic = sig.dispatcher || sig.dynDispatcher
-    const line = sig.dispatcher || sig.dynDispatcher ? 0 : this.lineOf(this.source, sig.decl)
+    this.synthetic = sig.isDispatcher()
+    const line = this.synthetic ? 0 : this.lineOf(this.source, sig.decl)
     const types: string[] = []
     if (artificial) {
       types.push(this.typeRef(T_I32))
@@ -851,9 +851,7 @@ export class DebugInfo {
     // A method's `sourceName` already reads `Owner.method`.
     const printed = name.length > 0 ? name : sig.sourceName
     const flags =
-      artificial || sig.dispatcher || sig.dynDispatcher
-        ? "DIFlagPrototyped | DIFlagArtificial"
-        : "DIFlagPrototyped"
+      artificial || sig.isDispatcher() ? "DIFlagPrototyped | DIFlagArtificial" : "DIFlagPrototyped"
     const spFlags =
       fn.linkage === "internal" ? "DISPFlagDefinition | DISPFlagLocalToUnit" : "DISPFlagDefinition"
     this.subprogram = this.module.addMetadata(

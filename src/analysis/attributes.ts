@@ -2372,8 +2372,8 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
  */
 const pointerTarget = (table: TypeTable, type: i32): i32 => {
   if (table.hasDyn && table.isDyn(type)) {
-    const members = table.dynMembersOf(table.dynInterface(type))
-    return members.length === 1 ? members[0] : type
+    const sole = table.dynSole(table.dynInterface(type))
+    return sole >= 0 ? sole : type
   }
   return type
 }
@@ -5436,7 +5436,7 @@ const collectStatedFacts = (
   // (`emitTagCheck`). Its body, a `switch` of direct calls, says neither.
   if (sig.dispatcher && sig.refMembers.length === 0) {
     facts.hasTrap = true
-  } else if ((sig.dispatcher || sig.dynDispatcher) && opts.profile === "debug") {
+  } else if (sig.isDispatcher() && opts.profile === "debug") {
     const tail: string[] = []
     panicTailCallees(tail)
     collector.addCallees(tail)

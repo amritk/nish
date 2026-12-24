@@ -19,10 +19,7 @@ import { Local, STORAGE_PARAM } from "../../checker/symbols"
 import { TypeTable } from "../../checker/types"
 import { StringMap } from "../../support/map"
 import { Node, NodeKind } from "../../syntax/nodes"
-import { copiedBody, RefModule } from "../fnrefs/places"
-
-/** Whether `op` stores its right side into its left. */
-const isStore = (op: string): boolean => op === "=" || op === "??=" || op === "||=" || op === "&&="
+import { copiedBody, isRefAssignment, RefModule } from "../fnrefs/places"
 
 /** The classes that reach one place, each with the first conversion that brought it there. */
 export class DynPlace {
@@ -115,7 +112,7 @@ export class DynPlaces {
   /** The index in `functions` of the last one with a given symbol, and the one before it in `sameName`. */
   byName: StringMap
   sameName: i32[]
-  locals: Local[]
+  /** The place of each local but a parameter, at its `Local.place`. */
   localPlaces: DynPlace[]
   /** The copies between places: `edgeFrom[e]` is stored into `edgeInto[e]`. */
   edgeFrom: DynPlace[]
@@ -147,7 +144,6 @@ export class DynPlaces {
     this.functions = []
     this.byName = new StringMap()
     this.sameName = []
-    this.locals = []
     this.localPlaces = []
     this.edgeFrom = []
     this.edgeInto = []
@@ -170,6 +166,12 @@ export class DynPlaces {
     return type >= 0 && this.table.isDyn(type) ? this.table.dynInterface(type) : -1
   }
 
+  /** Whether a parameter of `sig` is a `Dyn<I>`. */
+  takesDyn(sig: FunctionSig): boolean {
+    const table = this.table
+    return sig.paramTypes.some((type) => table.isDyn(type))
+  }
+
   /** The record of `sig`, or `null` when there is none or no `Dyn<I>` is in its signature. */
   functionOf(sig: FunctionSig | null): DynFunction | null {
     if (sig === null) {
@@ -182,8 +184,11 @@ export class DynPlaces {
       }
       at = this.sameName[at]
     }
-    const made = new DynFunction(sig)
     const result = this.ifaceOf(sig.returnType)
+    if (result < 0 && !this.takesDyn(sig)) {
+      return null
+    }
+    const made = new DynFunction(sig)
     if (result >= 0) {
       made.returns = new DynPlace(result, false)
     }
@@ -195,9 +200,6 @@ export class DynPlaces {
         made.places.push(new DynPlace(iface, false))
       }
       i = i + 1
-    }
-    if (made.returns === null && made.params.length === 0) {
-      return null
     }
     this.sameName.push(this.byName.get(sig.name, -1))
     this.byName.set(sig.name, this.functions.length)
@@ -241,15 +243,11 @@ export class DynPlaces {
       this.lost = true
       return new DynPlace(iface, false)
     }
-    let i = 0
-    while (i < this.locals.length) {
-      if (this.locals[i] === source) {
-        return this.localPlaces[i]
-      }
-      i = i + 1
+    if (source.place >= 0 && source.place < this.localPlaces.length) {
+      return this.localPlaces[source.place]
     }
     const made = new DynPlace(iface, false)
-    this.locals.push(source)
+    source.place = this.localPlaces.length
     this.localPlaces.push(made)
     return made
   }
@@ -319,17 +317,12 @@ export class DynPlaces {
     const args = given.children
     // A method's or constructor's `this` is its parameter 0.
     const self = owner.sig.paramNames.length > 0 && owner.sig.paramNames[0] === "this" ? 1 : 0
+    // After a spread, an argument's position is not its parameter's.
+    const written = !args.some((arg: Node): boolean => arg.kind === NodeKind.Spread)
     let k = 0
     while (k < owner.params.length) {
       const at = owner.params[k] - self
       const place = owner.places[k]
-      let written = true
-      let i = 0
-      while (i < args.length) {
-        // After a spread, an argument's position is not its parameter's.
-        written = written && args[i].kind !== NodeKind.Spread
-        i = i + 1
-      }
       if (written && at >= 0 && at < args.length) {
         this.flow(args[at], place)
       } else {
@@ -359,7 +352,7 @@ export class DynPlaces {
         while (target.kind === NodeKind.Paren) {
           target = target.children[0]
         }
-        if (isStore(node.text) && target.kind === NodeKind.Ident) {
+        if (isRefAssignment(node.text) && target.kind === NodeKind.Ident) {
           const local = this.nodeLocals[target.id]
           if (local !== null && this.localIface(target) >= 0) {
             this.flow(node.children[1], this.localPlace(local, this.localIface(target)))

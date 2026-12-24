@@ -167,6 +167,7 @@ struct TypeTable (class) size=248 align=8 exported
   method dynInterface -> @TypeTable.dynInterface
   method addDynMember -> @TypeTable.addDynMember
   method dynMembersOf -> @TypeTable.dynMembersOf
+  method dynSole -> @TypeTable.dynSole
   method fnRefWidth -> @TypeTable.fnRefWidth
   method widenFnRef -> @TypeTable.widenFnRef
   method anyClosure -> @TypeTable.anyClosure
@@ -860,6 +861,14 @@ function TypeTable.dynMembersOf(this: TypeTable, iface: i32): i32[] -> @TypeTabl
   pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
+function TypeTable.dynSole(this: TypeTable, iface: i32): i32 -> @TypeTable.dynSole [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: iface
+  calls: TypeTable.dynMembersOf
+  pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.dynMembersOf#0
+  stackSites=0 stackLocals=0
+  local +0:11 members: i32[] (const)
+  callee +0:21 TypeTable.dynMembersOf -> @TypeTable.dynMembersOf
 function TypeTable.fnRefWidth(this: TypeTable, type: i32): i32 -> @TypeTable.fnRefWidth [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -1280,16 +1289,16 @@ function TypeTable.travelsAsArms(this: TypeTable, type: i32, abi: i32): boolean 
   stackSites=0 stackLocals=0
   callee +0:32 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
 function TypeTable.dynLlvmType(this: TypeTable, iface: i32): string -> @TypeTable.dynLlvmType [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.llvmType
   escaping: iface
-  calls: TypeTable.dynMembersOf TypeTable.llvmType nish_str_concat
-  pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.dynMembersOf#0 TypeTable.llvmType#0 TypeTable.llvmType#0
+  calls: TypeTable.dynSole TypeTable.llvmType nish_str_concat
+  pointer this: size=248 writesThrough=false captured=false passedTo=TypeTable.dynSole#0 TypeTable.llvmType#0 TypeTable.llvmType#0
   stackSites=0 stackLocals=0
-  local +0:11 members: i32[] (const)
-  callee +0:21 TypeTable.dynMembersOf -> @TypeTable.dynMembersOf
-  callee +1:35 TypeTable.llvmType -> @TypeTable.llvmType
-  callee +1:73 TypeTable.llvmType -> @TypeTable.llvmType
+  local +0:11 sole: i32 (const)
+  callee +0:18 TypeTable.dynSole -> @TypeTable.dynSole
+  callee +1:24 TypeTable.llvmType -> @TypeTable.llvmType
+  callee +1:56 TypeTable.llvmType -> @TypeTable.llvmType
 function TypeTable.llvmType(this: TypeTable, type: i32): string -> @TypeTable.llvmType [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.llvmType

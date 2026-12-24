@@ -1212,6 +1212,15 @@ export class TypeTable {
   }
 
   /**
+   * The one class ever converted to `Dyn<iface>`, whose own pointer the value
+   * then is (WP60 §2.3), or -1 when there are several or none.
+   */
+  dynSole(iface: i32): i32 {
+    const members = this.dynMembersOf(iface)
+    return members.length === 1 ? members[0] : -1
+  }
+
+  /**
    * WP93 S4: the capture slots a reference of `type` carries after its tag,
    * looked through `| null`; 0 for a bare tag and for any other type.
    */
@@ -1762,8 +1771,8 @@ export class TypeTable {
 
   /** The LLVM type of a `Dyn<iface>`: a set of one is its member's pointer, untagged (§2.3). */
   dynLlvmType(iface: i32): string {
-    const members = this.dynMembersOf(iface)
-    return members.length === 1 ? this.llvmType(members[0]) : `{ i32, ${this.llvmType(iface)} }`
+    const sole = this.dynSole(iface)
+    return sole >= 0 ? this.llvmType(sole) : `{ i32, ${this.llvmType(iface)} }`
   }
 
   /** The LLVM textual type. A nullable is its inner type: `null` is a pointer value, not a type. */

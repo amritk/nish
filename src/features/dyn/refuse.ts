@@ -7,14 +7,18 @@
 
 import { CheckContext } from "../../checker/context"
 import { Node } from "../../syntax/nodes"
+import { rejectStoredMask } from "../simd/simd"
 import { dynAcrossAbi, dynStored } from "./messages"
 
 /**
- * Refuse `type` when it holds a `Dyn<I>` and stands where it would be
- * stored. `place` reads as the rest of "storing one in ...". Answers true
- * when it refused.
+ * Refuse `type` when it holds a value that may not be stored, a `simd` mask or
+ * a `Dyn<I>`, and stands where it would be. `place` reads as the rest of
+ * "storing one in ...". Answers true when it refused.
  */
-export const rejectStoredDyn = (ctx: CheckContext, type: i32, place: string, node: Node): boolean => {
+export const rejectStored = (ctx: CheckContext, type: i32, place: string, node: Node): boolean => {
+  if (rejectStoredMask(ctx, type, place, node)) {
+    return true
+  }
   const dyn = ctx.table.findDyn(type)
   if (dyn < 0) {
     return false

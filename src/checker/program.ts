@@ -167,10 +167,12 @@ export class FunctionSig {
    * is artificial, and only its body may read `.$tag` or narrow a `Dyn<I>`.
    */
   dynDispatcher: boolean
-  /** WP60: a `Dyn<I>` dispatcher's members' methods, in tag order, beside their tags. */
-  dynMembers: FunctionSig[]
+  /** WP60: the tags of a `Dyn<I>` dispatcher's members, beside `refMembers`, which holds their methods. */
   dynTags: i32[]
-  /** WP51: a dispatcher's members, in tag order: the arm for tag `members[k].refTag`. */
+  /**
+   * WP51: a dispatcher's members, in tag order: the arm for tag
+   * `members[k].refTag`, or `dynTags[k]` in a `Dyn<I>` dispatcher.
+   */
   refMembers: FunctionSig[]
   /** WP51: this function's number among the places of `src/features/fnrefs/places.ts`, or -1 before it has one. */
   refPlace: i32
@@ -404,6 +406,11 @@ export class FunctionSig {
     return (this.decl.flags & FLAG_FOREIGN) !== 0
   }
 
+  /** Whether the compiler wrote this to switch over a set: a reference's dispatcher (WP51) or a `Dyn<I>`'s (WP60). */
+  isDispatcher(): boolean {
+    return this.dispatcher || this.dynDispatcher
+  }
+
   /**
    * WP49: `async function` or `async (...) =>` — a function a call reaches
    * only through `await`, `spawn` or `awaitAll` (`src/features/async/check.ts`).
@@ -457,7 +464,6 @@ export class FunctionSig {
     this.callback = false
     this.dispatcher = false
     this.dynDispatcher = false
-    this.dynMembers = []
     this.dynTags = []
     this.refMembers = []
     this.refPlace = -1

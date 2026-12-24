@@ -19,26 +19,21 @@ const outsideSetMessage = (shown: string): string => `a \`${shown}\` holds a cla
  */
 export const emitDynConversion = (emitter: Emitter, value: string, from: i32, to: i32): string => {
   const { table, fn } = emitter
-  const single = table.isDyn(to)
-    ? table.dynMembersOf(table.dynInterface(to)).length === 1
-    : table.dynMembersOf(table.dynInterface(from)).length === 1
+  const iface = table.dynInterface(table.isDyn(to) ? to : from)
+  const sole = table.dynSole(iface)
   if (table.isDyn(to)) {
-    if (single) {
+    if (sole >= 0) {
       return value
     }
     const ty = emitter.llvm(to)
-    const iface = table.dynInterface(to)
     const tag = table.dynMembersOf(iface).indexOf(from) + 1
     const object = fn.emitValue(`bitcast ${emitter.llvm(from)} ${value} to ${emitter.llvm(iface)}`)
     const tagged = fn.emitValue(`insertvalue ${ty} undef, i32 ${tag}, 0`)
     return fn.emitValue(`insertvalue ${ty} ${tagged}, ${emitter.llvm(iface)} ${object}, 1`)
   }
-  const iface = table.dynInterface(from)
-  if (single) {
+  if (sole >= 0) {
     // The member's own pointer: read as `I` or as the member itself.
-    return to === table.dynMembersOf(iface)[0]
-      ? value
-      : fn.emitValue(`bitcast ${emitter.llvm(from)} ${value} to ${emitter.llvm(to)}`)
+    return to === sole ? value : fn.emitValue(`bitcast ${emitter.llvm(from)} ${value} to ${emitter.llvm(to)}`)
   }
   const object = fn.emitValue(`extractvalue ${emitter.llvm(from)} ${value}, 1`)
   if (iface === to) {
@@ -64,12 +59,13 @@ export const emitDynEquality = (
   negate: boolean
 ): string => {
   const cmp = negate ? "icmp ne" : "icmp eq"
-  if (emitter.table.dynMembersOf(emitter.table.dynInterface(type)).length === 1) {
+  const iface = emitter.table.dynInterface(type)
+  if (emitter.table.dynSole(iface) >= 0) {
     return emitter.fn.emitValue(`${cmp} ${emitter.llvm(type)} ${lhs}, ${rhs}`)
   }
   const left = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${lhs}, 1`)
   const right = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${rhs}, 1`)
-  const ptr = emitter.llvm(emitter.table.dynInterface(type))
+  const ptr = emitter.llvm(iface)
   return emitter.fn.emitValue(`${cmp} ${ptr} ${left}, ${right}`)
 }
 

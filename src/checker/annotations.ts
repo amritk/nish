@@ -16,7 +16,7 @@
 
 import { containerMessage as secretContainerMessage } from "../features/secret/secret"
 import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
-import { rejectStoredDyn } from "../features/dyn/refuse"
+import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
 import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
@@ -160,10 +160,7 @@ const elementType = (node: Node, ctx: CheckContext): i32 => {
   if (rejectForeignPointer(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, elem, "an array element", node)) {
-    return T_ERROR
-  }
-  if (rejectStoredDyn(ctx, elem, "an array element", node)) {
+  if (rejectStored(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
   if (rejectLayoutElement(ctx, elem, node)) {

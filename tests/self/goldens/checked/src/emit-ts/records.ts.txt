@@ -195,6 +195,15 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @Compilation.checkBuilders$arrow0
+function map<FunctionSig, i32, (member) => ...>(xs: readonly FunctionSig[], f: void): i32[] -> @nish.map$$FunctionSig$i32$fn.21.makeDispatcher$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: makeDispatcher$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (member) => ... -> @makeDispatcher$arrow0
 function map<i32, string, (tag) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.20.recordDynSite$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow recordDynSite$arrow0
@@ -204,6 +213,22 @@ function map<i32, string, (tag) => ...>(xs: readonly i32[], f: void): string[] -
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @recordDynSite$arrow0
+function some<i32, (type) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.25.DynPlaces.takesDyn$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: DynPlaces.takesDyn$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (type) => ... -> @DynPlaces.takesDyn$arrow0
+function some<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.25.DynPlaces.scanArgs$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: DynPlaces.scanArgs$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (arg) => ... -> @DynPlaces.scanArgs$arrow0
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0

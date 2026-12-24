@@ -35,7 +35,7 @@ import { CheckContext } from "./context"
 import { COMPACT_SPECIFIER, isCompactExport } from "./nish-modules"
 import { JSON_OPTIONS, checkJsonOptions, noteJsonOptions } from "../features/json/typed"
 import { rejectStoredMask } from "../features/simd/simd"
-import { rejectStoredDyn } from "../features/dyn/refuse"
+import { rejectStored } from "../features/dyn/refuse"
 import { deferExportedLayout, rejectForeignPointer, resolveType } from "./annotations"
 import { annotationSpelling } from "./arrays"
 import {
@@ -940,9 +940,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
     return
   } else if (rejectOpaque(ctx, type, "a field", decl.children[1])) {
     return
-  } else if (rejectStoredMask(ctx, type, "a field", decl.children[1])) {
-    return
-  } else if (rejectStoredDyn(ctx, type, "a field", decl.children[1])) {
+  } else if (rejectStored(ctx, type, "a field", decl.children[1])) {
     return
   } else if (owner.exported) {
     deferExportedLayout(ctx, type, "a field of an exported class or interface", decl.children[1])
@@ -2416,19 +2414,19 @@ export const referencedStructTypes = (table: TypeTable, info: StructInfo, out: i
 }
 
 /**
- * The class `from` names when it may become the `Dyn<I>` `want`: a class,
- * not an interface, that declares `implements I`. `null` otherwise.
+ * Whether `from` may become the `Dyn<I>` `want`: it is a class, not an
+ * interface, that declares `implements I`.
  */
-const dynMemberOf = (ctx: CheckContext, from: i32, want: i32): StructInfo | null => {
+const becomesDyn = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (!ctx.table.isStruct(from)) {
-    return null
+    return false
   }
   const source = ctx.program.structByType(from)
   const wanted = ctx.program.structByType(ctx.table.dynInterface(want))
   if (source === null || wanted === null || source.kind !== STRUCT_CLASS) {
-    return null
+    return false
   }
-  return implementsDeclaration(source, wanted) ? source : null
+  return implementsDeclaration(source, wanted)
 }
 
 /**
@@ -2451,7 +2449,7 @@ export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   // `Dyn<I>` back to `I`, which drops the tag.
   if (ctx.table.hasDyn) {
     if (ctx.table.isDyn(want)) {
-      return dynMemberOf(ctx, from, want) !== null
+      return becomesDyn(ctx, from, want)
     }
     if (ctx.table.isDyn(from)) {
       // Only a `$dyn.` dispatcher's arm narrows to a member class: the tag it

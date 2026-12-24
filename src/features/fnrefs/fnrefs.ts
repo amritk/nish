@@ -606,8 +606,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       const entry = program.isEntry && main !== null && sig === main
       if (
         !sig.definedIn(program.source) ||
-        sig.dispatcher ||
-        sig.dynDispatcher ||
+        sig.isDispatcher() ||
         sig.compileTimeOnly() ||
         (!sig.foreign() && (!rootPackage || !hostVisible(mode, exported, entry)))
       ) {

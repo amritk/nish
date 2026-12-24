@@ -724,7 +724,7 @@ const checkDynCall = (
 
 /**
  * WP60: `this.$m<k>(args)` in a `$dyn.` dispatcher's arm, a direct call of the
- * member `dynMembers[k]`. The tag the switch read says which class the value
+ * member `refMembers[k]`. The tag the switch read says which class the value
  * holds, so the receiver narrows to it. It is a method call, so every analysis
  * numbers its receiver and its arguments as it does any other method's.
  */
@@ -736,7 +736,7 @@ const checkDynArm = (
   receiver: i32,
   scope: Scope
 ): i32 => {
-  const members = ctx.current?.dynMembers ?? []
+  const members = ctx.current?.refMembers ?? []
   let k = 0
   for (const member of members) {
     if (access.text === `$m${k}`) {

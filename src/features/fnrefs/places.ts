@@ -37,7 +37,8 @@ import { Local, Scope, STORAGE_PARAM } from "../../checker/symbols"
 import { T_ERROR, T_I32, T_VOID, TypeTable } from "../../checker/types"
 
 /** Whether `op` stores a reference into its left side: `=` or a logical assignment. */
-const isRefAssignment = (op: string): boolean => op === "=" || op === "??=" || op === "||=" || op === "&&="
+export const isRefAssignment = (op: string): boolean =>
+  op === "=" || op === "??=" || op === "||=" || op === "&&="
 
 const isIdentity = (op: string): boolean => op === "===" || op === "!==" || op === "==" || op === "!="
 
@@ -941,7 +942,7 @@ const numberMembers = (pass: RefPass, modules: RefModule[]): void => {
 }
 
 /** Builds a dispatcher's tree, numbering each node in its module's id space. */
-class Builder {
+export class Builder {
   module: RefModule
 
   constructor(module: RefModule) {
@@ -967,15 +968,15 @@ class Builder {
     return this.node(NodeKind.Ident, name, none)
   }
 
-  /** `return $mk($a0, ...)`, or the call and a bare `return` when the result is `void`. */
-  arm(k: i32, arity: i32, returnType: i32): Node {
+  /** `return callee($a0, ...)`, or the call and a bare `return` when the result is `void`. */
+  arm(callee: Node, arity: i32, returnType: i32): Node {
     const args: Node[] = []
     let i = 0
     while (i < arity) {
       args.push(this.ident(`$a${i}`))
       i = i + 1
     }
-    const call = this.node(NodeKind.Call, "", [this.ident(`$m${k}`), this.node(NodeKind.List, "", args)])
+    const call = this.node(NodeKind.Call, "", [callee, this.node(NodeKind.List, "", args)])
     if (returnType === T_VOID) {
       return this.node(NodeKind.Block, "", [
         this.node(NodeKind.ExprStmt, "", [call]),
@@ -983,6 +984,53 @@ class Builder {
       ])
     }
     return this.node(NodeKind.Block, "", [this.node(NodeKind.Return, "", [call])])
+  }
+
+  /**
+   * A dispatcher's body: a `switch` on `read` that calls `callees[k]` for tag
+   * `tags[k]`, the last as its `default`, so it has no way out but a call
+   * (WP51 §2.3). One callee is its call alone, and none is no statement.
+   */
+  body(read: Node, callees: Node[], tags: i32[], arity: i32, returnType: i32): Node {
+    if (callees.length === 1) {
+      return this.arm(callees[0], arity, returnType)
+    }
+    const statements: Node[] = []
+    const clauses: Node[] = []
+    let k = 0
+    while (k < callees.length && k < tags.length) {
+      const arm = this.arm(callees[k], arity, returnType)
+      if (k === callees.length - 1) {
+        clauses.push(this.node(NodeKind.Default, "", [arm]))
+      } else {
+        const none: Node[] = []
+        const label = this.node(NodeKind.Number, `${tags[k]}`, none)
+        clauses.push(this.node(NodeKind.Case, "", [label, arm]))
+      }
+      k = k + 1
+    }
+    if (clauses.length > 0) {
+      statements.push(this.node(NodeKind.Switch, "", [read, this.node(NodeKind.List, "", clauses)]))
+    }
+    return this.node(NodeKind.Block, "", statements)
+  }
+
+  /** The dispatcher itself: an arrow of `body` over untyped parameters named `names`. */
+  arrow(names: string[], body: Node): Node {
+    const params: Node[] = []
+    let i = 0
+    while (i < names.length) {
+      params.push(this.node(NodeKind.Param, "", [this.ident(names[i]), this.empty()]))
+      i = i + 1
+    }
+    const typeParams: Node[] = []
+    return this.node(NodeKind.Arrow, "", [
+      this.empty(),
+      this.node(NodeKind.List, "", params),
+      this.empty(),
+      body,
+      this.node(NodeKind.List, "", typeParams),
+    ])
   }
 }
 
@@ -1004,43 +1052,21 @@ const makeDispatcher = (
   const build = new Builder(module)
   const params = table.fnRefParamsOf(type)
   const returnType = table.fnRefResultOf(type)
-  const paramNodes: Node[] = [build.node(NodeKind.Param, "", [build.ident("$t"), build.empty()])]
+  const callees: Node[] = []
   let i = 0
-  while (i < params.length) {
-    paramNodes.push(build.node(NodeKind.Param, "", [build.ident(`$a${i}`), build.empty()]))
+  while (i < members.length) {
+    callees.push(build.ident(`$m${i}`))
     i = i + 1
   }
-  const statements: Node[] = []
-  if (members.length === 1) {
-    for (const statement of build.arm(0, params.length, returnType).children) {
-      statements.push(statement)
-    }
-  } else if (members.length > 1) {
-    const clauses: Node[] = []
-    let k = 0
-    for (const member of members) {
-      const arm = build.arm(k, params.length, returnType)
-      if (k === members.length - 1) {
-        clauses.push(build.node(NodeKind.Default, "", [arm]))
-      } else {
-        const none: Node[] = []
-        const label = build.node(NodeKind.Number, `${member.refTag}`, none)
-        clauses.push(build.node(NodeKind.Case, "", [label, arm]))
-      }
-      k = k + 1
-    }
-    statements.push(
-      build.node(NodeKind.Switch, "", [build.ident("$t"), build.node(NodeKind.List, "", clauses)])
-    )
+  const tags = members.map((member: FunctionSig): i32 => member.refTag)
+  const body = build.body(build.ident("$t"), callees, tags, params.length, returnType)
+  const names: string[] = ["$t"]
+  i = 0
+  while (i < params.length) {
+    names.push(`$a${i}`)
+    i = i + 1
   }
-  const typeParams: Node[] = []
-  const arrow = build.node(NodeKind.Arrow, "", [
-    build.empty(),
-    build.node(NodeKind.List, "", paramNodes),
-    build.empty(),
-    build.node(NodeKind.Block, "", statements),
-    build.node(NodeKind.List, "", typeParams),
-  ])
+  const arrow = build.arrow(names, body)
   const ctx = module.ctx
   const fn = new FunctionSig(name, name, arrow)
   fn.origin = ctx.source
@@ -1053,7 +1079,7 @@ const makeDispatcher = (
   const scope = new Scope(null)
   const tag = new Local("$t", T_I32, false, STORAGE_PARAM)
   scope.declare(tag)
-  fn.paramNames.push("$t")
+  fn.paramNames = names
   // A reference type that holds a closure passes its tag and environment
   // together; the emitter takes the tag out for the switch (WP93 S4).
   fn.paramTypes.push(table.fnRefWidth(type) > 0 ? type : T_I32)
@@ -1062,7 +1088,6 @@ const makeDispatcher = (
     const param = params[i]
     const local = new Local(`$a${i}`, param, false, STORAGE_PARAM)
     scope.declare(local)
-    fn.paramNames.push(`$a${i}`)
     fn.paramTypes.push(param)
     i = i + 1
   }
@@ -1338,7 +1363,7 @@ const slotStandIn = (pass: RefPass, sig: FunctionSig, place: i32): FunctionSig |
  * module does not export is given a symbol the link can reach (`refHidden`),
  * which keeps its entry facts, unlike a `hidden` instantiation's (§2.3).
  */
-const exposeMember = (module: RefModule, sig: FunctionSig): void => {
+export const exposeMember = (module: RefModule, sig: FunctionSig): void => {
   if (sig.definedIn(module.program.source)) {
     return
   }
