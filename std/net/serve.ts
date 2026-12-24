@@ -1348,9 +1348,9 @@ class ServeConns {
 
   /**
    * Reads the wall clock for the `Date` of every answer until the next call:
-   * once a turn, and after each send of the output that more answers may
-   * follow in the turn. The answers between two readings share one `Date`,
-   * which is as old as the handlers that ran since it was read.
+   * once a turn, after a full batch, and after a send `driveOn` makes on its
+   * own, but not after a held write `next` sends. Answers between two readings
+   * share one `Date`, as old as the handlers that ran since it was read.
    */
   pinDate(): void {
     this.server.date.pin(toI64(Date.now()))
@@ -2135,8 +2135,8 @@ export const serveOn = async (
     // Each pass answers what the tasks wrote and takes what the connections
     // queued: a pipelined request is queued once the one before it is
     // answered, so a burst on a connection is taken and answered in request
-    // order within this turn, and the answers are sent together. Those sent
-    // together share one clock reading as their `Date` (`ServeConns.pinDate`).
+    // order within this turn, and the answers are sent together. The answers
+    // between two clock readings share one `Date` (`ServeConns.pinDate`).
     let moved: boolean = true
     while (moved || st.fresh) {
       moved = false

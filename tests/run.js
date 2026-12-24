@@ -64526,7 +64526,7 @@ if (!only || "net_serve_many_bursts".includes(only) || only.startsWith("net_serv
       encoding: "utf8",
       timeout: 120_000,
     })
-    const failed = so.status !== 0 ? so : built.status !== 0 ? built : null
+    const failed = [so, built].find((step) => step.status !== 0) ?? null
     const run = failed ?? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, env: { ...process.env, LD_PRELOAD: clocks } })
     const read = /^clocks: (\d+) wall, (\d+) monotonic$/m.exec(run.stderr)
     check(
