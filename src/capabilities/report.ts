@@ -907,13 +907,105 @@ export const programInterpreter = (program: string): string | null => {
   return null
 }
 
+/** The capabilities `f` exercises itself, through no call. */
+const directCaps = (f: FunctionFacts): i32 => {
+  let mask = 0
+  let c = 0
+  while (c < CAPABILITY_COUNT && c < f.capDist.length) {
+    if ((f.caps & (1 << c)) !== 0 && f.capDist[c] === 0) {
+      mask = mask | (1 << c)
+    }
+    c = c + 1
+  }
+  return mask
+}
+
+/** Whether function `k` of `index` is in one of the root package's own files. */
+const isRootFile = (
+  compilation: Compilation,
+  index: FunctionIndex,
+  reach: DependencyReach,
+  k: i32
+): boolean => {
+  if (k < 0 || k >= index.sigModules.length) {
+    return false
+  }
+  const m = index.sigModules[k]
+  return (
+    m >= 0 &&
+    m < compilation.modules.length &&
+    m < reach.packageOf.length &&
+    reach.packageOf[m] < 0 &&
+    !isOutside(reach, m) &&
+    !isLibrary(compilation, compilation.modules[m])
+  )
+}
+
+/** Whether `program` keeps state between calls: a module storage (docs/LANGUAGE.md, "Module storage"). */
+const keepsState = (program: CheckedProgram): boolean =>
+  program.constantList.some((constant) => constant.storage)
+
+/**
+ * What the values in `handed` reach: declarations of modules in no package
+ * that a call in the root's own files calls without naming them. No call is
+ * followed into a dependency. The caller takes away what a dependency, a
+ * library function or a method call may be what uses, and here nothing is
+ * answered once the walk meets a module in no package that keeps state: what
+ * the value then does is not decided by the call alone, so it is not known
+ * to be the root's. The same goes for a value that carries captures, which is
+ * never in `handed`.
+ */
+const handedReach = (
+  compilation: Compilation,
+  facts: FactsTable,
+  index: FunctionIndex,
+  reach: DependencyReach,
+  handed: FunctionSig[]
+): i32 => {
+  const seen = new StringMap()
+  let mask = 0
+  while (handed.length > 0) {
+    const sig = handed[handed.length - 1]
+    handed.pop()
+    const at = index.bySymbol.get(sig.name, -1)
+    const m = at >= 0 && at < index.sigModules.length ? index.sigModules[at] : -1
+    const f = facts.get(sig.name)
+    if (f === null || m < 0 || m >= compilation.modules.length || m >= reach.packageOf.length) {
+      continue
+    }
+    if (seen.get(sig.name, 0) !== 0 || reach.packageOf[m] >= 0) {
+      continue
+    }
+    seen.set(sig.name, 1)
+    if (isOutside(reach, m) && keepsState(compilation.modules[m].checker.program)) {
+      return 0
+    }
+    mask = mask | directCaps(f)
+    for (const callee of f.capCallees) {
+      const k = index.bySymbol.get(callee, -1)
+      if (k >= 0 && k < index.sigs.length) {
+        if (sig.dispatcher && index.sigs[k].captures.length > 0) {
+          return 0
+        }
+        handed.push(index.sigs[k])
+      }
+    }
+  }
+  return mask
+}
+
 /**
  * What the root package reaches itself (WP40 §2a): the union of the
  * capabilities its functions, and the library functions they call, exercise
  * directly, following no call into a dependency, nor into a declaration of a
- * module in no package that the root's own files do not lead to. A capability the root does
- * not reach itself is reached only through the dependencies, so their
- * argument grants are all the sandbox has to allow of it.
+ * module in no package that the root's own files do not lead to. A capability
+ * the root does not reach itself is reached only through the dependencies, so
+ * their argument grants are all the sandbox has to allow of it.
+ *
+ * A declaration of such a module may also be handed to the root as a value,
+ * which a call in the root's own files then calls without naming it. What it
+ * reaches is the root's where nothing else in the program can be what uses it
+ * (`handedReach`).
  */
 export const rootReach = (
   compilation: Compilation,
@@ -939,6 +1031,8 @@ export const rootReach = (
     }
     k = k + 1
   }
+  const handed: FunctionSig[] = []
+  let others = 0
   let mask = 0
   while (todo.length > 0) {
     const sig = todo[todo.length - 1]
@@ -947,13 +1041,8 @@ export const rootReach = (
     if (f === null) {
       continue
     }
-    let c = 0
-    while (c < CAPABILITY_COUNT && c < f.capDist.length) {
-      if ((f.caps & (1 << c)) !== 0 && f.capDist[c] === 0) {
-        mask = mask | (1 << c)
-      }
-      c = c + 1
-    }
+    mask = mask | directCaps(f)
+    const inRoot = isRootFile(compilation, index, reach, index.bySymbol.get(sig.name, -1))
     for (const callee of f.capCallees) {
       const at = index.bySymbol.get(callee, -1)
       if (at >= 0 && at < index.sigs.length && at < index.sigModules.length && seen.get(callee, 0) === 0) {
@@ -962,11 +1051,22 @@ export const rootReach = (
         if (own && m < reach.packageOf.length && reach.packageOf[m] < 0) {
           seen.set(callee, 1)
           todo.push(index.sigs[at])
+        } else if (!own && inRoot && sig.dispatcher && index.sigs[at].captures.length === 0) {
+          handed.push(index.sigs[at])
+        } else if (!own) {
+          others = others | capsOf(facts, index.sigs[at])
         }
       }
     }
   }
-  return mask
+  let d = 0
+  while (d < reach.packageOf.length && d < index.moduleMasks.length) {
+    if (reach.packageOf[d] >= 0) {
+      others = others | index.moduleMasks[d]
+    }
+    d = d + 1
+  }
+  return mask | (handedReach(compilation, facts, index, reach, handed) & ~others)
 }
 
 /**

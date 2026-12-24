@@ -35124,6 +35124,12 @@ const DECLARED = [
     why: "one package loads another's file by a relative path or a link, and the seed takes the file for the root package's",
   })),
   {
+    program: "tests/link/caps_same_name_linked_path/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a linked package has its own copy of a granted name, which the seed gives the grant of the root's",
+  },
+  {
     program: "tests/link/caps_same_name_alias/main.ts",
     file: "exit",
     changelog: "grants follow the package directory",

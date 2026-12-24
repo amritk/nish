@@ -94,7 +94,9 @@ provokes them.
 A dependency's `nish.link` is read from each package the program loaded a
 module of, as `linkPackages` lists them: a module whose file sits under a
 package directory names that package, read once per real directory, so two
-packages of one name are read as two. A module
+packages of one name are read as two. A file that two packages reach through a
+link names both, whichever import came first
+(`link/link_same_name_linked_file`). A module
 outside any package directory names none, so no manifest is read for it, which
 fails safe: a package that is not read adds nothing to the link. The root's
 `nish.link.dependencies.<name>` is for the directory the root itself resolves

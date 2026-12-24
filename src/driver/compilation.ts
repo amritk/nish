@@ -397,13 +397,6 @@ export class ModuleUnit {
   name: string
   source: SourceFile
   file: Node
-  nodeCount: i32
-  /** The entry module; the only one allowed to declare `export function main`. */
-  isEntry: boolean
-  /** Phase 0 refused it: nothing after that ran on it, and nothing it imports was loaded. */
-  refused: boolean
-  /** Pass 1a or pass 1 reported something here, so what it imports goes unreported (`settleLoad`). */
-  signaturesFailed: boolean
   /**
    * The package this module belongs to (WP21 S1, `src/driver/packages.ts`); `""` for
    * the root package, which is where every module of a single-package program
@@ -420,13 +413,6 @@ export class ModuleUnit {
    * any directory under some `node_modules` can carry.
    */
   packageDir: string
-  /**
-   * Whether the module is in no package's directory at all, neither the root's
-   * nor a dependency's (`Compilation.settleOwner`): it is compiled as the root
-   * package's, and a dependency that uses it is charged for what it uses
-   * (`OutsideReach`).
-   */
-  outside: boolean
   /**
    * Every absolute path an import or a root reached this module by, and every
    * package name one stated for it, so who owns it does not depend on which of
@@ -449,6 +435,20 @@ export class ModuleUnit {
    * `check` reports the ones a Nish module imports, and only those.
    */
   hostRefusals: HostRefusal[]
+  nodeCount: i32
+  /** The entry module; the only one allowed to declare `export function main`. */
+  isEntry: boolean
+  /** Phase 0 refused it: nothing after that ran on it, and nothing it imports was loaded. */
+  refused: boolean
+  /** Pass 1a or pass 1 reported something here, so what it imports goes unreported (`settleLoad`). */
+  signaturesFailed: boolean
+  /**
+   * Whether the module is in no package's directory at all, neither the root's
+   * nor a dependency's (`Compilation.settleOwner`): it is compiled as the root
+   * package's, and a dependency that uses it is charged for what it uses
+   * (`OutsideReach`).
+   */
+  outside: boolean
 
   constructor(
     path: string,
@@ -1432,7 +1432,7 @@ export class Compilation {
     // anything pass 1 recorded.
     unit.signaturesFailed = this.sink.count() > beforeNames
     const signaturesFailed = unit.signaturesFailed && !this.dumpOnly
-    const dir = dirname(path)
+    const dir = isEntry || this.isLibraryFile(identity) ? dirname(path) : this.importDir(path)
     let ok = true
     // There is one binding per imported name, and `unit.resolved` only learns a
     // specifier that resolved, so `import { x, y } from "dep"` used to report a
@@ -1762,6 +1762,42 @@ export class Compilation {
   }
 
   /**
+   * `real`, the real directory of `dir`, when a link is in the way of `dir`,
+   * spelled as `dir` was: relative to the working directory when it was
+   * relative. Null when `dir` is reached through no link.
+   */
+  linkedDir(dir: string, real: string): string | null {
+    if (this.workingDir.length === 0 || real === resolvePath(this.workingDir, dir)) {
+      return null
+    }
+    return dir.startsWith("/") ? real : relativePath(this.workingDir, real)
+  }
+
+  /**
+   * The directory the imports of the module at `path` are resolved from: the
+   * one it is spelled in, except that a package reached through a link is its
+   * real directory, as `resolveBareSpecifier` has it. So one package's imports
+   * find the same files whether it was reached by name or by a path first. A
+   * link inside a package, to a file or to a directory that is no package,
+   * stays as it is spelled.
+   */
+  importDir(path: string): string {
+    const dir = dirname(normalizePath(path))
+    if (this.linkedDir(dir, this.identityOf(dir)) === null) {
+      return dirname(path)
+    }
+    for (const found of [this.manifestDirAbove(path) ?? "", packageDirOf(dir)]) {
+      if (found.length > 0 && found !== this.siteRoot && (dir === found || dir.startsWith(`${found}/`))) {
+        const real = this.linkedDir(found, this.identityOf(found))
+        if (real !== null) {
+          return normalizePath(`${real}${dir.substring(found.length)}`)
+        }
+      }
+    }
+    return dirname(path)
+  }
+
+  /**
    * The file one import specifier names, and the package it puts that file in.
    *
    * Four forms, in the order they are recognised: `nish:x` is a builtin and
@@ -1930,10 +1966,7 @@ export class Compilation {
     // is spelled the way the walk was, relative to the working directory when
     // that was relative, so a name never carries where the checkout sits.
     const identity = this.identityOf(foundDir)
-    let packageDir = foundDir
-    if (this.workingDir.length > 0 && identity !== resolvePath(this.workingDir, foundDir)) {
-      packageDir = foundDir.startsWith("/") ? identity : relativePath(this.workingDir, identity)
-    }
+    const packageDir = this.linkedDir(foundDir, identity) ?? foundDir
     const manifestPath = joinPath([packageDir, "package.json"])
     const mode = this.opts.numberMode === NUMBER_MODE_F64 ? "f64" : "i32"
     const otherMode = mode === "f64" ? "i32" : "f64"

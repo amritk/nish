@@ -138,6 +138,14 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void): boolean -> @nish.some$$ConstInfo$fn.17.keepsState$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: keepsState$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (constant) => ... -> @keepsState$arrow0
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -3815,7 +3823,7 @@ function outputPathOf(unit: ModuleUnit, base: string): string -> @outputPathOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: base
   calls: isBuilderModule nish_str_at nish_str_concat nish_str_eq nish_str_new relativePath
-  pointer unit: size=128 writesThrough=false captured=false
+  pointer unit: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 relativePath -> @relativePath
   callee +9:7 isBuilderModule -> @isBuilderModule
@@ -3908,7 +3916,7 @@ function temporalImport(out: string, outputs: string[], unit: ModuleUnit, progra
   escaping: json out
   calls: StringMap.get nish_str_concat noTemporalModule relativeSpecifier usesTemporalGlobal
   pointer outputs: size=0 writesThrough=true captured=false
-  pointer unit: size=128 writesThrough=false captured=false
+  pointer unit: size=120 writesThrough=false captured=false
   pointer program: size=1016 writesThrough=false captured=false passedTo=usesTemporalGlobal#0
   stackSites=0 stackLocals=0
   callee +0:8 usesTemporalGlobal -> @usesTemporalGlobal

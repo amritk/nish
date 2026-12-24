@@ -3682,6 +3682,14 @@ function map<string, string, (grantee) => ...>(xs: readonly string[], f: void): 
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (grantee) => ... -> @readLinkSet$arrow0
+function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void): boolean -> @nish.some$$ConstInfo$fn.17.keepsState$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: keepsState$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (constant) => ... -> @keepsState$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -12910,6 +12918,7 @@ import packageDirOf from "./driver/packages" -> function @packageDirOf
 import basenameWithout from "./support/paths" -> function @basenameWithout
 import dirname from "./support/paths" -> function @dirname
 import joinPath from "./support/paths" -> function @joinPath
+import relativePath from "./support/paths" -> function @relativePath
 import hexOfI64 from "./support/strings" -> function @hexOfI64
 import jsonQuote from "./support/strings" -> function @jsonQuote
 import splitByte from "./support/strings" -> function @splitByte
@@ -13702,19 +13711,45 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   callee +15:7 addLinkRequest -> @addLinkRequest
   callee +18:3 readDependencyLinks -> @readDependencyLinks
 function linkPackages(compilation: Compilation): LinkPackage[] -> @linkPackages
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: LinkPackage.constructor nish_alloc_struct nish_array_grow nish_str_eq packageDirOf
-  pointer compilation: size=344 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.identityOf
+  calls: Compilation.identityOf addLinkPackage nish_str_eq packageDirOf spellDir
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=addLinkPackage#0 Compilation.identityOf#0 addLinkPackage#0 spellDir#0 addLinkPackage#0 spellDir#0
   stackSites=1 stackLocals=1
   local +0:9 out: LinkPackage[] (const)
   local +1:9 dirs: string[] (const)
   local +2:14 copy: PackageCopy (const)
-  callee +5:16 new LinkPackage -> @LinkPackage.constructor
-  local +8:14 unit: ModuleUnit (const)
-  local +10:13 spelled: string (const)
-  callee +10:23 packageDirOf -> @packageDirOf
-  local +11:13 dir: string (const)
-  callee +14:18 new LinkPackage -> @LinkPackage.constructor
+  callee +3:5 addLinkPackage -> @addLinkPackage
+  local +5:14 unit: ModuleUnit (const)
+  local +7:13 spelled: string (const)
+  callee +7:23 packageDirOf -> @packageDirOf
+  local +8:13 own: boolean (const)
+  callee +8:41 Compilation.identityOf -> @Compilation.identityOf
+  callee +9:7 addLinkPackage -> @addLinkPackage
+  callee +12:25 spellDir -> @spellDir
+  local +19:14 place: PackageOwner (const)
+  callee +20:5 addLinkPackage -> @addLinkPackage
+  callee +20:45 spellDir -> @spellDir
+function spellDir(compilation: Compilation, dir: string): string -> @spellDir
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: dir
+  calls: Compilation.entry nish_str_at relativePath
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.entry#0
+  stackSites=0 stackLocals=0
+  callee +0:3 Compilation.entry -> @Compilation.entry
+  callee +0:52 relativePath -> @relativePath
+function addLinkPackage(compilation: Compilation, name: string, dir: string, real: string, dirs: string[], out: LinkPackage[]): void -> @addLinkPackage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: dir name real
+  calls: Compilation.dependencyAt LinkPackage.constructor nish_alloc_struct nish_array_grow nish_str_eq
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.dependencyAt#0
+  pointer dirs: size=0 writesThrough=true captured=false
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +1:11 known: PackageOwner | null (const)
+  callee +1:19 Compilation.dependencyAt -> @Compilation.dependencyAt
+  callee +2:14 new LinkPackage -> @LinkPackage.constructor
 function reportLinkProblems(compilation: Compilation, source: SourceFile, link: LinkManifest): void -> @reportLinkProblems
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report

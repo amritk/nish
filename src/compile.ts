@@ -93,7 +93,7 @@ import {
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
 import { packageDirOf } from "./driver/packages"
-import { basenameWithout, dirname, joinPath } from "./support/paths"
+import { basenameWithout, dirname, joinPath, relativePath } from "./support/paths"
 import { hexOfI64, jsonQuote, splitByte } from "./support/strings"
 import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
@@ -2445,27 +2445,59 @@ const readDependencyLinks = (
   readDependencyLinks(compilation, packages, at + 1, granted, skip, links)
 }
 
-/** The packages other than the root that the program loaded a module of, each directory once. */
+/**
+ * The packages other than the root that the program loaded a module of, and
+ * those a module was reached under, each directory once. A manifest is read at
+ * the package's own directory: a file linked into it is spelled under another
+ * package, by whichever import came first.
+ */
 const linkPackages = (compilation: Compilation): LinkPackage[] => {
   const out: LinkPackage[] = []
   const dirs: string[] = []
   for (const copy of compilation.packageCopies) {
-    if (dirs.indexOf(copy.dir) < 0) {
-      dirs.push(copy.dir)
-      out.push(new LinkPackage(copy.name, copy.dir))
-    }
+    addLinkPackage(compilation, copy.name, copy.dir, copy.realDir, dirs, out)
   }
   for (const unit of compilation.modules) {
-    if (unit.packageDir.length > 0) {
+    if (unit.packageDir.length > 0 && dirs.indexOf(unit.packageDir) < 0) {
       const spelled = packageDirOf(unit.path)
-      const dir = spelled.length > 0 ? spelled : unit.packageDir
-      if (dirs.indexOf(dir) < 0) {
-        dirs.push(dir)
-        out.push(new LinkPackage(unit.packageName, dir))
-      }
+      const own = spelled.length > 0 && compilation.identityOf(spelled) === unit.packageDir
+      addLinkPackage(
+        compilation,
+        unit.packageName,
+        own ? spelled : spellDir(compilation, unit.packageDir),
+        unit.packageDir,
+        dirs,
+        out
+      )
     }
   }
+  for (const place of compilation.packagePlaces) {
+    addLinkPackage(compilation, place.name, spellDir(compilation, place.dir), place.dir, dirs, out)
+  }
   return out
+}
+
+/** The real directory `dir` as a message spells it: relative when the entry is. */
+const spellDir = (compilation: Compilation, dir: string): string =>
+  compilation.entry().path.startsWith("/") ? dir : relativePath(compilation.workingDir, dir)
+
+/**
+ * Add the package at the real directory `real`, spelled `dir`, unless `dirs`
+ * has it: under the one name the program knows the directory by, or `name`.
+ */
+const addLinkPackage = (
+  compilation: Compilation,
+  name: string,
+  dir: string,
+  real: string,
+  dirs: string[],
+  out: LinkPackage[]
+): void => {
+  if (dirs.indexOf(real) < 0) {
+    dirs.push(real)
+    const known = compilation.dependencyAt(real)
+    out.push(new LinkPackage(known === null ? name : known.name, dir))
+  }
 }
 
 /** Each refusal `manifestLink` made of `source`'s `nish.link`, reported where it is written. */

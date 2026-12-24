@@ -35252,7 +35252,12 @@ export const main = (): i32 => {
     // CAPS-22: what a package is charged for of a module in no package is one
     // answer for every order of the imports, wherever a `package.json` is. The
     // root package is moved beside the packages, so `shared` is not below it.
-    const besidePackages = (name, layout, swapped) => {
+    /** A program's `text` with its first two import lines, one after the other, swapped. */
+    const swapFirstImports = (text) => {
+      const [first, second] = text.match(/^import .*$/gm)
+      return text.replace(`${first}\n${second}`, `${second}\n${first}`)
+    }
+    const besidePackages = (name, layout, swapped, { edits = [], flags = [] } = {}) => {
       const dir = path.join(elsewhere, "beside")
       fs.rmSync(dir, { recursive: true, force: true })
       const from = path.join(linkDir, name)
@@ -35260,6 +35265,9 @@ export const main = (): i32 => {
       fs.mkdirSync(path.join(app, "node_modules"), { recursive: true })
       fs.cpSync(path.join(from, "packages"), path.join(dir, "packages"), { recursive: true })
       fs.copyFileSync(path.join(from, "package.json"), path.join(app, "package.json"))
+      if (fs.existsSync(path.join(from, "data"))) {
+        fs.cpSync(path.join(from, "data"), path.join(app, "data"), { recursive: true })
+      }
       for (const linked of fs.readdirSync(path.join(from, "node_modules"))) {
         fs.symlinkSync(path.join("..", "..", "packages", linked), path.join(app, "node_modules", linked))
       }
@@ -35269,15 +35277,25 @@ export const main = (): i32 => {
       if (layout === "one above it") {
         fs.writeFileSync(path.join(dir, "package.json"), '{ "name": "workspace" }\n')
       }
-      const text = fs.readFileSync(path.join(from, "main.ts"), "utf8").replace('"./packages/', '"../packages/')
-      const [first, second] = text.match(/^import .*$/gm)
-      const main = swapped ? text.replace(`${first}\n${second}`, `${second}\n${first}`) : text
-      fs.writeFileSync(path.join(app, "main.ts"), main)
-      const run = spawnNish([path.join(app, "main.ts"), "-o", path.join(elsewhere, "out") + path.sep], {
-        cwd: root,
-        encoding: "utf8",
-      })
-      return { run, moved: swapped === (main !== text) }
+      const mainAt = path.join(app, "main.ts")
+      fs.writeFileSync(
+        mainAt,
+        fs.readFileSync(path.join(from, "main.ts"), "utf8").replace('"./packages/', '"../packages/')
+      )
+      let found = true
+      for (const [file, find, put] of edits) {
+        const before = fs.readFileSync(path.join(dir, file), "utf8")
+        found = found && before.includes(find)
+        fs.writeFileSync(path.join(dir, file), before.replace(find, () => put))
+      }
+      const text = fs.readFileSync(mainAt, "utf8")
+      const main = swapped ? swapFirstImports(text) : text
+      fs.writeFileSync(mainAt, main)
+      const out = path.join(elsewhere, "out") + path.sep
+      fs.rmSync(out, { recursive: true, force: true })
+      const run = spawnNish([mainAt, ...flags, "-o", out], { cwd: root, encoding: "utf8" })
+      const ir = fs.existsSync(`${out}main.ll`) ? fs.readFileSync(`${out}main.ll`, "utf8") : ""
+      return { run, moved: found && swapped === (main !== text), narrowed: ir.includes("@.sandbox.read = ") }
     }
     for (const name of ["shared", "shared_two", "shared_both", "shared_value", "shared_narrow", "inside_other"]) {
       const wanted = path.join(linkDir, `caps_same_name_${name}`, "expected.err")
@@ -35295,6 +35313,191 @@ export const main = (): i32 => {
         )
       }
     }
+
+    // CAPS-22: a function of a module in no package that a dependency hands
+    // the root is the root's own use of it, so the sandbox keeps what it
+    // reaches as the root has it. Every other user of it leaves the program
+    // held to the grant: each edit below adds one, or makes it unknown.
+    const http = "packages/pkg_http/src/index.ts"
+    const shared = "packages/shared/src/index.ts"
+    const handOut = "(): ((path: string) => i32) => measure;"
+    const useIt = "return f(path);"
+    const measured = "=> lengthOf(path);"
+    const applies = [
+      [
+        shared,
+        "export const measure ",
+        "export const apply = (f: (path: string) => i32, path: string): i32 => f(path);\n\nexport const measure ",
+      ],
+      ["app/main.ts", "{ pick }", "{ apply, pick }"],
+    ]
+    // Linked, because only a whole program may export a function that takes or
+    // returns a function reference.
+    const handedFlags = ["--allow-panics", "--sandbox", "--link", path.join(elsewhere, "handed")]
+    if (!HAS_CLANG) {
+      skip("sandbox: clang not on PATH, so a program whose dependency hands the root a function cannot link")
+    }
+    for (const [what, narrowed, edits] of !HAS_CLANG ? [] : [
+      ["the root calls it", false, []],
+      ["the dependency calls it too", true, [[http, handOut, `${handOut}\n\nexport const early = (): i32 => measure("data/page.txt");`]]],
+      [
+        "it carries captures",
+        true,
+        [
+          [shared, "export const measure ", "export const measureIn = (dir: string): ((path: string) => i32) => (path) => lengthOf(`${dir}/${path}`);\n\nexport const measure "],
+          [http, "{ measure }", "{ measureIn }"],
+          [http, "=> measure;", '=> measureIn("data");'],
+        ],
+      ],
+      [
+        "it calls a value that carries captures",
+        true,
+        [
+          [shared, "export const measure ", "const measureIn = (dir: string): ((path: string) => i32) => (path) => lengthOf(`${dir}/${path}`);\n\nexport const measure "],
+          [shared, measured, '=> {\n  const f = measureIn("data");\n  return f(path);\n};'],
+        ],
+      ],
+      [
+        "its module keeps state",
+        true,
+        [
+          [shared, "export const pick ", "const seen = new Array<i32>(1);\n\nexport const pick "],
+          [shared, measured, "=> {\n  seen[0] = lengthOf(path);\n  return seen[0];\n};"],
+        ],
+      ],
+      [
+        "a function of its module calls it",
+        true,
+        [
+          ...applies,
+          ["app/main.ts", useIt, "return apply(f, path);"],
+        ],
+      ],
+      [
+        "a function of its module and the root both call it",
+        true,
+        [
+          ...applies,
+          ["app/main.ts", useIt, "return f(path) | apply(f, path);"],
+        ],
+      ],
+      [
+        "it is a method of an object",
+        true,
+        [
+          [shared, "export const measure ", "export class Meter {\n  extra: i32;\n  constructor(extra: i32) {\n    this.extra = extra;\n  }\n  size(path: string): i32 {\n    return lengthOf(path) + this.extra;\n  }\n}\n\nexport const measure "],
+          [http, "{ measure }", "{ Meter }"],
+          [http, handOut, "(): Meter => new Meter(1);"],
+          ["app/main.ts", useIt, "return f.size(path);"],
+        ],
+      ],
+    ]) {
+      const runs = [false, true].map((swapped) =>
+        besidePackages("caps_same_name_handed", "none", swapped, { edits, flags: handedFlags })
+      )
+      check(
+        `sandbox: a function a dependency hands the root ${narrowed ? "is held to the grant" : "is the root's own"} in both import orders when ${what}`,
+        runs.every((one) => one.run.status === 0 && one.moved && one.narrowed === narrowed),
+        runs.map((one) => `narrowed: ${one.narrowed}\n${shown(one.run)}`).join("\n--- swapped\n")
+      )
+    }
+
+    // CAPS-22: a linked directory is one package however it is reached first:
+    // its imports are found from its real directory, with a `package.json` or
+    // without one, and a file two packages have asks for both link grants. A
+    // directory asks for its own once, under one name, whatever paths and
+    // names it is reached by, and a relative entry gives a relative place.
+    const swapImports = (name, swapped, edit) => {
+      const dir = path.join(elsewhere, "swapped")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.cpSync(path.join(linkDir, name), dir, { recursive: true, verbatimSymlinks: true })
+      const mainAt = path.join(dir, "main.ts")
+      const text = edit(dir, fs.readFileSync(mainAt, "utf8"))
+      fs.writeFileSync(mainAt, swapped ? swapFirstImports(text) : text)
+      return spawnNish(["main.ts", "--link", path.join(elsewhere, "swapped-bin")], { cwd: dir, encoding: "utf8" })
+    }
+    const reachesNet = "the dependency `pkg_http` at `packages/node_modules/pkg_http`"
+    /** `pkg_app` links a C library and reaches nothing. */
+    const appLinks = (dir) => {
+      const app = path.join(dir, "packages", "pkg_app")
+      const manifest = JSON.parse(fs.readFileSync(path.join(app, "package.json"), "utf8"))
+      manifest.nish = { link: { libraries: ["c"] } }
+      fs.writeFileSync(path.join(app, "package.json"), JSON.stringify(manifest))
+      fs.writeFileSync(path.join(app, "src", "twice.ts"), "export const twice = (port: i32): i32 => port | 1;\n")
+    }
+    for (const [name, what, wanted, edit] of [
+      ["caps_same_name_linked_path", "", [reachesNet], (_, text) => text],
+      [
+        "caps_same_name_linked_path",
+        " without its package.json",
+        [reachesNet],
+        (dir, text) => {
+          fs.rmSync(path.join(dir, "packages", "pkg_app", "package.json"))
+          return text.replace('"pkg_app"', '"./packages/pkg_app/src/index"')
+        },
+      ],
+      [
+        "caps_same_name_linked_path",
+        " linked from outside node_modules",
+        [reachesNet],
+        (dir, text) => {
+          fs.symlinkSync(path.join("packages", "pkg_app"), path.join(dir, "vendored"))
+          return text.replace("./node_modules/pkg_app/", "./vendored/")
+        },
+      ],
+      [
+        "caps_same_name_linked_path",
+        " that links a C library",
+        ["the dependency `pkg_app` links the C library `c`"],
+        (dir, text) => {
+          appLinks(dir)
+          return text
+        },
+      ],
+      [
+        "caps_same_name_linked_path",
+        " that links a C library and has two names",
+        ["the dependency `pkg_also` links the C library `c`"],
+        (dir, text) => {
+          appLinks(dir)
+          fs.symlinkSync(path.join("..", "packages", "pkg_app"), path.join(dir, "node_modules", "pkg_also"))
+          return text.replace('{ twice } from "./node_modules/pkg_app/src/twice"', '{ page as twice } from "pkg_also"')
+        },
+      ],
+      [
+        "link_same_name_linked_file",
+        "",
+        [
+          "\nnode_modules/pkg_a/package.json:",
+          "\nnode_modules/pkg_b/package.json:",
+          "the dependency `pkg_a` links the C library `a`",
+          "the dependency `pkg_b` links the C library `b`",
+        ],
+        (_, text) => text,
+      ],
+    ]) {
+      const runs = [false, true].map((swapped) => swapImports(name, swapped, edit))
+      check(
+        `capabilities: ${name}${what} is refused alike in both import orders`,
+        runs.every((run) => run.status === 1 && wanted.every((line) => `\n${run.stderr}`.split(line).length === 2)),
+        runs.map(shown).join("\n--- swapped\n")
+      )
+    }
+
+    // The root package reached through a link stays as it is spelled.
+    const realRoot = path.join(elsewhere, "real-root")
+    fs.mkdirSync(realRoot)
+    fs.writeFileSync(path.join(realRoot, "package.json"), '{ "name": "real-root" }\n')
+    fs.writeFileSync(path.join(realRoot, "deep.ts"), "export const deep = (): i32 => missing;\n")
+    fs.writeFileSync(path.join(realRoot, "near.ts"), 'import { deep } from "./deep";\n\nexport const near = (): i32 => deep();\n')
+    fs.writeFileSync(path.join(realRoot, "main.ts"), 'import { near } from "./near";\n\nexport const main = (): i32 => near();\n')
+    fs.symlinkSync("real-root", path.join(elsewhere, "linked-root"))
+    const throughLink = spawnNish(["linked-root/main.ts", "-o", "out/"], { cwd: elsewhere, encoding: "utf8" })
+    check(
+      "capabilities: a file of a root package reached through a link is reported at the path that was given",
+      throughLink.status === 1 && `\n${throughLink.stderr}`.includes("\nlinked-root/deep.ts:"),
+      shown(throughLink)
+    )
     fs.rmSync(elsewhere, { recursive: true, force: true })
 
     // CAPS-22: the sandbox is narrowed by the grants of the package directory.

@@ -1089,6 +1089,9 @@ leaves the IR unchanged.
   packages, counts toward each dependency that uses it: a dependency needs a
   grant for what it names in that file, even when it only passes a function on.
 
+  A dependency linked from another directory finds its own imports from that
+  directory, whether you import it by name or by a path into it.
+
   Only your own `package.json` grants: `--allow` does not, and neither does
   the dependency's. The standard library needs no grant. See
   [A dependency's capabilities](../../reference/language/builtins.md#a-dependencys-capabilities).
