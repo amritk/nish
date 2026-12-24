@@ -53375,11 +53375,13 @@ if (!only || "wasm-size".includes(only)) {
     // to the page, so it is held to the page ceiling, 1,024 bytes as the owner set it (#1953),
     // with runtime-wasm.c named and without. The compiler must ask the loader's own rule
     // (`wasmSkipReason`) for that: a signature only one of them counts links the crossing
-    // runtime for nothing. `plain` is the export the loader does carry.
+    // runtime for nothing. `plain` is the export the loader does carry. `skip-class-new`
+    // allocates, so in either mode it links only with runtime-wasm.c, which holds the arena.
     const point = "export class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\n"
-    for (const [stem, what, source] of [
+    for (const [stem, what, source, allocates = false] of [
       ["skip-class-in", "a class parameter beside an array", `${point}export const shift = (p: Point, xs: i32[]): i32 => (xs.length > 0 ? xs[0] : p.x)\n`],
-      ["skip-class-out", "a class result beside an array", `${point}export const wrap = (xs: i32[]): Point => new Point(xs.length)\n`],
+      ["skip-class-out", "a class result", `${point}export const wrap = (xs: i32[], p: Point, q: Point): Point => (xs.length > 0 ? p : q)\n`],
+      ["skip-class-new", "a new class result", `${point}export const wrap = (xs: i32[]): Point => new Point(xs.length)\n`, true],
       ["skip-null-array", "a `T[] | null` result", "export const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\n"],
       ["skip-null-string", "a `string | null` parameter beside an array", "export const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n"],
       ["skip-callback", "a callback parameter beside an array", "export const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\n"],
@@ -53395,7 +53397,7 @@ if (!only || "wasm-size".includes(only)) {
       const failed = compiled.find((r) => r.status !== 0)
       for (const [how, named] of [
         ["named", ["runtime/runtime-wasm.c"]],
-        ["not named", []],
+        ...(allocates ? [] : [["not named", []]]),
       ]) {
         const linked =
           failed === undefined

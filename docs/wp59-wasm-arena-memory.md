@@ -546,7 +546,11 @@ declaration, +545 bytes, inside the +1 KiB budget. The `wasm-size` rows of
 whose number export calls `nish/base64`. A standard module's own string and
 array functions link none of the crossing runtime: the compiler marks its
 helpers only for the exports the loader carries to the page (before that rule,
-encoded was +1,456 and the wasm-arena client +2,127). A module that crosses
+encoded was +1,456 and the wasm-arena client +2,127). An export the loader
+skips, such as one with a class, a `T[] | null` result or a `string | null`
+parameter, marks nothing either, because the compiler asks the loader's own
+rule: `wasm-size` measures +300 to +462 for a module with only those (+1,450
+to +2,045 when the compiler kept a list of its own). A module that crosses
 values links the exchange area, the lend records, the mirror copies and the
 host-import wrappers: the sweep, which wraps one host import, is +1,402, and
 the `wasm-size` rows measure +1,145 (label), +1,492 (arrays) and +1,548 (the
