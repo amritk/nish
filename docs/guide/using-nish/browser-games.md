@@ -258,11 +258,11 @@ $ node build.mjs
 `build.mjs` writes `dist/`, one directory to serve: `game.wasm`, its loader
 `game.mjs` and the loader's typings `game.d.ts`, `index.html`, and, under
 `dist/nish/`, `nish/page/game` and the files it imports: `page-frame.mjs`,
-`page-parts.mjs` and `page.mjs`, and two a page downloads only when its game
-uses them: `page-socket.mjs` for `nish/host/socket` and `page-datagram.mjs` for
-`nish/host/datagram`. It finds the toolchain in the
-installed package (`node_modules/nish`) and the `nish` command in
-`node_modules/.bin`; `--nish <path>` names another compiler,
+`page-parts.mjs` and `page.mjs`, and three a page downloads only when its game
+uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
+`nish/host/datagram` and `page-fetch.mjs` for `nish/host/fetch`. It finds the
+toolchain in the installed package (`node_modules/nish`) and the `nish` command
+in `node_modules/.bin`; `--nish <path>` names another compiler,
 `--out <dir>` another directory and `--memory <MiB>` the memory size. The
 build empties its output directory first, so `--out` must name a new or empty
 directory, or one an earlier build wrote; any other flag is refused. It runs two commands, which a build of
@@ -455,6 +455,100 @@ game-net-chat: http://127.0.0.1:8080/
 
 Open that address in two windows to see each one's cursor and lines in the
 other.
+
+### Asking a server first
+
+A game often needs one small answer before it connects: which server to join, or
+a token to join it with. `nish/host/fetch` makes one HTTP request at a time.
+Start it in one step and look for the answer in the steps that follow:
+
+<!-- nish:ok --target wasm32 -->
+```ts
+import { FETCH_DONE, FETCH_IDLE, fetchBody, fetchGet, fetchState, fetchStatus } from "nish/host/fetch";
+import { socketConnect } from "nish/host/socket";
+import { textRead } from "nish/host/text";
+import { JSON_TOK_END, JSON_TOK_KEY, JSON_TOK_STRING, JsonLimits, JsonTokenizer } from "nish/json-tokenizer";
+
+// The "room" of an answer such as {"room":"7"}, or null when the answer is too
+// long for `body`, is not JSON or has no such string in its outer object.
+const readRoom = (): string | null => {
+  const body: u8[] = new Array<u8>(4096);
+  const room: u8[] = new Array<u8>(256);
+  const length: i32 = fetchBody(body);
+  if (length < 0) {
+    return null;
+  }
+  const json = new JsonTokenizer(body, 0, length, new JsonLimits());
+  let roomLength: i32 = -1;
+  let token: i32 = json.next();
+  while (token > 0) {
+    if (token === JSON_TOK_KEY && json.depth === 1 && json.keyEquals("room") && json.next() === JSON_TOK_STRING) {
+      roomLength = json.stringInto(room, 0);
+    }
+    token = json.next();
+  }
+  return token === JSON_TOK_END ? textRead(room, roomLength) : null;
+};
+
+// One word: whether the answer has been read.
+const ANSWERED = new Int32Array(1);
+
+export const step = (nowMs: f64): void => {
+  if (fetchState() === FETCH_IDLE) {
+    fetchGet("session");
+  }
+  if (ANSWERED[0] === 0 && fetchState() === FETCH_DONE) {
+    ANSWERED[0] = 1;
+    const room: string | null = fetchStatus() === 200 ? readRoom() : null;
+    if (room !== null) {
+      // The game chooses the host. The server still chooses the rest of the URL.
+      socketConnect(`/play/${room}`);
+    }
+  }
+};
+
+export const main = (): void => {};
+```
+
+- **It ends in one of two states.** `FETCH_DONE` is an answer of any status, a
+  404 included, so read `fetchStatus()` too. `FETCH_FAILED` is no answer, and
+  `fetchFailure()` says why. The example stops there. A game that tries again
+  calls `fetchGet` once more, after a pause that it counts itself.
+- **An answer is at most 64 KiB.** A longer one is `FETCH_FAILED` with
+  `FETCH_TOO_LONG`. `fetchBody` answers -1 when your array is too short for the
+  body.
+- **A body may be incomplete.** The browser reports most broken answers, but not
+  every one that [stops early](standard-library.md#nishhostfetch). `readRoom`
+  answers null for JSON that is cut short.
+- **The URL is read against the page's own address.** On a page at
+  `/games/pong/`, `session` is `/games/pong/session` and `/session` is at the top
+  of the same host. A `<base href>` in the page does not change that. Another
+  host must allow the page with CORS headers, and gets none of the page's
+  cookies.
+- **Check what comes back.** The body is the server's. `JsonTokenizer` checks
+  that it is JSON, and what the values may be is for the game to check. A URL
+  taken whole from an answer would let the server choose the host. A room of
+  `../other` still leaves `/play/`.
+
+`fetchPost` sends up to 16 KiB with a content type. The
+[library page](standard-library.md#nishhostfetch) has every call and reason.
+
+In a `nish/gfx` program whose loop runs under `GFX_RUN_WAIT_EVENTS`, nothing
+wakes the loop when an answer arrives. Call `requestRedraw()` on every frame
+while a request is pending.
+
+The page's `fetch` option changes how it asks, and every field is optional:
+
+```js
+const game = await startGame(canvas, "./game.wasm", {
+  fetch: { base: "https://api.example.com/v1/", timeoutMs: 3000 },
+});
+```
+
+- `base` is the URL that the game's are read against, in place of the page's.
+- `timeoutMs` is how long the whole answer may take, in place of 8,000.
+- `fetch` is called in place of the browser's, for a test that hands the game a
+  fake.
 
 ### Datagrams, when late is worthless
 

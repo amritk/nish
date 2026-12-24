@@ -1,0 +1,13 @@
+PASS  fresh: idle
+PASS  fresh: no error yet
+PASS  get: refused
+PASS  get: unsupported
+PASS  get: still idle
+PASS  post: refused
+PASS  post: unsupported
+PASS  module storage: a post takes it
+PASS  no answer: no body
+PASS  no answer: no status
+PASS  no answer: no failure
+PASS  no answer: no redirect
+fetch-native: 12 passed, 0 failed, 0 skipped

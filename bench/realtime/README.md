@@ -40,8 +40,8 @@ Until then the harness lists it under "No code to run yet".
 | Loop-thread time a frame (`loop-thread`) | `frame` | Time inside the animation-frame callback on the thread the loop runs on, 1920x1080, 4 samples | p50 0.23 ms, p99 1.2 ms | S3 to S5 |
 | Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame | set from S5's commit; S6 has to lower it | S5 |
 | Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S5 |
-| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
-| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
+| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99, 640x360. The page stands in for the pointer lock, because headless Chromium answers a real one by moving its own cursor without end | p50 14 ms, p99 38 ms, S9's baseline; S7 may not raise it | S9 |
+| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99, 640x360 | 44 ms, S9's baseline; S7 has to lower it | S9 |
 | First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S5 |
 | Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | set from S5's commit; S6 has to lower it | S5 |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
@@ -342,3 +342,24 @@ what the figures decide, is in
 | 5 | 48 | A′ | 222 (60) | 1042 (3230) | 397 (88) | 1430 (4427) | 435 (108) | 1705 (3944) | 5/11 | 13.11 (0.18) |
 | 5 | 48 | *band* | 3 | 46 | 5 | 86 | 3 | 361 |  | 0.03 |
 | 5 | 48 | one batch of 8, with ECN (chosen) | 204 (46) | 1077 (1636) | 352 (78) | 1334 (1658) | 434 (88) | 1788 (1675) | 5/11 | 13.12 (0.20) |
+
+### The latency rows, S9
+
+`node bench/realtime/run.mjs --only latency`, 5 rounds of A and A′, on an
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node v22.24.0, at
+`47111bda`, a commit of S9's pull request. Chromium was headless and drew in
+software at 640x360.
+
+The budgets were set from an earlier run of the same rows on the same kind of
+machine, before the pull request's review fixes. Its medians were 42.77 ms,
+12.99 ms and 37.38 ms, so two runs differ by up to 1.6 ms, more than the band
+inside one of them on two of the three lines. The budgets stay above both.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Frame interval under page work | p99 | 41.55 ms | 41.56 (40.8 to 43.81) | 41.54 (40.55 to 43.28) | 0.02026 | 44 ms |  |
+| Input to draw | p50 | 11.85 ms | 10.7 (9.965 to 12.75) | 12.04 (10.65 to 12.86) | 1.35 | 14 ms |  |
+| Input to draw | p99 | 35.74 ms | 35.38 (34.24 to 36.69) | 36.08 (34.52 to 36.79) | 0.71 | 38 ms |  |
+
+Each timing of the first row covers 999 or 1000 intervals, and each of the
+second about 600 mouse events with a stand-in for the pointer lock.

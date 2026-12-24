@@ -71,6 +71,7 @@ import { baseKey as linkResultsBase, openLinkResults } from "./link-results.js"
 import { ALLOW_PANICS, listsAllowPanics, withAllowPanics } from "./allow-panics.js"
 import { resolveSeed, seedForOracle, spawnSeed, withoutSeed } from "./self/seed.js"
 import { defaultJobs, jobsFrom, pool, run as spawnAsync } from "./pool.js"
+import { moduleChecks, openVerifier } from "./verify-memo.js"
 import { standsAlone, typeCheckDeclarations, typeCheckProject } from "./typecheck.js"
 import { programs as corpusPrograms, extraArgs as corpusArgs } from "./self/corpus.js"
 import * as ciScope from "../scripts/ci-scope.mjs"
@@ -422,8 +423,8 @@ const skip = (reason) => {
  *
  * One kind goes to another run rather than another job: a benchmark's timed
  * proof (`DELEGATE_BENCH_TIMING`). It is delegated only on a pull request,
- * to the push-to-main run of the same job, which times it on the merged code,
- * and the line names that lane.
+ * to the Release PR's run of the same job, which times the code as it is
+ * released, and the line names that lane.
  */
 const delegated = []
 /** The tests/link programs whose checks this run replayed from `--link-results` (tests/link-results.js). */
@@ -2148,7 +2149,9 @@ const selects = (...words) => !only || words.some((word) => word.includes(only))
  * nothing its shard's steps do not need, since the deal cannot move it.
  *
  * `dealProblems` reads this file and fails on a section that would run in no
- * shard or in two.
+ * shard or in two. A section before the link programs that is neither dealt nor
+ * under `SHARD === 1` runs in all of them, so it fails there too unless
+ * `EVERY_SHARD` names it.
  */
 const DEALT_SECTIONS = {
   termIo: { name: "the nish/term-io section", selected: selects("term", "term-io", "break") },
@@ -2173,6 +2176,10 @@ const DEALT_SECTIONS = {
   http2: { name: "the net_http2_cleartext section", selected: selects("net_http2_cleartext") },
   tlsClient: { name: "the net_tls_client_tcp section", selected: selects("net_tls_client_tcp") },
   tlsRsa: { name: "the net_tls_rsa_server section", selected: selects("net_tls_rsa_server") },
+  netWindowS4: {
+    name: "the net_window_s4 section",
+    selected: selects("net_window_s4 std-panics dns net_tls postgres net_http_server"),
+  },
   diagnostics: { name: "the diagnostics section", selected: selects("diagnostics") },
   performance: { name: "the performance section", selected: selects("performance") },
   memAwfy: { name: "the mem_awfy section", selected: selects("mem_awfy") },
@@ -2283,6 +2290,42 @@ const DEALT_SECTIONS = {
   hostSocket: { name: "the host-socket, host-datagram and game-net-chat sections", selected: true, tail: true },
   netReadSplit: { name: "the net_read_split section", selected: true, tail: true },
   jsonCoerceCorpus: { name: "the json-coerce-corpus section", selected: selects("json-coerce-corpus", "json_coerce") },
+}
+/**
+ * The sections before the link programs that every shard runs: those about the
+ * run or the shard itself, and those that cost less than dealing them is
+ * worth. `gate` is text only that section's header holds (its condition or its
+ * loop's head; a bare block's whole text), so a second section under the same
+ * gate is not covered by the entry, and an entry whose section is gone fails.
+ * `seconds` is a ceiling on what it took in any one shard of CI run
+ * 51420967973, read from the times between its log's lines, and may not pass
+ * `EVERY_SHARD_SECONDS`: a dearer section belongs in `DEALT_SECTIONS`.
+ */
+const EVERY_SHARD_SECONDS = 1
+const EVERY_SHARD = {
+  seed: { gate: "seed.error !== undefined", seconds: 0 },
+  compilerUnderTest: { gate: "the compiler under test: the seed (", seconds: 0 },
+  fileFixtures: { gate: "fileFixtureCases.includes(name)", seconds: 0.2 },
+  nativeRunLimit: { gate: '"native run limit".includes(only)', seconds: 0.6 },
+  panicOracle: { gate: "panicOracle(", seconds: 0 },
+  panicOracleFloor: { gate: "only === undefined", seconds: 0 },
+  netTcpConnect: { gate: '"net_tcp_connect".includes(only)', seconds: 0.4 },
+  netSetOption: { gate: '"net_set_option".includes(only)', seconds: 0.3 },
+  spawnFds: { gate: '"spawn_fds".includes(only)', seconds: 0.1 },
+  misuse: { gate: '"misuse".includes(only)', seconds: 0.3 },
+  fileWasmStubs: { gate: '"file_wasm_stubs".includes(only)', seconds: 0.3 },
+  netUdp: { gate: '"net_udp".includes(only)', seconds: 0.7 },
+  netDualStack: { gate: '"net_dual_stack".includes(only)', seconds: 0.2 },
+  netLoop: { gate: '"net_loop".includes(only)', seconds: 0.3 },
+  tlsRecordSizeLimit: { gate: '"net_tls_record_size_limit".includes(only)', seconds: 0.2 },
+  netWindowBounds: { gate: '"net_window_ bounds".includes(only)', seconds: 0.2 },
+  constRefused: { gate: '"reject_const_refused_initializer"', seconds: 0.1 },
+  hygieneHeld: { gate: '"reject_hygiene_held"', seconds: 0.1 },
+  handleRefusals: { gate: '"reject_ffi_handle_arrow_using"', seconds: 0.1 },
+  computedSkip: { gate: '"reject_computed_skip".includes(only)', seconds: 0.1 },
+  nishImport: { gate: 'selectedCases.includes("io_nish_import")', seconds: 0.1 },
+  portability: { gate: '"portability".includes(only)', seconds: 0.5 },
+  arenaRemoved: { gate: '"arena_removed".includes(only)', seconds: 0.1 },
 }
 /**
  * The shard each link program runs in, and the shard each of `DEALT_SECTIONS`
@@ -6892,7 +6935,7 @@ if (!only || "net_window_ bounds".includes(only)) {
 // reshaped is proven by one guard or loop test; each test is taken out in a copy
 // of its module, which must then report that call's slice unproven, so a guard
 // the proof does not need fails here.
-if (!only || "net_window_s4 std-panics dns net_tls postgres net_http_server".includes(only)) {
+if (dealtHere("netWindowS4")) {
   const netCall = /\b(netRead|netWrite|udpRecvFrom)\(/
   const s4Dir = path.join(buildDir, "net_window_s4")
   fs.mkdirSync(s4Dir, { recursive: true })
@@ -11068,6 +11111,9 @@ const LINK_SERIAL = new Map([
   ],
 ])
 
+/** Every link program's modules go through this one, so a module two of them emit is read once. */
+const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
+
 /**
  * One link program from its compile to its last native run, with what it found
  * kept as steps, as section A's `runCase` keeps them, rather than printed:
@@ -11089,6 +11135,9 @@ const LINK_SERIAL = new Map([
  *   compile the same recipe and a link reading an object always reads a whole
  *   one. scripts/build.sh's own scratch (`--runtime-from`) is a `mktemp -d`
  *   per link.
+ * - `linkVerifier`'s kept runs. They are keyed by a module's bytes and only a
+ *   success is reused (tests/verify-memo.js), so the order the programs finish
+ *   in moves no answer.
  * - The process. Nothing here changes `process.env` or the working
  *   directory; an environment a native run needs (`envWithThreads`) is a copy
  *   handed to that one spawn.
@@ -11204,15 +11253,11 @@ const runLinkProgram = async (name) => {
     const wasmModules = w.status === 0 ? fs.readdirSync(wasmDir).filter((f) => f.endsWith(".ll")) : []
     const rejected = []
     for (const f of HAS_LLVM_AS ? wasmModules : []) {
-      const as = await spawnAsync("llvm-as", [path.join(wasmDir, f), "-o", "/dev/null"], { encoding: "utf8" })
-      if (as.status !== 0) {
-        rejected.push(`${f}: ${as.stderr}`)
-      }
-      // The verifier reads what llvm-as does not: a load's alignment against
-      // the wasm32 datalayout the module declares.
-      const v = HAS_OPT ? await spawnAsync("opt", ["-passes=verify", "-disable-output", path.join(wasmDir, f)], { encoding: "utf8" }) : null
-      if (v !== null && v.status !== 0) {
-        rejected.push(`${f}: ${v.stderr}`)
+      const verdict = await linkVerifier.verify(path.join(wasmDir, f))
+      for (const result of [verdict.as, verdict.opt]) {
+        if (result !== null && result.status !== 0) {
+          rejected.push(`${f}: ${result.stderr}`)
+        }
       }
     }
     expect(
@@ -11245,14 +11290,13 @@ const runLinkProgram = async (name) => {
       .filter((f) => f.endsWith(".ll"))
       .sort()
       .map((f) => ({ file: f, ir: fs.readFileSync(path.join(outDir, f), "utf8") }))
-    // A program that imports std/net is about a hundred modules, and llvm-as and
-    // opt read each one alone, so they run `MODULE_JOBS` modules at a time; the
-    // checks are still made in module order, so the output is the sequential
-    // loop's. One at a time they were a fifth of the runtime-net job's wall clock.
-    const verified = await pool(modules, MODULE_JOBS, async (m) => ({
-      as: HAS_LLVM_AS ? await spawnAsync("llvm-as", [path.join(outDir, m.file), "-o", "/dev/null"]) : null,
-      v: HAS_OPT ? await spawnAsync("opt", ["-passes=verify", "-disable-output", path.join(outDir, m.file)]) : null,
-    }))
+    // A program that imports std/net is about a hundred modules, most of them
+    // the bytes another program emitted too, which `linkVerifier` reads once a
+    // run. llvm-as and opt read each module alone, so they run `MODULE_JOBS`
+    // modules at a time; the checks are still made in module order, so the
+    // output is the sequential loop's. One at a time they were a fifth of the
+    // runtime-net job's wall clock.
+    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
     for (const [i, m] of modules.entries()) {
       if (fs.existsSync(side(m.file))) {
         const actual = stripHeader(m.ir)
@@ -11267,12 +11311,8 @@ const runLinkProgram = async (name) => {
           `--- expected\n${expected}\n--- actual\n${actual}`
         )
       }
-      const { as, v } = verified[i]
-      if (as !== null) {
-        expect(`link/${name}: llvm-as accepts ${m.file}`, as.status === 0, String(as.stderr))
-      }
-      if (v !== null) {
-        expect(`link/${name}: opt -passes=verify accepts ${m.file}`, v.status === 0, String(v.stderr))
+      for (const [label, ok, detail] of moduleChecks(name, m.file, verified[i])) {
+        expect(label, ok, detail)
       }
     }
 
@@ -12421,17 +12461,19 @@ if (dealtHere("selfHosting")) {
   // and the two numbers are written apart. A list shorter than `n` is a green
   // run in which the missing shard's programs ran nowhere; a longer one is a
   // shard the suite refuses. So the list's length is held to `n`, for the
-  // suite's own job, the Nish runner's and the macOS `net_` job's.
+  // suite's own job, the Nish runner's and the macOS `net_` job's. The suite's
+  // is the one `scope` writes, so it is the script's list that is held to `n`.
   for (const job of ["test", "runner", "runtime-net"]) {
     const text = ciJob(ciYmlText, job)
-    const list = /^\s+shard: \[([\d, ]+)\]$/m.exec(text)
+    const emitted = /^\s+shard: \$\{\{ fromJSON\(needs\.scope\.outputs\.shards\) \}\}$/m.test(text)
+    const list = emitted ? ["", ciScope.shardsFor(true).join(", ")] : /^\s+shard: \[([\d, ]+)\]$/m.exec(text)
     const flag = /^\s+SHARD: \$\{\{ matrix\.shard \}\}$/m.test(text)
       ? /--shard "\$SHARD\/(\d+)"/.exec(text)
       : null
     const shards = list ? list[1].split(",").map((n) => Number(n.trim())) : []
     check(
       `ci.yml: the \`${job}\` job's shard list is 1..n for the n its --shard names`,
-      flag !== null && shards.length === Number(flag[1]) && shards.every((n, i) => n === i + 1),
+      flag !== null && emitted === (job === "test") && shards.length === Number(flag[1]) && shards.every((n, i) => n === i + 1),
       `shard list: ${list ? list[1] : "(none)"}, --shard .../${flag ? flag[1] : "(none)"}`
     )
   }
@@ -12445,7 +12487,7 @@ if (dealtHere("selfHosting")) {
     .split(/\n(?= {6}- name: )/)
     .filter((step) => /build\/test\/simd\/|(aes|sha256|chacha20|crc32|adler32) kernel: /.test(step))
   const strayed = simdSteps.filter(
-    (step) => !step.includes(`if: matrix.shard == ${simdShard} && steps.suite.outputs.suite != 'false'\n`)
+    (step) => !step.includes(`if: matrix.shard == ${simdShard}\n`)
   )
   check(
     `ci.yml: the \`test\` job's ${simdSteps.length} steps that read the simd group run in its shard, ${simdShard}`,
@@ -12465,9 +12507,7 @@ if (dealtHere("selfHosting")) {
       `ci.yml: the \`test\` job installs Wine in one step, in the windows section's shard, ${windowsShard}`,
       windowsShard !== undefined &&
         wineSteps.length === 1 &&
-        wineSteps[0].includes(
-          `if: runner.os == 'Linux' && matrix.shard == ${windowsShard} && steps.suite.outputs.suite != 'false'\n`
-        ),
+        wineSteps[0].includes(`if: runner.os == 'Linux' && matrix.shard == ${windowsShard}\n`),
       wineSteps.map((step) => step.split("\n")[0]).join("\n") || "no step installs wine64"
     )
     // The step that uploads build/windows-exe/ for the windows-native job runs
@@ -12480,9 +12520,7 @@ if (dealtHere("selfHosting")) {
       `ci.yml: the \`test\` job uploads build/windows-exe/ in one step, in the windows section's shard, ${windowsShard}`,
       windowsShard !== undefined &&
         uploadSteps.length === 1 &&
-        uploadSteps[0].includes(
-          `if: \${{ !cancelled() && matrix.shard == ${windowsShard} && steps.suite.outputs.suite != 'false' }}\n`
-        ) &&
+        uploadSteps[0].includes(`if: \${{ !cancelled() && matrix.shard == ${windowsShard} }}\n`) &&
         uploadSteps[0].includes("name: windows-exe\n") &&
         ciJob(ciYmlText, "windows-native").includes("name: windows-exe\n"),
       uploadSteps.map((step) => step.split("\n")[0]).join("\n") || "no step uploads build/windows-exe/"
@@ -13329,11 +13367,10 @@ if (irDelegated > 0) {
 // shard 1: it builds every twin of five families, four and a half minutes of
 // a CI shard, and reads nothing another section writes.
 // `--delegate-bench-timing` hands the crypto twins' timed portable proofs to
-// the push-to-main run of this same `test` job. ci.yml's Test step passes the
-// flag on every event and it is honoured on a `pull_request` alone
-// (GITHUB_EVENT_NAME), so a push to main (every one; a newer push cancels an
-// older one's first attempt), the merge queue and a workflow_call still time
-// them. Under it `bench/crypto/run.mjs --validate`
+// the run release-lock.yml dispatches for the Release PR, of this same `test`
+// job. ci.yml's Test step passes the flag on every event and it is honoured on
+// a `pull_request` alone (GITHUB_EVENT_NAME), so that run, the merge queue and
+// a workflow_call still time them. Under it `bench/crypto/run.mjs --validate`
 // gets `--no-proofs`: every build, every checksum against expected.txt, the
 // column account and the exact half of each portable proof (a portable
 // column's own binary is other bytes) still run here; what goes is the
@@ -13341,12 +13378,12 @@ if (irDelegated > 0) {
 // and the two curves copies whose paired rounds test that measurement. Like
 // `--delegate-sanitizers` it is honoured only in a GitHub Actions run, and the
 // guard on ci.yml (with the other ci.yml checks) fails if the `test` job
-// stops running on a push to main.
+// stops running when dispatched.
 const DELEGATE_BENCH_TIMING =
   process.argv.includes("--delegate-bench-timing") &&
   process.env.GITHUB_ACTIONS === "true" &&
   process.env.GITHUB_EVENT_NAME === "pull_request"
-const BENCH_TIMING_LANE = "the push-to-main run of ci.yml's `test` job, which times the code as it stands at the next push to main whose run is not cancelled by a newer one"
+const BENCH_TIMING_LANE = "the run of ci.yml's `test` job that release-lock.yml dispatches for the Release PR, which times the code as it is released"
 
 if (dealtHere("cryptoBench")) {
   // bench/run.mjs carries a section over only when its marker matches
@@ -13475,7 +13512,7 @@ if (dealtHere("cryptoBench")) {
                 provedLine(f, "nish-portable").test(v.stdout) ||
                 new RegExp(`^portable ${f} nish-portable: unproved \\(this CPU has none of `, "m").test(v.stdout)
             ))),
-      `columns: ${COLUMNS.join(", ") || "none printed"}; unaccounted for: ${unaccounted.join(", ") || "none"}${strict ? `; strict: every twin must run and the OpenSSL, Go and Nish portable proofs must be ${DELEGATE_BENCH_TIMING ? "reached (timed by the push-to-main run)" : "measured"}` : ""}\n${v.stdout}${v.stderr}`
+      `columns: ${COLUMNS.join(", ") || "none printed"}; unaccounted for: ${unaccounted.join(", ") || "none"}${strict ? `; strict: every twin must run and the OpenSSL, Go and Nish portable proofs must be ${DELEGATE_BENCH_TIMING ? "reached (timed by the Release PR's run)" : "measured"}` : ""}\n${v.stdout}${v.stderr}`
     )
     if (DELEGATE_BENCH_TIMING) {
       delegate("crypto-bench: the portable columns are measurably slower than their twins' (timed proofs)", BENCH_TIMING_LANE)
@@ -13904,6 +13941,33 @@ if (dealtHere("nishRunner")) {
       `runner halves ${halves.join(" + ")}, parallel halves ${parallelHalves.join(" + ")}`
     )
   }
+}
+
+// ---- Paths only one runner creates ---------------------------------------------------
+// tests/run.js builds a link program in `build/test/link/<name>/`, and
+// tests/nish/run.ts builds it elsewhere and creates only `build/test/`. A
+// program that opens a file under the first directory passes here and fails in
+// CI's `runner` job, which runs on the Release PR alone.
+if (dealtHere("nishRunner")) {
+  const sources = ["cases", "link"].flatMap((dir) =>
+    fs
+      .readdirSync(path.join(root, "tests", dir), { recursive: true })
+      .filter((file) => file.endsWith(".ts"))
+      .map((file) => path.join("tests", dir, file))
+  )
+  const named = sources.flatMap((file) =>
+    fs
+      .readFileSync(path.join(root, file), "utf8")
+      .split("\n")
+      .flatMap((line, i) =>
+        line.includes("build/test/link") && !/^\s*(?:\/\/|\/?\*)/.test(line) ? [`${file}:${i + 1}: ${line.trim()}`] : []
+      )
+  )
+  check(
+    "nish-runner: no test program names `build/test/link`, a directory only tests/run.js creates",
+    sources.length > 0 && named.length === 0,
+    `write under \`build/test/\` itself instead:\n${named.join("\n")}`
+  )
 }
 
 // ---- The Nish runner's deal ----------------------------------------------------------
@@ -15544,11 +15608,12 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
-  // which run on std/gpu or stage what a runner draws; nish/host/socket's and
-  // nish/host/datagram's twins, one a page's WebSocket or WebTransport drives and
-  // one that only answers unsupported; the .windows.ts twins, built only for the
-  // Windows triple no counted run targets) raises it with its line.
-  const EXEMPT_LINES = 42
+  // which run on std/gpu or stage what a runner draws; nish/host/socket's,
+  // nish/host/datagram's and nish/host/fetch's twins, one a page's WebSocket,
+  // WebTransport or fetch drives and one that only answers unsupported; the
+  // .windows.ts twins, built only for the Windows triple no counted run
+  // targets) raises it with its line.
+  const EXEMPT_LINES = 44
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -21400,6 +21465,49 @@ if (dealtHere("cryptoChecks")) {
         `differs from the module: ${x25519Drifted.join(", ")}`
       )
 
+      // ct_asm_p256's fiat functions are the module's put through the same
+      // rewrite: the length guard dropped and each `a[i]` written through
+      // `nish:unsafe`. `mulHigh` is in that text, so a copy that goes back to a
+      // high product of its own fails here. `p256FiatSelectznz` (a loop there,
+      // unrolled in the module), the point operations, the table reads and the
+      // safegcd updates are a different shape and are not in the list. Three of
+      // these arrows put their body on the line after the `=>`, where
+      // `x25519Body` would stop at the signature, so `p256Body` reads on.
+      const p256Body = (source, name) =>
+        source.match(new RegExp(`\\nconst ${name} = [^\\n]*=>\\n(?: [^\\n]*\\n)+`))?.[0] ?? x25519Body(source, name)
+      const p256Module = moduleSource.replace(/\nexport const /g, "\nconst ")
+      const p256Fixture = fixtureSource.replace(/\nexport const /g, "\nconst ")
+      const p256Drifted = [
+        "p256FiatAddcarryxU32",
+        "p256FiatSubborrowxU32",
+        "p256FiatMulxU32",
+        "p256FiatCmovznzU32",
+        "p256FiatWord64",
+        "p256FiatAddcarryxU64",
+        "p256FiatAddcarryxU64Out2",
+        "p256FiatSubborrowxU64",
+        "p256FiatSubborrowxU64Out2",
+        "p256FiatCmovznzU64",
+        "p256FiatMul",
+        "p256FiatSquare",
+        "p256FiatAdd",
+        "p256FiatSub",
+        "p256FiatScalarMul",
+        "p256FiatScalarAdd",
+      ].filter((name) => {
+        const copy = p256Body(p256Fixture, name)
+        const want = p256Body(p256Module, name)
+          ?.replace(/\n {2}if \(toI32\([^\n]*\.length\) < \d+[^\n]*\{\n {4}return[^\n]*\n {2}\}/g, "")
+          .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
+          .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
+        return copy === undefined || want === undefined || copy !== want
+      })
+      check(
+        "ct_asm: ct_asm_p256's fiat copies match std/crypto/p256.ts",
+        p256Drifted.length === 0,
+        `differs from the module: ${p256Drifted.join(", ")}`
+      )
+
       // ct_asm_mlkem's copies keep std/crypto/mlkem.ts's names, text and
       // comments, so only `export` differs. A one-line arrow function is its
       // own line; a block runs to the first `}` at the start of a line, as for
@@ -21640,6 +21748,11 @@ if (dealtHere("cryptoChecks")) {
       [1n << 63n, 2n],
       [MASK, 2n],
       [MASK, MASK],
+      [(1n << 32n) - 1n, MASK],
+      [MASK, (1n << 32n) - 1n],
+      [(1n << 33n) - 1n, MASK],
+      [MASK, (1n << 33n) - 1n],
+      [(1n << 33n) - 1n, (1n << 33n) - 1n],
     ]
     let x = (20529n << 42n) | 1234567n
     const step = () => {
@@ -51465,6 +51578,7 @@ if (!only || "game-page".includes(only)) {
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-datagram.d.ts"), path.join(dir, "page-datagram.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-fetch.d.ts"), path.join(dir, "page-fetch.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -51529,6 +51643,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-socket.d.ts",
     "runtime/page-datagram.mjs",
     "runtime/page-datagram.d.ts",
+    "runtime/page-fetch.mjs",
+    "runtime/page-fetch.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
@@ -55383,6 +55499,177 @@ if (!only || "host-datagram-scope".includes(only)) {
   check("host-datagram-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
 }
 
+// --- nish/host/fetch and the page half that makes its requests (WP111 S12) ---
+// tests/link/std_host_fetch_wasm32/page-game.ts is a wasm game that only forwards the module's
+// functions. tests/host-fetch/page/check.mjs loads it, attaches runtime/page-fetch.mjs over a
+// stand-in fetch and prints a line per check; mutants.mjs runs that once per guard taken out;
+// and tests/host-fetch/net/check.mjs asks a nish/net/http-server on loopback, whose source is
+// kept as .txt as host-socket-e2e's is.
+if (!only || "host-fetch".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-fetch: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-fetch")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    // relayDatagram resolves a script from tests/host-datagram.
+    const script = (...names) => ["..", "host-fetch", ...names]
+    const compiled = spawnNish(
+      ["tests/link/std_host_fetch_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    check("host-fetch: a game over nish/host/fetch compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink(
+            [at("ll/page-game.ll"), at("ll/fetch.wasm32.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            ["-o", at("game.wasm"), "--profile", "wasm-host"]
+          )
+        : null
+    if (linked !== null && check("host-fetch: it links as a wasm-host module", linked.status === 0, shown(linked))) {
+      relayDatagram("host-fetch", script("page", "check.mjs"), [dir], "the checks ran to the end", 113)
+      relayDatagram("host-fetch", script("page", "mutants.mjs"), [dir], "every mutant was run", 52)
+      fs.copyFileSync(path.join(root, "tests", "host-fetch", "net", "server.ts.txt"), at("server.ts"))
+      const server = spawnNish([at("server.ts"), "--allow-panics", "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
+      if (check("host-fetch: the loopback server compiles natively", server.status === 0, shown(server))) {
+        const units = fs.readdirSync(at("server-ll")).filter((file) => file.endsWith(".ll"))
+        const served = wasmHostLink(
+          [...units.map((file) => path.join(at("server-ll"), file)), "runtime/runtime.c"],
+          ["-o", at("server"), "--profile", "speed"]
+        )
+        if (check("host-fetch: and links", served.status === 0, shown(served))) {
+          relayDatagram("host-fetch", script("net", "check.mjs"), [dir, at("server")], "the loopback checks ran to the end", 17)
+        }
+      }
+    }
+  }
+}
+
+// --- what nish/host/fetch costs a program that does not import it (WP111 S12) ---
+// Two wasm-host modules that differ by one import: the one without it has no fetch entry in
+// its layout, no fetch unit and no fetch export.
+if (!only || "host-fetch-size".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-fetch-size: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-fetch-size")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const body = (extra) => `const COUNT = new Int32Array(1)
+
+export const bump = (by: i32): i32 => {
+  COUNT[0] = COUNT[0] + by
+  return COUNT[0]${extra}
+}
+
+export const main = (): void => {}
+`
+    fs.writeFileSync(at("plain.ts"), body(""))
+    fs.writeFileSync(at("wired.ts"), `import { fetchState } from "nish/host/fetch"\n\n${body(" + fetchState()")}`)
+    /** Builds `dir/<name>.ts` as a wasm-host module: its units, its layout's entries, its exports and its memory's bytes, or the failed step. */
+    const built = async (name) => {
+      const compiled = spawnNish(
+        [at(`${name}.ts`), "--target", "wasm32", "--emit-dts", at(`${name}/${name}.d.ts`), "-o", `${at(`${name}-ll`)}/`],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (compiled.status !== 0) return { failed: shown(compiled) }
+      const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+      const linked = wasmHostLink(
+        [...units.map((file) => path.join(at(`${name}-ll`), file)), "runtime/runtime-wasm.c"],
+        ["-o", at(`${name}/${name}.wasm`), "--profile", "wasm-host"]
+      )
+      if (linked.status !== 0) return { failed: shown(linked) }
+      const loader = await import(pathToFileURL(at(`${name}/${name}.mjs`)).href)
+      const bytes = fs.readFileSync(at(`${name}/${name}.wasm`))
+      const loaded = loader.loadSync(bytes, {})
+      return {
+        units,
+        layout: Object.entries(loaded.layout).map(([entry, { length, stride }]) => ({ entry, bytes: length * stride })),
+        exports: WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map((entry) => entry.name),
+        memory: loaded.memory.buffer.byteLength,
+      }
+    }
+    const plain = await built("plain")
+    const wired = await built("wired")
+    if (
+      check(
+        "host-fetch-size: a module without the import and one with it both build as wasm-host",
+        plain.failed === undefined && wired.failed === undefined,
+        `${plain.failed ?? ""}${wired.failed ?? ""}`
+      )
+    ) {
+      // FETCH_CTRL, _URL, _TYPE, _SEND and _BODY: 64 + 1,024 + 128 + 16,384 + 65,536.
+      const FETCH_STORAGE_BYTES = 83136
+      const fetchOf = (module) => module.layout.filter(({ entry }) => entry.startsWith("FETCH_"))
+      const stored = fetchOf(wired).reduce((sum, { bytes }) => sum + bytes, 0)
+      check(
+        `host-fetch-size: the module that imports nish/host/fetch lays out five FETCH_ arrays, ${FETCH_STORAGE_BYTES} bytes, in a memory that holds them`,
+        fetchOf(wired).length === 5 && stored === FETCH_STORAGE_BYTES && wired.memory >= FETCH_STORAGE_BYTES,
+        JSON.stringify(wired)
+      )
+      check(
+        "host-fetch-size: the module without the import has no FETCH_ entry in its layout, no fetch unit and no fetch export",
+        fetchOf(plain).length === 0 &&
+          plain.units.join(",") === "plain.ll" &&
+          !plain.exports.some((name) => name.includes("FETCH")) &&
+          wired.exports.some((name) => name.includes("FETCH")),
+        JSON.stringify(plain)
+      )
+      check(
+        "host-fetch-size: and its memory is smaller than the other's by at least a page",
+        plain.memory + 65536 <= wired.memory,
+        `${plain.memory} and ${wired.memory} bytes`
+      )
+    }
+  }
+}
+
+// --- the security scope sees the fetch's files, and only a record's scope covers one (WP111 S12, #3116) ---
+if (!only || "host-fetch-scope".includes(only)) {
+  const scopeScript = path.join(root, "scripts", "security-scope.mjs")
+  const files = ["std/host/fetch.ts", "std/host/fetch.wasm32.ts", "runtime/page-fetch.mjs"]
+  /**
+   * Runs the scope check over a tree holding the fetch's files, a record whose scope has
+   * `rows`, and an index whose Areas row names `indexed`.
+   */
+  const scoped = (rows, indexed = []) => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-fetch-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) put(file, "")
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    put("docs/security/r.md", `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`)
+    const area = indexed.length === 0 ? "" : `| R | [r.md](r.md) | ${indexed.map((file) => `\`${file}\``).join(", ")} |\n`
+    put("docs/security/README.md", `## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n${area}\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n`)
+    const res = spawnSync("node", [scopeScript, "--root", tree], { encoding: "utf8", timeout: 60000 })
+    fs.rmSync(tree, { recursive: true, force: true })
+    return res
+  }
+  for (const missing of files) {
+    const res = scoped(files.filter((file) => file !== missing))
+    check(
+      `host-fetch-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+      res.status === 1 && res.stderr.includes(`${missing}: in no record's scope`) && files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+      shown(res)
+    )
+    const indexed = scoped(files.filter((file) => file !== missing), files)
+    check(
+      `host-fetch-scope: and still refuses ${missing} when the index's Areas row names it`,
+      indexed.status === 1 && indexed.stderr.includes(`${missing}: in no record's scope`),
+      shown(indexed)
+    )
+  }
+  const full = scoped(files)
+  check("host-fetch-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
+}
+
 // --- examples/game-net-chat: two players over one server (WP102 S5) ---
 // examples/game-net-chat/build.mjs links the game and its server;
 // examples/game-net-chat/check.mjs starts the server and runs two players
@@ -55550,11 +55837,21 @@ if (SHARD > 1) {
  *   through another name for either is not seen.
  * - A declaration every shard passes, the delegations and the stop call neither
  *   `check` nor `skip`. One made through a named helper is not seen.
+ *
+ * Before the delegation, where every shard passes too, a section that calls
+ * `check` or `skip`, itself or through a top-level helper it calls by name, is
+ * dealt, has `SHARD === 1` as a plain `&&` operand and no `else`, or is the one
+ * section an `EVERY_SHARD` entry's gate names, and every entry names one. A
+ * helper reached any other way (a method, a function another holds) is not seen,
+ * nor is `reportCase`, which reports cases and link programs dealt one by one.
+ *
+ * `early` holds the problems before the delegation, `late` the rest.
  */
 const dealProblems = (text) => {
   const ts = require("typescript")
   const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-  const problems = []
+  const late = []
+  const early = []
   const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
   const conjuncts = (node) => {
     const inner = ts.skipParentheses(node)
@@ -55588,17 +55885,18 @@ const dealProblems = (text) => {
     }
   }
 
-  const table = file.statements
-    .filter(ts.isVariableStatement)
-    .flatMap((s) => [...s.declarationList.declarations])
-    .find((d) => d.name.getText(file) === "DEALT_SECTIONS")?.initializer
+  const tableOf = (name) =>
+    file.statements
+      .filter(ts.isVariableStatement)
+      .flatMap((s) => [...s.declarationList.declarations])
+      .find((d) => d.name.getText(file) === name)?.initializer?.properties ?? []
   const keys = new Map()
   const names = new Set()
-  for (const entry of table?.properties ?? []) {
+  for (const entry of tableOf("DEALT_SECTIONS")) {
     const key = entry.name.getText(file)
     const name = entry.initializer.properties.find((p) => p.name.getText(file) === "name")?.initializer.getText(file)
     if (keys.has(key) || names.has(name)) {
-      problems.push(`${at(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
+      late.push(`${at(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
     }
     keys.set(key, 0)
     names.add(name)
@@ -55608,7 +55906,73 @@ const dealProblems = (text) => {
   const from = ifOn("irDelegated > 0")
   const stop = ifOn("SHARD > 1")
   if (keys.size === 0 || from < 0 || stop < from) {
-    return ["DEALT_SECTIONS, `if (irDelegated > 0)` and the `if (SHARD > 1)` stop are not where they were"]
+    return { early, late: ["DEALT_SECTIONS, `if (irDelegated > 0)` and the `if (SHARD > 1)` stop are not where they were"] }
+  }
+
+  const everyShard = tableOf("EVERY_SHARD").map((entry) => {
+    const field = (name) => entry.initializer.properties.find((p) => p.name.getText(file) === name)?.initializer
+    return { entry, gate: field("gate")?.text, seconds: Number(field("seconds")?.getText(file)), sections: [] }
+  })
+  const isShardOne = (statement) =>
+    ts.isIfStatement(statement) &&
+    statement.elseStatement === undefined &&
+    conjuncts(statement.expression).some((c) => c.getText(file) === "SHARD === 1")
+  /** What says when a section runs: an `if` or a loop up to its body, any other statement whole. */
+  const headerOf = (statement) => {
+    const body = statement.thenStatement ?? statement.statement
+    return body === undefined ? statement.getText(file) : text.slice(statement.getStart(file), body.getStart(file))
+  }
+  /**
+   * The top-level functions that call `check` or `skip`, or another of them.
+   * Less `reportCase`: the cases and link programs it reports were dealt one by
+   * one, so the loops that call it hold only this shard's.
+   */
+  const checkers = new Set()
+  const makesCheck = (node) =>
+    isCheck(node) || (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && checkers.has(node.expression.text))
+  const functions = file.statements
+    .flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : [s]))
+    .filter((d) => ts.isFunctionDeclaration(d) || (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(d.initializer)))
+  for (let known = -1; known < checkers.size; ) {
+    known = checkers.size
+    for (const declared of functions) {
+      const name = declared.name.getText(file)
+      walk(declared, (node) => name !== "reportCase" && makesCheck(node) && checkers.add(name))
+    }
+  }
+  for (const statement of file.statements.slice(0, from)) {
+    const declares = isDeclaration(statement)
+    const checks = []
+    walk(statement, (node) => makesCheck(node) && checks.push(node), declares ? isNamedFunction : undefined)
+    if (checks.length === 0) {
+      continue
+    }
+    if (declares) {
+      early.push(`${at(checks[0])}: a check in a declaration every shard reaches, so all of them run it`)
+      continue
+    }
+    if (isShardOne(statement) || (ts.isIfStatement(statement) && conjuncts(statement.expression).some(isDealt))) {
+      continue
+    }
+    const header = headerOf(statement)
+    const naming = everyShard.filter(({ gate }) => gate && header.includes(gate))
+    for (const { sections } of naming) {
+      sections.push(at(statement))
+    }
+    if (naming.length !== 1) {
+      early.push(
+        `${at(statement)}: a section before the link programs that every shard runs, and ${naming.length} EVERY_SHARD entries name it: deal it in DEALT_SECTIONS, or name it once with its cost if it is cheap`
+      )
+    }
+  }
+  for (const { entry, seconds, sections } of everyShard) {
+    const key = entry.name.getText(file)
+    if (sections.length !== 1) {
+      early.push(`${at(entry)}: EVERY_SHARD's ${key} names ${sections.length} sections, not one: ${sections.join(", ")}`)
+    }
+    if (!(seconds <= EVERY_SHARD_SECONDS)) {
+      early.push(`${at(entry)}: EVERY_SHARD's ${key} costs ${seconds} s in each shard, over ${EVERY_SHARD_SECONDS}: deal it`)
+    }
   }
 
   const allowed = new Set()
@@ -55621,19 +55985,19 @@ const dealProblems = (text) => {
       const key = dealt[0].arguments[0]?.text
       allowed.add(dealt[0])
       if (!keys.has(key)) {
-        problems.push(`${at(statement)}: dealtHere names no key of DEALT_SECTIONS`)
+        late.push(`${at(statement)}: dealtHere names no key of DEALT_SECTIONS`)
       } else if (i > stop) {
-        problems.push(`${at(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
+        late.push(`${at(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
       } else {
         keys.set(key, keys.get(key) + 1)
       }
     } else if (i > from && i < stop && !isDelegation && !isDeclaration(statement)) {
-      problems.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
+      late.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
     }
     if (isDelegation || (i > from && i < stop && isDeclaration(statement))) {
       const report = (node) => {
         if (isCheck(node)) {
-          problems.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
+          late.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
         }
       }
       walk(statement, report, isNamedFunction)
@@ -55642,29 +56006,29 @@ const dealProblems = (text) => {
       const shardNames = i > stop ? ["SHARD"] : ["SHARD", "sectionShard"]
       walk(statement, (node) => {
         if (isRead(node, shardNames)) {
-          problems.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
+          late.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
         }
       })
     }
     if (i > from && ts.isIfStatement(statement)) {
       const body = statement.thenStatement.getText(file)
       if (bodies.has(body)) {
-        problems.push(`${at(statement)}: the same section as ${bodies.get(body)}`)
+        late.push(`${at(statement)}: the same section as ${bodies.get(body)}`)
       }
       bodies.set(body, at(statement))
     }
   }
   for (const [key, blocks] of keys) {
     if (blocks === 0) {
-      problems.push(`${key} is dealt and delegated, and no section before the stop runs it`)
+      late.push(`${key} is dealt and delegated, and no section before the stop runs it`)
     }
   }
   walk(file, (node) => {
     if (isDealt(node) && !allowed.has(node)) {
-      problems.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
+      late.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
     }
   })
-  return problems
+  return { early, late }
 }
 
 // Two of CI's checks run in a job other than the one that used to make them,
@@ -55679,8 +56043,13 @@ if (selects("ci-scope", "ci.yml")) {
   // Every section runs in exactly one shard, read from this file's text and
   // from the deal this run made.
   {
-    const problems = dealProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
-    check("the shards' deal: every section after the link programs runs in one shard", problems.length === 0, problems.join("\n"))
+    const { early, late } = dealProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+    check("the shards' deal: every section after the link programs runs in one shard", late.length === 0, late.join("\n"))
+    check(
+      "the shards' deal: every section before the link programs is dealt, or is a cheap one EVERY_SHARD names",
+      early.length === 0,
+      early.join("\n")
+    )
     const astray = Object.entries(DEALT_SECTIONS)
       .filter(([, section]) => section.selected)
       .map(([key]) => [key, sectionShard(key)])
@@ -55722,12 +56091,56 @@ if (selects("ci-scope", "ci.yml")) {
       ["a check in the stop", whole.replace("summarise()", 'check("c", true); summarise()')],
       ["a file with no stop", whole.replace("SHARD > 1", "SHARD > 2")],
     ]
-    const missed = wrong.filter(([, text]) => dealProblems(text).length === 0).map(([name]) => name)
-    const refused = sound.flatMap(([name, text]) => dealProblems(text).map((p) => `${name}: ${p}`))
+    /** What each specimen gets wrong: a sound one's problems, and the unsound ones that have none of `kind`. */
+    const misread = (soundFiles, unsound, kind) => {
+      const missed = unsound.filter(([, text]) => dealProblems(text)[kind].length === 0).map(([name]) => `not seen: ${name}`)
+      const refused = soundFiles.flatMap(([name, text]) => Object.values(dealProblems(text)).flat().map((p) => `${name}: ${p}`))
+      return [...refused, ...missed]
+    }
+    const wrongLate = misread(sound, wrong, "late")
     check(
       `the shards' deal: ${sound.length} sound files have no problem and each of ${wrong.length} unsound ones does`,
-      refused.length === 0 && missed.length === 0,
-      `${refused.join("\n")}\nnot seen: ${missed.join(", ")}`
+      wrongLate.length === 0,
+      wrongLate.join("\n")
+    )
+
+    const cheap = 'const EVERY_SHARD = { c: { gate: "wants(c)", seconds: 0.5 } }\n'
+    const blockC = 'if (wants(c)) { check("c", true) }\n'
+    const listed = cheap + blockC + whole
+    const undealt = 'if (wants(d)) { check("d", true) }\n'
+    const soundEarly = [
+      ["a section EVERY_SHARD names", listed],
+      ["a loop EVERY_SHARD names", listed.replace("if (wants(c))", "for (const n of wants(c))")],
+      ["a section of shard 1", 'if (SHARD === 1 && wanted) { check("d", true) }\n' + listed],
+      ["a dealt section", listed.replace(blockB, "").replace(split, 'if (dealtHere("b")) { check("b", true) }\n' + split)],
+      ["a named helper that checks", 'const helper = () => { check("d", true) }\n' + listed],
+      ["a statement with no check", "if (wants(d)) { prepare() }\n" + listed],
+    ]
+    const wrongEarly = [
+      ["a section no entry names", undealt + listed],
+      ["a section that only skips", undealt.replace('check("d", true)', 'skip("d")') + listed],
+      ["a section that checks in a function of its own", 'if (wants(d)) { const f = () => check("d", true); f() }\n' + listed],
+      ["a gate named only in a section's body", undealt.replace("check(", "wants(c); check(") + cheap + whole],
+      ["a second section under a named gate", blockC + listed],
+      ["an entry with no section", cheap + whole],
+      ["a section two entries name", listed.replace(" }\n", ', d: { gate: "wants(", seconds: 0 } }\n')],
+      ["an entry with no gate", listed.replace('gate: "wants(c)", ', "")],
+      ["an entry with no cost", listed.replace(", seconds: 0.5", "")],
+      ["an entry too dear to run in every shard", listed.replace("0.5", "17")],
+      ["a section of shard 1 or a filter's", undealt.replace("wants(d)", "SHARD === 1 || wanted") + listed],
+      ["a section of shard 1 with an else", undealt.replace("wants(d)", "SHARD === 1").replace("\n", " else { rest() }\n") + listed],
+      ["a check in a declaration", 'const d = check("d", true)\n' + listed],
+      ["a section that checks through a helper", 'const helper = () => { check("d", true) }\nif (wants(d)) { helper() }\n' + listed],
+      [
+        "a section that checks through a helper's helper",
+        'const outer = () => inner()\nconst inner = () => { check("d", true) }\nif (wants(d)) { outer() }\n' + listed,
+      ],
+    ]
+    const wronglyRead = misread(soundEarly, wrongEarly, "early")
+    check(
+      `the shards' deal: ${soundEarly.length} sound files with a section before the link programs have no problem and each of ${wrongEarly.length} unsound ones does`,
+      wronglyRead.length === 0,
+      wronglyRead.join("\n")
     )
   }
   const on = (files, extra = {}) =>
@@ -55751,12 +56164,7 @@ if (selects("ci-scope", "ci.yml")) {
     ["NISH_CI_SCOPE=full", on(["docs/x.md"], { mode: "full" })],
     ["NISH_CI_SCOPE=FULL", on(["docs/x.md"], { mode: " FULL " })],
     ["a CI:Full label", on(["docs/x.md"], { labels: ["CI:Full"] })],
-    ["a change to ci.yml", on(["docs/x.md", ".github/workflows/ci.yml"])],
-    ["a change to an action", on([".github/actions/ci-scope/action.yml"])],
-    ["a change to package.json", on(["package.json"])],
-    ["a change to package-lock.json", on(["package-lock.json"])],
-    ["a nested package.json", on(["docs/cookbook/node_modules/p/package.json"])],
-    ["a change to scripts/ci-scope.mjs", on(["scripts/ci-scope.mjs"])],
+    ["the Release PR", on(["package.json"], { head: "release/next" })],
     // A file list it cannot read defers nothing either.
     ["an empty file list", on([])],
     ["an unknown file list", ciScope.decide({ event: "pull_request" })],
@@ -55777,6 +56185,105 @@ if (selects("ci-scope", "ci.yml")) {
     notFull.length === 0,
     `ran less than everything: ${notFull.join(", ")}`
   )
+  // CI's own files select no lane by their path: the lanes whose jobs a change
+  // to ci.yml or an action edits run, and of the suite only the sections that
+  // read those files. A change to anything else beside them is scoped by it.
+  const ran = (r) => lanes.filter((l) => r.lanes[l]).join()
+  const CI_YML = ".github/workflows/ci.yml"
+  const seedLanes = "nish_cmp,elision,bootstrap"
+  const controlCases = {
+    "package.json": [on(["package.json"]), "", "native", "focus"],
+    "package-lock.json": [on(["package-lock.json"]), "", "native", "focus"],
+    "another workflow and a note": [on([".github/workflows/release.yml", "docs/wp10-ci.md"]), "", "native", "focus"],
+    "scripts/ci-scope.mjs": [on(["scripts/ci-scope.mjs"]), "", "native", "focus"],
+    "a deleted workflow": [on([{ path: ".github/workflows/x.yml", status: "removed" }]), "", "native", "focus"],
+    "ci.yml's lint job": [on([CI_YML, "docs/x.md"], { jobs: ["lint"] }), "", "native", "focus"],
+    "ci.yml's windows-native job": [on([CI_YML], { jobs: ["windows-native"] }), "windows", "native", "focus"],
+    "ci.yml's bootstrap job": [on([CI_YML], { jobs: ["bootstrap"] }), "bootstrap", "all", "focus"],
+    "ci.yml's seeds job": [on([CI_YML], { jobs: ["seeds"] }), seedLanes, "all", "focus"],
+    "a seed file": [on([".github/seed-targets.json"]), seedLanes, "all", "focus"],
+    // An edit whose jobs it could not read fails closed.
+    "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus"],
+    "an action, its users unknown": [on([".github/actions/x/action.yml"]), lanes.join(), "all", "focus"],
+    "package.json and src/": [on(["package.json", "src/compile.ts"]), prLanes.join(), "native", true],
+    "package.json and a note the suite reads": [on(["package.json", "docs/LANGUAGE.md"]), "", "native", true],
+    "a nested package.json": [on(["bench/x/package.json"]), "nish_cmp,elision,fuzz", "native", true],
+  }
+  const controlWrong = Object.entries(controlCases)
+    .filter(([, [r, on_, rows, suite]]) => ran(r) !== on_ || r.rows !== rows || r.suite !== suite)
+    .map(([what, [r]]) => `${what}: lanes ${ran(r) || "none"}, rows ${r.rows}, suite ${r.suite}`)
+  check(
+    "ci-scope: a change to package.json, a workflow or CI's scripts runs the lanes whose jobs it edits and the sections that read it, not the suite, and every lane when those jobs are unknown",
+    controlWrong.length === 0,
+    controlWrong.join("\n")
+  )
+  // Which jobs a change edits, from the two copies of ci.yml.
+  const wf = ({ on: when = "push:", env = "A: 1", one = "echo one", two = "echo two" } = {}) =>
+    `on:\n  ${when}\nenv:\n  ${env}\njobs:\n  # a note\n  one:\n    steps:\n      - run: ${one}\n` +
+    `  two:\n    steps:\n      - uses: ./.github/actions/tool\n      - run: ${two}\n`
+  const jobsOf = (after, paths = [CI_YML]) => ciScope.changedJobs({ before: wf(), after, paths }).join()
+  const jobCases = [
+    ["one job", jobsOf(wf({ one: "echo 1" })), "one"],
+    ["a comment", jobsOf(wf().replace("# a note", "# another\n\n")), ""],
+    ["the trigger", jobsOf(wf({ on: "pull_request:" })), ""],
+    ["a key every job inherits", jobsOf(wf({ env: "A: 2" })), "one,two"],
+    ["a new top-level key", jobsOf(`permissions: {}\n${wf()}`), "one,two"],
+    ["a new job", jobsOf(`${wf()}  three:\n    steps: []\n`), "three"],
+    ["an action a job uses", jobsOf(wf(), [".github/actions/tool/action.yml"]), "two"],
+    ["an action no job uses", jobsOf(wf(), [".github/actions/too/action.yml"]), ""],
+  ].filter(([, got, want]) => got !== want)
+  // The two copies are the merge commit's and its first parent's.
+  const asked = []
+  const api = (parents, status = 200) => async (url) => {
+    asked.push(url.replace("https://api.github.com/repos/o/r/", ""))
+    return {
+      ok: status === 200,
+      status,
+      json: async () => ({ parents }),
+      text: async () => (url.endsWith("=base") ? wf() : wf({ two: "echo 2" })),
+    }
+  }
+  const fetchedJobs = (parents, status) =>
+    ciScope
+      .fetchJobs({ repo: "o/r", sha: "merge", token: "t", paths: [CI_YML], get: api(parents, status) })
+      .then((jobs) => jobs.join(), (err) => `threw ${err.message}`)
+  const readJobs = await fetchedJobs([{ sha: "base" }, { sha: "head" }])
+  const askedFor = asked.join(" ")
+  const notMerge = await fetchedJobs([{ sha: "base" }])
+  const refused = await fetchedJobs([], 502)
+  let noJobs = "read"
+  try {
+    ciScope.changedJobs({ before: wf(), after: "on: push\n", paths: [CI_YML] })
+  } catch {
+    noJobs = "threw"
+  }
+  check(
+    "ci-scope: the jobs a change edits are those whose text differs or that use a changed action, every job for a key they inherit, and a copy it cannot read throws",
+    jobCases.length === 0 &&
+      readJobs === "two" &&
+      askedFor === `git/commits/merge contents/${CI_YML}?ref=base contents/${CI_YML}?ref=merge` &&
+      notMerge.startsWith("threw") &&
+      refused === "threw GET git/commits/merge: 502" &&
+      noJobs === "threw",
+    JSON.stringify({ jobCases, readJobs, askedFor, notMerge, refused, noJobs })
+  )
+  // Every job a lane names is one changedJobs can find in ci.yml itself, and
+  // every filter FOCUS runs is a word some section of this file selects on.
+  const unread_ = ciScope.LANES.flatMap((l) => l.jobs).filter(
+    (j) => ciScope.changedJobs({ before: ciYmlText.replace(`\n  ${j}:\n`, `\n  ${j}:\n    x: 1\n`), after: ciYmlText, paths: [CI_YML] }).join() !== j
+  )
+  const runText = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
+  // Three spellings: `selects("a", "b")`, `"a".includes(only)` and a list's `.some(`.
+  const sectionWords = runText
+    .split("\n")
+    .filter((l) => /^ *if \((?:selects\(|!only \|\| )/.test(l))
+    .flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((w) => w[1]))
+  const noSection = ciScope.FOCUS.filter((f) => !sectionWords.some((w) => w.includes(f)))
+  check(
+    "ci-scope: every lane's jobs are found in ci.yml when edited, and every FOCUS filter selects a section",
+    unread_.length === 0 && noSection.length === 0,
+    `not found: ${unread_.join(", ") || "none"}; no section: ${noSection.join(", ") || "none"}`
+  )
   // The deferral is the rule, not the read set: the deferred lanes' read
   // sets still name their reads (the command list below holds them). A
   // deferred lane runs on a pull request that changes one of its own paths,
@@ -55785,13 +56292,16 @@ if (selects("ci-scope", "ci.yml")) {
   const ownPath = {
     simd: on(["runtime/runtime-simd.c"]),
     sha256_macos: on(["runtime/runtime-sha256.c"]),
+    macos_keychain: on(["std/credential.ts"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
+    gfx: on(["tests/gfx/sprite-pixels.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
     gfx_windows: on(["runtime/gfx/nish-gfx.c"]),
+    windows: on(["tests/link/windows_paths/main.ts"]),
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -55811,13 +56321,15 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx_macos,gfx_windows,ref32_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
       gfxOwn.length === 0 &&
       gfxWindowsOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
+      simdOnly.lanes.gfx === false &&
+      simdOnly.lanes.windows === false &&
       simdOnly.lanes.gfx_macos === false &&
       simdOnly.lanes.gfx_windows === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
@@ -56022,61 +56534,167 @@ if (selects("ci-scope", "ci.yml")) {
       `of ${codeFiles.length} code files and ${notes.length} notes`,
     ].join("\n")
   )
-  // ci.yml: `test` and `examples` wait on no job: each decides `suite` in
-  // the step after its checkout, and every later step is gated on it, so a
-  // plans-only pull request runs none of them and any other runs all of
-  // them. A `needs: scope` here put scope's own queue time in front of every
-  // pull request's shards (run 46097423926: 12 minutes).
-  const gateOn = "steps.suite.outputs.suite != 'false'"
-  const suiteWiring = (job) => {
+  // ci.yml: a job this run does not need is never created, so each job's own
+  // `if:` and `unselected`, which the gate reads, must say the same thing.
+  // Every `if:` is evaluated with everything on, with each output off alone,
+  // with all of them off and with none written; a job a skipped `needs` takes
+  // with it counts, as on GitHub, unless its `if:` has a status function.
+  const allJobIds = [...ciYmlText.slice(ciYmlText.search(/^jobs:$/m)).matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((m) => m[1])
+  const jobHead = (job) => {
     const text = ciJob(ciYmlText, job)
-    const jobSteps = text.split(/\n {6}- /).slice(1)
-    const decideAt = jobSteps.findIndex((st) => /^ {8}id: suite$/m.test(st))
-    const ungated = jobSteps
-      .slice(decideAt + 1)
-      .filter((st) => {
-        const cond = /^ {8}if: (.*)$/m.exec(st)?.[1] ?? ""
-        return !(cond === gateOn || cond.endsWith(` && ${gateOn}`) || cond.endsWith(` && ${gateOn} }}`))
-      })
-      .map((st) => st.split("\n")[0])
-    return {
-      jobLevel: [...text.matchAll(/^ {4}(needs|if): (.*)$/gm)].map((m) => m[0].trim()),
-      decide: decideAt === 1 && /^ {8}run: node scripts\/ci-scope\.mjs --suite$/m.test(jobSteps[1] ?? ""),
-      first: /^uses: actions\/checkout@/.test(jobSteps[0] ?? ""),
-      ungated,
-    }
+    const cond = /^ {4}if: (.*)$/m.exec(text)?.[1].replace(/^\$\{\{ (.*) \}\}$/, "$1") ?? "true"
+    const needsText = /^ {4}needs: (.*)$/m.exec(text)?.[1] ?? ""
+    return { cond, needs: needsText.match(/[a-z0-9-]+/g) ?? [] }
   }
-  const wiring = Object.fromEntries(["test", "examples"].map((job) => [job, suiteWiring(job)]))
+  // The jobs that do not wait for `scope`, and `scope` itself.
+  const unscoped = ["scope", "lint", "runner", "runtime-net", "ci-gate"]
+  const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
+  const skippedBy = (outputs) => {
+    const off = []
+    for (const job of scopedJobs) {
+      const { cond, needs } = jobHead(job)
+      const js = cond
+        .replace(/!cancelled\(\)/g, "true")
+        .replace(/needs\.scope\.outputs\.([a-z0-9_]+)/g, (_, name) => JSON.stringify(outputs[name] ?? ""))
+        .replace(/needs\.seeds\.outputs\.[a-z_]+/g, '"[1]"')
+      const runs = new Function(`return ${js}`)()
+      if (!runs || (!cond.includes("!cancelled()") && needs.some((n) => off.includes(n)))) {
+        off.push(job)
+      }
+    }
+    return off.sort().join(" ")
+  }
+  const everyOutput = Object.fromEntries([...lanes, "examples"].map((l) => [l, "true"]))
+  everyOutput.shards = JSON.stringify(ciScope.shardsFor(true))
+  const offValue = (name) => (name === "shards" ? "[]" : "false")
+  const outputSets = {
+    "everything on": everyOutput,
+    "no output": {},
+    "everything off": Object.fromEntries(Object.keys(everyOutput).map((k) => [k, offValue(k)])),
+    "the seed lanes off": { ...everyOutput, bootstrap: "false", nish_cmp: "false", elision: "false" },
+    ...Object.fromEntries(Object.keys(everyOutput).map((k) => [`${k} off`, { ...everyOutput, [k]: offValue(k) }])),
+  }
+  const ifMisses = Object.entries(outputSets)
+    .map(([name, out]) => [name, skippedBy(out), [...new Set(ciScope.unselected(out))].sort().join(" ")])
+    .filter(([, got, want]) => got !== want)
   check(
-    "ci.yml: `test` and `examples` need no job, decide suite in the step after their checkout, and gate every later step on it",
-    Object.values(wiring).every((w) => w.jobLevel.length === 0 && w.decide && w.first && w.ungated.length === 0) &&
-      !ciJob(ciYmlText, "ci-gate").includes("outputs.suite"),
-    JSON.stringify(wiring, null, 2)
+    "ci.yml: every job but lint, runner, runtime-net and the gate skips by its own if: exactly when scope did not select it, and a missing output runs it",
+    ifMisses.length === 0 &&
+      skippedBy(outputSets["everything off"]) === [...scopedJobs].sort().join(" ") &&
+      scopedJobs.every((j) => jobHead(j).needs.includes("scope")) &&
+      ["lint", "runner", "runtime-net"].every((j) => !ciJob(ciYmlText, j).includes("needs.scope")),
+    ifMisses.map(([name, got, want]) => `${name}: ci.yml skips ${got || "none"}; unselected says ${want || "none"}`).join("\n") ||
+      "a job does not need scope, or one that must not does"
   )
-  // `--suite` writes `suite=` alone: false for a plans-only list, true for
-  // another, and a push runs it whatever it changes.
-  const suiteDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-suite-"))
-  const suiteOf = (files, event) => {
-    const list = path.join(suiteDir, "files.txt")
-    const output = path.join(suiteDir, "output.txt")
+  // ...so nothing inside a job asks again: no runner choice and no step reads
+  // a selection, only the rows of a matrix and shard 1's focus.
+  const insideReads = scopedJobs.flatMap((job) =>
+    ciJob(ciYmlText, job)
+      .split("\n")
+      .filter((l) => !/^ {4}if: /.test(l) && !l.trimStart().startsWith("#"))
+      .flatMap((l) => {
+        const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l) ? ["rows", "shards"] : ["focus"]
+        return [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)]
+          .map((m) => m[1] ?? m[0])
+          .filter((name) => !allowed.includes(name))
+      })
+      .map((name) => `${job}: ${name}`)
+  )
+  check(
+    "ci.yml: no step, runner or service of a job reads whether scope selected it",
+    insideReads.length === 0,
+    insideReads.join("\n")
+  )
+  // A focused run has no built suite behind it: the steps that need one ask.
+  const wholeSuite = "needs.scope.outputs.focus == ''"
+  // The focused step: shard 1 runs each of FOCUS in turn, and a filter that
+  // selected no check, or failed one, fails the shard.
+  const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
+  const stepNamed = (name) => testSteps.find((st) => st.startsWith(`name: ${name}`)) ?? ""
+  const focusStep = stepNamed("Test the sections that read the CI files")
+  const focusScript = /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(focusStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 9"
+  const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
+  fs.writeFileSync(
+    path.join(focusDir, "npm"),
+    '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
+    { mode: 0o755 }
+  )
+  const focusRun = (words) => {
+    fs.rmSync(path.join(focusDir, "asked"), { force: true })
+    const ran = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", focusScript], {
+      cwd: focusDir,
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${focusDir}:${process.env.PATH}`, FOCUS: words, RUNNER_TEMP: focusDir },
+    })
+    const asked = fs.existsSync(path.join(focusDir, "asked")) ? fs.readFileSync(path.join(focusDir, "asked"), "utf8").trim() : ""
+    return `${ran.status === 0 ? "green" : "red"} ${asked.split("\n").join(" ")}`
+  }
+  const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none")]
+  fs.rmSync(focusDir, { recursive: true, force: true })
+  check(
+    "ci.yml: the focused step runs every filter it is given and is red when one fails or selects no check, and the suite's own steps wait for a run that is not focused",
+    focusRuns[0] === "green a b.yml c" &&
+      focusRuns[1] === "red a bad" &&
+      focusRuns[2] === "red a none" &&
+      focusStep.includes("\n        if: needs.scope.outputs.focus != ''\n") &&
+      /^ {8}if: (.*)$/m.exec(stepNamed("Test\n"))?.[1] === wholeSuite &&
+      testSteps.filter((st) => /if: matrix\.shard == 1\b/.test(st)).every((st) => st.includes(`if: matrix.shard == 1 && ${wholeSuite}\n`)),
+    JSON.stringify(focusRuns)
+  )
+  // What `scope` writes for the shards and `examples`: a plans-only list runs
+  // nothing, another runs the suite and CI's own files run FOCUS on shard 1.
+  // release.yml calls ci.yml under its own events and release-lock.mjs
+  // dispatches it, and each of those runs everything whatever changed.
+  const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
+  const runScope = (files, env) => {
+    const list = path.join(scopeDir, "files.txt")
+    const output = path.join(scopeDir, "output.txt")
     fs.writeFileSync(list, files.join("\n"))
     fs.writeFileSync(output, "")
-    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--suite", "--files", list], {
+    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
       encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_NAME: event, NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", PR_LABELS: "[]", GITHUB_OUTPUT: output },
+      timeout: 60000,
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
     })
-    return `${ran.status} ${fs.readFileSync(output, "utf8").trim()}`
+    return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
   }
-  const suiteRuns2 = {
-    plans: suiteOf([".claude/plans/a.plan.md"], "pull_request"),
-    src: suiteOf(["src/compile.ts"], "pull_request"),
-    push: suiteOf([".claude/plans/a.plan.md"], "push"),
+  const suiteOf = (files, event) => {
+    const { ran, lines } = runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
+    const outputs = Object.fromEntries(lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))
+    const { shards, focus, examples } = outputs
+    return { said: `${ran.status} ${shards} ${focus} ${examples}`, off: ciScope.unselected(outputs), rows: outputs.rows }
   }
-  fs.rmSync(suiteDir, { recursive: true, force: true })
+  const releaseYml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
+  const releaseOn = /^on:\n((?: .*\n|\n)+)/m.exec(releaseYml)?.[1] ?? ""
+  const releaseEvents = [...new Set([...[...releaseOn.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), "workflow_dispatch"])]
+  const plan = [".claude/plans/a.plan.md"]
+  const nine = "[1,2,3,4,5,6,7,8,9]"
+  const written = {
+    plans: suiteOf(plan, "pull_request").said,
+    src: suiteOf(["src/compile.ts"], "pull_request").said,
+    ci: suiteOf(["package.json"], "pull_request").said,
+  }
+  const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
   check(
-    "ci-scope: --suite writes suite=false for a plans-only pull request alone, and suite=true for another change or a push",
-    suiteRuns2.plans === "0 suite=false" && suiteRuns2.src === "0 suite=true" && suiteRuns2.push === "0 suite=true",
-    JSON.stringify(suiteRuns2)
+    "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for another change, and shard 1 with the FOCUS filters for CI's own files",
+    written.plans === "0 []  false" &&
+      written.src === `0 ${nine}  true` &&
+      written.ci === `0 [1] ${ciScope.FOCUS.join(" ")} false`,
+    JSON.stringify(written)
+  )
+  // `--files` names no ci.yml job, so every lane is selected and the suite is
+  // still the FOCUS filters: no shard builds what windows-native runs.
+  const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
+  check(
+    "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native",
+    ciYmlRun === "examples windows-native",
+    ciYmlRun
+  )
+  check(
+    "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row",
+    releaseEvents.includes("push") &&
+      Object.values(releaseRuns).every((r) => r.said === `0 ${nine}  true` && r.off.length === 0 && r.rows === "all"),
+    JSON.stringify(releaseRuns)
   )
 
   const unknownPath = on(["somewhere/new.txt"])
@@ -56088,16 +56706,48 @@ if (selects("ci-scope", "ci.yml")) {
 
   const ok = { result: "success" }
   const skipped = { result: "skipped" }
+  const scoped = (outputs) => ({ result: "success", outputs })
   check(
     "ci-scope: the gate passes only when every job succeeded or was skipped by its own if:",
-    ciScope.gate({ a: ok, b: skipped }, ["b"]).length === 0 &&
-      ciScope.gate({ a: ok, b: skipped }, []).length === 1 &&
-      ciScope.gate({ a: { result: "failure" } }, []).length === 1 &&
-      ciScope.gate({ a: { result: "cancelled" } }, ["a"]).length === 1 &&
-      ciScope.gate({ a: {} }, []).length === 1 &&
+    ciScope.gate({ scope: ok, a: ok, b: skipped }, ["b"]).length === 0 &&
+      ciScope.gate({ scope: ok, a: ok, b: skipped }, []).length === 1 &&
+      ciScope.gate({ scope: ok, a: { result: "failure" } }, []).length === 1 &&
+      ciScope.gate({ scope: ok, a: { result: "cancelled" } }, ["a"]).length === 1 &&
+      ciScope.gate({ scope: ok, a: {} }, []).length === 1 &&
       ciScope.gate({}, []).length === 1 &&
       ciScope.gate(null, []).length === 1,
     "a gate verdict differs"
+  )
+  const gateCases = {
+    "an unselected job skipped": [{ scope: scoped({ gfx: "false" }), gfx: skipped }, ""],
+    "a selected job skipped": [
+      { scope: scoped({ gfx: "true" }), gfx: skipped },
+      "gfx: skipped, but this run selected it",
+    ],
+    "an unselected job that ran": [
+      { scope: scoped({ gfx: "false" }), gfx: ok },
+      "gfx: success, but this run did not select it",
+    ],
+    "no shard selected": [{ scope: scoped({ shards: "[]" }), test: skipped }, ""],
+    "one shard selected and none created": [
+      { scope: scoped({ shards: "[1]" }), test: skipped },
+      "test: skipped, but this run selected it",
+    ],
+    "outputs missing": [{ scope: ok, test: skipped }, "test: skipped, but this run selected it"],
+    "scope failed": [
+      { scope: { result: "failure" }, test: skipped, gfx: skipped },
+      "scope: failure, so what this run needed is unknown",
+    ],
+    "scope skipped": [{ scope: skipped, test: skipped }, "scope: skipped, so what this run needed is unknown"],
+    "scope missing": [{ test: ok }, "scope: no result, so what this run needed is unknown"],
+  }
+  const gateMisses = Object.entries(gateCases)
+    .map(([name, [needs, want]]) => [name, ciScope.gate(needs, []).join("; "), want])
+    .filter(([, got, want]) => got !== want)
+  check(
+    "ci-scope: the gate fails when a job scope selected was skipped, when one it did not select ran, and when scope did not succeed",
+    gateMisses.length === 0,
+    gateMisses.map(([name, got, want]) => `${name}: ${got || "passed"}, want ${want || "a pass"}`).join("\n")
   )
 
   // ci.yml and the module name the same lanes, and the gate waits for every
@@ -56106,16 +56756,14 @@ if (selects("ci-scope", "ci.yml")) {
   const gateJob = ciJob(ciYmlText, "ci-gate")
   const outputs = [...scopeJob.matchAll(/^ {6}([a-z0-9_]+): \$\{\{ steps\.scope\.outputs\.\1 \}\}$/gm)].map((m) => m[1])
   const read = [...new Set([...ciYmlText.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)/g)].map((m) => m[1]))]
-  const jobIds = [...ciYmlText.slice(ciYmlText.search(/^jobs:$/m)).matchAll(/^ {2}([a-z0-9-]+):$/gm)]
-    .map((m) => m[1])
-    .filter((j) => j !== "ci-gate")
+  const jobIds = allJobIds.filter((j) => j !== "ci-gate")
   const gateNeeds = [...(/^ {4}needs:\n((?: {6}- [a-z0-9-]+\n)+)/m.exec(gateJob)?.[1] ?? "").matchAll(/- ([a-z0-9-]+)/g)]
     .map((m) => m[1])
   const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
   check(
-    "ci-scope: the scope job outputs every lane, rows, suite and why, ci.yml reads no other, and ci-gate needs every job",
-    [...lanes, "rows", "suite", "why"].every((l) => outputs.includes(l)) &&
-      outputs.length === lanes.length + 3 &&
+    "ci-scope: the scope job outputs every lane, rows, shards, focus and examples, ci.yml reads no other, and ci-gate needs every job",
+    [...lanes, "rows", "shards", "focus", "examples"].every((l) => outputs.includes(l)) &&
+      outputs.length === lanes.length + 4 &&
       read.every((u) => outputs.includes(u)) &&
       jobIds.length > 0 &&
       ungated.length === 0 &&
@@ -56139,6 +56787,7 @@ if (selects("ci-scope", "ci.yml")) {
     ["nish-cmp (aarch64-linux)", "nish_cmp"],
     ["the NEON path agrees (aarch64-linux)", "simd"],
     ["SHA-256 on Apple silicon (macos-latest)", "sha256_macos"],
+    ["credentials in the macOS Keychain (macos-latest)", "macos_keychain"],
     ["test (ubuntu-latest, shard 1/9)", null],
     ["lint", null],
     ["the golden cases, in Nish (shard 1/3)", null],
@@ -56181,23 +56830,11 @@ if (selects("ci-scope", "ci.yml")) {
 
   // The command line: labels it cannot parse count as `ci:full`, and the
   // reason written to GITHUB_OUTPUT stays on one line whatever a path holds.
-  const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
-  const runScope = (files, env) => {
-    const list = path.join(scopeDir, "files.txt")
-    const output = path.join(scopeDir, "output.txt")
-    fs.writeFileSync(list, files.join("\n"))
-    fs.writeFileSync(output, "")
-    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
-      encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
-    })
-    return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
-  }
   const badLabels = runScope(["docs/x.md"], { PR_LABELS: "[not json" })
   const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
   const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
   const laneLines = (lines) =>
-    lines.filter((l) => !l.startsWith("why=") && !l.startsWith("rows=") && !l.startsWith("suite="))
+    lines.filter((l) => !/^(why|rows|shards|focus|examples)=/.test(l))
   const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
   check(
     "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -56209,10 +56846,10 @@ if (selects("ci-scope", "ci.yml")) {
       laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
       rowsOf(goodLabels) === "rows=native" &&
       carriage.ran.status === 0 &&
-      carriage.lines.length === lanes.length + 3 &&
+      carriage.lines.length === lanes.length + 5 &&
       carriage.lines.every((l) => !l.includes("\r")) &&
       carriage.lines.every(
-        (l) => l.startsWith("why=") || /^(rows=(all|native)|suite=(true|false)|[a-z0-9_]+=(true|false))$/.test(l)
+        (l) => l.startsWith("why=") || /^(rows=(all|native)|shards=\[[\d,]*\]|focus=[a-z0-9. -]*|[a-z0-9_]+=(true|false))$/.test(l)
       ),
     JSON.stringify({ badLabels: badLabels.lines, goodLabels: goodLabels.lines, carriage: carriage.lines, err: carriage.ran.stderr })
   )
@@ -56236,6 +56873,22 @@ if (selects("ci-scope", "ci.yml")) {
     "ci-scope: ref32_macos runs on a pull request that changes tools/lldb, tools/gdb or the ref32 layout, and is deferred otherwise",
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
+  )
+  // WP77 S2: the one job that runs nish/credential's Keychain backend.
+  const keychainOwn = [
+    "std/credential.ts",
+    "std/crypto/base64url.ts",
+    "runtime/runtime-os.c",
+    "tests/link/std_credential_keychain/main.ts",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.macos_keychain !== true || r.deferred.includes("macos_keychain")
+  })
+  const keychainOther = on(["std/json.ts"])
+  check(
+    "ci-scope: macos_keychain runs on a pull request that changes the credential store, its encoder, the process spawn or its program, and is deferred otherwise",
+    keychainOwn.length === 0 && keychainOther.lanes.macos_keychain === false && keychainOther.deferred.includes("macos_keychain"),
+    `own paths that do not run it: ${keychainOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(keychainOther.lanes)} deferred ${keychainOther.deferred.join()}`
   )
   // simd-arm64 is the one aarch64 run of std/crypto under Valgrind, so a pull request
   // that changes any std/crypto module or the check itself runs it.
@@ -56264,12 +56917,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, gfx_windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, gfx_windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -56288,173 +56941,6 @@ if (selects("ci-scope", "ci.yml")) {
     JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
   )
 
-  // The push that merges the Release PR stands on that pull request's
-  // dispatched run: only that push, only a first attempt, and only without
-  // NISH_CI_SCOPE=full asks; a run found turns every lane, row and the suite
-  // off; none found, or any error, runs everything.
-  const releasePush = { event: "push", ref: "refs/heads/main", message: "chore(release): 0.64.0 (#2974)\n\nbody" }
-  const notRelease = {
-    "a pull request": { event: "pull_request" },
-    "a dispatch": { event: "workflow_dispatch" },
-    "a tag's push": { ref: "refs/tags/v0.64.0" },
-    "a push to release/next": { ref: "refs/heads/release/next" },
-    "an ordinary merge": { message: "fix(cli): chore(release) in the body" },
-    "a push with no payload": { message: undefined },
-    "a re-run": { attempt: "2" },
-    "NISH_CI_SCOPE=full": { mode: " Full " },
-  }
-  const wronglyRelease = Object.entries(notRelease)
-    .filter(([, change]) => ciScope.isReleaseMerge({ ...releasePush, ...change }))
-    .map(([what]) => what)
-  check(
-    "ci-scope: only a first-attempt push to main whose subject is chore(release) looks for the Release PR's run",
-    ciScope.isReleaseMerge(releasePush) && wronglyRelease.length === 0,
-    `looked though not the release merge: ${wronglyRelease.join(", ") || "none"}`
-  )
-  const releaseEnv = {
-    GITHUB_EVENT_NAME: "push",
-    GITHUB_REF: "refs/heads/main",
-    GITHUB_RUN_ATTEMPT: "1",
-    GITHUB_REPOSITORY: "amritk/nish",
-    GITHUB_SHA: "e".repeat(40),
-    GITHUB_TOKEN: "t",
-  }
-  const finds = []
-  const finding = (answer) => async (q) => {
-    finds.push(q)
-    if (answer instanceof Error) {
-      throw answer
-    }
-    return { run: answer, tree: "f".repeat(40) }
-  }
-  const reuse = (find, env = releaseEnv, message = releasePush.message) =>
-    ciScope.reuseRelease({ env, message, find })
-  const tested = await reuse(finding({ id: 99, html_url: "https://example.test/runs/99" }))
-  const untested = await reuse(finding(null))
-  const failedFind = await reuse(finding(new Error("GET x: 502")))
-  const badId = await reuse(finding({ id: "99" }))
-  const asksBefore = finds.length
-  const ordinary = await reuse(finding({ id: 99 }), releaseEnv, "fix(cli): a fix")
-  const rerun = await reuse(finding({ id: 99 }), { ...releaseEnv, GITHUB_RUN_ATTEMPT: "2" })
-  check(
-    "ci-scope: a release merge whose tree a green run tested turns every lane, row and the suite off; no run, a bad run or an error runs everything, and any other push never asks",
-    tested !== null &&
-      Object.keys(tested.lanes).join() === lanes.join() &&
-      Object.values(tested.lanes).every((v) => v === false) &&
-      tested.rows === "native" &&
-      tested.suite === false &&
-      tested.full === null &&
-      tested.reused.id === 99 &&
-      finds[0].sha === "e".repeat(40) &&
-      finds[0].repo === "amritk/nish" &&
-      untested === null &&
-      failedFind === null &&
-      badId === null &&
-      ordinary === null &&
-      rerun === null &&
-      finds.length === asksBefore,
-    JSON.stringify({ tested, untested, failedFind, badId, ordinary, rerun, finds: finds.length, asksBefore })
-  )
-
-  // The same end to end: the script imports ci-verdict.mjs (the `scope` job's
-  // sparse checkout must hold it) and asks a stand-in API, served here.
-  const apiAsked = []
-  const fakeApi = http.createServer((req, res) => {
-    apiAsked.push(req.url)
-    res.setHeader("content-type", "application/json")
-    if (/^\/repos\/amritk\/nish\/git\/commits\/[0-9a-f]{40}$/.test(req.url)) {
-      res.end(JSON.stringify({ tree: { sha: "f".repeat(40) } }))
-    } else if (req.url.startsWith("/repos/amritk/nish/actions/workflows/ci.yml/runs?")) {
-      res.end(
-        JSON.stringify({
-          workflow_runs: [
-            {
-              id: 4242,
-              html_url: "https://example.test/runs/4242",
-              path: ".github/workflows/ci.yml",
-              event: "workflow_dispatch",
-              head_branch: "release/next",
-              status: "completed",
-              conclusion: "success",
-              repository: { full_name: "amritk/nish" },
-              head_repository: { full_name: "amritk/nish" },
-              head_sha: "a".repeat(40),
-            },
-          ],
-        })
-      )
-    } else {
-      res.statusCode = 404
-      res.end("{}")
-    }
-  })
-  await new Promise((resolve) => fakeApi.listen(0, "127.0.0.1", resolve))
-  const pushDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-push-"))
-  const runPush = async (message, args = [], env = {}) => {
-    const payload = path.join(pushDir, "event.json")
-    const output = path.join(pushDir, "output.txt")
-    const summary = path.join(pushDir, "summary.md")
-    fs.writeFileSync(payload, JSON.stringify({ head_commit: { message } }))
-    fs.writeFileSync(output, "")
-    fs.writeFileSync(summary, "")
-    const childEnv = { ...process.env }
-    for (const k of Object.keys(childEnv)) {
-      if (/^(GITHUB_|PR_|NISH_CI_SCOPE$|NODE_USE_ENV_PROXY$)/.test(k) || /_proxy$/i.test(k)) {
-        delete childEnv[k]
-      }
-    }
-    Object.assign(childEnv, releaseEnv, {
-      GITHUB_API_URL: `http://127.0.0.1:${fakeApi.address().port}`,
-      GITHUB_EVENT_PATH: payload,
-      GITHUB_OUTPUT: output,
-      GITHUB_STEP_SUMMARY: summary,
-      ...env,
-    })
-    const child = spawn(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), ...args], {
-      env: childEnv,
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-    let stderr = ""
-    child.stderr.on("data", (d) => (stderr += d))
-    child.stdout.resume()
-    const status = await new Promise((resolve) => child.on("close", resolve))
-    return {
-      status,
-      stderr,
-      lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean),
-      summary: fs.readFileSync(summary, "utf8"),
-    }
-  }
-  const mergePush = await runPush(releasePush.message)
-  const mergeSuite = await runPush(releasePush.message, ["--suite"])
-  const askedByMerge = apiAsked.length
-  const plainPush = await runPush("fix(cli): a fix")
-  const noToken = await runPush(releasePush.message, [], { GITHUB_TOKEN: "" })
-  fakeApi.close()
-  fs.rmSync(pushDir, { recursive: true, force: true })
-  check(
-    "ci-scope: the release merge's scope and --suite steps find the Release PR's run through ci-verdict.mjs and skip; any other push, or no token, runs everything",
-    mergePush.status === 0 &&
-      laneLines(mergePush.lines).length === lanes.length &&
-      laneLines(mergePush.lines).every((l) => l.endsWith("=false")) &&
-      mergePush.lines.includes("rows=native") &&
-      mergePush.lines.includes("suite=false") &&
-      mergePush.lines.some((l) => l.startsWith("why=run 4242 (https://example.test/runs/4242),")) &&
-      mergeSuite.status === 0 &&
-      mergeSuite.lines.join() === "suite=false" &&
-      mergeSuite.summary.includes("run 4242") &&
-      askedByMerge === 6 &&
-      plainPush.status === 0 &&
-      laneLines(plainPush.lines).every((l) => l.endsWith("=true")) &&
-      plainPush.lines.includes("rows=all") &&
-      plainPush.lines.includes("suite=true") &&
-      apiAsked.length === askedByMerge &&
-      noToken.status === 0 &&
-      /the repository, the commit or the token is missing; everything runs/.test(noToken.stderr) &&
-      laneLines(noToken.lines).every((l) => l.endsWith("=true")) &&
-      noToken.lines.includes("suite=true"),
-    JSON.stringify({ mergePush, mergeSuite, plainPush, noToken, apiAsked })
-  )
   fs.rmSync(scopeDir, { recursive: true, force: true })
 
   // The replay passes with no miss and excuses exactly the flakes the data
@@ -56467,9 +56953,175 @@ if (selects("ci-scope", "ci.yml")) {
     "ci-scope: the backtest replays at least 40 merged pull requests with no miss, excusing only #1666's fuzz-smoke, and counts what it defers",
     replay.status === 0 &&
       /^misses: 0$/m.test(replay.stdout) &&
-      /^deferred to main \(a deferred lane or a left-out row failed\): \d+$/m.test(replay.stdout) &&
+      /^deferred to the Release PR \(a deferred lane or a left-out row failed\): \d+$/m.test(replay.stdout) &&
       excusedFlakes.join() === "#1666 fuzz-smoke",
     `excused: ${excusedFlakes.join(", ") || "none"}\n${replay.stdout}${replay.stderr}`
+  )
+}
+
+// tests/verify-memo.js: the link programs' modules go through `llvm-as` and
+// `opt` once per distinct content. A shared answer that should have been a run
+// is a check that did not run, so what makes two modules one is pinned here
+// with a spawn that counts, and the real tools read the refused module.
+if (selects("verify-memo")) {
+  const scratch = path.join(buildDir, "verify-memo-check")
+  fs.rmSync(scratch, { recursive: true, force: true })
+  const put = (rel, text) => {
+    const file = path.join(scratch, rel)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, text)
+    return file
+  }
+  const good = "define i32 @f() {\n  ret i32 0\n}\n"
+  const bad = good.replace("ret i32 0", "ret i64 0")
+  /** Programs that each emit `module.ll`, checked side by side or in turn: what was started and what they print. */
+  const verifyAll = async (dir, texts, width, run) => {
+    const spawns = []
+    const verifier = openVerifier({
+      run: (cmd, args, opts) => {
+        spawns.push([cmd, ...args].join(" "))
+        return run(cmd, args, opts)
+      },
+      llvmAs: true,
+      opt: true,
+    })
+    const programs = texts.map((text, i) => ({ name: `p${i}`, file: put(path.join(dir, `p${i}`, "module.ll"), text) }))
+    const checks = await pool(programs, width, async ({ name, file }) =>
+      moduleChecks(name, "module.ll", await verifier.verify(file))
+    )
+    return { spawns, checks, programs }
+  }
+  const accepts = async () => ({ status: 0, stdout: "", stderr: "" })
+  const labels = (n) =>
+    Array.from({ length: n }, (_, i) => [
+      `link/p${i}: llvm-as accepts module.ll`,
+      `link/p${i}: opt -passes=verify accepts module.ll`,
+    ])
+  const passes = ({ checks }, n) =>
+    JSON.stringify(checks.map((c) => c.map(([label]) => label))) === JSON.stringify(labels(n)) &&
+    checks.flat().every(([, ok]) => ok)
+
+  const inTurn = await verifyAll("in-turn", [good, good], 1, accepts)
+  const sideBySide = await verifyAll("side-by-side", [good, good], 2, accepts)
+  check(
+    "verify-memo: two programs that emit the same module start llvm-as and opt once each, in turn or side by side, and each prints both checks",
+    [inTurn, sideBySide].every((r) => r.spawns.length === 2 && passes(r, 2)),
+    JSON.stringify([inTurn, sideBySide], null, 2)
+  )
+  const oneByte = await verifyAll("one-byte", [good, good.replace("i32 0", "i32 1")], 1, accepts)
+  check(
+    "verify-memo: a module one byte different, under the same file name, starts both tools again",
+    oneByte.spawns.length === 4 && passes(oneByte, 2),
+    JSON.stringify(oneByte, null, 2)
+  )
+
+  // Each refusal is told by the program's own path, which only its own run prints.
+  const ownRefusals = ({ checks, programs }) =>
+    checks.every((c, i) => c.length === 2 && c.every(([, ok, detail]) => !ok && detail.includes(programs[i].file)))
+  const refuses = async (cmd, args) => ({ status: 1, stdout: "", stderr: `${cmd}: ${args.at(-1)}: refused` })
+  const refused = [await verifyAll("refused", [bad, bad, bad], 1, refuses), await verifyAll("refused", [bad, bad, bad], 3, refuses)]
+  check(
+    "verify-memo: a refused module is reported under every program that emits it, from that program's own copy",
+    refused.every(ownRefusals),
+    JSON.stringify(refused, null, 2)
+  )
+  const seen = new Set()
+  const diesOnce = async (cmd) => {
+    const first = !seen.has(cmd)
+    seen.add(cmd)
+    return { status: first ? null : 0, stdout: "", stderr: "" }
+  }
+  const died = await verifyAll("died", [good, good, good], 1, diesOnce)
+  check(
+    "verify-memo: a tool that died is run again for the next program, and that run's success is the one kept",
+    died.spawns.length === 4 &&
+      JSON.stringify(died.checks.map((c) => c.map(([, ok]) => ok))) ===
+        JSON.stringify([
+          [false, false],
+          [true, true],
+          [true, true],
+        ]),
+    JSON.stringify(died, null, 2)
+  )
+  if (HAS_LLVM_AS && HAS_OPT) {
+    const real = await verifyAll("real", [good, bad, good, bad], 4, spawnAsync)
+    const [p0, p1, p2, p3] = real.checks
+    check(
+      "verify-memo: llvm-as and opt accept a sound module and refuse a broken one under each program that emits it",
+      [...p0, ...p2].every(([, ok]) => ok) &&
+        ownRefusals({ checks: [p1, p3], programs: [real.programs[1], real.programs[3]] }),
+      JSON.stringify(real, null, 2)
+    )
+  } else {
+    skip("verify-memo: llvm-as or opt not installed, so neither read a refused module")
+  }
+
+  const direct = runLinkProgram.toString().match(/"(llvm-as|opt)"/g) ?? []
+  check(
+    "verify-memo: no link program starts llvm-as or opt but through the memo",
+    direct.length === 0 && runLinkProgram.toString().includes("linkVerifier.verify("),
+    direct.join(", ")
+  )
+
+  // A memo opened per program answers rightly and saves nothing, so only the
+  // text shows it: the run opens one, at the top level, under a name nothing
+  // else takes. This section opens its own and is left out.
+  const ts = require("typescript")
+  const memoProblems = (text) => {
+    const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+    const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
+    const isMemo = (node) =>
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(file) === "linkVerifier" &&
+      (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
+      node.parent.parent.parent === file &&
+      node.initializer !== undefined &&
+      ts.isCallExpression(node.initializer) &&
+      node.initializer.expression.getText(file) === "openVerifier"
+    const problems = []
+    let memos = 0
+    const visit = (node) => {
+      if (isMemo(node)) {
+        memos++
+        return
+      }
+      if (ts.isIdentifier(node) && node.text === "openVerifier") {
+        problems.push(`${at(node)}: a second use of openVerifier`)
+      }
+      const isUse = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && node.parent.name.text === "verify"
+      if (ts.isIdentifier(node) && node.text === "linkVerifier" && !isUse) {
+        problems.push(`${at(node)}: linkVerifier is more than asked to verify, so it may be another memo`)
+      }
+      ts.forEachChild(node, visit)
+    }
+    for (const statement of file.statements) {
+      const isThisSection = ts.isIfStatement(statement) && statement.expression.getText(file) === 'selects("verify-memo")'
+      const isImport = ts.isImportDeclaration(statement) && !statement.getText(file).includes(" as ")
+      if (!isThisSection && !isImport) {
+        visit(statement)
+      }
+    }
+    return memos === 1 ? problems : [...problems, `${memos} top-level const linkVerifier = openVerifier(...), not one`]
+  }
+  const wiring = memoProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+  check("verify-memo: the link programs of a run share one memo, opened once for all of them", wiring.length === 0, wiring.join("\n"))
+  const memo = "const linkVerifier = openVerifier({ run })\n"
+  const program = (body) => `const runLinkProgram = async (name) => {\n${body}  await linkVerifier.verify(name)\n}\n`
+  const wired = memo + program("")
+  const perProgram = [
+    ["the memo opened inside a program", program(memo)],
+    ["a program's own memo over the run's", memo + program(memo)],
+    ["a memo made again for each program", wired.replace("const linkV", "let linkV") + program("linkVerifier = openVerifier({ run })\n")],
+    ["a memo opened through another name", memo + "const open = openVerifier\n" + program("const linkVerifier = open({ run })\n")],
+    ["a memo passed to each program", memo + "const run = (name, linkVerifier) => linkVerifier.verify(name)\n"],
+    ["a function that opens a memo", program("").replace("linkVerifier.", "linkVerifier().") + "const linkVerifier = () => openVerifier({ run })\n"],
+    ["an import under another name", 'import { openVerifier as open } from "./verify-memo.js"\n' + wired],
+  ]
+  const unseen = perProgram.filter(([, text]) => memoProblems(text).length === 0).map(([name]) => `not seen: ${name}`)
+  check(
+    `verify-memo: one shared memo has no problem and each of ${perProgram.length} ways to give a program its own does`,
+    memoProblems(wired).length === 0 && unseen.length === 0,
+    [...memoProblems(wired), ...unseen].join("\n")
   )
 }
 
@@ -56706,9 +57358,8 @@ if (selects("link-results", "ci.yml")) {
   )
   fs.rmSync(scratch, { recursive: true, force: true })
 
-  // ci.yml: only a pull request's run restores, every pull request's and
-  // main's run passes the file to the suite and saves it, under one key per
-  // shard, and the restore falls back by that shard's prefix alone.
+  // ci.yml: only a pull request's run restores and saves, every run passes the
+  // file to the suite, under one key per shard, and the restore falls back by that shard's prefix alone.
   const testJobSteps = ciJob(ciYmlText, "test").split(/\n(?= {6}- )/)
   const stepWith = (re) => testJobSteps.find((step) => re.test(step)) ?? ""
   const restore = stepWith(/actions\/cache\/restore@[^\n]*\n(?:.*\n)*? {10}path: build\/cache\/link-results$/m)
@@ -56719,14 +57370,14 @@ if (selects("link-results", "ci.yml")) {
   const shardKey =
     "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}"
   check(
-    "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file, and saves it under the same key on a pull request or a push to main",
-    /^ {8}if: github\.event_name == 'pull_request' && steps\.suite\.outputs\.suite != 'false'$/m.test(restore) &&
+    "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file, and saves it under the same key on a pull request alone",
+    /^ {8}if: github\.event_name == 'pull_request' && needs\.scope\.outputs\.focus == ''$/m.test(restore) &&
       cacheKey(restore) === shardKey &&
       cacheKey(save) === shardKey &&
       prefix === "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-" &&
       /--link-results "build\/cache\/link-results\/shard-\$SHARD\.json"/.test(suite) &&
       save.includes(
-        "if: ${{ always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}"
+        "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' }}"
       ) &&
       testJobSteps.indexOf(restore) < testJobSteps.indexOf(suite) &&
       testJobSteps.indexOf(suite) < testJobSteps.indexOf(save),
@@ -56838,23 +57489,22 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // group for that ref cancels like a pull request's. The run it cancels is
   // the one release-lock.yml dispatches there (`github.ref`), which a
   // `pull_request` condition alone does not reach.
-  const cancelIf = /^ {2}cancel-in-progress: >-\n {4}(.*)$/m.exec(ciYmlText)?.[1] ?? ""
+  const cancelIf = /^ {2}cancel-in-progress: (.*)$/m.exec(ciYmlText)?.[1] ?? ""
   check(
     "ci.yml: a newer push to release/next cancels the older commit's run",
-    cancelIf.startsWith("${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' || ") &&
-      /^ {4}ci-\$\{\{ github\.workflow \}\}-.*\|\| github\.ref \}\}$/m.test(ciYmlText),
+    cancelIf === "${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}" &&
+      /^ {2}group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}$/m.test(ciYmlText),
     `cancel-in-progress: ${cancelIf || "(none)"}`
   )
   // Each delegation is honest only while the job it names makes the check on
   // every run that could change its answer. Those jobs are scoped lanes
-  // (scripts/ci-scope.mjs), whose steps skip when their lane is `false`, so
-  // each claim is held to two things:
+  // (scripts/ci-scope.mjs), which are not created when their lane is `false`,
+  // so each claim is held to two things:
   //
   //   - the step that makes the check runs whenever its lane does, and must
-  //     pass: no `continue-on-error`, no job-level `if:` beyond the one named
-  //     here, and a step `if:` that is exactly the lane's gate (with
-  //     `!cancelled()` first on runtime_sanitize, which runs after a failed
-  //     smoke);
+  //     pass: no `continue-on-error`, a job-level `if:` that is exactly the
+  //     one named here, and no step `if:` (but `!cancelled()` on
+  //     runtime_sanitize, which runs after a failed smoke);
   //   - the lane runs for a change to any file the check reads: `decide`
   //     turns it on for every file under the trees named below and for
   //     tests/run.js and everything it imports. A lane whose read set loses
@@ -56863,14 +57513,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   const testJob = ciJob(ciYmlText, "test")
   const gateOf = (lane) => `needs.scope.outputs.${lane} != 'false'`
   const stepsOf = (job) => job.split(/\n {6}- /).slice(1)
-  const binding = (job, pattern, ifs) => {
+  const binding = (job, pattern, stepIf = "") => {
     const step = stepsOf(job).find((s) => pattern.test(s))
     const stepIfs = [...(step ?? "").matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1])
     return (
       step !== undefined &&
       !/^ {8}continue-on-error:/m.test(step) &&
-      stepIfs.length === 1 &&
-      ifs.includes(stepIfs[0])
+      stepIfs.join() === stepIf
     )
   }
   const filesUnder = (...dirs) =>
@@ -56892,7 +57541,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     return seen
   }
   // By the read set alone: a deferred lane still names what it reads, for
-  // the push to main and the release that run it.
+  // the Release PR and the release that run it.
   const unread = (lane, files) =>
     files.filter(
       (f) => !ciScope.byReadSet({ event: "pull_request", files: [{ path: f, status: "modified" }] }).lanes[lane]
@@ -56901,7 +57550,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     job !== "" &&
     /^ {4}needs: (scope|\[[^\]]*\bscope\b[^\]]*\])$/m.test(job) &&
     !/^ {4}continue-on-error:/m.test(job) &&
-    [...job.matchAll(/^ {4}if: (.*)$/gm)].every((m) => m[1] === jobIf)
+    [...job.matchAll(/^ {4}if: (.*)$/gm)].map((m) => m[1]).join() === jobIf
 
   // Every command each lane's job runs, with files it opens: its entry
   // script, what that imports, and the fixtures it compiles (the composite
@@ -57049,6 +57698,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -57057,6 +57707,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
         "runtime/page-datagram.mjs",
+        "runtime/page-fetch.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -57068,6 +57719,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
+        "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -57114,6 +57773,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -57122,6 +57782,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
         "runtime/page-datagram.mjs",
+        "runtime/page-fetch.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -57133,6 +57794,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
+        "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -57189,6 +57858,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ],
       "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
     },
+    macos_keychain: {
+      "compiler-cache": compilerCache,
+      "node tests/run.js credential-keychain": [
+        ...importsOf("tests/run.js"),
+        "tests/link/std_credential_keychain/main.ts",
+        "std/credential.ts",
+      ],
+    },
     ref32_macos: {
       "compiler-cache": compilerCache,
       // The section links tests/cases/compact_list.ts with -g and imports
@@ -57201,17 +57878,23 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ],
     },
   }
+  // tests/run.js imports the two CI scripts for the checks of the ci.yml
+  // sections, which FOCUS runs for a change to them; no lane's section calls
+  // either.
+  const ciOwn = ["scripts/ci-scope.mjs", "scripts/ci-verdict.mjs"]
   const commandGaps = Object.entries(laneCommands).flatMap(([lane, commands]) => [
     ...(ciScope.LANES.some((l) => l.name === lane) ? [] : [`${lane}: not a lane`]),
     ...Object.entries(commands).flatMap(([command, files]) => [
       ...(files.length === 0 ? [`${lane}: ${command}: no file`] : []),
       ...files.filter((f) => !fs.existsSync(path.join(root, f))).map((f) => `${lane}: ${command}: ${f} does not exist`),
-      ...unread(lane, files).map((f) => `${lane}: ${command}: ${f} would not turn it on`),
+      ...unread(lane, files)
+        .filter((f) => !ciOwn.includes(f))
+        .map((f) => `${lane}: ${command}: ${f} would not turn it on`),
     ]),
   ])
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (33) of all eleven lanes",
+    "ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (35) of all twelve lanes",
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )
@@ -57253,9 +57936,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     "ci.yml: the `test` job delegates the fixed point only while the `bootstrap` job runs scripts/bootstrap.sh --verify",
     testJob !== "" &&
       (!testJob.includes("--delegate-fixed-point") ||
-        (laneJob(bootstrapJob, "needs.seeds.outputs.rows != '[]'") &&
+        (laneJob(bootstrapJob, `${gateOf("bootstrap")} && needs.seeds.outputs.rows != '[]'`) &&
           /^ {4}needs: \[seeds, scope\]$/m.test(bootstrapJob) &&
-          binding(bootstrapJob, /bash scripts\/bootstrap\.sh --verify$/m, [gateOf("bootstrap")]) &&
+          binding(bootstrapJob, /bash scripts\/bootstrap\.sh --verify$/m) &&
           fixedPointMisses.length === 0)),
     `files the bootstrap lane would skip on: ${fixedPointMisses.slice(0, 20).join(", ") || "none"}\n\n` +
       `bootstrap job:\n${bootstrapJob || "(not found)"}`
@@ -57276,38 +57959,39 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     "ci.yml: the `test` job delegates the sanitizers only while `fuzz-smoke` runs scripts/fuzz.sh --smoke and node tests/run.js runtime_sanitize",
     testJob !== "" &&
       (!testJob.includes("--delegate-sanitizers") ||
-        (laneJob(fuzzSmoke, "") &&
-          !/^ {4}if:/m.test(fuzzSmoke) &&
-          binding(fuzzSmoke, /^ {8}run: bash scripts\/fuzz\.sh --smoke$/m, [gateOf("fuzz")]) &&
-          binding(fuzzSmoke, /^\s+node tests\/run\.js runtime_sanitize /m, [
-            `\${{ (!cancelled()) && ${gateOf("fuzz")} }}`,
-          ]) &&
+        (laneJob(fuzzSmoke, gateOf("fuzz")) &&
+          binding(fuzzSmoke, /^ {8}run: bash scripts\/fuzz\.sh --smoke$/m) &&
+          binding(fuzzSmoke, /^\s+node tests\/run\.js runtime_sanitize /m, "${{ !cancelled() }}") &&
           sanitizerMisses.length === 0)),
     `files the fuzz lane would skip on: ${sanitizerMisses.slice(0, 20).join(", ") || "none"}\n\n` +
       `fuzz-smoke job:\n${fuzzSmoke || "(not found)"}`
   )
 
   // `--delegate-bench-timing` (DELEGATE_BENCH_TIMING): the crypto twins'
-  // timed portable proofs run in the push-to-main run of this same job. That
-  // holds while ci.yml runs on a push to main, the `test` job's one
-  // job has no job-level `if:`, its Test step's one `if:` is the `suite`
-  // gate (which a push never turns off), and the flag is honoured
-  // on a `pull_request` event alone, so the push run times them.
+  // timed portable proofs run in the Release PR's dispatched run of this same
+  // job. That holds while ci.yml can be dispatched and release-lock.mjs does
+  // dispatch it, the `test` job's `if:` is that `scope` gave it a shard and its
+  // Test step's one `if:` is the `focus` gate (a dispatched run has every
+  // shard and no focus), and the flag is honoured on a `pull_request` event alone.
   {
     const runSrc = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
     const honoured = /^const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
     const testStep = stepsOf(testJob).find((st) => /npm test -- /.test(st)) ?? ""
     check(
-      "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them on a push to main",
+      "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them in the Release PR's dispatched run",
       testJob !== "" &&
         (!testJob.includes("--delegate-bench-timing") ||
-          (/^on:\n {2}push:\n {4}branches: \[main\]$/m.test(ciYmlText) &&
-            !/^ {4}if:/m.test(testJob) &&
-            ciScope.decide({ event: "push", files: [{ path: ciScope.SUITE_UNREAD[0].replace("**", "x.md"), status: "modified" }] })
+          (/^ {2}workflow_dispatch:$/m.test(ciYmlText) &&
+            /^ {2}for \(const workflow of \[[^\]]*"ci\.yml"[^\]]*\]\) \{$/m.test(
+              fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
+            ) &&
+            laneJob(testJob, "needs.scope.outputs.shards != '[]'") &&
+            ciScope.decide({ event: "workflow_dispatch", files: [{ path: ciScope.SUITE_UNREAD[0].replace("**", "x.md"), status: "modified" }] })
               .suite === true &&
             testStep !== "" &&
             !/^ {8}continue-on-error:/m.test(testStep) &&
-            [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() === "steps.suite.outputs.suite != 'false'" &&
+            [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() ===
+              "needs.scope.outputs.focus == ''" &&
             honoured.test(runSrc))),
       `Test step:\n${testStep || "(not found)"}`
     )
@@ -57661,22 +58345,21 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     `shard list: ${runnerList ? runnerList[1] : "(none)"}, --check-runner ${checked ? checked[1] : "(none)"}`
   )
 
-  // interop.yml's `build`, which every interop job needs, skips the Release
-  // PR's push to main. release.yml calls interop.yml on the tag with the tag
-  // push as `github.event`, whose head commit has the same `chore(release)`
-  // subject, so a skip that read only the message would skip the release's
-  // own interop run, and release.yml's `interop` job would still pass. It
-  // also skips a pull request without the `ci:interop` or `ci:full` label,
-  // and only a pull request: the push to main, the Release PR's dispatched
-  // run (release-lock.yml) and the tag run it in full.
+  // interop.yml's `build`, which every interop job needs, skips a pull request
+  // without the `ci:interop` or `ci:full` label, and only a pull request: the
+  // Release PR's dispatched run (release-lock.yml) and the tag, whose call from
+  // release.yml has the tag push as `github.event`, run it in full. Nothing
+  // runs it on a push to main.
   const interopBuildIf = /^ {4}if: (.*)$/m.exec(ciJob(interopYml, "build"))?.[1] ?? ""
   const releaseLockText = fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
   check(
-    "interop.yml: `build` skips only a `chore(release)` push to main, an unlabelled pull request and another label's event, which cancels nothing, never the tag run release.yml calls or the Release PR's",
+    "interop.yml: `build` skips only an unlabelled pull request and another label's event, which cancels nothing, never the tag run release.yml calls or the Release PR's",
     interopBuildIf ===
-      "${{ (github.event_name != 'push' || github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'chore(release)')) && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:interop') || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'labeled' || github.event.label.name == 'ci:interop' || github.event.label.name == 'ci:full') }}" &&
+      "${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:interop') || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'labeled' || github.event.label.name == 'ci:interop' || github.event.label.name == 'ci:full') }}" &&
       /^ {4}uses: \.\/\.github\/workflows\/interop\.yml$/m.test(ciJob(releaseYml, "interop")) &&
       /^ {2}workflow_dispatch:$/m.test(interopYml) &&
+      !/^ {2}push:/m.test(interopYml) &&
+      !/^ {2}push:/m.test(ciYmlText) &&
       /^ {4}types: \[opened, synchronize, reopened, labeled\]$/m.test(interopYml) &&
       /^ {2}for \(const workflow of \[[^\]]*"interop\.yml"[^\]]*\]\) \{$/m.test(releaseLockText) &&
       /^ {4}interop-\$\{\{ \(github\.event\.action == 'labeled' && github\.event\.label\.name != 'ci:interop' && github\.event\.label\.name != 'ci:full'\) && format\('label-\{0\}', github\.run_id\) \|\| /m.test(interopYml),
@@ -57875,8 +58558,10 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     .map((line) => line.trim())
     .filter((line) => !line.startsWith("#") && refReadRe.test(line))
   const knownRefReads = [
-    (l) => l.startsWith("ci-${{ github.workflow }}-"), // concurrency group
-    (l) => l.startsWith("${{ github.event_name == 'pull_request' || "), // cancel-in-progress
+    (l) => l === "group: ci-${{ github.workflow }}-${{ github.ref }}",
+    (l) =>
+      l ===
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}",
     (l) =>
       l ===
       "if: github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'",
@@ -57890,12 +58575,13 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     (l) => l === "PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}",
     // The link programs' results are restored on a pull request alone, so a
     // dispatched run builds every program, as the tag's would.
-    (l) => l === "if: github.event_name == 'pull_request' && steps.suite.outputs.suite != 'false'",
-    // ...and saved on a pull request or a push to main alone, which a
-    // dispatched run's verdict does not read.
     (l) =>
       l ===
-      "if: ${{ always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}",
+      "if: github.event_name == 'pull_request' && needs.scope.outputs.focus == ''",
+    // ...and saved there alone.
+    (l) =>
+      l ===
+      "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' }}",
     // The lint job's instruction-count step picks its base by event: a pull
     // request's merge-base, any other run's parent commit. A dispatched
     // `release/next` run and the tag's run both take the parent, and the
@@ -58015,7 +58701,7 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     "${{ !cancelled() && needs.targets.result == 'success' && needs.binaries.result == 'success' && " +
     "(needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.verdict.result == 'success' && needs.verdict.outputs.tested != '')) }}"
   check(
-    "release.yml: `verdict` reads actions only, `ci` grants what ci.yml asks (actions read for ci-scope's lookup) and runs unless `verdict` named a run, and `release` needs a passed `ci` or that run",
+    "release.yml: `verdict` reads actions only, `ci` grants what ci.yml asks and runs unless `verdict` named a run, and `release` needs a passed `ci` or that run",
     JSON.stringify(permsOf(verdictJob)) === JSON.stringify(["actions: read", "contents: read"]) &&
       /^ {8}run: node scripts\/ci-verdict\.mjs$/m.test(verdictJob) &&
       /^ {6}tested: \$\{\{ steps\.verdict\.outputs\.tested \}\}$/m.test(verdictJob) &&
@@ -58027,8 +58713,8 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       ifOf(job("interop")) === "${{ !cancelled() && needs.release.result == 'success' }}" &&
       ifOf(job("npm")) === "${{ !cancelled() && needs.targets.result == 'success' && needs.release.result == 'success' }}" &&
       JSON.stringify(permsOf(job("ci"))) ===
-        JSON.stringify(["actions: read", "attestations: read", "contents: read", "statuses: write"]) &&
-      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 2 &&
+        JSON.stringify(["attestations: read", "contents: read", "statuses: write"]) &&
+      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 1 &&
       /^ {6}actions: read$/m.test(verdictJob),
     `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci permissions: ${permsOf(job("ci")).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
@@ -58151,9 +58837,10 @@ if (selects("ci.yml", "ci-test-summary")) {
   // After a failed Test step too, since that is when the FAIL lines matter,
   // and in every shard; `continue-on-error` is not needed, since it exits 0.
   check(
-    "ci.yml: the Test summary step follows the Test step in every shard, after a failure too",
-    steps.indexOf(summaryStep) === steps.indexOf(testStep) + 1 &&
-      /^ {8}if: \$\{\{ !cancelled\(\) && steps\.suite\.outputs\.suite != 'false' \}\}$/m.test(summaryStep) &&
+    "ci.yml: the Test summary step follows the Test step and the focused one in every shard, after a failure too",
+    steps[steps.indexOf(testStep) + 1]?.startsWith("name: Test the sections that read the CI files\n") &&
+      steps.indexOf(summaryStep) === steps.indexOf(testStep) + 2 &&
+      /^ {8}if: \$\{\{ !cancelled\(\) \}\}$/m.test(summaryStep) &&
       (summaryStep.match(/^ {8}if:/gm) ?? []).length === 1 &&
       /^ {8}run: node scripts\/ci-test-summary\.mjs "\$RUNNER_TEMP\/test\.log" "\$RUNNER_TEMP\/test\.status"$/m.test(
         summaryStep
@@ -58222,6 +58909,19 @@ if (selects("ci.yml", "ci-test-summary")) {
         fences.length % 2 === 0 &&
         md.includes("````text\nFAIL  loud: fails\n"),
       `exit status ${whole.status}\n${whole.stderr}\n${md}`
+    )
+
+    // A focused shard runs the suite once for each section, so its log holds
+    // several summary lines, and a failure in the first must not hide behind
+    // the last one's.
+    fs.writeFileSync(out, "")
+    fs.writeFileSync(log, "3 passed, 1 failed.\n\n2 passed, 0 failed.\n")
+    const several = run(log)
+    const sums = fs.readFileSync(out, "utf8")
+    check(
+      "ci-test-summary: a log of several runs gives every summary line, in order",
+      several.status === 0 && sums.includes("3 passed, 1 failed.\n2 passed, 0 failed.\n"),
+      `exit status ${several.status}\n${several.stderr}\n${sums}`
     )
 
     // A log cut before its summary still gives its tail, and a missing one
@@ -71093,8 +71793,8 @@ int main(int argc, char **argv) {
 // process's sends and its changes to an epoll registration. A round is 16
 // requests on one connection, so the limits sit between one send a round and
 // one an answer, with room for a burst the kernel hands over in two pieces.
-// Nothing here fills a socket, so an HTTP connection never changes what it
-// waits for; the WebSocket carrier pauses its reads and resumes them.
+// Nothing here fills a socket and every message is answered in its turn, so no
+// connection ever changes what it waits for.
 // LD_PRELOAD and epoll are Linux's; what the peer sees is checked everywhere,
 // by `link/net_http_server_flush` and `link/net_websocket_batch`.
 if (!only || "net_http_server_flush_count".includes(only)) {
@@ -71125,7 +71825,7 @@ if (!only || "net_http_server_flush_count".includes(only)) {
         ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
         ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
         ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
-        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 0],
         ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
       ]) {
         if (profile === "list") {
@@ -71660,7 +72360,7 @@ if (selects("realtime-bench")) {
 
 // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
 if (selects("gfx-page-scope")) {
-  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
@@ -71675,6 +72375,286 @@ if (selects("gfx-page-scope")) {
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
+}
+
+// --- the credential store on a macOS Keychain (WP77 S2) ---
+// CI's `macos-keychain` job runs this section and fails on any SKIP. The
+// keychain is a file of the check's own, named by path in every command, so
+// the user's login keychain is never opened, locked or searched.
+if (selects("credential-keychain")) {
+  if (process.platform !== "darwin") {
+    skip(`credential-keychain: nish/credential on a throwaway Keychain (needs macOS and /usr/bin/security; this is ${process.platform})`)
+  } else {
+    const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-keychain-")))
+    fs.mkdirSync(path.join(home, "Library"))
+    // The space holds the store to quoting the path too.
+    const keychain = path.join(home, "throw away.keychain-db")
+    const exe = path.join(home, "store")
+    const options = { cwd: home, env: { ...process.env, HOME: home }, encoding: "utf8", timeout: 180000 }
+    const security = (...args) => spawnSync("/usr/bin/security", args, options)
+    const store = (role) => spawnSync(exe, [role, keychain], options)
+    try {
+      const made = [
+        security("create-keychain", "-p", "throwaway", keychain),
+        // No flag is no timeout and no lock on sleep.
+        security("set-keychain-settings", keychain),
+        security("unlock-keychain", "-p", "throwaway", keychain),
+      ]
+      check("credential-keychain: a throwaway keychain is made and unlocked", made.every((r) => r.status === 0), made.map(shown).join("\n"))
+      const built = spawnNish([path.join(linkDir, "std_credential_keychain", "main.ts"), "-o", home + path.sep, "--link", exe], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check("credential-keychain: the program builds", built.status === 0, shown(built))
+
+      // What the store relies on from the tool itself, asked without the store.
+      const added = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `add-generic-password -U -s "probe" -a "a \\"b\\" \\\\" -w probe-secret "${keychain}"\n`,
+      })
+      check(
+        "credential-keychain: security -i adds an item and prints no secret",
+        added.status === 0 && !`${added.stdout}${added.stderr}`.includes("probe-secret"),
+        shown(added)
+      )
+      const probe = security("find-generic-password", "-s", "probe", "-a", 'a "b" \\', "-w", keychain)
+      check("credential-keychain: its line parser takes the store's quoting", probe.status === 0 && probe.stdout === "probe-secret\n", shown(probe))
+      const absent = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `find-generic-password -s "probe" -a "nobody" -w "${keychain}"\n`,
+      })
+      check("credential-keychain: security -i ends with 44 for a missing item", absent.status === 44 && absent.stdout === "", shown(absent))
+
+      const suite = store("suite")
+      check("credential-keychain: the store's round trips, quoting, limits and index", suite.status === 0, shown(suite))
+      const service = 'nish "credential" \\ test'
+      const item = security("find-generic-password", "-s", service, "-a", "alice", "-w", keychain)
+      const kept = `nish-credential:${Buffer.from("second").toString("base64")}\n`
+      check("credential-keychain: the item holds the prefix and the secret's base64", item.status === 0 && item.stdout === kept, shown(item))
+
+      // Every process of the machine, sampled for as long as the store runs.
+      // `security` is short-lived, and ps on macOS lists the processes first
+      // and reads their arguments afterwards, so a child is often gone by then.
+      // Each sample therefore holds the store's child still (SIGSTOP), and the
+      // store runs until 20 samples had a live one, or for 60 s, which fails
+      // below when none did.
+      const samples = path.join(home, "ps.txt")
+      const watch = [
+        '"$1" churn "$2" & pid=$!',
+        'echo "$pid"',
+        "live=0",
+        'while kill -0 "$pid" 2>/dev/null; do',
+        '  pkill -STOP -P "$pid"',
+        '  ps -axww -o ppid=,stat=,args= >"$3.now"',
+        '  pkill -CONT -P "$pid"',
+        '  cat "$3.now" >>"$3"',
+        '  if grep -Eq "^ *$pid +[^ ]+ +/usr/bin/security -i *$" "$3.now"; then live=$((live + 1)); fi',
+        '  if [ "$live" -ge 20 ] || [ "$SECONDS" -ge 60 ]; then : >"$2.seen"; fi',
+        "done",
+        'wait "$pid"',
+      ].join("\n")
+      const watched = spawnSync("bash", ["-c", watch, "watch", exe, keychain, samples], options)
+      const rows = fs.existsSync(samples) ? fs.readFileSync(samples, "utf8").split("\n") : []
+      const pid = watched.stdout.split("\n")[0]
+      const children = rows
+        .map((row) => /^\s*(\d+)\s+(\S+)\s*(.*?)\s*$/.exec(row))
+        .filter((m) => m && m[1] === pid)
+        .map((m) => ({ stat: m[2], args: m[3] }))
+      const started = children.filter(({ args }) => args === "/usr/bin/security -i")
+      // A child sampled between the fork and the exec still shows the store's own arguments.
+      const strange = children.filter(({ args }) => args !== "/usr/bin/security -i" && args !== `${exe} churn ${keychain}`)
+      // One that has ended and is not reaped has no arguments left to read, and
+      // ps on macOS prints one of these in their place: `<defunct>` for a zombie,
+      // or the name alone in parentheses. Any other text is reported.
+      const unread = ["(security)", "(store)", "<defunct>"]
+      const ended = ({ args }) => unread.includes(args)
+      const others = strange.filter((child) => !ended(child))
+      const spelled = (list) => [...new Set(list.map(({ stat, args }) => `${stat} ${args}`))].join(" | ")
+      console.log(`      ${started.length} samples of security -i; left out as ended: ${spelled(strange.filter(ended)) || "none"}`)
+      check(
+        "credential-keychain: the only argument list the store starts is /usr/bin/security -i",
+        watched.status === 0 && started.length > 0 && others.length === 0,
+        `${shown(watched)}\n${started.length} seen; others: ${spelled(others)}`
+      )
+      const leaked = rows.filter((row) => row.includes("hunter2") || row.includes(Buffer.from("hunter2").toString("base64")))
+      check("credential-keychain: no process's arguments hold the secret", rows.length > 0 && leaked.length === 0, leaked.join("\n"))
+
+      // Over ssh the tool answers 36 at once; in a session with a window server
+      // it may wait on a dialog until the store's deadline. Neither is "not found".
+      const locked = security("lock-keychain", keychain)
+      const refused = store("get")
+      console.log(`      locked, the store answers: ${refused.stdout.trim()}`)
+      check(
+        "credential-keychain: a locked keychain is an error and not a missing secret",
+        locked.status === 0 && /^get STORE: (the Keychain is locked|\/usr\/bin\/security did not finish: status -3)\n$/.test(refused.stdout),
+        `${shown(locked)}\n${shown(refused)}`
+      )
+      const unlocked = security("unlock-keychain", "-p", "throwaway", keychain)
+      const again = store("get")
+      check("credential-keychain: unlocked, the secret is there again", unlocked.status === 0 && again.stdout.startsWith("get second: "), shown(again))
+      const dropped = security("delete-generic-password", "-s", service, "-a", "alice", keychain)
+      const gone = store("get")
+      check(
+        "credential-keychain: an item deleted behind the store's back is not found",
+        dropped.status === 0 && gone.stdout.startsWith("get NOT_FOUND: "),
+        `${shown(dropped)}\n${shown(gone)}`
+      )
+    } finally {
+      security("delete-keychain", keychain)
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  }
+}
+
+// -- net_http2_tls_clock: the clock reads of an `HttpServer` turn ----------------
+//
+// WP109 S4: a turn reads the clock once before its wait and once after it, and
+// its HTTP/2 connections over TLS take their stamps from those. `count.ts`
+// plays the clients and the server in one process, and `count.c`, preloaded,
+// counts the process's reads. An idle wait is two; reading the clock again
+// after the sends of a turn that sent nothing makes it three. A round of
+// `records` costs two reads a connection in `Http2TlsServer`'s `TlsTcpServer`
+// and one for the answer the program sends between turns, which is stamped by
+// the clock and not by the turn before: `records` falls a thousand short of
+// `least` when it is not. The request read inside the turn takes the turn's
+// instant: a read of its own puts `records` a thousand up, past `most`.
+// A turn that sends what the last one left measures its wait after that send,
+// so the wait still ends at the nearest deadline. `h1` has each send take
+// 400 ms by the clock the server reads, with the next sweep at most a second
+// from the turn before: 601 ms is the longest right wait, and one measured
+// before the send is about 1000.
+// LD_PRELOAD is Linux's; that the deadlines hold is checked everywhere, by
+// `link/net_http2_tls`.
+if (selects("net_http2_tls_clock")) {
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("net_http2_tls_clock: clock reads per turn (needs Linux and clang)")
+  } else {
+    const dir = path.join(buildDir, "net_http2_tls_clock")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const source = path.join(linkDir, "net_http2_tls")
+    const exe = path.join(dir, "count")
+    const shim = path.join(dir, "count.so")
+    const cc = spawnSync(
+      "clang",
+      ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, path.join(source, "count.c"), "-ldl"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const built = spawnNish([path.join(source, "count.ts"), "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    if (cc.status !== 0 || built.status !== 0) {
+      check("net_http2_tls_clock: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
+    } else {
+      const counted = (profile, extra) =>
+        spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim, ...extra },
+        })
+      // `least` fails a counter that has stopped seeing the server's reads.
+      for (const [profile, what, least, most] of [
+        ["waits", "1000 idle waits", 2000, 2100],
+        ["records", "64 rounds of a request on each of 16 connections", 4200, 5000],
+      ]) {
+        const ran = counted(profile, {})
+        const counts = /reads=(\d+)/.exec(ran.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} in ${least} to ${most} clock reads, with every answer in`,
+          ran.status === 0 && counts !== null && Number(counts[1]) >= least && Number(counts[1]) <= most,
+          shown(ran)
+        )
+      }
+      for (const [profile, what] of [
+        ["h1", "a turn that sends before it waits"],
+        ["starved", "a turn that answers a connection which waited for a request"],
+      ]) {
+        const slow = counted(profile, { SEND_MS: "400" })
+        const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} still wakes by the next sweep`,
+          slow.status === 0 && waited !== null && Number(waited[1]) > 0 && Number(waited[1]) <= 601,
+          shown(slow)
+        )
+      }
+    }
+  }
+}
+
+// --- a server that serves no files needs no fs.read ---
+// `std/net/static.ts` reads files; `HttpServer` and `HttpHandler` do not, so a
+// policy, a sandbox and a dependency's grant can each leave `fs.read` out.
+if (selects("net-server-capabilities")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-server-caps-"))
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+    fs.writeFileSync(path.join(dir, rel), text)
+  }
+  const serves = {
+    HttpServer: [
+      'import { HttpServer, HttpServerLimits } from "nish/net/http-server"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const server = new HttpServer(new HttpServerLimits(), router)",
+      "  while (server.ready()) {",
+      "    server.end(server.take())",
+      "  }",
+      "  return server.connections()",
+      "}",
+      "",
+    ],
+    HttpHandler: [
+      'import { HandlerLimits, HttpHandler } from "nish/net/handler"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const handler = new HttpHandler(new HandlerLimits(), -1, router)",
+      "  const r = handler.take()",
+      "  if (r !== null) {",
+      "    handler.end(r)",
+      "  }",
+      "  return handler.connections()",
+      "}",
+      "",
+    ],
+  }
+  for (const [name, lines] of Object.entries(serves)) {
+    const served = name.toLowerCase()
+    put(`${served}/node_modules/${served}/package.json`, `${JSON.stringify({ name: served, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } })}\n`)
+    put(`${served}/node_modules/${served}/index.ts`, lines.join("\n"))
+    put(
+      `${served}/package.json`,
+      `${JSON.stringify({ name: "app", private: true, nish: { capabilities: { dependencies: { [served]: ["net", "unsafe"] } } } })}\n`
+    )
+    put(`${served}/main.ts`, `import { run } from "${served}"\n\nexport const main = (): i32 => run()\n`)
+    for (const [how, flags] of [
+      ["--deny fs.read", ["--deny", "fs.read"]],
+      ["--sandbox --allow net,clock", ["--sandbox", "--allow", "net,clock"]],
+      ["a dependency grant without fs.read", []],
+    ]) {
+      const label = `net-server-capabilities: a program that uses ${name} and serves no files links under ${how}`
+      if (flags[0] === "--sandbox" && process.platform !== "linux") {
+        skip(`${label} (--sandbox confines a Linux process)`)
+        continue
+      }
+      const res = spawnSync(
+        NISH,
+        withAllowPanics(NISH, [path.join(dir, served, "main.ts"), ALLOW_PANICS, "--link", path.join(dir, served, "app"), "--profile", "debug", ...flags]),
+        { cwd: root, encoding: "utf8" }
+      )
+      check(label, res.status === 0, shown(res))
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true })
 }
 
 summarise()

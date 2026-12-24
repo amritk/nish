@@ -53,8 +53,8 @@ timed and which stage fills it are in
 | Building a frame's draw data | 40 µs | Culling a few hundred boxes and writing their instances, on one thread |
 | Loop-thread time a frame | p50 0.23 ms, p99 1.2 ms | A 144 Hz frame is 6.9 ms, and the page needs most of it for everything else it does |
 | Encoding a frame | set from S5's commit | S6 has to lower it |
-| Input to draw, p50 and p99 | set from S10's commit | S7 may not raise it |
-| Frame interval under page work, p99 | set from S10's commit | S7 has to lower it |
+| Input to draw, p50 and p99 | 14 ms, 38 ms | S9's baseline at 640x360 with software drawing, rounded up past its noise band. S7 may not raise it |
+| Frame interval under page work, p99 | 44 ms | S9's baseline, taken the same way. S7 has to lower it |
 | Garbage a frame | 64 B | S6 removes what the runtime's own code makes in a frame; this leaves room for what the engine does |
 | GPU time a frame | none, only recorded | It depends on the GPU, which the result names |
 | First-paint download | 100 kB | Bytes as served, gzipped. `page-gfx.mjs` and its imports are 45,879 of them at `ba5197cb`, which leaves about 54 kB for the program. The same files are 28,246 with their comments stripped, so 17,633 bytes of it explain the code; a build that strips them would win those back |
@@ -244,6 +244,13 @@ S11 adds a file, measured when it landed:
 | --- | --- | --- | --- | --- |
 | `page-datagram.mjs` | 2,768 | 4,298 | 2,851 | 8,301 |
 
+S12 adds one, and an entry in `page-parts.mjs`:
+
+| File | Stripped | With what it always imports | Ceiling | As served, with imports |
+| --- | --- | --- | --- | --- |
+| `page-fetch.mjs` | 2,002 | 2,002 | 2,062 | 3,269 |
+| `page-parts.mjs` | 704 | 704 | 725 | 1,588 |
+
 `node tests/run.js page-sizes` fails when a file passes its ceiling, when a page
 file has no ceiling, and when one loads a script that has none. A change that needs more raises the ceiling in the
 same PR and gives the new size.
@@ -255,6 +262,7 @@ New page code goes in a file of its own, imported only when the module's
 | --- | --- | --- |
 | `page-gfx-sprite.mjs` | The program uses sprites | S15 |
 | `page-gfx-audio.mjs` | The program has sound | S15 |
+| `page-gfx-input.mjs` | The layout has `GFX_POINTER_LOCK` | S9 |
 | `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |

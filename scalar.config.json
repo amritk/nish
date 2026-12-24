@@ -2253,6 +2253,36 @@
                               ]
                             }
                           },
+                          "/fetch": {
+                            "type": "page",
+                            "title": "fetch",
+                            "filepath": "docs/reference/host/fetch.md",
+                            "head": {
+                              "title": "fetch · host · Nish",
+                              "meta": [{ "property": "og:title", "content": "fetch · host" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/fetch"
+                                }
+                              ]
+                            }
+                          },
+                          "/fetch.wasm32": {
+                            "type": "page",
+                            "title": "fetch.wasm32",
+                            "filepath": "docs/reference/host/fetch.wasm32.md",
+                            "head": {
+                              "title": "fetch.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "fetch.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/fetch.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/game": {
                             "type": "page",
                             "title": "game",
@@ -2590,8 +2620,8 @@
                         "title": "fetch",
                         "filepath": "docs/reference/net/fetch.md",
                         "head": {
-                          "title": "fetch · Nish",
-                          "meta": [{ "property": "og:title", "content": "fetch" }],
+                          "title": "fetch · Networking · Nish",
+                          "meta": [{ "property": "og:title", "content": "fetch · Networking" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/fetch" }
                           ]
@@ -2749,6 +2779,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/net/http2-cleartext"
+                            }
+                          ]
+                        }
+                      },
+                      "/http2-client": {
+                        "type": "page",
+                        "title": "http2-client",
+                        "filepath": "docs/reference/net/http2-client.md",
+                        "head": {
+                          "title": "http2-client · Nish",
+                          "meta": [{ "property": "og:title", "content": "http2-client" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/http2-client"
                             }
                           ]
                         }
@@ -4272,6 +4317,16 @@
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-datagram" }]
                     }
                   },
+                  "/host-fetch": {
+                    "type": "page",
+                    "title": "nish/host/fetch and its page half",
+                    "filepath": "docs/security/host-fetch.md",
+                    "head": {
+                      "title": "nish/host/fetch and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/fetch and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-fetch" }]
+                    }
+                  },
                   "/secret": {
                     "type": "page",
                     "title": "nish:secret",
@@ -4500,6 +4555,16 @@
                       "links": [
                         { "rel": "canonical", "href": "https://nishlang.com/security/http2-cleartext" }
                       ]
+                    }
+                  },
+                  "/http2-client": {
+                    "type": "page",
+                    "title": "HTTP/2 client connection",
+                    "filepath": "docs/security/http2-client.md",
+                    "head": {
+                      "title": "HTTP/2 client connection · Nish",
+                      "meta": [{ "property": "og:title", "content": "HTTP/2 client connection" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/http2-client" }]
                     }
                   },
                   "/http3": {
