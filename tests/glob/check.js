@@ -18,7 +18,12 @@ const DEADLINE = 60000
 const runner =
   (driver, lead = []) =>
   (args, options = {}) =>
-    spawnSync(driver, [...lead, ...args], { encoding: "utf8", timeout: DEADLINE, maxBuffer: 1 << 26, ...options })
+    spawnSync(driver, [...lead, ...args], {
+      encoding: "utf8",
+      timeout: DEADLINE,
+      maxBuffer: 1 << 26,
+      ...options,
+    })
 
 const read = (name) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, name), "utf8"))
 
@@ -222,7 +227,9 @@ const checkLimits = ({ check, skip, run, dir }, root) => {
   const asNobody = process.getuid?.() === 0 ? { uid: 65534, gid: 65534 } : {}
   const reaches = expand((args) => run(args, asNobody), root, ["a.ts"]).ran.status === 0
   if (!reaches) {
-    skip("glob: the six checks of what may not be read: root runs them as nobody, who cannot reach the checkout")
+    skip(
+      "glob: the six checks of what may not be read: root runs them as nobody, who cannot reach the checkout"
+    )
   }
   const locked = path.join(dir, "locked")
   fs.mkdirSync(path.join(locked, "in"), { recursive: true, mode: 0o755 })

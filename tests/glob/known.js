@@ -177,7 +177,7 @@ export const KNOWN_LISTS = [
     lists: [["?/**"]],
   },
   {
-    why: "upstream keeps the quotes and the backslash before a slash when it looks for the directory to start in, and looks in one named `src\\` or `\"src\"`; here both are dropped, as they are where the pattern is matched",
+    why: 'upstream keeps the quotes and the backslash before a slash when it looks for the directory to start in, and looks in one named `src\\` or `"src"`; here both are dropped, as they are where the pattern is matched',
     lists: [["src\\/*.ts"], ["src\\/a.ts"], ["src/lib\\/**"], ['"src"/*.ts']],
   },
   {

@@ -106,7 +106,9 @@ export const PATTERNS = [
   // An escaped star before a wildcard.
   ..."\\** \\*** \\**? \\b [+".split(" "),
   // Repeats that picomatch 2.3.2 takes for ones that backtrack, and some it does not.
-  ..."+(a|aa) +(a|a) *(+(a)) +(+(a)) *(a|) +(|a) +(*|a) +(a|?) +(@(a)|a) +(+(a|b)) @(+(+(a))) +(a|a)b".split(" "),
+  ..."+(a|aa) +(a|a) *(+(a)) +(+(a)) *(a|) +(|a) +(*|a) +(a|?) +(@(a)|a) +(+(a|b)) @(+(+(a))) +(a|a)b".split(
+    " "
+  ),
   ..."!(+(a|a)) +(a|ab) *(a|aab) +(*) *(?) +([a]|a) +(*(a)) *(*(a)*(b))".split(" "),
   // Text beside a range, and ranges with an odd end.
   ..."1.{1..3} {1..3}b. {1..3}a.js {*\\/..} {/a**..} a{1..3}b".split(" "),
