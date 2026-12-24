@@ -148,3 +148,123 @@ export const suiteSource = (root) => {
     },
   }
 }
+
+/** Calls `act` on every node of `statements`. */
+const walk = (statements, act) => {
+  const ts = require("typescript")
+  const visit = (node) => {
+    act(node)
+    ts.forEachChild(node, visit)
+  }
+  for (const statement of statements) {
+    visit(statement)
+  }
+}
+
+/**
+ * The string literals in the condition of every `if` that selects sections:
+ * `selects("a", "b")`, `!only || "a".includes(only)`, or a list's `.some(`.
+ */
+export const sectionWords = (statements) => {
+  const ts = require("typescript")
+  const words = []
+  walk(statements, (node) => {
+    if (ts.isIfStatement(node) && /^(?:selects\(|!only \|\|)/.test(node.expression.getText())) {
+      walk([node.expression], (inner) => {
+        if (ts.isStringLiteral(inner)) {
+          words.push(inner.text)
+        }
+      })
+    }
+  })
+  return words
+}
+
+/**
+ * The programs of `tests/link/` the suite compiles and then runs `opt -O2` on:
+ * each whose `main.ts` a block names before a `"opt", ["-O2", ...]` call of
+ * that same block.
+ */
+export const optimisedPrograms = (statements) => {
+  const ts = require("typescript")
+  const blockOf = (node) => (node === undefined || ts.isBlock(node) ? node : blockOf(node.parent))
+  const isOptimiser = (node) =>
+    ts.isCallExpression(node) &&
+    ts.isStringLiteral(node.arguments[0] ?? node) &&
+    node.arguments[0].text === "opt" &&
+    node.arguments[1]?.elements?.[0]?.text === "-O2"
+  const named = []
+  const programs = new Set()
+  walk(statements, (node) => {
+    const [, program] = (ts.isStringLiteral(node) && /^tests\/link\/(\w+)\/main\.ts$/.exec(node.text)) || []
+    if (program !== undefined) {
+      named.push({ program, block: blockOf(node) })
+    } else if (isOptimiser(node)) {
+      const block = blockOf(node)
+      for (const earlier of named.filter((one) => block !== undefined && one.block === block)) {
+        programs.add(earlier.program)
+      }
+    }
+  })
+  return [...programs]
+}
+
+/** What the top-level constant `name` of `statements` is the `&&` of. */
+export const conditionsOf = (statements, name) => {
+  const ts = require("typescript")
+  const operands = (node) =>
+    ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+      ? [...operands(node.left), ...operands(node.right)]
+      : [node.getText()]
+  return statements
+    .filter(ts.isVariableStatement)
+    .flatMap(({ declarationList }) => [...declarationList.declarations])
+    .filter((declared) => declared.name.getText() === name)
+    .flatMap(({ initializer }) => operands(initializer))
+}
+
+/** `text` less its comment lines, in the suite's languages and the others CI's jobs are written in. */
+export const lessComments = (text) =>
+  text
+    .split("\n")
+    .filter((line) => !/^\s*(\/\/|#|\*|\/\*)/.test(line))
+    .join("\n")
+
+/** `text` as if each call and list in it stood on one line. */
+export const onOneLine = (text) =>
+  text
+    .replace(/\s+/g, " ")
+    .replace(/([([]) /g, "$1")
+    .replace(/,? ([)\]])/g, "$1")
+    .replace(/ (?=\.\w)/g, "")
+
+// docs/ itself as a path, or a glob over it; root walks by the forms
+// tests/, scripts/ and bench/ use.
+const DOCS_DIR = /["'`]docs\/?["'`](?!\s*,\s*["'`])|(^|[^\w.-])docs\/\*(?!\.mjs)/
+const ROOT_WALK =
+  /readdirSync\(\s*root\s*[,)]|["'`]ls-files["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|["'`]ls-files["'`],\s*["'`]--cached[^\]]*--exclude-standard["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|walk\w*\(\s*["'`]{2}\s*\)|\bfind \. /
+const LISTING = new RegExp(`${DOCS_DIR.source}|${ROOT_WALK.source}`, "g")
+
+/**
+ * Every place `text`, code without comments (`lessComments`), lists docs/ or the checkout's root, each as
+ * `shown`, the code around it, and `isIn(wanted)`, whether it is part of an
+ * occurrence of `wanted`, on one line or on several.
+ */
+export const listingsIn = (text) => {
+  const code = onOneLine(text)
+  return [...code.matchAll(LISTING)].map(({ index, 0: found }) => {
+    const from = index + found.length - found.trimStart().length
+    const to = index + found.trimEnd().length
+    return {
+      shown: code.slice(Math.max(0, from - 40), to + 40),
+      isIn: (wanted) => {
+        for (let at = code.indexOf(wanted); at >= 0 && at <= from; at = code.indexOf(wanted, at + 1)) {
+          if (at + wanted.length >= to) {
+            return true
+          }
+        }
+        return false
+      },
+    }
+  })
+}

@@ -1020,14 +1020,24 @@ export const differences = async ({ root, commit, areas = AREAS, format = biomeA
   })
 }
 
-/** The files where the suite `commit` holds differs from the split of `tests/run.js` at `before`. */
+/** The files where the suite `commit` holds differs, in text or in mode, from the split of `tests/run.js` at `before`. */
 const notTheSplit = async ({ git, commit, before, areas, format }) => {
   const { files } = await split({ text: git("show", `${before}:${RUN_JS}`), areas, format })
-  const held = git("ls-tree", "-r", "--name-only", commit, "--", RUN_JS, `${SUITE_DIR}/`)
-    .split("\n")
-    .filter((name) => name !== "")
-  return [...new Set([...files.keys(), ...held])].filter(
-    (name) => !held.includes(name) || git("show", `${commit}:${name}`) !== files.get(name)
+  const modesAt = (at) =>
+    new Map(
+      git("ls-tree", "-r", "-z", at, "--", RUN_JS, `${SUITE_DIR}/`)
+        .split("\0")
+        .filter((entry) => entry !== "")
+        .map((entry) => [entry.slice(entry.indexOf("\t") + 1), entry.slice(0, entry.indexOf(" "))])
+    )
+  const held = modesAt(commit)
+  // The split writes over tests/run.js, which keeps its mode, and makes the rest.
+  const modes = new Map([...files.keys()].map((name) => [name, "100644"])).set(
+    RUN_JS,
+    modesAt(before).get(RUN_JS)
+  )
+  return [...new Set([...files.keys(), ...held.keys()])].filter(
+    (name) => held.get(name) !== modes.get(name) || git("show", `${commit}:${name}`) !== files.get(name)
   )
 }
 
@@ -1081,8 +1091,13 @@ export const adopt = async ({ root, splitCommit, areas = AREAS, format = biomeAt
       `every file (its parent does not split: ${message})`,
     ])
     if (differing.length > 0) {
+      const settings = git("diff", "--name-only", before, "HEAD", "--", "biome.json", "biome-plugins").trim()
+      const ownSettings =
+        settings === ""
+          ? ""
+          : `\nThis branch changes ${settings.split("\n").join(", ")}, which may be the whole difference: the split is compared under this branch's settings.`
       throw new Error(
-        `${splitCommit} is not what this copy of the script makes of ${RUN_JS} at its parent, and adopting it would drop what it has of its own in ${differing.join(", ")}`
+        `${splitCommit} is not what this copy of the script makes of ${RUN_JS} at its parent, and adopting it would drop what it has of its own in ${differing.join(", ")}${ownSettings}`
       )
     }
     const text = fs.readFileSync(path.join(root, RUN_JS), "utf8")

@@ -124,7 +124,18 @@ import {
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
 import { blockingStdio } from "./stdio.js"
-import { isUncalledGroup, placeOf, suiteSource, suiteStatements } from "./suite-source.js"
+import {
+  conditionsOf,
+  isUncalledGroup,
+  lessComments,
+  listingsIn,
+  onOneLine,
+  optimisedPrograms,
+  placeOf,
+  sectionWords,
+  suiteSource,
+  suiteStatements,
+} from "./suite-source.js"
 const require = createRequire(import.meta.url)
 
 // Before the first line is printed: a non-blocking pipe queues what the
@@ -1737,25 +1748,30 @@ if (SHARD === 1) {
   )
 }
 
+/**
+ * Every path to a golden case's `.ll` that `files`, the suite's sources, build
+ * by hand. A file name that is one computed value plus `.ll` (whatever the
+ * value is called) may be a case's, so it counts; a literal counts when it
+ * names a case. The call may be on one line or on several, as Biome leaves it.
+ */
+const llByHand = (files) => {
+  const llPath = /path\.join\(\s*buildDir,\s*(?:`\$\{[^}]+\}\.ll`|[\w.]+\s*\+\s*["'`]\.ll["'`]|"([a-z0-9_]+)\.ll")\s*\)/g
+  return files.flatMap(({ name, text }) =>
+    [...text.matchAll(llPath)]
+      .filter(([, literal]) => literal === undefined || fs.existsSync(path.join(casesDir, `${literal}.ts`)))
+      .map(({ index, 0: call }) => {
+        const line = text.slice(0, index).split("\n").length
+        return { place: `${name}:${line}`, text: text.split("\n")[line - 1].trim(), call }
+      })
+  )
+}
+
 // A check that built a case's `.ll` path by hand would find the file only on
 // the shard that owns the case and skip as unbuilt on every other, so no
 // shard would fail when the check broke. Section A is the only place that
 // names a case's `.ll` under `buildDir` (the accessors above are handed it as
 // `dir`); a section that compiles a case itself writes it under a name of its own.
 if (SHARD === 1) {
-  // A file name that is one computed value plus `.ll` (whatever the value is
-  // called) may be a case's, so it counts; a literal counts when it names a
-  // case. The call may be on one line or on several, as Biome leaves it.
-  const llPath = /path\.join\(\s*buildDir,\s*(?:`\$\{[^}]+\}\.ll`|[\w.]+\s*\+\s*["'`]\.ll["'`]|"([a-z0-9_]+)\.ll")\s*\)/g
-  const llByHand = (files) =>
-    files.flatMap(({ name, text }) =>
-      [...text.matchAll(llPath)]
-        .filter(([, literal]) => literal === undefined || fs.existsSync(path.join(casesDir, `${literal}.ts`)))
-        .map(({ index }) => {
-          const line = text.slice(0, index).split("\n").length
-          return { place: `${name}:${line}`, text: text.split("\n")[line - 1].trim() }
-        })
-    )
   const byHand = llByHand(SUITE.files)
   // runCase's output and perf_clamp_quiet's own compile: each names exactly
   // one site.
@@ -37446,7 +37462,7 @@ process.exitCode = r.status ?? 1
  * helper (or `panicScope`, the link harness's wrapper that keeps a `strict`
  * program strict) nor says why it stays strict, as `unrouted`, and how many
  * say so, as `strict`: a raw compile of a case would build it strict the day
- * the default flips. A call counts as a compile when it names the compiler
+ * the default flips. `calls` is each compile it saw, by what it runs. A call counts as a compile when it names the compiler
  * under test (`NISH`), a binary built from it (`compiler`) or `"nish"` on
  * PATH, whatever its arguments, or when it runs any other program, under any
  * variable name, with a compile's arguments (a `.ts` file, `-o` or `--link`).
@@ -37503,6 +37519,7 @@ const unroutedCompiles = (files) => {
     return inner(source, 0)
   }
   const unrouted = []
+  const calls = []
   let strict = 0
   for (const { name, text } of files) {
     let source
@@ -37514,6 +37531,7 @@ const unroutedCompiles = (files) => {
       if (!compiles) {
         continue
       }
+      calls.push(callee + first)
       const earlier = previous
       previous = index
       if (second.startsWith("withAllowPanics(") || second.startsWith("panicScope(")) {
@@ -37532,7 +37550,7 @@ const unroutedCompiles = (files) => {
       }
     }
   }
-  return { unrouted, strict }
+  return { unrouted, strict, calls }
 }
 
 if (dealtHere("releaseChecks")) {
@@ -56442,12 +56460,8 @@ if (selects("ci-scope", "ci.yml")) {
   const unreadJobs = ciScope.LANES.flatMap((l) => l.jobs).filter(
     (j) => ciScope.changedJobs({ before: ciYmlText.replace(`\n  ${j}:\n`, `\n  ${j}:\n    x: 1\n`), after: ciYmlText, paths: [CI_YML] }).join() !== j
   )
-  // Three spellings: `selects("a", "b")`, `"a".includes(only)` and a list's `.some(`.
-  const sectionWords = SUITE.text
-    .split("\n")
-    .filter((l) => /^ *if \((?:selects\(|!only \|\| )/.test(l))
-    .flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((w) => w[1]))
-  const noSection = ciScope.FOCUS.filter((f) => !sectionWords.some((w) => w.includes(f)))
+  const selectedOn = sectionWords(SUITE.statements)
+  const noSection = ciScope.FOCUS.filter((f) => !selectedOn.some((w) => w.includes(f)))
   check(
     "ci-scope: every lane's jobs are found in ci.yml when edited, and every FOCUS filter selects a section",
     unreadJobs.length === 0 && noSection.length === 0,
@@ -56606,13 +56620,12 @@ if (selects("ci-scope", "ci.yml")) {
   // the paths as changes to decide about, and ci-scope.mjs defines the list.
   const ownBlock = SUITE.statements.find((s) => s.expression?.getText() === 'selects("ci-scope", "ci.yml")')
   const ownFile = ownBlock.getSourceFile()
-  const codeLines = (f) => {
-    const text =
+  const codeIn = (f) =>
+    lessComments(
       f === ownFile.fileName
         ? ownFile.text.slice(0, ownBlock.getStart()) + ownFile.text.slice(ownBlock.getEnd())
         : fs.readFileSync(path.join(root, f), "latin1")
-    return text.split("\n").filter((line) => !/^\s*(\/\/|#|\*|\/\*)/.test(line))
-  }
+    )
   const notes = fs
     .readdirSync(path.join(root, "docs"))
     .filter((n) => n.endsWith(".md"))
@@ -56631,12 +56644,7 @@ if (selects("ci-scope", "ci.yml")) {
   const noteRe = (n) =>
     elsewhere.has(n) ? new RegExp(`docs(/|["'\`],\\s*["'\`])${escaped(n)}`) : new RegExp(`(^|[^\\w.+-])${escaped(n)}`)
   const noteRes = notes.map((n) => [`docs/${n}`, noteRe(n)])
-  // docs/ itself as a path, or a glob over it; root walks by the forms
-  // tests/, scripts/ and bench/ use.
-  const DOCS_DIR = /["'`]docs\/?["'`](?!\s*,\s*["'`])|(^|[^\w.-])docs\/\*(?!\.mjs)/
-  const ROOT_WALK =
-    /readdirSync\(\s*root\s*[,)]|["'`]ls-files["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|["'`]ls-files["'`],\s*["'`]--cached[^\]]*--exclude-standard["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|walk\w*\(\s*["'`]{2}\s*\)|\bfind \. /
-  // Each listing that reads no note, by file and the text of its line. One of
+  // Each listing that reads no note, by file and the text it is part of. One of
   // `tests/run.js` may stand in any of the suite's files.
   const suiteNames = new Set(SUITE.files.map(({ name }) => name))
   const notReads = [
@@ -56664,22 +56672,18 @@ if (selects("ci-scope", "ci.yml")) {
   const listings = []
   const usedNotReads = new Set()
   for (const f of codeFiles) {
-    const lines = codeLines(f)
-    const text = lines.join("\n")
+    const text = codeIn(f)
     for (const [note, re] of noteRes) {
       if (re.test(text)) {
         named.set(note, [...(named.get(note) ?? []), f])
       }
     }
-    for (const line of lines) {
-      if (f.startsWith("tests/link/") || !(DOCS_DIR.test(line) || ROOT_WALK.test(line))) {
-        continue
-      }
+    for (const { shown, isIn } of f.startsWith("tests/link/") ? [] : listingsIn(text)) {
       const known = notReads.findIndex(
-        ([file, wanted]) => (file === f || (file === "tests/run.js" && suiteNames.has(f))) && line.includes(wanted)
+        ([file, wanted]) => (file === f || (file === "tests/run.js" && suiteNames.has(f))) && isIn(wanted)
       )
       if (known === -1) {
-        listings.push(`${f}: ${line.trim()}`)
+        listings.push(`${f}: ${shown}`)
       } else {
         usedNotReads.add(known)
       }
@@ -56695,7 +56699,7 @@ if (selects("ci-scope", "ci.yml")) {
       ciScope.SUITE_UNREAD_BY_NAME.join() === "docs/*.md" &&
       codeFiles.length > 5000 &&
       notes.length > 50 &&
-      !codeFiles.some((f) => /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/.test(codeLines(f).join("\n"))) &&
+      !codeFiles.some((f) => /\.claude[\\/"', ]+plans|["']plans["']|\.claude\/\*\*/.test(codeIn(f))) &&
       missing.length === 0 &&
       stale.length === 0 &&
       listings.length === 0 &&
@@ -57642,6 +57646,12 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     write("tests/suite/alpha.js", `${whole.files.get("tests/suite/alpha.js")}// By hand.\n`)
     write("tests/suite/stray.js", "")
     const byHand = commit("a split with an edit and a file of its own")
+    git("checkout", "-q", before)
+    writeSplit(whole)
+    for (const name of ["tests/run.js", "tests/suite/beta.js"]) {
+      fs.chmodSync(path.join(dir, name), 0o755)
+    }
+    const runnable = commit("a split that makes two of its files executable")
 
     const refusedAdoption = async (commitish) => await refusalOf(adoptSplit({ ...options, splitCommit: commitish }))
     git("checkout", "-q", "main")
@@ -57667,6 +57677,7 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     const notSplits = [
       ["an edit of tests/run.js", topic, edited, "in tests/suite/harness.js, tests/suite/alpha.js, tests/suite/beta.js, tests/run.js\n"],
       ["a split with an edit by hand and a file of its own", topic, byHand, "in tests/suite/alpha.js, tests/suite/stray.js\n"],
+      ["a split that changes the mode of two files", topic, runnable, "in tests/suite/beta.js, tests/run.js\n"],
       ["an edit after the split", opened, later, "in every file (its parent does not split: tests/run.js:"],
     ]
     const taken = []
@@ -57679,6 +57690,14 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     }
     git("reset", "-q", "--hard", topic)
     check(`split-suite: adopting each of ${notSplits.length} commits that are not the split of their parent is refused, and the branch put back`, taken.length === 0, taken.join("\n"))
+    // A branch with settings of its own is told that they may be the difference.
+    const blame = "\nThis branch changes biome.json, which may be the whole difference"
+    const unblamed = await refusedAdoption(byHand)
+    write("biome.json", "{}\n")
+    commit("the branch's own settings")
+    const blamed = await refusedAdoption(byHand)
+    git("reset", "-q", "--hard", topic)
+    check("split-suite: a refusal says when the branch's own Biome settings may be the cause", blamed.includes(blame) && !unblamed.includes(blame) && unblamed !== "", `${unblamed}\n${blamed}`)
     // The merge that ends an adoption fails, with the commit before the split merged already.
     git("merge", "-q", "--no-edit", before)
     const ready = git("rev-parse", "HEAD")
@@ -57711,6 +57730,26 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
       `${merged}\n${said.join("\n")}`
     )
 
+    // What reads the suite's source: a reader that is new here goes in
+    // `readers` below, or is one whose answer cannot depend on line breaks:
+    // the first four read the syntax tree or the files' names.
+    const known = ["SUITE.files.map", "SUITE.statements.find", "dealProblems", "memoProblems", "conditionsOf", "llByHand", "optimisedPrograms", "sectionWords", "unroutedCompiles"]
+    const ts = require("typescript")
+    const uses = []
+    const findUses = (node) => {
+      if (ts.isIfStatement(node) && node.expression.getText() === 'selects("split-suite")') {
+        return
+      }
+      if (ts.isIdentifier(node) && node.text === "SUITE" && node.parent.name !== node) {
+        const { parent: read } = node
+        uses.push(ts.isCallExpression(read.parent) ? read.parent.expression.getText() : read.parent.getText())
+      }
+      ts.forEachChild(node, findUses)
+    }
+    SUITE.statements.forEach(findUses)
+    const readBy = [...new Set(uses)].sort()
+    check("split-suite: every check that reads the suite's source is known to read it wherever its lines break", readBy.join() === known.toSorted().join(), readBy.join("\n"))
+
     // This file itself, until it is split.
     if (!fs.existsSync(path.join(root, "tests", "suite"))) {
       const real = repoAt("real")
@@ -57733,15 +57772,33 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
         const same = script("--check")
         check("split-suite: --check passes over what the script wrote", same.status === 0, same.stderr)
 
-        const { files, statements: parts } = suiteSource(real.dir)
+        const split = suiteSource(real.dir)
+        const { files, statements: parts } = split
         const { early: beforeStop, late } = dealProblems(parts)
         const problems = [...beforeStop, ...late, ...memoProblems(parts)]
         check("split-suite: the split suite is dealt and opens its memo as this file does", problems.length === 0, problems.join("\n"))
 
-        const compiles = [SUITE.files, files].map(unroutedCompiles)
-        check("split-suite: the split suite's compiles say which panic scope they are under, as this file's do", compiles[1].unrouted.length === 0 && compiles[1].strict === compiles[0].strict, `${compiles.map(({ strict }) => strict).join(" and ")} strict\n${compiles[1].unrouted.join("\n")}`)
+        const compiles = unroutedCompiles(files)
+        check("split-suite: the split suite's compiles say which panic scope they are under", compiles.unrouted.length === 0, compiles.unrouted.join("\n"))
 
-        const ts = require("typescript")
+        // A check that reads the suite's source passes over what it does not
+        // find, so each must find in the split files what it finds here,
+        // wherever Biome breaks their lines.
+        const readers = {
+          llByHand: (suite) => llByHand(suite.files).map(({ call }) => call),
+          unroutedCompiles: (suite) => unroutedCompiles(suite.files).calls,
+          sectionWords: (suite) => sectionWords(suite.statements),
+          optimisedPrograms: (suite) => optimisedPrograms(suite.statements),
+          conditionsOf: (suite) => conditionsOf(suite.statements, "DELEGATE_BENCH_TIMING"),
+          listingsIn: (suite) => suite.files.flatMap(({ text }) => listingsIn(lessComments(text)).map(({ shown }) => shown)),
+        }
+        const lost = Object.entries(readers).flatMap(([name, collect]) => {
+          const [here, there] = [SUITE, split].map((suite) => collect(suite).map(onOneLine).sort())
+          const missing = here.filter((one) => !there.includes(one))
+          return here.length > 0 && here.join("\n") === there.join("\n") ? [] : [`${name}: ${here.length} here, ${there.length} in the split; not there: ${missing.join(" | ")}`]
+        })
+        check(`split-suite: each of ${Object.keys(readers).length} readers of the suite's source finds in the split what it finds in this file`, lost.length === 0, lost.join("\n"))
+
         // The text of a statement of the split with the paths the script moved up
         // moved back. A path in a comment or a string starts no node: the script
         // leaves those as they are.
@@ -58649,7 +58706,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // Test step's one `if:` is the `focus` gate (a dispatched run has every
   // shard and no focus), and the flag is honoured on a `pull_request` event alone.
   {
-    const honoured = /^ *(?:export )?const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
+    const honoured = conditionsOf(SUITE.statements, "DELEGATE_BENCH_TIMING")
     const testStep = stepsOf(testJob).find((st) => /npm test -- /.test(st)) ?? ""
     check(
       "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them in the Release PR's dispatched run",
@@ -58666,7 +58723,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
             !/^ {8}continue-on-error:/m.test(testStep) &&
             [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() ===
               "needs.scope.outputs.focus == ''" &&
-            honoured.test(SUITE.text))),
+            honoured.includes('process.env.GITHUB_EVENT_NAME === "pull_request"'))),
       `Test step:\n${testStep || "(not found)"}`
     )
   }
@@ -59657,14 +59714,8 @@ if (!only || "speed-link".includes(only)) {
         )
       )
   )
-  for (const { text } of SUITE.files) {
-    const lines = text.split("\n")
-    for (const [i, line] of lines.entries()) {
-      const program = line.match(/"tests\/link\/(\w+)\/main\.ts"/)
-      if (program && lines.slice(i, i + 15).some((next) => next.includes('"opt", ["-O2"'))) {
-        wiped.add(program[1])
-      }
-    }
+  for (const program of optimisedPrograms(SUITE.statements)) {
+    wiped.add(program)
   }
   const unmarked = linkTests.filter((name) => {
     if (SPEED_LINK.has(name)) {
