@@ -94,6 +94,7 @@ import { runFfiAbiChecks } from "./ffi-abi.js"
 import { runFfiBufferChecks } from "./ffi-buffer.js"
 import { runGfxChecks } from "./gfx.js"
 import { runGfxWindowsChecks } from "./gfx/windows.js"
+import { checkGlob } from "./glob/check.js"
 import { runFfiHandleChecks } from "./ffi-handle.js"
 import { runFfiStringChecks } from "./ffi-string.js"
 import { runFfiStructChecks } from "./ffi-struct.js"
@@ -64727,6 +64728,72 @@ if (!only || "std_regex_node".includes(only) || only.startsWith("std_regex_node"
   )
 }
 
+// WP70 S6: `nish/glob` against fast-glob 3.2.12 and minimatch 3.1, whose
+// answers `scripts/gen-glob-fixtures.mjs` committed, and the limits of a
+// compile and of a walk (tests/glob/check.js), and the driver as `--emit-ts`
+// writes it, over the same patterns. Then two properties of the compiled code:
+// `std_glob/main.ts` answers under Node what it answers natively, and no
+// function a match can reach calls out of the module, so no allocator either.
+if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
+  const source = path.join(linkDir, "std_glob")
+  const run = runUnderPrelude(path.join(source, "main.ts"), [], "main", { timeout: 60000 })
+  const out = fs.readFileSync(path.join(source, "expected.out"), "utf8")
+  check(
+    "glob: std_glob/main.ts under Node prints the native golden",
+    run.status === 0 && run.stdout === out,
+    shown(run)
+  )
+  if (!HAS_CLANG || process.platform === "win32") {
+    skip("glob: the fixtures and the limits of a walk: no clang, or a host without POSIX links and modes")
+  } else {
+    const dir = fs.mkdtempSync(path.join(buildDir, "glob-"))
+    const driver = path.join(dir, "driver")
+    const options = { cwd: root, encoding: "utf8", timeout: 300000 }
+    const built = spawnNish([path.join(source, "driver.ts"), "--link", driver], options)
+    if (check("glob: the driver compiles and links", built.status === 0, shown(built))) {
+      // The same driver as TypeScript, for Node to run.
+      const outDir = path.join(dir, "emitted")
+      const wrote = spawnNish([path.join(source, "driver.ts"), "--emit-ts", outDir], options)
+      check("glob: the driver is written as TypeScript", wrote.status === 0, shown(wrote))
+      const emitted = ["node", [...emitTsNodeFlags, path.join(outDir, "entry.ts")]]
+      checkGlob({ check, skip, driver, emitted, dir })
+    }
+    const irDir = path.join(dir, "ir") + path.sep
+    const emitted = spawnNish([path.join(source, "driver.ts"), "-o", irDir], options)
+    const ir = emitted.status === 0 ? fs.readFileSync(path.join(irDir, "glob.ll"), "utf8") : ""
+    const bodies = new Map([...ir.matchAll(/^define [^@]*@([\w.$]+)\([\s\S]*?^}/gm)].map((m) => [m[1], m[0]]))
+    // The functions `names` reach that the module does not define.
+    const reachedOutside = (names) => {
+      const outside = new Set()
+      const seen = new Set(names)
+      for (const name of seen) {
+        const body = bodies.get(name)
+        if (body === undefined) {
+          outside.add(name)
+          continue
+        }
+        for (const call of body.matchAll(/call [^@\n]*@([\w.$]+)/g)) {
+          seen.add(call[1])
+        }
+      }
+      return [...outside]
+    }
+    const match = reachedOutside(["nish.Glob.matches", "nish.Glob.viable"])
+    check(
+      "glob: a match calls no function outside the module, so it allocates nothing",
+      match.length === 0,
+      emitted.status === 0 ? match.join(" ") : shown(emitted)
+    )
+    const compile = reachedOutside(["nish.globCompile"])
+    check(
+      "glob: the same walk over globCompile finds the allocator",
+      compile.includes("nish_arena_grow"),
+      compile.join(" ")
+    )
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // WP34 N11: `JsonWriter` from `nish/json` against JavaScript's own
 // `JSON.stringify`. `tests/link/std_json_writer/node.ts` writes each of these
 // values, one line apiece and in this order, and is ASCII, so its
@@ -64876,6 +64943,171 @@ if (!only || "std_json_writer".includes(only)) {
     )
   } else {
     skip("skipped: link/std_json_writer: no clang, so node.ts is not built natively")
+  }
+}
+
+// `JsonWriter` packs four bytes of a string into a `u32`, which is a number under
+// Node, where `toU8` clamps instead of taking the low byte. The case's own
+// program is run there too, against the expected.out its native build prints.
+if (!only || "std_json_writer_plain".includes(only)) {
+  const dir = path.join(linkDir, "std_json_writer_plain")
+  const run = runUnderPrelude(path.join(dir, "main.ts"), [])
+  check(
+    "link/std_json_writer_plain: main.ts under Node prints expected.out",
+    run.status === 0 && run.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(run)
+  )
+
+  // A code unit past 255 has no byte. Under Node each path clamps it to 255, as
+  // `toU8` does, so one never comes out as a raw quote (0x122 & 255 is 0x22).
+  // A native `charCodeAt` answers bytes, so expected.out cannot hold this.
+  const wideEntry = path.join(buildDir, "json_writer_wide_unit.ts")
+  fs.writeFileSync(
+    wideEntry,
+    `import { JsonWriter } from "nish/json"
+export const main = (): number => {
+  for (const s of ["\\u20ac", "\\u0122", "\\u0122bcd", "abcd\\u0122fghi", "\\n\\u0122bcdefg"]) {
+    const w = new JsonWriter(new Array<number>(64).fill(0), 0)
+    w.beginObject()
+    w.keyQuoted(s, '"' + s + '":')
+    w.string(s)
+    console.log(w.buf.slice(0, w.end).join(" "))
+  }
+  return 0
+}
+`
+  )
+  const wide = runUnderPrelude(wideEntry, [])
+  const wideText = ["\u20ac", "\u0122", "\u0122bcd", "abcd\u0122fghi", "\n\u0122bcdefg"]
+  const clamped = (s) => [...s].map((c) => Math.min(c.charCodeAt(0), 255))
+  const wideExpected = wideText
+    .map((s) => ["{", '"', s, '"', ":", '"', s.replace("\n", "\\n"), '"'].flatMap(clamped).join(" "))
+    .join("\n")
+  check(
+    "link/std_json_writer_plain: a code unit past 255 is written as 255 under Node",
+    wide.status === 0 && wide.stdout.trim() === wideExpected,
+    `${shown(wide)}\nexpected:\n${wideExpected}`
+  )
+
+  // expected.ir names a call anywhere in the module, so it cannot say which
+  // body makes it. These are the short cuts whose loss changes no output byte.
+  const irDir = path.join(buildDir, "json_writer_paths")
+  fs.mkdirSync(irDir, { recursive: true })
+  const built = spawnNish([path.join(dir, "main.ts"), "-o", irDir + path.sep], { cwd: root, encoding: "utf8" })
+  const jsonIr = built.status === 0 ? fs.readFileSync(path.join(irDir, "json.ll"), "utf8") : ""
+  for (const [fn, wants] of [
+    ["JsonWriter.i32", ["putI32"]],
+    ["JsonWriter.u32", ["putI32", "putDecimalI64"]],
+    ["JsonWriter.i64", ["putI32", "putDecimalI64"]],
+    ["copyText", ["wordAt", "trySetU32LE"]],
+    ["putPlain", ["wordAt", "wordEscapes", "trySetU32LE"]],
+    ["putEscaped", ["wordAt", "wordEscapes", "trySetU32LE"]],
+    ["JsonWriter.keyQuoted", ["copyText"]],
+    ["jsonWriterPutText", ["copyText"]],
+  ]) {
+    const start = jsonIr.split("\n").findIndex((l) => l.startsWith("define ") && l.includes(` @nish.${fn}(`))
+    const lines = start < 0 ? [] : jsonIr.split("\n").slice(start)
+    const body = lines.slice(0, lines.indexOf("}")).join("\n")
+    const missing = wants.filter((callee) => !body.includes(` @nish.${callee}(`))
+    check(
+      `link/std_json_writer_plain: @nish.${fn} calls ${wants.join(", ")}`,
+      body !== "" && missing.length === 0,
+      `missing: ${missing.join(", ") || "none"}\n${built.stderr}\n${body}`
+    )
+  }
+
+  // `putPlain` and `putI32` turn work down to a slower function that writes the
+  // same bytes, so a guard that turns everything down changes no output either.
+  // Here both slower functions trap: a plain string, a plain key and an integer
+  // of one to three digits must reach neither, and the two runs that ask for
+  // one must die, which is what says the traps are in place.
+  const trapDir = path.join(buildDir, "json_writer_traps")
+  fs.mkdirSync(trapDir, { recursive: true })
+  const trapEntry = path.join(trapDir, "short_cuts.ts")
+  fs.writeFileSync(
+    trapEntry,
+    `import { JsonWriter } from "nish/json"
+export const main = (): number => {
+  const w = new JsonWriter(new Array<u8>(256), 0)
+  w.beginArray()
+  for (const s of ["", "a", "abc", "abcd", "abcdefg", "abcdefgh", "abcdefghijklm"]) {
+    w.string(s)
+  }
+  for (const v of [0, 9, 10, 99, 100, 999]) {
+    w.i32(v)
+  }
+  w.beginObject()
+  w.key("id")
+  w.i32(7)
+  w.key("message")
+  w.string("plain")
+  w.endObject()
+  if (process.argv.length > 1) {
+    if (process.argv[1] === "integer") {
+      w.i32(1000)
+    } else {
+      w.string("a\\nb")
+    }
+  }
+  w.endArray()
+  console.log(String.fromBytes(w.buf, 0, w.end))
+  return 0
+}
+`
+  )
+  const trapBuilt = spawnNish([trapEntry, "-o", trapDir + path.sep], { cwd: root, encoding: "utf8" })
+  let trapped = 0
+  for (const [file, fn] of trapBuilt.status === 0
+    ? [
+        ["json.ll", "putEscaped"],
+        ["bytes.ll", "putDecimalI32"],
+      ]
+    : []) {
+    const ll = path.join(trapDir, file)
+    const lines = fs.readFileSync(ll, "utf8").split("\n")
+    const at = lines.findIndex((l) => l.startsWith("define ") && l.includes(` @nish.${fn}(`))
+    if (at >= 0 && lines[at + 1] === "entry:") {
+      lines.splice(at + 2, 0, "  call void @llvm.trap()")
+      lines.push("declare void @llvm.trap()", "")
+      fs.writeFileSync(ll, lines.join("\n"))
+      trapped++
+    }
+  }
+  const trapExe = path.join(trapDir, "short_cuts")
+  const trapLinked = spawnSync(
+    "bash",
+    [
+      path.join(root, "scripts", "build.sh"),
+      ...fs
+        .readdirSync(trapDir)
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => path.join(trapDir, f)),
+      path.join(root, "runtime", "runtime.c"),
+      "-o",
+      trapExe,
+      "--profile",
+      "debug",
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  const trapRun = (args) => spawnSync(trapExe, args, { encoding: "utf8" })
+  const shortCuts = trapRun([])
+  check(
+    "link/std_json_writer_plain: plain strings, plain keys and one to three digits take the short cuts",
+    trapped === 2 &&
+      trapLinked.status === 0 &&
+      shortCuts.status === 0 &&
+      shortCuts.stdout ===
+        '["","a","abc","abcd","abcdefg","abcdefgh","abcdefghijklm",0,9,10,99,100,999,{"id":7,"message":"plain"}]\n',
+    `${trapped} traps\n${trapBuilt.stderr}\n${trapLinked.stderr}\n${shown(shortCuts)}`
+  )
+  for (const slow of ["integer", "string"]) {
+    const died = trapRun([slow])
+    check(
+      `link/std_json_writer_plain: the trap in the slower ${slow} path is in place`,
+      died.signal !== null && died.stdout === "",
+      `signal ${died.signal}\n${shown(died)}`
+    )
   }
 }
 
