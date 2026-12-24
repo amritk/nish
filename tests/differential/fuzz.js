@@ -651,7 +651,13 @@ const DECLARED = []
  * range. `onlyDropsHullChecks` and `onlyDropsArgumentHullChecks` stay, held to
  * fabricated pairs, for the next release that proves a join the same way.
  */
-const DECLARED_CHECKS = []
+const DECLARED_CHECKS = [
+  {
+    changelog: "keep a returned sort or wrap result for its caller",
+    why: "a helper that only hands its argument back does not make it outlive the caller's scope, so the caller marks the arena and gives its memory back",
+    explains: (reference, candidate) => onlyAddsArenaScopes(reference, candidate),
+  },
+]
 
 /** How many times each runtime panic is called, and each check block opened, in an IR text. */
 const panicCounts = (ir) => {
@@ -1293,6 +1299,86 @@ const withoutDeadFlags = (lines) => {
   }
 }
 
+/** The two lines of a function's own arena scope (`arenaScope`, src/codegen/emit.ts), and their `declare` lines. */
+const ARENA_MARK = "  %arena.mark = call i64 @nish_arena_mark()"
+const ARENA_RELEASE = "  call void @nish_arena_release(i64 %arena.mark)"
+const ARENA_DECLARE =
+  /^declare (?:noundef i64 @nish_arena_mark\(\)|void @nish_arena_release\(i64 noundef\)) #\d+$/
+
+/**
+ * The candidate is the reference with at least one function given an arena
+ * scope of its own, and nothing else. In such a function the mark is the
+ * entry block's first line after its `alloca`s, and one release of that mark
+ * stands directly ahead of every `ret`, of which there is at least one and
+ * none answers a pointer; the reference's function has neither line. The two
+ * runtime functions are declared once each, by a line the reference has or
+ * the candidate adds.
+ *
+ * The candidate's lines are read one function at a time and each scoped
+ * function is written back without its scope, so what is left has to be the
+ * reference's own text: a line out of place is still there to differ.
+ */
+const onlyAddsArenaScopes = (reference, candidate) => {
+  const functionsOf = (lines) => {
+    const bodies = new Map()
+    for (let i = 0; i < lines.length; i++) {
+      const name = lines[i].startsWith("define ") ? FUNCTION_LINE.exec(lines[i])?.[1] : undefined
+      if (name !== undefined) {
+        const end = lines.indexOf("}", i)
+        bodies.set(name, { start: i, end, body: lines.slice(i, end) })
+        i = end
+      }
+    }
+    return bodies
+  }
+  const isScope = (line) => line === ARENA_MARK || line === ARENA_RELEASE
+  const from = reference.split("\n")
+  const to = candidate.split("\n")
+  const before = functionsOf(from)
+  const dropped = new Set()
+  for (const [name, { start, end, body }] of functionsOf(to)) {
+    if (!body.some(isScope) || before.get(name)?.body.some(isScope) !== false) {
+      continue // no scope, or one the reference has too: its lines are compared as they stand
+    }
+    let at = start + 2 // past the `define` and the `entry:` label
+    while (/^ {2}%\S+ = alloca /.test(to[at])) {
+      at++
+    }
+    if (to[at] !== ARENA_MARK) {
+      return false
+    }
+    dropped.add(at)
+    let returns = 0
+    for (let i = at + 1; i < end; i++) {
+      if (/^ {2}ret /.test(to[i])) {
+        if (to[i - 1] !== ARENA_RELEASE || !/^ {2}ret (?:void|(?:i\d+|float|double) \S+)$/.test(to[i])) {
+          return false
+        }
+        dropped.add(i - 1)
+        returns++
+      }
+    }
+    if (returns === 0) {
+      return false
+    }
+  }
+  if (dropped.size === 0) {
+    return false
+  }
+  for (const runtime of ["@nish_arena_mark(", "@nish_arena_release("]) {
+    const declares = (lines) =>
+      lines.flatMap((line, i) => (line.startsWith("declare ") && line.includes(runtime) ? [i] : []))
+    const added = declares(to)
+    if (!ARENA_DECLARE.test(to[added[0]])) {
+      return false
+    }
+    if (declares(from).length === 0) {
+      dropped.add(added[0])
+    }
+  }
+  return to.filter((_, i) => !dropped.has(i)).join("\n") === reference
+}
+
 /**
  * The candidate is the reference with loop guards added and nothing else: each
  * `br i1 %flag, label %add.checked, label %add.nsw` diamond, taken back out
@@ -1541,6 +1627,7 @@ const selfCheckDeclarations = () => {
     ],
     ["a dropped division or `pop` check is explained, and only that", checksFailure()],
     ["an added loop guard is explained, and only that", guardsFailure()],
+    ["an added arena scope is explained, and only that", arenaScopesFailure()],
     ["a dropped loop-carried step check is explained, and only that", stepChecksFailure()],
     ["a dropped overflow check on a conditional is explained, and only that", hullChecksFailure()],
     [
@@ -2231,6 +2318,108 @@ const guardsFailure = () => {
   for (const [candidate, want, what] of cases) {
     if (onlyAddsLoopGuards(reference, candidate) !== want) {
       return `onlyAddsLoopGuards is ${!want} for ${what}`
+    }
+  }
+  return null
+}
+
+/**
+ * `onlyAddsArenaScopes` over fabricated modules: `@f` leaves by two returns
+ * and `@g` by one, and `scoped` gives `@f` its scope. Each near miss breaks
+ * one thing the predicate follows. Answers the first case that comes out
+ * wrong, or null.
+ */
+const arenaScopesFailure = () => {
+  const mark = "  %arena.mark = call i64 @nish_arena_mark()\n"
+  const release = "  call void @nish_arena_release(i64 %arena.mark)\n"
+  const declareMark = "declare noundef i64 @nish_arena_mark() #1\n"
+  const declareRelease = "declare void @nish_arena_release(i64 noundef) #1\n"
+  const f = (open, first, second, type = "i32") =>
+    `define ${type} @f(i1 %c) #0 {\nentry:\n  %v.addr = alloca i32, align 4\n${open}  br i1 %c, label %a, label %b\n\na:\n  call void @use()\n${first}  ret ${type} 0\n\nb:\n${second}  ret ${type} 1\n}\n`
+  const g = (open = "", close = "") =>
+    `define void @g() #0 {\nentry:\n${open}  call void @use()\n${close}  ret void\n}\n`
+  const declares = `declare void @use() #1\n${declareMark}${declareRelease}`
+  const reference = `${f("", "", "")}${g()}declare void @use() #1\n`
+  const scoped = `${f(mark, release, release)}${g()}${declares}`
+  // A module that has the two `declare` lines already, for `@g`'s own scope.
+  const declared = `${f("", "", "")}${g(mark, release)}${declares}`
+  const cases = [
+    [reference, scoped, true, "a scope released at every return"],
+    [declared, `${f(mark, release, release)}${g(mark, release)}${declares}`, true, "a second scope"],
+    [declared, declared, false, "no scope added"],
+    [reference, `${f("", "", "")}${g()}${declares}`, false, "the `declare` lines alone"],
+    [scoped, reference, false, "a scope dropped"],
+    [reference, `${f(mark, "", "")}${g()}${declares}`, false, "a mark without its release"],
+    [reference, `${f("", release, release)}${g()}${declares}`, false, "a release without its mark"],
+    [reference, `${f(mark, release, "")}${g()}${declares}`, false, "a return that does not release"],
+    [
+      reference,
+      `${f(mark, release + release, release)}${g()}${declares}`,
+      false,
+      "a return that releases twice",
+    ],
+    [
+      reference,
+      scoped.replace("(i64 %arena.mark)", "(i64 %arena.mark.1)"),
+      false,
+      "a release naming another mark",
+    ],
+    [reference, scoped.replace(mark, "  call void @use()\n"), false, "another line in the mark's place"],
+    [reference, scoped.replace("(i64 %arena.mark)", "(i64 0)"), false, "a release naming no mark"],
+    [
+      reference,
+      `${f(mark, "", "")}${g("", release)}${declares}`,
+      false,
+      "a release in another function than its mark",
+    ],
+    [declared, `${f(mark, release, release)}${g()}${declares}`, false, "a scope moved to another function"],
+    [
+      reference,
+      scoped.replace(`  call void @use()\n${release}`, `${release}  call void @use()\n`),
+      false,
+      "a release ahead of the function's last call",
+    ],
+    [reference, `${f("", mark + release, release)}${g()}${declares}`, false, "a mark in a later block"],
+    [
+      reference,
+      scoped.replace(`${mark}  br i1 %c, label %a, label %b\n`, `  br i1 %c, label %a, label %b\n${mark}`),
+      false,
+      "a mark below the entry block's first line",
+    ],
+    [
+      `${f("", "", "", "i8*")}${g()}declare void @use() #1\n`,
+      `${f(mark, release, release, "i8*")}${g()}${declares}`,
+      false,
+      "a scope around a returned pointer",
+    ],
+    [
+      reference.replaceAll(/ret i32 \d/g, "unreachable"),
+      `${f(mark, "", "")}${g()}${declares}`.replaceAll(/ret i32 \d/g, "unreachable"),
+      false,
+      "a mark in a function that never returns",
+    ],
+    [reference, scoped.replace("ret i32 1", "ret i32 2"), false, "a scope beside a changed line"],
+    [reference, `${scoped}declare void @more() #1\n`, false, "a scope beside an added line"],
+    [reference, scoped.replace("  call void @use()\n", ""), false, "a scope beside a dropped line"],
+    [reference, scoped.replace(declareMark, ""), false, "a scope whose mark is not declared"],
+    [reference, scoped.replace(declareRelease, ""), false, "a scope whose release is not declared"],
+    [reference, scoped.replace(declareMark, declareMark + declareMark), false, "a `declare` written twice"],
+    [
+      reference,
+      scoped.replace(declareMark, declareMark.replace("i64", "i32")),
+      false,
+      "a `declare` of another type",
+    ],
+    [
+      reference,
+      scoped.replace(declareRelease, declareRelease.replace("i64 noundef", "i64 noundef, i64")),
+      false,
+      "a `declare` taking more",
+    ],
+  ]
+  for (const [from, to, want, what] of cases) {
+    if (onlyAddsArenaScopes(from, to) !== want) {
+      return `onlyAddsArenaScopes is ${!want} for ${what}`
     }
   }
   return null
