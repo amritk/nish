@@ -213,7 +213,9 @@ const testBalls = (t: Suite): void => {
   t.ok("and the screen shakes", intro.shake > 4.0)
   const ball = intro.balls[0]
   t.ok("it comes from under the middle of the floor", ball.prevX === 160.0 && ball.prevY === 186.0)
-  t.ok("going up and to the right", ball.vx > 0.0 && ball.y < 186.0)
+  // Its speed says nothing here: it meets its first brick in this step, and
+  // `vy` already points down. A step at full speed is 1.9 pixels.
+  t.ok("going up and to the right", ball.vx > 0.0 && ball.y > 184.0 && ball.y < 184.5)
   let jumps: i32 = 0
   let risen: boolean = false
   // It is still under the floor when it first meets a brick, so it must turn
@@ -617,6 +619,12 @@ const testMoving = (t: Suite): void => {
 /** The lightness of the background at (100, 130) in `fb`, where no lower brick stands. */
 const backgroundOf = (fb: Framebuffer): i32 => lightness(fb.pixelData()[130 * 320 + 100])
 
+/** How light the world is behind the wall when `intro` is drawn at `tick`. */
+const backgroundAt = (intro: BreakIntro, tick: i32): i32 => {
+  intro.tick = tick
+  return backgroundOf(frameOf(intro))
+}
+
 /** The slot of `pool` a particle with a life of 1 is in, or -1. */
 const slotOf = (pool: RasterParticles): i32 => {
   for (let i: i32 = 0; i < pool.lives.length; i++) {
@@ -656,11 +664,15 @@ const testLayers = (t: Suite): void => {
   t.ok("a chip falls", chipFell > 6.0 && chipFell < 10.0)
   t.ok("and a spark falls less", sparkFell > 1.0 && sparkFell < 3.0)
 
-  // 1.75 s in, halfway through the fade.
+  // The fade runs from 0.9 s to 2.6 s, so it is halfway at 1.75 s.
   intro.chips.clear()
-  intro.tick = 210
-  const fading: i32 = backgroundOf(frameOf(intro))
-  t.ok("the background is halfway in by 1.75 s", fading > lightness(DARK) && fading < backgroundOf(titleFrame()))
+  const dark: i32 = lightness(DARK)
+  const lit: i32 = backgroundOf(titleFrame())
+  t.eqI32("the background is dark until 0.9 s", backgroundAt(intro, 108), dark)
+  t.ok("it has begun to fade in by 1.05 s", backgroundAt(intro, 126) > dark)
+  t.ok("it is halfway in by 1.75 s", Math.abs(backgroundAt(intro, 210) - (dark + lit) / 2) <= 2)
+  t.ok("it is not all in by 2.5 s", backgroundAt(intro, 300) < lit)
+  t.eqI32("and it is the title's by 2.6 s", backgroundAt(intro, 314), lit)
 
   // 20 pixels of bar on each side of the world, and a ball against its left edge.
   const wide = blank(360, 180)

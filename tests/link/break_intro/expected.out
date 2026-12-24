@@ -83,11 +83,15 @@ PASS  a chip goes behind the title's wall
 PASS  a chip shrinks as its life goes
 PASS  a chip falls
 PASS  and a spark falls less
-PASS  the background is halfway in by 1.75 s
+PASS  the background is dark until 0.9 s
+PASS  it has begun to fade in by 1.05 s
+PASS  it is halfway in by 1.75 s
+PASS  it is not all in by 2.5 s
+PASS  and it is the title's by 2.6 s
 PASS  nothing is drawn on the bars beside the world
 PASS  a whole run draws at 1 by 1, 3 by 200, empty and 960 by 540 without a panic
 PASS  the intro reaches its end
 PASS  a step past the end is still done
 PASS  and asks for no sound
 PASS  and holds the last frame
-break-intro: 92 passed, 0 failed, 0 skipped
+break-intro: 96 passed, 0 failed, 0 skipped
