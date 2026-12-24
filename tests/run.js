@@ -70271,6 +70271,71 @@ if (!only || "dyn_debug".includes(only)) {
   )
 }
 
+// --- WP60 S2: a place's set across modules ---
+// A parameter is reached from another module through an import and its alias,
+// from itself, and through a call whose arguments swap the parameters. Each
+// set is the union of what every module stores, and a class only another
+// place holds stays out of it (docs/wp60-dyn-dispatch.md §2.4). The program
+// links as a whole, which is what lets its exported functions take a `Dyn`.
+if (!only || "dyn_modules".includes(only)) {
+  const dynDir = path.join(buildDir, "dyn-modules")
+  fs.mkdirSync(dynDir, { recursive: true })
+  const member = (name, n) => `export class ${name} implements Shape {\n  id(k: i32): i32 {\n    return ${n} + k\n  }\n}\n`
+  fs.writeFileSync(
+    path.join(dynDir, "shapes.ts"),
+    `import { Dyn } from "nish:dyn"
+export interface Shape {
+  id(k: i32): i32
+}
+${member("A", 100)}${member("B", 200)}${member("C", 300)}${member("E", 500)}export const show = (s: Dyn<Shape>): i32 => s.id(1)
+export const next = (n: i32, s: Dyn<Shape>): Dyn<Shape> => (n > 0 ? next(n - 1, s) : s)
+export const swap = (n: i32, a: Dyn<Shape>, b: Dyn<Shape>): i32 => (n > 0 ? swap(n - 1, b, a) : a.id(2))
+export const local = (): i32 => show(new A())
+`
+  )
+  fs.writeFileSync(
+    path.join(dynDir, "main.ts"),
+    `import { Dyn } from "nish:dyn"
+import { Shape, A, B, C, E, show as display, next, swap, local } from "./shapes"
+export const main = (): i32 => {
+  const far: Dyn<Shape> = next(2, new C())
+  const own: Dyn<Shape> = new E()
+  console.log(\`\${local()} \${display(new B())} \${far.id(3)} \${own.id(4)}\`)
+  console.log(\`\${swap(3, new A(), new B())} \${swap(2, new A(), new B())}\`)
+  return 0
+}
+`
+  )
+  const want = "101 201 303 504\n202 102\n"
+  for (const profile of ["speed", "debug"]) {
+    const outDir = path.join(dynDir, profile)
+    fs.mkdirSync(outDir, { recursive: true })
+    const exe = path.join(outDir, "dyn_modules")
+    const built = spawnNish(
+      [path.join(dynDir, "main.ts"), "--allow-panics", "--profile", profile, "-o", outDir + path.sep, "--link", exe],
+      { cwd: root, encoding: "utf8" }
+    )
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    check(`dyn_modules: --profile ${profile} calls each module's class`, ran.status === 0 && ran.stdout === want, shown(ran))
+    if (profile !== "speed" || built.status !== 0) {
+      continue
+    }
+    const ir = fs
+      .readdirSync(outDir)
+      .filter((f) => f.endsWith(".ll"))
+      .map((f) => fs.readFileSync(path.join(outDir, f), "utf8"))
+      .join("\n")
+    // The classes the dispatcher behind the call inside `fn` can run.
+    const defined = (fn) => ir.split(/^define /m).find((d) => d.split("\n")[0].includes(`@${fn}(`)) ?? ""
+    const setOf = (fn) => {
+      const dispatcher = /call [^@\n]*@(\$dyn\.[\w.$]+)\(/.exec(defined(fn))?.[1] ?? "no dispatcher"
+      return [...defined(dispatcher).matchAll(/@([A-Z])\.id\(/g)].map((m) => m[1]).sort().join("")
+    }
+    const sets = ["show", "swap"].map((fn) => `${fn}:${setOf(fn)}`).join(" ")
+    check("dyn_modules: a parameter's set is the union over the modules, and no more", sets === "show:AB swap:AB", sets)
+  }
+}
+
 // --- the Public Suffix List behind nish/crypto/pki (PKI-28) ---
 // `--check` reads the module and the clock, never the network. The rest runs on
 // copies in a temporary directory, so no check here writes to the tree.

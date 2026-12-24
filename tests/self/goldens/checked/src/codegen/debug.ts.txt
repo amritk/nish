@@ -3791,6 +3791,7 @@ struct DebugInfo (class) size=104 align=8 exported
   method fileOf -> @DebugInfo.fileOf
   method lineOf -> @DebugInfo.lineOf
   method typeRef -> @DebugInfo.typeRef
+  method dynValue -> @DebugInfo.dynValue
   method byValue -> @DebugInfo.byValue
   method setTypeRef -> @DebugInfo.setTypeRef
   method foreignPointer -> @DebugInfo.foreignPointer
@@ -3900,8 +3901,8 @@ function DebugInfo.typeRef(this: DebugInfo, type: i32): string -> @DebugInfo.typ
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DebugInfo.typeRef
   escaping: type
-  calls: CheckedProgram.enumNamed CheckedProgram.struct DebugInfo.arrayHeader DebugInfo.composite DebugInfo.enumeration DebugInfo.foreignPointer DebugInfo.pointerTo DebugInfo.referenceEnumeration DebugInfo.resultComposite DebugInfo.setTypeRef DebugInfo.typeRef DebugInfo.unionComposite IRModule.addMetadata StringMap.get TypeTable.isArray TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isMask TypeTable.isNullable TypeTable.isRanged TypeTable.isRegion TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.laneCount TypeTable.mangle TypeTable.nameOf TypeTable.refOf TypeTable.typeName basicType internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32 quote resultLayout
-  pointer this: size=104 writesThrough=true captured=false passedTo=DebugInfo.typeRef#0 DebugInfo.typeRef#0 DebugInfo.foreignPointer#0 DebugInfo.pointerTo#0 DebugInfo.pointerTo#0 DebugInfo.arrayHeader#0 DebugInfo.pointerTo#0 DebugInfo.composite#0 DebugInfo.enumeration#0 DebugInfo.typeRef#0 DebugInfo.typeRef#0 DebugInfo.pointerTo#0 DebugInfo.resultComposite#0 DebugInfo.pointerTo#0 DebugInfo.unionComposite#0 DebugInfo.referenceEnumeration#0 DebugInfo.referenceEnumeration#0 DebugInfo.typeRef#0 DebugInfo.typeRef#0 DebugInfo.setTypeRef#0
+  calls: CheckedProgram.enumNamed CheckedProgram.struct DebugInfo.arrayHeader DebugInfo.composite DebugInfo.dynValue DebugInfo.enumeration DebugInfo.foreignPointer DebugInfo.pointerTo DebugInfo.referenceEnumeration DebugInfo.resultComposite DebugInfo.setTypeRef DebugInfo.typeRef DebugInfo.unionComposite IRModule.addMetadata StringMap.get TypeTable.isArray TypeTable.isDyn TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isMask TypeTable.isNullable TypeTable.isRanged TypeTable.isRegion TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.laneCount TypeTable.mangle TypeTable.nameOf TypeTable.refOf TypeTable.typeName basicType internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32 quote resultLayout
+  pointer this: size=104 writesThrough=true captured=false passedTo=DebugInfo.typeRef#0 DebugInfo.typeRef#0 DebugInfo.foreignPointer#0 DebugInfo.pointerTo#0 DebugInfo.pointerTo#0 DebugInfo.arrayHeader#0 DebugInfo.pointerTo#0 DebugInfo.composite#0 DebugInfo.enumeration#0 DebugInfo.typeRef#0 DebugInfo.typeRef#0 DebugInfo.pointerTo#0 DebugInfo.resultComposite#0 DebugInfo.pointerTo#0 DebugInfo.unionComposite#0 DebugInfo.referenceEnumeration#0 DebugInfo.referenceEnumeration#0 DebugInfo.dynValue#0 DebugInfo.typeRef#0 DebugInfo.typeRef#0 DebugInfo.setTypeRef#0
   stackSites=0 stackLocals=0
   callee +0:9 TypeTable.isNullable -> @TypeTable.isNullable
   callee +0:41 TypeTable.isFnRef -> @TypeTable.isFnRef
@@ -3966,27 +3967,54 @@ function DebugInfo.typeRef(this: DebugInfo, type: i32): string -> @DebugInfo.typ
   callee +71:39 TypeTable.refOf -> @TypeTable.refOf
   callee +72:16 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +75:13 DebugInfo.referenceEnumeration -> @DebugInfo.referenceEnumeration
-  callee +76:16 TypeTable.isVector -> @TypeTable.isVector
-  local +79:13 range: string (const)
-  callee +79:21 IRModule.addMetadata -> @IRModule.addMetadata
-  callee +79:67 TypeTable.laneCount -> @TypeTable.laneCount
-  local +80:13 elements: string (const)
-  callee +80:24 IRModule.addMetadata -> @IRModule.addMetadata
-  callee +81:13 IRModule.addMetadata -> @IRModule.addMetadata
-  callee +82:63 DebugInfo.typeRef -> @DebugInfo.typeRef
-  callee +82:76 TypeTable.refOf -> @TypeTable.refOf
-  callee +84:16 TypeTable.isMask -> @TypeTable.isMask
-  local +86:13 lanes: i32 (const)
-  callee +86:21 TypeTable.laneCount -> @TypeTable.laneCount
-  local +87:13 range: string (const)
-  callee +87:21 IRModule.addMetadata -> @IRModule.addMetadata
-  local +88:13 elements: string (const)
-  callee +88:24 IRModule.addMetadata -> @IRModule.addMetadata
-  callee +89:13 IRModule.addMetadata -> @IRModule.addMetadata
-  callee +90:63 DebugInfo.typeRef -> @DebugInfo.typeRef
-  callee +93:13 IRModule.addMetadata -> @IRModule.addMetadata
-  callee +93:37 basicType -> @basicType
-  callee +95:5 DebugInfo.setTypeRef -> @DebugInfo.setTypeRef
+  callee +76:16 TypeTable.isDyn -> @TypeTable.isDyn
+  callee +77:13 DebugInfo.dynValue -> @DebugInfo.dynValue
+  callee +78:16 TypeTable.isVector -> @TypeTable.isVector
+  local +81:13 range: string (const)
+  callee +81:21 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +81:67 TypeTable.laneCount -> @TypeTable.laneCount
+  local +82:13 elements: string (const)
+  callee +82:24 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +83:13 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +84:63 DebugInfo.typeRef -> @DebugInfo.typeRef
+  callee +84:76 TypeTable.refOf -> @TypeTable.refOf
+  callee +86:16 TypeTable.isMask -> @TypeTable.isMask
+  local +88:13 lanes: i32 (const)
+  callee +88:21 TypeTable.laneCount -> @TypeTable.laneCount
+  local +89:13 range: string (const)
+  callee +89:21 IRModule.addMetadata -> @IRModule.addMetadata
+  local +90:13 elements: string (const)
+  callee +90:24 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +91:13 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +92:63 DebugInfo.typeRef -> @DebugInfo.typeRef
+  callee +95:13 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +95:37 basicType -> @basicType
+  callee +97:5 DebugInfo.setTypeRef -> @DebugInfo.setTypeRef
+function DebugInfo.dynValue(this: DebugInfo, type: i32): string -> @DebugInfo.dynValue [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via DebugInfo.typeRef
+  escaping: type
+  calls: DebugInfo.member DebugInfo.typeRef IRModule.addMetadata IRModule.reserveMetadata IRModule.setMetadata TypeTable.dynInterface TypeTable.dynMembersOf TypeTable.typeName nish_panic_overflow nish_str_concat nish_str_from_i32 quote
+  pointer this: size=104 writesThrough=true captured=false passedTo=DebugInfo.typeRef#0 DebugInfo.member#0 DebugInfo.typeRef#0 DebugInfo.member#0 DebugInfo.typeRef#0
+  stackSites=0 stackLocals=0
+  local +0:11 iface: i32 (const)
+  callee +0:19 TypeTable.dynInterface -> @TypeTable.dynInterface
+  local +1:11 members: i32[] (const)
+  callee +1:21 TypeTable.dynMembersOf -> @TypeTable.dynMembersOf
+  callee +3:14 DebugInfo.typeRef -> @DebugInfo.typeRef
+  local +5:11 ref: string (const)
+  callee +5:17 IRModule.reserveMetadata -> @IRModule.reserveMetadata
+  local +6:11 tag: string (const)
+  callee +6:17 DebugInfo.member -> @DebugInfo.member
+  callee +6:41 DebugInfo.typeRef -> @DebugInfo.typeRef
+  local +7:11 object: string (const)
+  callee +7:20 DebugInfo.member -> @DebugInfo.member
+  callee +7:47 DebugInfo.typeRef -> @DebugInfo.typeRef
+  local +8:11 elements: string (const)
+  callee +8:22 IRModule.addMetadata -> @IRModule.addMetadata
+  callee +9:5 IRModule.setMetadata -> @IRModule.setMetadata
+  callee +11:70 quote -> @quote
+  callee +11:76 TypeTable.typeName -> @TypeTable.typeName
 function DebugInfo.byValue(this: DebugInfo, info: StructInfo): string -> @DebugInfo.byValue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DebugInfo.typeRef

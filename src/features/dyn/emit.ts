@@ -53,7 +53,8 @@ export const emitDynTag = (emitter: Emitter, value: string, type: i32): string =
 
 /**
  * `a === b` on two `Dyn<I>`: identity, so the pointers decide. Tags are dealt
- * per interface, so equal pointers always carry equal tags (WP60 §2.2).
+ * per interface, so equal pointers always carry equal tags (WP60 §2.2). With
+ * one member the value is already that member's pointer.
  */
 export const emitDynEquality = (
   emitter: Emitter,
@@ -62,10 +63,14 @@ export const emitDynEquality = (
   rhs: string,
   negate: boolean
 ): string => {
+  const cmp = negate ? "icmp ne" : "icmp eq"
+  if (emitter.table.dynMembersOf(emitter.table.dynInterface(type)).length === 1) {
+    return emitter.fn.emitValue(`${cmp} ${emitter.llvm(type)} ${lhs}, ${rhs}`)
+  }
   const left = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${lhs}, 1`)
   const right = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${rhs}, 1`)
   const ptr = emitter.llvm(emitter.table.dynInterface(type))
-  return emitter.fn.emitValue(`${negate ? "icmp ne" : "icmp eq"} ${ptr} ${left}, ${right}`)
+  return emitter.fn.emitValue(`${cmp} ${ptr} ${left}, ${right}`)
 }
 
 /**

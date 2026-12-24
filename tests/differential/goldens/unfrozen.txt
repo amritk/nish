@@ -283,6 +283,7 @@ cases/ctor_empty_init_basic added after R6: no rewriter to freeze it with
 cases/ctor_empty_init_param added after R6: no rewriter to freeze it with
 cases/ctor_empty_init_reads added after R6: no rewriter to freeze it with
 cases/ctor_empty_init_tag added after R6: no rewriter to freeze it with
+cases/dbg_dyn added after R6: no rewriter to freeze it with
 cases/dbg_fnarg_arrow added after R6: no rewriter to freeze it with
 cases/dbg_map_get added after R6: no rewriter to freeze it with
 cases/dbg_map_iter added after R6: no rewriter to freeze it with
@@ -320,6 +321,9 @@ cases/destructure_zero_cost added after R6: no rewriter to freeze it with
 cases/deterministic_bits added after R6: no rewriter to freeze it with
 cases/deterministic_parse added after R6: no rewriter to freeze it with
 cases/dyn_eq added after R6: no rewriter to freeze it with
+cases/dyn_eq_one added after R6: no rewriter to freeze it with
+cases/dyn_places added after R6: no rewriter to freeze it with
+cases/dyn_places_members added after R6: no rewriter to freeze it with
 cases/entry_shebang added after R6: no rewriter to freeze it with
 cases/enum_loop_for_update added after R6: no rewriter to freeze it with
 cases/enum_loop_held_several added after R6: no rewriter to freeze it with

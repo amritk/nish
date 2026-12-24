@@ -7258,9 +7258,9 @@ function analyzeFunctions(units: AnalysisUnit[], table: TypeTable, opts: Options
 function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void -> @settleBuilderScopes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: FactsTable.get FunctionSig.suspends mayKeepBuilder nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
+  calls: FactsTable.get FunctionSig.suspends TypeTable.isDyn mayKeepBuilder nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0
   pointer units: size=0 writesThrough=false captured=false
-  pointer table: size=200 writesThrough=false captured=false passedTo=mayKeepBuilder#1
+  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.isDyn#0 mayKeepBuilder#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
   stackSites=0 stackLocals=0
   local -2:7 made: boolean (let)
@@ -7272,7 +7272,8 @@ function settleBuilderScopes(units: AnalysisUnit[], table: TypeTable, facts: Fac
   local +9:13 f: FunctionFacts | null (const)
   callee +9:17 FactsTable.get -> @FactsTable.get
   callee +15:10 FunctionSig.suspends -> @FunctionSig.suspends
-  callee +16:10 mayKeepBuilder -> @mayKeepBuilder
+  callee +16:10 TypeTable.isDyn -> @TypeTable.isDyn
+  callee +17:10 mayKeepBuilder -> @mayKeepBuilder
 function scopeParallelBodies(units: AnalysisUnit[], facts: FactsTable): void -> @scopeParallelBodies
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9

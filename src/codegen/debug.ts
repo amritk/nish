@@ -356,6 +356,8 @@ export class DebugInfo {
       // WP51 §5.3: a function reference is an `i32` tag naming one function
       // of its signature, so a debugger prints `h = twice` rather than `2`.
       ref = this.referenceEnumeration(type, type)
+    } else if (this.table.isDyn(type)) {
+      ref = this.dynValue(type)
     } else if (this.table.isVector(type)) {
       // A `nish:simd` vector is a value, so DWARF's vector type: an array of
       // its lanes flagged `DIFlagVector`, which a debugger prints as `{1, 2, 3, 4}`.
@@ -376,6 +378,28 @@ export class DebugInfo {
       ref = this.module.addMetadata(basicType(type, this.table.json))
     }
     this.setTypeRef(key, ref)
+    return ref
+  }
+
+  /**
+   * WP60 §5.3: a `Dyn<I>` over one class is that class's own pointer; over
+   * several it is `{ tag, object }`, the object typed by the interface, so a
+   * debugger shows what every member shares.
+   */
+  dynValue(type: i32): string {
+    const iface = this.table.dynInterface(type)
+    const members = this.table.dynMembersOf(iface)
+    if (members.length === 1) {
+      return this.typeRef(members[0])
+    }
+    const ref = this.module.reserveMetadata()
+    const tag = this.member("tag", ref, this.typeRef(T_I32), 32, 0, "", 0)
+    const object = this.member("object", ref, this.typeRef(iface), this.pointerBits, this.pointerBits, "", 0)
+    const elements = this.module.addMetadata(`!{${tag}, ${object}}`)
+    this.module.setMetadata(
+      ref,
+      `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(this.table.typeName(type))}, file: ${this.file}, size: ${2 * this.pointerBits}, elements: ${elements})`
+    )
     return ref
   }
 

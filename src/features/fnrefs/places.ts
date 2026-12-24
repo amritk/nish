@@ -82,7 +82,7 @@ export class RefModule {
 }
 
 /** Whether `sig` is an instantiation that checks a copy of its template's body (#3361). */
-const copiedBody = (sig: FunctionSig): boolean => {
+export const copiedBody = (sig: FunctionSig): boolean => {
   const instance = sig.instance
   if (instance === null) {
     return false

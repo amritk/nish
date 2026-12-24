@@ -1,21 +1,22 @@
 // `Dyn<I>` dispatchers (WP60 S2, `docs/wp60-dyn-dispatch.md` §2.3).
 //
 // Once every body has checked clean, every method call on a `Dyn<I>` is given
-// the dispatcher for its module, interface and method: a generated function
-// whose `switch` on the value's tag makes the direct call of each member
-// class's method, the last member as the `default` arm. A set of one is the
-// direct call alone.
+// the dispatcher for its module, interface, method and set: a generated
+// function whose `switch` on the value's tag makes the direct call of each
+// member class's method, the last member as the `default` arm.
 //
-// A set is every class the program converts to `Dyn<I>` (`TypeTable.addDynMember`),
-// not the classes that reach the call's own place: one tag numbering per
-// interface keeps a `Dyn<I>` one value wherever it flows, so a conversion
-// needs no place analysis and a dispatcher is one per (module, interface,
-// method).
+// The set is the classes that reach the call's own place (`places.ts`), so a
+// class converted somewhere else is neither an arm here nor a reason to refuse
+// the call. The *tags* are dealt per interface, in the order the program
+// converts its classes (`TypeTable.addDynMember`): a `Dyn<I>` is then one value
+// wherever it flows, and copying it between places converts nothing. A program
+// that converts one class to an interface has no tag at all, and calls it directly.
 
 import { FunctionSig, ROLE_FUNCTION, StructInfo } from "../../checker/program"
 import { Local, Scope, STORAGE_PARAM } from "../../checker/symbols"
 import { T_VOID, TypeTable } from "../../checker/types"
 import { checkSyntheticBody, RefModule } from "../fnrefs/places"
+import { DynPlace, walkDynPlaces } from "./places"
 import { StringMap } from "../../support/map"
 import { basename } from "../../support/paths"
 import { Node, NodeKind } from "../../syntax/nodes"
@@ -180,7 +181,7 @@ const makeDynDispatcher = (
  * a stand-in call whose arguments are the dispatcher's, receiver first, so the
  * check's parameter `i` is the members' parameter `i` with `this` at 0. The
  * site is named and placed at the call as written, and each member's `via` is
- * the first conversion of its class to the interface.
+ * the conversion that brought its class to the call's place.
  */
 const recordDynSite = (
   table: TypeTable,
@@ -188,7 +189,8 @@ const recordDynSite = (
   module: RefModule,
   call: Node,
   dispatcher: FunctionSig,
-  iface: i32
+  iface: i32,
+  place: DynPlace | null
 ): void => {
   const program = module.program
   const callee = call.children[0]
@@ -204,7 +206,10 @@ const recordDynSite = (
   const site = new Node(NodeKind.Call, call.start, call.end)
   site.children = [callee, list]
   const classes = table.dynMembersOf(iface)
-  const via = dispatcher.dynTags.map((tag: i32): string => conversionText(modules, iface, classes[tag - 1]))
+  const via: string[] = []
+  for (const tag of dispatcher.dynTags) {
+    via.push(viaText(modules, iface, classes[tag - 1], place))
+  }
   program.refSites.push(site)
   program.refSiteCallees.push(callee)
   program.refSiteDispatchers.push(dispatcher)
@@ -215,31 +220,46 @@ const recordDynSite = (
 }
 
 /**
- * Where class `cls` was first converted to `Dyn<iface>`, as a diagnostic names
- * it: `` `const d: Dyn<I> = new C()` (main.ts:12) ``; empty when none is found.
+ * The conversion `node`, as a diagnostic names it: its statement and line,
+ * `` `const d: Dyn<I> = new C()` (main.ts:12) ``.
  */
-const conversionText = (modules: RefModule[], iface: i32, cls: i32): string => {
+const conversionText = (module: RefModule, conversion: Node): string => {
+  let node = conversion
+  let up = module.parents.parentOf(node)
+  while (up !== null && up.kind !== NodeKind.Block && up.kind !== NodeKind.ExprStmt) {
+    node = up
+    up = module.parents.parentOf(up)
+  }
+  const source = module.program.source
+  let text = source.text.substring(node.start, node.end)
+  if (text.indexOf("\n") >= 0) {
+    node = conversion
+    text = source.text.substring(node.start, node.end)
+  }
+  if (text.endsWith(";")) {
+    text = text.substring(0, text.length - 1)
+  }
+  return `\`${text}\` (${basename(source.path)}:${source.lineOf(node.start)})`
+}
+
+/**
+ * How class `cls` comes to a call on `place`: the conversion that reaches it,
+ * or, where the place may hold every class (`null`), the program's first
+ * conversion of the class. Empty when there is none.
+ */
+const viaText = (modules: RefModule[], iface: i32, cls: i32, place: DynPlace | null): string => {
+  if (place !== null) {
+    const at = place.classes.indexOf(cls)
+    if (at >= 0) {
+      return conversionText(modules[place.viaModule[at]], place.via[at])
+    }
+  }
   for (const module of modules) {
     const program = module.program
     let k = 0
     while (k < program.dynConversions.length) {
       if (program.dynConversionIfaces[k] === iface && program.dynConversionClasses[k] === cls) {
-        let node = program.dynConversions[k]
-        let up = module.parents.parentOf(node)
-        while (up !== null && up.kind !== NodeKind.Block && up.kind !== NodeKind.ExprStmt) {
-          node = up
-          up = module.parents.parentOf(up)
-        }
-        const source = program.source
-        let text = source.text.substring(node.start, node.end)
-        if (text.indexOf("\n") >= 0) {
-          node = program.dynConversions[k]
-          text = source.text.substring(node.start, node.end)
-        }
-        if (text.endsWith(";")) {
-          text = text.substring(0, text.length - 1)
-        }
-        return `\`${text}\` (${basename(source.path)}:${source.lineOf(node.start)})`
+        return conversionText(module, program.dynConversions[k])
       }
       k = k + 1
     }
@@ -247,15 +267,45 @@ const conversionText = (modules: RefModule[], iface: i32, cls: i32): string => {
   return ""
 }
 
+/** The method `name` of class `type`, wherever it is registered. */
+const dynMethodOf = (modules: RefModule[], first: RefModule, type: i32, name: string): FunctionSig | null => {
+  const owner = structAnywhere(modules, first, type)
+  return owner?.method(name) ?? null
+}
+
 /**
  * Point every method call on a `Dyn<I>` at its dispatcher, made the first time
- * a module calls that interface's method.
+ * a module calls that interface's method over that set of classes.
  *
  * @param table The program's type table.
  * @param modules Every module of the program, in compile order.
  * @returns Whether any call was given one, so the modules grew nodes.
  */
 export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean => {
+  let calls = false
+  for (const module of modules) {
+    calls = calls || module.program.dynCalls.length > 0
+  }
+  if (!calls) {
+    return false
+  }
+  const places = walkDynPlaces(table, modules)
+  for (const module of modules) {
+    const program = module.program
+    let c = 0
+    while (c < program.dynCalls.length) {
+      // A dispatcher hands its arguments to every member's method.
+      for (const cls of table.dynMembersOf(table.dynInterface(program.dynCallTypes[c]))) {
+        const member = dynMethodOf(modules, module, cls, program.dynCalls[c].children[0].text)
+        if (member !== null) {
+          places.widenParams(member)
+        }
+      }
+      c = c + 1
+    }
+  }
+  places.settleParams()
+  places.solve()
   const keys = new StringMap()
   const made: FunctionSig[] = []
   let any = false
@@ -269,33 +319,38 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
       const dynType = program.dynCallTypes[c]
       const iface = table.dynInterface(dynType)
       const name = call.children[0].text
-      const key = `${m}:${iface}:${name}`
+      const place = places.receiver(program.dynCallTables[c], call)
+      const classes = table.dynMembersOf(iface)
+      const members: FunctionSig[] = []
+      const tags: i32[] = []
+      let set = ""
+      let k = 0
+      while (k < classes.length) {
+        const reaches = place === null || place.classes.indexOf(classes[k]) >= 0
+        const member = dynMethodOf(modules, module, classes[k], name)
+        if (reaches && member !== null) {
+          members.push(member)
+          tags.push(k + 1)
+          set = `${set}.${k + 1}`
+        }
+        k = k + 1
+      }
+      const info = structAnywhere(modules, module, iface)
+      const method = info?.signature(name) ?? null
+      if (method === null || members.length === 0) {
+        // No class was ever converted to this `Dyn<I>`, so no value of it
+        // exists to call: the call stays unresolved and the emitter traps.
+        c = c + 1
+        continue
+      }
+      const key = `${m}:${iface}:${name}:${set}`
       let at = keys.get(key, -1)
       if (at < 0) {
-        const info = structAnywhere(modules, module, iface)
-        const method = info?.signature(name) ?? null
-        const classes = table.dynMembersOf(iface)
-        const members: FunctionSig[] = []
-        const tags: i32[] = []
-        let k = 0
-        while (k < classes.length) {
-          const owner = structAnywhere(modules, module, classes[k])
-          const member = owner?.method(name) ?? null
-          if (member !== null) {
-            exposeMember(module, member)
-            members.push(member)
-            tags.push(k + 1)
-          }
-          k = k + 1
+        for (const member of members) {
+          exposeMember(module, member)
         }
-        if (method === null || members.length === 0) {
-          // No class was ever converted to this `Dyn<I>`, so no value of it
-          // exists to call: the call stays unresolved and the emitter traps.
-          c = c + 1
-          continue
-        }
-        // A set of one is the direct call (§2.3): its value is the member's
-        // own pointer, so no dispatcher or tag stands between them.
+        // With one class in the whole program the value is the class's own
+        // pointer, so no dispatcher or tag stands between it and the call.
         const dispatcher =
           classes.length === 1
             ? members[0]
@@ -314,7 +369,7 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
       module.growTables()
       program.dynCallTables[c][call.id] = made[at]
       if (made[at].dynDispatcher) {
-        recordDynSite(table, modules, module, call, made[at], iface)
+        recordDynSite(table, modules, module, call, made[at], iface, place)
       }
       any = true
       c = c + 1

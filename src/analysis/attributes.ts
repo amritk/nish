@@ -6324,10 +6324,11 @@ export const analyzeFunctions = (
  * free no block, so every call would leak one. An exported function a host is
  * described therefore frees them itself, where it is `contained`: nothing it
  * allocated is reachable once it returns except through its answer. A function
- * whose answer may keep a builder, a closure that captured one included, is
- * left out: `refuseBuilders` in `src/interop/abi.ts` refuses an exported one,
- * but `described` is set on a module's private functions too, and one of those
- * may give its caller the builder it made.
+ * whose answer may keep a builder, a closure that captured one or a `Dyn<I>`
+ * over a class that holds one included, is left out: `refuseBuilders` in
+ * `src/interop/abi.ts` refuses an exported one, but `described` is set on a
+ * module's private functions too, and one of those may give its caller the
+ * builder it made.
  */
 const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
   let made = false
@@ -6348,6 +6349,7 @@ const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: Fac
         f.contained &&
         sig.described &&
         !sig.suspends() &&
+        !table.isDyn(sig.returnType) &&
         !mayKeepBuilder(programs, table, sig.returnType)
       ) {
         f.builderScope = true
