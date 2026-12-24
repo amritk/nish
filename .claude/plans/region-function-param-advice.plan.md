@@ -131,6 +131,8 @@ At af16522e, open PRs #3974 and #3924 edit `generics.ts`, `expressions.ts` and `
 - **Decided from the plan review:** the fix is named only for an answer that is copied. The earlier draft named it for every answer, and it failed for an object or a string the region keeps.
 - **If the named fix turns out to fail in a program that prints it:** that case gets the second ending, and the rest of the stage stands.
 
+**Approved:** by the owner, 2026-12-24, as written: the wording above, one stage, and the run line below.
+
 **Run:** merges on its own · report as a file · deadline 8h
 
 ## Acceptance
