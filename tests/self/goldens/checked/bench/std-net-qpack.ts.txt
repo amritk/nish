@@ -878,7 +878,7 @@ function QpackEncoder.refuse(this: QpackEncoder, reason: i32): i64 -> @nish.Qpac
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 86:10 wrappingAdd from "nish:unsafe"
-unsafe call 1567:26 wrappingAdd (node 5929)
+unsafe call 1642:26 wrappingAdd (node 6424)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -902,6 +902,8 @@ const HPACK_DEFAULT_TABLE_SIZE: i32 = 4096 [exported]
 const HPACK_HUFFMAN_LENGTHS: string = "ISXXXXXXXTZXXZXXXXXXXXZXXXXXXXXXBFFHIBDGFFDGDBBBAAABBBBBBBCDKBHFIBCCCCCCCCCCCCCCCCCCCCCCDCDIOIJBKABABABBBACCBBBABCBAABCCCCCKGJIXPRPPRRRSRSSSSSTSTTRSTSSSSQRSRSSTRQPRRSSQSRRTQRSSQQRQSRSSPRRRSRRSVVPORSRUVVVWWVTUOQVWWVWTQQVVXWWWPTPQRQQSRRUUTTVSVWVVWWWWWXWWWWWVZ"
 const HPACK_EOS: i32 = 256
 const HPACK_HUFFMAN_MAX_BITS: i32 = 30
+const HPACK_REPEAT_FIELDS: i32 = 64
+const HPACK_REPEAT_OCTETS: i32 = 1024
 const HPACK_REP_INDEXED: i32 = 0
 const HPACK_REP_INCREMENTAL: i32 = 1
 const HPACK_REP_SIZE_UPDATE: i32 = 2
@@ -986,8 +988,22 @@ struct HpackEncoder (class) size=24 align=8 exported
   constructor -> @nish.HpackEncoder.constructor
   method setMaxTableSize -> @nish.HpackEncoder.setMaxTableSize
   method findField -> @nish.HpackEncoder.findField
-  method findName -> @nish.HpackEncoder.findName
+  method findDynamicName -> @nish.HpackEncoder.findDynamicName
   method encodeField -> @nish.HpackEncoder.encodeField
+struct HpackRepeat (class) size=48 align=8 exported
+  field block: u8[] index=0 offset=0
+  field octets: u8[] index=1 offset=8
+  field nameEnds: i32[] index=2 offset=16
+  field valueEnds: i32[] index=3 offset=24
+  field blockEnds: i32[] index=4 offset=32
+  field open: boolean index=5 offset=40
+  constructor -> @nish.HpackRepeat.constructor
+  method holds -> @nish.HpackRepeat.holds
+  method cut -> @nish.HpackRepeat.cut
+  method keep -> @nish.HpackRepeat.keep
+  method leave -> @nish.HpackRepeat.leave
+  method stop -> @nish.HpackRepeat.stop
+  method forget -> @nish.HpackRepeat.forget
 function hpackStaticName(index: i32): string -> @nish.hpackStaticName
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
@@ -1019,12 +1035,26 @@ function hpackEmpty(bytes: u8[]): void -> @nish.hpackEmpty
   sharedWrite: +0:5
   pointer bytes: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function shortenZeroed(bytes: u8[], kept: i32): void -> @nish.shortenZeroed
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer bytes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function hpackSameAsText(bytes: u8[], text: string): boolean -> @nish.hpackSameAsText
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +6:12 i: i32 (let)
+function staticNamed(name: u8[]): i32 -> @nish.staticNamed
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.hpackSameAsText nish.hpackStaticName
+  pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackSameAsText#0
+  stackSites=0 stackLocals=0
+  local +0:12 k: u32 (let)
+  local +1:11 i: i32 (const)
+  callee +2:9 hpackSameAsText -> @nish.hpackSameAsText
+  callee +2:31 hpackStaticName -> @nish.hpackStaticName
 function hpackSameAsWindow(bytes: u8[], store: u8[], at: i32, n: i32): boolean -> @nish.hpackSameAsWindow
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at
@@ -1061,6 +1091,12 @@ function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffma
   local +55:11 len: i32 (let)
   local +59:13 end: u32 (const)
   local +60:13 count: u32 (const)
+  local +70:11 sym: i32 (let)
+  local +74:13 len: i32 (const)
+  local +76:15 spare: u32 (const)
+  local +77:15 start: u32 (const)
+  local +78:18 k: u32 (let)
+  local +79:17 at: u32 (const)
 function hpackHuffmanLength(h: HpackHuffman, src: u8[], off: i32, len: i32): i32 -> @nish.hpackHuffmanLength [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
@@ -1091,32 +1127,35 @@ function hpackHuffmanAppend(h: HpackHuffman, src: u8[], off: i32, len: i32, out:
   pointer src: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -14:7 acc: u64 (let)
-  local -12:7 bits: u32 (let)
-  local -11:9 end: i64 (const)
-  local -10:12 i: i32 (let)
-  local -9:11 sym: i32 (const)
-  local -5:11 n: u32 (const)
-  local +5:11 pad: u32 (const)
+  local -15:7 acc: u64 (let)
+  local -13:7 bits: u32 (let)
+  local -12:9 end: i64 (const)
+  local -11:12 i: i32 (let)
+  local -10:11 sym: i32 (const)
+  local -6:11 n: u32 (const)
+  local -1:13 four: u64 (const)
+  local +11:11 pad: u32 (const)
 function hpackHuffmanDecode(h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): i32 -> @nish.hpackHuffmanDecode [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
+  sharedWrite: +0:9
   escaping: off
   calls: nish_array_grow
   pointer h: size=48 writesThrough=false captured=false
   pointer src: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -34:7 code: u32 (let)
-  local -33:7 bits: u32 (let)
-  local -32:9 end: i64 (const)
-  local -31:12 i: i32 (let)
-  local -30:11 byte: u32 (const)
-  local -29:14 k: u32 (let)
-  local -26:13 row: i32 (const)
-  local -10:15 at: i64 (const)
-  local -8:17 slot: u32 (const)
-  local -4:17 sym: i32 (const)
+  local -18:7 acc: u64 (let)
+  local -15:7 bits: u32 (let)
+  local -14:9 end: i64 (const)
+  local -13:7 i: i32 (let)
+  local -6:9 row: u32 (let)
+  local -4:13 next: u32 (const)
+  local -3:13 found: u32 (const)
+  local +6:9 sym: i32 (let)
+  local +16:13 code: u32 (const)
+  local +20:13 at: i64 (const)
+  local +22:15 slot: u32 (const)
+  local +33:13 ones: u64 (const)
 function HpackCursor.constructor(this: HpackCursor, buf: u8[], off: i32, len: i32): void -> @nish.HpackCursor.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: buf len off
@@ -1640,19 +1679,19 @@ function HpackEncoder.setMaxTableSize(this: HpackEncoder, maxSize: i32): void ->
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +2:5 HpackTable.resize -> @nish.HpackTable.resize
-function HpackEncoder.findField(this: HpackEncoder, name: u8[], value: u8[]): i32 -> @nish.HpackEncoder.findField [exported method]
+function HpackEncoder.findField(this: HpackEncoder, first: i32, name: u8[], value: u8[]): i32 -> @nish.HpackEncoder.findField [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: first
   calls: nish.HpackTable.count nish.HpackTable.nameLength nish.HpackTable.nameStart nish.HpackTable.valueLength nish.HpackTable.valueStart nish.hpackSameAsText nish.hpackSameAsWindow nish.hpackStaticName nish.hpackStaticValue
   pointer this: size=24 writesThrough=false captured=false
   pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackSameAsText#0 nish.hpackSameAsWindow#0
   pointer value: size=0 writesThrough=false captured=false passedTo=nish.hpackSameAsText#0 nish.hpackSameAsWindow#0
   stackSites=0 stackLocals=0
-  local +0:14 k: u32 (let)
-  local +1:13 i: i32 (const)
-  callee +2:11 hpackSameAsText -> @nish.hpackSameAsText
-  callee +2:33 hpackStaticName -> @nish.hpackStaticName
-  callee +2:56 hpackSameAsText -> @nish.hpackSameAsText
-  callee +2:79 hpackStaticValue -> @nish.hpackStaticValue
+  local +0:16 i: i32 (let)
+  callee +0:43 hpackSameAsText -> @nish.hpackSameAsText
+  callee +0:65 hpackStaticName -> @nish.hpackStaticName
+  callee +1:13 hpackSameAsText -> @nish.hpackSameAsText
+  callee +1:36 hpackStaticValue -> @nish.hpackStaticValue
   local +9:11 n: i32 (const)
   callee +9:20 HpackTable.count -> @nish.HpackTable.count
   local +10:14 i: i32 (let)
@@ -1663,45 +1702,103 @@ function HpackEncoder.findField(this: HpackEncoder, name: u8[], value: u8[]): i3
   callee +14:9 hpackSameAsWindow -> @nish.hpackSameAsWindow
   callee +14:43 HpackTable.valueStart -> @nish.HpackTable.valueStart
   callee +14:60 HpackTable.valueLength -> @nish.HpackTable.valueLength
-function HpackEncoder.findName(this: HpackEncoder, name: u8[]): i32 -> @nish.HpackEncoder.findName [exported method]
+function HpackEncoder.findDynamicName(this: HpackEncoder, name: u8[]): i32 -> @nish.HpackEncoder.findDynamicName [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.HpackTable.count nish.HpackTable.nameLength nish.HpackTable.nameStart nish.hpackSameAsText nish.hpackSameAsWindow nish.hpackStaticName
+  calls: nish.HpackTable.count nish.HpackTable.nameLength nish.HpackTable.nameStart nish.hpackSameAsWindow
   pointer this: size=24 writesThrough=false captured=false
-  pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackSameAsText#0 nish.hpackSameAsWindow#0
+  pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackSameAsWindow#0
   stackSites=0 stackLocals=0
-  local +0:14 k: u32 (let)
-  local +1:13 i: i32 (const)
-  callee +2:11 hpackSameAsText -> @nish.hpackSameAsText
-  callee +2:33 hpackStaticName -> @nish.hpackStaticName
-  local +7:11 n: i32 (const)
-  callee +7:20 HpackTable.count -> @nish.HpackTable.count
-  local +8:14 i: i32 (let)
-  callee +9:11 hpackSameAsWindow -> @nish.hpackSameAsWindow
-  callee +9:53 HpackTable.nameStart -> @nish.HpackTable.nameStart
-  callee +9:78 HpackTable.nameLength -> @nish.HpackTable.nameLength
+  local +0:11 n: i32 (const)
+  callee +0:20 HpackTable.count -> @nish.HpackTable.count
+  local +1:14 i: i32 (let)
+  callee +2:11 hpackSameAsWindow -> @nish.hpackSameAsWindow
+  callee +2:53 HpackTable.nameStart -> @nish.HpackTable.nameStart
+  callee +2:78 HpackTable.nameLength -> @nish.HpackTable.nameLength
 function HpackEncoder.encodeField(this: HpackEncoder, out: u8[], name: u8[], value: u8[], indexing: i32, huffman: boolean): void -> @nish.HpackEncoder.encodeField [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: huffman indexing
-  calls: nish.HpackEncoder.findField nish.HpackEncoder.findName nish.HpackTable.add nish.hpackEncodeInteger nish.hpackEncodeString nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=24 writesThrough=true captured=false passedTo=nish.HpackEncoder.findField#0 nish.HpackEncoder.findName#0
+  calls: nish.HpackEncoder.findDynamicName nish.HpackEncoder.findField nish.HpackTable.add nish.hpackEncodeInteger nish.hpackEncodeString nish.staticNamed nish_panic nish_str_concat nish_str_from_i32
+  pointer this: size=24 writesThrough=true captured=false passedTo=nish.HpackEncoder.findField#0 nish.HpackEncoder.findDynamicName#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackEncodeInteger#0 nish.hpackEncodeInteger#0 nish.hpackEncodeInteger#0 nish.hpackEncodeInteger#0 nish.hpackEncodeInteger#0 nish.hpackEncodeInteger#0 nish.hpackEncodeString#1 nish.hpackEncodeString#1
-  pointer name: size=0 writesThrough=false captured=false passedTo=nish.HpackEncoder.findField#1 nish.HpackEncoder.findName#1 nish.hpackEncodeString#2 nish.HpackTable.add#1
-  pointer value: size=0 writesThrough=false captured=false passedTo=nish.HpackEncoder.findField#2 nish.hpackEncodeString#2 nish.HpackTable.add#2
+  pointer name: size=0 writesThrough=false captured=false passedTo=nish.staticNamed#0 nish.HpackEncoder.findField#2 nish.HpackEncoder.findDynamicName#1 nish.hpackEncodeString#2 nish.HpackTable.add#1
+  pointer value: size=0 writesThrough=false captured=false passedTo=nish.HpackEncoder.findField#3 nish.hpackEncodeString#2 nish.HpackTable.add#2
   stackSites=0 stackLocals=0
   callee -3:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
   callee -1:7 hpackEncodeInteger -> @nish.hpackEncodeInteger
-  local +3:13 full: i32 (const)
-  callee +3:25 HpackEncoder.findField -> @nish.HpackEncoder.findField
-  callee +5:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
-  local +9:11 nameIndex: i32 (const)
-  callee +9:28 HpackEncoder.findName -> @nish.HpackEncoder.findName
-  callee +12:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
-  callee +15:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
-  callee +18:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
-  callee +21:7 hpackEncodeString -> @nish.hpackEncodeString
-  callee +23:5 hpackEncodeString -> @nish.hpackEncodeString
-  callee +25:7 HpackTable.add -> @nish.HpackTable.add
+  local +2:11 named: i32 (const)
+  callee +2:24 staticNamed -> @nish.staticNamed
+  local +4:13 full: i32 (const)
+  callee +4:25 HpackEncoder.findField -> @nish.HpackEncoder.findField
+  callee +6:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
+  local +10:11 nameIndex: i32 (const)
+  callee +10:48 HpackEncoder.findDynamicName -> @nish.HpackEncoder.findDynamicName
+  callee +13:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
+  callee +16:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
+  callee +19:9 hpackEncodeInteger -> @nish.hpackEncodeInteger
+  callee +22:7 hpackEncodeString -> @nish.hpackEncodeString
+  callee +24:5 hpackEncodeString -> @nish.hpackEncodeString
+  callee +26:7 HpackTable.add -> @nish.HpackTable.add
+function HpackRepeat.constructor(this: HpackRepeat): void -> @nish.HpackRepeat.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function HpackRepeat.holds(this: HpackRepeat, i: u32, name: u8[], value: u8[]): boolean -> @nish.HpackRepeat.holds [exported method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: nish.hpackSameAsWindow
+  pointer this: size=48 writesThrough=false captured=false
+  pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackSameAsWindow#0
+  pointer value: size=0 writesThrough=false captured=false passedTo=nish.hpackSameAsWindow#0
+  stackSites=0 stackLocals=0
+  local +0:11 before: u32 (const)
+  local +1:11 start: i32 (const)
+  local +2:11 middle: i32 (const)
+  callee +6:7 hpackSameAsWindow -> @nish.hpackSameAsWindow
+  callee +7:7 hpackSameAsWindow -> @nish.hpackSameAsWindow
+function HpackRepeat.cut(this: HpackRepeat, fields: u32): void -> @nish.HpackRepeat.cut [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: fields
+  calls: nish.HpackRepeat.leave nish.shortenZeroed
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.leave#0
+  stackSites=0 stackLocals=0
+  callee -6:5 HpackRepeat.leave -> @nish.HpackRepeat.leave
+  local -5:11 last: i32 (const)
+  local -4:11 octets: i32 (const)
+  callee -3:5 shortenZeroed -> @nish.shortenZeroed
+  local -2:11 encoded: i32 (const)
+  callee -1:5 shortenZeroed -> @nish.shortenZeroed
+function HpackRepeat.keep(this: HpackRepeat, name: u8[], value: u8[]): void -> @nish.HpackRepeat.keep [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.hpackAppend nish_array_grow
+  pointer this: size=48 writesThrough=true captured=false
+  pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackAppend#1
+  pointer value: size=0 writesThrough=false captured=false passedTo=nish.hpackAppend#1
+  stackSites=0 stackLocals=0
+  local -6:11 size: i64 (const)
+  local +3:11 from: i32 (const)
+  callee +4:5 hpackAppend -> @nish.hpackAppend
+  callee +6:5 hpackAppend -> @nish.hpackAppend
+function HpackRepeat.leave(this: HpackRepeat, fields: u32): void -> @nish.HpackRepeat.leave [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function HpackRepeat.stop(this: HpackRepeat): void -> @nish.HpackRepeat.stop [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function HpackRepeat.forget(this: HpackRepeat): void -> @nish.HpackRepeat.forget [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.HpackRepeat.leave nish.shortenZeroed
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.leave#0
+  stackSites=0 stackLocals=0
+  callee -2:5 shortenZeroed -> @nish.shortenZeroed
+  callee -1:5 HpackRepeat.leave -> @nish.HpackRepeat.leave
 module std/net/quic-packet.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
 import expose from "nish:secret" -> generic function expose

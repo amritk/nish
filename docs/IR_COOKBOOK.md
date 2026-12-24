@@ -34961,8 +34961,10 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 wasm32 has no wide multiply, and an `i128` multiply there is a call to
 compiler-rt's `__multi3`, so the same source is four 32×32 products and their
-carries, with no `i128` in the IR and no branch on the operands.
-`mulHighIsNative()` is `false`.
+carries, with no `i128` in the IR and no branch on the operands. The middle
+column takes one cross product whole and the low half of the other, a sum of at
+most 2^64 − 1, so it needs one `and` and cannot wrap. `mulHighIsNative()` is
+`false`.
 
 <!-- cookbook:begin builtin-mul-high-wasm32 -->
 Compiled with `--target wasm32`.
@@ -34988,17 +34990,14 @@ entry:
   %6 = mul i64 %1, %2
   %7 = mul i64 %1, %3
   %8 = lshr i64 %4, 32
-  %9 = and i64 %5, 4294967295
-  %10 = and i64 %6, 4294967295
-  %11 = add i64 %8, %9
-  %12 = add i64 %11, %10
-  %13 = lshr i64 %5, 32
-  %14 = lshr i64 %6, 32
-  %15 = lshr i64 %12, 32
-  %16 = add i64 %7, %13
-  %17 = add i64 %16, %14
-  %18 = add i64 %17, %15
-  ret i64 %18
+  %9 = and i64 %6, 4294967295
+  %10 = add i64 %8, %9
+  %11 = add i64 %10, %5
+  %12 = lshr i64 %6, 32
+  %13 = lshr i64 %11, 32
+  %14 = add i64 %7, %12
+  %15 = add i64 %14, %13
+  ret i64 %15
 }
 
 define internal noundef zeroext i1 @native() #0 {
