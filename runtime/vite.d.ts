@@ -12,19 +12,56 @@ export interface NishViteOptions {
    * them. The ones an entry imports are passed to its loader. Default: none.
    */
   host?: string[];
+  /**
+   * The entries that are stores, each a path from the root that `entries`
+   * also names. A store entry's module gains `subscribe` and `version`, and
+   * its default export is a `NishStore`, under `vite serve` as in a build.
+   * Default: none.
+   */
+  store?: Record<string, NishStoreOptions>;
   /** The `nish` command. Default: this package's `bin/nish`. */
   compiler?: string;
   /** `scripts/build.sh`. Default: this package's. */
   buildScript?: string;
 }
 
-/** The hooks the plugin uses, which Vite and Rollup share. */
+export interface NishStoreOptions {
+  /**
+   * The exports that only read. Every other export counts as a write, so each
+   * call to one tells the subscribers. May be empty.
+   */
+  readOnly: string[];
+}
+
+/**
+ * The default export of an entry the `store` option names: the entry's
+ * exports `M` with Svelte's store contract, which `nish/react`, `nish/vue` and
+ * `nish/solid` read. A write made with no export call, or through a view of
+ * the module's memory, is not seen.
+ */
+export type NishStore<M> = M & {
+  /**
+   * Calls `run` at once, and again after each call to an export that
+   * `readOnly` does not name. Returns the function that ends this
+   * subscription. While `run` is running, a call to such an export throws.
+   */
+  subscribe(run: (m: M) => void): () => void;
+  /** A number that moves with each call to an export `readOnly` does not name. */
+  version(): number;
+};
+
+/** The hooks the plugin uses: the ones Vite and Rollup share, and Vite's hot update. */
 export interface NishVitePlugin {
   name: "nish";
   enforce: "pre";
   configResolved(config: { root?: string; command?: "build" | "serve"; cacheDir?: string }): void;
   resolveId(source: string, importer?: string): Promise<string | null>;
   load(id: string): Promise<string | null>;
+  handleHotUpdate<M>(context: {
+    file: string;
+    modules: M[];
+    server: { moduleGraph: { getModuleById(id: string): M | undefined; invalidateModule(module: M): void } };
+  }): M[] | undefined;
 }
 
 export default function nish(options?: NishViteOptions): NishVitePlugin;
