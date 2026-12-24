@@ -198,7 +198,7 @@ export class BufferPool {
   lent(): i32 {
     // Both counts are at least 0, so the difference fits; it is taken in
     // 64 bits because the prover cannot see that `made` is never negative.
-    return toI32(toI64(this.made) - toI64(this.free.length))
+    return toI32(toI64(this.made) - toI64(toI32(this.free.length)))
   }
 }
 

@@ -8702,6 +8702,9 @@ if (dealtHere("performance")) {
     // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
     // x25519.ts:532, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
     ["examples/http-get-json.ts f64", "NL2458"],
+    // The same gap: under f64 the relay reaches std/crypto/sha256.ts:773, sha512.ts:487, std/net/qpack.ts:1165 and
+    // quic.ts:5053. Its f64 warnings are still read, by the `relay` check after the loop below.
+    ["examples/relay/main.ts f64", "NL2458"],
   ])
   // The walker the gate reads `std/` through reaches a module in a subdirectory,
   // proven on a tree of its own so the claim does not wait for one to exist.
@@ -8807,6 +8810,22 @@ if (dealtHere("performance")) {
         ? `it does not compile:\n${diagnostics.map(diagnosticLine).join("\n")}${result.stderr}`
         : `${warnings.length} performance warning(s); prove each check away rather than silencing it ` +
             `(.claude/testing.md, "The performance gate"):\n${warnings.map(diagnosticLine).join("\n")}`
+    )
+  }
+
+  // The relay's f64 build is refused strict (PERF_GATE_REFUSED above), which
+  // would leave its performance warnings unread there, so they are read from a
+  // build that allows the panics.
+  {
+    const relay = "examples/relay/main.ts"
+    const out = path.join(buildDir, "perf_gate", "f64_allowed", "relay")
+    const args = [relay, ALLOW_PANICS, "-o", `${out}/`, "--number-mode", "f64", "--json"]
+    const result = await spawnAsync(NISH, args, { cwd: root, encoding: "utf8" })
+    const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
+    check(
+      `performance gate: ${relay} compiles with no performance warning with its panics allowed (--number-mode f64)`,
+      result.status === 0 && warnings.length === 0,
+      `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
     )
   }
 

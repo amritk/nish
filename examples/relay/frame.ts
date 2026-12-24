@@ -332,7 +332,7 @@ export const relayEncodeClose = (out: u8[], at: i32, code: i32, reason: string):
   out[at + 1] = toU8(code & 0xff)
   out[at + 2] = toU8((code >> 8) & 0xff)
   let w: i32 = at + 3
-  for (let k = 0; k < reason.length; k++) {
+  for (let k: i32 = 0; k < toI32(reason.length); k++) {
     const c: i32 = toI32(reason.charCodeAt(k))
     if (c < 1 || c > 127 || w >= toI32(out.length)) {
       return -1
