@@ -17255,7 +17255,7 @@ class Square implements Shape {
   }
 }
 
-export function areaOf(s: Dyn<Shape>): i32 {
+export const areaOf = (s: Dyn<Shape>): i32 => {
   return s.area()
 }
 
