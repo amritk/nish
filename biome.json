@@ -274,6 +274,10 @@
           }
         }
       }
+    },
+    {
+      "includes": ["bench/vite-route/**"],
+      "linter": { "domains": { "react": "recommended" } }
     }
   ]
 }
