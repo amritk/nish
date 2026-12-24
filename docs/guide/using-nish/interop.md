@@ -204,8 +204,8 @@ refuses IR compiled for two memories with exit 2 when it is asked for one
 the IR: IR compiled for one memory, such as the `stats.ll` a host
 `--emit-dts` compile writes above, links one, with no warning, and a link
 that asks for two with `--memories 2` or `NISH_WASM_MEMORIES=2` warns
-about it: neither an array argument nor a returned array or string crosses
-between that module and the page.
+about it: only numbers and booleans cross between that module and the page,
+not an array, a string or its module storage.
 The stack is a fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`,
 `build.sh` runs `wasm-opt -Oz --strip-target-features` on the module (`-O2`
 under `--opt speed`, below; `examples/arrays.ts`, one memory: 2,249 bytes

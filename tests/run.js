@@ -48345,7 +48345,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         markedPlain.status === 2 &&
           markedPlain.stderr.includes("compile it with --memories 1, or link it with --profile wasm-host and the same setting") &&
           plainMarked.status === 0 &&
-          plainMarked.stderr.includes("the arrays its exports take, and the arrays and strings they return, will not cross between it and the page"),
+          plainMarked.stderr.includes("no array, string or module storage will cross between it and the page, only numbers and booleans"),
         `${shown(markedPlain)}\n${shown(plainMarked)}`
       )
     }
