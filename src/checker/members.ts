@@ -99,6 +99,7 @@ import {
   StructInfo,
 } from "./program"
 import { simdCompareMessage } from "../features/simd/simd"
+import { builderNewMessage, hidesBuilderField } from "../features/builder/check"
 import { refuseStorageLength } from "../features/module-storage/storage"
 import { Scope } from "./symbols"
 import { isNumeric, T_BOOL, T_ERROR, T_I32, T_STRING, T_VOID, TypeTable } from "./types"
@@ -316,7 +317,9 @@ const checkStructProperty = (
     ctx.errorAtProperty(expr, dateRefusal(`Date.prototype.${expr.text}`))
     return T_ERROR
   }
-  const field = info.field(expr.text)
+  const field: FieldInfo | null = hidesBuilderField(ctx.program, info, expr.text)
+    ? null
+    : info.field(expr.text)
   if (field === null) {
     if (info.method(expr.text) !== null || info.methodTemplate(expr.text) !== null) {
       ctx.errorAtProperty(expr, methodReferenceMessage(ctx.textOf(expr)))
@@ -906,6 +909,9 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
     }
     return ctx.errorType(callee, `Unknown class \`${name}\``)
   }
+  if (info.builder && !ctx.program.isBuilderLibrary()) {
+    return ctx.errorType(expr, builderNewMessage())
+  }
   if (isBoundDate(info) && dateNewRefused(args)) {
     return ctx.errorType(expr, dateRefusal(dateNewForm(args)))
   }
@@ -1104,6 +1110,7 @@ const checkSpreadSource = (
     isCollectionStruct(source) ||
     isThreadsStruct(source) ||
     isBoundDate(source) ||
+    source.builder ||
     ctx.table.secretInner(got) >= 0
   ) {
     const target = ctx.table.typeName(info.type)
@@ -1282,6 +1289,10 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   if (errorKind(ctx, target) === ERROR_OBJECT) {
     return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
   }
+  // WP56: neither a literal nor `new` records a builder on its thread's stack.
+  if (info.builder) {
+    return ctx.errorType(expr, builderNewMessage())
+  }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
@@ -1440,7 +1451,9 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     ctx.errorAtProperty(target, dateRefusal(`Date.prototype.${target.text}`))
     return T_ERROR
   }
-  const field = info.field(target.text)
+  const field: FieldInfo | null = hidesBuilderField(ctx.program, info, target.text)
+    ? null
+    : info.field(target.text)
   if (field === null) {
     if (ctx.table.isOpaque(info.type)) {
       ctx.errorAtProperty(target, opaqueMemberMessage(ctx.table.typeName(info.type), target.text))

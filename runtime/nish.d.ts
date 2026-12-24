@@ -635,7 +635,8 @@ declare var process: Process;
  * (` \t\n\v\f\r`, not the Unicode spaces JavaScript also trims) is trimmed
  * on both sides, then the whole string must be one literal, so `Number("")`
  * and `Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, and
- * `Number("12px")`, `Number("1e")` and `Number("nan")` are `NaN`.
+ * `Number("12px")`, `Number("1e")`, `Number("nan")`, `Number("inf")` and
+ * `Number("Infinityx")` are `NaN`.
  * `Number("0x1A")` is `26`, as in JavaScript, and a hex float such as `0x1p3`
  * is also accepted, which JavaScript rejects; the `0b` and `0o` prefixes are
  * `NaN`, which JavaScript reads. Under `--deterministic` a `0x` string reads
@@ -706,7 +707,8 @@ declare function parseFloat(s: string): f64;
  * of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
  * `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
  * Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
- * number (i32, i64, or f64), got string ``. Capability: none.
+ * number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+ * Capability: none.
  *
  * @param x the value to convert.
  * @returns `x` in 32 signed bits.
@@ -1004,7 +1006,7 @@ declare function misuse(message: string): never;
 // ---- Unsafe (`nish:unsafe`) --------------------------------------------------
 //
 // Declared as globals so `tsc` reads a program that imports them, as every
-// `nish:` export is, but `nish` refuses a call to any of the eight that is not
+// `nish:` export is, but `nish` refuses a call to any of the ten that is not
 // imported from `nish:unsafe`: the import is the module's visible opt-in. The
 // refusal reads `` `uncheckedGet` is a `nish:unsafe` function and is called only
 // through an import of it `` (NL2456). An import may rename (`as`) and cannot be
@@ -1165,6 +1167,50 @@ declare function readStruct<T>(p: CPtr): T;
  * @returns the saved errno, an `i32`.
  */
 declare function cErrno(): i32;
+/**
+ * The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
+ * undefined behaviour unless `n` readable bytes are there, since nothing
+ * proves the pointer or the count. It is for the bytes C hands back as a
+ * pointer and a length, which no `NUL` ends; a C string is `readCString`'s.
+ *
+ * `n` is an `i32`, the type of an array's length, and is checked as `new
+ * Array`'s is: a negative count panics with `array-length` (`array length out
+ * of range`, exit 1), and a literal, or a count under a guard (`if (n >= 0)`),
+ * is proved and has no check. That is its only panic. A `u64` count from C is
+ * narrowed with `toI32` first, which keeps the low 32 bits, so compare it with
+ * the most the program expects before that.
+ *
+ * `p` is not tested for `NULL`, as `readCString` tests its own: C pairs a
+ * `NULL` with a count of 0, which copies nothing and answers an empty array. A
+ * `NULL` with any other count is undefined behaviour. An unnarrowed `CPtr |
+ * null` is refused, so `if (p !== null)` comes first.
+ *
+ * The copy is the calling function's allocation, and C's buffer is not held
+ * past the call, so `free(p)` straight after it is safe. It has no Node form,
+ * as a `CPtr` comes only from a `declare function`, which Node cannot call.
+ * Capability: unsafe.
+ *
+ * @param p the address a `declare function` handed back.
+ * @param n how many bytes to copy; a negative count panics.
+ * @returns a new array of the `n` bytes.
+ */
+declare function readCBytes(p: CPtr, n: i32): u8[];
+/**
+ * Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
+ * `src.length` writable bytes are there, since nothing proves the pointer or
+ * its size. The array brings the count, so the call has no panic; an empty
+ * array writes nothing.
+ *
+ * It only reads `src`, so a `readonly u8[]` is taken as it is, and `p` may
+ * point into `src` itself: the copy is made as if through a buffer in between.
+ * An unnarrowed `CPtr | null` is refused, so `if (p !== null)` comes first. It
+ * is a statement, with no value. It has no Node form, as a `CPtr` comes only
+ * from a `declare function`, which Node cannot call. Capability: unsafe.
+ *
+ * @param p the address to write at, from a `declare function`.
+ * @param src the bytes to write.
+ */
+declare function writeCBytes(p: CPtr, src: readonly u8[]): void;
 
 // ---- Streams and files (globals: Nish has no package resolution) ---------
 
@@ -3280,9 +3326,9 @@ declare module "nish:fs" {
  * refuses `spawn`, `spawnWithFds`, `kill`, `waitPid`, `availableParallelism`,
  * `totalMemory`, the scheduling calls, `signalFd` and `readSignal` there;
  * a WASI build answers `-1` from `spawnSync`,
- * `spawnSyncTo` and `spawnPiped`. `spawn`, `kill`, `waitPid` and the scheduling
- * calls write state outside the program, so a scope's task or a parallel body
- * that calls one is refused as any shared write is.
+ * `spawnSyncTo` and `spawnPiped`. `spawn`, `spawnWithFds`, `kill`, `waitPid` and
+ * the scheduling calls write state outside the program, so a scope's task or a
+ * parallel body that calls one is refused as any shared write is.
  *
  * **A supervisor polls.** A blocking `waitPid(pid, 0)` cannot be woken by
  * SIGTERM once `signalFd()` is installed, so a supervisor that must answer a
@@ -4324,8 +4370,8 @@ declare module "nish:panic" {
 
 /**
  * Element access with no bounds check, signed arithmetic that wraps, a C
- * string or struct read through a pointer nothing proves, and the errno a C
- * call left.
+ * string or struct read through a pointer nothing proves, bytes copied out of
+ * and into C memory, and the errno a C call left.
  *
  *     import { uncheckedGet, uncheckedSet, wrappingAdd } from "nish:unsafe";
  *
@@ -4339,11 +4385,12 @@ declare module "nish:panic" {
  * is a call a reader can find. `--emit-checked` prints an `unsafe import` line
  * for each name imported and an `unsafe call` line for each site.
  *
- * The global spelling is refused (NL2456): the eight are called only through an
+ * The global spelling is refused (NL2456): the ten are called only through an
  * import of `nish:unsafe`. An index outside `[0, xs.length)` is undefined
  * behaviour, which is the whole of the trade. There is no flag that turns the
  * checks off: `--unchecked-indexing` and `--wrapping` are gone, and the CLI
- * refuses each with exit 2. `readCString`, `readStruct` and `cErrno` have no Node form,
+ * refuses each with exit 2. `readCString`, `readStruct`, `readCBytes`,
+ * `writeCBytes` and `cErrno` have no Node form,
  * because their `CPtr` or errno comes only from a `declare function`, which Node
  * cannot call.
  *
@@ -4357,8 +4404,9 @@ declare module "nish:panic" {
  * the import has already said that an index out of range is the author's to
  * rule out. `readCString` and `readStruct` are not: each tests its pointer and
  * panics with `ffi-null` on `NULL`, a site no proof removes, so the scope
- * refuses them. The wrapping three are not sites at all: they are defined for
- * every pair.
+ * refuses them. `readCBytes` is an `array-length` site, which a literal count
+ * or a guard on it discharges, and `writeCBytes` is no site. The wrapping
+ * three are not sites at all: they are defined for every pair.
  *
  * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#nishunsafe-unchecked-access-and-defined-wrapping
  */
@@ -4450,6 +4498,26 @@ declare module "nish:unsafe" {
    *   did not set it.
    */
   export function cErrno(): i32;
+  /**
+   * The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite
+   * its buffer straight after. It reads and allocates, and is native only.
+   *
+   * @param p A pointer from a `declare function`. Undefined behaviour unless
+   *   it points at `n` readable bytes; `NULL` is allowed where `n` is 0.
+   * @param n The number of bytes. A negative count panics with
+   *   `array-length`, unless a guard proves it is not.
+   * @returns A copy of the bytes; C keeps its buffer.
+   */
+  export function readCBytes(p: CPtr, n: i32): u8[];
+  /**
+   * Every byte of `src`, copied to `p`. It allocates nothing, never panics,
+   * and is native only.
+   *
+   * @param p A pointer from a `declare function`. Undefined behaviour unless
+   *   it points at `src.length` writable bytes.
+   * @param src The bytes to write, which the call only reads.
+   */
+  export function writeCBytes(p: CPtr, src: readonly u8[]): void;
 }
 
 /**
@@ -4510,9 +4578,9 @@ declare module "nish:compact" {
  * is the choice made at run time. The value is two words, a tag naming its
  * class and the object, and a call is a switch on the tag with a direct call
  * per class that converts to it. `===` compares the objects. A `Dyn<I>` is
- * made from a class instance, never from a plain `I` (NL2912); it is not
- * stored in a field, an array or a map (NL2913), does not cross the C or
- * host boundary (NL2914), and has no fields to read (NL2915).
+ * made from a class instance, never from a plain `I` (NL2922); it is not
+ * stored in a field, an array or a map (NL2923), does not cross the C or
+ * host boundary (NL2924), and has no fields to read (NL2925).
  *
  * **Under Node.** `Dyn<I>` is `I`, and `--emit-ts` writes its import as a
  * local `type Dyn<I> = I`, which type stripping erases.
@@ -5774,6 +5842,121 @@ declare module "nish:region" {
   export function free<T>(r: Region<T>): void;
 }
 
+// `nish:string` has source behind it, but no file: a program imports it by this
+// name. The class has a private constructor, so `tsc` refuses `new Builder()`
+// as `nish` does (NL2912). Which scope frees a builder, and what may run on
+// another thread, is flow, which `tsc` cannot see (docs/LANGUAGE.md -> Builders).
+/**
+ * A string built piece by piece, whose bytes stay outside the arena.
+ *
+ *     import { Builder, builder } from "nish:string";
+ *
+ *     const list = (names: string[]): string => {
+ *       const out = builder();
+ *       for (const name of names) {
+ *         out.append(`- ${name}\n`);
+ *       }
+ *       return out.toString();
+ *     };
+ *
+ * `text += part` leaves every version of `text` in the arena until the scope
+ * holding it ends, and a loop that keeps a string cannot free what its passes
+ * allocated. A builder's bytes are in a block of its own that doubles as it
+ * grows, so an append itself allocates nothing in the arena and keeps nothing
+ * alive: the loop around it still frees each pass's memory at the end of the
+ * pass. An argument is another matter: a part whose value must be computed as a
+ * string first, such as a call that answers one, allocates that string.
+ *
+ * **A scope frees the builders made in it.** The function, loop pass, block or
+ * region that frees the arena memory a `builder()` call made frees the
+ * builder's block with it, so there is no `close`. A builder that a function
+ * answers, or that is stored in something older, lives as long as that does. A
+ * builder made in no such scope lives until the program ends.
+ *
+ * **A template appends its parts.** `append` with a template literal evaluates
+ * every part from left to right, then appends each one, with no string made to
+ * hold them together. A number is written straight into the builder.
+ *
+ * A builder belongs to the thread and the task that made it. A function that
+ * makes one may not run on another thread or as a spawned task (NL2913,
+ * NL2914), and a value holding one may not be handed there (NL2915): answer or
+ * hand over the `toString()`. `new Builder()` is NL2912, a `wasm32` target has
+ * no memory but the arena, so the module is NL2916 there, and a function a
+ * header, addon or `.d.ts` describes may not take or answer one (NL4022).
+ *
+ * **Under Node** a builder is a list of parts that `toString()` joins, and the
+ * garbage collector frees it. `--emit-ts` writes the same class, imported from
+ * `nish/runtime`.
+ *
+ * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#builders-nishstring
+ */
+declare module "nish:string" {
+  /** A growing run of bytes, made by `builder()`. */
+  export class Builder {
+    /**
+     * Private, so that `tsc` refuses `new Builder()` as `nish` does (NL2912):
+     * a builder is made only by `builder()`, which records it for its scope.
+     */
+    private constructor();
+    /** The bytes appended so far: UTF-8 bytes, as a string's `length` is. */
+    readonly length: i32;
+    /**
+     * Makes room for `bytes` bytes in all, so that appends up to that length
+     * do not move the block. It never shrinks the block, and a count the
+     * builder already has room for does nothing.
+     *
+     * @param bytes How many bytes the builder should have room for in all.
+     */
+    reserve(bytes: i32): void;
+    /**
+     * Appends `text`. A template literal appends its parts one by one, with no
+     * string made for the whole.
+     *
+     * A builder past 2,147,483,647 bytes stops the program, as running out of
+     * memory does.
+     *
+     * @param text The text to append.
+     */
+    append(text: string): void;
+    /**
+     * Appends `bytes[start]` up to, not including, `bytes[end]`, as they are:
+     * nothing checks that they are UTF-8.
+     *
+     * A range that is not `0 <= start <= end <= bytes.length` stops the program
+     * with `slice out of range: [start, end) of length n`.
+     *
+     * @param bytes The array to copy from.
+     * @param start The first byte to append.
+     * @param end The byte to stop before.
+     */
+    appendBytes(bytes: readonly u8[], start: i32, end: i32): void;
+    /**
+     * Appends what `other` holds now, without making a string of it. `other`
+     * is unchanged, and may be this builder.
+     *
+     * @param other The builder to copy from.
+     */
+    appendBuilder(other: Builder): void;
+    /**
+     * The text so far, as one string in the arena. The builder stays usable.
+     *
+     * @returns A copy of the builder's bytes.
+     */
+    toString(): string;
+    /**
+     * Empties the builder and keeps its block, so the next text reuses the
+     * room this one made.
+     */
+    clear(): void;
+  }
+  /**
+   * An empty builder. It has no block until the first append or `reserve`.
+   *
+   * @returns The new builder, freed with the scope it was made in.
+   */
+  export function builder(): Builder;
+}
+
 // `nish:async` (WP49, docs/LANGUAGE.md -> Async functions). `tsc` sees ordinary
 // promises; what `nish` adds is that each argument is a direct call to an
 // `async` function, written where it is made, which the checker holds it to
@@ -6135,6 +6318,13 @@ declare const Arena: {
  * call with the release moved ahead of it, unless `g` reads the arena. A panic
  * ends the process. Capability: none.
  *
+ *     let longest = 0;
+ *     for (const row of rows) {
+ *       using a = arena(); // the mark
+ *       const line = `${row}: ${row.length}`;
+ *       longest = Math.max(longest, line.length); // a number leaves the block, the string does not
+ *     } // released here, and on every other exit
+ *
  * @returns the scope the `using` declaration disposes.
  */
 declare function arena(): Disposable;
@@ -6154,7 +6344,8 @@ declare function arena(): Disposable;
  * (`p + 1`), no index (`` Cannot index a value of type CPtr ``), no dereference
  * and no member. A `CPtr | null` reaches C only as the literal `null` or a
  * pointer narrowed with `!== null` (NL2539). `readCString` from `nish:unsafe`
- * copies the string at one.
+ * copies the string at one, `readCBytes` the bytes, and `writeCBytes` writes
+ * to one.
  *
  * An empty interface with a private brand rather than `unknown` or a type
  * alias: `tsc` has to refuse the arithmetic and the dereference `nish` refuses,
@@ -7040,6 +7231,19 @@ interface StringConstructor {
  * `reserve(m, n)` and `getOrInsert(m, k, v)`, which JavaScript's `Map` has no
  * call for. A module that declares or imports its own `Map` gets no implicit
  * import.
+ *
+ *     const counts = new Map<string, f64>(); // an `i32` count needs a guard: its `+` can overflow
+ *     for (const w of ["a", "b", "a"]) {
+ *       counts.set(w, (counts.get(w) ?? 0) + 1); // a default
+ *     }
+ *     const a = counts.get("a"); // a `const`, tested
+ *     if (a !== undefined) {
+ *       console.log(`${a}`); // 2: `a` is an f64 here
+ *     }
+ *     counts.delete("b");
+ *     for (const w of counts.keys()) {
+ *       console.log(w); // a
+ *     }
  */
 interface Map<K, V> {
   /** The entry count, read-only: assigning to it is refused. */
@@ -7103,6 +7307,11 @@ interface Map<K, V> {
  * rules are `Map`'s. `add` and `has` are one probe each, and `if (!s.has(x)) {
  * s.add(x); ... }` with the `add` first in the branch asks about the member
  * once.
+ *
+ *     const seen = new Set<string>();
+ *     seen.add("a").add("b").add("a");
+ *     seen.delete("b"); // true
+ *     console.log(`${seen.size}`); // 1
  */
 interface Set<T> {
   /** The member count, read-only: assigning to it is refused. */

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 907 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 917 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -366,19 +366,22 @@ The message of an error contains:
 …: initializers must be literals (assign other values in the constructor)
 ```
 
-[`nl2030_field_initializer_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2030_field_initializer_call.ts):
+[`nl2030_field_initializer_layout.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2030_field_initializer_layout.ts):
 
 ```ts
-// NL2030: A field initializer is a literal; anything computed belongs in the constructor.
-const one = (): i32 => 1;
+// NL2030: A field initializer does not build a C struct layout; build it in the constructor.
+declare class Point {
+  x: i32;
+  y: i32;
+}
 
-class Point {
-  x: i32 = one();
+class Holder {
+  point: Point = new Point();
 }
 ```
 
 ```log
-Field `x` of class `Point`: initializers must be literals (assign other values in the constructor)
+Field `point` of class `Holder`: initializers must be literals (assign other values in the constructor)
 ```
 
 ## NL2031
@@ -4974,7 +4977,35 @@ export const main = (): i32 => (same(inc, inc) ? 1 : 0);
 The message of an error contains:
 
 ```log
-…`, which belongs to the function it is written in: an arrow given to `expose` or `exposeWith` reads only its own parameters and the module's top-level names, so nothing it computes from the plaintext leaves but its result; pass what it needs as `exposeWith`'s argument
+… reads only its own parameters and the module's top-level names, so nothing …
+```
+
+[`nl2335_region_child_capture.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_region_child_capture.ts):
+
+```ts
+// NL2335: an arrow given to `childWith` reads a local of the function it is
+// written in; what each region call runs captures nothing.
+import { childWith, enter, free, region } from "nish:region";
+class Item {
+  size: i32;
+  constructor(size: i32) {
+    this.size = size;
+  }
+}
+export const main = (): i32 => {
+  const r = region((): Item => new Item(1));
+  const n = enter(r, (root: Item): i32 => {
+    const extra: i32 = root.size + 1;
+    const c = childWith(2, (size: i32): Item => new Item(size + extra));
+    return extra;
+  });
+  free(r);
+  return n;
+};
+```
+
+```log
+The arrow uses `extra`, which belongs to the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured; a value can come in as `regionWith`'s, `enterWith`'s or `childWith`'s argument, a function can be declared at the top level, and a result can leave as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md
 ```
 
 [`nl2335_secret_expose_capture.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_secret_expose_capture.ts):
@@ -7272,7 +7303,7 @@ export const at = (xs: i32[], i: u64): i32 => xs[i];
 The message of an error contains:
 
 ```log
-…, outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a function that cannot panic, or make the call from a module outside the scope…
+…, outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a function that cannot panic, or make the call from a module outside the scope…
 ```
 
 [`nl2458_deny_panics_call.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2458_deny_panics_call.ts) (compiled with `--deny-panics`):
@@ -7286,7 +7317,7 @@ export const show = (x: f64, digits: i32): string => toFixed(x, digits);
 ```
 
 ```log
-This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5, outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a function that cannot panic, or make the call from a module outside the scope: every module of this package is in it by default, and `--allow-panics` takes out the ones `noPanic` does not list
+This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5, outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a function that cannot panic, or make the call from a module outside the scope: every module of this package is in it by default, and `--allow-panics` takes out the ones `noPanic` does not list
 ```
 
 ## NL2459
@@ -7654,13 +7685,13 @@ This stores `string[]` through a guard, which stores only a number, a `boolean`,
 The message of an error contains:
 
 ```log
-…` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined…
+…` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined…
 ```
 
 [`nl2469_mutex_guard_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2469_mutex_guard_method.ts):
 
 ```ts
-// NL2469: no method is called through a guard. `push` can move the array's storage
+// NL2469: only a string's methods are called through a guard. `push` can move the array's storage
 // into the arena of the task that holds the lock, which is freed at the join.
 import { Mutex } from "nish/threads";
 
@@ -7683,7 +7714,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1`
+`push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1`
 ```
 
 ## NL2470
@@ -16901,13 +16932,115 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
+`, which the constructor declares (assign the field in the constructor)
+```
+
+## NL2910
+
+The message of an error contains:
+
+```log
+…reads `this`, whose fields are not all stored when it runs (assign the field in the constructor)
+```
+
+## NL2911
+
+The message of an error contains:
+
+```log
+… holds a secret, so its initializer must be a literal: assign it in the constructor
+```
+
+## NL2912
+
+The message of an error contains:
+
+```log
+A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`
+```
+
+## NL2913
+
+The message of an error contains:
+
+```log
+` runs it on another thread, whose builders no scope of the caller frees: return the text as a `string` and append it to a builder of the caller
+```
+
+## NL2914
+
+The message of an error contains:
+
+```log
+` runs it interleaved with other tasks on one thread, where a scope's exit frees every builder made since it opened: make the builder where the task is started, and append what the task answers
+```
+
+## NL2915
+
+The message of an error contains:
+
+```log
+`), and a builder is used only by the thread and the task that made it: pass the `string` its `toString()` answers
+```
+
+## NL2916
+
+The message of an error contains:
+
+```log
+`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them
+```
+
+## NL2917
+
+The message of an error contains:
+
+```log
+`: import `Builder` and `builder` from `
+```
+
+## NL2918
+
+The message of an error contains:
+
+```log
+…` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
+```
+
+[`nl2918_json_of_a_builder.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2918_json_of_a_builder.ts):
+
+```ts
+// NL2918: A `Builder` holds a handle to its bytes, so JSON has no form for one.
+import { builder } from "nish:string"
+import { JsonWriter } from "nish/json"
+import { jsonEncode } from "nish/json-typed"
+
+export const main = (): i32 => {
+  const out = builder()
+  out.append("hi")
+  const buf: u8[] = []
+  const w = new JsonWriter(buf, 0)
+  jsonEncode(w, out)
+  return 0
+}
+```
+
+```log
+`jsonEncode` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
+```
+
+## NL2919
+
+The message of an error contains:
+
+```log
 `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
 ```
 
-[`nl2909_dyn_arity.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2909_dyn_arity.ts):
+[`nl2919_dyn_arity.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2919_dyn_arity.ts):
 
 ```ts
-// NL2909: `Dyn` takes exactly one type argument.
+// NL2919: `Dyn` takes exactly one type argument.
 import { Dyn } from "nish:dyn"
 
 interface Shape {
@@ -16932,7 +17065,7 @@ export const test = (): number => 0
 `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`
 ```
 
-## NL2910
+## NL2920
 
 The message of an error contains:
 
@@ -16940,10 +17073,10 @@ The message of an error contains:
 …needs an interface that declares a method: …
 ```
 
-[`nl2910_dyn_needs_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2910_dyn_needs_method.ts):
+[`nl2920_dyn_needs_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2920_dyn_needs_method.ts):
 
 ```ts
-// NL2910: `Dyn<X>` needs an interface that declares a method.
+// NL2920: `Dyn<X>` needs an interface that declares a method.
 import { Dyn } from "nish:dyn"
 
 interface Point {
@@ -16960,7 +17093,7 @@ export const test = (): number => 0
 a `Dyn<Point>` needs an interface that declares a method: `Point` has none to dispatch
 ```
 
-## NL2911
+## NL2921
 
 The message of an error contains:
 
@@ -16968,10 +17101,10 @@ The message of an error contains:
 …>`: it does not declare `implements …
 ```
 
-[`nl2911_dyn_not_implemented.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2911_dyn_not_implemented.ts):
+[`nl2921_dyn_not_implemented.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2921_dyn_not_implemented.ts):
 
 ```ts
-// NL2911: A class becomes a `Dyn<I>` only if it declares `implements I`.
+// NL2921: A class becomes a `Dyn<I>` only if it declares `implements I`.
 import { Dyn } from "nish:dyn"
 
 interface Shape {
@@ -17008,7 +17141,7 @@ export const test = (): number => {
 a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape`
 ```
 
-## NL2912
+## NL2922
 
 The message of an error contains:
 
@@ -17016,10 +17149,10 @@ The message of an error contains:
 …>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
 ```
 
-[`nl2912_dyn_from_plain.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2912_dyn_from_plain.ts):
+[`nl2922_dyn_from_plain.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2922_dyn_from_plain.ts):
 
 ```ts
-// NL2912: A plain interface value names no class, so it has no tag to become a `Dyn<I>`.
+// NL2922: A plain interface value names no class, so it has no tag to become a `Dyn<I>`.
 import { Dyn } from "nish:dyn"
 
 interface Shape {
@@ -17049,7 +17182,7 @@ export const test = (): number => wrap(new Square(2))
 a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made
 ```
 
-## NL2913
+## NL2923
 
 The message of an error contains:
 
@@ -17057,10 +17190,10 @@ The message of an error contains:
 … is not supported yet; keep the class's own `kind` field and `switch` on it
 ```
 
-[`nl2913_dyn_stored.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2913_dyn_stored.ts):
+[`nl2923_dyn_stored.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2923_dyn_stored.ts):
 
 ```ts
-// NL2913: A `Dyn<I>` lives in locals, parameters and returns, not in a stored place.
+// NL2923: A `Dyn<I>` lives in locals, parameters and returns, not in a stored place.
 import { Dyn } from "nish:dyn"
 
 interface Shape {
@@ -17094,7 +17227,7 @@ export const test = (): number => {
 a `Dyn<Shape>` lives in locals, parameters and returns: storing one in a field is not supported yet; keep the class's own `kind` field and `switch` on it
 ```
 
-## NL2914
+## NL2924
 
 The message of an error contains:
 
@@ -17102,10 +17235,10 @@ The message of an error contains:
 …`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
 ```
 
-[`nl2914_dyn_across_abi.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2914_dyn_across_abi.ts):
+[`nl2924_dyn_across_abi.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2924_dyn_across_abi.ts):
 
 ```ts
-// NL2914: A `Dyn<I>` cannot cross into a host: its tag means nothing there.
+// NL2924: A `Dyn<I>` cannot cross into a host: its tag means nothing there.
 import { Dyn } from "nish:dyn"
 
 interface Shape {
@@ -17133,7 +17266,7 @@ export const test = (): number => areaOf(new Square(2))
 Parameter `s` of `areaOf` is a `Dyn<Shape>`: C cannot hold it, because its tag is an index this program's dispatchers read, not a type C can name
 ```
 
-## NL2915
+## NL2925
 
 The message of an error contains:
 
@@ -17141,10 +17274,10 @@ The message of an error contains:
 …` to read: call one of its interface's methods instead
 ```
 
-[`nl2915_dyn_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2915_dyn_field.ts):
+[`nl2925_dyn_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2925_dyn_field.ts):
 
 ```ts
-// NL2915: A `Dyn<I>` reaches only its interface's methods, not a class's fields.
+// NL2925: A `Dyn<I>` reaches only its interface's methods, not a class's fields.
 import { Dyn } from "nish:dyn"
 
 interface Shape {

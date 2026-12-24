@@ -665,7 +665,6 @@ set.ok.1:
   %67 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %65, i64 0, i32 1
   store i64 4615, i64* %67, align 8, !alias.scope !3, !noalias !4, !tbaa !14
   %68 = call i8* @nish_alloc_struct(i64 4615)
-  call void @llvm.memset.p0i8.i64(i8* align 8 %68, i8 0, i64 4615, i1 false), !alias.scope !4, !noalias !3
   %69 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %65, i64 0, i32 2
   store i8* %68, i8** %69, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   store %struct.nish_array* %65, %struct.nish_array** %data.addr, align 8

@@ -544,8 +544,9 @@ the other worker and answered with a reset.
   - `listenFlags` stays TCP's. Its 2 means `TCP_NODELAY` there. On UDP, 2 is
     GRO, which a steered socket refuses, so the UDP flags are fixed by
     prefork and never take `listenFlags`.
-  - `pin`'s CPU steering (TCP flag 4) steers the TCP group as today. The UDP
-    group is steered by the DCID instead.
+  - `pin`'s CPU steering (TCP flag 4) steers the TCP group, unless
+    `config.steer` is false, when the kernel's address hash spreads it. The
+    UDP group is steered by the DCID either way.
   - `pin`'s `setCpuAffinity(k)` still pins worker k, and `pin` still caps N
     at `availableParallelism()`, so with `pin` the 255 cap is reached only on
     a host with more CPUs than that.

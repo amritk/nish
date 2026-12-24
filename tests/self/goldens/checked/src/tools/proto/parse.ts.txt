@@ -374,7 +374,7 @@ function ProtoParser.parseFile(this: ProtoParser): void -> @ProtoParser.parseFil
   callee +14:9 ProtoParser.refuse -> @ProtoParser.refuse
   callee +16:9 ProtoParser.expected -> @ProtoParser.expected
 function ProtoParser.parseFileOption(this: ProtoParser): void -> @ProtoParser.parseFileOption [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: ProtoParser.advance ProtoParser.dotted ProtoParser.expect ProtoParser.expected ProtoParser.fail ProtoParser.failed ProtoParser.isPunct ProtoParser.peek ProtoParser.refuse isIgnoredOption nish_array_grow nish_str_concat nish_str_eq
   pointer this: size=40 writesThrough=true captured=false passedTo=ProtoParser.advance#0 ProtoParser.isPunct#0 ProtoParser.refuse#0 ProtoParser.dotted#0 ProtoParser.failed#0 ProtoParser.refuse#0 ProtoParser.expect#0 ProtoParser.peek#0 ProtoParser.fail#0 ProtoParser.expected#0 ProtoParser.advance#0 ProtoParser.expect#0
@@ -395,7 +395,7 @@ function ProtoParser.parseFileOption(this: ProtoParser): void -> @ProtoParser.pa
   callee -12:7 ProtoParser.expected -> @ProtoParser.expected
   callee -9:5 ProtoParser.advance -> @ProtoParser.advance
   callee -8:10 ProtoParser.expect -> @ProtoParser.expect
-  local -5:14 i: i32 (let)
+  local -5:16 item: string (const)
 function ProtoParser.parseMessage(this: ProtoParser, scope: string, prefix: string, depth: i32): void -> @ProtoParser.parseMessage [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -526,11 +526,11 @@ function ProtoParser.parseField(this: ProtoParser, msg: ProtoMessage, oneof: i32
   local -6:11 field: ProtoField (const)
   callee -6:19 new ProtoField -> @ProtoField.constructor
 function ProtoParser.hasMember(this: ProtoParser, msg: ProtoMessage, index: i32): boolean -> @ProtoParser.hasMember [method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=40 writesThrough=false captured=false
   pointer msg: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 i: i32 (let)
+  local +0:16 el: ProtoField (const)
 function ProtoParser.parseOneof(this: ProtoParser, msg: ProtoMessage): void -> @ProtoParser.parseOneof [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -715,7 +715,7 @@ function ProtoParser.parseMethod(this: ProtoParser, s: ProtoService): void -> @P
   callee -15:80 ProtoParser.peek -> @ProtoParser.peek
   callee -12:12 ProtoParser.expect -> @ProtoParser.expect
   callee -9:17 ProtoParser.expect -> @ProtoParser.expect
-  local -6:14 i: i32 (let)
+  local -6:16 x: string (const)
   callee -4:9 ProtoParser.refuse -> @ProtoParser.refuse
 function ProtoParser.methodType(this: ProtoParser, method: string): string -> @ProtoParser.methodType [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -749,53 +749,48 @@ function checkFile(p: ProtoParser): void -> @checkFile
   calls: ProtoParser.refuse StringMap.add StringMap.constructor StringMap.get StringSet.add StringSet.constructor isProtoKeyword isProtoReserved methodConstant nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 resolveName
   pointer p: size=40 writesThrough=false captured=false passedTo=ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0 ProtoParser.refuse#0
   stackSites=4 stackLocals=4
-  local -123:9 file: ProtoFile (const)
-  local -121:9 known: StringMap (const)
-  callee -121:17 new StringMap -> @StringMap.constructor
-  local -120:12 i: i32 (let)
-  callee -119:5 StringMap.add -> @StringMap.add
-  local -117:12 i: i32 (let)
-  callee -116:5 StringMap.add -> @StringMap.add
-  local -113:9 names: StringSet (const)
-  callee -113:17 new StringSet -> @StringSet.constructor
-  local -112:12 d: i32 (let)
-  local -111:11 decl: ProtoDecl (const)
-  local -110:11 isEnum: boolean (const)
-  local -109:11 name: string (const)
-  local -108:11 line: i32 (const)
-  callee -107:9 isProtoReserved -> @isProtoReserved
-  callee -106:7 ProtoParser.refuse -> @ProtoParser.refuse
-  callee -103:10 StringSet.add -> @StringSet.add
-  callee -102:7 ProtoParser.refuse -> @ProtoParser.refuse
-  local -98:12 i: i32 (let)
-  local -97:11 svc: ProtoService (const)
-  local -96:14 k: i32 (let)
-  local -95:13 constant: string (const)
-  callee -95:24 methodConstant -> @methodConstant
-  callee -94:11 isProtoReserved -> @isProtoReserved
-  callee -93:9 ProtoParser.refuse -> @ProtoParser.refuse
-  callee -87:12 StringSet.add -> @StringSet.add
-  callee -86:9 ProtoParser.refuse -> @ProtoParser.refuse
-  local -78:12 i: i32 (let)
-  local -77:11 e: ProtoEnum (const)
-  local -76:14 k: i32 (let)
-  callee -75:11 isProtoReserved -> @isProtoReserved
-  callee -74:9 ProtoParser.refuse -> @ProtoParser.refuse
-  callee -68:12 StringSet.add -> @StringSet.add
-  callee -67:9 ProtoParser.refuse -> @ProtoParser.refuse
-  local -59:12 m: i32 (let)
-  local -58:11 msg: ProtoMessage (const)
-  local -57:11 members: StringSet (const)
-  callee -57:21 new StringSet -> @StringSet.constructor
-  callee -56:5 StringSet.add -> @StringSet.add
+  local -115:9 file: ProtoFile (const)
+  local -113:9 known: StringMap (const)
+  callee -113:17 new StringMap -> @StringMap.constructor
+  local -112:12 i: i32 (let)
+  callee -111:5 StringMap.add -> @StringMap.add
+  local -109:12 i: i32 (let)
+  callee -108:5 StringMap.add -> @StringMap.add
+  local -105:9 names: StringSet (const)
+  callee -105:17 new StringSet -> @StringSet.constructor
+  local -104:14 decl: ProtoDecl (const)
+  local -103:11 isEnum: boolean (const)
+  local -102:11 name: string (const)
+  local -101:11 line: i32 (const)
+  callee -100:9 isProtoReserved -> @isProtoReserved
+  callee -99:7 ProtoParser.refuse -> @ProtoParser.refuse
+  callee -96:10 StringSet.add -> @StringSet.add
+  callee -95:7 ProtoParser.refuse -> @ProtoParser.refuse
+  local -91:14 svc: ProtoService (const)
+  local -90:16 method: string (const)
+  local -89:13 constant: string (const)
+  callee -89:24 methodConstant -> @methodConstant
+  callee -88:11 isProtoReserved -> @isProtoReserved
+  callee -87:9 ProtoParser.refuse -> @ProtoParser.refuse
+  callee -81:12 StringSet.add -> @StringSet.add
+  callee -80:9 ProtoParser.refuse -> @ProtoParser.refuse
+  local -72:14 e: ProtoEnum (const)
+  local -71:16 value: string (const)
+  callee -70:11 isProtoReserved -> @isProtoReserved
+  callee -69:9 ProtoParser.refuse -> @ProtoParser.refuse
+  callee -63:12 StringSet.add -> @StringSet.add
+  callee -62:9 ProtoParser.refuse -> @ProtoParser.refuse
+  local -57:14 msg: ProtoMessage (const)
+  local -56:11 members: StringSet (const)
+  callee -56:21 new StringSet -> @StringSet.constructor
   callee -55:5 StringSet.add -> @StringSet.add
-  local -54:14 o: i32 (let)
-  callee -53:12 StringSet.add -> @StringSet.add
-  callee -52:9 ProtoParser.refuse -> @ProtoParser.refuse
-  local -48:11 numbers: StringSet (const)
-  callee -48:21 new StringSet -> @StringSet.constructor
-  local -47:14 f: i32 (let)
-  local -46:13 field: ProtoField (const)
+  callee -54:5 StringSet.add -> @StringSet.add
+  local -53:16 oneof: string (const)
+  callee -52:12 StringSet.add -> @StringSet.add
+  callee -51:9 ProtoParser.refuse -> @ProtoParser.refuse
+  local -47:11 numbers: StringSet (const)
+  callee -47:21 new StringSet -> @StringSet.constructor
+  local -46:16 field: ProtoField (const)
   callee -45:11 isProtoKeyword -> @isProtoKeyword
   callee -45:42 StringSet.add -> @StringSet.add
   callee -44:9 ProtoParser.refuse -> @ProtoParser.refuse
@@ -805,7 +800,7 @@ function checkFile(p: ProtoParser): void -> @checkFile
   callee -30:9 ProtoParser.refuse -> @ProtoParser.refuse
   local -27:16 r: i32 (let)
   callee -25:11 ProtoParser.refuse -> @ProtoParser.refuse
-  local -18:16 r: i32 (let)
+  local -18:18 reservedName: string (const)
   callee -16:11 ProtoParser.refuse -> @ProtoParser.refuse
   callee -10:11 ProtoParser.refuse -> @ProtoParser.refuse
   local -7:15 full: string (const)

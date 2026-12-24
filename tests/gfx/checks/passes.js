@@ -32,11 +32,12 @@ const SCENE = 8
 const OP_PASS = 1
 const OP_DRAW = 2
 const OP_DISPATCH = 3
-const COMMAND_FLOATS = 9
-const SHADER_INTS = 6
+const COMMAND_FLOATS = 10
+const SHADER_INTS = 18
 const COMPUTE_INTS = 4
 const TARGET_FLOATS = 5
-const DEPTH_TEST = 1
+// GFX_FORMAT_DEPTH24, which a testing shader and a target with depth both name.
+const DEPTH24 = 0x2e
 const BUILT = 1
 const DEAD = 2
 const COMMANDS_AT = 0
@@ -60,18 +61,18 @@ export const TOLERANCE = 2
  * presenting `present`. Shader 2's and compute shader 2's slots also read
  * built, past the declared counts, so a record of either is refused by the
  * count alone. Target 1 has a depth attachment when `deep` is set, and
- * shader 0 has the depth mode `depth`.
+ * shader 0 has the depth format `depth`.
  */
 export const storageOf = (
   records,
   { present = SCENE, count = records.length, draws, deep = false, depth = 0 } = {}
 ) => {
-  const state = new Float64Array(22)
+  const state = new Float64Array(26)
   const targets = new Float64Array(8 * TARGET_FLOATS)
-  targets[1 * TARGET_FLOATS + 4] = deep ? 1 : 0
+  targets[1 * TARGET_FLOATS + 4] = deep ? DEPTH24 : 0
   const computes = new Int32Array(8 * COMPUTE_INTS)
   const commands = new Float64Array(Math.max(256, records.length) * COMMAND_FLOATS)
-  const shaders = new Int32Array(16 * SHADER_INTS)
+  const shaders = new Int32Array(32 * SHADER_INTS)
   for (const [c, r] of records.entries()) {
     commands.set(r, c * COMMAND_FLOATS)
   }
@@ -102,7 +103,7 @@ export const storageOf = (
 // The page's storages in these checks: two the device made.
 export const STORAGES = 2
 
-export const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0]
+export const pass = (target) => [OP_PASS, target, 0, 0, 0, 0, 1, 0, 0, 0]
 export const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instances = 1, storage = -1) => [
   OP_DRAW,
   shader,
@@ -113,8 +114,9 @@ export const draw = (shader, slot, b1 = -1, b2 = -1, b3 = -1, verts = 3, instanc
   b3,
   instances,
   storage,
+  0,
 ]
-const dispatch = (compute, slot, x = 1, y = 1, z = 1) => [OP_DISPATCH, compute, x, y, z, slot, 0, 0, 0]
+const dispatch = (compute, slot, x = 1, y = 1, z = 1) => [OP_DISPATCH, compute, x, y, z, slot, 0, 0, 0, 0]
 
 // The records the page must refuse: what each breaks, and the frame.
 const REFUSALS = [
@@ -125,7 +127,7 @@ const REFUSALS = [
   ["a draw of uniform slot 64", [pass(0), draw(0, 64)]],
   ["a draw of no vertices", [pass(0), draw(0, 0, -1, -1, -1, 0)]],
   ["a draw before any pass", [draw(0, 0, 0, 0, 0)]],
-  ["an unknown op", [pass(0), [5, 0, 0, 0, 0, 0, 0, 0, 0]]],
+  ["an unknown op", [pass(0), [6, 0, 0, 0, 0, 0, 0, 0, 0, 0]]],
   ["a pass into an undeclared target", [pass(2)]],
   ["a draw binding an undeclared target", [pass(0), draw(0, 0, 5)]],
   ["a draw of 0 instances", [pass(0), draw(0, 0, -1, -1, -1, 3, 0)]],
@@ -375,7 +377,7 @@ export const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, na
 // a cap raised by one with the arrays it sizes reads a line here wrong.
 const CAPS_LINES = [
   ["8 targets are declared and a 9th answers -1", "targets 8 then -1"],
-  ["16 shaders are declared and a 17th answers -1", "shaders 16 then -1"],
+  ["32 shaders are declared and a 33rd answers -1", "shaders 32 then -1"],
   ["a frame that records 257 commands keeps 256, refuses the 257th and is not drawn", "commands 256 ready 0"],
   ["a frame that records 65 draws keeps 64, refuses the 65th and is not drawn", "draws 64 ready 0"],
   ["the frame after the two refused ones, within every cap, is drawn", "after ready 1"],
@@ -598,19 +600,19 @@ const DEPTH_FRAMES = [
   [
     "gfx: the page refuses a draw of a depth-testing shader into a target with no depth",
     [pass(0), draw(0, 0)],
-    { depth: DEPTH_TEST, deep: true },
+    { depth: DEPTH24, deep: true },
     false,
   ],
   [
     "gfx: the page refuses a draw of a depth-testing shader into the scene, which has no depth",
     [pass(SCENE), draw(0, 0)],
-    { depth: DEPTH_TEST, deep: true },
+    { depth: DEPTH24, deep: true },
     false,
   ],
   [
     "gfx: the page draws a depth-testing shader into a target with depth",
     [pass(1), draw(0, 0)],
-    { depth: DEPTH_TEST, deep: true },
+    { depth: DEPTH24, deep: true },
     true,
   ],
   [
@@ -626,26 +628,26 @@ const DEPTH_FRAMES = [
 const DEPTH_MUTANTS = [
   {
     guard: "passesDrawable's refusal of a depth shader in a target with no depth",
-    was: "(shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||\n          passTargetDeep(s, target)) &&",
+    was: "(shaders[shader * PASS_SHADER_INTS + 5] === 0 ||\n          shaders[shader * PASS_SHADER_INTS + 5] === passTargetDepth(s, target)) &&",
     to: "",
     fails: [DEPTH_FRAMES[0][0], DEPTH_FRAMES[1][0]],
   },
   {
-    guard: "passTargetDeep's read of the target's own depth flag",
-    was: "s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;",
-    to: "s.GFX_PASS_TARGETS?.[1 * PASS_TARGET_FLOATS + 4] === 1;",
+    guard: "passTargetDepth's read of the target's own depth format",
+    was: "const passTargetDepth = (s, t) => passTargetField(s, t, 4);",
+    to: "const passTargetDepth = (s, t) => passTargetField(s, 1, 4);",
     fails: [DEPTH_FRAMES[0][0]],
   },
   {
-    guard: "passTargetDeep's answer for a target with depth",
-    was: "s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;",
-    to: "false;",
+    guard: "passTargetDepth's answer for a target with depth",
+    was: "const passTargetDepth = (s, t) => passTargetField(s, t, 4);",
+    to: "const passTargetDepth = (s, t) => 0;",
     fails: [DEPTH_FRAMES[2][0]],
   },
   {
     guard: "passesDrawable's pass for a depth-off shader",
-    was: "(shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||\n          passTargetDeep(s, target)) &&",
-    to: "shaders[shader * PASS_SHADER_INTS + 5] !== PASS_DEPTH_OFF &&",
+    was: "(shaders[shader * PASS_SHADER_INTS + 5] === 0 ||\n          shaders[shader * PASS_SHADER_INTS + 5] === passTargetDepth(s, target)) &&",
+    to: "shaders[shader * PASS_SHADER_INTS + 5] === passTargetDepth(s, target) &&",
     fails: [DEPTH_FRAMES[3][0]],
   },
 ]
@@ -776,26 +778,26 @@ const HDR_MUTANTS = [
   },
   {
     guard: "the less compare of a depth shader",
-    was: 'depthCompare: flat ? "always" : "less",',
+    was: 'depthCompare: own === 0 ? "always" : (PASS_COMPARES[compare] ?? ""),',
     to: 'depthCompare: "always",',
     kills: [3],
   },
   {
     guard: "a test-only shader's depth write being off",
-    was: "depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,",
-    to: "depthWriteEnabled: mode !== PASS_DEPTH_OFF,",
+    was: "depthWriteEnabled: own !== 0 && write === 1,",
+    to: "depthWriteEnabled: own !== 0,",
     kills: [4],
   },
   {
     guard: "a depth-off shader's always compare",
-    was: 'depthCompare: flat ? "always" : "less",',
+    was: 'depthCompare: own === 0 ? "always" : (PASS_COMPARES[compare] ?? ""),',
     to: 'depthCompare: "less",',
     kills: [5],
   },
   {
     guard: "a depth-off shader's depth write being off",
-    was: "depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,",
-    to: "depthWriteEnabled: mode !== PASS_DEPTH_TEST,",
+    was: "depthWriteEnabled: own !== 0 && write === 1,",
+    to: "depthWriteEnabled: own === 0 || write === 1,",
     kills: [5],
   },
   {
@@ -812,7 +814,7 @@ const HDR_MUTANTS = [
   },
   {
     guard: "the depth clear value of 1",
-    was: "depthClearValue: 1,",
+    was: "depthClearValue: far >= 0 && far <= 1 ? far : 1,",
     to: "depthClearValue: 0.5,",
     kills: [6],
   },

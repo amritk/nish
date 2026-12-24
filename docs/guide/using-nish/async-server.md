@@ -302,3 +302,16 @@ which the server waits on, are refused by `nish --emit-ts` with NL4017, and
 the cancellation calls with NL4018
 ([Async functions](../language/async.md)), so a program that serves cannot be
 turned into TypeScript.
+
+One process answers on one core. To use more, run one worker a core under
+[`nish/net/prefork`](networking.md#one-core-per-worker): set `listenPort` in its
+`PreforkConfig`, and have each worker call `serveOn` with its own
+`preforkListener(process.argv)`, then `serve`'s router, limits and handler, and
+a `new ServeStats()`. `serve` itself cannot share a port, so a second worker
+calling it fails to listen.
+
+On Linux, `pin = true` beside `listenPort` keeps each worker on its own core
+and hands a connection to the worker on the CPU that received it, so clients
+whose packets all arrive on a few CPUs leave the other workers idle. Add
+`steer = false` to keep the workers pinned and let the kernel spread the
+connections by a hash of their addresses instead.

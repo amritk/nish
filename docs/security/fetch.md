@@ -16,7 +16,9 @@ every byte it reads through `Http1ResponseParser`, so the framing guarantees of
 cannot end a line, and a smuggled response is refused, never repaired. Every
 wait has a deadline, and `totalTimeoutMs` bounds a whole fetch, so a server
 that drips its body cannot hold one forever. A body is capped by
-`maxBodyBytes` and by what `readAll` is asked for.
+`maxBodyBytes` and by what `readAll` is asked for. With `decodeContent` set, a
+gzip or deflate body is decoded as it is read, and `maxBodyBytes` caps the
+decoded bytes as well as the encoded ones ([Content codings](#content-codings)).
 
 A redirect is followed only when asked, never from https to http, and to
 another origin only when asked too, without the caller's credentials.
@@ -25,7 +27,8 @@ response is never used again, and an error names a URL without its password or
 query.
 
 Seven findings were fixed while the module was written (HF-1 and HF-4 to HF-9,
-Low); three are open (HF-2, HF-3 and, on Windows, HF-W1, Low). https is TLS 1.3 through
+Low), one with `decodeContent` (HF-14, Medium) and one in it since (HF-15,
+Medium); three are open (HF-2, HF-3 and, on Windows, HF-W1, Low). https is TLS 1.3 through
 `TlsRecordClient`: the server's chain is checked under the caller's roots, or
 the system's, at the wall clock's time and for the URL's host before a byte of
 the request is sent; no root to trust is a refusal before any connection; there
@@ -37,7 +40,7 @@ server's `close_notify` or its framing says so. Revocation is not checked
 
 | File | Functions |
 | --- | --- |
-| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `hostRefusal`, `drop`, `drain`, `readBody`, `refuseBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `hostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`) |
+| `std/net/fetch.ts` | `fetchSync`, `httpErrorName`, `httpChooseProxy`, `httpProxyFor`, `httpNoProxyMatch`; `HttpRequest` (`header`), `HttpOptions`, `HttpResponse` (`header`), `HttpBodyReader` (`read`, `readAll`); `FetchSyncClient` (`setProxies`, `fetch`, `close`, `exchange`, `open`, `tunnel`, `send`, `head`, `pump`, `fill`, `writeAll`, `dial`, `wait`, `watch`, `unwatch`, `quiet`, `leftover`, `overdue`, `readDeadline`, `httpClientHostRefusal`, `drop`, `drain`, `readBody`, `readContent`, `scratch`, `refuseBody`, `failBody`, `failWait`, `refuse`, `fail`, `loadTrust`, `secure`, `receiveTls`, `flushTls`, `failTls`, `readRaw`, `writeRaw`); and the helpers (`httpClientParser`, `httpClientIsRedirect`, `httpClientIdempotent`, `httpClientDropField`, `httpClientLower`, `httpClientTrim`, `httpClientTrimDots`, `httpClientPort`, `httpClientHostText`, `httpClientUrlText`, `httpClientRedact`, `httpClientProxyUrl`, `httpClientProxyAuth`, `httpClientBodyCap`, `httpClientTotalMs`, `httpClientMaxRedirects`); `httpClientHostRefusal` and the policy branches of `open`, `dial` and `fetch` are [`outbound.md`](outbound.md)'s; the async client: `fetch`, `FetchError`, `FetchResponse` (`header`, `text`, `bytes`), `FetchPool` (`idle`, `close`, `take`, `put`, `drop`), `RequestInit` (`header`), `HttpClientConn` (`overdue`, `close`, `release`), `httpClientFillAsync`, `httpClientPumpAsync`, `httpClientWriteAsync`, `httpClientReadRawAsync`, `httpClientWriteRawAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`, `httpClientSecureAsync`, `httpClientTunnelAsync`, `httpClientLookupAsync`, `httpClientDialAsync`, `httpClientOpenAsync`, `httpClientSendAsync`, `httpClientBodyAsync`, `httpClientDecodeReady`, `httpClientDecodeSpan`, `httpClientDecoderFor`, `httpClientExchangeAsync`, `httpClientFetchAsync`, and the helpers both clients share (`httpClientTarget`, `httpClientRoute`, `httpClientRequestHead`, `httpClientRedirect`, `httpClientResolve`, `httpClientEnvProxies`, `httpClientParserFault`, `httpClientField`, `httpClientHostRefusal`, `httpClientWaitText`, `httpClientDeadline`, `httpClientLoadTrust`, `httpClientTlsStart`, `httpClientTlsOpening`, `httpClientTlsFault`, `httpClientTlsVerify`, `httpClientTlsClose`, `httpClientConnectHead`, `httpClientAnswers`, `httpClientTlsPending`, `httpClientAfter`, `httpClientWaitMs`, `httpClientNegate`, `httpClientCoding`, `httpClientDecodeCode`, `httpClientDecodeText`, `httpClientByteAt`, `httpClientWord`, `httpClientShort`, `httpClientMix`, `httpClientCrc`, `httpClientAdler`, `httpClientGzipHeader`, `httpClientNameIs`, `HttpClientInflater`, `HttpClientDecoder`, `HttpClientFault`, `HttpClientHop`, `HttpClientRoute`) |
 
 Out of scope: the request writer and response parser of
 `std/net/http1-client-codec.ts` ([`http1-client-codec.md`](http1-client-codec.md)), the URL
@@ -49,7 +52,11 @@ the chain, name and validity checks and the root loading of
 `std/crypto/pki*.ts` ([`crypto-pki.md`](crypto-pki.md)). This module calls
 them and trusts what they answer; what it adds is the order of the calls, the
 deadlines between them, and the policy for keep-alive, redirects, proxies,
-which roots are trusted and when a TLS connection has ended.
+which roots are trusted and when a TLS connection has ended. Out of scope too
+are the DEFLATE decoder and the checksums of `std/compress/*` and the
+`Content-Encoding` parser of `std/net/http-compress.ts`
+([`compress.md`](compress.md)); this module adds which codings it takes, the
+zlib header and trailer around DEFLATE, and the limit it gives a decoder.
 
 ## Threat model
 
@@ -60,7 +67,8 @@ answer with a redirect anywhere, a body without end, interim responses, or
 nothing.
 
 A win is a fetch that never ends, memory a server can make the client
-spend without bound, a caller's credential sent to an origin it was not meant
+spend without bound (a small compressed body that decodes to a huge one
+included), a caller's credential sent to an origin it was not meant
 for, a request split or rewritten by a value the server chose (a `Location`),
 a body cut short taken for a whole one, a POST sent twice, or a proxy setting
 the attacker controls (the CGI `Proxy:` header).
@@ -90,6 +98,8 @@ taken for the end of a body.
 | HF-11 | Low | `std/net/fetch.ts` (`httpClientDialAsync`, through `httpClientResolve`) | The async `fetch` looked a name up with the blocking resolver, so a slow nameserver stalled every task in the process for up to `connectTimeoutMs`. | **Fixed.** `httpClientLookupAsync` drives a `DnsResolver` through a `DnsClient` on a poll loop of its own, sleeping on the executor between non-blocking polls, so a slow nameserver parks only the fetching task. It reads the same `/etc/resolv.conf` and `/etc/hosts` as `resolveHost` (`dnsLoadSystem`), or `HttpOptions.dns`, so its servers, tries and timeouts are the blocking path's; its answers go through the same outbound filter, and `connectTimeoutMs` bounds it. Before: the blocking lookup held the only thread, so a DNS server that is a task of the same program could never answer; after: `link/net_fetch_async_dns_slow` holds the answer until another task has fetched, and `literal` prints before `named`. |
 | HF-12 | Low | `std/net/fetch.ts` (`httpClientOpenAsync`) | The async `fetch` refused every https URL with `HTTP_E_TLS`, naming `fetchSync`, because the TLS handshake and record layer blocked; a program that needed https and concurrency had neither in one call. | **Fixed.** The handshake and the record layer are driven from the task (`httpClientSecureAsync`, `httpClientReceiveTlsAsync`, `httpClientFlushTlsAsync`), with the roots, the chain, name and validity checks and the error text `fetchSync` uses. Before: `link/net_fetch_async_policy`'s `an https URL is HTTP_E_TLS, naming fetchSync, without a connection`; after: `link/net_fetch_async_https`, whose every refusal is compared with `fetchSync`'s on the same URL. |
 | HF-13 | Medium | the async runtime and `awaitAll` (`runtime/runtime-region.c`, `runtime/runtime-async.c`, `src/features/async/emit.ts`), reached through `fetch` | Two tasks run by one `awaitAll`, each holding a large allocation (from about 256 KB) across an `await`, corrupt each other's memory: a fetch beside a DNS lookup panicked with `DnsResolver.result: 0 is not a lookup in progress`, and once died with SIGSEGV. The same tasks under `spawn` are sound. | **Fixed outside this module** (the `awaitall-regions` stage of WP49, [async.md](async.md) ASYNC-14). Every `awaitAll` call ran in its caller's arena, so the first call to finish and release handed back memory a sibling still held. Each call that waits now has a region of its own, joined to the caller's memory when it finishes. Before: `tests/link/async_await_all_lanes` and `tests/cases/async_await_all_lanes_large` died with SIGSEGV (exit 139); after: both print their expected output. `link/net_fetch_async_dns_slow` still uses `spawn`, which was always sound. |
+| HF-14 | Medium | `std/net/fetch.ts` (`HttpClientDecoder`, `HttpClientInflater`, `httpClientDecodeSpan`) | A decompression bomb. DEFLATE expands up to about 1032 times, so a client that decoded a body under a cap on the bytes it received alone would turn a response well under `maxBodyBytes` into hundreds of times that much memory or work. | **Fixed** with the option that decodes. The decoder is given the body cap in force (`maxBodyBytes`, or the outbound policy's where that is lower) as its limit on decoded bytes, and refuses the first byte past it: the fetch answers `HTTP_E_BODY_TOO_LARGE`. The cap on the encoded bytes stays as it was: in `link/net_http_fetch` and `link/net_fetch_async_coding`, `gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE` serves 2000 bytes of empty gzip members under a cap of 1000, and `a run of empty gzip members decodes to an empty body` serves the same body under a cap of 4000. In `link/net_http_fetch`, `256 MiB of gzipped zeros past a 1 MiB maxBodyBytes is HTTP_E_BODY_TOO_LARGE through read and readAll` and its line for the arena, the same pair `past an OutboundPolicy's 1 MiB`, and the pair for `4 MiB of deflated zeros`; in `link/net_fetch_async_coding`, the same three bodies, each `refused each time, and Arena.used() is flat`. |
+| HF-15 | Medium | `std/net/fetch.ts` (`httpClientGzipHeader`, `HttpClientInflater`) | With `decodeContent`, a gzip member header must cost time linear in its length, however the server cuts it. A header that ran past the bytes received was read again from its first byte when more came, so a long name or comment sent in small pieces cost the square of its length, up to the decoder's 16 KB input, and again for each member. | **Fixed.** The decoder keeps the field and the position it reached (`HttpClientGzipScan`), counted from the header's first byte, and forgets both when a body starts and after each header; the length a header may have is unchanged. `link/net_fetch_gzip_split_header` times two bodies of about the same size sent in one-byte chunks, one of long names and one of short, against each other: before the fix, `long names cost under five times what about the same bytes of short ones do` failed (21.6 times); after it, it passes. [compress.md](compress.md) COMP-27 is the same fix in `GzipReader`. |
 
 ## The async fetch
 
@@ -140,6 +150,12 @@ refused, redacted or followed holds for both by construction. What differs:
   the fetch. The synchronous client's `drain` reads into one sink the client
   keeps, made at the first redirect that has a body, so a chain of redirects
   costs that buffer once rather than once per hop.
+- **A coded body is decoded between reads**, by the decoder `fetchSync` uses,
+  into the same capped buffer ([Content codings](#content-codings)). What one
+  read brought, 16 KiB at most (`HTTP_CLIENT_READ_BYTES`), is decoded with no
+  `await` in it: at DEFLATE's 1032 to 1 that is about 17 MB at most, so a
+  cancel or `totalTimeoutMs` can wait for that much decoding. No check
+  measures it.
 - **The pool keeps a connection only when it is clean.** `release` hands one
   back only when the response was read to its end, the parser holds no byte
   past it and it was kept alive; `FetchPool.take` reads one byte without
@@ -178,7 +194,9 @@ These are pinned only on the `fetchSync` side, in
 `link/net_http_fetch`, where the code is shared and the
 async path reaches it by the same call: the httpoxy rule (`HTTP_PROXY` ignored
 under CGI), `https_proxy`, a proxy's userinfo as `Proxy-Authorization`, the
-303 and 307/308 method rules, the outbound policy's body cap, and
+303 and 307/308 method rules, the outbound policy's cap on a body that is not
+decoded (in `link/net_outbound`; `link/net_fetch_async_coding` pins it for a
+decoded one), and
 `HTTP_E_TOTAL_TIMEOUT`. The async pool's retry of a kept connection lost
 before its answer is the same rule as `fetchSync`'s, pinned there; the async
 side has no check of its own for it yet. `link/net_fetch_async` checks
@@ -212,11 +230,100 @@ no local peer leaves the connect pending; it goes through the same
 
 ## Fuzzing
 
-Not fuzzed. The module parses no wire bytes of its own: the response goes
+Not fuzzed. The one thing on the wire the module parses itself is the two-byte
+header and four-byte trailer of a zlib body under `decodeContent`, pinned by
+the checks under [Content codings](#content-codings). The rest of the response goes
 through `Http1ResponseParser`, which `tests/fuzz/targets/http1-client.ts`
 fuzzes, and the URL and `Location` through `urlParse` and `urlResolve`, which
-`url.md` covers. What it parses itself is trusted configuration: the proxy
+`url.md` covers. What else it parses is trusted configuration: the proxy
 variables and `NO_PROXY`, pinned by the checks below.
+
+## Content codings
+
+`HttpOptions.decodeContent`, off by default, makes both clients ask for and
+decode gzip and deflate. The checks named here are lines of
+`link/net_http_fetch`'s `expected.out`, from `tests/link/net_http_fetch/coding.ts`;
+`link/net_fetch_async_coding` runs most of the same answers (`coded.ts`)
+through the async `fetch`. Checked only on the `fetchSync` side, whose decoder
+the async one shares: the coding's name in another case, two codings in two
+fields, a gzip body with a wrong length, one that is not gzip at all, a gzip
+header that is damaged, cut short or too long, a gzip member that copies from
+the one before it, a second member cut short and the cap across members, a zlib
+body that needs a dictionary, bytes after a zlib or raw deflate stream, a gzip
+trailer and a zlib stream cut short, a deflate body of one byte, a negative
+`maxBodyBytes`, the response's fields left as sent, the code's name, a decode
+after a refusal, and how far the arena rises while a bomb is refused (the
+async case checks only that it is flat after).
+
+- **Off changes nothing.** `without decodeContent no Accept-Encoding is sent`,
+  `without decodeContent a gzip body is given as it was sent` and `without
+  decodeContent no coding is refused`.
+- **What is asked for.** `decodeContent sends Accept-Encoding: gzip, deflate`,
+  and `the caller's own Accept-Encoding is sent alone`.
+- **What is decoded.** gzip under either name, in any case, and deflate with
+  and without its zlib header (`gzip is decoded`, `x-gzip is decoded`, `the
+  coding's name has no case`, `deflate in the zlib format is decoded`,
+  `deflate with no zlib header is decoded`), wherever the bytes are split
+  (`gzip split into one-byte chunks is decoded`, and the same for deflate).
+  Every member of a gzip body is decoded, and the optional fields of a member's
+  header are read past (`every member of a gzip body is decoded`, `two gzip
+  members split into one-byte chunks are decoded`, `a gzip header with every
+  optional field is read`, `and so is one split into one-byte chunks`, `and one
+  with a file name alone, split the same way`, `a gzip member after one longer
+  than the decoder's window is decoded`). The bytes of a name or comment
+  are not searched again when more of it arrives (HF-15), and `link/net_fetch_gzip_split_header` pins
+  that every set of optional fields is answered alike whole and in one-byte
+  chunks (`two members sent whole` and `and a byte at a time`, for each).
+  `identity is given as it was sent`, and so is `a body with no
+  Content-Encoding`. The response's fields are not rewritten (`the response's
+  fields are left as they were sent`), so `Content-Length` counts the encoded
+  bytes.
+- **Any other coding is refused** with `HTTP_E_CONTENT_CODING`: `a coding
+  that was not offered is HTTP_E_CONTENT_CODING`, `two codings in one field are
+  HTTP_E_CONTENT_CODING` and `two codings in two fields are
+  HTTP_E_CONTENT_CODING`. A body that is not there is not refused: `a
+  zero-length body labelled br is empty`, `a 204 labelled gzip is empty`, `a
+  304 labelled gzip is empty`, and `the answer to a HEAD is empty whatever its
+  Content-Encoding`.
+- **A corrupt stream is `HTTP_E_PROTOCOL`.** The checksum and length of gzip
+  and the Adler-32 of zlib are checked (`a gzip body with a wrong CRC-32 is
+  HTTP_E_PROTOCOL`, `a gzip body with a wrong length is HTTP_E_PROTOCOL`, `a
+  zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL`), a stream or trailer cut
+  short is refused in each format (`a gzip stream cut short is
+  HTTP_E_PROTOCOL` and the four lines after it, `a second gzip member cut short
+  is HTTP_E_PROTOCOL`), and so are `bytes after a zlib stream
+  are HTTP_E_PROTOCOL` and `bytes after a raw deflate stream are
+  HTTP_E_PROTOCOL`. After a gzip member only another member may come (`bytes
+  after a gzip member that open no other are HTTP_E_PROTOCOL`), and it may not
+  copy from the one before (`a gzip member that copies from the one before it is
+  HTTP_E_PROTOCOL`, `and so is one that copies from a member longer than the
+  decoder's window`). A gzip header is refused for a wrong checksum, a reserved
+  flag, a method other than DEFLATE, a wrong first byte, and an end inside its
+  extra field or file name (`a gzip header with a wrong checksum is
+  HTTP_E_PROTOCOL` and the five lines after it), and for being longer than the decoder's 16 KiB of input (`a
+  gzip header longer than the decoder's input is HTTP_E_PROTOCOL`), so a name
+  with no end is not read for ever. Bytes `read` answered before
+  the fault was reached have already gone to the program, as with any body
+  that fails part way; a raw deflate body has no checksum, so a changed byte in
+  one can decode to other content unseen.
+- **The decoded size is capped** (HF-14), to the byte: `a gzip body of exactly
+  maxBodyBytes is decoded` and `a gzip body one byte past maxBodyBytes is
+  HTTP_E_BODY_TOO_LARGE`, with the same pair for zlib. The cap is on the body
+  and not on each member of it: `two gzip members of exactly maxBodyBytes
+  together are decoded` and `two gzip members one byte past maxBodyBytes
+  together are HTTP_E_BODY_TOO_LARGE`. A body `readAll` gave
+  up on hands out nothing more (`a coded body past readAll's limit stays
+  refused`). With a cap below zero the parser's own body limit refuses the
+  first encoded byte, before the decoder is fed (`a negative maxBodyBytes
+  refuses a gzip body`, `and a deflate one`). That limit holds for the bytes as
+  sent, whatever they decode to: `gzip that decodes to nothing but is sent past
+  maxBodyBytes is HTTP_E_BODY_TOO_LARGE`.
+- **A redirect's own body is drained as it was sent**, so a coding on a hop
+  neither costs a decode nor fails the fetch: `a redirect in a coding that was
+  not offered is followed` in both clients, then `and its body is discarded
+  undecoded, so its connection carries the next request` in `fetchSync` and
+  `and its body is discarded undecoded, so its connection goes back to the
+  pool` in the async `fetch`.
 
 ## Properties verified
 
@@ -482,7 +589,8 @@ TLS, not lost`).
 **The async fetch's checks** are `link/net_fetch_async`,
 `link/net_fetch_async_overlap`, `link/net_fetch_async_policy`,
 `link/net_fetch_async_flat`, `link/net_fetch_async_https`,
-`link/net_fetch_async_https_flat` and `link/net_fetch_async_dns_slow`, each `exits with 0 and stdout matches
+`link/net_fetch_async_https_flat`, `link/net_fetch_async_coding` and
+`link/net_fetch_async_dns_slow`, each `exits with 0 and stdout matches
 expected.out`, with a line per property in its `expected.out`; what they
 cover, and what is pinned only on the `fetchSync` side, is listed under
 [The async fetch](#the-async-fetch).
@@ -490,9 +598,23 @@ cover, and what is pinned only on the `fetchSync` side, is listed under
 **What no check reaches.** A failure of the poll loop itself (`pollCreate` or
 `pollAdd` failing), a write that fails with an errno other than a reset, the
 wiping of a closed connection's TLS keys (`drop` calls `wipe`; nothing a test
-can read sees the keys), the freshness of the handshake's random values, and
-a TLS record buffer that fills with no room for a read, which the record
-layer's sizes keep from happening.
+can read sees the keys), the freshness of the handshake's random values, and a
+TLS record buffer that fills with no room for a read, which the record layer's
+sizes keep from happening. Under `decodeContent`, no check reaches
+`httpClientDecodeSpan`'s `HTTP_E_IO` for a decoder that takes no bytes, which
+its room for input keeps from happening, or for one that takes more than it was
+given. None reaches the clamp of a negative cap in `HttpClientDecoder.begin`,
+because the parser's limit answers first, or the clamp of a cap to
+`HTTP_CLIENT_ASYNC_BODY_MAX` in the async client's `httpClientDecoderFor`,
+which needs a decoded body near 2 GB. None reaches the `reader === null`
+fallbacks in `HttpClientDecoder.room` and `HttpClientDecoder.read`, because the
+first `feed` builds the reader, or the `crc === null` answer,
+`GZIP_ERR_HEADER`, in `HttpClientInflater.gzipHeader` and the same test in its
+`stream`, because `start` builds the tables for every gzip body. Nor does one
+reach the answers of `HttpClientInflater` and its helpers for a window or an
+index outside its buffers, which its own bookkeeping keeps inside them: those
+tests are what lets the compiler prove that a corrupt body cannot panic the
+program.
 
 **Mutation sweep.** Hand-placed mutants of `std/net/fetch.ts`, each run
 against `link/net_http_fetch`, `link/net_http_fetch_f64` and
@@ -502,9 +624,10 @@ made idempotent), of HF-7's `leftover` and `quiet` taken out together, of
 HF-8's redaction at each of its seven call sites and in each of its cuts, of
 `fill`'s `overdue`, of `maxHeaderBytes`, of the empty read, and of the TLS
 read of bytes that arrive with a proxy's `200` (T9) is killed. The sweep
-predates the async `fetch`, and no mutant has been run against the
-`link/net_fetch_async*` checks yet; the helpers the two clients share are
-swept through `fetchSync`.
+predates the async `fetch`: of the `link/net_fetch_async*` checks, only
+`link/net_fetch_async_coding` has had mutants run against it, those of
+`decodeContent`. The other helpers the two clients share are swept through
+`fetchSync`.
 
 A response the server closes part way through counts as a lost connection, as
 one closed before any byte does, so the dropped `gotByte` term is killed on

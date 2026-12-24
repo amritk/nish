@@ -1,0 +1,7 @@
+{
+  "name": "json-check-threads",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/threads.c"] }
+  }
+}

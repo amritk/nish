@@ -1,0 +1,1 @@
+schema: refused/hint-unknown.json: #/properties/a/x-nish/naem: `naem` is not a hint; `x-nish` takes `type`, `name` and `coerce`

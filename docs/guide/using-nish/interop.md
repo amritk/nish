@@ -998,10 +998,23 @@ An array is a `nish_array` (a length, a capacity and a data pointer), and a
 string is a `nish_str`. Both live in the runtime's arena: a value a function
 returns stays valid until you call `nish_reset_arena()` or
 `nish_arena_release()`. The comment at the top of the header says how to pass
-a buffer of your own. A function that returns a `readonly T[]` returns a
-`const nish_array *`: the array may be a
-[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only memory, so
-the host must not write through it.
+a buffer of your own.
+
+A [string builder](../../reference/nish-string.md) keeps its text outside the
+arena. An exported function that builds with one frees it before it returns, if
+you built with `--emit-header`, `--emit-napi` or `--emit-napi-async` and nothing
+but the answer outlives the call. A function whose answer can hold a closure
+does not free it, because the closure may use the builder: a function that
+answers an `Error` is one if any `Error` class of the program has a closure
+field. Where the function does not free it, a C host calls `nish_builders_release(0)` where it
+calls `nish_reset_arena()`, or the text stays allocated until the program ends.
+Node has no such call: there, build the text in a function that answers the
+`string`, and nothing is left behind.
+
+A function that returns a `readonly T[]` returns a `const nish_array *`: the
+array may be a
+[constant table](../language/arrays-and-strings.md#lookup-tables) in read-only
+memory, so the host must not write through it.
 
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See
@@ -1261,9 +1274,10 @@ The count is paired by position, so it is your word, not the compiler's proof.
 as the third argument, so the one count is the whole size. Every buffer of a
 run has the same element type, since its one count is in elements: an
 `f32[]` and a `u8[]` before one count are refused (NL2824), so give each its
-own count. A buffer with no `u64` after it, a count of another type, an
-`f64[]` or `i64[]` (whose alignment is not the same on every target), a
-`u8[] | null` and a buffer result are each refused; a count of another width, or one elsewhere in
+own count. A buffer with no `u64` after it (NL2549), a count of another type
+(NL2550), an `f64[]` or `i64[]` (whose alignment is not the same on every
+target, NL2551), a `u8[] | null` (NL2552) and a buffer result are each
+refused; a count of another width, or one elsewhere in
 the declaration, is named with `CountedBy` (below).
 
 A call passes a pointer to the array's first element, not a copy, and checks
@@ -1393,6 +1407,43 @@ pointer first: `NULL` stops the program with
 the no-panic default refuses the call for that reason. Declare a result that may be
 `NULL` as `CPtr | null` and narrow it instead.
 
+Bytes that are not a C string are copied with `readCBytes` and `writeCBytes`,
+also from `nish:unsafe`. `readCBytes(p, n)` answers a new `u8[]` of the `n`
+bytes at `p`, and `writeCBytes(p, src)` stores every byte of `src` at `p`:
+
+<!-- nish:ok -->
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe";
+
+declare function calloc(count: u64, size: u64): CPtr | null;
+declare function free(p: CPtr): void;
+
+export const main = (): i32 => {
+  const p = calloc(4, 1);
+  if (p === null) {
+    return 1;
+  }
+  const sent: u8[] = [1, 0, 255];
+  writeCBytes(p, sent);
+  const back = readCBytes(p, 4);
+  free(p);
+  for (const byte of back) {
+    console.log(`${byte}`);
+  }
+  return 0;
+};
+```
+
+`back` is an ordinary array, so it outlives `free(p)`. Nothing checks the
+memory at `p`: a freed pointer, or fewer bytes there than the count, is
+undefined behaviour. Neither function tests for `NULL` either, so declare a
+result that may be `NULL` as `CPtr | null`. The count is an `i32`, and a
+negative one stops the program with `array length out of range`; the no-panic
+default asks for a count it can prove, such as a literal, a `.length`, or one
+inside `if (n >= 0)`. A `size_t` that C answered is a `u64`, and `toI32` keeps
+only its low 32 bits: compare it with the most bytes the program expects,
+convert it, then guard the result.
+
 A `NULL` reaches C only where the source spells it. A nullable pointer held in
 a variable is refused, because the path that passes it `NULL` is one nobody
 wrote on purpose:
@@ -1463,7 +1514,18 @@ export const main = (): i32 => {
 
 A handle is never copied into a local or captured: you call its methods,
 lend it to a parameter of its own type, or hand it on to something that owns
-it. A class may own several native objects — `CPtr` fields, opaque
+it. `new File(path)` is written only as a `using` initialiser, as the result
+of a top-level factory, or as the argument of a constructor that owns it.
+Each owned field is `readonly` and written once at the top of the constructor.
+Its pointer is read as `this.file` in the class's own methods, or, in a
+constructor or method of any class, as `f.file` of a handle `f` lent to it or
+held by a `using` in it.
+
+A resource with one owner is shaped this way. Keep an id into a table
+instead, as `nish/sqlite` does, only for an object that is shared, kept in a
+collection or owned by the page.
+
+A class may own several native objects — `CPtr` fields, opaque
 `declare class` pointers, `HostHandle`s — and other handle classes, and a
 library module can export it, with a top-level factory that returns it as
 the class, `| null`, or a `Result`, and functions that borrow it. Mark the
@@ -1618,14 +1680,15 @@ A field is `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `f32`, `f64`, `CPtr`,
 embeds one struct in another. `stamp.at.sec` reads a field of the embedded
 struct in place, and `clock_gettime(1, stamp.at)` hands C its address inside
 `stamp`. The class has fields and nothing else: no initialiser, no method or
-constructor, no `readonly`, no `extends`, no `export`. It cannot appear in
-an exported function's or class's signature, nor can any type that holds one
-(a `Result`, an array, a generic instance or a class with such a field), so no
-generated header or binding has to describe it. A `CPtr` field is the
+constructor, no `readonly`, no `extends`, no `export` (NL2746). It cannot
+appear in an exported function's or class's signature, nor can any type that
+holds one (a `Result`, an array, a generic instance or a class with such a
+field, NL2756), so no generated header or binding has to describe it. A `CPtr` field is the
 target's pointer, four bytes under `--profile wasi`. A build a web page loads
 (freestanding wasm, or one that writes `--emit-dts`) has no C to lend a struct
-to and refuses a `declare class`. Any other field type is refused, since it has no C
-spelling; that includes `number`, whose width `--number-mode` picks:
+to and refuses a `declare class` (NL2757). Any other field type is refused,
+since it has no C spelling; that includes `number`, whose width `--number-mode` picks, written
+directly or through a type alias (NL2755):
 
 <!-- nish:err NL2752 -->
 ```ts
@@ -1697,7 +1760,9 @@ or `gmtime`, often answers the same static buffer every call. `readStruct`
 from `nish:unsafe` copies that struct into a `declare class` instance the
 program owns, so a later call that overwrites C's buffer leaves the copy
 alone. The type to copy into comes from the context, an annotation or a
-return type, and the copy is the class's size in bytes:
+return type, and the copy is the class's size in bytes. Write the annotation:
+`readStruct<Lconv>(p)` is refused (NL2763), and so is a call whose context
+names no class (NL2764):
 
 <!-- allow-panics: copies the struct with `readStruct`, whose `NULL` test the checker keeps after `p === null` narrows the pointer yet; follows a `CPtr` field C may leave `NULL` with `readCString`, a test which nothing proves away -->
 <!-- nish:ok --allow-panics -->
@@ -1773,8 +1838,8 @@ callback, because nothing can prove C keeps those rules. The callback's
 parameters are numbers, `boolean` or `CPtr`, and its result a number,
 `boolean` or `void`, which is all C passes, and a callback is the one function you define
 that may take a `CPtr`: the pointers C hands it, a user-data argument
-included, are read with `readCString` and `readStruct` as above. Name the
-function at the call itself: an arrow, a method, a generic function, or a
+included, are read with `readCString`, `readStruct` and `readCBytes` as
+above. Name the function at the call itself: an arrow, a method, a generic function, or a
 function reference kept in a variable is refused, since none of them is one
 function with one address. The rules are in
 [A C callback](../../reference/language/declarations.md#a-c-callback-a-top-level-function-c-calls-back).
@@ -1869,8 +1934,8 @@ its functions and opaque classes for the others to import: each module that
 calls one is charged `ffi`, and a `declare class` with fields stays in the
 module that declares it, as
 [A binding exported from one module](../../reference/language/declarations.md#a-binding-exported-from-one-module)
-sets out. Calling C has a cost
-beyond the call: the compiler cannot prove anything about code it cannot see,
-so it drops the optimisation facts it would otherwise give the caller and
-everything that calls it. The rules are in
+sets out. A module that imports a binding cannot export it again. Calling C
+has a cost beyond the call: the compiler cannot prove anything about code it
+cannot see, so it drops the optimisation facts (LLVM's `readnone` and
+`willreturn`) it would otherwise give the caller and everything that calls it. The rules are in
 [Calling C](../../reference/language/declarations.md#calling-c).

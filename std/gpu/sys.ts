@@ -99,11 +99,11 @@ export const NISHGFX_ERROR_MESSAGE_MAX: i32 = 255
 export const NISHGFX_EVENT_NONE: i32 = 0
 /** The window was asked to close. */
 export const NISHGFX_EVENT_QUIT: i32 = 1
-/** A key went down: `button` is 1 for SDL's key repeat, else 0. */
+/** A key went down: `button` is 1 for SDL's key repeat, else 0, and `dx` its scancode. */
 export const NISHGFX_EVENT_KEY_DOWN: i32 = 2
-/** A key came up. */
+/** A key came up: `dx` is its scancode. */
 export const NISHGFX_EVENT_KEY_UP: i32 = 3
-/** The pointer moved. */
+/** The pointer moved: `dx` and `dy` are the motion in 1/256 of the mouse's own pixels, whatever the density. */
 export const NISHGFX_EVENT_MOUSE_MOVE: i32 = 4
 /** A mouse button went down. */
 export const NISHGFX_EVENT_MOUSE_DOWN: i32 = 5
@@ -141,6 +141,11 @@ export const NISHGFX_BLEND_NONE: i32 = 0
 export const NISHGFX_BLEND_ALPHA: i32 = 1
 /** Additive: src * 1 + dst * 1, for colour and alpha both. */
 export const NISHGFX_BLEND_ADD: i32 = 2
+/**
+ * The color format of a target or a pipeline with no color attachment, in
+ * place of a WGPUTextureFormat: no value webgpu.h assigns.
+ */
+export const NISHGFX_COLOR_NONE: i32 = 256
 /** No depth attachment: the pipeline draws into a pass that has none. */
 export const NISHGFX_DEPTH_NONE: i32 = 0
 /** A depth attachment the pipeline neither tests nor writes. */
@@ -149,6 +154,12 @@ export const NISHGFX_DEPTH_ATTACHED: i32 = 1
 export const NISHGFX_DEPTH_TEST: i32 = 2
 /** As NISHGFX_DEPTH_TEST, and a kept fragment stores its depth. */
 export const NISHGFX_DEPTH_TEST_WRITE: i32 = 3
+/** Every triangle is drawn. */
+export const NISHGFX_CULL_NONE: i32 = 0
+/** Triangles that face away are not drawn. */
+export const NISHGFX_CULL_BACK: i32 = 1
+/** Triangles that face the viewer are not drawn. */
+export const NISHGFX_CULL_FRONT: i32 = 2
 /** The vertex buffer advances once a vertex. */
 export const NISHGFX_STEP_VERTEX: i32 = 1
 /** The vertex buffer advances once an instance. */
@@ -161,6 +172,10 @@ export const NISHGFX_FILTER_LINEAR: i32 = 1
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
 /** The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floats, the widest block a shader on it declares. */
 export const NISHGFX_PASS_UNIFORM_BYTES: i32 = 128
+/** The smallest uniform block binding 7 of the pass layout takes, in bytes: the 256 floats gfxFrameUniform fills. */
+export const NISHGFX_PASS_FRAME_BYTES: i32 = 1024
+/** How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader. */
+export const NISHGFX_SHARED_SHADERS: i32 = 32
 /** nishgfx_device_created()'s kind for the buffers a device made. */
 export const NISHGFX_CREATED_BUFFERS: i32 = 0
 /** nishgfx_device_created()'s kind for the textures a device made. */
@@ -250,8 +265,9 @@ export declare function nishgfx_events_dropped(window: NishGfxWindow): u32
 /**
  * Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
  * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
- * wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
- * height. It is nishgfx_event_next() for a caller that has no struct layout.
+ * mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
+ * whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
+ * dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
  *
  * @param window the window whose ring is drained
  * @param out where the words are written
@@ -508,6 +524,26 @@ export declare function nishgfx_queue_write_u16(device: NishGfxDevice, buffer: N
  */
 export declare function nishgfx_shader_create(device: NishGfxDevice, wgsl: string): NishGfxShader | null
 /**
+ * The module a slot of the device keeps, compiled from the WGSL when the slot
+ * is empty, so shaders with one source share one module. A slot answers the
+ * module it holds whatever the WGSL now is, until
+ * nishgfx_shader_shared_clear().
+ *
+ * @param device the device it lives on
+ * @param slot which of the device's NISHGFX_SHARED_SHADERS modules
+ * @param wgsl the shader's source, NUL-terminated
+ * @returns the module, to release as any other, or null for a slot out of
+ * range or when wgpu-native answers none
+ */
+export declare function nishgfx_shader_shared(device: NishGfxDevice, slot: u32, wgsl: string): NishGfxShader | null
+/**
+ * Empty every slot of nishgfx_shader_shared(). A module already handed out
+ * stays valid until it is released.
+ *
+ * @param device the device whose slots to empty
+ */
+export declare function nishgfx_shader_shared_clear(device: NishGfxDevice): void
+/**
  * Release a shader module.
  *
  * @param shader the module to release
@@ -517,10 +553,17 @@ export declare function nishgfx_shader_release(shader: NishGfxShader): void
  * A render pipeline builder: one vertex buffer of `stride` bytes (0 for no
  * vertex buffer), one color target of `color_format`, triangle list.
  *
+ * An empty `fs_entry` builds a depth-only pipeline: it writes the depth
+ * attachment and leaves the color target alone. NISHGFX_COLOR_NONE takes
+ * only such a pipeline, and such a pipeline needs a depth format:
+ * nishgfx_pipeline_create answers null for either without the other.
+ *
  * @param shader the module both stages come from
  * @param vs_entry the vertex stage's entry point, NUL-terminated
- * @param fs_entry the fragment stage's entry point, NUL-terminated
- * @param color_format the color target's WGPUTextureFormat
+ * @param fs_entry the fragment stage's entry point, NUL-terminated, or empty
+ * for depth only
+ * @param color_format the color target's WGPUTextureFormat, or
+ * NISHGFX_COLOR_NONE for a pass with no color
  * @param stride the vertex buffer's stride in bytes, or 0 for none
  * @returns the builder, or null when memory runs out
  */
@@ -563,6 +606,23 @@ export declare function nishgfx_pipeline_desc_blend(desc: NishGfxPipelineDesc, m
  */
 export declare function nishgfx_pipeline_desc_depth(desc: NishGfxPipelineDesc, mode: u32): i32
 /**
+ * Set every part of what the pipeline does with a depth attachment, in place
+ * of nishgfx_pipeline_desc_depth's three modes. The format must be the one
+ * the pass's attachment has.
+ *
+ * @param desc the builder
+ * @param format Depth24Plus (0x2e) or Depth32Float (0x30)
+ * @param compare the WGPUCompareFunction, 2 (less) to 8 (always) but not 6
+ * (not-equal): the six nish/gfx names
+ * @param write nonzero for a kept fragment to store its depth
+ * @param bias a constant added to a fragment's depth, in the format's
+ * smallest steps
+ * @param slope a bias scaled by the triangle's steepest depth slope
+ * @returns 0, or -1 for another format or compare, a slope that is not
+ * finite, or a null builder (the depth state is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_depth_state(desc: NishGfxPipelineDesc, format: u32, compare: u32, write: u32, bias: i32, slope: f32): i32
+/**
  * Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
  *
  * @param desc the builder
@@ -571,14 +631,43 @@ export declare function nishgfx_pipeline_desc_depth(desc: NishGfxPipelineDesc, m
  */
 export declare function nishgfx_pipeline_desc_step(desc: NishGfxPipelineDesc, mode: u32): i32
 /**
+ * Set which triangles the pipeline leaves out; it starts as NISHGFX_CULL_NONE.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_CULL_NONE, NISHGFX_CULL_BACK or NISHGFX_CULL_FRONT
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_cull(desc: NishGfxPipelineDesc, mode: u32): i32
+/**
+ * Give a pipeline builder a second vertex buffer, slot 1, which advances
+ * once an instance.
+ *
+ * @param desc the builder
+ * @param stride the bytes from one instance to the next
+ * @returns 0, or -1 for a stride of 0, a null builder or one made with a
+ * vertex stride of 0 (the builder is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_instances(desc: NishGfxPipelineDesc, stride: u64): i32
+/**
+ * Add an attribute read from the second vertex buffer to a pipeline builder.
+ *
+ * @param desc the builder, after nishgfx_pipeline_desc_instances()
+ * @param format the attribute's WGPUVertexFormat
+ * @param offset its byte offset in an instance
+ * @param location its shader location
+ * @returns 0, or -1 once the builder holds 16, or for one with no second buffer
+ */
+export declare function nishgfx_pipeline_desc_instance_attribute(desc: NishGfxPipelineDesc, format: u32, offset: u64, location: u32): i32
+/**
  * Give a pipeline builder the device's pass layout in place of the layout
  * WebGPU derives from the shader, so one bind group fits every pipeline built
  * with it, whichever bindings its shader uses. Group 0 holds a filtering
  * sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
  * least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
- * (nishgfx_pass_set_bind_group_offset()), and a filtering sampler at 5, each
- * seen by both stages, and a read-only storage buffer at 6, seen by the
- * vertex stage. The device makes the layout the first time it is
+ * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5 and a
+ * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, each seen by both
+ * stages, and a read-only storage buffer at 6, seen by the stages the device
+ * allows one in. The device makes the layout the first time it is
  * asked for and keeps it until it is released.
  *
  * @param desc the builder
@@ -652,7 +741,8 @@ export declare function nishgfx_bind_group_new(device: NishGfxDevice, pipeline: 
  * An empty bind group on the device's pass layout
  * (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
  * nishgfx_bind_group_new() is, and set with
- * nishgfx_pass_set_bind_group_offset().
+ * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 7: the
+ * device refuses a group with one missing.
  *
  * @param device the device it lives on
  * @returns the group, or null for a null device, a layout the device refused
@@ -693,7 +783,7 @@ export declare function nishgfx_bind_group_texture(group: NishGfxBindGroup, bind
  * @param binding the binding number
  * @param offscreen the target bound
  * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
- * built, or a 17th binding
+ * built, a 17th binding, or a target with no colour (NISHGFX_COLOR_NONE)
  */
 export declare function nishgfx_bind_group_offscreen(group: NishGfxBindGroup, binding: u32, offscreen: NishGfxOffscreen): i32
 /**
@@ -776,7 +866,8 @@ export declare function nishgfx_encoder_finish(encoder: NishGfxEncoder): void
  * A render pass on one color view. load != 0 keeps the view's contents;
  * otherwise it is cleared to (r, g, b, a). A view with a depth attachment
  * (nishgfx_offscreen_create_depth) keeps or clears its depth with the
- * colour, and clears it to 1.0.
+ * colour, and clears it to 1.0. A view with no colour ignores the four
+ * colour numbers.
  *
  * @param encoder the encoder that records it
  * @param view the color view it draws into
@@ -788,6 +879,22 @@ export declare function nishgfx_encoder_finish(encoder: NishGfxEncoder): void
  * @returns the pass, or null for a null encoder or view or when it cannot begin
  */
 export declare function nishgfx_pass_begin(encoder: NishGfxEncoder, view: NishGfxView, load: u32, r: f64, g: f64, b: f64, a: f64): NishGfxPass | null
+/**
+ * As nishgfx_pass_begin, clearing a depth attachment to `depth_clear`: 0.0 for
+ * reversed depth, whose far plane is 0.
+ *
+ * @param encoder the encoder that records it
+ * @param view the view it draws into
+ * @param load nonzero to keep the view's contents, its depth among them
+ * @param r the clear color's red, 0 to 1
+ * @param g the clear color's green, 0 to 1
+ * @param b the clear color's blue, 0 to 1
+ * @param a the clear color's alpha, 0 to 1
+ * @param depth_clear the depth a cleared pass starts from, 0 to 1
+ * @returns the pass, or null for a null encoder or view, a `depth_clear` outside 0
+ * to 1, or when it cannot begin
+ */
+export declare function nishgfx_pass_begin_depth(encoder: NishGfxEncoder, view: NishGfxView, load: u32, r: f64, g: f64, b: f64, a: f64, depth_clear: f64): NishGfxPass | null
 /**
  * Set the pass's pipeline.
  *
@@ -902,17 +1009,20 @@ export declare function nishgfx_offscreen_create(device: NishGfxDevice, width: u
  */
 export declare function nishgfx_offscreen_create_format(device: NishGfxDevice, width: u32, height: u32, format: u32): NishGfxOffscreen | null
 /**
- * As `nishgfx_offscreen_create_format`, with a depth24plus attachment of the
- * same size when `depth` is nonzero: a pass begun on the target's view
- * carries it.
+ * As `nishgfx_offscreen_create_format`, with a depth attachment of the same
+ * size when `depth` is nonzero: a pass begun on the target's view carries
+ * it. `format` may be NISHGFX_COLOR_NONE for a target of depth alone, which
+ * has no pixels to read or to bind.
  *
  * @param device the device it lives on
  * @param width the width in pixels, 1 to 16384
  * @param height the height in pixels, 1 to 16384
- * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28
- * @param depth nonzero for a depth attachment
- * @returns the target, or null for another format, a side outside 1 to
- * 16384, or when the device answers none
+ * @param format the WGPUTextureFormat, 0x16, 0x17 or 0x28, or
+ * NISHGFX_COLOR_NONE with a depth attachment
+ * @param depth 0 for no depth attachment, else its WGPUTextureFormat:
+ * Depth24Plus (0x2e, or 1) or Depth32Float (0x30)
+ * @returns the target, or null for another format of either, neither
+ * attachment, a side outside 1 to 16384, or when the device answers none
  */
 export declare function nishgfx_offscreen_create_depth(device: NishGfxDevice, width: u32, height: u32, format: u32, depth: u32): NishGfxOffscreen | null
 /**
@@ -934,9 +1044,9 @@ export declare function nishgfx_offscreen_view(offscreen: NishGfxOffscreen): Nis
  * @param offscreen the target to read
  * @param dst the buffer the pixels are copied into
  * @param cap the bytes dst holds
- * @returns 0; -1 when cap < width * height * 4 or the target is RGBA16Float
- * (dst untouched); -2 when the
- * map fails (an error is queued on the device)
+ * @returns 0; -1 when cap < width * height * 4, or the target is RGBA16Float
+ * or has no colour (dst untouched); -2 when the map fails (an error is
+ * queued on the device)
  */
 export declare function nishgfx_offscreen_read(offscreen: NishGfxOffscreen, dst: u8[], cap: u64): i32
 /**

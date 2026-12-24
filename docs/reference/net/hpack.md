@@ -29,6 +29,7 @@ import {
   HpackDecoder,
   HpackEncoder,
   HpackHuffman,
+  HpackRepeat,
   HpackTable,
   HpackWork,
   hpackDecodeInteger,
@@ -133,6 +134,12 @@ One HTTP/2 connection's sending side: its dynamic table and the size updates it 
 <scalar-card title="Hpack​Huffman" icon="phosphor/regular/cube" href="#hpackhuffman">
 
 Appendix B's Huffman code, rebuilt from its lengths, with the tables that both directions read.
+
+</scalar-card>
+
+<scalar-card title="Hpack​Repeat" icon="phosphor/regular/cube" href="#hpackrepeat">
+
+The header block a connection sent last and the fields it came from, so that a block repeating them is not encoded again.
 
 </scalar-card>
 
@@ -444,8 +451,9 @@ Where the coded bytes go, appended after what it holds.
 Appends the Huffman decoding of `src[off, off + len)` to `out`, and answers
 `HPACK_OK`, `HPACK_ERR_HUFFMAN_EOS` or `HPACK_ERR_HUFFMAN_PADDING`.
 
-It reads one bit at a time, and after each one asks whether the bits since
-the last symbol are a code of their length. Because the code is complete,
+It looks up the next eight bits, which hold a whole code for every symbol
+whose code is that short; for the others it asks of each longer length in
+turn whether that many bits are a code. Because the code is complete,
 thirty bits always are. What is left when the input ends is padding, which
 §5.2 requires to be a prefix of EOS — all ones — and shorter than a byte.
 `out` keeps what was decoded before an error; a caller discards it.
@@ -506,8 +514,8 @@ Where the decoded octets go, appended after what it holds: at most `len * 8 / 5`
 Appends `src[off, off + len)` Huffman-coded to `out`, padded to a byte
 with the most significant bits of EOS, which are all ones (§5.2).
 
-The accumulator holds fewer than eight waiting bits between symbols, and a
-code is at most 30, so it never needs more than 37 bits.
+The accumulator holds fewer than thirty-two waiting bits between symbols,
+and a code is at most 30, so it never needs more than 62 bits.
 A table cut short (only by writing its internal fields) ends the coding at
 the first octet it has no code for.
 
@@ -691,7 +699,9 @@ symbol order, and that the first code of a length is one past the last code
 of the length before, shifted left by the difference. So the first code of
 each length and how many codes it has say which `L`-bit integers are codes,
 and a list of the symbols in code order, with where each length starts in
-it, turns such a code into its symbol: decoding needs no tree.
+it, turns such a code into its symbol: decoding needs no tree. The codes of
+eight bits or fewer, which are the ones text is mostly made of, are answered
+from a table of every octet that can start with one.
 
 ```ts
 class HpackHuffman
@@ -700,6 +710,22 @@ class HpackHuffman
 | Member | |
 | --- | --- |
 | `new HpackHuffman()` | Rebuilds the code from Appendix B's 257 code lengths. Build one and reuse it: each build allocates. |
+
+### HpackRepeat
+
+The header block a connection sent last and the fields it came from, so
+that a block repeating them is not encoded again.
+
+It is only for an encoder that never sends `HPACK_INDEX_INCREMENTAL`: its
+dynamic table stays empty, so a field's bytes depend on nothing but the
+field. The caller asks `holds` of each field in turn, `cut`s the block to
+the leading ones that match, then encodes the rest onto `block`, calling
+`keep` after each. A field with a never-indexed value ends what is kept, by
+`stop`, so such a value is never compared with what a later response says.
+
+```ts
+class HpackRepeat
+```
 
 ### HpackTable
 

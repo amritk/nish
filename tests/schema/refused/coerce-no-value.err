@@ -1,0 +1,1 @@
+schema: refused/coerce-no-value.json: #/properties/a: no initial value is valid (pattern "^[A-Z]{3}$"), and coerce class `CoerceNoValue` repairs a bad value to it; give it a valid `default`, allow `null`, or leave the class strict

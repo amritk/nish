@@ -384,8 +384,8 @@ no assets behind it.
 Unpack it and run `bin/nish` from wherever you like; put that on `PATH` if you
 want it there. Keep the directory intact rather than moving the binary out of
 it: `--link` runs `scripts/build.sh` and compiles the C runtime
-(`runtime/runtime.c`, `runtime/runtime-text.c`, the strings and number
-formatting, `runtime/runtime-os.c`, the system-call half, and the rest), and the
+(`runtime/runtime.c`, `runtime/runtime-text.c`, the strings, number
+formatting and string builders, `runtime/runtime-os.c`, the system-call half, and the rest), and the
 compiler finds all of them relative to its own location — `bin/nish` alone in a
 directory can still emit IR with `-o`, but `--link` will tell you it cannot
 find `scripts/build.sh`.
@@ -427,8 +427,8 @@ clang app.ll runtime/runtime.c runtime/runtime-text.c runtime/runtime-os.c runti
 ```
 
 `runtime.c` is the part every program touches — the arena, arrays, the
-panics — `runtime-text.c` holds strings and number formatting, and
-`runtime-os.c` wraps the system calls: files, directories, subprocesses,
+panics — `runtime-text.c` holds strings, number formatting and
+string builders, and `runtime-os.c` wraps the system calls: files, directories, subprocesses,
 `getenv`, the monotonic clock.
 
 `-ffp-contract=off` keeps clang from fusing a C `a*b+c` into one rounding

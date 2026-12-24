@@ -1542,7 +1542,7 @@ const instantiateHere = (
   const base =
     owner === null
       ? templateSymbol(home.peers, template)
-      : `${home.program.symbolPrefix}${owner.name}.${template.decl.children[0].text}`
+      : `${home.program.symbolPrefix}${owner.symbol}.${template.decl.children[0].text}`
   // WP29: a callee another module defines has to be callable from this one.
   for (const fn of functions) {
     if (fn.refSlotType < 0) {
@@ -3021,15 +3021,18 @@ const capturedMessage = (name: string): string =>
   "plaintext leaves but its result; pass what it needs as `exposeWith`'s argument"
 
 /**
- * WP46: an arrow given to `region`, `regionWith`, `enter` or `enterWith` reads
- * `name`, a local or parameter of the function it is written in. Such an arrow
- * allocates in the region, and a capture would put memory outside the region
- * within its reach.
+ * WP46: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child`
+ * or `childWith` uses `name`, a local or parameter of the function it is
+ * written in. Such an arrow allocates in the region, and a capture would put
+ * memory outside the region within its reach. A read and a write are both
+ * refused here, so the remedy covers both.
  */
 const regionCapturedMessage = (name: string): string =>
-  `The arrow reads \`${name}\`, which belongs to the function it is written in: an arrow given to \`region\`, ` +
-  "`regionWith`, `enter` or `enterWith` reads only its own parameters and the module's top-level names, so nothing " +
-  "outside the region is in its reach; pass what it needs as `regionWith`'s or `enterWith`'s argument"
+  `The arrow uses \`${name}\`, which belongs to the function it is written in: an arrow given to \`region\`, ` +
+  "`regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's " +
+  "top-level names, so nothing of the function around it is captured; a value can come in as `regionWith`'s, " +
+  "`enterWith`'s or `childWith`'s argument, a function can be declared at the top level, and a result can leave " +
+  "as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md"
 
 /** The refusal for an arrow of mode `mode`, which captures nothing, reading `name`. */
 export const noCaptureMessage = (mode: i32, name: string): string =>

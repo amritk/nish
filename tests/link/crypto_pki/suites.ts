@@ -64,6 +64,7 @@ import {
   INT_NC_EXOK,
   INT_NC_IP,
   INT_NC_IPEXCL,
+  INT_NC_NONCRIT,
   INT_NC_OK,
   INT_NC_PERMITTED,
   INT_NC_WILDEX,
@@ -421,6 +422,7 @@ export const constraints = (mode: string): i32 => {
   eqCode(s, "a wildcard below an excluded subtree", verify([LEAF, INT_NC_WILDUP], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
   eqCode(s, "a wildcard over a permitted subtree", verify([LEAF, INT_NC_WILDPERM], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
   eqCode(s, "a dNSName subtree of . excludes every name", verify([LEAF, INT_NC_DOTEXCL], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
+  eqCode(s, "an intermediate's, not critical", verify([LEAF, INT_NC_NONCRIT], "example.com"), PKI_ERR_MALFORMED)
   eqCode(s, "a self-issued leaf outside a permitted subject", verify([LEAF_SELFISS, INT_NC_OK], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
   // PKI-33: an excluded IPv4 subtree also holds the IPv4-mapped IPv6 form of
   // its addresses, and an excluded subtree inside ::ffff:0:0/96 the IPv4
@@ -545,6 +547,15 @@ export const hostnames = (mode: string): i32 => {
   s.ok("a dNSName in capitals", names(["EXAMPLE.COM"], none, "example.com"))
   s.ok("a dNSName with a trailing dot", names(["example.com."], none, "example.com"))
   s.ok("not *.com", !names(["*.com"], none, "example.com"))
+  s.ok("not a wildcard over a public suffix", !names(["*.co.uk"], none, "example.co.uk"))
+  s.ok("not over one of a wildcard rule", !names(["*.b.ck"], none, "a.b.ck"))
+  s.ok("a wildcard over a name below a public suffix", names(["*.example.co.uk"], none, "www.example.co.uk"))
+  s.ok("a wildcard over an exception to a rule", names(["*.www.ck"], none, "a.www.ck"))
+  s.ok("the name itself beside such a wildcard", names(["*.co.uk", "example.co.uk"], none, "example.co.uk"))
+  s.ok("the second of two wildcards", names(["*.co.uk", "*.example.co.uk"], none, "www.example.co.uk"))
+  s.ok("the first of two wildcards", names(["*.example.co.uk", "*.co.uk"], none, "www.example.co.uk"))
+  s.ok("a wildcard over the parent of a wildcard rule", names(["*.kobe.jp"], none, "foo.kobe.jp"))
+  s.ok("not over a public suffix in capitals", !names(["*.CO.UK"], none, "EXAMPLE.CO.UK."))
   s.ok("not a partial wildcard", !names(["ex*.example.org"], none, "exa.example.org"))
   s.ok("not a wildcard inside", !names(["a.*.example.org"], none, "a.b.example.org"))
   s.ok("not an invalid dNSName", !names(["exa_mple..com"], none, "exa_mple..com"))

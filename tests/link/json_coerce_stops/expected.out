@@ -1,0 +1,62 @@
+PASS  depth: answers OK
+PASS  depth: stopped is the limit's code
+PASS  depth: and is the reason
+PASS  depth: the field read before the stop stands, or defaults
+PASS  depth: a field only a later byte sets defaults
+PASS  depth: so does a later string
+PASS  depth: the read offset is before the bytes past the stop
+PASS  depth: errorAt is the stop
+PASS  depth: the tokenizer's error is sticky
+PASS  string: answers OK
+PASS  string: stopped is the limit's code
+PASS  string: and is the reason
+PASS  string: the field read before the stop stands, or defaults
+PASS  string: a field only a later byte sets defaults
+PASS  string: so does a later string
+PASS  string: the read offset is before the bytes past the stop
+PASS  string: errorAt is the stop
+PASS  string: the tokenizer's error is sticky
+PASS  number: answers OK
+PASS  number: stopped is the limit's code
+PASS  number: and is the reason
+PASS  number: the field read before the stop stands, or defaults
+PASS  number: a field only a later byte sets defaults
+PASS  number: so does a later string
+PASS  number: the read offset is before the bytes past the stop
+PASS  number: errorAt is the stop
+PASS  number: the tokenizer's error is sticky
+PASS  total: answers OK
+PASS  total: stopped is the limit's code
+PASS  total: and is the reason
+PASS  total: the field read before the stop stands, or defaults
+PASS  total: a field only a later byte sets defaults
+PASS  total: so does a later string
+PASS  total: the read offset is before the bytes past the stop
+PASS  total: errorAt is the stop
+PASS  total: the tokenizer's error is sticky
+PASS  map keys: answers OK
+PASS  map keys: stopped is the limit's code
+PASS  map keys: and is the reason
+PASS  map keys: the field read before the stop stands, or defaults
+PASS  map keys: a field only a later byte sets defaults
+PASS  map keys: so does a later string
+PASS  map keys: the read offset is before the bytes past the stop
+PASS  map keys: errorAt is the stop
+PASS  syntax: answers OK
+PASS  syntax: stopped is the limit's code
+PASS  syntax: and is the reason
+PASS  syntax: the field read before the stop stands, or defaults
+PASS  syntax: a field only a later byte sets defaults
+PASS  syntax: so does a later string
+PASS  syntax: the read offset is before the bytes past the stop
+PASS  syntax: errorAt is the stop
+PASS  syntax: the tokenizer's error is sticky
+PASS  log cap: decodes
+PASS  log cap: every element converted
+PASS  log cap: every repair counted
+PASS  log cap: the last kept entry is the cap's
+PASS  log cap: its code
+PASS  log cap: its offset
+PASS  log cap: the entry past the cap is not kept
+PASS  log cap: nor its action
+json_coerce_stops: 61 passed, 0 failed, 0 skipped

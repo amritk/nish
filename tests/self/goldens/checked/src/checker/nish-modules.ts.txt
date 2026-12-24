@@ -12,6 +12,7 @@ const COMPACT_SPECIFIER: string = "nish:compact" [exported]
 const DYN_SPECIFIER: string = "nish:dyn" [exported]
 const SECRET_SPECIFIER: string = "nish:secret" [exported]
 const REGION_SPECIFIER: string = "nish:region" [exported]
+const STRING_SPECIFIER: string = "nish:string" [exported]
 const NET_INT: i32 = 105 [exported]
 const NET_STRING: i32 = 115 [exported]
 const NET_WRITTEN: i32 = 119
@@ -98,7 +99,7 @@ function nishModuleNames(): string -> @nishModuleNames [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat unsafeModule
   stackSites=0 stackLocals=0
-  callee +0:208 unsafeModule -> @unsafeModule
+  callee +0:233 unsafeModule -> @unsafeModule
 function isNishSourceModule(specifier: string): boolean -> @isNishSourceModule [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

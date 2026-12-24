@@ -1,0 +1,15 @@
+PASS  fresh: idle
+PASS  fresh: no error yet
+PASS  fresh: nothing to receive
+PASS  connect: refused
+PASS  connect: unsupported
+PASS  connect: still idle
+PASS  send: refused
+PASS  module storage: the hash, a send and a receive all take it
+PASS  send: unsupported
+PASS  send: no size is sendable
+PASS  close: still idle
+PASS  close: no close code
+PASS  close: no reason
+PASS  close: nothing dropped
+datagram-native: 14 passed, 0 failed, 0 skipped

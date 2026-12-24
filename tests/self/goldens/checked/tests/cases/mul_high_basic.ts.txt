@@ -38,10 +38,16 @@ function main(): i32 -> @nish_main [exported entry]
   callee +12:3 show -> @show
   callee +13:3 show -> @show
   callee +14:3 show -> @show
-  local +16:7 x: u64 (let)
-  local +17:7 fold: u64 (let)
-  local +18:7 wrong: i32 (let)
-  local +19:12 i: i32 (let)
-  local +23:11 a: u64 (const)
-  local +27:11 h: u64 (const)
-  callee +28:15 reference -> @reference
+  local +17:9 ones33: u64 (const)
+  callee +18:3 show -> @show
+  callee +19:3 show -> @show
+  callee +20:3 show -> @show
+  callee +21:3 show -> @show
+  callee +22:3 show -> @show
+  local +24:7 x: u64 (let)
+  local +25:7 fold: u64 (let)
+  local +26:7 wrong: i32 (let)
+  local +27:12 i: i32 (let)
+  local +31:11 a: u64 (const)
+  local +35:11 h: u64 (const)
+  callee +36:15 reference -> @reference
