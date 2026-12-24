@@ -60891,18 +60891,18 @@ if (!only || "sandbox".includes(only)) {
         noneCount !== null && noneCount.stdout === "ring-count: 0\n" && netCount !== null && netCount.stdout === "ring-count: 0\n",
         `${said(noneCount)}\n${said(netCount)}`
       )
-      const bothSetup = run(both, ["io_uring_setup"])
-      const bothCount = run(both, ["ring-count"])
-      check(
-        `sandbox: with net and process.spawn io_uring_setup from ffi is not killed and no ring is premade (${mode})`,
-        bothSetup !== null &&
-          bothSetup.status === 0 &&
-          unconfined !== null &&
-          bothSetup.stdout === unconfined.stdout &&
-          bothCount !== null &&
-          bothCount.stdout === "ring-count: 0\n",
-        `${said(bothSetup)}\n${said(bothCount)}`
-      )
+      // Without fs.write the metadata rule covers io_uring too, so a program
+      // with net and process.spawn makes no ring of its own: EPERM, not a
+      // kill, so a child that would use one goes on without it. The listener's
+      // ring is made before the filter loads, as without process.spawn.
+      for (const op of ["io_uring_setup", "io_uring_register"]) {
+        const r = run(both, [op])
+        check(
+          `sandbox: with net and process.spawn and without fs.write ${op} from ffi fails EPERM (${mode})`,
+          r !== null && r.status === 0 && r.stdout === `${op}: start\n${op}: EPERM\n`,
+          said(r)
+        )
+      }
       if (!ringsWork) continue
       const foreign = run(plainRing, ["inherit-ring", ring])
       check(
@@ -60985,6 +60985,113 @@ if (!only || "sandbox".includes(only)) {
         serve !== null && serve.status === 0 && serve.stdout === "serve: ok\n",
         said(serve)
       )
+      const bothCount = run(both, ["ring-count"])
+      check(
+        `sandbox: with net and process.spawn and without fs.write a main that reaches NET_LISTEN_RING holds 1 premade ring and its keeper (${mode})`,
+        bothCount !== null && bothCount.status === 0 && bothCount.stdout === "ring-count: 2\n",
+        said(bothCount)
+      )
+    }
+    // ring.ts with more capabilities reached, by calls that are never made:
+    // process.spawn alone, and process.spawn with fs.write, granted for every
+    // directory or for one.
+    const ringMeta = path.join(W, "ring-meta.txt")
+    fs.writeFileSync(ringMeta, "x")
+    const ringWith = (name, calls, flags, fixture = "ring") => {
+      const file = path.join(dir, `${name}.src`, `${fixture}.ts`)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      const text = fs.readFileSync(path.join(fixtures, `${fixture}.ts`), "utf8")
+      const entry = "  const args = process.argv\n"
+      if (text.split(entry).length !== 2) throw new Error(`${fixture}.ts has no single \`const args = process.argv\` line`)
+      fs.writeFileSync(file, text.replace(entry, `${entry}  if (args.length > 9) {\n${calls.map((c) => `    ${c}\n`).join("")}  }\n`))
+      return build(name, path.relative(fixtures, file).replace(/\.ts$/, ""), flags, hooks)
+    }
+    const spawns = "console.log(spawnSync([args[3]]))"
+    const writes = 'if (writeFileSync(args[3], "x").isErr()) return 1'
+    // The rule holds with no premade ring too: net.ts opens no ring listener.
+    for (const [mode, flag] of [
+      ["strict", "--sandbox"],
+      ["best-effort", "--sandbox=best-effort"],
+    ]) {
+      const bare = ringWith(`net-spawn-${mode}`, [spawns], [flag], "net")
+      const setup = run(bare, ["io_uring_setup"])
+      const register = run(bare, ["io_uring_register"])
+      const premade = run(bare, ["ring-count"])
+      check(
+        `sandbox: with net and process.spawn, without fs.write and with no ring listener, io_uring_setup and io_uring_register fail EPERM (${mode})`,
+        setup !== null &&
+          setup.status === 0 &&
+          setup.stdout === "io_uring_setup: start\nio_uring_setup: EPERM\n" &&
+          register !== null &&
+          register.status === 0 &&
+          register.stdout === "io_uring_register: start\nio_uring_register: EPERM\n" &&
+          premade !== null &&
+          premade.stdout === "ring-count: 0\n",
+        `${said(setup)}\n${said(register)}\n${said(premade)}`
+      )
+    }
+    const tagPlain = run(plainRing, ["ring-meta", ringMeta])
+    const tagWorks = tagPlain !== null && tagPlain.status === 0 && tagPlain.stdout === "ring-meta setxattr: ok\n"
+    if (!ringsWork) {
+      skip("sandbox: this kernel refuses io_uring_setup unconfined; the ring checks with net and process.spawn did not run")
+    } else {
+      for (const [mode, flag] of [
+        ["strict", "--sandbox"],
+        ["best-effort", "--sandbox=best-effort"],
+      ]) {
+        const serves = run(ringWith(`ring-spawn-${mode}`, [spawns], [flag]), ["serve"])
+        check(
+          `sandbox: with net and process.spawn and without fs.write a NET_LISTEN_RING listener serves through a premade ring (${mode})`,
+          serves !== null && serves.status === 0 && serves.stdout === "serve: ok\n",
+          said(serves)
+        )
+        const refused = run(built.get(`ring-spawn-${mode}`), ["ring-meta", ringMeta])
+        check(
+          `sandbox: with net and process.spawn and without fs.write file metadata stays as it is through io_uring: EPERM (${mode})`,
+          refused !== null && refused.status === 0 && refused.stdout === "ring-meta setup: EPERM\n",
+          said(refused)
+        )
+        // Whole fs.write lifts the metadata rule, and with it this one.
+        const whole = ringWith(`ring-spawn-write-${mode}`, [spawns, writes], [flag])
+        const wholeSetup = run(whole, ["io_uring_setup"])
+        const wholeCount = run(whole, ["ring-count"])
+        check(
+          `sandbox: with net, process.spawn and fs.write io_uring_setup from ffi is not refused and no ring is premade (${mode})`,
+          wholeSetup !== null && wholeSetup.status === 0 && wholeSetup.stdout === unconfined.stdout && wholeCount !== null && wholeCount.stdout === "ring-count: 0\n",
+          `${said(wholeSetup)}\n${said(wholeCount)}`
+        )
+        const wholeServes = run(whole, ["serve"])
+        check(
+          `sandbox: with net, process.spawn and fs.write a NET_LISTEN_RING listener serves through a ring it makes (${mode})`,
+          wholeServes !== null && wholeServes.status === 0 && wholeServes.stdout === "serve: ok\n",
+          said(wholeServes)
+        )
+        if (!tagWorks) continue
+        const wholeTag = run(whole, ["ring-meta", ringMeta])
+        check(
+          `sandbox: with net, process.spawn and fs.write the same probe tags the file through io_uring (${mode}, the control)`,
+          wholeTag !== null && wholeTag.status === 0 && wholeTag.stdout === "ring-meta setxattr: ok\n",
+          said(wholeTag)
+        )
+      }
+      if (!tagWorks) skip(`sandbox: io_uring sets no user attribute here unconfined; its control did not run (${said(tagPlain).trim()})`)
+      if (abi < 3) {
+        skip(`sandbox: this kernel's Landlock is ABI ${abi} (<3); the fs.write=<dir> ring checks did not run`)
+      } else {
+        const inScope = ringWith("ring-spawn-scoped", [spawns, writes], ["--sandbox", "--allow", `ffi,net,process.spawn,fs.write=${W}`])
+        const scopedTag = run(inScope, ["ring-meta", ringMeta])
+        const scopedServes = run(inScope, ["serve"])
+        check(
+          "sandbox: with net, process.spawn and fs.write=<dir> file metadata inside the scope stays as it is through io_uring, and a ring listener serves",
+          scopedTag !== null &&
+            scopedTag.status === 0 &&
+            scopedTag.stdout === "ring-meta setup: EPERM\n" &&
+            scopedServes !== null &&
+            scopedServes.status === 0 &&
+            scopedServes.stdout === "serve: ok\n",
+          `${said(scopedTag)}\n${said(scopedServes)}`
+        )
+      }
     }
     if (ringsWork) {
       const three = path.join(dir, "rings-3", "ring.ll")
