@@ -44496,6 +44496,26 @@ if (dealtHere("runCache")) {
             useNotString: set(pub(ed, { kid: "a", use: 5 }), pub(ed, { kid: "ed" })),
             kidNotString: set(pub(ed, { kid: 5 }), pub(ed, { kid: "ed" })),
             crvNotString: set({ ...pub(ed, { kid: "a" }), crv: 5 }, pub(ed, { kid: "ed" })),
+            // key_ops (RFC 7517 section 4.3). Each set holds one good key beside "a", so a skip is a count of 1 and never NO_KEYS.
+            opsVerify: set(pub(ed, { kid: "a", key_ops: ["verify"] }), pub(ed, { kid: "ed" })),
+            opsSignVerify: set(pub(ed, { kid: "a", key_ops: ["sign", "verify"] }), pub(ed, { kid: "ed" })),
+            opsSigVerify: set(pub(ed, { kid: "a", use: "sig", key_ops: ["verify"] }), pub(ed, { kid: "ed" })),
+            opsVerifyOther: set(pub(ed, { kid: "a", key_ops: ["urn:x", "verify"] }), pub(ed, { kid: "ed" })),
+            opsEncrypt: set(pub(rsa, { kid: "a", key_ops: ["encrypt"] }), pub(ed, { kid: "ed" })),
+            opsEncryptAlg: set(pub(rsa, { kid: "a", alg: "RS256", key_ops: ["encrypt"] }), pub(ed, { kid: "ed" })),
+            opsSign: set(pub(ed, { kid: "a", key_ops: ["sign"] }), pub(ed, { kid: "ed" })),
+            opsEmpty: set(pub(ed, { kid: "a", key_ops: [] }), pub(ed, { kid: "ed" })),
+            opsCase: set(pub(ed, { kid: "a", key_ops: ["Verify"] }), pub(ed, { kid: "ed" })),
+            opsSigEncrypt: set(pub(rsa, { kid: "a", use: "sig", key_ops: ["encrypt"] }), pub(ed, { kid: "ed" })),
+            opsEncVerify: set(pub(rsa, { kid: "a", use: "enc", key_ops: ["verify"] }), pub(ed, { kid: "ed" })),
+            opsString: set(pub(ed, { kid: "a", key_ops: "verify" }), pub(ed, { kid: "ed" })),
+            opsNull: set(pub(ed, { kid: "a", key_ops: null }), pub(ed, { kid: "ed" })),
+            opsObject: set(pub(ed, { kid: "a", key_ops: { verify: true } }), pub(ed, { kid: "ed" })),
+            opsNumber: set(pub(ed, { kid: "a", key_ops: ["verify", 5] }), pub(ed, { kid: "ed" })),
+            opsTwice: set(pub(ed, { kid: "a", key_ops: ["verify", "verify"] }), pub(ed, { kid: "ed" })),
+            opsTwiceApart: set(pub(ed, { kid: "a", key_ops: ["sign", "verify", "sign"] }), pub(ed, { kid: "ed" })),
+            opsEncBad: set(pub(ed, { kid: "a", use: "enc", key_ops: "encrypt" }), pub(ed, { kid: "ed" })),
+            opsOnly: set(pub(rsa, { kid: "a", key_ops: ["encrypt"] })),
             // An unknown type naming any algorithm nish/crypto/jwt has, HMAC included, is refused.
             algHs384: set(pub(rsa, { kid: "x", alg: "HS384" }), pub(ed, { kid: "ed" })),
             algHs512: set(pub(rsa, { kid: "x", alg: "HS512" }), pub(ed, { kid: "ed" })),
@@ -44757,6 +44777,32 @@ if (dealtHere("runCache")) {
           t.eqI32("use not a string refused", jwks(doc_useNotString), OIDC_ERR_JSON)
           t.eqI32("kid not a string refused", jwks(doc_kidNotString), OIDC_ERR_JSON)
           t.eqI32("crv not a string refused", jwks(doc_crvNotString), OIDC_ERR_JSON)
+          for (const doc of [doc_opsVerify, doc_opsSignVerify, doc_opsSigVerify, doc_opsVerifyOther]) {
+            const kept: OidcKeySet = oidcParseJwks(bytes(doc))
+            t.eqI32("key_ops with verify: set taken", kept.error, OIDC_OK)
+            t.ok("key_ops with verify: key taken", kept.count() === 2 && kept.find("a") !== null)
+          }
+          for (const doc of [
+            doc_opsEncrypt,
+            doc_opsEncryptAlg,
+            doc_opsSign,
+            doc_opsEmpty,
+            doc_opsCase,
+            doc_opsSigEncrypt,
+            doc_opsEncVerify,
+          ]) {
+            const without: OidcKeySet = oidcParseJwks(bytes(doc))
+            t.eqI32("key_ops without verify, or use enc: set taken", without.error, OIDC_OK)
+            t.ok("key_ops without verify, or use enc: key skipped", without.count() === 1 && without.find("a") === null)
+          }
+          t.eqI32("key_ops a string refused", jwks(doc_opsString), OIDC_ERR_JSON)
+          t.eqI32("key_ops null refused", jwks(doc_opsNull), OIDC_ERR_JSON)
+          t.eqI32("key_ops an object refused", jwks(doc_opsObject), OIDC_ERR_JSON)
+          t.eqI32("key_ops holding a number refused", jwks(doc_opsNumber), OIDC_ERR_JSON)
+          t.eqI32("key_ops naming verify twice refused", jwks(doc_opsTwice), OIDC_ERR_JSON)
+          t.eqI32("key_ops naming sign twice refused", jwks(doc_opsTwiceApart), OIDC_ERR_JSON)
+          t.eqI32("a malformed key_ops refused whatever the use", jwks(doc_opsEncBad), OIDC_ERR_JSON)
+          t.eqI32("a set whose only key may not verify", jwks(doc_opsOnly), OIDC_ERR_NO_KEYS)
           t.eqI32("HS384 on an RSA key refused", jwks(doc_algHs384), OIDC_ERR_KEY)
           t.eqI32("HS512 on an RSA key refused", jwks(doc_algHs512), OIDC_ERR_KEY)
           for (const doc of [doc_p256UnderOkp, doc_p384UnderOkp, doc_edUnderEc]) {
