@@ -70,7 +70,7 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3860,11 +3860,11 @@ function checkStorageElement(ctx: CheckContext, info: ConstInfo, at: Node, elem:
   callee +30:46 TypeTable.typeName -> @TypeTable.typeName
   callee +31:10 storageFaultReport -> @storageFaultReport
 function storageRecord(program: CheckedProgram, table: TypeTable, elem: i32): StructInfo | null -> @storageRecord
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: inlineElementStruct
   pointer program: size=1016 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=232 writesThrough=false captured=false passedTo=inlineElementStruct#1
+  pointer table: size=240 writesThrough=false captured=false passedTo=inlineElementStruct#1
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 inlineElementStruct -> @inlineElementStruct
@@ -3887,11 +3887,11 @@ function recheckStorage(ctx: CheckContext, info: ConstInfo): void -> @recheckSto
   callee +14:3 storageFaultReport -> @storageFaultReport
   callee +14:49 TypeTable.typeName -> @TypeTable.typeName
 function rootClass(program: CheckedProgram | null, table: TypeTable, elem: i32): StructInfo | null -> @rootClass
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: CheckedProgram.structByType TypeTable.isNullable TypeTable.isStruct TypeTable.stripNull
   pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 TypeTable.stripNull#0 TypeTable.isStruct#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 TypeTable.stripNull#0 TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:40 TypeTable.isNullable -> @TypeTable.isNullable
   local +3:9 inner: i32 (const)

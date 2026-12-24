@@ -3,7 +3,7 @@
 entry: src/analysis/compact-rule.ts src/analysis/escape.ts src/analysis/attributes.ts src/features/secret/emit.ts src/codegen/emit.ts src/features/failure/seams.ts src/codegen/classes.ts src/codegen/builtins.ts src/checker/builtins.ts src/checker/annotations.ts src/features/secret/secret.ts src/checker/context.ts src/diagnostics/diagnostics.ts std/cli.ts src/diagnostics/codes.ts src/support/strings.ts src/support/map.ts src/features/module-storage/page.ts src/syntax/lexer.ts src/syntax/tokens.ts src/syntax/nodes.ts src/checker/program.ts src/features/builder/builder.ts src/driver/branding.ts src/checker/std-modules.ts src/support/paths.ts src/features/region/region.ts src/checker/nish-modules.ts src/driver/packages.ts src/analysis/panics.ts src/analysis/bounds.ts src/checker/members.ts src/features/temporal/global.ts src/features/compat/overloads.ts src/checker/declarations.ts src/checker/checker.ts src/features/accumulate/check.ts src/checker/generics.ts src/capabilities/c-symbols.ts src/features/json/typed.ts src/checker/constants.ts src/features/async/check.ts src/checker/expressions.ts src/features/compat/defaults.ts src/syntax/parser.ts src/features/parallel/parallel.ts src/codegen/util.ts src/checker/symbols.ts src/checker/types.ts src/support/ice.ts src/codegen/result.ts src/codegen/strings.ts src/codegen/arrays.ts src/checker/arrays.ts src/features/simd/simd.ts src/codegen/runtime.ts src/features/fnrefs/fnrefs.ts src/checker/visibility.ts src/driver/options.ts src/codegen/ops.ts src/codegen/control.ts src/features/parallel/emit.ts src/features/handles/handles.ts src/codegen/ir.ts src/features/builder/emit.ts src/features/builder/check.ts src/syntax/parents.ts src/features/collections/emit.ts src/features/fnrefs/emit.ts src/checker/validator.ts src/features/module-storage/root.ts src/analysis/fill-dead.ts src/features/simd/kernels.ts src/codegen/tbaa.ts src/checker/structs.ts src/features/failure/failure.ts src/checker/result.ts src/features/region/rules.ts src/features/region/check.ts src/features/module-storage/storage.ts src/features/shm-window/window.ts src/checker/assignment.ts src/features/simd/hints.ts src/features/compat/date.ts src/checker/script.ts src/checker/hygiene.ts src/checker/statements.ts src/features/collections/fusion.ts src/checker/loop-flow.ts src/features/module-storage/host.ts src/contracts/caller.ts src/contracts/fault.ts src/contracts/fault-eval.ts src/driver/files.ts src/contracts/window.ts src/codegen/target.ts src/features/region/emit.ts src/features/shm-window/emit.ts src/features/json/emit.ts src/features/async/emit.ts src/capabilities/capabilities.ts src/codegen/debug.ts src/features/accumulate/emit.ts src/features/compat/compat.ts src/contracts/violation.ts
 module std/array.ts [package nish]
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3983,7 +3983,7 @@ function collectClasses(m: i32, program: CheckedProgram, instances: StructInfo[]
 function displayName(table: TypeTable, info: StructInfo): string -> @displayName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName
-  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.typeName#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:40 TypeTable.typeName -> @TypeTable.typeName
@@ -3999,7 +3999,7 @@ function linksTo(table: TypeTable, info: StructInfo, target: i32): boolean -> @l
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: target
   calls: isLinkTo
-  pointer table: size=232 writesThrough=false captured=false passedTo=isLinkTo#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=isLinkTo#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
@@ -4007,7 +4007,7 @@ function linksTo(table: TypeTable, info: StructInfo, target: i32): boolean -> @l
 function forbidden(table: TypeTable, info: StructInfo): string -> @forbidden
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.holdsSecret nish_str_concat
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.holdsSecret#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.holdsSecret#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
@@ -4034,7 +4034,7 @@ function explainLayout(opts: Options, table: TypeTable, modules: LayoutModule[],
   escaping: pointers
   calls: LayoutReport.constructor SourceFile.columnOf SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText buildGraph classKey collectClasses collectInstances displayName forbidden isWasmBuild linksTo madeInLoop narrowedSize nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 notNative pays
   pointer opts: size=256 writesThrough=false captured=false passedTo=isWasmBuild#0 notNative#0
-  pointer table: size=232 writesThrough=true captured=true passedTo=displayName#0 narrowedSize#0 narrowedSize#0 linksTo#0 narrowedSize#0 narrowedSize#0 forbidden#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=displayName#0 narrowedSize#0 narrowedSize#0 linksTo#0 narrowedSize#0 narrowedSize#0 forbidden#0
   pointer modules: size=0 writesThrough=false captured=false passedTo=collectInstances#0 buildGraph#0
   stackSites=8 stackLocals=8
   local -113:9 wasm: boolean (const)

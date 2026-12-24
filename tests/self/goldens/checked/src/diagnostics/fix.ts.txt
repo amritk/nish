@@ -89,7 +89,7 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3765,27 +3765,18 @@ function FixOutcome.constructor(this: FixOutcome, compilation: Compilation, load
   pointer this: size=16 writesThrough=true captured=false
   pointer compilation: size=328 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function loadRoots(compilation: Compilation, roots: string[], keepGoing: boolean): boolean -> @loadRoots [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.loadAll
-  escaping: keepGoing
-  calls: Compilation.loadAll
-  pointer compilation: size=328 writesThrough=true captured=true passedTo=Compilation.loadAll#0
-  pointer roots: size=0 writesThrough=true captured=false passedTo=Compilation.loadAll#1
-  stackSites=0 stackLocals=0
-  callee +0:3 Compilation.loadAll -> @Compilation.loadAll
 function compileRoots(opts: Options, roots: string[], keepGoing: boolean): FixOutcome -> @compileRoots
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via Compilation.constructor
   escaping: keepGoing
-  calls: Compilation.check Compilation.constructor FixOutcome.constructor loadRoots nish_alloc_struct
+  calls: Compilation.check Compilation.constructor Compilation.loadAll FixOutcome.constructor nish_alloc_struct
   pointer opts: size=256 writesThrough=true captured=true passedTo=Compilation.constructor#1
-  pointer roots: size=0 writesThrough=true captured=false passedTo=loadRoots#1
+  pointer roots: size=0 writesThrough=true captured=false passedTo=Compilation.loadAll#1
   stackSites=0 stackLocals=0
   local +0:9 compilation: Compilation (const)
   callee +0:23 new Compilation -> @Compilation.constructor
   local +1:9 loaded: boolean (const)
-  callee +1:18 loadRoots -> @loadRoots
+  callee +1:18 Compilation.loadAll -> @Compilation.loadAll
   callee +2:10 new FixOutcome -> @FixOutcome.constructor
   callee +2:56 Compilation.check -> @Compilation.check
 function fixProgram(opts: Options, roots: string[], warnPerformance: boolean): FixOutcome -> @fixProgram [exported]

@@ -70,7 +70,7 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3931,7 +3931,6 @@ struct Checker (class) size=40 align=8 exported
   method declareNames -> @Checker.declareNames
   method countStructNames -> @Checker.countStructNames
   method qualifyClashingStructs -> @Checker.qualifyClashingStructs
-  method structSymbolStem -> @Checker.structSymbolStem
   method markClashingStructs -> @Checker.markClashingStructs
   method markCompact -> @Checker.markCompact
   method collectSignatures -> @Checker.collectSignatures
@@ -4016,7 +4015,7 @@ function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile
   escaping: isEntry nodeCount numberMode packageName strictExports
   calls: CheckContext.constructor CheckedProgram.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
-  pointer table: size=232 writesThrough=true captured=true passedTo=CheckContext.constructor#1
+  pointer table: size=240 writesThrough=true captured=true passedTo=CheckContext.constructor#1
   pointer source: size=56 writesThrough=true captured=true passedTo=CheckedProgram.constructor#1
   pointer file: size=40 writesThrough=true captured=true passedTo=CheckedProgram.constructor#2
   pointer sink: size=48 writesThrough=true captured=true passedTo=CheckContext.constructor#3
@@ -4066,28 +4065,20 @@ function Checker.qualifyClashingStructs(this: Checker, parties: StringMap, entry
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: entryPath
-  calls: CheckedProgram.requalifyStruct Checker.structSymbolStem StringMap.get TypeTable.declaredStructOf TypeTable.setHandle TypeTable.setOpaque nish_str_concat
-  pointer this: size=40 writesThrough=false captured=false passedTo=Checker.structSymbolStem#0 Checker.structSymbolStem#0
+  calls: CheckedProgram.requalifyStruct StringMap.get TypeTable.declaredStructOf TypeTable.setHandle TypeTable.setOpaque moduleSymbolQualifier nish_str_concat
+  pointer this: size=40 writesThrough=false captured=false
   pointer parties: size=40 writesThrough=false captured=false passedTo=StringMap.get#0 StringMap.get#0
   stackSites=0 stackLocals=0
-  local -13:9 stem: string (let)
-  local -12:16 info: StructInfo (const)
-  callee -11:11 StringMap.get -> @StringMap.get
-  callee -8:7 TypeTable.setHandle -> @TypeTable.setHandle
-  callee -7:7 TypeTable.setOpaque -> @TypeTable.setOpaque
-  callee -2:16 Checker.structSymbolStem -> @Checker.structSymbolStem
+  local -10:11 stem: string (const)
+  callee -10:49 moduleSymbolQualifier -> @moduleSymbolQualifier
+  local -9:16 info: StructInfo (const)
+  callee -8:11 StringMap.get -> @StringMap.get
+  callee -5:7 TypeTable.setHandle -> @TypeTable.setHandle
+  callee -4:7 TypeTable.setOpaque -> @TypeTable.setOpaque
   callee +2:7 CheckedProgram.requalifyStruct -> @CheckedProgram.requalifyStruct
   callee +2:42 TypeTable.declaredStructOf -> @TypeTable.declaredStructOf
   local +4:16 template: StructTemplateInfo (const)
   callee +5:11 StringMap.get -> @StringMap.get
-  callee +13:16 Checker.structSymbolStem -> @Checker.structSymbolStem
-function Checker.structSymbolStem(this: Checker, entryPath: string): string -> @Checker.structSymbolStem [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: entryPath
-  calls: moduleSymbolQualifier nish_str_concat
-  pointer this: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  callee +0:43 moduleSymbolQualifier -> @moduleSymbolQualifier
 function Checker.markClashingStructs(this: Checker, parties: StringMap): void -> @Checker.markClashingStructs [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.setHome
@@ -5195,7 +5186,7 @@ function indexGuardAdvice(program: CheckedProgram, table: TypeTable, index: Node
   sharedWrite: via shadowsGuardName
   calls: TypeTable.isRanged TypeTable.typeName nish_panic_index nish_str_concat shadowsGuardName
   pointer program: size=1016 writesThrough=true captured=false passedTo=shadowsGuardName#0
-  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.isRanged#0 TypeTable.typeName#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.isRanged#0 TypeTable.typeName#0
   pointer index: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 f64Mode: boolean (const)

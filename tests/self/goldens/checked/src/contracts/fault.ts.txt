@@ -70,7 +70,7 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4157,7 +4157,7 @@ function faultDeclarationOf(node: Node, name: string): Node | null -> @faultDecl
   local +4:11 found: Node | null (const)
   callee +4:19 faultDeclarationOf -> @faultDeclarationOf
 function readonlyFields(program: CheckedProgram, type: i32): boolean -> @readonlyFields
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType
   pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
@@ -4166,7 +4166,7 @@ function readonlyFields(program: CheckedProgram, type: i32): boolean -> @readonl
   callee +0:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +4:14 field: FieldInfo (const)
 function literalArgument(program: CheckedProgram, caller: FunctionSig, node: Node, type: i32): Node | null -> @literalArgument [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node type
   calls: FunctionSig.body faultDeclarationOf isSteady nish_panic_index readonlyFields src_contracts_fault$.argumentAt
   pointer program: size=1016 writesThrough=false captured=false passedTo=readonlyFields#0

@@ -3690,7 +3690,7 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -12934,7 +12934,6 @@ import EmittedProgram from "./emit-ts/emit-ts" -> struct EmittedProgram
 import emitTypeScript from "./emit-ts/emit-ts" -> function @emitTypeScript
 import emitFaultEvals from "./contracts/fault-eval" -> function @emitFaultEvals
 import fixProgram from "./diagnostics/fix" -> function @fixProgram
-import loadRoots from "./diagnostics/fix" -> function @loadRoots
 import internalErrorFor from "./support/ice" -> function @internalErrorFor
 import simulatedInternalError from "./support/ice" -> function @simulatedInternalError
 import simulatedStatelessInstance from "./support/ice" -> function @simulatedStatelessInstance
@@ -13354,7 +13353,7 @@ function main(): i32 -> @nish_main [exported entry]
 function commandMain(): i32 -> @commandMain
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet realPath refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch schemaCommand simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
+  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.loadAll Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet realPath refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch schemaCommand simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
   stackSites=12 stackLocals=9
   callee +0:19 usageText -> @usageText
   callee +8:67 realPath -> @realPath
@@ -13477,7 +13476,7 @@ function commandMain(): i32 -> @commandMain
   local +870:9 compilation: Compilation (const)
   callee +870:23 new Compilation -> @Compilation.constructor
   local +874:9 loaded: boolean (const)
-  callee +874:18 loadRoots -> @loadRoots
+  callee +874:18 Compilation.loadAll -> @Compilation.loadAll
   callee +878:5 writeTextFile -> @writeTextFile
   callee +878:35 watchState -> @watchState
   callee +878:63 isCheckout -> @isCheckout
@@ -13849,7 +13848,7 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via runCacheRoot
   escaping: json
-  calls: Compilation.check Compilation.constructor Compilation.emit LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor loadRoots makeDirectory makePrivateRoot nish_alloc_struct nish_read_file nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
+  calls: Compilation.check Compilation.constructor Compilation.emit Compilation.loadAll LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor makeDirectory makePrivateRoot nish_alloc_struct nish_read_file nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
   pointer pkg: size=32 writesThrough=false captured=false passedTo=cachedBinary#1
   stackSites=5 stackLocals=1
   local +0:9 tool: CachedTool (const)
@@ -13869,8 +13868,8 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   callee +27:16 new Options -> @Options.constructor
   local +35:9 compilation: Compilation (const)
   callee +35:23 new Compilation -> @Compilation.constructor
-  callee +36:8 loadRoots -> @loadRoots
-  callee +36:50 Compilation.check -> @Compilation.check
+  callee +36:8 Compilation.loadAll -> @Compilation.loadAll
+  callee +36:47 Compilation.check -> @Compilation.check
   callee +37:5 report -> @report
   callee +38:19 internalErrorFor -> @internalErrorFor
   local +41:9 emitted: EmittedModule[] (const)

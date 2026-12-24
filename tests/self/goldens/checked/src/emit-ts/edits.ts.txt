@@ -29,7 +29,7 @@ function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -
   local +2:12 i: i32 (let)
   callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3882,7 +3882,7 @@ function Walk.constructor(this: Walk, program: CheckedProgram, table: TypeTable,
   calls: FunctionSig.definedIn StringMap.get StringSet.add StringSet.constructor StringSet.has Walk.stub addFailureType nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
   pointer this: size=280 writesThrough=true captured=false passedTo=Walk.stub#0 Walk.stub#0 Walk.stub#0 Walk.stub#0 Walk.stub#0
   pointer program: size=1016 writesThrough=true captured=true
-  pointer table: size=232 writesThrough=true captured=true
+  pointer table: size=240 writesThrough=true captured=true
   pointer source: size=56 writesThrough=true captured=true passedTo=FunctionSig.definedIn#1
   stackSites=1 stackLocals=1
   local +0:9 i: i32 (let)

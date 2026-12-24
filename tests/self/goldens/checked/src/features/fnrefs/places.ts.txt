@@ -70,7 +70,7 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3879,7 +3879,7 @@ function RefPass.constructor(this: RefPass, table: TypeTable, first: CheckedProg
   escaping: first table
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=240 writesThrough=true captured=false
-  pointer table: size=232 writesThrough=true captured=true
+  pointer table: size=240 writesThrough=true captured=true
   pointer first: size=1016 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:17 new StringMap -> @StringMap.constructor
@@ -4455,7 +4455,7 @@ function makeDispatcher(table: TypeTable, module: RefModule, name: string, type:
   sharedWrite: +0:5
   escaping: name type
   calls: Builder.arm Builder.constructor Builder.empty Builder.ident Builder.node FunctionBindings.add FunctionBindings.constructor FunctionSig.constructor Local.constructor RefModule.growTables Scope.constructor Scope.declare TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.fnRefWidth checkSignatureBody nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.fnRefParamsOf#0 TypeTable.fnRefResultOf#0 TypeTable.fnRefWidth#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.fnRefParamsOf#0 TypeTable.fnRefResultOf#0 TypeTable.fnRefWidth#0
   pointer module: size=40 writesThrough=true captured=true passedTo=Builder.constructor#1 RefModule.growTables#0
   pointer members: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=1
@@ -4532,7 +4532,7 @@ function dispatcherFor(table: TypeTable, module: RefModule, dispatchers: StringM
   sharedWrite: +0:3
   escaping: key name type
   calls: StringMap.get StringMap.set exposeMember makeDispatcher nish_array_grow
-  pointer table: size=232 writesThrough=false captured=false passedTo=makeDispatcher#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=makeDispatcher#0
   pointer module: size=40 writesThrough=true captured=true passedTo=exposeMember#0 makeDispatcher#1
   pointer dispatchers: size=40 writesThrough=true captured=false passedTo=StringMap.get#0 StringMap.set#0
   pointer made: size=0 writesThrough=true captured=false
@@ -4550,7 +4550,7 @@ function RefSets.constructor(this: RefSets, table: TypeTable, pass: RefPass, mod
   escaping: modules pass table
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
-  pointer table: size=232 writesThrough=true captured=true
+  pointer table: size=240 writesThrough=true captured=true
   pointer pass: size=240 writesThrough=true captured=true
   pointer modules: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4660,7 +4660,7 @@ function resolveReferences(table: TypeTable, modules: RefModule[]): boolean -> @
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Builder.constructor Builder.ident DiagnosticSink.report FunctionSig.definedIn ParentTable.link RefModule.growTables RefPass.constructor RefPass.enter RefPass.sharedArrow RefPass.solve RefPass.storeOf RefPass.walkFunction RefPass.walkModule RefSets.constructor RefSets.dispatcher copiedBody identityArrowMessage nish_alloc_struct nish_array_grow nish_panic_index nish_str_new numberMembers shareSetInstances slotStandIn storeText
-  pointer table: size=232 writesThrough=true captured=true passedTo=RefPass.constructor#1 RefSets.constructor#1
+  pointer table: size=240 writesThrough=true captured=true passedTo=RefPass.constructor#1 RefSets.constructor#1
   pointer modules: size=0 writesThrough=true captured=true passedTo=numberMembers#1 RefSets.constructor#3 storeText#1
   stackSites=3 stackLocals=3
   local -81:7 any: boolean (let)

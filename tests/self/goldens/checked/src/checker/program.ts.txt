@@ -21,7 +21,7 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4155,7 +4155,7 @@ struct CheckedProgram (class) size=1016 align=8 exported
   field exports: StringMap index=12 offset=88
   field imports: ImportBinding[] index=13 offset=96
   field structs: StringMap index=14 offset=104
-  field structTypes: StringMap index=15 offset=112
+  field structTypes: i32[] index=15 offset=112
   field structList: StructInfo[] index=16 offset=120
   field referenceCompares: Node[] index=17 offset=128
   field referenceCompareTypes: i32[] index=18 offset=136
@@ -4300,6 +4300,8 @@ struct CheckedProgram (class) size=1016 align=8 exported
   method methodConstraintList -> @CheckedProgram.methodConstraintList
   method inlineAssignLength -> @CheckedProgram.inlineAssignLength
   method struct -> @CheckedProgram.struct
+  method structTypeAt -> @CheckedProgram.structTypeAt
+  method setStructType -> @CheckedProgram.setStructType
   method structByType -> @CheckedProgram.structByType
   method structIndex -> @CheckedProgram.structIndex
   method addStruct -> @CheckedProgram.addStruct
@@ -4379,7 +4381,7 @@ function FunctionSig.resultAbi(this: FunctionSig, table: TypeTable): i32 -> @Fun
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.foreign FunctionSig.visibleOutside TypeTable.resultAbi
   pointer this: size=336 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 FunctionSig.visibleOutside#0
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.resultAbi#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.resultAbi#0
   stackSites=0 stackLocals=0
   callee +0:12 FunctionSig.foreign -> @FunctionSig.foreign
   callee +0:40 TypeTable.resultAbi -> @TypeTable.resultAbi
@@ -4795,7 +4797,6 @@ function CheckedProgram.constructor(this: CheckedProgram, source: SourceFile, fi
   callee +4:25 packageSymbolPrefix -> @packageSymbolPrefix
   callee +6:20 new StringMap -> @StringMap.constructor
   callee +10:20 new StringMap -> @StringMap.constructor
-  callee +11:24 new StringMap -> @StringMap.constructor
   callee +17:34 new StringSet -> @StringSet.constructor
   callee +19:22 new StringSet -> @StringSet.constructor
   callee +20:31 new StringSet -> @StringSet.constructor
@@ -4950,31 +4951,44 @@ function CheckedProgram.struct(this: CheckedProgram, name: string): StructInfo |
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
-function CheckedProgram.structByType(this: CheckedProgram, type: i32): StructInfo | null -> @CheckedProgram.structByType [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringMap.get nish_panic_index nish_str_from_i32
+function CheckedProgram.structTypeAt(this: CheckedProgram, type: i32): i32 -> @CheckedProgram.structTypeAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
   pointer this: size=1016 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 at: i32 (const)
-  callee +0:16 StringMap.get -> @StringMap.get
-function CheckedProgram.structIndex(this: CheckedProgram, info: StructInfo): i32 -> @CheckedProgram.structIndex [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringMap.get nish_panic_index nish_str_from_i32
+function CheckedProgram.setStructType(this: CheckedProgram, type: i32, at: i32): void -> @CheckedProgram.setStructType [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at type
+  calls: nish_array_grow
   pointer this: size=1016 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function CheckedProgram.structByType(this: CheckedProgram, type: i32): StructInfo | null -> @CheckedProgram.structByType [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: CheckedProgram.structTypeAt nish_panic_index
+  pointer this: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 at: i32 (const)
+  callee +0:16 CheckedProgram.structTypeAt -> @CheckedProgram.structTypeAt
+function CheckedProgram.structIndex(this: CheckedProgram, info: StructInfo): i32 -> @CheckedProgram.structIndex [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.structTypeAt nish_panic_index
+  pointer this: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
-  callee +0:16 StringMap.get -> @StringMap.get
+  callee +0:16 CheckedProgram.structTypeAt -> @CheckedProgram.structTypeAt
 function CheckedProgram.addStruct(this: CheckedProgram, name: string, info: StructInfo): void -> @CheckedProgram.addStruct [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: info name
-  calls: StringMap.get StringMap.set nish_array_grow nish_str_from_i32
-  pointer this: size=1016 writesThrough=false captured=false
+  calls: CheckedProgram.setStructType CheckedProgram.structTypeAt StringMap.set nish_array_grow
+  pointer this: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0 CheckedProgram.setStructType#0
   pointer info: size=224 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  callee -4:9 StringMap.get -> @StringMap.get
-  callee -3:7 StringMap.set -> @StringMap.set
+  callee -4:9 CheckedProgram.structTypeAt -> @CheckedProgram.structTypeAt
+  callee -3:7 CheckedProgram.setStructType -> @CheckedProgram.setStructType
   callee -1:5 StringMap.set -> @StringMap.set
 function CheckedProgram.addReachedStruct(this: CheckedProgram, info: StructInfo): void -> @CheckedProgram.addReachedStruct [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4988,17 +5002,17 @@ function CheckedProgram.addReachedStruct(this: CheckedProgram, info: StructInfo)
   callee +1:5 CheckedProgram.addStruct -> @CheckedProgram.addStruct
   callee +3:7 StringMap.set -> @StringMap.set
 function CheckedProgram.requalifyStruct(this: CheckedProgram, info: StructInfo, type: i32): void -> @CheckedProgram.requalifyStruct [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: type
-  calls: StringMap.get StringMap.set nish_str_from_i32
-  pointer this: size=1016 writesThrough=false captured=false
+  calls: CheckedProgram.setStructType CheckedProgram.structTypeAt
+  pointer this: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structTypeAt#0 CheckedProgram.setStructType#0 CheckedProgram.setStructType#0
   pointer info: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 at: i32 (const)
-  callee -2:16 StringMap.get -> @StringMap.get
-  callee -1:5 StringMap.set -> @StringMap.set
-  callee +1:5 StringMap.set -> @StringMap.set
+  callee -2:16 CheckedProgram.structTypeAt -> @CheckedProgram.structTypeAt
+  callee -1:5 CheckedProgram.setStructType -> @CheckedProgram.setStructType
+  callee +1:5 CheckedProgram.setStructType -> @CheckedProgram.setStructType
 function CheckedProgram.constant(this: CheckedProgram, name: string): ConstInfo | null -> @CheckedProgram.constant [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -5182,7 +5196,7 @@ function CheckedProgram.structInstance(this: CheckedProgram, name: string): Stru
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
 function CheckedProgram.structArguments(this: CheckedProgram, type: i32): StructInstantiation | null -> @CheckedProgram.structArguments [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType
   pointer this: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
@@ -5216,7 +5230,7 @@ function CheckedProgram.isEnumMember(this: CheckedProgram, table: TypeTable, nod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.enumBase nish_panic_index
   pointer this: size=1016 writesThrough=false captured=false
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.enumBase#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.enumBase#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 TypeTable.enumBase -> @TypeTable.enumBase
@@ -5272,21 +5286,21 @@ function CheckedProgram.exported(this: CheckedProgram, name: string): FunctionSi
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
 function inlineElementStruct(program: CheckedProgram, table: TypeTable, elem: i32): StructInfo | null -> @inlineElementStruct [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: CheckedProgram.structByType TypeTable.isStruct
   pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
   callee +3:16 CheckedProgram.structByType -> @CheckedProgram.structByType
 function elementStride(program: CheckedProgram, table: TypeTable, elem: i32): i32 -> @elementStride [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: TypeTable.byteSize inlineElementStruct
   pointer program: size=1016 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=232 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.byteSize#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.byteSize#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 inlineElementStruct -> @inlineElementStruct
@@ -5297,7 +5311,7 @@ function elementLLVMType(program: CheckedProgram, table: TypeTable, elem: i32): 
   escaping: elem
   calls: TypeTable.llvmType inlineElementStruct nish_str_concat
   pointer program: size=1016 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=232 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.llvmType#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.llvmType#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 inlineElementStruct -> @inlineElementStruct

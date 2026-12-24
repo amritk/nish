@@ -20,7 +20,7 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3873,14 +3873,14 @@ function allocRefusedBytes(): i64 -> @allocRefusedBytes
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function inlineStruct(emitter: Emitter, elem: i32): StructInfo | null -> @inlineStruct
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: inlineElementStruct
   pointer emitter: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 inlineElementStruct -> @inlineElementStruct
 function elementSize(emitter: Emitter, elem: i32): i32 -> @elementSize
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: elementStride
   pointer emitter: size=480 writesThrough=false captured=false
@@ -4039,7 +4039,7 @@ function emitArrayBase(emitter: Emitter, expr: Node): ArrayBase -> @emitArrayBas
   callee +8:10 new ArrayBase -> @ArrayBase.constructor
   callee +8:24 Emitter.emitExpression -> @Emitter.emitExpression
 function inlineField(emitter: Emitter, expr: Node): FieldInfo | null -> @inlineField
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType FieldInfo.inline StructInfo.field TypeTable.isStruct TypeTable.stripNull nish_panic_index unwrapParens
   pointer emitter: size=480 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
@@ -4967,7 +4967,7 @@ function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | nu
   calls: TypeTable.isRanged TypeTable.rangeLo intBits isFloat isInteger numericLiteralValue unwrapParens
   pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer constant: size=112 writesThrough=false captured=false
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.rangeLo#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.rangeLo#0
   stackSites=0 stackLocals=0
   local +0:9 literal: Node (const)
   callee +0:19 unwrapParens -> @unwrapParens

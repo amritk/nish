@@ -98,7 +98,7 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -3793,7 +3793,7 @@ import Array.prototype.map from "nish/array" -> generic function map
 function elementNotes(table: TypeTable, fn: ExternalFunction): string -> @elementNotes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isRanged TypeTable.rangeHi TypeTable.rangeLo elementNote nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
-  pointer table: size=232 writesThrough=false captured=false passedTo=elementNote#1 TypeTable.isRanged#0 TypeTable.rangeLo#0 TypeTable.rangeHi#0 elementNote#1
+  pointer table: size=240 writesThrough=false captured=false passedTo=elementNote#1 TypeTable.isRanged#0 TypeTable.rangeLo#0 TypeTable.rangeHi#0 elementNote#1
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 notes: string[] (const)
@@ -3812,7 +3812,7 @@ function elementNote(program: CheckedProgram, table: TypeTable, t: i32): string 
   escaping: t
   calls: TypeTable.kindOf TypeTable.refOf cStructName cType holdsLink inlineElementStruct nish_str_concat
   pointer program: size=1016 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 inlineElementStruct#1 cType#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 inlineElementStruct#1 cType#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
   local +3:9 elem: i32 (const)
@@ -3895,7 +3895,7 @@ function structFieldTypes(compilation: Compilation): i32[] -> @structFieldTypes
 function prototypeComment(table: TypeTable, fn: ExternalFunction): string -> @prototypeComment
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cAliasReason cFunctionName elementNotes nish_str_concat tsSignatureLine
-  pointer table: size=232 writesThrough=true captured=true passedTo=tsSignatureLine#0 elementNotes#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=tsSignatureLine#0 elementNotes#0
   pointer fn: size=32 writesThrough=false captured=false passedTo=elementNotes#1
   stackSites=0 stackLocals=0
   local +0:9 name: CName (const)
