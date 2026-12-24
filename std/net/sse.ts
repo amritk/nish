@@ -48,8 +48,8 @@
  * that code from then on and `feed` takes nothing.
  *
  * **What it costs.** The constructor allocates one buffer of `maxEventBytes`
- * plus the longest type, and three of `maxLineBytes` for the id; no call but
- * `lastEventId` allocates after that, however long the stream runs.
+ * plus the longest type, and three of `maxLineBytes` for the id. After that only
+ * `lastEventId` allocates: a string when it answers an id, nothing on null.
  *
  * **What it does not do.** The bytes are answered as they were sent: a
  * sequence that is not UTF-8 is not replaced with U+FFFD, as a browser would.
