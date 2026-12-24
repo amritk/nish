@@ -15956,6 +15956,8 @@ const RETURNED_SORT_OR_WRAP_DECLARED = [
     ["tests/cases/cls_implements.ts", "cls_implements.ll"],
     ["tests/cases/mem_stack_escape.ts", "mem_stack_escape.ll"],
     ["tests/cases/obj_spread_order.ts", "obj_spread_order.ll"],
+    ["tests/cases/dbg_generic.ts", "dbg_generic.ll"],
+    ["tests/cases/generic_interface_class_arg.ts", "generic_interface_class_arg.ll"],
   ].map(([program, file]) => ({
     program,
     file,
@@ -15968,6 +15970,15 @@ const RETURNED_SORT_OR_WRAP_DECLARED = [
     changelog: RETURNED_SORT_OR_WRAP,
     why: "the arrays a call sorts and answers a number about are not kept by it, so they are made in the frame, not in the arena",
   },
+  ...[
+    ["tests/link/crypto_hkdf/main.ts", "checks.ll"],
+    ["tests/link/crypto_hkdf_f64/main.ts", "checks.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: RETURNED_SORT_OR_WRAP,
+    why: "the salt `hkdfSalt` hands back is only read by the call it goes to, so an empty one is made in the frame, not in the arena",
+  })),
   ...[
     ["tests/cases/arr_sort_loop.ts", "arr_sort_loop.ll"],
     ["tests/cases/arr_sort_loop_again.ts", "arr_sort_loop_again.ll"],

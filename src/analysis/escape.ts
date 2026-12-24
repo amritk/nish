@@ -1051,7 +1051,10 @@ class EscapeAnalysis {
       followed.settled = held.settled
       return followed
     }
-    return new Outcome(FLOW_LEAKS, true, held.escapes)
+    // Locals assigned to each other with no call between (`t = a; a = b; b = t`)
+    // are not followed round: only a call's result assigned back to its own
+    // argument is (`answeredOutcome`).
+    return new Outcome(FLOW_LEAKS, true, held.escapes || pending)
   }
 
   /**
@@ -1594,9 +1597,9 @@ class EscapeAnalysis {
     const depth = toI32(visiting.length)
     for (let i = 0; i < visiting.length; i++) {
       if (visiting[i] === v) {
-        // `x = f(x)` and two locals assigned to each other come back here. The
-        // re-entry adds nothing: the walk that entered `v` joins every use of
-        // it, so the local the walk began with has them all.
+        // `x = f(x)` comes back here. The re-entry adds nothing: the walk that
+        // entered `v` joins every use of it, so the local the walk began with
+        // has them all. A plain `x = y` back into it is `useOutcome`'s to refuse.
         this.reliedOn = Math.min(this.reliedOn, i)
         return new Outcome(FLOW_LOCAL, true, false)
       }
