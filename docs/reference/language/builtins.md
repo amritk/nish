@@ -1656,6 +1656,11 @@ each of the six calls that take one (`tests/link/region_capture_refused`,
 the six reads none of `f`'s own locals either, as in any arrow inside an arrow
 (NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
 arrows read its locals as any function's do.
+A function parameter of the function around the arrow is refused the same way,
+and it is not a value, so unlike a local it cannot come in as `arg` either
+(`tests/link/region_capture_function_param`). A call of it made outside the
+arrow can hand in its answer as `arg` when that is a number, a `boolean` or an
+`enum` (`tests/link/region_capture_function_param_fixes`).
 So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,

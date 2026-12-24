@@ -3881,6 +3881,7 @@ struct CheckContext (class) size=464 align=8 exported
   method errorOnce -> @CheckContext.errorOnce
   method errorOnceFix -> @CheckContext.errorOnceFix
   method capturesOuter -> @CheckContext.capturesOuter
+  method outerFunction -> @CheckContext.outerFunction
   method arrowMode -> @CheckContext.arrowMode
   method errorType -> @CheckContext.errorType
   method textOf -> @CheckContext.textOf
@@ -4101,6 +4102,17 @@ function CheckContext.capturesOuter(this: CheckContext, name: string): boolean -
   callee +1:11 Scope.lookup -> @Scope.lookup
   local +5:16 bindings: FunctionBindings (const)
   callee +6:11 FunctionBindings.get -> @FunctionBindings.get
+function CheckContext.outerFunction(this: CheckContext, name: string): FunctionSig | null -> @CheckContext.outerFunction [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: FunctionBindings.get Scope.lookup
+  pointer this: size=464 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:16 scope: Scope (const)
+  callee +1:11 Scope.lookup -> @Scope.lookup
+  local +5:16 bindings: FunctionBindings (const)
+  local +6:13 bound: FunctionSig | null (const)
+  callee +6:21 FunctionBindings.get -> @FunctionBindings.get
 function CheckContext.arrowMode(this: CheckContext): i32 -> @CheckContext.arrowMode [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=464 writesThrough=false captured=false

@@ -5,11 +5,7 @@
 // in the region, which is what refuses any other type.
 import { enter, enterWith, free, regionWith } from "nish:region"
 import { write } from "nish:io"
-
-enum Color {
-  Red,
-  Green,
-}
+import { Color, isBig, paint, twice } from "./answers"
 
 class Item {
   size: i32
@@ -34,10 +30,6 @@ class Flag {
   }
 }
 
-const twice = (n: i32): i32 => n * 2
-const isBig = (n: i32): boolean => n > 10
-const paint = (n: i32): Color => (n > 10 ? Color.Green : Color.Red)
-
 /** Hands each answer in as `regionWith`'s argument, and the region keeps it. */
 const throughRegion = (n: i32, size: (n: i32) => i32, test: (n: i32) => boolean, pick: (n: i32) => Color): void => {
   const item = regionWith(size(n), (s: i32): Item => new Item(s))
@@ -55,21 +47,18 @@ const throughRegion = (n: i32, size: (n: i32) => i32, test: (n: i32) => boolean,
 /** Hands each answer in as `enterWith`'s argument, and the root keeps it. */
 const throughEnter = (n: i32, size: (n: i32) => i32, test: (n: i32) => boolean, pick: (n: i32) => Color): void => {
   const item = regionWith(0, (s: i32): Item => new Item(s))
-  const a: i32 = enterWith(item, size(n), (root: Item, s: i32): i32 => {
+  const kept: i32 = enterWith(item, size(n), (root: Item, s: i32): i32 => {
     root.size = s
-    return 0
+    return root.size
   })
-  const b: i32 = enterWith(item, test(n), (root: Item, big: boolean): i32 => {
-    root.big = big
-    return 0
+  const big: boolean = enterWith(item, test(n), (root: Item, on: boolean): boolean => {
+    root.big = on
+    return root.big
   })
-  const c: i32 = enterWith(item, pick(n), (root: Item, color: Color): i32 => {
+  const green: boolean = enterWith(item, pick(n), (root: Item, color: Color): boolean => {
     root.color = color
-    return 0
+    return root.color === Color.Green
   })
-  const kept: i32 = enter(item, (root: Item): i32 => root.size)
-  const big: boolean = enter(item, (root: Item): boolean => root.big)
-  const green: boolean = enter(item, (root: Item): boolean => root.color === Color.Green)
   write(`enterWith ${kept} ${big} ${green}\n`)
   free(item)
 }

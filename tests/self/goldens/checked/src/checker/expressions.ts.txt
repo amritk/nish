@@ -3751,11 +3751,12 @@ import wideLiteralFits from "./constants" -> function @wideLiteralFits
 import nullableOfChecked from "./annotations" -> function @nullableOfChecked
 import resolveType from "./annotations" -> function @resolveType
 import captureOuter from "./generics" -> function @captureOuter
-import noCaptureMessage from "./generics" -> function @noCaptureMessage
 import checkGenericCall from "./generics" -> function @checkGenericCall
+import isRegionOuterFunction from "./generics" -> function @isRegionOuterFunction
 import outerFunctionMessage from "./generics" -> function @outerFunctionMessage
 import refuseOnce from "./generics" -> function @refuseOnce
 import thisCaptureMessageFor from "./generics" -> function @thisCaptureMessageFor
+import uncapturedWriteMessage from "./generics" -> function @uncapturedWriteMessage
 import asyncBuiltinOf from "../features/async/check" -> function @asyncBuiltinOf
 import AWAIT_CALL_MESSAGE from "../features/async/check" -> const AWAIT_CALL_MESSAGE
 import checkAsyncBuiltin from "../features/async/check" -> function @checkAsyncBuiltin
@@ -4602,15 +4603,15 @@ function isCapture(ctx: CheckContext, local: Local | null): boolean -> @isCaptur
 function refuseOuterWrite(ctx: CheckContext, target: Node): i32 -> @refuseOuterWrite
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via captureWriteRemedy
-  calls: CheckContext.arrowMode callCaptureWriteMessage captureWriteMessage captureWriteRemedy noCaptureMessage refuseOnce taskCaptureWriteMessage valueCaptureWriteMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.arrowMode#0 refuseOnce#0
+  calls: CheckContext.arrowMode callCaptureWriteMessage captureWriteMessage captureWriteRemedy refuseOnce taskCaptureWriteMessage uncapturedWriteMessage valueCaptureWriteMessage
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.arrowMode#0 uncapturedWriteMessage#0 refuseOnce#0
   pointer target: size=40 writesThrough=false captured=false passedTo=captureWriteRemedy#1 refuseOnce#1
   stackSites=0 stackLocals=0
   local +0:9 mode: i32 (const)
   callee +0:16 CheckContext.arrowMode -> @CheckContext.arrowMode
   local +1:9 arrow: FunctionSig | null (const)
   local +2:7 message: string (let)
-  callee +2:17 noCaptureMessage -> @noCaptureMessage
+  callee +2:17 uncapturedWriteMessage -> @uncapturedWriteMessage
   callee +4:15 taskCaptureWriteMessage -> @taskCaptureWriteMessage
   callee +6:15 captureWriteMessage -> @captureWriteMessage
   callee +6:48 captureWriteRemedy -> @captureWriteRemedy
@@ -4664,30 +4665,33 @@ function checkUnary(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
 function checkIncrement(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkIncrement
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
-  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.constant Scope.clearNarrowing Scope.lookup TypeTable.baseOf TypeTable.typeName checkExpression clearPaths isCapture isNumeric nish_str_concat refuseOuterWrite
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0 CheckContext.capturesOuter#0 isCapture#0 refuseOuterWrite#0 CheckContext.errorType#0 CheckContext.errorType#0 clearPaths#0
+  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.constant Scope.clearNarrowing Scope.lookup TypeTable.baseOf TypeTable.typeName checkExpression clearPaths isCapture isNumeric isRegionOuterFunction nish_str_concat refuseOuterWrite
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 isRegionOuterFunction#0 refuseOuterWrite#0 checkExpression#0 CheckContext.errorType#0 CheckContext.capturesOuter#0 isCapture#0 refuseOuterWrite#0 CheckContext.errorType#0 CheckContext.errorType#0 clearPaths#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 Scope.lookup#0 Scope.clearNarrowing#0 clearPaths#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.lookup#0 checkExpression#2 Scope.lookup#0 Scope.clearNarrowing#0 clearPaths#2
   stackSites=0 stackLocals=0
   local +0:9 target: Node (const)
   callee +5:12 CheckContext.errorType -> @CheckContext.errorType
-  local +10:9 type: i32 (const)
-  callee +10:16 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +10:33 checkExpression -> @checkExpression
-  callee +14:8 isNumeric -> @isNumeric
-  callee +15:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +17:69 TypeTable.typeName -> @TypeTable.typeName
-  local +21:11 local: Local | null (const)
-  callee +21:19 Scope.lookup -> @Scope.lookup
-  callee +22:28 CheckContext.capturesOuter -> @CheckContext.capturesOuter
-  callee +22:63 isCapture -> @isCapture
-  callee +23:14 refuseOuterWrite -> @refuseOuterWrite
-  callee +26:11 CheckedProgram.constant -> @CheckedProgram.constant
-  callee +27:16 CheckContext.errorType -> @CheckContext.errorType
-  local +32:13 what: string (const)
-  callee +33:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +35:5 Scope.clearNarrowing -> @Scope.clearNarrowing
-  callee +36:5 clearPaths -> @clearPaths
+  callee +9:7 Scope.lookup -> @Scope.lookup
+  callee +9:45 isRegionOuterFunction -> @isRegionOuterFunction
+  callee +10:12 refuseOuterWrite -> @refuseOuterWrite
+  local +15:9 type: i32 (const)
+  callee +15:16 TypeTable.baseOf -> @TypeTable.baseOf
+  callee +15:33 checkExpression -> @checkExpression
+  callee +19:8 isNumeric -> @isNumeric
+  callee +20:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +22:69 TypeTable.typeName -> @TypeTable.typeName
+  local +26:11 local: Local | null (const)
+  callee +26:19 Scope.lookup -> @Scope.lookup
+  callee +27:28 CheckContext.capturesOuter -> @CheckContext.capturesOuter
+  callee +27:63 isCapture -> @isCapture
+  callee +28:14 refuseOuterWrite -> @refuseOuterWrite
+  callee +31:11 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +32:16 CheckContext.errorType -> @CheckContext.errorType
+  local +37:13 what: string (const)
+  callee +38:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +40:5 Scope.clearNarrowing -> @Scope.clearNarrowing
+  callee +41:5 clearPaths -> @clearPaths
 function writesLeft(op: string): boolean -> @writesLeft [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: op
