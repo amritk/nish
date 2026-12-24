@@ -13903,6 +13903,33 @@ if (dealtHere("nishRunner")) {
   }
 }
 
+// ---- Paths only one runner creates ---------------------------------------------------
+// tests/run.js builds a link program in `build/test/link/<name>/`, and
+// tests/nish/run.ts builds it elsewhere and creates only `build/test/`. A
+// program that opens a file under the first directory passes here and fails in
+// CI's `runner` job, which runs on the Release PR alone.
+if (dealtHere("nishRunner")) {
+  const sources = ["cases", "link"].flatMap((dir) =>
+    fs
+      .readdirSync(path.join(root, "tests", dir), { recursive: true })
+      .filter((file) => file.endsWith(".ts"))
+      .map((file) => path.join("tests", dir, file))
+  )
+  const named = sources.flatMap((file) =>
+    fs
+      .readFileSync(path.join(root, file), "utf8")
+      .split("\n")
+      .flatMap((line, i) =>
+        line.includes("build/test/link") && !/^\s*(?:\/\/|\/?\*)/.test(line) ? [`${file}:${i + 1}: ${line.trim()}`] : []
+      )
+  )
+  check(
+    "nish-runner: no test program names `build/test/link`, a directory only tests/run.js creates",
+    sources.length > 0 && named.length === 0,
+    `write under \`build/test/\` itself instead:\n${named.join("\n")}`
+  )
+}
+
 // ---- The Nish runner's deal ----------------------------------------------------------
 // The section above built `build/nish-runner` in this shard; these read the deal it makes from `tests/runner-costs.json`
 // through `--list`, which runs nothing, and the `TIME` lines that table is
@@ -21396,6 +21423,49 @@ if (dealtHere("cryptoChecks")) {
         "ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts",
         x25519Drifted.length === 0,
         `differs from the module: ${x25519Drifted.join(", ")}`
+      )
+
+      // ct_asm_p256's fiat functions are the module's put through the same
+      // rewrite: the length guard dropped and each `a[i]` written through
+      // `nish:unsafe`. `mulHigh` is in that text, so a copy that goes back to a
+      // high product of its own fails here. `p256FiatSelectznz` (a loop there,
+      // unrolled in the module), the point operations, the table reads and the
+      // safegcd updates are a different shape and are not in the list. Three of
+      // these arrows put their body on the line after the `=>`, where
+      // `x25519Body` would stop at the signature, so `p256Body` reads on.
+      const p256Body = (source, name) =>
+        source.match(new RegExp(`\\nconst ${name} = [^\\n]*=>\\n(?: [^\\n]*\\n)+`))?.[0] ?? x25519Body(source, name)
+      const p256Module = moduleSource.replace(/\nexport const /g, "\nconst ")
+      const p256Fixture = fixtureSource.replace(/\nexport const /g, "\nconst ")
+      const p256Drifted = [
+        "p256FiatAddcarryxU32",
+        "p256FiatSubborrowxU32",
+        "p256FiatMulxU32",
+        "p256FiatCmovznzU32",
+        "p256FiatWord64",
+        "p256FiatAddcarryxU64",
+        "p256FiatAddcarryxU64Out2",
+        "p256FiatSubborrowxU64",
+        "p256FiatSubborrowxU64Out2",
+        "p256FiatCmovznzU64",
+        "p256FiatMul",
+        "p256FiatSquare",
+        "p256FiatAdd",
+        "p256FiatSub",
+        "p256FiatScalarMul",
+        "p256FiatScalarAdd",
+      ].filter((name) => {
+        const copy = p256Body(p256Fixture, name)
+        const want = p256Body(p256Module, name)
+          ?.replace(/\n {2}if \(toI32\([^\n]*\.length\) < \d+[^\n]*\{\n {4}return[^\n]*\n {2}\}/g, "")
+          .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
+          .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
+        return copy === undefined || want === undefined || copy !== want
+      })
+      check(
+        "ct_asm: ct_asm_p256's fiat copies match std/crypto/p256.ts",
+        p256Drifted.length === 0,
+        `differs from the module: ${p256Drifted.join(", ")}`
       )
 
       // ct_asm_mlkem's copies keep std/crypto/mlkem.ts's names, text and
@@ -71849,6 +71919,78 @@ if (selects("gfx-page-scope")) {
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
+}
+
+// --- a server that serves no files needs no fs.read ---
+// `std/net/static.ts` reads files; `HttpServer` and `HttpHandler` do not, so a
+// policy, a sandbox and a dependency's grant can each leave `fs.read` out.
+if (selects("net-server-capabilities")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-server-caps-"))
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+    fs.writeFileSync(path.join(dir, rel), text)
+  }
+  const serves = {
+    HttpServer: [
+      'import { HttpServer, HttpServerLimits } from "nish/net/http-server"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const server = new HttpServer(new HttpServerLimits(), router)",
+      "  while (server.ready()) {",
+      "    server.end(server.take())",
+      "  }",
+      "  return server.connections()",
+      "}",
+      "",
+    ],
+    HttpHandler: [
+      'import { HandlerLimits, HttpHandler } from "nish/net/handler"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const handler = new HttpHandler(new HandlerLimits(), -1, router)",
+      "  const r = handler.take()",
+      "  if (r !== null) {",
+      "    handler.end(r)",
+      "  }",
+      "  return handler.connections()",
+      "}",
+      "",
+    ],
+  }
+  for (const [name, lines] of Object.entries(serves)) {
+    const served = name.toLowerCase()
+    put(`${served}/node_modules/${served}/package.json`, `${JSON.stringify({ name: served, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } })}\n`)
+    put(`${served}/node_modules/${served}/index.ts`, lines.join("\n"))
+    put(
+      `${served}/package.json`,
+      `${JSON.stringify({ name: "app", private: true, nish: { capabilities: { dependencies: { [served]: ["net", "unsafe"] } } } })}\n`
+    )
+    put(`${served}/main.ts`, `import { run } from "${served}"\n\nexport const main = (): i32 => run()\n`)
+    for (const [how, flags] of [
+      ["--deny fs.read", ["--deny", "fs.read"]],
+      ["--sandbox --allow net,clock", ["--sandbox", "--allow", "net,clock"]],
+      ["a dependency grant without fs.read", []],
+    ]) {
+      const label = `net-server-capabilities: a program that uses ${name} and serves no files links under ${how}`
+      if (flags[0] === "--sandbox" && process.platform !== "linux") {
+        skip(`${label} (--sandbox confines a Linux process)`)
+        continue
+      }
+      const res = spawnSync(
+        NISH,
+        withAllowPanics(NISH, [path.join(dir, served, "main.ts"), ALLOW_PANICS, "--link", path.join(dir, served, "app"), "--profile", "debug", ...flags]),
+        { cwd: root, encoding: "utf8" }
+      )
+      check(label, res.status === 0, shown(res))
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true })
 }
 
 summarise()
