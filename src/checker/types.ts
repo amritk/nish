@@ -1178,10 +1178,12 @@ export class TypeTable {
   }
 
   /**
-   * The tag of class `cls` in `Dyn<iface>`'s set, adding the class at the end
-   * of the set the first time a conversion names it.
+   * Adds class `cls` to `Dyn<iface>`'s set. The set is kept in the order the
+   * classes were declared, as a hand-written `kind` numbers them, so neither a
+   * tag nor the order of a dispatcher's arms depends on which conversion the
+   * checker met first. A class's tag is final once every body has checked.
    */
-  addDynMember(iface: i32, cls: i32): i32 {
+  addDynMember(iface: i32, cls: i32): void {
     let at = this.dynIfaces.indexOf(iface)
     if (at < 0) {
       this.dynIfaces.push(iface)
@@ -1190,12 +1192,16 @@ export class TypeTable {
       at = this.dynIfaces.length - 1
     }
     const members = this.dynMembers[at]
-    const known = members.indexOf(cls)
-    if (known >= 0) {
-      return known + 1
+    if (members.indexOf(cls) >= 0) {
+      return
     }
     members.push(cls)
-    return members.length
+    let i = members.length - 1
+    while (i > 0 && members[i - 1] > cls) {
+      members[i] = members[i - 1]
+      members[i - 1] = cls
+      i = i - 1
+    }
   }
 
   /** The classes converted to `Dyn<iface>`, in tag order; empty for none. */

@@ -7,8 +7,8 @@
 //
 // The set is the classes that reach the call's own place (`places.ts`), so a
 // class converted somewhere else is neither an arm here nor a reason to refuse
-// the call. The *tags* are dealt per interface, in the order the program
-// converts its classes (`TypeTable.addDynMember`): a `Dyn<I>` is then one value
+// the call. The *tags* are dealt per interface, in the order the
+// program declares its classes (`TypeTable.addDynMember`): a `Dyn<I>` is then one value
 // wherever it flows, and copying it between places converts nothing. A program
 // that converts one class to an interface has no tag at all, and calls it directly.
 
