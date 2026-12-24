@@ -228,7 +228,7 @@ vector's `check` and `mutate` rerun on `contracts/rfc8439-chacha20-poly1305.json
 
 ## WP41 S4 — a cheaper wasm32 lowering for mulHigh, with one middle-column product left unmasked
 
-Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "Decisions" (the wasm32 lowering row). A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. PR 1808 is merged. Held while the WP57 run ([issue 3905](https://github.com/amritk/nish/issues/3905)) or [PR 3822](https://github.com/amritk/nish/pull/3822) holds `src/codegen/builtins.ts`. It touches `src/`, not `std/`, so it can run alongside S2 and S3; it shares `tests/nish-cmp.js` and the goldens with them, so whichever merges second takes in `main` and regenerates.
+Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "Decisions" (the wasm32 lowering row). A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. PR 1808 is merged. The hold on `src/codegen/builtins.ts` is lifted: the WP57 stage merged as [PR 3952](https://github.com/amritk/nish/pull/3952), and the owner approved starting beside [PR 3822](https://github.com/amritk/nish/pull/3822), which is still open and edits other parts of that file and of `docs/IR_COOKBOOK.md`. It touches `src/`, not `std/`, so it can run alongside S2 and S3; it shares `tests/nish-cmp.js` and the goldens with them, so whichever merges second takes in `main` and regenerates.
 
 **Owns:** `src/codegen/builtins.ts`, `tests/run.js`, `tests/cases/mul_high_*`, `tests/self/goldens/**`, `tests/differential/goldens/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/cookbook/builtin-mul-high-wasm32.*`, `docs/IR_COOKBOOK.md`, `docs/wp41-mul-high.md`, `.claude/plans/wp41-mul-high.plan.md`
 
