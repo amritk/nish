@@ -4,7 +4,7 @@
 // process; it prints one JSON line. argv[2] is the page module, a copy whose
 // optional files each push their name onto `pageFiles` when they run, and
 // argv[3] the scenario.
-import { fakePage, gfxModule } from "./fake-page.mjs"
+import { fakePage, gfxModule, settle } from "./fake-page.mjs"
 
 const [, , pageUrl, scenario] = process.argv
 /** What each scenario's game keeps and draws; `gpu: false` is a browser with no adapter. */
@@ -101,12 +101,6 @@ const game = {
   ...module,
 }
 const errors = []
-/** Every settled promise's turn, a file's import included. */
-const settle = async () => {
-  for (let i = 0; i < 20; i++) {
-    await new Promise(setImmediate)
-  }
-}
 const answer = {}
 let running = null
 try {
