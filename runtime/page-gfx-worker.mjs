@@ -326,6 +326,9 @@ export const startGfxWorker = async (canvas, wasmUrl, options = {}) => {
 // ---- The worker's side. startGfx runs as it does on a page, so what it asks of
 // a page is stood in for: the canvas's box, the ratio and the ResizeObserver.
 
+/** A 60 Hz display's frame and a little more: past it, an animation frame is late. */
+const OVERDUE_MS = 20;
+
 /** Runs the game of the page's `start` message. */
 const runGame = async (start) => {
   const { canvas } = start;
@@ -394,11 +397,12 @@ const runGame = async (start) => {
     }
   };
   // A browser holds a worker's animation frames while the GPU is behind, and lets
-  // them go in pairs once it has caught up. So a turn that found the GPU busy
-  // is taken again when the GPU finishes, if no animation frame came first.
+  // them go in pairs once it has caught up. So when the GPU finishes, a turn that
+  // found it busy is taken again, and so is one whose frame is overdue.
   const next = globalThis.requestAnimationFrame.bind(globalThis);
   let waiting = null;
   let drew = false;
+  let turned = 0;
   const turn = (now) => {
     const frame = waiting;
     if (frame === null) {
@@ -406,6 +410,7 @@ const runGame = async (start) => {
     }
     waiting = null;
     drew = false;
+    turned = performance.now();
     before();
     frame(now);
     after();
@@ -420,8 +425,9 @@ const runGame = async (start) => {
     const done = onSubmittedWorkDone.call(this);
     // Two turns of the microtask queue: the loop's own answer to `done` is first.
     done.then(() => Promise.resolve()).then(() => {
-      if (!drew) {
-        turn(performance.now());
+      const now = performance.now();
+      if (!drew || now - turned > OVERDUE_MS) {
+        turn(now);
       }
     });
     return done;
