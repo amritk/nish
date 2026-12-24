@@ -146,7 +146,7 @@ export const isSecretPayload = (ctx: CheckContext, type: i32): boolean => {
   if (!table.isStruct(type) || table.isSecret(type)) {
     return false
   }
-  const info = ctx.program.struct(table.nameOf(type))
+  const info = ctx.program.structByType(type)
   if (info === null || info.fields.length === 0) {
     return false
   }
@@ -384,7 +384,7 @@ const writtenType = (ctx: CheckContext, node: Node, scope: Scope): i32 => {
   if (receiver < 0) {
     return -1
   }
-  const info = ctx.program.struct(ctx.table.nameOf(ctx.table.stripNull(receiver)))
+  const info = ctx.program.structByType(ctx.table.stripNull(receiver))
   if (info === null) {
     return -1
   }
@@ -1383,7 +1383,7 @@ class SecretFlow {
     if (type < 0) {
       return -1
     }
-    const info = program.struct(this.ctx.table.nameOf(this.ctx.table.stripNull(type)))
+    const info = program.structByType(this.ctx.table.stripNull(type))
     if (info === null) {
       return -1
     }

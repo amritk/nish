@@ -1460,7 +1460,7 @@ const internPath = (walk: BoundsWalk, root: Local, fields: string[]): Local | nu
     if (!table.isStruct(type)) {
       return null
     }
-    const info = program.struct(table.nameOf(type))
+    const info = program.structByType(type)
     if (info === null) {
       return null
     }
@@ -1499,7 +1499,7 @@ const declaredPathType = (ctx: CheckContext, expr: Node, fields: string[], links
   if (below < 0 || !table.isStruct(below)) {
     return -1
   }
-  const info = program.struct(table.nameOf(below))
+  const info = program.structByType(below)
   if (info === null) {
     return -1
   }
