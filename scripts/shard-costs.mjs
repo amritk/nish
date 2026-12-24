@@ -337,6 +337,7 @@ const RECOGNIZERS = {
   http2: /^net_http2_cleartext: /,
   tlsClient: /^net_tls_client_tcp: /,
   tlsRsa: /^net_tls_rsa_server: /,
+  netWindowS4: /^net_window_s4: /,
   diagnostics: /^(diagnostics|codes|union_scale|security-scope|dbg_locals|-g|objdump)[: ]/,
   performance: /^(performance|mem_loop_scope|perf_bounds_toi32_user)[: ]/,
   memAwfy: /^mem_awfy: /,

@@ -1159,6 +1159,8 @@ seven rounds, against +2.2% and −3.7% for a byte-identical copy) and up
 12.7% at 4,096 (copy +2.6%), where the slots no longer touch 4,096 cold
 buffers. `net_http1_server` runs its whole plain section on one buffer.
 
+**Behind Vite.** [`vite-route/`](vite-route/README.md) times a server route answered by a Nish addon against the same route in JavaScript.
+
 **Against other servers.** [`http-twins/`](http-twins/README.md) holds ten
 servers that answer what this one answers, byte for byte, on other runtimes:
 `node:http`, uWebSockets.js, `Bun.serve`, Elysia and Hono on Bun, Go's
