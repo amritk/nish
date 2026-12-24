@@ -206,14 +206,13 @@ const holdsBuilderIn = (
   if (!table.isStruct(type)) {
     return false
   }
-  const name = table.nameOf(type)
   for (const program of programs) {
-    const info = program.struct(name)
+    const info = program.structByType(type)
     if (info !== null) {
       return (
         info.builder ||
         info.fields.some((field) => holdsBuilderIn(programs, table, field.type, closures, seen)) ||
-        (info.implemented && implementerHolds(programs, table, name, closures, seen))
+        (info.implemented && implementerHolds(programs, table, info, closures, seen))
       )
     }
   }
@@ -221,21 +220,21 @@ const holdsBuilderIn = (
 }
 
 /**
- * Whether a class that implements the interface `name` holds a builder. The
+ * Whether a class that implements `iface` holds a builder. The
  * interface's own fields do not say so, and an `Error` gives its class back to
  * `findCause`, so what the class holds goes where the interface goes.
  */
 const implementerHolds = (
   programs: CheckedProgram[],
   table: TypeTable,
-  name: string,
+  iface: StructInfo,
   closures: boolean,
   seen: i32[]
 ): boolean => {
   for (const program of programs) {
     const holds = program.structList.some(
       (info) =>
-        info.implementsNames.indexOf(name) >= 0 && holdsBuilderIn(programs, table, info.type, closures, seen)
+        info.implementsInfos.indexOf(iface) >= 0 && holdsBuilderIn(programs, table, info.type, closures, seen)
     )
     if (holds) {
       return true
