@@ -740,7 +740,7 @@ and JSON-11 are accepted, all Low.
 | --- | --- |
 | `std/json-value.ts` | `JsonDocument`: `parse`, `parseRanged`, `parseText`, `parseTextRanged`, `close`, `closeRanged`, `duplicateKeys`, `duplicateKeysRanged`, `repeat`, `sortPending`, `sortPendingRanged`, `index`, `handle`, `newNode`, the readers (`kind` to `f64`, `unsigned`, `readNumber`), the ranges (`start`, `end`, `keyStart`, `keyEnd`, `hasValueRange`, `hasKeyRange`, `rangeArrays`, `ownRanges`, `keySlot`, `setRange`, `setKeyRange`), the builders (`new*`, `push`, `set`, `adoptable`, `append`, `moveSlots`, `moveKeyRanges`), `write`, `stringify`; the helpers `jsonValueGet`, `jsonValuePut`, `jsonValueRoom`, `jsonValueRoomI32`, `jsonValueCompareBytes` |
 | `std/json-equal.ts` | `jsonEqual` and its pair stack (`jsonEqualPair`, `jsonEqualLeft`, `jsonEqualRight`), `jsonEqualSortedMembers` (JSON-20 and JSON-21 only) |
-| `std/json.ts` | `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
+| `std/json.ts` | `JsonWriter.key`, `keyQuoted` and `string`, with `jsonWriterPutString`, `putPlain`, `putEscaped`, `wordEscapes`, `wordAt`, `byteAt` and `copyText`; `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
 
 ### Threat model
 
@@ -928,18 +928,19 @@ document's bytes exactly as `key` and `string` escape a string of them
 and stringBytes as key and string write it"; `tests/link/std_json_writer`,
 "bytes: every byte value, minified, as string and key write it" and the lines
 after it). A window outside its array is `JSON_WRITE_BAD_WINDOW` before
-anything is written (`std/json.ts:1739`, `jsonWriterWindowOk`, which `keyBytes` (`:1347`) and `stringBytes` (`:1390`) call; "bytes: a
+anything is written (`std/json.ts:1735`, `jsonWriterWindowOk`, which `keyBytes` (`:1343`) and `stringBytes` (`:1386`) call; "bytes: a
 negative offset" through "bytes: keyBytes refuses a negative offset").
 
 `key` and `string` test and copy a string's bytes four at a time
-(`wordEscapes`, `putPlain` and `jsonWriterPutString` in
-`std/json.ts`). The test may answer that a plain byte needs an escape, which
-sends the string to the per-byte loop. It must never pass a quote, a backslash
-or a control byte, which would end the string early or make the text invalid.
+(`wordEscapes`, `putPlain` and `putEscaped` in `std/json.ts`). The test may
+answer that a plain byte needs an escape, which only sends its word to the
+step that takes a byte at a time. It must never pass a quote, a backslash or a control byte,
+which would end the string early or make the text invalid.
 `tests/link/std_json_writer_plain` puts each of 44 byte kinds at every
-position of every length from 0 to 20 as `string`, `key` and `keyQuoted`, with
-exact room and with 1 to 8 bytes too few, and compares a hash of the text with
-one of `JSON.stringify`'s.
+position of every length from 0 to 20 as `string` and `key`, with exact room and
+with 1 to 8 bytes too few, and compares a hash of the text with one of
+`JSON.stringify`'s. `keyQuoted`, which copies what its caller has escaped, is
+held there on plain names of those lengths only.
 
 ### Tests
 
@@ -956,6 +957,7 @@ one of `JSON.stringify`'s.
 - `link/std_json_writer_plain: exits with 0 and stdout matches expected.out` and
   `link/std_json_writer_plain: main.ts under Node prints expected.out`, the
   four-byte escape test; `link/std_json_writer_arena: exits with 0 and stdout
-  matches expected.out`, the same writer in a request's arena.
+  matches expected.out`, the HTTP Arena `/json` body in a
+  buffer of every size up to one byte more than it needs.
 - `link/std_json_equal: exits with 0 and stdout matches expected.out` (JSON-20,
   JSON-21).

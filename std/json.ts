@@ -112,7 +112,7 @@
  * (`docs/wp26-stdlib.md` §4).
  */
 
-import { putDecimalI32, putDecimalI64, skipJsonPlain, tryCopyBytes } from "nish/bytes"
+import { putDecimalI32, putDecimalI64, skipJsonPlain, tryCopyBytes, trySetU32LE } from "nish/bytes"
 
 const JSON_BACKSPACE: i32 = 8
 const JSON_TAB: i32 = 9
@@ -1256,22 +1256,18 @@ export class JsonWriter {
       return
     }
     const sep: i32 = this.sep
-    if (sep === JSON_WRITER_SEP_NONE || sep === JSON_WRITER_SEP_COMMA) {
-      if (putPlain(this, name, sep === JSON_WRITER_SEP_COMMA ? JSON_COMMA : 0, JSON_COLON)) {
-        this.afterKey = true
-        return
-      }
+    if (sep !== JSON_WRITER_SEP_NONE && sep !== JSON_WRITER_SEP_COMMA) {
+      jsonWriterIndented(this, this.depth, name)
+      return
     }
-    if (sep !== JSON_WRITER_SEP_NONE) {
-      if (sep !== JSON_WRITER_SEP_COMMA) {
-        jsonWriterIndented(this, this.depth, name)
-        return
-      }
-      if (!jsonWriterPutByte(this, JSON_COMMA)) {
-        return
-      }
+    if (putPlain(this, name, sep === JSON_WRITER_SEP_COMMA ? JSON_COMMA : 0, JSON_COLON)) {
+      this.afterKey = true
+      return
     }
-    if (jsonWriterPutString(this, name) && jsonWriterPutByte(this, JSON_COLON)) {
+    if (sep === JSON_WRITER_SEP_COMMA && !jsonWriterPutByte(this, JSON_COMMA)) {
+      return
+    }
+    if (putEscaped(this, name) && jsonWriterPutByte(this, JSON_COLON)) {
       this.afterKey = true
     }
   }
@@ -1799,11 +1795,11 @@ const copyText = (buf: u8[], at: i32, text: string): i32 => {
   const cap: i32 = toI32(buf.length)
   let j: i32 = at
   let k: i32 = 0
-  while (k < n - 3 && j < cap - 3 && putWord(buf, j, wordAt(text, k))) {
+  while (k < n - 3 && j < cap - 3 && trySetU32LE(buf, j, wordAt(text, k))) {
     j += 4
     k += 4
   }
-  while (k < n && j >= 0 && j < cap) {
+  while (k < n && j < cap) {
     buf[j] = toU8(text.charCodeAt(k))
     j += 1
     k += 1
@@ -1847,22 +1843,6 @@ const wordEscapes = (x: u32): u32 => {
 }
 
 /**
- * Stores the four bytes of `x` at `buf[at]`; `false`, storing nothing, when
- * they do not fit. Each is masked because `toU8` clamps under Node.
- */
-const putWord = (buf: u8[], at: i32, x: u32): boolean => {
-  if (at < 0 || at >= toI32(buf.length) - 3) {
-    return false
-  }
-  const mask: u32 = 255
-  buf[at] = toU8(x & mask)
-  buf[at + 1] = toU8((x >>> 8) & mask)
-  buf[at + 2] = toU8((x >>> 16) & mask)
-  buf[at + 3] = toU8(x >>> 24)
-  return true
-}
-
-/**
  * `s` quoted at the cursor in one step, for a string with nothing to escape:
  * `lead` before the opening quote and `tail` after the closing one, each left
  * out when it is 0, which is how a key takes its comma and its colon along.
@@ -1888,7 +1868,7 @@ const putPlain = (w: JsonWriter, s: string, lead: i32, tail: i32): boolean => {
   }
   // Never outside these bounds; the test is what proves `stop` below.
   const rest: i32 = room - n
-  if (rest < 0 || rest >= cap - 3) {
+  if (rest < 0) {
     return false
   }
   // One past the text, where the closing quote goes, counted back from the end
@@ -1908,17 +1888,17 @@ const putPlain = (w: JsonWriter, s: string, lead: i32, tail: i32): boolean => {
     // less than eight, and the words between them in a longer one.
     const first: u32 = wordAt(s, 0)
     const last: u32 = wordAt(s, n - 4)
-    if ((wordEscapes(first) | wordEscapes(last)) !== 0 || !putWord(buf, at, first)) {
+    if ((wordEscapes(first) | wordEscapes(last)) !== 0 || !trySetU32LE(buf, at, first)) {
       return false
     }
     for (let k: i32 = 4; k < n - 4 && at < cap - 4; k += 4) {
       at += 4
       const x: u32 = wordAt(s, k)
-      if (wordEscapes(x) !== 0 || !putWord(buf, at, x)) {
+      if (wordEscapes(x) !== 0 || !trySetU32LE(buf, at, x)) {
         return false
       }
     }
-    if (stop < 4 || !putWord(buf, stop - 4, last)) {
+    if (stop < 4 || !trySetU32LE(buf, stop - 4, last)) {
       return false
     }
   } else if (n > 0) {
@@ -1962,10 +1942,13 @@ const putPlain = (w: JsonWriter, s: string, lead: i32, tail: i32): boolean => {
  * The cursor is a local and is stored back only when the whole string fits,
  * so a `JSON_WRITE_FULL` moves nothing.
  */
-const jsonWriterPutString = (w: JsonWriter, s: string): boolean => {
-  if (putPlain(w, s, 0, 0)) {
-    return true
-  }
+const jsonWriterPutString = (w: JsonWriter, s: string): boolean => putPlain(w, s, 0, 0) || putEscaped(w, s)
+
+/**
+ * `jsonWriterPutString` for a string `putPlain` has turned down: a step for
+ * each byte that needs an escape, and `JSON_WRITE_FULL` when it does not fit.
+ */
+const putEscaped = (w: JsonWriter, s: string): boolean => {
   const buf: u8[] = w.buf
   const cap: i32 = toI32(buf.length)
   const n: i32 = toI32(s.length)
@@ -1977,13 +1960,20 @@ const jsonWriterPutString = (w: JsonWriter, s: string): boolean => {
   buf[at] = toU8(JSON_QUOTE)
   at += 1
   let i: i32 = 0
+  let next: i32 = 0
   while (i < n) {
-    // Four plain bytes at once, so the text around an escape costs a word a step.
-    const x: u32 = wordAt(s, i)
-    if (wordEscapes(x) === 0 && i < n - 3 && at < cap - 3 && putWord(buf, at, x)) {
-      at += 4
-      i += 4
-      continue
+    // Four plain bytes at once, so the text around an escape costs a word a
+    // step. A word that holds an escape is written a byte at a time, and the
+    // next one is not looked at until all four are, so a string of escapes
+    // does not pay for a word at each of them.
+    if (i >= next && i < n - 3 && at < cap - 3) {
+      const x: u32 = wordAt(s, i)
+      if (wordEscapes(x) === 0 && trySetU32LE(buf, at, x)) {
+        at += 4
+        i += 4
+        continue
+      }
+      next = i + 4
     }
     const code: i32 = toI32(s.charCodeAt(i))
     i += 1
@@ -2042,9 +2032,8 @@ const JSON_PLAIN_RUN_MIN: i32 = 16
 /**
  * `jsonWriterPutString` over `bytes[off .. off + len)`, a window the caller
  * has checked: the same quotes and escapes, from the same three helpers, so
- * the two write the same bytes for the same text. The loop is its own rather
- * than shared with the string one, so that `string` and `key` keep the code
- * they had. A window of `JSON_PLAIN_RUN_MIN` bytes or more goes to
+ * the two write the same bytes for the same text. The loop is its own because
+ * one reads a `u8[]` and the other a `string`. A window of `JSON_PLAIN_RUN_MIN` bytes or more goes to
  * `jsonWriterPutRuns` instead.
  */
 const jsonWriterPutBytes = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean => {
