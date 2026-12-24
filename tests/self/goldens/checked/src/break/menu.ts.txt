@@ -2228,6 +2228,12 @@ function parseBreakSettings(text: string): BreakSettings -> @parseBreakSettings 
   local +2:12 i: i32 (let)
   callee +5:7 applySettingLine -> @applySettingLine
   callee +9:3 applySettingLine -> @applySettingLine
+function wallBrickX(col: i32): f64 -> @wallBrickX [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function wallBrickY(row: i32): f64 -> @wallBrickY [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function regrowSpread(): integer<0, 240> -> @regrowSpread
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -2540,13 +2546,15 @@ function knock(menu: BreakMenu, cell: i32): void -> @knock
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: cell
-  calls: menuRandom rasterAdd rasterSpawnParticle regrowSpread wallColour
+  calls: menuRandom rasterAdd rasterSpawnParticle regrowSpread wallBrickX wallBrickY wallColour
   pointer menu: size=248 writesThrough=true captured=false passedTo=menuRandom#0 menuRandom#0 menuRandom#0 menuRandom#0
   stackSites=0 stackLocals=0
   callee +0:40 menuRandom -> @menuRandom
   callee +0:60 regrowSpread -> @regrowSpread
   local +1:9 cx: f64 (const)
+  callee +1:19 wallBrickX -> @wallBrickX
   local +2:9 cy: f64 (const)
+  callee +2:19 wallBrickY -> @wallBrickY
   local +3:9 colour: i32 (const)
   callee +3:23 rasterAdd -> @rasterAdd
   callee +3:33 wallColour -> @wallColour
@@ -2661,25 +2669,34 @@ function wallColour(row: i32): i32 -> @wallColour [exported]
   stackSites=0 stackLocals=0
   callee +0:3 rasterDim -> @rasterDim
   callee +0:13 rasterHue -> @rasterHue
+function drawWallBrick(view: View, cell: i32, size: f64, colour: i32): void -> @drawWallBrick [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via bevelBrick
+  escaping: colour
+  calls: bevelBrick wallBrickX wallBrickY
+  pointer view: size=72 writesThrough=false captured=false passedTo=bevelBrick#0
+  stackSites=0 stackLocals=0
+  local +0:9 w: f64 (const)
+  local +1:9 h: f64 (const)
+  local +2:9 cx: f64 (const)
+  callee +2:19 wallBrickX -> @wallBrickX
+  local +3:9 cy: f64 (const)
+  callee +3:19 wallBrickY -> @wallBrickY
+  callee +4:3 bevelBrick -> @bevelBrick
 function menuDrawWall(menu: BreakMenu, view: View, alpha: f64): void -> @menuDrawWall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via bevelBrick
-  calls: bevelBrick clamp outCubic wallColour
+  sharedWrite: via drawWallBrick
+  calls: clamp drawWallBrick outCubic wallColour
   pointer menu: size=248 writesThrough=false captured=false
-  pointer view: size=72 writesThrough=false captured=false passedTo=bevelBrick#0
+  pointer view: size=72 writesThrough=false captured=false passedTo=drawWallBrick#0
   stackSites=0 stackLocals=0
   local +0:12 i: i32 (let)
   local +4:11 age: i32 (const)
   local +5:11 grown: f64 (const)
   callee +6:33 clamp -> @clamp
-  local +10:11 size: f64 (const)
-  callee +10:23 outCubic -> @outCubic
-  local +11:11 w: f64 (const)
-  local +12:11 h: f64 (const)
-  local +13:11 cx: f64 (const)
-  local +14:11 cy: f64 (const)
-  callee +15:5 bevelBrick -> @bevelBrick
-  callee +15:56 wallColour -> @wallColour
+  callee +10:5 drawWallBrick -> @drawWallBrick
+  callee +10:28 outCubic -> @outCubic
+  callee +10:45 wallColour -> @wallColour
 function drawBall(menu: BreakMenu, view: View, alpha: f64): void -> @drawBall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via glow

@@ -331,6 +331,10 @@ function exportsOf(instance, state) {
     fpsChoice: (index) => guarded(() => raw.fpsChoice(typedIn(index, "number", "fpsChoice: argument 1 (index)"))),
     /** ../../src/break/menu.ts: resolutionChoice(index: number): number */
     resolutionChoice: (index) => guarded(() => raw.resolutionChoice(typedIn(index, "number", "resolutionChoice: argument 1 (index)"))),
+    /** ../../src/break/menu.ts: wallBrickX(col: number): number */
+    wallBrickX: (col) => guarded(() => raw.wallBrickX(typedIn(col, "number", "wallBrickX: argument 1 (col)"))),
+    /** ../../src/break/menu.ts: wallBrickY(row: number): number */
+    wallBrickY: (row) => guarded(() => raw.wallBrickY(typedIn(row, "number", "wallBrickY: argument 1 (row)"))),
     /** ../../src/break/menu.ts: logoRelease(column: number): number */
     logoRelease: (column) => guarded(() => raw.logoRelease(typedIn(column, "number", "logoRelease: argument 1 (column)"))),
     /** ../../src/break/menu.ts: wallColour(row: number): number */
