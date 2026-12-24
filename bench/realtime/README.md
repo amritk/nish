@@ -430,6 +430,48 @@ Both checkouts linked with `--opt speed --cpu simd128`, `NISH_BENCH_BASE` at
 The budgets of the encoding and first-frame rows are now these readings, rounded
 up to the next 5.
 
+A cleanup of the page runtime followed that run, so the four rows it touches were
+run again on the stage's last code, with the same rounds:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Encoding a frame, here | frame | 320 µs | 320 (295 to 325) | 320 (285 to 375) | 9.313e-7 | 305 µs | OVER |
+| Encoding a frame, base | frame | 340 µs | 340 (295 to 390) | 345 (315 to 385) | 5 | 305 µs | OVER |
+| Garbage a frame, here | frame | 504.1 B | 504.1 (504.1 to 504.1) | 504.1 (504.1 to 504.1) | 0 | 64 B | OVER |
+| Garbage a frame, base | frame | 2929 B | 2929 (2929 to 2929) | 2929 (2929 to 2929) | 0 | 64 B | OVER |
+| First-paint download, here | download | 78.41 kB | 78.41 (78.41 to 78.41) | 78.41 (78.41 to 78.41) | 0 | 100 kB |  |
+| First-paint download, here | stripped | 57.74 kB | 57.74 (57.74 to 57.74) | 57.74 (57.74 to 57.74) | 0 | recorded, no budget |  |
+| First-paint download, base | download | 76.65 kB | 76.65 (76.65 to 76.65) | 76.65 (76.65 to 76.65) | 0 | 100 kB |  |
+| First-paint download, base | stripped | 56.96 kB | 56.96 (56.96 to 56.96) | 56.96 (56.96 to 56.96) | 0 | recorded, no budget |  |
+| Time to first frame, here | first frame | 668.3 ms | 665.6 (611.8 to 743.6) | 673.9 (614.6 to 759.2) | 8.235 | 615 ms | OVER |
+| Time to first frame, base | first frame | 685 ms | 690.4 (594 to 878.8) | 679.5 (586.9 to 847.6) | 10.91 | 615 ms | OVER |
+
+Both checkouts read slower than in the table above, the unchanged "base" by 27 µs
+and 61 ms, so the machine had slowed and both rows are over their new budgets.
+The budgets stay as they are. Against "base" the stage is 20 µs ahead in the
+encoding row and 16.7 ms ahead in the first-frame row, each outside its bands.
+
+### WP111 S6: what is left in a frame
+
+A CPU profile of the scene at 192x108 in the same Chromium, one sample each
+50 µs over 1,000 frames. Shares are of the time inside the animation-frame
+callback, which also holds the program's own functions:
+
+| Part | µs a frame | Share |
+| --- | --- | --- |
+| WebGPU's own calls: `submit` 32, `writeBuffer` 17, `getCurrentTexture` 14, `createView` 9, `beginRenderPass` 9 and four more | 97 | 39% |
+| The frame loop: `requestAnimationFrame` 32, `getGamepads` 19, `pollPads` 12, the wait on the GPU and the redraw test | 80 | 32% |
+| The replay's JavaScript: `flush` 12, `render` 6, `replay` 5, `beginPass` 4, `passesDrawable` 2 | 29 | 12% |
+| The program's wasm functions | 15 | 6% |
+| Everything under 0.5 percent, and the module's loader | 26 | 11% |
+
+The replay's own JavaScript is 29 µs of 247, so the encoding row can fall much
+further only by making fewer WebGPU calls or by doing less in the frame loop.
+Reading the gamepads costs 31 µs on a page that has none connected. A second
+profile took 286 µs a frame, with 41 µs on the gamepads and the same five calls
+at the top. The profiler slows what it samples, so take shares from this table
+and not a reading of a row.
+
 ### WP111 S6: `gfxStatic` was not shipped
 
 A draw marked `gfxStatic(true)` was to go into a render bundle that is made
