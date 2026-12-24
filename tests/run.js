@@ -68877,12 +68877,16 @@ if (!only || "schema".includes(only)) {
   // The generated checks against documents: one compiled program per harness.
   for (const [label, script] of [
     [
-      "schema: each tests/schema-corpus family decodes its valid instances and refuses the others at their pinned offsets",
+      "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets",
       path.join(root, "tests", "schema-corpus", "corpus.js"),
     ],
     [
       "schema: the JSON Schema Test Suite's typed groups agree with upstream, and left-out.txt lists the rest",
       path.join(root, "tests", "json-schema-suite", "drive.js"),
+    ],
+    [
+      "schema: each command and program of the guide page, run in an empty directory, gives what the page shows",
+      path.join(root, "tests", "schema", "guide.js"),
     ],
   ]) {
     const run = spawnSync(process.execPath, [script, "--nish", NISH], { encoding: "utf8", timeout: 300_000 })
@@ -69061,7 +69065,8 @@ if (!only || "schema".includes(only)) {
   // unions unions.json writes. schema_discriminator decodes the OpenAPI
   // discriminator discriminator.json writes and the flat class all-of.json
   // writes. schema_coerce repairs what the classes `--coerce` writes from
-  // coerce.json read.
+  // coerce.json read. schema_presence reads the flags `--presence` writes from
+  // presence.json.
   const beside = (file) =>
     fs.existsSync(path.join(fixtures, file)) ? fs.readFileSync(path.join(fixtures, file), "utf8") : ""
   for (const [linkCase, input, module] of [
@@ -69072,6 +69077,7 @@ if (!only || "schema".includes(only)) {
     ["schema_discriminator", "discriminator", "pets"],
     ["schema_discriminator", "all-of", "doc"],
     ["schema_coerce", "coerce", "order"],
+    ["schema_presence", "presence", "user"],
   ]) {
     const flags = beside(`${input}.args`).split(/\s+/).filter(Boolean)
     const linked = schema(
@@ -69245,8 +69251,8 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "a"], "--name needs <#pointer>=<Name>"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
-    [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
-    [["in.json", "-o", "new.ts", "--defs-only"], "--defs-only lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--root", "A", "--defs-only"], "--root names the class --defs-only leaves out; give one of them"],
+    [["in.json", "-o", "new.ts", "--defs-only", "--root", "A"], "--root names the class --defs-only leaves out; give one of them"],
     [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],

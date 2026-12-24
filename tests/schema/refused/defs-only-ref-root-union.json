@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "root"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "$defs": {
+    "B": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "b"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Node": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "oneOf": [
+            {
+              "$ref": "#"
+            },
+            {
+              "$ref": "#/$defs/B"
+            }
+          ]
+        }
+      },
+      "required": [
+        "n"
+      ]
+    }
+  }
+}

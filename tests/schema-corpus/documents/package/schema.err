@@ -1,0 +1,1 @@
+schema: schemas/package.schema.json: #/$defs/grant/items/pattern: `nish/regex` refuses the pattern: regex: lookahead is not supported at byte 99

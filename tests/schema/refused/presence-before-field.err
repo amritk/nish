@@ -1,0 +1,1 @@
+schema: refused/presence-before-field.json: #/properties/hasEmail: field `hasEmail` is also the --presence field of #/properties/email; --name #/properties/hasEmail=<name> settles it
