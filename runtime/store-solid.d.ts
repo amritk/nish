@@ -1,6 +1,6 @@
 /**
  * `nish/solid`: a Solid primitive over a `nish/vite` store
- * (docs/guide/using-nish/interop.md). `solid-js` 1 or 2 is a peer.
+ * (docs/guide/using-nish/store.md). `solid-js` 1 or 2 is a peer.
  */
 import type { Accessor } from "solid-js";
 import type { NishStore } from "./vite.js";

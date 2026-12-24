@@ -15,8 +15,8 @@ export interface NishViteOptions {
   /**
    * The entries that are stores, each a path from the root that `entries`
    * also names. A store entry's module gains `subscribe` and `version`, and
-   * its default export is a `NishStore`, under `vite serve` as in a build.
-   * Default: none.
+   * its default export is a `NishStore`, under `vite serve` as in a build
+   * (docs/guide/using-nish/store.md). Default: none.
    */
   store?: Record<string, NishStoreOptions>;
   /** The `nish` command. Default: this package's `bin/nish`. */

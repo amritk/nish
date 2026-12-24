@@ -1,6 +1,6 @@
 /**
  * `nish/vue`: a Vue composable over a `nish/vite` store
- * (docs/guide/using-nish/interop.md). `vue` 3 is a peer.
+ * (docs/guide/using-nish/store.md). `vue` 3 is a peer.
  */
 import type { ShallowRef } from "vue";
 import type { NishStore } from "./vite.js";

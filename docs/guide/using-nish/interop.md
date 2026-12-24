@@ -266,125 +266,14 @@ naming it:
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
-#### Sharing a module's state with a page: the `store` option
+An entry is one Nish file, besides the host modules it imports. One that
+imports another Nish file, the standard library's included, stops the build
+with `modules would be written`. `vite serve` does not check this.
 
-A Nish module keeps its state in its own memory, so a page cannot tell when a
-call changed it. Name the entry under `store`, and `nish/vite` makes its
-default export a store the page can subscribe to:
-
-```ts
-// src/counter.ts
-const COUNT = new Int32Array(1);
-
-export const count = (): i32 => COUNT[0];
-
-export const increment = (): void => {
-  const n: i32 = COUNT[0];
-  if (n >= 0 && n < 1000000) {
-    COUNT[0] = n + 1;
-  }
-};
-```
-
-```js
-// vite.config.js
-import nish from "nish/vite";
-
-export default {
-  plugins: [
-    nish({
-      entries: ["src/counter.ts"],
-      store: { "src/counter.ts": { readOnly: ["count"] } },
-    }),
-  ],
-};
-```
-
-`readOnly` names the exports that only read. It is required and may be empty.
-Every other export counts as a write. The module keeps its exports and gains
-two:
-
-- `subscribe(run)` calls `run` with the store at once, and again after each
-  call to a write. It returns the function that ends the subscription.
-- `version()` is a number that moves with each call to a write.
-
-This is the store contract of Svelte, whose `derived` reads it directly:
-
-```svelte
-<script>
-  import { derived } from "svelte/store";
-  import counter from "./counter.ts";
-
-  const count = derived(counter, (m) => m.count());
-</script>
-
-<button onclick={() => counter.increment()}>{$count}</button>
-```
-
-React, Vue and Solid each have a binding. It takes the store and a function
-that reads it, and the component renders again when a write changes the store:
-
-```jsx
-// React 18 or later
-import { useNish } from "nish/react";
-import counter from "./counter.ts";
-
-export function Counter() {
-  const count = useNish(counter, (m) => m.count());
-  return <button onClick={() => counter.increment()}>{count}</button>;
-}
-```
-
-```vue
-<script setup>
-import { useNish } from "nish/vue";
-import counter from "./counter.ts";
-
-const count = useNish(counter, (m) => m.count());
-</script>
-
-<template>
-  <button @click="counter.increment()">{{ count }}</button>
-</template>
-```
-
-```jsx
-// Solid: `count` is a signal's accessor.
-import { createNish } from "nish/solid";
-import counter from "./counter.ts";
-
-export function Counter() {
-  const count = createNish(counter, (m) => m.count());
-  return <button onClick={() => counter.increment()}>{count()}</button>;
-}
-```
-
-The rules:
-
-- **A subscriber only reads.** A write called while subscribers are being
-  told throws before it runs, naming the export and `readOnly`. A binding's
-  `read` that calls a write throws too.
-- **Only export calls are seen.** A write through a view of the module's
-  memory, or any other way that calls no export of the store, tells nobody.
-- **A wrong mark is not found.** The plugin believes `readOnly`: an export
-  named there that writes changes the state and tells nobody.
-- An entry cannot export `subscribe` or `version`. The build stops and says
-  to rename it.
-
-Under `vite serve` a store entry is still its own TypeScript, with the same
-store around it and the same errors. The loader's own members (`memory`,
-`layout`, `views()`) exist only in a build. There, `views()` counts as a write
-unless `readOnly` names it.
-
-TypeScript reads `counter.ts` itself, which has no default export. In a
-TypeScript file, import the exports and give them the store's type:
-
-```ts
-import * as exports from "./counter.ts";
-import type { NishStore } from "nish/vite";
-
-const counter = exports as NishStore<typeof exports>;
-```
+A page cannot tell when a call changed the state a module keeps. The plugin's
+`store` option makes an entry a store the page subscribes to, with bindings
+for React, Vue and Solid and Svelte's own store contract:
+[Sharing a module's state with a page](store.md).
 
 #### Putting a framebuffer on a canvas: `nish/page/frame`
 

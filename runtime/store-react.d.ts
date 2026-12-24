@@ -1,6 +1,6 @@
 /**
  * `nish/react`: a React hook over a `nish/vite` store
- * (docs/guide/using-nish/interop.md). `react` 18 or later is a peer.
+ * (docs/guide/using-nish/store.md). `react` 18 or later is a peer.
  */
 import type { NishStore } from "./vite.js";
 
