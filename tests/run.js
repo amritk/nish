@@ -423,8 +423,8 @@ const skip = (reason) => {
  *
  * One kind goes to another run rather than another job: a benchmark's timed
  * proof (`DELEGATE_BENCH_TIMING`). It is delegated only on a pull request,
- * to the push-to-main run of the same job, which times it on the merged code,
- * and the line names that lane.
+ * to the Release PR's run of the same job, which times the code as it is
+ * released, and the line names that lane.
  */
 const delegated = []
 /** The tests/link programs whose checks this run replayed from `--link-results` (tests/link-results.js). */
@@ -13366,11 +13366,10 @@ if (irDelegated > 0) {
 // shard 1: it builds every twin of five families, four and a half minutes of
 // a CI shard, and reads nothing another section writes.
 // `--delegate-bench-timing` hands the crypto twins' timed portable proofs to
-// the push-to-main run of this same `test` job. ci.yml's Test step passes the
-// flag on every event and it is honoured on a `pull_request` alone
-// (GITHUB_EVENT_NAME), so a push to main (every one; a newer push cancels an
-// older one's first attempt), the merge queue and a workflow_call still time
-// them. Under it `bench/crypto/run.mjs --validate`
+// the run release-lock.yml dispatches for the Release PR, of this same `test`
+// job. ci.yml's Test step passes the flag on every event and it is honoured on
+// a `pull_request` alone (GITHUB_EVENT_NAME), so that run, the merge queue and
+// a workflow_call still time them. Under it `bench/crypto/run.mjs --validate`
 // gets `--no-proofs`: every build, every checksum against expected.txt, the
 // column account and the exact half of each portable proof (a portable
 // column's own binary is other bytes) still run here; what goes is the
@@ -13378,12 +13377,12 @@ if (irDelegated > 0) {
 // and the two curves copies whose paired rounds test that measurement. Like
 // `--delegate-sanitizers` it is honoured only in a GitHub Actions run, and the
 // guard on ci.yml (with the other ci.yml checks) fails if the `test` job
-// stops running on a push to main.
+// stops running when dispatched.
 const DELEGATE_BENCH_TIMING =
   process.argv.includes("--delegate-bench-timing") &&
   process.env.GITHUB_ACTIONS === "true" &&
   process.env.GITHUB_EVENT_NAME === "pull_request"
-const BENCH_TIMING_LANE = "the push-to-main run of ci.yml's `test` job, which times the code as it stands at the next push to main whose run is not cancelled by a newer one"
+const BENCH_TIMING_LANE = "the run of ci.yml's `test` job that release-lock.yml dispatches for the Release PR, which times the code as it is released"
 
 if (dealtHere("cryptoBench")) {
   // bench/run.mjs carries a section over only when its marker matches
@@ -13512,7 +13511,7 @@ if (dealtHere("cryptoBench")) {
                 provedLine(f, "nish-portable").test(v.stdout) ||
                 new RegExp(`^portable ${f} nish-portable: unproved \\(this CPU has none of `, "m").test(v.stdout)
             ))),
-      `columns: ${COLUMNS.join(", ") || "none printed"}; unaccounted for: ${unaccounted.join(", ") || "none"}${strict ? `; strict: every twin must run and the OpenSSL, Go and Nish portable proofs must be ${DELEGATE_BENCH_TIMING ? "reached (timed by the push-to-main run)" : "measured"}` : ""}\n${v.stdout}${v.stderr}`
+      `columns: ${COLUMNS.join(", ") || "none printed"}; unaccounted for: ${unaccounted.join(", ") || "none"}${strict ? `; strict: every twin must run and the OpenSSL, Go and Nish portable proofs must be ${DELEGATE_BENCH_TIMING ? "reached (timed by the Release PR's run)" : "measured"}` : ""}\n${v.stdout}${v.stderr}`
     )
     if (DELEGATE_BENCH_TIMING) {
       delegate("crypto-bench: the portable columns are measurably slower than their twins' (timed proofs)", BENCH_TIMING_LANE)
@@ -56359,12 +56358,7 @@ if (selects("ci-scope", "ci.yml")) {
     ["NISH_CI_SCOPE=full", on(["docs/x.md"], { mode: "full" })],
     ["NISH_CI_SCOPE=FULL", on(["docs/x.md"], { mode: " FULL " })],
     ["a CI:Full label", on(["docs/x.md"], { labels: ["CI:Full"] })],
-    ["a change to ci.yml", on(["docs/x.md", ".github/workflows/ci.yml"])],
-    ["a change to an action", on([".github/actions/ci-scope/action.yml"])],
-    ["a change to package.json", on(["package.json"])],
-    ["a change to package-lock.json", on(["package-lock.json"])],
-    ["a nested package.json", on(["docs/cookbook/node_modules/p/package.json"])],
-    ["a change to scripts/ci-scope.mjs", on(["scripts/ci-scope.mjs"])],
+    ["the Release PR", on(["package.json"], { head: "release/next" })],
     // A file list it cannot read defers nothing either.
     ["an empty file list", on([])],
     ["an unknown file list", ciScope.decide({ event: "pull_request" })],
@@ -56385,6 +56379,106 @@ if (selects("ci-scope", "ci.yml")) {
     notFull.length === 0,
     `ran less than everything: ${notFull.join(", ")}`
   )
+  // CI's own files select no lane by their path: the lanes whose jobs a change
+  // to ci.yml or an action edits run, and of the suite only the sections that
+  // read those files. A change to anything else beside them is scoped by it.
+  const ran = (r) => lanes.filter((l) => r.lanes[l]).join()
+  const CI_YML = ".github/workflows/ci.yml"
+  const seedLanes = "nish_cmp,elision,bootstrap"
+  const controlCases = {
+    "package.json": [on(["package.json"]), "", "native", "focus"],
+    "package-lock.json": [on(["package-lock.json"]), "", "native", "focus"],
+    "another workflow and a note": [on([".github/workflows/release.yml", "docs/wp10-ci.md"]), "", "native", "focus"],
+    "scripts/ci-scope.mjs": [on(["scripts/ci-scope.mjs"]), "", "native", "focus"],
+    "a deleted workflow": [on([{ path: ".github/workflows/x.yml", status: "removed" }]), "", "native", "focus"],
+    "ci.yml's lint job": [on([CI_YML, "docs/x.md"], { jobs: ["lint"] }), "", "native", "focus"],
+    "ci.yml's windows-native job": [on([CI_YML], { jobs: ["windows-native"] }), "windows", "native", "focus"],
+    "ci.yml's bootstrap job": [on([CI_YML], { jobs: ["bootstrap"] }), "bootstrap", "all", "focus"],
+    "ci.yml's seeds job": [on([CI_YML], { jobs: ["seeds"] }), seedLanes, "all", "focus"],
+    "a seed file": [on([".github/seed-targets.json"]), seedLanes, "all", "focus"],
+    // An edit whose jobs it could not read fails closed.
+    "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus"],
+    "an action, its users unknown": [on([".github/actions/x/action.yml"]), lanes.join(), "all", "focus"],
+    // src/compile.ts is one of the deferred cross_macos lane's own paths.
+    "package.json and src/": [on(["package.json", "src/compile.ts"]), [...prLanes, "cross_macos"].join(), "native", true],
+    "package.json and a note the suite reads": [on(["package.json", "docs/LANGUAGE.md"]), "", "native", true],
+    "a nested package.json": [on(["bench/x/package.json"]), "nish_cmp,elision,fuzz", "native", true],
+  }
+  const controlWrong = Object.entries(controlCases)
+    .filter(([, [r, on_, rows, suite]]) => ran(r) !== on_ || r.rows !== rows || r.suite !== suite)
+    .map(([what, [r]]) => `${what}: lanes ${ran(r) || "none"}, rows ${r.rows}, suite ${r.suite}`)
+  check(
+    "ci-scope: a change to package.json, a workflow or CI's scripts runs the lanes whose jobs it edits and the sections that read it, not the suite, and every lane when those jobs are unknown",
+    controlWrong.length === 0,
+    controlWrong.join("\n")
+  )
+  // Which jobs a change edits, from the two copies of ci.yml.
+  const wf = ({ on: when = "push:", env = "A: 1", one = "echo one", two = "echo two" } = {}) =>
+    `on:\n  ${when}\nenv:\n  ${env}\njobs:\n  # a note\n  one:\n    steps:\n      - run: ${one}\n` +
+    `  two:\n    steps:\n      - uses: ./.github/actions/tool\n      - run: ${two}\n`
+  const jobsOf = (after, paths = [CI_YML]) => ciScope.changedJobs({ before: wf(), after, paths }).join()
+  const jobCases = [
+    ["one job", jobsOf(wf({ one: "echo 1" })), "one"],
+    ["a comment", jobsOf(wf().replace("# a note", "# another\n\n")), ""],
+    ["the trigger", jobsOf(wf({ on: "pull_request:" })), ""],
+    ["a key every job inherits", jobsOf(wf({ env: "A: 2" })), "one,two"],
+    ["a new top-level key", jobsOf(`permissions: {}\n${wf()}`), "one,two"],
+    ["a new job", jobsOf(`${wf()}  three:\n    steps: []\n`), "three"],
+    ["an action a job uses", jobsOf(wf(), [".github/actions/tool/action.yml"]), "two"],
+    ["an action no job uses", jobsOf(wf(), [".github/actions/too/action.yml"]), ""],
+  ].filter(([, got, want]) => got !== want)
+  // The two copies are the merge commit's and its first parent's.
+  const asked = []
+  const api = (parents, status = 200) => async (url) => {
+    asked.push(url.replace("https://api.github.com/repos/o/r/", ""))
+    return {
+      ok: status === 200,
+      status,
+      json: async () => ({ parents }),
+      text: async () => (url.endsWith("=base") ? wf() : wf({ two: "echo 2" })),
+    }
+  }
+  const fetchedJobs = (parents, status) =>
+    ciScope
+      .fetchJobs({ repo: "o/r", sha: "merge", token: "t", paths: [CI_YML], get: api(parents, status) })
+      .then((jobs) => jobs.join(), (err) => `threw ${err.message}`)
+  const readJobs = await fetchedJobs([{ sha: "base" }, { sha: "head" }])
+  const askedFor = asked.join(" ")
+  const notMerge = await fetchedJobs([{ sha: "base" }])
+  const refused = await fetchedJobs([], 502)
+  let noJobs = "read"
+  try {
+    ciScope.changedJobs({ before: wf(), after: "on: push\n", paths: [CI_YML] })
+  } catch {
+    noJobs = "threw"
+  }
+  check(
+    "ci-scope: the jobs a change edits are those whose text differs or that use a changed action, every job for a key they inherit, and a copy it cannot read throws",
+    jobCases.length === 0 &&
+      readJobs === "two" &&
+      askedFor === `git/commits/merge contents/${CI_YML}?ref=base contents/${CI_YML}?ref=merge` &&
+      notMerge.startsWith("threw") &&
+      refused === "threw GET git/commits/merge: 502" &&
+      noJobs === "threw",
+    JSON.stringify({ jobCases, readJobs, askedFor, notMerge, refused, noJobs })
+  )
+  // Every job a lane names is one changedJobs can find in ci.yml itself, and
+  // every filter FOCUS runs is a word some section of this file selects on.
+  const unread_ = ciScope.LANES.flatMap((l) => l.jobs).filter(
+    (j) => ciScope.changedJobs({ before: ciYmlText.replace(`\n  ${j}:\n`, `\n  ${j}:\n    x: 1\n`), after: ciYmlText, paths: [CI_YML] }).join() !== j
+  )
+  const runText = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
+  // Three spellings: `selects("a", "b")`, `"a".includes(only)` and a list's `.some(`.
+  const sectionWords = runText
+    .split("\n")
+    .filter((l) => /^ *if \((?:selects\(|!only \|\| )/.test(l))
+    .flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((w) => w[1]))
+  const noSection = ciScope.FOCUS.filter((f) => !sectionWords.some((w) => w.includes(f)))
+  check(
+    "ci-scope: every lane's jobs are found in ci.yml when edited, and every FOCUS filter selects a section",
+    unread_.length === 0 && noSection.length === 0,
+    `not found: ${unread_.join(", ") || "none"}; no section: ${noSection.join(", ") || "none"}`
+  )
   // The deferral is the rule, not the read set: the deferred lanes' read
   // sets still name their reads (the command list below holds them). A
   // deferred lane runs on a pull request that changes one of its own paths,
@@ -56394,8 +56488,10 @@ if (selects("ci-scope", "ci.yml")) {
     simd: on(["runtime/runtime-simd.c"]),
     sha256_macos: on(["runtime/runtime-sha256.c"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
+    gfx: on(["tests/gfx/sprite-pixels.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
     gfx_windows: on(["runtime/gfx/nish-gfx.c"]),
+    windows: on(["tests/link/windows_paths/main.ts"]),
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
@@ -56419,13 +56515,15 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/analysis/bounds.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx_macos,gfx_windows,ref32_macos,cross_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,ref32_macos,cross_macos" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
       gfxOwn.length === 0 &&
       gfxWindowsOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
+      simdOnly.lanes.gfx === false &&
+      simdOnly.lanes.windows === false &&
       simdOnly.lanes.gfx_macos === false &&
       simdOnly.lanes.gfx_windows === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
@@ -56636,6 +56734,8 @@ if (selects("ci-scope", "ci.yml")) {
   // them. A `needs: scope` here put scope's own queue time in front of every
   // pull request's shards (run 46097423926: 12 minutes).
   const gateOn = "steps.suite.outputs.suite != 'false'"
+  // A focused run has no built suite behind it: the steps that need one ask.
+  const wholeSuite = `${gateOn} && steps.suite.outputs.focus == ''`
   const suiteWiring = (job) => {
     const text = ciJob(ciYmlText, job)
     const jobSteps = text.split(/\n {6}- /).slice(1)
@@ -56644,7 +56744,8 @@ if (selects("ci-scope", "ci.yml")) {
       .slice(decideAt + 1)
       .filter((st) => {
         const cond = /^ {8}if: (.*)$/m.exec(st)?.[1] ?? ""
-        return !(cond === gateOn || cond.endsWith(` && ${gateOn}`) || cond.endsWith(` && ${gateOn} }}`))
+        const rest = cond.replace(/ && steps\.suite\.outputs\.focus [!=]= ''( \}\})?$/, "$1")
+        return !(rest === gateOn || rest.endsWith(` && ${gateOn}`) || rest.endsWith(` && ${gateOn} }}`))
       })
       .map((st) => st.split("\n")[0])
     return {
@@ -56652,38 +56753,91 @@ if (selects("ci-scope", "ci.yml")) {
       decide: decideAt === 1 && /^ {8}run: node scripts\/ci-scope\.mjs --suite$/m.test(jobSteps[1] ?? ""),
       first: /^uses: actions\/checkout@/.test(jobSteps[0] ?? ""),
       ungated,
+      shard: job !== "test" || /^ {10}SHARD: \$\{\{ matrix\.shard \}\}$/m.test(jobSteps[1] ?? ""),
     }
   }
   const wiring = Object.fromEntries(["test", "examples"].map((job) => [job, suiteWiring(job)]))
   check(
     "ci.yml: `test` and `examples` need no job, decide suite in the step after their checkout, and gate every later step on it",
-    Object.values(wiring).every((w) => w.jobLevel.length === 0 && w.decide && w.first && w.ungated.length === 0) &&
+    Object.values(wiring).every((w) => w.jobLevel.length === 0 && w.decide && w.first && w.shard && w.ungated.length === 0) &&
       !ciJob(ciYmlText, "ci-gate").includes("outputs.suite"),
     JSON.stringify(wiring, null, 2)
   )
-  // `--suite` writes `suite=` alone: false for a plans-only list, true for
-  // another, and a push runs it whatever it changes.
+  // The focused step: shard 1 runs each of FOCUS in turn, and a filter that
+  // selected no check, or failed one, fails the shard.
+  const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
+  const stepNamed = (name) => testSteps.find((st) => st.startsWith(`name: ${name}`)) ?? ""
+  const focusStep = stepNamed("Test the sections that read the CI files")
+  const focusScript = /^ {8}run: \|\n((?: {10}.*\n?|\n)+)/m.exec(focusStep)?.[1].replace(/^ {10}/gm, "") ?? "exit 9"
+  const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
+  fs.writeFileSync(
+    path.join(focusDir, "npm"),
+    '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
+    { mode: 0o755 }
+  )
+  const focusRun = (words) => {
+    fs.rmSync(path.join(focusDir, "asked"), { force: true })
+    const ran = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", focusScript], {
+      cwd: focusDir,
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${focusDir}:${process.env.PATH}`, FOCUS: words, RUNNER_TEMP: focusDir },
+    })
+    const asked = fs.existsSync(path.join(focusDir, "asked")) ? fs.readFileSync(path.join(focusDir, "asked"), "utf8").trim() : ""
+    return `${ran.status === 0 ? "green" : "red"} ${asked.split("\n").join(" ")}`
+  }
+  const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none")]
+  fs.rmSync(focusDir, { recursive: true, force: true })
+  check(
+    "ci.yml: the focused step runs every filter it is given and is red when one fails or selects no check, and the suite's own steps wait for a run that is not focused",
+    focusRuns[0] === "green a b.yml c" &&
+      focusRuns[1] === "red a bad" &&
+      focusRuns[2] === "red a none" &&
+      focusStep.includes(`\n        if: ${gateOn} && steps.suite.outputs.focus != ''\n`) &&
+      /^ {8}if: (.*)$/m.exec(stepNamed("Test\n"))?.[1] === wholeSuite &&
+      testSteps.filter((st) => /if: matrix\.shard == 1 /.test(st)).every((st) => st.includes(`if: matrix.shard == 1 && ${wholeSuite}\n`)),
+    JSON.stringify(focusRuns)
+  )
+  // `--suite` writes `suite=` and `focus=`: a plans-only list runs nothing,
+  // another runs the suite, CI's own files run FOCUS on the first shard alone,
+  // and a push runs it whatever it changes.
   const suiteDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-suite-"))
-  const suiteOf = (files, event) => {
+  const suiteOf = (files, event, shard = "1") => {
     const list = path.join(suiteDir, "files.txt")
     const output = path.join(suiteDir, "output.txt")
     fs.writeFileSync(list, files.join("\n"))
     fs.writeFileSync(output, "")
     const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--suite", "--files", list], {
       encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_NAME: event, NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", PR_LABELS: "[]", GITHUB_OUTPUT: output },
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: event,
+        GITHUB_HEAD_REF: "",
+        NISH_CI_SCOPE: "",
+        GITHUB_STEP_SUMMARY: "",
+        PR_LABELS: "[]",
+        SHARD: shard,
+        GITHUB_OUTPUT: output,
+      },
     })
-    return `${ran.status} ${fs.readFileSync(output, "utf8").trim()}`
+    return `${ran.status} ${fs.readFileSync(output, "utf8").trim().split("\n").join(" ")}`
   }
   const suiteRuns2 = {
     plans: suiteOf([".claude/plans/a.plan.md"], "pull_request"),
     src: suiteOf(["src/compile.ts"], "pull_request"),
     push: suiteOf([".claude/plans/a.plan.md"], "push"),
+    ci: suiteOf(["package.json"], "pull_request"),
+    ciShard2: suiteOf(["package.json"], "pull_request", "2"),
+    ciExamples: suiteOf(["package.json"], "pull_request", ""),
   }
   fs.rmSync(suiteDir, { recursive: true, force: true })
   check(
-    "ci-scope: --suite writes suite=false for a plans-only pull request alone, and suite=true for another change or a push",
-    suiteRuns2.plans === "0 suite=false" && suiteRuns2.src === "0 suite=true" && suiteRuns2.push === "0 suite=true",
+    "ci-scope: --suite writes suite=false for a plans-only pull request, suite=true for another change or a push, and for CI's own files the FOCUS filters on the first shard alone",
+    suiteRuns2.plans === "0 suite=false focus=" &&
+      suiteRuns2.src === "0 suite=true focus=" &&
+      suiteRuns2.push === "0 suite=true focus=" &&
+      suiteRuns2.ci === `0 suite=true focus=${ciScope.FOCUS.join(" ")}` &&
+      suiteRuns2.ciShard2 === "0 suite=false focus=" &&
+      suiteRuns2.ciExamples === "0 suite=false focus=",
     JSON.stringify(suiteRuns2)
   )
 
@@ -56797,7 +56951,7 @@ if (selects("ci-scope", "ci.yml")) {
     fs.writeFileSync(output, "")
     const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
       encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
     })
     return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
   }
@@ -56893,12 +57047,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, gfx_windows, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, gfx_windows, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -56917,173 +57071,6 @@ if (selects("ci-scope", "ci.yml")) {
     JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
   )
 
-  // The push that merges the Release PR stands on that pull request's
-  // dispatched run: only that push, only a first attempt, and only without
-  // NISH_CI_SCOPE=full asks; a run found turns every lane, row and the suite
-  // off; none found, or any error, runs everything.
-  const releasePush = { event: "push", ref: "refs/heads/main", message: "chore(release): 0.64.0 (#2974)\n\nbody" }
-  const notRelease = {
-    "a pull request": { event: "pull_request" },
-    "a dispatch": { event: "workflow_dispatch" },
-    "a tag's push": { ref: "refs/tags/v0.64.0" },
-    "a push to release/next": { ref: "refs/heads/release/next" },
-    "an ordinary merge": { message: "fix(cli): chore(release) in the body" },
-    "a push with no payload": { message: undefined },
-    "a re-run": { attempt: "2" },
-    "NISH_CI_SCOPE=full": { mode: " Full " },
-  }
-  const wronglyRelease = Object.entries(notRelease)
-    .filter(([, change]) => ciScope.isReleaseMerge({ ...releasePush, ...change }))
-    .map(([what]) => what)
-  check(
-    "ci-scope: only a first-attempt push to main whose subject is chore(release) looks for the Release PR's run",
-    ciScope.isReleaseMerge(releasePush) && wronglyRelease.length === 0,
-    `looked though not the release merge: ${wronglyRelease.join(", ") || "none"}`
-  )
-  const releaseEnv = {
-    GITHUB_EVENT_NAME: "push",
-    GITHUB_REF: "refs/heads/main",
-    GITHUB_RUN_ATTEMPT: "1",
-    GITHUB_REPOSITORY: "amritk/nish",
-    GITHUB_SHA: "e".repeat(40),
-    GITHUB_TOKEN: "t",
-  }
-  const finds = []
-  const finding = (answer) => async (q) => {
-    finds.push(q)
-    if (answer instanceof Error) {
-      throw answer
-    }
-    return { run: answer, tree: "f".repeat(40) }
-  }
-  const reuse = (find, env = releaseEnv, message = releasePush.message) =>
-    ciScope.reuseRelease({ env, message, find })
-  const tested = await reuse(finding({ id: 99, html_url: "https://example.test/runs/99" }))
-  const untested = await reuse(finding(null))
-  const failedFind = await reuse(finding(new Error("GET x: 502")))
-  const badId = await reuse(finding({ id: "99" }))
-  const asksBefore = finds.length
-  const ordinary = await reuse(finding({ id: 99 }), releaseEnv, "fix(cli): a fix")
-  const rerun = await reuse(finding({ id: 99 }), { ...releaseEnv, GITHUB_RUN_ATTEMPT: "2" })
-  check(
-    "ci-scope: a release merge whose tree a green run tested turns every lane, row and the suite off; no run, a bad run or an error runs everything, and any other push never asks",
-    tested !== null &&
-      Object.keys(tested.lanes).join() === lanes.join() &&
-      Object.values(tested.lanes).every((v) => v === false) &&
-      tested.rows === "native" &&
-      tested.suite === false &&
-      tested.full === null &&
-      tested.reused.id === 99 &&
-      finds[0].sha === "e".repeat(40) &&
-      finds[0].repo === "amritk/nish" &&
-      untested === null &&
-      failedFind === null &&
-      badId === null &&
-      ordinary === null &&
-      rerun === null &&
-      finds.length === asksBefore,
-    JSON.stringify({ tested, untested, failedFind, badId, ordinary, rerun, finds: finds.length, asksBefore })
-  )
-
-  // The same end to end: the script imports ci-verdict.mjs (the `scope` job's
-  // sparse checkout must hold it) and asks a stand-in API, served here.
-  const apiAsked = []
-  const fakeApi = http.createServer((req, res) => {
-    apiAsked.push(req.url)
-    res.setHeader("content-type", "application/json")
-    if (/^\/repos\/amritk\/nish\/git\/commits\/[0-9a-f]{40}$/.test(req.url)) {
-      res.end(JSON.stringify({ tree: { sha: "f".repeat(40) } }))
-    } else if (req.url.startsWith("/repos/amritk/nish/actions/workflows/ci.yml/runs?")) {
-      res.end(
-        JSON.stringify({
-          workflow_runs: [
-            {
-              id: 4242,
-              html_url: "https://example.test/runs/4242",
-              path: ".github/workflows/ci.yml",
-              event: "workflow_dispatch",
-              head_branch: "release/next",
-              status: "completed",
-              conclusion: "success",
-              repository: { full_name: "amritk/nish" },
-              head_repository: { full_name: "amritk/nish" },
-              head_sha: "a".repeat(40),
-            },
-          ],
-        })
-      )
-    } else {
-      res.statusCode = 404
-      res.end("{}")
-    }
-  })
-  await new Promise((resolve) => fakeApi.listen(0, "127.0.0.1", resolve))
-  const pushDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-push-"))
-  const runPush = async (message, args = [], env = {}) => {
-    const payload = path.join(pushDir, "event.json")
-    const output = path.join(pushDir, "output.txt")
-    const summary = path.join(pushDir, "summary.md")
-    fs.writeFileSync(payload, JSON.stringify({ head_commit: { message } }))
-    fs.writeFileSync(output, "")
-    fs.writeFileSync(summary, "")
-    const childEnv = { ...process.env }
-    for (const k of Object.keys(childEnv)) {
-      if (/^(GITHUB_|PR_|NISH_CI_SCOPE$|NODE_USE_ENV_PROXY$)/.test(k) || /_proxy$/i.test(k)) {
-        delete childEnv[k]
-      }
-    }
-    Object.assign(childEnv, releaseEnv, {
-      GITHUB_API_URL: `http://127.0.0.1:${fakeApi.address().port}`,
-      GITHUB_EVENT_PATH: payload,
-      GITHUB_OUTPUT: output,
-      GITHUB_STEP_SUMMARY: summary,
-      ...env,
-    })
-    const child = spawn(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), ...args], {
-      env: childEnv,
-      stdio: ["ignore", "pipe", "pipe"],
-    })
-    let stderr = ""
-    child.stderr.on("data", (d) => (stderr += d))
-    child.stdout.resume()
-    const status = await new Promise((resolve) => child.on("close", resolve))
-    return {
-      status,
-      stderr,
-      lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean),
-      summary: fs.readFileSync(summary, "utf8"),
-    }
-  }
-  const mergePush = await runPush(releasePush.message)
-  const mergeSuite = await runPush(releasePush.message, ["--suite"])
-  const askedByMerge = apiAsked.length
-  const plainPush = await runPush("fix(cli): a fix")
-  const noToken = await runPush(releasePush.message, [], { GITHUB_TOKEN: "" })
-  fakeApi.close()
-  fs.rmSync(pushDir, { recursive: true, force: true })
-  check(
-    "ci-scope: the release merge's scope and --suite steps find the Release PR's run through ci-verdict.mjs and skip; any other push, or no token, runs everything",
-    mergePush.status === 0 &&
-      laneLines(mergePush.lines).length === lanes.length &&
-      laneLines(mergePush.lines).every((l) => l.endsWith("=false")) &&
-      mergePush.lines.includes("rows=native") &&
-      mergePush.lines.includes("suite=false") &&
-      mergePush.lines.some((l) => l.startsWith("why=run 4242 (https://example.test/runs/4242),")) &&
-      mergeSuite.status === 0 &&
-      mergeSuite.lines.join() === "suite=false" &&
-      mergeSuite.summary.includes("run 4242") &&
-      askedByMerge === 6 &&
-      plainPush.status === 0 &&
-      laneLines(plainPush.lines).every((l) => l.endsWith("=true")) &&
-      plainPush.lines.includes("rows=all") &&
-      plainPush.lines.includes("suite=true") &&
-      apiAsked.length === askedByMerge &&
-      noToken.status === 0 &&
-      /the repository, the commit or the token is missing; everything runs/.test(noToken.stderr) &&
-      laneLines(noToken.lines).every((l) => l.endsWith("=true")) &&
-      noToken.lines.includes("suite=true"),
-    JSON.stringify({ mergePush, mergeSuite, plainPush, noToken, apiAsked })
-  )
   fs.rmSync(scopeDir, { recursive: true, force: true })
 
   // The replay passes with no miss and excuses exactly the flakes the data
@@ -57096,7 +57083,7 @@ if (selects("ci-scope", "ci.yml")) {
     "ci-scope: the backtest replays at least 40 merged pull requests with no miss, excusing only #1666's fuzz-smoke, and counts what it defers",
     replay.status === 0 &&
       /^misses: 0$/m.test(replay.stdout) &&
-      /^deferred to main \(a deferred lane or a left-out row failed\): \d+$/m.test(replay.stdout) &&
+      /^deferred to the Release PR \(a deferred lane or a left-out row failed\): \d+$/m.test(replay.stdout) &&
       excusedFlakes.join() === "#1666 fuzz-smoke",
     `excused: ${excusedFlakes.join(", ") || "none"}\n${replay.stdout}${replay.stderr}`
   )
@@ -57501,9 +57488,8 @@ if (selects("link-results", "ci.yml")) {
   )
   fs.rmSync(scratch, { recursive: true, force: true })
 
-  // ci.yml: only a pull request's run restores, every pull request's and
-  // main's run passes the file to the suite and saves it, under one key per
-  // shard, and the restore falls back by that shard's prefix alone.
+  // ci.yml: only a pull request's run restores and saves, every run passes the
+  // file to the suite, under one key per shard, and the restore falls back by that shard's prefix alone.
   const testJobSteps = ciJob(ciYmlText, "test").split(/\n(?= {6}- )/)
   const stepWith = (re) => testJobSteps.find((step) => re.test(step)) ?? ""
   const restore = stepWith(/actions\/cache\/restore@[^\n]*\n(?:.*\n)*? {10}path: build\/cache\/link-results$/m)
@@ -57514,14 +57500,14 @@ if (selects("link-results", "ci.yml")) {
   const shardKey =
     "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}"
   check(
-    "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file, and saves it under the same key on a pull request or a push to main",
-    /^ {8}if: github\.event_name == 'pull_request' && steps\.suite\.outputs\.suite != 'false'$/m.test(restore) &&
+    "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file, and saves it under the same key on a pull request alone",
+    /^ {8}if: github\.event_name == 'pull_request' && steps\.suite\.outputs\.suite != 'false' && steps\.suite\.outputs\.focus == ''$/m.test(restore) &&
       cacheKey(restore) === shardKey &&
       cacheKey(save) === shardKey &&
       prefix === "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-" &&
       /--link-results "build\/cache\/link-results\/shard-\$SHARD\.json"/.test(suite) &&
       save.includes(
-        "if: ${{ always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}"
+        "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}"
       ) &&
       testJobSteps.indexOf(restore) < testJobSteps.indexOf(suite) &&
       testJobSteps.indexOf(suite) < testJobSteps.indexOf(save),
@@ -57633,11 +57619,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // group for that ref cancels like a pull request's. The run it cancels is
   // the one release-lock.yml dispatches there (`github.ref`), which a
   // `pull_request` condition alone does not reach.
-  const cancelIf = /^ {2}cancel-in-progress: >-\n {4}(.*)$/m.exec(ciYmlText)?.[1] ?? ""
+  const cancelIf = /^ {2}cancel-in-progress: (.*)$/m.exec(ciYmlText)?.[1] ?? ""
   check(
     "ci.yml: a newer push to release/next cancels the older commit's run",
-    cancelIf.startsWith("${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' || ") &&
-      /^ {4}ci-\$\{\{ github\.workflow \}\}-.*\|\| github\.ref \}\}$/m.test(ciYmlText),
+    cancelIf === "${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}" &&
+      /^ {2}group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}$/m.test(ciYmlText),
     `cancel-in-progress: ${cancelIf || "(none)"}`
   )
   // Each delegation is honest only while the job it names makes the check on
@@ -57687,7 +57673,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     return seen
   }
   // By the read set alone: a deferred lane still names what it reads, for
-  // the push to main and the release that run it.
+  // the Release PR and the release that run it.
   const unread = (lane, files) =>
     files.filter(
       (f) => !ciScope.byReadSet({ event: "pull_request", files: [{ path: f, status: "modified" }] }).lanes[lane]
@@ -58011,18 +57997,24 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ],
     },
   }
+  // tests/run.js imports the two CI scripts for the checks of the ci.yml
+  // sections, which FOCUS runs for a change to them; no lane's section calls
+  // either.
+  const ciOwn = ["scripts/ci-scope.mjs", "scripts/ci-verdict.mjs"]
   const commandGaps = Object.entries(laneCommands).flatMap(([lane, commands]) => [
     ...(ciScope.LANES.some((l) => l.name === lane) ? [] : [`${lane}: not a lane`]),
     ...Object.entries(commands).flatMap(([command, files]) => [
       ...(files.length === 0 ? [`${lane}: ${command}: no file`] : []),
       ...files.filter((f) => !fs.existsSync(path.join(root, f))).map((f) => `${lane}: ${command}: ${f} does not exist`),
-      ...unread(lane, files).map((f) => `${lane}: ${command}: ${f} would not turn it on`),
+      ...unread(lane, files)
+        .filter((f) => !ciOwn.includes(f))
+        .map((f) => `${lane}: ${command}: ${f} would not turn it on`),
     ]),
   ])
   const commandCount = Object.values(laneCommands).reduce((n, commands) => n + Object.keys(commands).length, 0)
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    `ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (${commandCount}) of all ${ciScope.LANES.length} lanes`,
+    `ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (${commandCount}) of all ${ciScope.LANES.length} lanes`,
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )
@@ -58099,26 +58091,30 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   )
 
   // `--delegate-bench-timing` (DELEGATE_BENCH_TIMING): the crypto twins'
-  // timed portable proofs run in the push-to-main run of this same job. That
-  // holds while ci.yml runs on a push to main, the `test` job's one
-  // job has no job-level `if:`, its Test step's one `if:` is the `suite`
-  // gate (which a push never turns off), and the flag is honoured
-  // on a `pull_request` event alone, so the push run times them.
+  // timed portable proofs run in the Release PR's dispatched run of this same
+  // job. That holds while ci.yml can be dispatched and release-lock.mjs does
+  // dispatch it, the `test` job has no job-level `if:`, its Test step's one
+  // `if:` is the `suite` and `focus` gate (which a dispatched run never turns
+  // off), and the flag is honoured on a `pull_request` event alone.
   {
     const runSrc = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
     const honoured = /^const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
     const testStep = stepsOf(testJob).find((st) => /npm test -- /.test(st)) ?? ""
     check(
-      "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them on a push to main",
+      "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them in the Release PR's dispatched run",
       testJob !== "" &&
         (!testJob.includes("--delegate-bench-timing") ||
-          (/^on:\n {2}push:\n {4}branches: \[main\]$/m.test(ciYmlText) &&
+          (/^ {2}workflow_dispatch:$/m.test(ciYmlText) &&
+            /^ {2}for \(const workflow of \[[^\]]*"ci\.yml"[^\]]*\]\) \{$/m.test(
+              fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
+            ) &&
             !/^ {4}if:/m.test(testJob) &&
-            ciScope.decide({ event: "push", files: [{ path: ciScope.SUITE_UNREAD[0].replace("**", "x.md"), status: "modified" }] })
+            ciScope.decide({ event: "workflow_dispatch", files: [{ path: ciScope.SUITE_UNREAD[0].replace("**", "x.md"), status: "modified" }] })
               .suite === true &&
             testStep !== "" &&
             !/^ {8}continue-on-error:/m.test(testStep) &&
-            [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() === "steps.suite.outputs.suite != 'false'" &&
+            [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() ===
+              "steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''" &&
             honoured.test(runSrc))),
       `Test step:\n${testStep || "(not found)"}`
     )
@@ -58472,22 +58468,21 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     `shard list: ${runnerList ? runnerList[1] : "(none)"}, --check-runner ${checked ? checked[1] : "(none)"}`
   )
 
-  // interop.yml's `build`, which every interop job needs, skips the Release
-  // PR's push to main. release.yml calls interop.yml on the tag with the tag
-  // push as `github.event`, whose head commit has the same `chore(release)`
-  // subject, so a skip that read only the message would skip the release's
-  // own interop run, and release.yml's `interop` job would still pass. It
-  // also skips a pull request without the `ci:interop` or `ci:full` label,
-  // and only a pull request: the push to main, the Release PR's dispatched
-  // run (release-lock.yml) and the tag run it in full.
+  // interop.yml's `build`, which every interop job needs, skips a pull request
+  // without the `ci:interop` or `ci:full` label, and only a pull request: the
+  // Release PR's dispatched run (release-lock.yml) and the tag, whose call from
+  // release.yml has the tag push as `github.event`, run it in full. Nothing
+  // runs it on a push to main.
   const interopBuildIf = /^ {4}if: (.*)$/m.exec(ciJob(interopYml, "build"))?.[1] ?? ""
   const releaseLockText = fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
   check(
-    "interop.yml: `build` skips only a `chore(release)` push to main, an unlabelled pull request and another label's event, which cancels nothing, never the tag run release.yml calls or the Release PR's",
+    "interop.yml: `build` skips only an unlabelled pull request and another label's event, which cancels nothing, never the tag run release.yml calls or the Release PR's",
     interopBuildIf ===
-      "${{ (github.event_name != 'push' || github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'chore(release)')) && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:interop') || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'labeled' || github.event.label.name == 'ci:interop' || github.event.label.name == 'ci:full') }}" &&
+      "${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:interop') || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'labeled' || github.event.label.name == 'ci:interop' || github.event.label.name == 'ci:full') }}" &&
       /^ {4}uses: \.\/\.github\/workflows\/interop\.yml$/m.test(ciJob(releaseYml, "interop")) &&
       /^ {2}workflow_dispatch:$/m.test(interopYml) &&
+      !/^ {2}push:/m.test(interopYml) &&
+      !/^ {2}push:/m.test(ciYmlText) &&
       /^ {4}types: \[opened, synchronize, reopened, labeled\]$/m.test(interopYml) &&
       /^ {2}for \(const workflow of \[[^\]]*"interop\.yml"[^\]]*\]\) \{$/m.test(releaseLockText) &&
       /^ {4}interop-\$\{\{ \(github\.event\.action == 'labeled' && github\.event\.label\.name != 'ci:interop' && github\.event\.label\.name != 'ci:full'\) && format\('label-\{0\}', github\.run_id\) \|\| /m.test(interopYml),
@@ -58686,8 +58681,10 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     .map((line) => line.trim())
     .filter((line) => !line.startsWith("#") && refReadRe.test(line))
   const knownRefReads = [
-    (l) => l.startsWith("ci-${{ github.workflow }}-"), // concurrency group
-    (l) => l.startsWith("${{ github.event_name == 'pull_request' || "), // cancel-in-progress
+    (l) => l === "group: ci-${{ github.workflow }}-${{ github.ref }}",
+    (l) =>
+      l ===
+      "cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}",
     (l) =>
       l ===
       "if: github.ref_type == 'tag' || github.head_ref == 'release/next' || github.ref == 'refs/heads/release/next'",
@@ -58701,12 +58698,13 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     (l) => l === "PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}",
     // The link programs' results are restored on a pull request alone, so a
     // dispatched run builds every program, as the tag's would.
-    (l) => l === "if: github.event_name == 'pull_request' && steps.suite.outputs.suite != 'false'",
-    // ...and saved on a pull request or a push to main alone, which a
-    // dispatched run's verdict does not read.
     (l) =>
       l ===
-      "if: ${{ always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}",
+      "if: github.event_name == 'pull_request' && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''",
+    // ...and saved there alone.
+    (l) =>
+      l ===
+      "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}",
     // The lint job's instruction-count step picks its base by event: a pull
     // request's merge-base, any other run's parent commit. A dispatched
     // `release/next` run and the tag's run both take the parent, and the
@@ -58826,7 +58824,7 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     "${{ !cancelled() && needs.targets.result == 'success' && needs.binaries.result == 'success' && " +
     "(needs.ci.result == 'success' || (needs.ci.result == 'skipped' && needs.verdict.result == 'success' && needs.verdict.outputs.tested != '')) }}"
   check(
-    "release.yml: `verdict` reads actions only, `ci` grants what ci.yml asks (actions read for ci-scope's lookup) and runs unless `verdict` named a run, and `release` needs a passed `ci` or that run",
+    "release.yml: `verdict` reads actions only, `ci` grants what ci.yml asks and runs unless `verdict` named a run, and `release` needs a passed `ci` or that run",
     JSON.stringify(permsOf(verdictJob)) === JSON.stringify(["actions: read", "contents: read"]) &&
       /^ {8}run: node scripts\/ci-verdict\.mjs$/m.test(verdictJob) &&
       /^ {6}tested: \$\{\{ steps\.verdict\.outputs\.tested \}\}$/m.test(verdictJob) &&
@@ -58838,8 +58836,8 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       ifOf(job("interop")) === "${{ !cancelled() && needs.release.result == 'success' }}" &&
       ifOf(job("npm")) === "${{ !cancelled() && needs.targets.result == 'success' && needs.release.result == 'success' }}" &&
       JSON.stringify(permsOf(job("ci"))) ===
-        JSON.stringify(["actions: read", "attestations: read", "contents: read", "statuses: write"]) &&
-      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 2 &&
+        JSON.stringify(["attestations: read", "contents: read", "statuses: write"]) &&
+      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 1 &&
       /^ {6}actions: read$/m.test(verdictJob),
     `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci permissions: ${permsOf(job("ci")).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
@@ -58962,8 +58960,9 @@ if (selects("ci.yml", "ci-test-summary")) {
   // After a failed Test step too, since that is when the FAIL lines matter,
   // and in every shard; `continue-on-error` is not needed, since it exits 0.
   check(
-    "ci.yml: the Test summary step follows the Test step in every shard, after a failure too",
-    steps.indexOf(summaryStep) === steps.indexOf(testStep) + 1 &&
+    "ci.yml: the Test summary step follows the Test step and the focused one in every shard, after a failure too",
+    steps[steps.indexOf(testStep) + 1]?.startsWith("name: Test the sections that read the CI files\n") &&
+      steps.indexOf(summaryStep) === steps.indexOf(testStep) + 2 &&
       /^ {8}if: \$\{\{ !cancelled\(\) && steps\.suite\.outputs\.suite != 'false' \}\}$/m.test(summaryStep) &&
       (summaryStep.match(/^ {8}if:/gm) ?? []).length === 1 &&
       /^ {8}run: node scripts\/ci-test-summary\.mjs "\$RUNNER_TEMP\/test\.log" "\$RUNNER_TEMP\/test\.status"$/m.test(
@@ -59033,6 +59032,19 @@ if (selects("ci.yml", "ci-test-summary")) {
         fences.length % 2 === 0 &&
         md.includes("````text\nFAIL  loud: fails\n"),
       `exit status ${whole.status}\n${whole.stderr}\n${md}`
+    )
+
+    // A focused shard runs the suite once for each section, so its log holds
+    // several summary lines, and a failure in the first must not hide behind
+    // the last one's.
+    fs.writeFileSync(out, "")
+    fs.writeFileSync(log, "3 passed, 1 failed.\n\n2 passed, 0 failed.\n")
+    const several = run(log)
+    const sums = fs.readFileSync(out, "utf8")
+    check(
+      "ci-test-summary: a log of several runs gives every summary line, in order",
+      several.status === 0 && sums.includes("3 passed, 1 failed.\n2 passed, 0 failed.\n"),
+      `exit status ${several.status}\n${several.stderr}\n${sums}`
     )
 
     // A log cut before its summary still gives its tail, and a missing one

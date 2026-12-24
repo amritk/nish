@@ -246,15 +246,21 @@ after its summary: programs whose compiler, harness, runtime, toolchain,
 directory and sources all match a run in which every one of their checks
 passed, which print that run's checks under a `REPLAY link/<name>` line
 instead of being built again (`--link-results`, `tests/link-results.js`). The
-push to main never replays, so it is the run that answers for every program
-built from scratch ([`docs/wp10-ci.md`](docs/wp10-ci.md#link-program-results-across-runs)).
+Release PR's dispatched run never replays, so it is the run that answers for
+every program built from scratch ([`docs/wp10-ci.md`](docs/wp10-ci.md#link-program-results-across-runs)).
 A green pull request has also not run the deferred lanes (`simd-arm64`,
-`sha256-macos`, `ref32-macos`, `gfx-macos`, the two `gfx-windows` jobs and
-`postgres-live`, reporting green with their steps skipped) unless it changed
+`sha256-macos`, `ref32-macos`, `gfx`, `gfx-macos`, the two `gfx-windows` jobs,
+`windows-native` and `postgres-live`, reporting green with their steps skipped) unless it changed
 one of their own paths, nor the aarch64 rows of `bootstrap` and
 `nish-cmp-elision`; add `ci:full` before merging a change to NEON, Apple,
 Metal, DX12, ref32-layout or postgres code those paths do not name
 ([`docs/wp10-ci.md`](docs/wp10-ci.md#scoped-lanes), "Deferred lanes").
+Nothing runs on `main` after a merge: what a pull request left is met by the
+Release PR's run ([What runs when](docs/wp10-ci.md#what-runs-when)). A pull
+request that changes only CI's own files (`.github/**`, the root
+`package.json`, `scripts/ci-scope.mjs`) runs, in shard 1, the few sections that
+read them: the other shards are green with no summary, and that is its full
+gate.
 Each shard's summary line, FAIL lines and SKIP lines are also copied into the
 job's step summary (the "Test summary" step, `scripts/ci-test-summary.mjs`),
 which is uploaded separately from the console log. Read them there when the
