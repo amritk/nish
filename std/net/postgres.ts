@@ -415,7 +415,8 @@ export class PgConfig {
   maxOutput: i32 = 1048576
   /**
    * Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE`
-   * or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target.
+   * or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. The carrier refuses a
+   * value below the target's own minimum, `PgTarget.tls`, set by a URL's `sslmode`.
    */
   tls: i32 = 0
   /**
@@ -6111,6 +6112,8 @@ export const PG_TARGET_BAD_HOST: i32 = 3
 export const PG_TARGET_BAD_PORT: i32 = 4
 /** `PgTarget.failure`: a socket path longer than Linux's `sun_path` holds. */
 export const PG_TARGET_TOO_LONG: i32 = 5
+/** `PgTarget.failure`: a URL's `sslmode` that is not one of libpq's six. */
+export const PG_TARGET_BAD_SSLMODE: i32 = 6
 
 /** The port a target names when nothing else does. */
 const PG_DEFAULT_PORT: i32 = 5432
@@ -6138,6 +6141,13 @@ export class PgTarget {
   host: string = ""
   /** The port: the TCP port, or the number in the socket's name. */
   port: i32 = 5432
+  /**
+   * The least `PgConfig.tls` the target takes: `PG_TLS_DISABLE` unless a
+   * URL's `sslmode` asks for more, and always that for a `unix` target. A
+   * `PgCarrier` refuses a pool set to less; a program that connects by itself
+   * compares the two before it does.
+   */
+  tls: i32 = 0
   /** The socket's path, `<host>/.s.PGSQL.<port>`, when `unix`; otherwise "". */
   path: string = ""
 }
@@ -6219,15 +6229,34 @@ const pgPortValue = (text: string): i32 => {
   return v
 }
 
+/** The least `PgConfig.tls` libpq's `sslmode` value `mode` takes, or -1 when it is not one of the six. */
+const pgSslModeTls = (mode: string): i32 => {
+  if (mode === "disable" || mode === "allow" || mode === "prefer") {
+    return PG_TLS_DISABLE
+  }
+  if (mode === "require") {
+    return PG_TLS_REQUIRE
+  }
+  return mode === "verify-ca" || mode === "verify-full" ? PG_TLS_VERIFY_FULL : -1
+}
+
 /**
  * The target a `postgres://` or `postgresql://` URL names, as libpq reads one:
  * `postgres://[user[:password]@][host][:port][/dbname][?key=value&...]`. The
  * host, the port and every query key and value are percent-decoded, so a socket
  * directory is written `%2Ftmp` or passed as `?host=/tmp`; a `host` or `port`
- * in the query overrides the authority's, and other keys are ignored. The user,
- * password and database are not read here, but a bad escape in them still
- * refuses the URL. A `%` without two hex digits after it, `%00`, or a part that
- * decodes to bytes that are not UTF-8 is `PG_TARGET_BAD_ESCAPE`.
+ * in the query overrides the authority's, and other keys than those and
+ * `sslmode` are ignored. The user, password and database are not read here, but
+ * a bad escape in them still refuses the URL. A `%` without two hex digits after
+ * it, `%00`, or a part that decodes to bytes that are not UTF-8 is
+ * `PG_TARGET_BAD_ESCAPE`.
+ *
+ * `sslmode` sets the target's `tls`, the least `PgConfig.tls` it takes:
+ * `PG_TLS_REQUIRE` for `require`, `PG_TLS_VERIFY_FULL` for `verify-ca` and
+ * `verify-full`, and `PG_TLS_DISABLE` for `disable`, `allow` and `prefer`,
+ * which all permit a cleartext connection. Any other value is
+ * `PG_TARGET_BAD_SSLMODE`. The last `sslmode` counts, and a Unix socket's is
+ * checked but asks for nothing, both as in libpq.
  *
  * The user information ends at the first `@`, as in libpq; a raw `@` after a
  * `?` or after that first `@` in the authority, or a raw NUL byte anywhere, is
@@ -6349,6 +6378,7 @@ export const pgTargetUrl = (url: string): PgTarget => {
   }
   let host: string = decodedHost
   let port: i32 = PG_DEFAULT_PORT
+  let tls: i32 = PG_TLS_DISABLE
   if (portStart >= 0) {
     const decodedPort: string | null = pgDecoded(url, portStart, authorityEnd)
     if (decodedPort === null) {
@@ -6390,6 +6420,11 @@ export const pgTargetUrl = (url: string): PgTarget => {
         if (port < 0) {
           return pgTargetFailed(PG_TARGET_BAD_PORT)
         }
+      } else if (key === "sslmode") {
+        tls = pgSslModeTls(value)
+        if (tls < 0) {
+          return pgTargetFailed(PG_TARGET_BAD_SSLMODE)
+        }
       }
     }
     if (end >= n) {
@@ -6397,5 +6432,9 @@ export const pgTargetUrl = (url: string): PgTarget => {
     }
     i = end + 1
   }
-  return pgTarget(host, port)
+  const target: PgTarget = pgTarget(host, port)
+  if (!target.unix) {
+    target.tls = tls
+  }
+  return target
 }

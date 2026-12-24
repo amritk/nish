@@ -276,7 +276,7 @@ try a `vite build` too.
 A page cannot tell when a call changed the state a module keeps. The plugin's
 `store` option makes an entry a store the page subscribes to, with bindings
 for React, Vue and Solid and Svelte's own store contract:
-[Sharing a module's state with a page](store.md).
+[The Nish store: sharing state with a page](store.md).
 
 #### Putting a framebuffer on a canvas: `nish/page/frame`
 
@@ -1027,6 +1027,10 @@ A function that returns a `readonly T[]` returns a `const nish_array *`: the
 array may be a
 [constant table](../language/arrays-and-strings.md#lookup-tables) in read-only
 memory, so the host must not write through it.
+
+Only an exported class or interface has a stable C name: the header renames a
+private one's `struct` when another file of the program declares a class or
+interface of the same name. Export any class or interface your C code uses.
 
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See

@@ -1,0 +1,1 @@
+schema: schema.json: warning: #/properties/changedFilePatterns/default: a `string[]` field cannot hold ["**"]; it starts at []

@@ -35,7 +35,7 @@ the record that found it. The notes below the table name each such finding.
 | Codegen | [codegen.md](codegen.md) | `src/analysis/bounds.ts`, `src/analysis/attributes.ts`, `src/analysis/escape.ts`, `src/features/parallel/parallel.ts`, `src/codegen/arrays.ts` | 0 / 7 / 3 / 4 ³ | 0 / 1 / 0 / 0 |
 | C runtime | [runtime.md](runtime.md) | `runtime/*.c`, `runtime/nish.h`; RT-14 to RT-16, RT-18, RT-51 to RT-53 and RT-63 anchor in `src/` (`codegen/strings.ts`, `analysis/escape.ts`, `codegen/emit.ts`, `checker/declarations.ts`, `checker/builtins.ts`, `checker/expressions.ts`, `analysis/attributes.ts`, `features/parallel/parallel.ts`, `checker/structs.ts`, `codegen/classes.ts`, `checker/annotations.ts`, `interop/abi.ts`, `interop/header.ts`) | 0 / 3 / 25 / 23 ⁴ | 0 / 0 / 0 / 2 |
 | CLI and `nish run` | [cli.md](cli.md) | `src/compile.ts`, `src/driver/run-cache.ts`, `src/driver/build-cache.ts` (the module cache of `nish run` and a debug `--link`), `src/driver/compilation.ts` (module resolution), `std/cli.ts` (the terminal and colour probe) | 0 / 1 / 2 / 7 ⁵ | 0 / 0 / 0 / 0 |
-| TLS 1.3 server and client handshakes, records and TCP carrier | [tls.md](tls.md) | `std/net/tls.ts`, `std/net/tls/codec.ts`, `std/net/tls/schedule.ts`, `std/net/tls/record.ts`, `std/net/tls/record-server.ts`, `std/net/tls/client.ts`, `std/net/tls/record-client.ts`, `std/net/tls/verify.ts`, `std/net/tls-tcp.ts` | 0 / 0 / 1 / 6 ⁹ | 0 / 0 / 0 / 2 |
+| TLS 1.3 server and client handshakes, records and TCP carrier | [tls.md](tls.md) | `std/net/tls.ts`, `std/net/tls/codec.ts`, `std/net/tls/schedule.ts`, `std/net/tls/record.ts`, `std/net/tls/record-server.ts`, `std/net/tls/client.ts`, `std/net/tls/record-client.ts`, `std/net/tls/verify.ts`, `std/net/tls-tcp.ts` | 0 / 0 / 1 / 7 ⁹ | 0 / 0 / 0 / 2 |
 | QUIC packets, connections and listener | [quic.md](quic.md) | `std/net/quic-packet.ts`, `std/net/quic.ts`, `std/net/quic-frame.ts`, `std/net/quic-conn-params.ts`, `std/net/quic-conn-ack.ts`, `std/net/quic-conn-cid.ts`, `std/net/quic-listener.ts`, `std/net/quic-recovery.ts` | 0 / 0 / 1 / 11 ¹¹ | 0 / 0 / 0 / 0 |
 | Supply chain | [supply-chain.md](supply-chain.md) | `install.sh`, `bin/`, the install, seed and build scripts, `.github/workflows/`, `runtime/nish.mjs` and `shim.mjs`, `web/`, the agent-skill linker | 3 / 0 / 6 / 25 | 0 / 0 / 0 / 0 ⁶ |
 | HTTP/1.1 and WebSocket | [http1-codec.md](http1-codec.md) | `std/net/http1-codec.ts`, `std/net/http1-server.ts`, `std/net/websocket.ts` | 0 / 0 / 3 / 6 | 0 / 0 / 0 / 0 ⁷ |
@@ -56,6 +56,7 @@ the record that found it. The notes below the table name each such finding.
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 1 / 4 ³² |
 | Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 7 | 0 / 0 / 1 / 0 ¹⁴ |
+| Glob patterns | [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `std/glob.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
@@ -66,14 +67,14 @@ the record that found it. The notes below the table name each such finding.
 | Stored credentials | [credential.md](credential.md) | `std/credential.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 7 |
 | A dependency's capabilities | [capabilities.md](capabilities.md) | `src/driver/compilation.ts` (`readCapabilityPolicy`, `refuseDependencyCapabilities`), `src/capabilities/report.ts` (`dependencyPackages`, `dependencyMasks`, `dependencyWitness`), `src/driver/manifest.ts` (`manifestReadGrants`); the grant arguments (`grantArgument`, `refuseNarrowGrants`, `narrowSandbox` in `src/driver/compilation.ts`, `literalReaches` in `src/capabilities/report.ts`) | 0 / 0 / 0 / 0 | 0 / 0 / 1 / 0 ¹⁶ |
 | A package's C link | [package-link.md](package-link.md) | `src/driver/manifest.ts` (`manifestNish`'s `link` key, `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkLibrary`, `manifestPrintableAscii`, `manifestLinkSourceProblem`), `src/compile.ts` (`readLinkSet`, `linkPackages`, `refuseUngranted`, `addLinkRequest`, `readLinkIncludes`, `linkProgram`), `src/driver/run-cache.ts` (`LinkSet`, `makeRulePaths`, `linkSetLines`, `runCacheKey`), `scripts/build.sh` (`--link-lib`, `--link-source`, `--link-depends`) | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ³⁰ |
-| PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 9 | 0 / 0 / 0 / 1 ¹⁷ |
+| PostgreSQL client, its handler carrier and async pool | [postgres.md](postgres.md) | `std/net/postgres.ts`, `std/net/postgres-carrier.ts`, `std/net/postgres-async.ts`, `std/crypto/scram.ts` | 0 / 0 / 10 / 10 | 0 / 0 / 0 / 1 ¹⁷ |
 | bcrypt | [crypto-bcrypt.md](crypto-bcrypt.md) | `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ¹⁸ |
 | Compression and HTTP content coding | [compress.md](compress.md) | `std/compress/deflate.ts`, `gzip.ts`, `zlib.ts`, `checksum.ts`, `runtime/runtime-checksum.c`, `std/net/http-compress.ts`, `Http1Connection.acceptEncoding`, `acceptEncodingOf`, `identityRefused`, `respondEncoded` and `unrespond` in `std/net/http1-server.ts` | 0 / 0 / 4 / 2 | 0 / 0 / 0 / 1 ¹⁹ |
 | P-384 ECDSA verification | [crypto-p384.md](crypto-p384.md) | `std/crypto/p384.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ²⁰ |
 | PKI trust anchors | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki-roots.ts`, `std/crypto/pki-roots-host.ts`, `std/crypto/pki-roots-host.windows.ts`; `nishpki_store_read` in `runtime/runtime-os.c` | 0 / 1 / 0 / 1 | 0 / 0 / 0 / 1 ²¹ |
-| PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts`, `std/crypto/public-suffix.ts` | 0 / 0 / 1 / 8 | 0 / 0 / 1 / 6 ²⁴ |
+| PKI path validation and hostnames | [crypto-pki.md](crypto-pki.md) | `std/crypto/pki.ts`, `std/crypto/public-suffix.ts` | 0 / 0 / 1 / 9 | 0 / 0 / 1 / 6 ²⁴ |
 | DNS stub resolver, its codec, `resolv.conf` and `hosts` | [dns.md](dns.md) | `std/net/dns.ts`, `std/net/dns-resolver.ts`, `std/net/dns-message.ts`, `std/net/dns-config.ts`, `std/net/dns-host.ts`, `std/net/dns-host.windows.ts`, `nishdns_config_read` in `runtime/runtime-net.c` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 1 ²² |
-| JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 0 ²⁵ |
+| JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 0 ²⁵ |
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
 | Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 1 |
@@ -93,11 +94,12 @@ the record that found it. The notes below the table name each such finding.
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
 | SHA-3 and SHAKE | [crypto-sha3.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-sha3.md) | `std/crypto/sha3.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 3 ³⁹ |
 | ML-KEM-768 | [crypto-mlkem.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mlkem.md) | `std/crypto/mlkem.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 4 ⁴⁰ |
+| ML-DSA-65 verification | [crypto-mldsa.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mldsa.md) | `std/crypto/mldsa.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 1 ⁴² |
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
-| **Total** ⁸ | | | **3 / 21 / 120 / 266** | **0 / 1 / 5 / 93** |
+| **Total** ⁸ | | | **3 / 22 / 132 / 289** | **0 / 1 / 7 / 133** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -277,7 +279,8 @@ the record that found it. The notes below the table name each such finding.
    resumption, is open by design, and TLS-9, a refusal in the ServerHello's
    own `receive` sealed under the clear state, is open; both are counted as
    open Lows. The carrier's TLS-4, no idle timeout, was closed by
-   `TlsTcpServer.expire` and is counted as a fixed Low.
+   `TlsTcpServer.expire` and is counted as a fixed Low. TLS-10, the bound on
+   the identities a server tries, is fixed and counted.
 10. JSON-1, JSON-4, JSON-5, JSON-6, JSON-7, JSON-8, JSON-9, JSON-11 and JSON-12 (Low) are accepted, with the reason in
     their record, and are not counted, and so is JSON-14 (Low), a `JsonNumber`'s
     bytes written raw, and JSON-17 (Low), a tagged union's read-ahead to a
@@ -446,7 +449,8 @@ the record that found it. The notes below the table name each such finding.
     process, is fixed by the entropy-result plan; PG-46 (Low), a carrier
     query waiting while the draw keeps failing, is accepted and not counted.
     PG-47 (Low), the TLS start's partial-draw branch and its zeroing of
-    drawn key bytes, has no check and is open.
+    drawn key bytes, has no check and is open. PG-49 (Low), a URL's
+    `sslmode` kept on its target, is fixed and counted.
 18. BCRYPT-1 to BCRYPT-4, BCRYPT-6 and BCRYPT-7 (Low) are accepted, with the
     reason in their record, and are not counted: each is the reference's
     behaviour or the algorithm's, kept so a hash verifies wherever `crypt_r`
@@ -517,7 +521,8 @@ the record that found it. The notes below the table name each such finding.
     its key. PKI-27 (Low), a root's authorityKeyIdentifier fields and a
     malformed authorityInfoAccess, PKI-26 (Low), an extension marked
     against RFC 5280 §4.2, a nameConstraints included, and PKI-28 (Low), a
-    wildcard over a public suffix, are fixed by #1028.
+    wildcard over a public suffix, are fixed by #1028. PKI-34 (Low), a
+    dNSName constraint that is not a name refused, is fixed and counted.
 
     PKI-17 (Medium) and PKI-19, PKI-20, PKI-25 and PKI-30
     to PKI-32 (Low) are open and counted: no revocation, no policy
@@ -535,7 +540,8 @@ the record that found it. The notes below the table name each such finding.
     hand-built key could pair an RS name with an HMAC check) were found in
     review and fixed with a before/after test, as was JWT-8 (Low, the JSON
     read went through `nish/bytes`' variable-time scan kernels, which
-    BYTES-2 refuses in `std/crypto`). JWT-P1 to JWT-P9 are properties
+    BYTES-2 refuses in `std/crypto`), and JWT-11 (Low), a refused token
+    leaving no claims, is fixed and counted. JWT-P1 to JWT-P9 are properties
     checked and found to hold.
 26. UPSTREAM-9 to UPSTREAM-11 (Low) are accepted, with the reason in their
     record, and are not counted: a deadline is checked only when the program
@@ -730,6 +736,11 @@ the record that found it. The notes below the table name each such finding.
     to reach, and SSE-13 (Low), the linear cost of `feed`, read from the code,
     are open. SSE-1 to -7 are properties and SSE-8 to -11 are accepted, and
     are not counted. The Total moves by this row: open +2 Low.
+42. MLDSA-5 (Low), the memory of a verification that a caller cannot free
+    (NL2424), is open. MLDSA-1 to -4 are properties and are not counted. This
+    row adds open +1 Low. The Total `main` carried before it (fixed
+    `3 / 21 / 120 / 266`, open `0 / 1 / 5 / 93`) did not sum its rows; it is
+    recomputed here, column by column.
 
 ## Fuzzed
 
@@ -748,6 +759,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 | [json.md](json.md) | `json-tokenizer`, `json-typed`, `json-value`, `json-recover` |
 | [url.md](url.md) | `url` |
 | [regex.md](regex.md) | `regex` |
+| [glob.md](https://github.com/amritk/nish/blob/main/docs/security/glob.md) | `glob` |
 | [tls.md](tls.md) | `tls-client-hello`, `tls-record`, `tls-server-flight` |
 | [quic.md](quic.md) | `quic-header`, `quic-frame` |
 | [http1-codec.md](http1-codec.md) | `http1`, `websocket`, `websocket-client` |

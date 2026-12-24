@@ -1,0 +1,11 @@
+{
+  "x-nish": {
+    "name": "A"
+  },
+  "$defs": {
+    "B": {
+      "type": "object",
+      "properties": {}
+    }
+  }
+}
