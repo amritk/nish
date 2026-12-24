@@ -4392,7 +4392,7 @@ function FunctionSig.resultAbi(this: FunctionSig, table: TypeTable): i32 -> @Fun
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.foreign FunctionSig.visibleOutside TypeTable.resultAbi
   pointer this: size=336 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 FunctionSig.visibleOutside#0
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.resultAbi#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.resultAbi#0
   stackSites=0 stackLocals=0
   callee +0:12 FunctionSig.foreign -> @FunctionSig.foreign
   callee +0:40 TypeTable.resultAbi -> @TypeTable.resultAbi
@@ -5241,7 +5241,7 @@ function CheckedProgram.isEnumMember(this: CheckedProgram, table: TypeTable, nod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.enumBase nish_panic_index
   pointer this: size=1016 writesThrough=false captured=false
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.enumBase#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.enumBase#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 TypeTable.enumBase -> @TypeTable.enumBase
@@ -5301,7 +5301,7 @@ function inlineElementStruct(program: CheckedProgram, table: TypeTable, elem: i3
   escaping: elem
   calls: CheckedProgram.structByType TypeTable.isStruct
   pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
@@ -5311,7 +5311,7 @@ function elementStride(program: CheckedProgram, table: TypeTable, elem: i32): i3
   escaping: elem
   calls: TypeTable.byteSize inlineElementStruct
   pointer program: size=1016 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=240 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.byteSize#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.byteSize#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 inlineElementStruct -> @inlineElementStruct
@@ -5322,7 +5322,7 @@ function elementLLVMType(program: CheckedProgram, table: TypeTable, elem: i32): 
   escaping: elem
   calls: TypeTable.llvmType inlineElementStruct nish_str_concat
   pointer program: size=1016 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=240 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.llvmType#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=inlineElementStruct#1 TypeTable.llvmType#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 inlineElementStruct -> @inlineElementStruct

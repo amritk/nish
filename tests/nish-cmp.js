@@ -35283,6 +35283,19 @@ const DECLARED = [
     changelog: "two modules may each keep a private class or interface of one name",
     why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
   })),
+  // WP76 S1 (#2086): the five programs that import nish/net/http2-client, a module new in this change.
+  ...[
+    "tests/link/net_http2_client/main.ts",
+    "tests/link/net_http2_client_errors/main.ts",
+    "tests/link/net_http2_client_errors_f64/main.ts",
+    "tests/link/net_http2_client_f64/main.ts",
+    "bench/std-net-http2-client.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/net/http2-client, a sans-IO HTTP/2 client connection",
+    why: "a program new in this change: it imports `nish/net/http2-client`, a module the reference refuses as no part of its standard library",
+  })),
   // std/compress/gzip.ts and std/net/fetch.ts keep the header scan position between calls; the programs
   // are from nish-cmp runs against 0.74.0 with and without --no-sidecars.
   ...[

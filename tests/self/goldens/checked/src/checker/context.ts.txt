@@ -3915,7 +3915,7 @@ function CheckContext.constructor(this: CheckContext, table: TypeTable, program:
   escaping: numberMode program sink strictExports table
   calls: FunctionBindings.constructor Local.constructor StringMap.constructor StringSet.constructor nish_alloc_struct
   pointer this: size=464 writesThrough=true captured=false
-  pointer table: size=240 writesThrough=true captured=true
+  pointer table: size=224 writesThrough=true captured=true
   pointer program: size=1016 writesThrough=true captured=true
   pointer sink: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0

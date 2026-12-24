@@ -4270,7 +4270,7 @@ function refuseTemporalBag(ctx: CheckContext, info: StructInfo, method: Function
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: name
-  calls: CheckContext.error CheckedProgram.struct TypeTable.typeName isOptionsBag nish_panic_index nish_str_concat nish_str_eq temporalMethodMessage
+  calls: CheckContext.error CheckedProgram.struct isOptionsBag nish_panic_index nish_str_concat nish_str_eq temporalMethodMessage
   pointer ctx: size=464 writesThrough=true captured=false passedTo=isOptionsBag#0 CheckContext.error#0
   pointer info: size=224 writesThrough=false captured=false
   pointer method: size=336 writesThrough=false captured=false
@@ -4278,7 +4278,6 @@ function refuseTemporalBag(ctx: CheckContext, info: StructInfo, method: Function
   stackSites=0 stackLocals=0
   local +0:9 bound: StructInfo | null (const)
   callee +0:17 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +0:58 TypeTable.typeName -> @TypeTable.typeName
   local +4:9 params: i32 (const)
   local +5:7 i: i32 (let)
   local +7:11 arg: Node (const)
@@ -4533,7 +4532,7 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   escaping: want
-  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isEntered TypeTable.isStruct TypeTable.stripNull TypeTable.typeName builderNewMessage checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage interfaceLiteralMessage isThreadsStruct namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf takesDeclaredContext
+  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isEntered TypeTable.isStruct TypeTable.plainTypeName TypeTable.stripNull TypeTable.typeName builderNewMessage checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage interfaceLiteralMessage isThreadsStruct namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf takesDeclaredContext
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 structOf#0 CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 interfaceLiteralMessage#0 checkSpreadSource#0 reportOverwritten#0 CheckContext.error#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 recordSpreadCopies#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=hasSpread#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkSpreadSource#3 CheckContext.error#1 recordSpreadCopies#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkSpreadSource#4 checkExpression#2
@@ -4561,7 +4560,7 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   callee +41:58 isThreadsStruct -> @isThreadsStruct
   callee +42:12 CheckContext.errorType -> @CheckContext.errorType
   callee +42:32 classLiteralMessage -> @classLiteralMessage
-  callee +42:52 TypeTable.typeName -> @TypeTable.typeName
+  callee +42:52 TypeTable.plainTypeName -> @TypeTable.plainTypeName
   callee +47:12 CheckContext.errorType -> @CheckContext.errorType
   callee +47:32 interfaceLiteralMessage -> @interfaceLiteralMessage
   local +51:9 seen: string[] (const)
@@ -4761,7 +4760,7 @@ function builtinAnswerTop(program: CheckedProgram, table: TypeTable, call: Node)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf bitCountTop nish_panic_index nish_str_eq
   pointer program: size=1016 writesThrough=false captured=false
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)

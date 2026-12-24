@@ -4189,6 +4189,8 @@ struct Compilation (class) size=328 align=8 exported
   method rejectRootInWasiLoader -> @Compilation.rejectRootInWasiLoader
   method rejectInstantiatedStructClashes -> @Compilation.rejectInstantiatedStructClashes
   method declaredStructs -> @Compilation.declaredStructs
+  method reportStructClash -> @Compilation.reportStructClash
+  method reportPackageClash -> @Compilation.reportPackageClash
   method reportTemplateClash -> @Compilation.reportTemplateClash
   method structClashReason -> @Compilation.structClashReason
   method packageClashReason -> @Compilation.packageClashReason
@@ -6202,8 +6204,8 @@ function Compilation.rejectRootInWasiLoader(this: Compilation): void -> @Compila
 function Compilation.rejectInstantiatedStructClashes(this: Compilation): void -> @Compilation.rejectInstantiatedStructClashes [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.reportTemplateClash
-  calls: Compilation.packageClashReason Compilation.reportTemplateClash DiagnosticSink.report StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor TypeTable.typeName describePackage nish_array_grow nish_panic_index nish_str_concat
-  pointer this: size=328 writesThrough=false captured=false passedTo=Compilation.reportTemplateClash#0 Compilation.packageClashReason#0
+  calls: Compilation.reportPackageClash Compilation.reportTemplateClash StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor nish_array_grow nish_panic_index nish_str_concat
+  pointer this: size=328 writesThrough=false captured=false passedTo=Compilation.reportTemplateClash#0 Compilation.reportPackageClash#0
   stackSites=5 stackLocals=5
   local +0:11 owners: StringMap (const)
   callee +0:20 new StringMap -> @StringMap.constructor
@@ -6228,20 +6230,12 @@ function Compilation.rejectInstantiatedStructClashes(this: Compilation): void ->
   callee +34:22 StringMap.get -> @StringMap.get
   callee +36:11 StringMap.set -> @StringMap.set
   callee +41:14 StringSet.add -> @StringSet.add
-  local +44:15 at: Node (const)
-  local +45:15 what: string (const)
-  local +46:15 here: string (const)
-  callee +46:22 describePackage -> @describePackage
-  local +47:15 there: string (const)
-  callee +47:23 describePackage -> @describePackage
-  callee +48:9 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +52:24 TypeTable.typeName -> @TypeTable.typeName
-  callee +52:131 Compilation.packageClashReason -> @Compilation.packageClashReason
+  callee +44:9 Compilation.reportPackageClash -> @Compilation.reportPackageClash
 function Compilation.declaredStructs(this: Compilation, clashed: StringSet): StructRegistry -> @Compilation.declaredStructs [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via StructRegistry.add
-  calls: Compilation.packageClashReason Compilation.reportTemplateClash Compilation.structClashReason DiagnosticSink.report StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor StructRegistry.add StructRegistry.constructor TypeTable.typeName describePackage isInstantiationName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer this: size=328 writesThrough=false captured=false passedTo=Compilation.structClashReason#0 Compilation.reportTemplateClash#0 Compilation.packageClashReason#0
+  calls: Compilation.reportPackageClash Compilation.reportStructClash Compilation.reportTemplateClash StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor StructRegistry.add StructRegistry.constructor isInstantiationName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
+  pointer this: size=328 writesThrough=false captured=false passedTo=Compilation.reportStructClash#0 Compilation.reportTemplateClash#0 Compilation.reportPackageClash#0
   pointer clashed: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   stackSites=6 stackLocals=6
   local +0:11 declared: StructRegistry (const)
@@ -6259,30 +6253,52 @@ function Compilation.declaredStructs(this: Compilation, clashed: StringSet): Str
   local +10:18 info: StructInfo (const)
   callee +14:9 StructRegistry.add -> @StructRegistry.add
   callee +18:39 isInstantiationName -> @isInstantiationName
-  local +21:15 what: string (const)
-  local +22:15 at: Node (const)
-  local +23:15 key: string (const)
-  local +24:15 inPackage: i32 (const)
-  callee +24:27 StringMap.get -> @StringMap.get
-  callee +26:11 StringMap.set -> @StringMap.set
-  local +31:17 first: string (const)
-  local +32:17 instance: StructInstantiation | null (const)
-  callee +34:13 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +38:28 TypeTable.typeName -> @TypeTable.typeName
-  callee +38:92 Compilation.structClashReason -> @Compilation.structClashReason
-  callee +40:22 StringSet.add -> @StringSet.add
-  callee +41:13 Compilation.reportTemplateClash -> @Compilation.reportTemplateClash
-  callee +43:11 StringSet.add -> @StringSet.add
-  local +46:15 seen: i32 (const)
-  callee +46:22 StringMap.get -> @StringMap.get
-  callee +48:11 StringMap.set -> @StringMap.set
-  local +52:17 here: string (const)
-  callee +52:24 describePackage -> @describePackage
-  local +53:17 there: string (const)
-  callee +53:25 describePackage -> @describePackage
-  callee +54:11 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +58:26 TypeTable.typeName -> @TypeTable.typeName
-  callee +58:124 Compilation.packageClashReason -> @Compilation.packageClashReason
+  local +21:15 key: string (const)
+  local +22:15 inPackage: i32 (const)
+  callee +22:27 StringMap.get -> @StringMap.get
+  callee +24:11 StringMap.set -> @StringMap.set
+  local +29:17 first: string (const)
+  local +30:17 instance: StructInstantiation | null (const)
+  callee +32:13 Compilation.reportStructClash -> @Compilation.reportStructClash
+  callee +33:22 StringSet.add -> @StringSet.add
+  callee +34:13 Compilation.reportTemplateClash -> @Compilation.reportTemplateClash
+  callee +36:11 StringSet.add -> @StringSet.add
+  local +39:15 seen: i32 (const)
+  callee +39:22 StringMap.get -> @StringMap.get
+  callee +41:11 StringMap.set -> @StringMap.set
+  callee +45:11 Compilation.reportPackageClash -> @Compilation.reportPackageClash
+function Compilation.reportStructClash(this: Compilation, unit: ModuleUnit, info: StructInfo, first: string): void -> @Compilation.reportStructClash [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via DiagnosticSink.report
+  calls: Compilation.structClashReason DiagnosticSink.report TypeTable.typeName nish_panic_index nish_str_concat
+  pointer this: size=328 writesThrough=false captured=false passedTo=Compilation.structClashReason#0
+  pointer unit: size=96 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 at: Node (const)
+  local +1:11 what: string (const)
+  callee +2:5 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +6:20 TypeTable.typeName -> @TypeTable.typeName
+  callee +6:84 Compilation.structClashReason -> @Compilation.structClashReason
+function Compilation.reportPackageClash(this: Compilation, unit: ModuleUnit, info: StructInfo, decl: Node, owner: string): void -> @Compilation.reportPackageClash [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via DiagnosticSink.report
+  escaping: owner
+  calls: Compilation.packageClashReason DiagnosticSink.report TypeTable.typeName describePackage nish_panic_index nish_str_concat
+  pointer this: size=328 writesThrough=false captured=false passedTo=Compilation.packageClashReason#0
+  pointer unit: size=96 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
+  pointer decl: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 at: Node (const)
+  local +1:11 what: string (const)
+  local +2:11 here: string (const)
+  callee +2:18 describePackage -> @describePackage
+  local +3:11 there: string (const)
+  callee +3:19 describePackage -> @describePackage
+  callee +4:5 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +8:20 TypeTable.typeName -> @TypeTable.typeName
+  callee +8:118 Compilation.packageClashReason -> @Compilation.packageClashReason
 function Compilation.reportTemplateClash(this: Compilation, unit: ModuleUnit, template: StructTemplateInfo, first: string): void -> @Compilation.reportTemplateClash [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
@@ -6885,7 +6901,7 @@ function describePackage(packageName: string): string -> @describePackage
 function clashMessage(table: TypeTable, sig: FunctionSig, previous: FunctionSig, previousFile: string, file: string, packageName: string, strictExports: boolean): string -> @clashMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq
-  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.typeName#0
+  pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer sig: size=336 writesThrough=false captured=false
   pointer previous: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -6905,7 +6921,7 @@ function sameSignature(a: FunctionSig, b: FunctionSig): boolean -> @sameSignatur
 function signatureText(table: TypeTable, sig: FunctionSig): string -> @signatureText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_alloc_struct nish_array_grow nish_str_concat
-  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0
+  pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 params: string[] (const)

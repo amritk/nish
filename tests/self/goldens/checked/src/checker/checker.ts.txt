@@ -4026,7 +4026,7 @@ function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile
   escaping: isEntry nodeCount numberMode packageName strictExports
   calls: CheckContext.constructor CheckedProgram.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
-  pointer table: size=240 writesThrough=true captured=true passedTo=CheckContext.constructor#1
+  pointer table: size=224 writesThrough=true captured=true passedTo=CheckContext.constructor#1
   pointer source: size=56 writesThrough=true captured=true passedTo=CheckedProgram.constructor#1
   pointer file: size=40 writesThrough=true captured=true passedTo=CheckedProgram.constructor#2
   pointer sink: size=48 writesThrough=true captured=true passedTo=CheckContext.constructor#3
@@ -4959,7 +4959,7 @@ function Checker.bindStructImport(this: Checker, index: i32, struct: StructInfo)
   escaping: index struct
   calls: CheckContext.error CheckedProgram.addStruct StringMap.has StringSet.add nish_panic_index nish_str_concat nish_str_eq
   pointer this: size=40 writesThrough=false captured=false
-  pointer struct: size=224 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
+  pointer struct: size=224 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
   local -23:11 imp: ImportBinding (const)
   local -22:11 bound: StructInfo | null (const)
@@ -4971,7 +4971,6 @@ function Checker.bindStructImport(this: Checker, index: i32, struct: StructInfo)
   callee -3:7 CheckContext.error -> @CheckContext.error
   callee +1:5 CheckedProgram.addStruct -> @CheckedProgram.addStruct
   callee +2:5 StringSet.add -> @StringSet.add
-  callee +6:7 CheckedProgram.addStruct -> @CheckedProgram.addStruct
 function Checker.bindTemplateImport(this: Checker, index: i32, template: TemplateInfo): void -> @Checker.bindTemplateImport [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5197,7 +5196,7 @@ function indexGuardAdvice(program: CheckedProgram, table: TypeTable, index: Node
   sharedWrite: via shadowsGuardName
   calls: TypeTable.isRanged TypeTable.typeName nish_panic_index nish_str_concat shadowsGuardName
   pointer program: size=1016 writesThrough=true captured=false passedTo=shadowsGuardName#0
-  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.isRanged#0 TypeTable.typeName#0
+  pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.isRanged#0 TypeTable.typeName#0
   pointer index: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 f64Mode: boolean (const)
