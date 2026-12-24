@@ -35671,6 +35671,8 @@ const DECLARED = [
     ["tests/link/json_coerce/main.ts", "json-value.ll"],
     ["tests/link/json_coerce_differential/main.ts", "json-number.ll"],
     ["tests/link/json_coerce_stops/main.ts", "json-number.ll"],
+    ["tests/link/json_constraint_number_no_panic/main.ts", "json-number.ll"],
+    ["tests/link/schema_presence/main.ts", "json-number.ll"],
     // Compared only under --no-sidecars: a default run refuses this program
     // in both compilers.
     ["tests/link/schema_coerce/main.ts", "json-number.ll"],
