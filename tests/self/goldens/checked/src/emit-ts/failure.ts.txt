@@ -27,6 +27,15 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow
@@ -148,6 +157,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function map<string, RootLoad, (root) => ...>(xs: readonly string[], f: void): RootLoad[] -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.loadAll$arrow0
+  calls: Compilation.loadAll$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: RootLoad[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (root) => ... -> @Compilation.loadAll$arrow0
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.32.Compilation.checkBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.checkBuilders$arrow0 nish_array_grow
@@ -3882,7 +3901,7 @@ function seamCall(walk: Walk, name: string, list: Node): string | null -> @seamC
 function findCauseCall(walk: Walk, node: Node, head: string): string | null -> @findCauseCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CheckedProgram.struct SourceFile.lineOf TypeTable.nameOf TypeTable.stripNull Walk.fail Walk.failureType Walk.typeAt codeMatch emittedTagText jsonQuote nish_str_concat nish_str_eq nish_str_from_i32
+  calls: CheckedProgram.structByType SourceFile.lineOf TypeTable.stripNull Walk.fail Walk.failureType Walk.typeAt codeMatch emittedTagText jsonQuote nish_str_concat nish_str_eq nish_str_from_i32
   pointer walk: size=280 writesThrough=true captured=false passedTo=Walk.typeAt#0 Walk.fail#0 Walk.failureType#0 codeMatch#0
   pointer node: size=40 writesThrough=false captured=false passedTo=Walk.typeAt#1
   stackSites=0 stackLocals=0
@@ -3891,8 +3910,7 @@ function findCauseCall(walk: Walk, node: Node, head: string): string | null -> @
   local +2:9 target: i32 (const)
   callee +2:18 TypeTable.stripNull -> @TypeTable.stripNull
   local +3:9 info: StructInfo | null (const)
-  callee +3:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +3:36 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +3:16 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +4:9 tag: string (const)
   callee +4:36 emittedTagText -> @emittedTagText
   callee +6:5 Walk.fail -> @Walk.fail

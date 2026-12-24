@@ -1,6 +1,6 @@
-// `class_clash_after_package` inside a package: `pa`'s two modules each declare
-// a class `Base`, and the program declared one first. `pa/index.ts` clashes
-// with this module (NL3009) and `pa/other.ts` with `pa/index.ts` (NL3028).
+// `class_clash_after_package` with the program's own `Base` declared first and
+// `pa`'s two modules each declaring one. All three are private and every
+// package counts, so all three are qualified (WP57 S3d).
 import { p } from "./node_modules/pa/index";
 import { q } from "./node_modules/pa/other";
 

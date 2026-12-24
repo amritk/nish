@@ -35,6 +35,15 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -3907,7 +3916,7 @@ function ArenaWalk.constructor(this: ArenaWalk, unit: AnalysisUnit, facts: Facts
   pointer facts: size=24 writesThrough=true captured=true passedTo=reclaimsReturnedString#1
   pointer sig: size=352 writesThrough=true captured=true passedTo=reclaimsReturnedString#0
   pointer f: size=520 writesThrough=true captured=true passedTo=SiteTables.hold#1
-  pointer table: size=200 writesThrough=true captured=true
+  pointer table: size=240 writesThrough=true captured=true
   pointer drops: size=88 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
@@ -4178,7 +4187,7 @@ function arenaJson(units: AnalysisUnit[], facts: FactsTable, table: TypeTable): 
   calls: ArenaWalk.constructor CalleeDrops.constructor CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.body FunctionSig.definedIn FunctionSig.foreign ListedFunction.constructor SourceFile.columnOf SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.has addJsonQuoted buildersJson leftBehind nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 outsideLoops reachedFromPasses reported walkNode
   pointer units: size=0 writesThrough=true captured=true passedTo=CalleeDrops.constructor#1
   pointer facts: size=24 writesThrough=true captured=true passedTo=CalleeDrops.constructor#2 FactsTable.get#0 ArenaWalk.constructor#2 buildersJson#2
-  pointer table: size=200 writesThrough=false captured=false passedTo=buildersJson#1
+  pointer table: size=240 writesThrough=false captured=false passedTo=buildersJson#1
   stackSites=3 stackLocals=3
   local +0:9 drops: CalleeDrops (const)
   callee +0:17 new CalleeDrops -> @CalleeDrops.constructor
@@ -4559,7 +4568,7 @@ function unboundedPassFindings(unit: AnalysisUnit, table: TypeTable, facts: Fact
   sharedWrite: via CheckedProgram.enterInstance
   calls: ArenaWalk.constructor CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.body FunctionSig.definedIn FunctionSig.foreign loopId namedAlready nish_array_grow noteUnbounded outsideLoops pilesUp reportedElsewhere unboundedFinding walkNode
   pointer unit: size=16 writesThrough=true captured=true passedTo=ArenaWalk.constructor#1 reportedElsewhere#0
-  pointer table: size=200 writesThrough=true captured=true passedTo=ArenaWalk.constructor#5
+  pointer table: size=240 writesThrough=true captured=true passedTo=ArenaWalk.constructor#5
   pointer facts: size=24 writesThrough=true captured=true passedTo=FactsTable.get#0 ArenaWalk.constructor#2
   pointer named: size=0 writesThrough=false captured=false passedTo=reportedElsewhere#2
   pointer drops: size=88 writesThrough=true captured=true passedTo=ArenaWalk.constructor#6

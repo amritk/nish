@@ -420,7 +420,7 @@ export const netSignature = (name: string): string => {
     return "iwnnwm"
   }
   if (name === "udpSendBatch") {
-    return "irvvrvvi"
+    return "irvvrvvvi"
   }
   if (name === "udpRecvBatch") {
     return "iwiimw"
@@ -477,7 +477,7 @@ const NET_WRITTEN: i32 = 119
 const NET_READ: i32 = 114
 /** `m`: an `i32[]` the call writes, `udpRecvFrom`'s `meta` and `pollWait`'s `ready`. */
 const NET_WORDS: i32 = 109
-/** `v`: an `i32[]` the call only reads, `udpSendBatch`'s offsets, lengths and segment sizes. */
+/** `v`: an `i32[]` the call only reads, `udpSendBatch`'s offsets, lengths, segment sizes and ECN marks. */
 const NET_READ_WORDS: i32 = 118
 /**
  * `n`: an `i32` offset or length into the `u8[]` before it, which the call

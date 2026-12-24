@@ -286,15 +286,14 @@ const heldLayout = (
   if (kind !== K_STRUCT) {
     return null
   }
-  const name = table.nameOf(t)
-  const info = program.struct(name)
-  if (info === null || seen.has(name)) {
+  const info = program.structByType(t)
+  if (info === null || seen.has(info.symbol)) {
     return null
   }
   if (info.layout) {
     return info
   }
-  seen.add(name)
+  seen.add(info.symbol)
   for (const field of info.fields) {
     const held = heldLayout(program, table, field.type, seen)
     if (held !== null) {
@@ -779,7 +778,7 @@ const resolveDyn = (node: Node, args: Node, argc: i32, ctx: CheckContext): i32 =
     return T_ERROR
   }
   const named = ctx.table.kindOf(iface) === K_STRUCT
-  if (named && ctx.program.struct(ctx.table.nameOf(iface)) === null) {
+  if (named && ctx.program.structByType(iface) === null) {
     // An import pass 1b has not bound yet: asked again once it is.
     ctx.program.deferredDyn.push(node)
     ctx.program.deferredDynArgs.push(args.children[0])
@@ -794,7 +793,7 @@ const resolveDyn = (node: Node, args: Node, argc: i32, ctx: CheckContext): i32 =
  */
 const refuseUndispatchable = (node: Node, iface: i32, ctx: CheckContext): boolean => {
   const info: StructInfo | null =
-    ctx.table.kindOf(iface) === K_STRUCT ? ctx.program.struct(ctx.table.nameOf(iface)) : null
+    ctx.table.kindOf(iface) === K_STRUCT ? ctx.program.structByType(iface) : null
   const isInterface = info !== null && info.kind === STRUCT_INTERFACE
   if (info === null || !isInterface || !declaresMethod(info.decl)) {
     ctx.error(node, dynNotDispatchable(ctx.table.typeName(iface), isInterface))
@@ -1008,7 +1007,7 @@ const resolveUnion = (node: Node, ctx: CheckContext): i32 => {
   let i = 0
   while (i < variants.length && i < spelledAt.length) {
     const variant = variants[i]
-    const info = ctx.program.struct(ctx.table.nameOf(variant))
+    const info = ctx.program.structByType(variant)
     if (info === null) {
       return ctx.errorType(spelledAt[i], UNION_REFUSED + LANGUAGE + " (values have one fixed layout)")
     }

@@ -35,6 +35,15 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow
@@ -4012,7 +4021,7 @@ function collectClasses(m: i32, program: CheckedProgram, instances: StructInfo[]
 function displayName(table: TypeTable, info: StructInfo): string -> @displayName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.typeName#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:40 TypeTable.typeName -> @TypeTable.typeName
@@ -4028,7 +4037,7 @@ function linksTo(table: TypeTable, info: StructInfo, target: i32): boolean -> @l
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: target
   calls: isLinkTo
-  pointer table: size=200 writesThrough=false captured=false passedTo=isLinkTo#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=isLinkTo#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
@@ -4036,7 +4045,7 @@ function linksTo(table: TypeTable, info: StructInfo, target: i32): boolean -> @l
 function forbidden(table: TypeTable, info: StructInfo): string -> @forbidden
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.holdsSecret nish_str_concat
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.holdsSecret#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.holdsSecret#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
@@ -4063,7 +4072,7 @@ function explainLayout(opts: Options, table: TypeTable, modules: LayoutModule[],
   escaping: pointers
   calls: LayoutReport.constructor SourceFile.columnOf SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText buildGraph classKey collectClasses collectInstances displayName forbidden isWasmBuild linksTo madeInLoop narrowedSize nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 notNative pays
   pointer opts: size=256 writesThrough=false captured=false passedTo=isWasmBuild#0 notNative#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=displayName#0 narrowedSize#0 narrowedSize#0 linksTo#0 narrowedSize#0 narrowedSize#0 forbidden#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=displayName#0 narrowedSize#0 narrowedSize#0 linksTo#0 narrowedSize#0 narrowedSize#0 forbidden#0
   pointer modules: size=0 writesThrough=false captured=false passedTo=collectInstances#0 buildGraph#0
   stackSites=8 stackLocals=8
   local -113:9 wasm: boolean (const)

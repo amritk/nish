@@ -1748,7 +1748,7 @@ const isInlineField = (program: CheckedProgram, table: TypeTable, access: Node):
   if (!table.isStruct(t)) {
     return false
   }
-  const info = program.struct(table.nameOf(t))
+  const info = program.structByType(t)
   if (info === null) {
     return false
   }
@@ -2250,7 +2250,7 @@ export const constructorOf = (program: CheckedProgram, table: TypeTable, type: i
   if (type < 0 || !table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info === null ? null : info.ctor
 }
 
@@ -2283,7 +2283,7 @@ const structSize = (program: CheckedProgram, table: TypeTable, opts: Options, ty
   if (!table.isStruct(type)) {
     return 0
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info === null ? 0 : info.size
 }
 
@@ -2314,7 +2314,7 @@ const pointerAlign = (program: CheckedProgram, table: TypeTable, type: i32): i32
   // An interface a compact class implements may name that class's block.
   const bare = table.stripNull(type)
   if (table.isStruct(bare)) {
-    const view = program.struct(table.nameOf(bare))
+    const view = program.structByType(bare)
     if (view !== null && view.compactImplementer) {
       return 4
     }
@@ -2331,7 +2331,7 @@ const compactStruct = (program: CheckedProgram, table: TypeTable, type: i32): St
   if (!table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.compact ? info : null
 }
 
@@ -2975,9 +2975,7 @@ class FactCollector {
 
   /** Whether `type` is an instance of the global `Map` or `Set`. */
   isCollectionType(type: i32): boolean {
-    const info: StructInfo | null = this.table.isStruct(type)
-      ? this.unit.program.struct(this.table.nameOf(type))
-      : null
+    const info: StructInfo | null = this.table.isStruct(type) ? this.unit.program.structByType(type) : null
     return info !== null && isCollectionStruct(info)
   }
 
@@ -3146,7 +3144,7 @@ class FactCollector {
     const made = intrinsicType(program, init)
     const ctor = constructorOf(program, this.table, made)
     if (ctor === null) {
-      const info = program.struct(this.table.nameOf(made))
+      const info = program.structByType(made)
       if (info !== null && this.noteImplicitInit(key, info)) {
         return
       }
@@ -3265,7 +3263,7 @@ class FactCollector {
       if (ctor !== null) {
         ctors.push(ctor.name)
       } else {
-        const info = program.struct(table.nameOf(made))
+        const info = program.structByType(made)
         if (info === null || !implicitCtors(info, ctors, 0)) {
           return false
         }
@@ -4096,7 +4094,7 @@ class FactCollector {
     if (kind !== K_STRUCT || this.isCollectionType(f)) {
       return false
     }
-    const info: StructInfo | null = this.unit.program.struct(table.nameOf(f))
+    const info: StructInfo | null = this.unit.program.structByType(f)
     if (info === null) {
       return false
     }
@@ -4691,7 +4689,7 @@ class FactCollector {
         this.noteCall(node, ctor)
       } else {
         // No constructor: the initializers run here (`constructObject`).
-        const info = program.struct(table.nameOf(type))
+        const info = program.structByType(type)
         if (info !== null) {
           this.noteInitializers(info, node)
         }

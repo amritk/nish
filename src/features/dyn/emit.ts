@@ -87,6 +87,6 @@ export const emitDynTagCheck = (emitter: Emitter, sig: FunctionSig): void => {
   const cases = sig.dynTags.map((member) => `i32 ${member}, label %${ok.label}`)
   fn.emit(`switch i32 ${tag}, label %${fail.label} [ ${cases.join(" ")} ]`)
   fn.placeBlock(fail)
-  emitPanicTail(emitter, emitter.stringConstant(outsideSetMessage(emitter.table.typeName(type))))
+  emitPanicTail(emitter, emitter.stringConstant(outsideSetMessage(emitter.table.plainTypeName(type))))
   fn.placeBlock(ok)
 }

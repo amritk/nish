@@ -364,7 +364,7 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
             ? members[0]
             : makeDynDispatcher(
                 module,
-                `$dyn.${m}.${table.typeName(iface)}.${name}.${made.length}`,
+                `$dyn.${m}.${table.symbolOf(iface)}.${name}.${made.length}`,
                 dynType,
                 info,
                 method,

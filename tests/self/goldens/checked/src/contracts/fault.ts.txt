@@ -19,6 +19,15 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow
@@ -4186,7 +4195,7 @@ function faultDeclarationOf(node: Node, name: string): Node | null -> @faultDecl
   local +4:11 found: Node | null (const)
   callee +4:19 faultDeclarationOf -> @faultDeclarationOf
 function readonlyFields(program: CheckedProgram, type: i32): boolean -> @readonlyFields
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType
   pointer program: size=1080 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
@@ -4195,7 +4204,7 @@ function readonlyFields(program: CheckedProgram, type: i32): boolean -> @readonl
   callee +0:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +4:14 field: FieldInfo (const)
 function literalArgument(program: CheckedProgram, caller: FunctionSig, node: Node, type: i32): Node | null -> @literalArgument [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node type
   calls: FunctionSig.body faultDeclarationOf isSteady nish_panic_index readonlyFields src_contracts_fault$.argumentAt
   pointer program: size=1080 writesThrough=false captured=false passedTo=readonlyFields#0

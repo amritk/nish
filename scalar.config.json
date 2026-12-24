@@ -491,6 +491,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/networking" }]
                 }
               },
+              "/datagram-server": {
+                "type": "page",
+                "title": "A fixed-tick datagram server",
+                "filepath": "docs/guide/using-nish/datagram-server.md",
+                "head": {
+                  "title": "A fixed-tick datagram server · Nish",
+                  "meta": [{ "property": "og:title", "content": "A fixed-tick datagram server" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/datagram-server" }]
+                }
+              },
               "/unix-sockets": {
                 "type": "page",
                 "title": "Unix sockets",

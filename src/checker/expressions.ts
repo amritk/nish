@@ -377,9 +377,7 @@ const refuseDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32
     ctx.program.nodeTypes[node.id] = want
     return true
   }
-  const source: StructInfo | null = ctx.table.isStruct(from)
-    ? ctx.program.struct(ctx.table.nameOf(from))
-    : null
+  const source: StructInfo | null = ctx.table.isStruct(from) ? ctx.program.structByType(from) : null
   if (source === null) {
     return false
   }
@@ -1654,6 +1652,12 @@ const takesTypeParamOnce = (template: TemplateInfo): boolean => {
  */
 const inferredAs = (ctx: CheckContext, arg: Node, name: string, scope: Scope): boolean => {
   const type = typeUnchecked(ctx, arg, scope)
+  // A class or interface by type: another module's may share its name, and
+  // `typeName` then adds the file to the one this module does not declare.
+  const struct = ctx.program.struct(name)
+  if (struct !== null) {
+    return type === struct.type
+  }
   const wanted = name === "number" ? ctx.table.typeName(ctx.numberType()) : name
   return type >= 0 && ctx.table.typeName(type) === wanted
 }

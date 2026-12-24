@@ -167,8 +167,8 @@ A Windows build carries the core runtime (memory, strings, `console` output,
     rounds up. A server that holds tens of thousands of connections belongs
     on Linux.
   - `udpSendBatch` and `udpRecvBatch` send and receive one datagram at a
-    time: the same results, without Linux's batching and segmentation
-    offload, which answer `-95` here as on macOS.
+    time: the same results, without Linux's batching. A segment size
+    or an ECN mark above `0` answers `-95` here, as on macOS.
   - `unixSocketPair` builds its pair from a listener on a fresh random path
     in the temporary directory, which it deletes once the pair is connected.
     Where Windows has no Unix sockets (before Windows 10 1803, and Wine), it

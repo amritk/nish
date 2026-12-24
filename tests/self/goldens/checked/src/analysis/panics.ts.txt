@@ -19,6 +19,15 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4435,7 +4444,7 @@ function reportDeniedPanics(units: AnalysisUnit[], inScope: boolean[], listed: b
   pointer inScope: size=0 writesThrough=false captured=false
   pointer listed: size=0 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=listedFacts#1 refuseSite#2
-  pointer table: size=200 writesThrough=false captured=false passedTo=refuseSite#3
+  pointer table: size=240 writesThrough=true captured=true passedTo=refuseSite#3
   pointer sink: size=48 writesThrough=false captured=false passedTo=refuseSite#6
   stackSites=3 stackLocals=3
   local +0:9 refused: PanicSite[] (const)
@@ -4461,7 +4470,7 @@ function refuseSite(program: CheckedProgram, listed: boolean, facts: FactsTable,
   calls: DiagnosticSink.report FactsTable.get SourceFile.columnOf SourceFile.lineOf StringSet.has isAllowed nish_str_concat nish_str_from_i32 panicKindName scopeReason siteAdvice
   pointer program: size=1080 writesThrough=true captured=false passedTo=siteAdvice#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=siteAdvice#1
+  pointer table: size=240 writesThrough=true captured=true passedTo=siteAdvice#1
   pointer scoped: size=8 writesThrough=false captured=false passedTo=StringSet.has#0 StringSet.has#0
   pointer site: size=56 writesThrough=false captured=false passedTo=isAllowed#0 siteAdvice#2
   pointer sink: size=48 writesThrough=false captured=false passedTo=DiagnosticSink.report#0 DiagnosticSink.report#0
@@ -4510,7 +4519,7 @@ function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite):
   sharedWrite: via indexAdvice
   calls: arrayLengthAdvice calledName divideAdvice faultAdvice indexAdvice nish_panic_index nish_str_concat nish_str_eq overflowAdvice rangeAdvice siteLocalName sliceAdvice spawnSlotAdvice unwrapBoundsParens windowAdvice
   pointer program: size=1080 writesThrough=true captured=false passedTo=indexAdvice#0 siteLocalName#0 sliceAdvice#0 divideAdvice#0 rangeAdvice#0 arrayLengthAdvice#0 overflowAdvice#0 calledName#0 spawnSlotAdvice#0 windowAdvice#0 faultAdvice#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=indexAdvice#1 divideAdvice#1 rangeAdvice#1 arrayLengthAdvice#1 overflowAdvice#1 spawnSlotAdvice#1 faultAdvice#1
+  pointer table: size=240 writesThrough=true captured=true passedTo=indexAdvice#1 divideAdvice#1 rangeAdvice#1 arrayLengthAdvice#1 overflowAdvice#1 spawnSlotAdvice#1 faultAdvice#1
   pointer site: size=56 writesThrough=false captured=false passedTo=rangeAdvice#2
   stackSites=0 stackLocals=0
   local +0:9 node: Node (const)
@@ -4534,7 +4543,7 @@ function arrayLengthAdvice(program: CheckedProgram, table: TypeTable, node: Node
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ConstInfo.intIsExact TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat unwrapBoundsParens
   pointer program: size=1080 writesThrough=false captured=false
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.baseOf#0 TypeTable.typeName#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.baseOf#0 TypeTable.typeName#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 copies: boolean (const)
@@ -4554,7 +4563,7 @@ function indexAdvice(program: CheckedProgram, table: TypeTable, node: Node): str
   escaping: node
   calls: indexGuardAdvice nish_panic_index nish_str_concat siteLocalName unwrapBoundsParens vectorAccessLanes vectorAdvice
   pointer program: size=1080 writesThrough=true captured=false passedTo=vectorAccessLanes#0 vectorAdvice#0 siteLocalName#0 siteLocalName#0 indexGuardAdvice#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=vectorAccessLanes#1 indexGuardAdvice#1
+  pointer table: size=240 writesThrough=true captured=true passedTo=vectorAccessLanes#1 indexGuardAdvice#1
   pointer node: size=40 writesThrough=true captured=true passedTo=vectorAccessLanes#2 vectorAdvice#1
   stackSites=0 stackLocals=0
   local +0:9 lanes: i32 (const)
@@ -4576,7 +4585,7 @@ function spawnSlotAdvice(program: CheckedProgram, table: TypeTable, call: Node):
   sharedWrite: via indexGuardAdvice
   calls: indexGuardAdvice nish_panic_index nish_str_concat siteLocalName
   pointer program: size=1080 writesThrough=true captured=false passedTo=siteLocalName#0 siteLocalName#0 indexGuardAdvice#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=indexGuardAdvice#1
+  pointer table: size=240 writesThrough=true captured=true passedTo=indexGuardAdvice#1
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: Node[] (const)
@@ -4592,7 +4601,7 @@ function faultAdvice(program: CheckedProgram, table: TypeTable, call: Node): str
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: calledName constructorOf intrinsicType nish_panic_index nish_str_concat
   pointer program: size=1080 writesThrough=false captured=false passedTo=constructorOf#0 intrinsicType#0 calledName#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=constructorOf#1
+  pointer table: size=240 writesThrough=false captured=false passedTo=constructorOf#1
   pointer call: size=40 writesThrough=false captured=false passedTo=intrinsicType#1 calledName#1
   stackSites=0 stackLocals=0
   local +0:9 target: FunctionSig | null (const)
@@ -4731,7 +4740,7 @@ function overflowAdvice(program: CheckedProgram, table: TypeTable, node: Node): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq wrappingForm
   pointer program: size=1080 writesThrough=false captured=false
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.typeName#0 TypeTable.baseOf#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.baseOf#0
   pointer node: size=40 writesThrough=false captured=false passedTo=wrappingForm#0
   stackSites=0 stackLocals=0
   local +0:9 op: string (const)
@@ -4752,7 +4761,7 @@ function divideAdvice(program: CheckedProgram, table: TypeTable, node: Node): st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf isUnsigned nish_panic_index nish_str_concat siteLocalName
   pointer program: size=1080 writesThrough=false captured=false passedTo=siteLocalName#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -4768,7 +4777,7 @@ function rangeAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.rangeHi TypeTable.rangeLo TypeTable.typeName isPrologueSite nish_panic_index nish_str_concat nish_str_from_i32 siteLocalName
   pointer program: size=1080 writesThrough=false captured=false passedTo=isPrologueSite#0 siteLocalName#0 siteLocalName#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.typeName#0 TypeTable.rangeLo#0 TypeTable.rangeHi#0
+  pointer table: size=240 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.rangeLo#0 TypeTable.rangeHi#0
   pointer site: size=56 writesThrough=false captured=false passedTo=isPrologueSite#1
   stackSites=0 stackLocals=0
   local +0:9 node: Node (const)

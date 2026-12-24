@@ -11,6 +11,15 @@ function map<i32, string, (tag) => ...>(xs: readonly i32[], f: void): string[] -
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @recordDynSite$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -3846,7 +3855,7 @@ function DynBuilder.arm(this: DynBuilder, k: i32, arity: i32, returnType: i32): 
   callee +11:12 DynBuilder.node -> @DynBuilder.node
   callee +11:43 DynBuilder.node -> @DynBuilder.node
 function structAnywhere(modules: RefModule[], first: RefModule, type: i32): StructInfo | null -> @structAnywhere
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType
   pointer modules: size=0 writesThrough=false captured=false
@@ -3929,7 +3938,7 @@ function recordDynSite(table: TypeTable, modules: RefModule[], module: RefModule
   sharedWrite: +0:3
   escaping: call dispatcher iface
   calls: Node.constructor TypeTable.dynMembersOf nish.map$i32$str$fn.20.recordDynSite$arrow0 nish_alloc_struct nish_array_grow nish_panic_index nish_str_new
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.dynMembersOf#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.dynMembersOf#0
   pointer modules: size=0 writesThrough=true captured=false passedTo=recordDynSite$arrow0#1
   pointer module: size=40 writesThrough=false captured=false
   pointer call: size=40 writesThrough=true captured=true
@@ -3979,7 +3988,7 @@ function viaText(modules: RefModule[], iface: i32, cls: i32, place: DynPlace | n
   local +7:9 k: i32 (let)
   callee +10:16 conversionText -> @conversionText
 function dynMethodOf(modules: RefModule[], first: RefModule, type: i32, name: string): FunctionSig | null -> @dynMethodOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name type
   calls: StructInfo.method structAnywhere
   pointer modules: size=0 writesThrough=false captured=false passedTo=structAnywhere#0
@@ -3991,8 +4000,8 @@ function dynMethodOf(modules: RefModule[], first: RefModule, type: i32, name: st
 function resolveDynCalls(table: TypeTable, modules: RefModule[]): boolean -> @resolveDynCalls [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: DynPlaces.receiver DynPlaces.settleParams DynPlaces.solve DynPlaces.widenParams FunctionSig.definedIn ParentTable.link RefModule.growTables StringMap.constructor StringMap.get StringMap.set StructInfo.signature TypeTable.dynInterface TypeTable.dynMembersOf TypeTable.typeName dynMethodOf makeDynDispatcher nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 recordDynSite src_features_dyn_dispatch$.exposeMember structAnywhere walkDynPlaces
-  pointer table: size=200 writesThrough=true captured=true passedTo=walkDynPlaces#0 TypeTable.dynMembersOf#0 TypeTable.dynInterface#0 TypeTable.dynInterface#0 TypeTable.dynMembersOf#0 TypeTable.typeName#0 recordDynSite#0
+  calls: DynPlaces.receiver DynPlaces.settleParams DynPlaces.solve DynPlaces.widenParams FunctionSig.definedIn ParentTable.link RefModule.growTables StringMap.constructor StringMap.get StringMap.set StructInfo.signature TypeTable.dynInterface TypeTable.dynMembersOf TypeTable.symbolOf dynMethodOf makeDynDispatcher nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 recordDynSite src_features_dyn_dispatch$.exposeMember structAnywhere walkDynPlaces
+  pointer table: size=240 writesThrough=true captured=true passedTo=walkDynPlaces#0 TypeTable.dynMembersOf#0 TypeTable.dynInterface#0 TypeTable.dynInterface#0 TypeTable.dynMembersOf#0 TypeTable.symbolOf#0 recordDynSite#0
   pointer modules: size=0 writesThrough=true captured=false passedTo=walkDynPlaces#1 dynMethodOf#0 dynMethodOf#0 structAnywhere#0 recordDynSite#1
   stackSites=2 stackLocals=2
   local -86:7 calls: boolean (let)
@@ -4045,7 +4054,7 @@ function resolveDynCalls(table: TypeTable, modules: RefModule[]): boolean -> @re
   callee -21:11 exposeMember -> @src_features_dyn_dispatch$.exposeMember
   local -17:15 dispatcher: FunctionSig (const)
   callee -14:15 makeDynDispatcher -> @makeDynDispatcher
-  callee -12:30 TypeTable.typeName -> @TypeTable.typeName
+  callee -12:30 TypeTable.symbolOf -> @TypeTable.symbolOf
   callee -4:9 StringMap.set -> @StringMap.set
   callee -1:7 RefModule.growTables -> @RefModule.growTables
   callee +2:9 recordDynSite -> @recordDynSite

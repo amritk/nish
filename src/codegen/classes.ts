@@ -65,7 +65,7 @@ import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "../c
 
 /** The `StructInfo` behind a struct-typed value; the checker resolved the same one. */
 export const structInfoOf = (emitter: Emitter, type: i32): StructInfo => {
-  const info = emitter.program.struct(emitter.table.nameOf(type))
+  const info = emitter.program.structByType(type)
   if (info !== null) {
     return info
   }

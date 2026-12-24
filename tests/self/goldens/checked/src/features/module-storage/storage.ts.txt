@@ -19,6 +19,15 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: dynWideSet$arrow0 nish_array_grow
@@ -3893,7 +3902,7 @@ function storageRecord(program: CheckedProgram, table: TypeTable, elem: i32): St
   escaping: elem
   calls: inlineElementStruct
   pointer program: size=1080 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=inlineElementStruct#1
+  pointer table: size=240 writesThrough=false captured=false passedTo=inlineElementStruct#1
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 inlineElementStruct -> @inlineElementStruct
@@ -3918,21 +3927,20 @@ function recheckStorage(ctx: CheckContext, info: ConstInfo): void -> @recheckSto
 function rootClass(program: CheckedProgram | null, table: TypeTable, elem: i32): StructInfo | null -> @rootClass
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
-  calls: CheckedProgram.struct TypeTable.isNullable TypeTable.isStruct TypeTable.nameOf TypeTable.stripNull
-  pointer program: size=1080 writesThrough=false captured=false passedTo=CheckedProgram.struct#0
-  pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 TypeTable.stripNull#0 TypeTable.isStruct#0 TypeTable.nameOf#0
+  calls: CheckedProgram.structByType TypeTable.isNullable TypeTable.isStruct TypeTable.stripNull
+  pointer program: size=1080 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isNullable#0 TypeTable.stripNull#0 TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:40 TypeTable.isNullable -> @TypeTable.isNullable
   local +3:9 inner: i32 (const)
   callee +3:17 TypeTable.stripNull -> @TypeTable.stripNull
   callee +4:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +7:9 info: StructInfo | null (const)
-  callee +7:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +7:31 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +7:16 CheckedProgram.structByType -> @CheckedProgram.structByType
 function checkRootClosure(ctx: CheckContext, info: ConstInfo): void -> @checkRootClosure
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via storageReport
-  calls: TypeTable.nameOf TypeTable.stripNull nish_str_concat nish_str_eq rootFault storageReport
+  calls: TypeTable.sourceNameOf TypeTable.stripNull nish_str_concat nish_str_eq rootFault storageReport
   pointer ctx: size=464 writesThrough=false captured=false passedTo=rootFault#0 storageReport#0
   pointer info: size=112 writesThrough=false captured=false passedTo=storageReport#1
   stackSites=1 stackLocals=1
@@ -3942,15 +3950,15 @@ function checkRootClosure(ctx: CheckContext, info: ConstInfo): void -> @checkRoo
   callee +5:16 TypeTable.stripNull -> @TypeTable.stripNull
   local +6:9 fault: string (const)
   callee +6:17 rootFault -> @rootFault
-  callee +6:51 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +6:51 TypeTable.sourceNameOf -> @TypeTable.sourceNameOf
   callee +10:3 storageReport -> @storageReport
 function rootFault(ctx: CheckContext, scope: CheckedProgram, seen: boolean[], type: i32, path: string): string -> @rootFault
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: path type
-  calls: CheckedProgram.struct TypeTable.isArray TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isNullable TypeTable.isRanged TypeTable.isSecret TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.nameOf TypeTable.refOf TypeTable.stripNull TypeTable.typeName TypeTable.variantsOf isCollectionStruct isNumeric nish_array_grow nish_panic_index nish_str_concat nish_str_eq rootFault
+  calls: CheckedProgram.structByType TypeTable.isArray TypeTable.isEnum TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isNullable TypeTable.isRanged TypeTable.isSecret TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.refOf TypeTable.stripNull TypeTable.typeName TypeTable.variantsOf isCollectionStruct isNumeric nish_array_grow nish_panic_index nish_str_concat nish_str_eq rootFault
   pointer ctx: size=464 writesThrough=false captured=false passedTo=rootFault#0 rootFault#0 rootFault#0 rootFault#0
-  pointer scope: size=1080 writesThrough=false captured=false passedTo=rootFault#1 rootFault#1 rootFault#1 CheckedProgram.struct#0 rootFault#1
+  pointer scope: size=1080 writesThrough=false captured=false passedTo=rootFault#1 rootFault#1 rootFault#1 CheckedProgram.structByType#0 rootFault#1
   pointer seen: size=0 writesThrough=true captured=false passedTo=rootFault#2 rootFault#2 rootFault#2 rootFault#2
   stackSites=0 stackLocals=0
   local -5:9 table: TypeTable (const)
@@ -3977,8 +3985,7 @@ function rootFault(ctx: CheckContext, scope: CheckedProgram, seen: boolean[], ty
   callee +35:8 TypeTable.isStruct -> @TypeTable.isStruct
   callee +35:32 TypeTable.isSecret -> @TypeTable.isSecret
   local +38:9 struct: StructInfo | null (const)
-  callee +38:18 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +38:31 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +38:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +46:5 isCollectionStruct -> @isCollectionStruct
   local +53:14 field: FieldInfo (const)
   local +54:11 fault: string (const)

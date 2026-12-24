@@ -28,6 +28,15 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: writesLocalIn$arrow0
@@ -3835,7 +3844,7 @@ function emitDynEquality(emitter: Emitter, type: i32, lhs: string, rhs: string, 
 function emitDynTagCheck(emitter: Emitter, sig: FunctionSig): void -> @emitDynTagCheck [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitDynTag
-  calls: Emitter.stringConstant IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.typeName emitDynTag emitPanicTail nish.map$i32$str$fn.22.emitDynTagCheck$arrow0 nish_alloc_struct nish_panic_index nish_str_concat outsideSetMessage paramValue
+  calls: Emitter.stringConstant IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.plainTypeName emitDynTag emitPanicTail nish.map$i32$str$fn.22.emitDynTagCheck$arrow0 nish_alloc_struct nish_panic_index nish_str_concat outsideSetMessage paramValue
   pointer emitter: size=480 writesThrough=false captured=false passedTo=emitDynTag#0 emitPanicTail#0 Emitter.stringConstant#0
   pointer sig: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -3855,7 +3864,7 @@ function emitDynTagCheck(emitter: Emitter, sig: FunctionSig): void -> @emitDynTa
   callee +8:3 emitPanicTail -> @emitPanicTail
   callee +8:26 Emitter.stringConstant -> @Emitter.stringConstant
   callee +8:49 outsideSetMessage -> @outsideSetMessage
-  callee +8:67 TypeTable.typeName -> @TypeTable.typeName
+  callee +8:67 TypeTable.plainTypeName -> @TypeTable.plainTypeName
   callee +9:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function (member) => ...(member: i32, ok: IRBlock): string -> @emitDynTagCheck$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
