@@ -35475,35 +35475,35 @@ const DECLARED = [
   // WP109 S11 (#3764): the two programs that count what an idle server and its request pool hold.
   ...["tests/link/net_http_server_lazy_slots/main.ts", "tests/link/net_http_server_lazy_pool/main.ts"].flatMap(
     (program) =>
-      [
-        "client.ll",
-        "ct.ll",
-        "gzip.ll",
-        "handler.ll",
-        "hkdf.ll",
-        "hmac.ll",
-        "http-compress.ll",
-        "http2-tls.ll",
-        "main.ll",
-        "mlkem.ll",
-        "net_tls_record_common_bytes.ll",
-        "p384.ll",
-        "peer.ll",
-        "peers.ll",
-        "quic-conn-cid.ll",
-        "record.ll",
-        "rig.ll",
-        "rsa-sign.ll",
-        "std_bytes.ll",
-        "taken.ll",
-        "tls.ll",
-        "zlib.ll",
-      ].map((file) => ({
-        program,
-        file,
-        changelog: "an HTTP server makes slots and requests when first used",
-        why: "a case new in this change: it links the whole of nish/net/http-server, whose modules have moved since the reference's release",
-      })),
+      byFinding("an HTTP server makes slots and requests when first used")(
+        "a case new in this change: it links the whole of nish/net/http-server, whose modules have moved since the reference's release",
+        {
+          [program]: [
+            "client.ll",
+            "ct.ll",
+            "gzip.ll",
+            "handler.ll",
+            "hkdf.ll",
+            "hmac.ll",
+            "http-compress.ll",
+            "http2-tls.ll",
+            "main.ll",
+            "mlkem.ll",
+            "net_tls_record_common_bytes.ll",
+            "p384.ll",
+            "peer.ll",
+            "peers.ll",
+            "quic-conn-cid.ll",
+            "record.ll",
+            "rig.ll",
+            "rsa-sign.ll",
+            "std_bytes.ll",
+            "taken.ll",
+            "tls.ll",
+            "zlib.ll",
+          ],
+        }
+      )
   ),
 ]
 

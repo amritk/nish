@@ -859,8 +859,8 @@ const arenaArg = (args: string[], k: i32, fallback: string): string =>
  * `MIN_SLOTS` each and HTTP/3 `H3_SLOTS`. With more than one
  * worker, `nish/net/prefork` binds one `SO_REUSEPORT` listener a
  * worker on the main port (the h2c port when the main port is -1); the other ports are
- * plain `SO_REUSEPORT` sockets each worker binds itself. No worker
- * is pinned to a CPU. A certificate or key
+ * plain `SO_REUSEPORT` sockets each worker binds itself. No worker is pinned to
+ * a CPU. A certificate or key
  * that cannot be read or parsed leaves both TLS ports unbound, logged, and the
  * rest served; HTTP/3 alone is left off, logged, when its keys cannot be
  * drawn. Each serving process calls `listening(worker, port, h2cPort,
