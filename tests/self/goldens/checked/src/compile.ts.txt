@@ -3672,6 +3672,24 @@ function Rng.nextInt(this: Rng, lo: i32, hi: i32): i32 -> @nish.Rng.nextInt [exp
   callee +7:14 unsigned -> @nish.unsigned
   callee +7:23 Rng.nextI32 -> @nish.Rng.nextI32
 module std/array.ts [package nish]
+function map<string, string, (grantee) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.18.readLinkSet$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via readLinkSet$arrow0
+  calls: nish_array_grow readLinkSet$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (grantee) => ... -> @readLinkSet$arrow0
+function some<ConstInfo, (constant) => ...>(xs: readonly ConstInfo[], pred: void): boolean -> @nish.some$$ConstInfo$fn.17.keepsState$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: keepsState$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (constant) => ... -> @keepsState$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -3800,6 +3818,14 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.28.Compilation.underRoot$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.underRoot$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (dir) => ... -> @Compilation.underRoot$arrow0
 function map<string, RootLoad, (root) => ...>(xs: readonly string[], f: void): RootLoad[] -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.loadAll$arrow0
@@ -13042,10 +13068,10 @@ import ALLOW_PANICS_FLAG from "./driver/options" -> const ALLOW_PANICS_FLAG
 import DENY_MISUSE_FLAG from "./driver/options" -> const DENY_MISUSE_FLAG
 import Options from "./driver/options" -> struct Options
 import packageDirOf from "./driver/packages" -> function @packageDirOf
-import packageNameOf from "./driver/packages" -> function @packageNameOf
 import basenameWithout from "./support/paths" -> function @basenameWithout
 import dirname from "./support/paths" -> function @dirname
 import joinPath from "./support/paths" -> function @joinPath
+import relativePath from "./support/paths" -> function @relativePath
 import hexOfI64 from "./support/strings" -> function @hexOfI64
 import jsonQuote from "./support/strings" -> function @jsonQuote
 import splitByte from "./support/strings" -> function @splitByte
@@ -13092,6 +13118,7 @@ import sha256Hex from "./driver/run-cache" -> function @sha256Hex
 import sqliteCacheKey from "./driver/run-cache" -> function @sqliteCacheKey
 import sqliteFingerprint from "./driver/run-cache" -> function @sqliteFingerprint
 import sqliteUnits from "./driver/run-cache" -> function @sqliteUnits
+import Array.prototype.map from "nish/array" -> generic function map
 const PROFILE_NAMES: string = "speed, size, debug, wasi"
 const CPU_LEVEL: string = "x86-64-v3"
 const NATIVE_REFUSED: string = "under clang 18 the constant-time check (CT-16) refuses the assembly made for some CPUs native names (znver2 to znver4, sapphirerapids)"
@@ -13240,7 +13267,7 @@ function report(compilation: Compilation, json: boolean): void -> @report
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_write
   calls: Diagnostic.json DiagnosticSink.sorted DiagnosticSink.styledFormat diagnosticStyle nish_print nish_str_concat nish_write
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:19 DiagnosticSink.styledFormat -> @DiagnosticSink.styledFormat
   callee +0:53 diagnosticStyle -> @diagnosticStyle
@@ -13272,7 +13299,7 @@ function reportPerformance(compilation: Compilation, enabled: boolean, json: boo
   sharedWrite: via reportWarnings
   escaping: json
   calls: reportWarnings
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   pointer style: size=8 writesThrough=true captured=false passedTo=reportWarnings#3
   stackSites=0 stackLocals=0
   callee +0:5 reportWarnings -> @reportWarnings
@@ -13281,7 +13308,7 @@ function reportPortability(compilation: Compilation, json: boolean, style: Warni
   sharedWrite: via reportWarnings
   escaping: json
   calls: reportWarnings
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   pointer style: size=8 writesThrough=true captured=false passedTo=reportWarnings#3
   stackSites=0 stackLocals=0
   callee +0:3 reportWarnings -> @reportWarnings
@@ -13290,7 +13317,7 @@ function reportDeprecations(compilation: Compilation, json: boolean, style: Warn
   sharedWrite: via reportWarnings
   escaping: json
   calls: reportWarnings
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   pointer style: size=8 writesThrough=true captured=false passedTo=reportWarnings#3
   stackSites=0 stackLocals=0
   callee +0:3 reportWarnings -> @reportWarnings
@@ -13321,7 +13348,7 @@ function reportLoadFailure(compilation: Compilation, json: boolean): void -> @re
   sharedWrite: via reportRootFailure
   escaping: json
   calls: DiagnosticSink.hasErrors nish_str_concat report reportRootFailure
-  pointer compilation: size=328 writesThrough=false captured=false passedTo=report#0
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=report#0
   stackSites=0 stackLocals=0
   callee +0:5 reportRootFailure -> @reportRootFailure
   callee +1:14 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
@@ -13774,39 +13801,41 @@ function LinkPackage.constructor(this: LinkPackage, name: string, dir: string): 
   stackSites=0 stackLocals=0
 function readLinkSet(compilation: Compilation, links: LinkSet): boolean -> @readLinkSet
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Compilation.rootManifest
-  calls: Compilation.libraryRoot Compilation.rootManifest DiagnosticSink.hasErrors LinkManifest.constructor addLinkRequest dirname linkPackages manifestLink manifestNish nish_alloc_struct nish_array_grow readDependencyLinks realPath reportLinkProblems
-  pointer compilation: size=328 writesThrough=false captured=false passedTo=Compilation.rootManifest#0 Compilation.libraryRoot#0 reportLinkProblems#0 addLinkRequest#0 readDependencyLinks#0 linkPackages#0
+  sharedWrite: +0:7
+  calls: Compilation.libraryRoot Compilation.rootManifest DiagnosticSink.hasErrors LinkManifest.constructor addLinkRequest dirname linkPackages manifestLink manifestNish nish.map$str$str$fn.18.readLinkSet$arrow0 nish_alloc_struct nish_array_grow readDependencyLinks realPath reportLinkProblems
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.rootManifest#0 Compilation.libraryRoot#0 readLinkSet$arrow0#1 reportLinkProblems#0 addLinkRequest#0 readDependencyLinks#0 linkPackages#0
   pointer links: size=32 writesThrough=false captured=false passedTo=addLinkRequest#6 readDependencyLinks#5
   stackSites=1 stackLocals=1
-  local +0:9 root: SourceFile | null (const)
-  callee +0:16 Compilation.rootManifest -> @Compilation.rootManifest
-  local +1:7 granted: LinkManifest (let)
-  callee +1:17 new LinkManifest -> @LinkManifest.constructor
-  local +2:9 skip: string[] (const)
-  local +3:9 library: string | null (const)
-  callee +3:19 realPath -> @realPath
-  callee +3:28 Compilation.libraryRoot -> @Compilation.libraryRoot
-  local +8:11 rootDir: string (const)
-  callee +8:21 dirname -> @dirname
-  local +9:11 realRoot: string | null (const)
-  callee +9:22 realPath -> @realPath
-  local +15:11 nish: NishManifest (const)
-  callee +15:18 manifestNish -> @manifestNish
-  callee +17:17 manifestLink -> @manifestLink
-  callee +18:7 reportLinkProblems -> @reportLinkProblems
-  callee +19:7 addLinkRequest -> @addLinkRequest
-  callee +22:3 readDependencyLinks -> @readDependencyLinks
-  callee +22:36 linkPackages -> @linkPackages
-  callee +23:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
+  local -18:9 root: SourceFile | null (const)
+  callee -18:16 Compilation.rootManifest -> @Compilation.rootManifest
+  local -17:7 granted: LinkManifest (let)
+  callee -17:17 new LinkManifest -> @LinkManifest.constructor
+  local -16:9 skip: string[] (const)
+  local -15:9 library: string | null (const)
+  callee -15:19 realPath -> @realPath
+  callee -15:28 Compilation.libraryRoot -> @Compilation.libraryRoot
+  local -10:11 rootDir: string (const)
+  callee -10:21 dirname -> @dirname
+  local -9:11 realRoot: string | null (const)
+  callee -9:22 realPath -> @realPath
+  local -3:11 nish: NishManifest (const)
+  callee -3:18 manifestNish -> @manifestNish
+  callee -1:17 manifestLink -> @manifestLink
+  callee +0:29 map<string, string, (grantee) => ...> -> @nish.map$str$str$fn.18.readLinkSet$arrow0
+  callee +0:63 Compilation.rootPackageDirFor -> @Compilation.rootPackageDirFor
+  callee +1:7 reportLinkProblems -> @reportLinkProblems
+  callee +2:7 addLinkRequest -> @addLinkRequest
+  callee +5:3 readDependencyLinks -> @readDependencyLinks
+  callee +5:36 linkPackages -> @linkPackages
+  callee +6:11 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
 function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], at: i32, granted: LinkManifest, skip: string[], links: LinkSet): void -> @readDependencyLinks
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: DiagnosticSink.report LinkManifest.grantFor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
-  pointer compilation: size=328 writesThrough=false captured=false passedTo=reportLinkProblems#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
+  calls: Compilation.dependencyLabel DiagnosticSink.report LinkManifest.grantFor SourceFile.constructor addLinkRequest joinPath manifestLink manifestNish nish_alloc_struct nish_array_grow nish_read_file nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from readDependencyLinks realPath refuseUngranted reportLinkProblems
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=reportLinkProblems#0 Compilation.dependencyLabel#0 refuseUngranted#0 refuseUngranted#0 addLinkRequest#0 readDependencyLinks#0
   pointer packages: size=0 writesThrough=false captured=false passedTo=readDependencyLinks#1
-  pointer granted: size=32 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 readDependencyLinks#3
+  pointer granted: size=40 writesThrough=false captured=false passedTo=LinkManifest.grantFor#0 readDependencyLinks#3
   pointer skip: size=0 writesThrough=true captured=false passedTo=readDependencyLinks#4
   pointer links: size=32 writesThrough=false captured=false passedTo=addLinkRequest#6 readDependencyLinks#5
   stackSites=1 stackLocals=0
@@ -13827,40 +13856,67 @@ function readDependencyLinks(compilation: Compilation, packages: LinkPackage[], 
   callee +10:7 reportLinkProblems -> @reportLinkProblems
   local +11:13 grant: LinkRequest (const)
   callee +11:21 LinkManifest.grantFor -> @LinkManifest.grantFor
-  callee +12:7 refuseUngranted -> @refuseUngranted
-  callee +20:7 refuseUngranted -> @refuseUngranted
-  callee +28:7 addLinkRequest -> @addLinkRequest
-  callee +31:3 readDependencyLinks -> @readDependencyLinks
+  local +12:13 label: string (const)
+  callee +12:21 Compilation.dependencyLabel -> @Compilation.dependencyLabel
+  callee +13:7 refuseUngranted -> @refuseUngranted
+  callee +14:7 refuseUngranted -> @refuseUngranted
+  callee +15:7 addLinkRequest -> @addLinkRequest
+  callee +18:3 readDependencyLinks -> @readDependencyLinks
 function linkPackages(compilation: Compilation): LinkPackage[] -> @linkPackages
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: LinkPackage.constructor nish_alloc_struct nish_array_grow nish_str_eq packageDirOf packageNameOf
-  pointer compilation: size=328 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.identityOf
+  calls: Compilation.identityOf addLinkPackage nish_str_eq packageDirOf spellDir
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=addLinkPackage#0 Compilation.identityOf#0 addLinkPackage#0 spellDir#0 addLinkPackage#0 spellDir#0
   stackSites=1 stackLocals=1
   local +0:9 out: LinkPackage[] (const)
-  local +1:9 names: string[] (const)
+  local +1:9 dirs: string[] (const)
   local +2:14 copy: PackageCopy (const)
-  callee +5:16 new LinkPackage -> @LinkPackage.constructor
-  local +8:14 unit: ModuleUnit (const)
-  local +9:11 dir: string (const)
-  callee +9:17 packageDirOf -> @packageDirOf
-  local +10:11 name: string (const)
-  callee +10:18 packageNameOf -> @packageNameOf
-  callee +13:16 new LinkPackage -> @LinkPackage.constructor
+  callee +3:5 addLinkPackage -> @addLinkPackage
+  local +5:14 unit: ModuleUnit (const)
+  local +7:13 spelled: string (const)
+  callee +7:23 packageDirOf -> @packageDirOf
+  local +8:13 own: boolean (const)
+  callee +8:41 Compilation.identityOf -> @Compilation.identityOf
+  callee +9:7 addLinkPackage -> @addLinkPackage
+  callee +12:25 spellDir -> @spellDir
+  local +19:14 place: PackageOwner (const)
+  callee +20:5 addLinkPackage -> @addLinkPackage
+  callee +20:45 spellDir -> @spellDir
+function spellDir(compilation: Compilation, dir: string): string -> @spellDir
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: dir
+  calls: Compilation.entry nish_str_at relativePath
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.entry#0
+  stackSites=0 stackLocals=0
+  callee +0:3 Compilation.entry -> @Compilation.entry
+  callee +0:52 relativePath -> @relativePath
+function addLinkPackage(compilation: Compilation, name: string, dir: string, real: string, dirs: string[], out: LinkPackage[]): void -> @addLinkPackage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: dir name real
+  calls: Compilation.dependencyAt LinkPackage.constructor nish_alloc_struct nish_array_grow nish_str_eq
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.dependencyAt#0
+  pointer dirs: size=0 writesThrough=true captured=false
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +1:11 known: PackageOwner | null (const)
+  callee +1:19 Compilation.dependencyAt -> @Compilation.dependencyAt
+  callee +2:14 new LinkPackage -> @LinkPackage.constructor
 function reportLinkProblems(compilation: Compilation, source: SourceFile, link: LinkManifest): void -> @reportLinkProblems
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
-  pointer link: size=32 writesThrough=false captured=false
+  pointer link: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 problem: ManifestProblem (const)
   callee +1:5 DiagnosticSink.report -> @DiagnosticSink.report
-function refuseUngranted(compilation: Compilation, source: SourceFile, name: string, verb: string, asked: ManifestList, grant: ManifestList): void -> @refuseUngranted
+function refuseUngranted(compilation: Compilation, source: SourceFile, label: string, verb: string, asked: ManifestList, grant: ManifestList): void -> @refuseUngranted
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report nish_panic_index nish_str_concat nish_str_eq
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer asked: size=24 writesThrough=false captured=false
   pointer grant: size=24 writesThrough=false captured=false
@@ -13873,7 +13929,7 @@ function addLinkRequest(compilation: Compilation, source: SourceFile, dir: strin
   sharedWrite: via LinkSet.addLibrary
   escaping: dir
   calls: DiagnosticSink.report LinkSet.addLibrary LinkSet.addSource joinPath nish_panic_index nish_str_at nish_str_concat nish_str_eq realPath
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer asked: size=16 writesThrough=false captured=false
   pointer grant: size=16 writesThrough=false captured=false
@@ -14117,7 +14173,7 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   local +117:9 binary: Result<string, i32> (const)
 function hasCompactClass(compilation: Compilation): boolean -> @hasCompactClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function CrossLink.constructor(this: CrossLink, triple: string, sysroot: string, problem: string): void -> @CrossLink.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
@@ -14306,7 +14362,7 @@ function cDeclared(compilation: Compilation, fns: ExternalFunction[]): ExternalF
   sharedWrite: via napiBridges
   escaping: fns
   calls: napiBridges nish_array_grow
-  pointer compilation: size=328 writesThrough=false captured=false
+  pointer compilation: size=344 writesThrough=false captured=false
   pointer fns: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:9 opts: Options (const)
@@ -14317,7 +14373,7 @@ function writeSidecars(compilation: Compilation, fns: ExternalFunction[]): boole
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via makeDirectoryFor
   calls: generateDts generateHeader generateNapiShim generateWasmLoader makeDirectoryFor nish_str_concat nish_write wasmLoaderPath writeTextFile
-  pointer compilation: size=328 writesThrough=false captured=false passedTo=generateHeader#0 generateDts#0 generateWasmLoader#0 generateNapiShim#0 generateNapiShim#0
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=generateHeader#0 generateDts#0 generateWasmLoader#0 generateNapiShim#0 generateNapiShim#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=generateHeader#1 generateDts#1 generateWasmLoader#1 generateNapiShim#1 generateNapiShim#1
   stackSites=0 stackLocals=0
   local +0:9 opts: Options (const)
@@ -14337,3 +14393,11 @@ function writeSidecars(compilation: Compilation, fns: ExternalFunction[]): boole
   callee +26:10 makeDirectoryFor -> @makeDirectoryFor
   callee +29:5 writeTextFile -> @writeTextFile
   callee +29:39 generateNapiShim -> @generateNapiShim
+function (grantee) => ...(grantee: string, compilation: Compilation): string -> @readLinkSet$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.rootPackageDirFor
+  escaping: grantee
+  calls: Compilation.rootPackageDirFor
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=Compilation.rootPackageDirFor#0
+  stackSites=0 stackLocals=0
+  callee +0:63 Compilation.rootPackageDirFor -> @Compilation.rootPackageDirFor
