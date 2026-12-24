@@ -4054,8 +4054,8 @@ function resolveReference(node: Node, ctx: CheckContext): i32 -> @resolveReferen
   callee +34:21 aliasType -> @aliasType
   local +44:9 declaredEnum: EnumInfo | null (const)
   callee +44:24 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
-  local +52:9 vectorImport: ImportBinding | null (const)
-  callee +52:24 CheckedProgram.importNamed -> @CheckedProgram.importNamed
+  local +52:9 imported: ImportBinding | null (const)
+  callee +52:20 CheckedProgram.importNamed -> @CheckedProgram.importNamed
   local +54:11 lane: i32 (const)
   callee +54:18 simdLaneType -> @simdLaneType
   callee +56:14 TypeTable.vectorOf -> @TypeTable.vectorOf
@@ -4067,16 +4067,14 @@ function resolveReference(node: Node, ctx: CheckContext): i32 -> @resolveReferen
   local +72:11 struct: StructInfo | null (const)
   callee +72:20 CheckedProgram.struct -> @CheckedProgram.struct
   callee +76:5 StringSet.add -> @StringSet.add
-  local +77:11 imported: ImportBinding | null (const)
-  callee +77:22 CheckedProgram.importNamed -> @CheckedProgram.importNamed
-  callee +78:12 TypeTable.structOf -> @TypeTable.structOf
-  callee +81:7 simdLaneType -> @simdLaneType
-  callee +81:41 simdMaskWidth -> @simdMaskWidth
-  callee +82:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +82:32 simdImportMessage -> @simdImportMessage
-  callee +86:12 CheckContext.errorType -> @CheckContext.errorType
-  callee +89:10 CheckContext.errorType -> @CheckContext.errorType
-  callee +89:62 CheckContext.textOf -> @CheckContext.textOf
+  callee +77:12 TypeTable.structOf -> @TypeTable.structOf
+  callee +80:7 simdLaneType -> @simdLaneType
+  callee +80:41 simdMaskWidth -> @simdMaskWidth
+  callee +81:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +81:32 simdImportMessage -> @simdImportMessage
+  callee +85:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +88:10 CheckContext.errorType -> @CheckContext.errorType
+  callee +88:62 CheckContext.textOf -> @CheckContext.textOf
 function resolveTemporalType(node: Node, name: string, argc: i32, ctx: CheckContext): i32 -> @resolveTemporalType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
