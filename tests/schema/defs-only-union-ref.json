@@ -1,0 +1,53 @@
+{
+  "$defs": {
+    "Cat": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "const": "cat"
+        }
+      },
+      "required": [
+        "k"
+      ]
+    },
+    "Dog": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "const": "dog"
+        }
+      },
+      "required": [
+        "k"
+      ]
+    },
+    "Holder": {
+      "type": "object",
+      "properties": {
+        "p": {
+          "$ref": "#/properties/u"
+        }
+      },
+      "required": [
+        "p"
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "u": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "$ref": "#/$defs/Dog"
+        }
+      ]
+    }
+  },
+  "required": [
+    "u"
+  ]
+}
