@@ -1,5 +1,5 @@
 // Every openPage has a browser context of its own, so its cache is cold.
-import { commits, openScene } from "../scene.mjs"
+import { layouts, openScene } from "../scene.mjs"
 
 export const rows = [
   {
@@ -11,7 +11,7 @@ export const rows = [
     metrics: {
       "first frame": { unit: "ms", budget: 615 },
     },
-    candidates: commits,
+    candidates: layouts,
     measure: async ({ openPage, candidate }) => {
       const { page, notMeasured } = await openScene(openPage, { candidate })
       if (notMeasured !== undefined) {

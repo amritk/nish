@@ -2662,7 +2662,7 @@ const keyWords = (key) => {
   return null;
 };
 
-const modifiers = (e) =>
+export const modifiers = (e) =>
   (e.shiftKey ? MOD_SHIFT : 0) | (e.altKey ? MOD_ALT : 0) | (e.ctrlKey ? MOD_CTRL : 0) | (e.metaKey ? MOD_SUPER : 0);
 
 /**
@@ -3420,6 +3420,43 @@ const audioFor = async (game, Context) => {
 /** What feeds a mouse look, for a module that links no nish/gfx/input: nothing. */
 const NO_LOOK = { listen: () => {}, gesture: () => {}, move: () => false, poll: () => {}, after: () => {}, close: () => {} };
 
+/**
+ * Feeds the canvas's own events to `input` and `look`, whichever thread the game
+ * is on, and unlocks `audio` at each gesture.
+ *
+ * @param page - `on(target, type, listener, options)`, which registers a listener, the canvas, createGfxInput's and createGfxLook's halves, the audio half, and whether a click asks for fullscreen
+ */
+export const listenForInput = ({ on, canvas, input, look = NO_LOOK, audio = NO_AUDIO, fullscreen }) => {
+  on(canvas, "keydown", (e) => {
+    audio.unlock();
+    input.keyDown(e);
+  });
+  on(canvas, "keyup", input.keyUp);
+  on(canvas, "pointerdown", (e) => {
+    audio.unlock();
+    canvas.focus?.({ preventScroll: true });
+    // Before the fullscreen request, which uses the gesture up.
+    look.gesture(e);
+    if (fullscreen && globalThis.document?.fullscreenElement !== canvas) {
+      Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
+    }
+    input.pointerDown(e);
+  });
+  // A touch's end activates a phone's page where its pointerdown does not.
+  on(canvas, "pointerup", (e) => {
+    look.gesture(e);
+    audio.unlock();
+    input.pointerUp(e);
+  });
+  on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));
+  on(canvas, "pointercancel", input.pointerCancel);
+  on(canvas, "wheel", input.wheel, { passive: false });
+  on(canvas, "contextmenu", (e) => e.preventDefault?.());
+  on(canvas, "blur", () => input.focus(false));
+  on(canvas, "focus", () => input.focus(true));
+  look.listen(on);
+};
+
 /** Makes page-gfx-input.mjs's half for `game`, or gives NO_LOOK for one that links no nish/gfx/input. */
 const lookFor = async (game) => {
   if (game.layout?.GFX_POINTER_LOCK === undefined) {
@@ -3741,34 +3778,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       }
     })
     .catch((e) => console.error(e));
-  on(canvas, "keydown", (e) => {
-    audio.unlock();
-    input.keyDown(e);
-  });
-  on(canvas, "keyup", input.keyUp);
-  on(canvas, "pointerdown", (e) => {
-    audio.unlock();
-    canvas.focus?.({ preventScroll: true });
-    // Before the fullscreen request, which uses the gesture up.
-    look.gesture(e);
-    if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
-      Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
-    }
-    input.pointerDown(e);
-  });
-  // A touch's end activates a phone's page where its pointerdown does not.
-  on(canvas, "pointerup", (e) => {
-    look.gesture(e);
-    audio.unlock();
-    input.pointerUp(e);
-  });
-  on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));
-  on(canvas, "pointercancel", input.pointerCancel);
-  on(canvas, "wheel", input.wheel, { passive: false });
-  on(canvas, "contextmenu", (e) => e.preventDefault?.());
-  on(canvas, "blur", () => input.focus(false));
-  on(canvas, "focus", () => input.focus(true));
-  look.listen(on);
+  listenForInput({ on, canvas, input, look, audio, fullscreen: settings.fullscreen });
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
   const Observer = globalThis.ResizeObserver;

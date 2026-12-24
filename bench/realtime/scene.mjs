@@ -39,6 +39,15 @@ const raced = base === undefined ? undefined : ["here", "base"]
 /** What a row that opens the scene lists as its `candidates`: the builds, or two checkouts, or nothing to race. */
 export const commits = process.env.NISH_BENCH_BUILDS ? Object.keys(BUILDS) : raced
 
+/** Where the scene runs: on the page with `startGfx`, or in a worker with `startGfxWorker`. */
+const LAYOUTS = ["page", "worker"]
+
+/** The `candidates` of a row that a layout can move: two checkouts when there are two, else the layouts. */
+export const layouts = commits ?? LAYOUTS
+
+/** Carries what a scene in a worker counts, and what the page asks it, past the runtime's own messages. */
+const SCENE_CHANNEL = "nish-realtime-scene"
+
 /**
  * The page. `window.scene` is the running game, and `window.times` a time for
  * each frame drawn. `window.replays` is the part of each that came after the
@@ -52,9 +61,17 @@ const HTML = `<!doctype html>
 <style>html, body { margin: 0 } canvas { display: block; width: 100vw; height: 100vh }</style>
 <canvas id="screen" width="1920" height="1080"></canvas>
 <script type="module">
-const next = globalThis.requestAnimationFrame.bind(globalThis)
 window.times = []
 window.replays = []
+const { startInWorker, startOnPage } = await import("./layout.mjs")
+await (location.hash === "#worker" ? startInWorker() : startOnPage())
+</script>
+`
+
+/** The page's module: starts the scene in either layout, and fills what the rows read. */
+const LAYOUT = `
+export const startOnPage = async () => {
+const next = globalThis.requestAnimationFrame.bind(globalThis)
 let recorded = 0
 let queue
 const { submit } = GPUQueue.prototype
@@ -99,7 +116,90 @@ window.scene = await startGfx(document.getElementById("screen"), "main.wasm", {
   loader,
   onError: (error) => reportError(error),
 })
-</script>
+}
+
+export const startInWorker = async () => {
+  const heard = new BroadcastChannel("${SCENE_CHANNEL}")
+  let answer
+  heard.onmessage = ({ data }) => {
+    if (data.time !== undefined) {
+      window.times.push(data.time)
+      window.replays.push(data.replay)
+    } else if (data.shown !== undefined) {
+      window.shown = data.shown - performance.timeOrigin
+    } else if (data.counts !== undefined) {
+      answer(data.counts)
+    }
+  }
+  const { startGfxWorker } = await import("/runtime/page-gfx-worker.mjs")
+  const game = await startGfxWorker(document.getElementById("screen"), "main.wasm", {
+    loaderUrl: "worker.mjs",
+    onError: (error) => reportError(error),
+  })
+  let last
+  const ask = () =>
+    new Promise((resolve) => {
+      answer = resolve
+      heard.postMessage({ ask: "counts" })
+    })
+  window.scene = {
+    get running() {
+      return game.running
+    },
+    // Asked first: a worker that has stopped answers nothing.
+    stop: async () => {
+      last = ask()
+      await last
+      game.stop()
+    },
+    module: { counts: () => last ?? ask() },
+  }
+}
+`
+
+/** The scene's loader in a worker: times each callback that draws, as the page's module does there. */
+const WORKER = `
+import { load as loadScene } from "./main.mjs"
+const told = new BroadcastChannel("${SCENE_CHANNEL}")
+const next = globalThis.requestAnimationFrame.bind(globalThis)
+const { submit, onSubmittedWorkDone: workDone } = GPUQueue.prototype
+let submitted = null
+let shown = false
+let recorded = 0
+GPUQueue.prototype.submit = function (buffers) {
+  submit.call(this, buffers)
+  submitted = this
+}
+globalThis.requestAnimationFrame = (frame) =>
+  next((now) => {
+    submitted = null
+    const from = performance.now()
+    frame(now)
+    const to = performance.now()
+    // A submit before the program's first \`post\` is an upload, not a frame.
+    if (submitted !== null && recorded > from) {
+      if (!shown) {
+        shown = true
+        workDone.call(submitted).then(() => told.postMessage({ shown: performance.timeOrigin + performance.now() }))
+      }
+      told.postMessage({ time: to - from, replay: to - recorded })
+    }
+  })
+export const load = async (...given) => {
+  const game = await loadScene(...given)
+  told.onmessage = ({ data }) => {
+    if (data.ask === "counts") {
+      told.postMessage({ counts: game.counts() })
+    }
+  }
+  return {
+    ...game,
+    post: (alpha) => {
+      game.post(alpha)
+      recorded = performance.now()
+    },
+  }
+}
 `
 
 /** Runs one tool of the build, and throws what it printed when it fails. */
@@ -150,6 +250,8 @@ export const buildScene = (candidate) => {
     ...flags,
   ])
   writeFileSync(path.join(folder, "index.html"), HTML)
+  writeFileSync(path.join(folder, "layout.mjs"), LAYOUT)
+  writeFileSync(path.join(folder, "worker.mjs"), WORKER)
   built.add(folder)
   return { root, folder }
 }
@@ -178,7 +280,11 @@ export const openScene = async (openPage, { candidate, ...options } = {}) => {
   if (!hasPlaywright()) {
     return { notMeasured: "Playwright is not installed" }
   }
-  const opened = await openPage({ path: `/build/${path.basename(folder)}/index.html`, root, ...options })
+  const opened = await openPage({
+    path: `/build/${path.basename(folder)}/index.html${LAYOUTS.includes(candidate) ? `#${candidate}` : ""}`,
+    root,
+    ...options,
+  })
   const { page } = opened
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
   const counts = async () => {
