@@ -360,11 +360,13 @@ emit-ts differential holds that subset to the same lines. The reference for each
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class
 `PlainDate`, in an annotation, a parameter, a return type or an array's element
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
-two spellings are the same type. A class name is still program-wide, so a
-program that declares its own `PlainDate` and uses the global does not compile:
-the error is that `PlainDate` is declared in two packages, and it points at
-`std/temporal.ts`'s declaration, not the program's, as it does for a program
-that imports `nish/temporal`.
+two spellings are the same type. A module that declares a private `PlainDate` of
+its own keeps it, and `Temporal.PlainDate` is still the library's
+(`tests/link/temporal_global_own_class`). An *exported* one, or any under
+`--no-strict-exports`, does not compile beside the global: the error is that
+`PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
+declaration, not the program's, as it does for a program that imports
+`nish/temporal`.
 
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
@@ -1646,8 +1648,15 @@ Reference: [`nish:region`](../nish-region.md).
 | `enter(r, f)`, `enterWith(r, arg, f)` | `f(root)` (or `f(root, arg)`), allocating in the region |
 | `free(r)` | gives the region's memory back; `r` and every copy of it are dead. Freeing a parent frees its children first, deepest first; freeing a child unlinks it from its parent |
 
-`f` is an arrow or a named function, and an arrow captures nothing (NL2335),
-so the ways into a region are its root, `arg` and module state. The checker
+`f` is an arrow or a named function, and an arrow captures nothing: a local, a
+parameter or `this` of the function around it, read or assigned, is NL2335 in
+each of the six calls that take one (`tests/link/region_capture_refused`,
+`tests/cases/reject_region_capture_this`, `reject_region_capture_write`). Where
+`f` is an arrow, an arrow written inside it that is not itself given to one of
+the six reads none of `f`'s own locals either, as in any arrow inside an arrow
+(NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
+arrows read its locals as any function's do.
+So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
@@ -3258,7 +3267,7 @@ if (connectResult(fd) === 0) {
 | `udpBind` | `string, i32, i32` | `i32` | write |
 | `udpSendTo` | `i32`, a range, `to`, `segment`, `ecn` | `i32` | write |
 | `udpRecvFrom` | `i32`, a range, `from`, `meta` | `i32` | write |
-| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `i32` | `Result<i32, i32>` | write |
+| `udpSendBatch` | `i32`, `buf`, `offs`, `lens`, `addrs`, `addrOffs`, `segs`, `ecns`, `i32` | `Result<i32, i32>` | write |
 | `udpRecvBatch` | `i32`, `buf`, `stride`, `i32`, `lens`, `from` | `Result<i32, i32>` | write |
 
 **`udpBind(host: string, port: i32, flags: i32): i32`** answers a datagram
@@ -3299,11 +3308,11 @@ sender in `from`, its **GRO** segment size in `meta[0]` and its ECN bits in
   `reject_net_udp_meta_element`, `reject_net_udp_element`,
   `reject_net_udp_region`.
 
-**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], n: i32): Result<i32, i32>`**
+**`udpSendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], ecns: readonly i32[], n: i32): Result<i32, i32>`**
 sends `n` messages, message `i` being `buf[offs[i], offs[i] + lens[i])` to the
 18-byte address at `addrs[addrOffs[i]]`, cut into datagrams of `segs[i]` bytes
-when that is above `0`, as `udpSendTo`'s `segment` is. It answers `Ok` with the
-count of messages sent, short when the kernel took fewer or refused a later
+when that is above `0`, as `udpSendTo`'s `segment` is, each carrying the ECN bits
+`ecns[i]`, `0..3`, as its `ecn` is. It answers `Ok` with the count of messages sent, short when the kernel took fewer or refused a later
 message, or `Err` with the positive errno the kernel refused the first one
 with: `Err(97)` for an IPv6 address on an IPv4 socket on Linux.
 
@@ -3320,25 +3329,27 @@ with `udpRecvFrom`.
   runtime rather than the compiled code: a negative `n` or `stride`, a `stride`
   of `0` with `n` above `0`, an index
   array shorter than `n`, a message range outside `buf`, an address outside
-  `addrs`, a `segs[i]` outside `0..65535`, a `buf` shorter than `n * stride`
+  `addrs`, a `segs[i]` outside `0..65535`, an `ecns[i]` outside `0..3`, a `buf` shorter than `n * stride`
   (in 64 bits, so no product wraps) or a `from` shorter than `n * 18` is
   `Err(22)`, and nothing is sent or taken. At most 1,024 messages a call: a
   larger `n` is clamped before these checks, so they hold the arrays to the
   clamped count, and the count answered says how many went. `n` of `0` is
   `Ok(0)` with no system call.
 - *Lowering:* on Linux one `sendmmsg`, with a `UDP_SEGMENT` control message on
-  each message whose `segs[i]` is above `0`, or one `recvmmsg` with
+  each message whose `segs[i]` is above `0` and an `IP_TOS` or `IPV6_TCLASS` one
+  on each whose `ecns[i]` is, or one `recvmmsg` with
   `MSG_DONTWAIT`, per 64 messages, the kernel's records built on the stack; a
   short chunk ends the call. On Darwin a `sendmsg` or `recvmsg` each, and a
-  `segs[i]` above `0` anywhere in the batch is `Err(95)` before anything is
+  `segs[i]` or `ecns[i]` above `0` anywhere in the batch is `Err(95)` before anything is
   sent. The answer is a `Result`, so a call standing as a statement is refused
   as every dropped `Result` is. Not `willreturn`, as `udpSendTo`.
 - *Tests:* `net_udp_batch` (six messages to two receivers, 200 datagrams back
-  in one call, the stride cut, 19 refusals, the 12 send ones sending nothing
+  in one call, the stride cut, 22 refusals, the 15 send ones sending nothing
   and the 7 receive ones taking nothing from a socket with a datagram
   waiting, the clamp on both calls, a send of 1,100 answering `Ok(1024)`, and
   a message the kernel refuses first, at a chunk's start and mid-chunk),
-  `net_udp_batch_gso` (two segment sizes in one batch; on Darwin the
+  `net_udp_batch_gso` (two segment sizes and three ECN marks in one batch, read
+  back datagram by datagram; on Darwin the
   `Err(95)` with nothing sent); `net_udp_batch_dropped`,
   `net_udp_batch_element`, `net_udp_batch_readonly`.
 
@@ -3676,8 +3687,8 @@ and `pollWait` never writes past `ready.length`, so it has no range to check.
   `` `udpRecvFrom` fills an `i32[]`, got u8[] `` (NL2406;
   `reject_net_udp_meta_element`), and so is `pollWait`'s `ready`, whose tokens
   are the program's own `i32`s (`` `pollWait` fills an `i32[]`, got u8[] ``,
-  `reject_net_poll_element`), and so are the offsets, lengths and segment sizes
-  of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
+  `reject_net_poll_element`), and so are the offsets, lengths, segment
+  sizes and ECN marks of the batch calls (`` `udpSendBatch` takes an `i32[]`, got u8[] ``,
   `net_udp_batch_element`), and so is `unixSocketPair`'s `fds`
   (`` `unixSocketPair` fills an `i32[]`, got u8[] ``,
   `reject_net_unix_pair_element`), and so are `recvFd`'s `fd` and
@@ -5028,10 +5039,11 @@ and every decision below are [wp32-map.md](https://github.com/amritk/nish/blob/m
   `Map` refuses a type parameter of that name with
   `` `Map` is generic: it must be written with its type arguments ``
   (`tests/cases/reject_map_type_param_beside_global`), where `tsc` would
-  shadow it. A class name is program-wide, though, so a
-  program in which one module declares `Map` and another names the global is
-  refused at the declaration:
-  `` `Map` is declared here and main.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both ``
+  shadow it. A module may keep a private `Map` while another names the global
+  (`tests/link/map_private_beside_global`). An exported one, or any under
+  `--no-strict-exports`, would share the global's symbol and is refused at the
+  declaration:
+  `` `Map` is declared here and main.ts uses the global `Map`; only a private class or interface, under `--strict-exports`, may share a global one's name ``
   (`tests/link/map_clash`, NL3030).
 - **Interop**: `--emit-header` declares an instance as an opaque struct,
   `typedef struct nish_gen_Map_str_i32 nish_gen_Map_str_i32;`, so a C host can
@@ -5399,8 +5411,12 @@ anything it would not otherwise have.
   for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
   `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
   number's text (an integer's is a remainder),
-  and a number too long to decide fails. A length counts code points. A
-  pattern is compiled on each check and matched in time linear in the
+  and a number too long to decide fails. Those divisions share
+  `JsonLimits.maxMultipleOfSteps` over one input (16,777,216 digit steps by
+  default, and a fresh budget after `reset`); a value whose division would pass
+  what is left fails its `multipleOf`, and spends nothing. A length counts code
+  points. A pattern is compiled once per decoder, the first time that decoder
+  checks it, kept over `reset`, and matched in time linear in the
   string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
   and value is checked where the class is declared (NL2894 to NL2900, in the
@@ -6042,7 +6058,9 @@ entry:
   making, removing, renaming and linking (within one directory too) and
   truncating, and seccomp
   answers `EPERM` to `chmod`, `chown`, `utimensat`, `setxattr` and their
-  siblings, which Landlock does not decide. Without `process.spawn`,
+  siblings, which Landlock does not decide, and, with `net` and
+  `process.spawn` granted, to `io_uring_setup` and `io_uring_register`, in
+  the program and in those it starts. Without `process.spawn`,
   `execve`, `execveat`, `fork`, `vfork` and a `clone` without
   `CLONE_THREAD` kill the process, `clone3` answers `ENOSYS`, and Landlock
   withholds executing files and device `ioctl`s (ABI 5); with it, executing
@@ -6078,7 +6096,9 @@ entry:
   `main` reaching `process.spawn` keeps reading every file beneath `/`
   (`READ_FILE`, so that `exec` can load a program), scope or not; `chmod`,
   `chown`, `utimensat`, `setxattr` and their siblings still answer `EPERM`
-  inside an `fs.write` scope, since seccomp cannot read a path. A main that
+  inside an `fs.write` scope, since seccomp cannot read a path, and
+  `io_uring_setup` and `io_uring_register` are refused as they are without
+  `fs.write`. A main that
   reaches `ffi` is widened by the policy's `net`, `fs.read`, `fs.write` and
   `process.spawn` grants, a scope included, since foreign code reaches them
   without the checker seeing it. A directory cannot hold a comma.
@@ -6098,7 +6118,8 @@ entry:
   `SIGSYS`, exit status 159 from a shell. From Landlock ABI 6 a sandboxed
   process cannot signal or reach the abstract sockets of a process outside
   it.
-- **The premade rings.** With `net` granted and `process.spawn` not, a
+- **The premade rings.** With `net` granted, and `process.spawn` or
+  `fs.write` for every directory not, a
   program whose `main` reaches `tcpListenFlags` with `NET_LISTEN_RING` gets
   its rings before the filter loads: `nish.netRings` in the root
   `package.json` (an integer from 1 to 64, default 1; anything else is
@@ -6112,7 +6133,8 @@ entry:
   leaves the process on descriptors for good, which `netRingState()`
   reports. One more ring, the keeper, takes only `NOP` and is entered by
   nothing; a ring a closed listener held has the keeper put at its
-  descriptor number, so no premade ring's number is ever free. `close`,
+  descriptor number, so no premade ring's number is ever free. Without
+  `process.spawn`, `close`,
   `dup2` and `dup3` naming a ring's or the keeper's number as the descriptor
   they close or replace kill, except a `dup3` from the keeper, which is how
   the runtime puts the keeper at a freed ring's number, and `close_range`

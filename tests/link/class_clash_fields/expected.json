@@ -1,0 +1,1 @@
+{"file":"tests/link/class_clash_fields/main.ts","line":15,"column":19,"endLine":15,"endColumn":29,"severity":"error","code":"NL2185","doc":"docs/reference/diagnostics/nl2xxx.md#nl2185","message":"Cannot initialize Base variable `b` with Base (tests/link/class_clash_fields/lib.ts)"}

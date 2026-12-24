@@ -38,7 +38,9 @@ a change to `src/` adds `node tests/run.js performance` and
 `WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
 fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The full-suite gate is CI**: every
 `test (…, shard N/9)` row green on the current head, each shard's summary read
-for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). Run
+for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). A PR
+that changes only CI's own files runs just the sections that read them, in
+shard 1, and that is its gate. Run
 the whole `npm test` locally only when the change is to the suite itself
 (`tests/run.js`'s structure, `tests/pool.js`) or CI cannot answer (a fork PR),
 and say so in the PR body.
@@ -95,6 +97,12 @@ code, an install step, a diagnostic a guide page shows — updates its
 `scalar.config.json`). Internal changes do not. Page rules:
 [`docs/README.md`](docs/README.md#writing-a-guide-page).
 
+**A condition in a guide is tried before it is written.** A `docs/guide/` page
+or a public doc comment that says when something holds ("only when", "does
+not", a list of conditions) is checked against a program built to break it, and
+the PR body names that program. When a second counter-example turns up, drop the
+promise and state the plain limit instead of narrowing it again.
+
 **Read a check's exit status, never its piped tail.** `npm run lint | tail`
 reports success when lint fails. Run it bare, or check `$?` / `PIPESTATUS`.
 
@@ -111,10 +119,10 @@ runs `node tests/run.js c-symbols`, which fails on a new libc call until
 ["Changing the runtime"](.claude/selfhost.md#changing-the-runtime)). Each
 unit's `.text` has a ceiling. When an addition does not fit, split the unit
 when the addition is a separate area; otherwise raise its ceiling with a
-measurement. An addition that grows a unit's `.text` moves its ceiling in
-`tests/runtime-budgets.js` (`node tests/run.js budget`) and its row in
-`docs/wp7-runtime.md` in the same PR, with the measurement, so a plan stage
-that edits a runtime file owns both.
+measurement. An addition that grows a unit's `.text` records the measurement
+in its `docs/wp7-runtime.md` row in the same PR, and moves the ceiling in
+`tests/runtime-budgets.js` (`node tests/run.js budget`) only when the growth
+no longer fits, so a plan stage that edits a runtime file owns both files.
 
 A change to `runtime/sqlite/nish-sqlite.c` also runs the `tests/run.js` check
 "sqlite/nish-sqlite.c less sqlite3.c: .text* at -Oz fits the … byte budget"

@@ -12,6 +12,7 @@ PASS  gzip split into one-byte chunks is decoded
 PASS  deflate split into one-byte chunks is decoded
 PASS  two gzip members split into one-byte chunks are decoded
 PASS  a gzip header with every optional field is read
+PASS  a gzip header as long as the decoder's input is read
 PASS  gzip that ends with the connection is decoded
 PASS  a gzip body longer than the decoder's window is decoded
 PASS  a zlib body longer than the decoder's window is decoded
@@ -23,12 +24,24 @@ PASS  a zero-length body labelled gzip is empty
 PASS  a zero-length body labelled br is empty
 PASS  a coding that was not offered is HTTP_E_CONTENT_CODING
 PASS  two codings are HTTP_E_CONTENT_CODING
+PASS  two codings in two fields are HTTP_E_CONTENT_CODING
 PASS  a gzip body with a wrong CRC-32 is HTTP_E_PROTOCOL
+PASS  a gzip body with a wrong length is HTTP_E_PROTOCOL
 PASS  a zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL
+PASS  a zlib body that needs a dictionary is HTTP_E_PROTOCOL
+PASS  bytes after a zlib stream are HTTP_E_PROTOCOL
+PASS  bytes after a raw deflate stream are HTTP_E_PROTOCOL
 PASS  a gzip stream cut short is HTTP_E_PROTOCOL
 PASS  a zlib trailer cut short is HTTP_E_PROTOCOL
 PASS  bytes after a gzip member that open no other are HTTP_E_PROTOCOL
 PASS  a raw deflate stream cut short is HTTP_E_PROTOCOL
+PASS  a gzip header with a wrong checksum is HTTP_E_PROTOCOL
+PASS  a gzip header with a reserved flag set is HTTP_E_PROTOCOL
+PASS  a gzip header with another method is HTTP_E_PROTOCOL
+PASS  a gzip member with only its first byte wrong is HTTP_E_PROTOCOL
+PASS  a gzip header cut short in its extra field is HTTP_E_PROTOCOL
+PASS  a gzip header cut short in its file name is HTTP_E_PROTOCOL
+PASS  a gzip header longer than the decoder's input is HTTP_E_PROTOCOL
 PASS  a redirect in a coding that was not offered is followed
 PASS  and a redirect that is answered is decoded like any response
 PASS  and its body is discarded undecoded, so its connection goes back to the pool
@@ -38,8 +51,14 @@ PASS  a gzip body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
 PASS  a zlib body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
 PASS  a run of empty gzip members decodes to an empty body
 PASS  gzip that decodes to nothing but is sent past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
-PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
-PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
-PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and Arena.used() is flat
+PASS  a maxBodyBytes past what one array holds still decodes
+PASS  a negative maxBodyBytes refuses a gzip body
+PASS  and a zlib one
+PASS  and a raw deflate one
+PASS  and one with no Content-Encoding
+PASS  but not a zero-length body labelled gzip
+PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured
+PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured
+PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and a refusal grows the arena by no more than was measured
 PASS  the server stops
-content coding, async: 44 passed, 0 failed
+content coding, async: 63 passed, 0 failed

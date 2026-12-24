@@ -1,6 +1,7 @@
 {
   "$schema": "https://registry.scalar.com/@scalar/schemas/config",
   "scalar": "2.0.0",
+  "publishOnMerge": true,
   "info": {
     "title": "Nish",
     "description": "Nish compiles TypeScript ahead of time to fast native binaries for x86_64, ARM64 and WebAssembly. No interpreter, no JIT, no garbage collector: just one small executable."
@@ -342,6 +343,18 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/interop" }]
                 }
               },
+              "/store": {
+                "type": "page",
+                "title": "The Nish store: sharing state with a page",
+                "filepath": "docs/guide/using-nish/store.md",
+                "head": {
+                  "title": "The Nish store: sharing state with a page · Nish",
+                  "meta": [
+                    { "property": "og:title", "content": "The Nish store: sharing state with a page" }
+                  ],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/store" }]
+                }
+              },
               "/c-import": {
                 "type": "page",
                 "title": "Binding a C library",
@@ -468,7 +481,7 @@
                 "type": "link",
                 "title": "Demos",
                 "icon": "phosphor/regular/play-circle",
-                "to": "https://demos.nishlang.com/",
+                "url": "https://demos.nishlang.com/",
                 "newTab": true
               },
               "/networking": {
@@ -479,6 +492,16 @@
                   "title": "Networking · Nish",
                   "meta": [{ "property": "og:title", "content": "Networking" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/networking" }]
+                }
+              },
+              "/datagram-server": {
+                "type": "page",
+                "title": "A fixed-tick datagram server",
+                "filepath": "docs/guide/using-nish/datagram-server.md",
+                "head": {
+                  "title": "A fixed-tick datagram server · Nish",
+                  "meta": [{ "property": "og:title", "content": "A fixed-tick datagram server" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/datagram-server" }]
                 }
               },
               "/unix-sockets": {
@@ -1480,6 +1503,21 @@
                           ]
                         }
                       },
+                      "/json-recover": {
+                        "type": "page",
+                        "title": "json-recover",
+                        "filepath": "docs/reference/json-recover.md",
+                        "head": {
+                          "title": "json-recover · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-recover" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-recover"
+                            }
+                          ]
+                        }
+                      },
                       "/json-tokenizer": {
                         "type": "page",
                         "title": "json-tokenizer",
@@ -1831,6 +1869,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/mat4"
+                                }
+                              ]
+                            }
+                          },
+                          "/mesh": {
+                            "type": "page",
+                            "title": "mesh",
+                            "filepath": "docs/reference/gfx/mesh.md",
+                            "head": {
+                              "title": "mesh · Nish",
+                              "meta": [{ "property": "og:title", "content": "mesh" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/mesh"
                                 }
                               ]
                             }
@@ -2198,6 +2251,66 @@
                         "type": "group",
                         "title": "host",
                         "children": {
+                          "/datagram": {
+                            "type": "page",
+                            "title": "datagram",
+                            "filepath": "docs/reference/host/datagram.md",
+                            "head": {
+                              "title": "datagram · Nish",
+                              "meta": [{ "property": "og:title", "content": "datagram" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/datagram"
+                                }
+                              ]
+                            }
+                          },
+                          "/datagram.wasm32": {
+                            "type": "page",
+                            "title": "datagram.wasm32",
+                            "filepath": "docs/reference/host/datagram.wasm32.md",
+                            "head": {
+                              "title": "datagram.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "datagram.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/datagram.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/fetch": {
+                            "type": "page",
+                            "title": "fetch",
+                            "filepath": "docs/reference/host/fetch.md",
+                            "head": {
+                              "title": "fetch · host · Nish",
+                              "meta": [{ "property": "og:title", "content": "fetch · host" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/fetch"
+                                }
+                              ]
+                            }
+                          },
+                          "/fetch.wasm32": {
+                            "type": "page",
+                            "title": "fetch.wasm32",
+                            "filepath": "docs/reference/host/fetch.wasm32.md",
+                            "head": {
+                              "title": "fetch.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "fetch.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/fetch.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/game": {
                             "type": "page",
                             "title": "game",
@@ -2535,8 +2648,8 @@
                         "title": "fetch",
                         "filepath": "docs/reference/net/fetch.md",
                         "head": {
-                          "title": "fetch · Nish",
-                          "meta": [{ "property": "og:title", "content": "fetch" }],
+                          "title": "fetch · Networking · Nish",
+                          "meta": [{ "property": "og:title", "content": "fetch · Networking" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/net/fetch" }
                           ]
@@ -2694,6 +2807,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/net/http2-cleartext"
+                            }
+                          ]
+                        }
+                      },
+                      "/http2-client": {
+                        "type": "page",
+                        "title": "http2-client",
+                        "filepath": "docs/reference/net/http2-client.md",
+                        "head": {
+                          "title": "http2-client · Nish",
+                          "meta": [{ "property": "og:title", "content": "http2-client" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/http2-client"
                             }
                           ]
                         }
@@ -4207,6 +4335,26 @@
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-socket" }]
                     }
                   },
+                  "/host-datagram": {
+                    "type": "page",
+                    "title": "nish/host/datagram and its page half",
+                    "filepath": "docs/security/host-datagram.md",
+                    "head": {
+                      "title": "nish/host/datagram and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/datagram and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-datagram" }]
+                    }
+                  },
+                  "/host-fetch": {
+                    "type": "page",
+                    "title": "nish/host/fetch and its page half",
+                    "filepath": "docs/security/host-fetch.md",
+                    "head": {
+                      "title": "nish/host/fetch and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/fetch and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-fetch" }]
+                    }
+                  },
                   "/secret": {
                     "type": "page",
                     "title": "nish:secret",
@@ -4435,6 +4583,16 @@
                       "links": [
                         { "rel": "canonical", "href": "https://nishlang.com/security/http2-cleartext" }
                       ]
+                    }
+                  },
+                  "/http2-client": {
+                    "type": "page",
+                    "title": "HTTP/2 client connection",
+                    "filepath": "docs/security/http2-client.md",
+                    "head": {
+                      "title": "HTTP/2 client connection · Nish",
+                      "meta": [{ "property": "og:title", "content": "HTTP/2 client connection" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/http2-client" }]
                     }
                   },
                   "/http3": {

@@ -110,8 +110,8 @@ that start only when a group's capture is wanted.
 
 A pattern with a literal no match can avoid, such as `\w+@example`, is
 searched for by that literal and the match grown both ways from it. Every
-engine follows every alternative at once, so a match costs O(pattern × input)
-at worst and `(a+)+$` against a thousand `a`s and a `b` is as quick as `a+$`.
+engine follows every alternative at once, so a match costs O(instructions × input)
+at worst (times the groups, to fill them), and `(a+)+$` is as quick as `a+$`.
 
 Finding every match (`findAll`, `count`, `replaceAll`, `split`) is one search
 per match, so it is quadratic when a preferred branch reads far ahead before
@@ -239,6 +239,7 @@ class Regex
 | `readonly flags: string` | The flags as written. |
 | `groups: i32` | Capture groups, the whole match included. |
 | `readonly source: string` | The pattern as written. |
+| `visits: u32` | Instructions the VM's closures have visited, modulo 2^32. It is public so that tests can read it. |
 | `count(text: string): i32` | How many matches `findAll` would answer, without making their strings. |
 | `exec(text: string, from: i32, m: RegexMatch): boolean` | Search `text` from byte `from` and fill `m` with the first match and every group. Answers whether there was one; `m` is untouched when not. Reusing one `RegexMatch` makes a loop of searches allocate nothing. |
 | `find(text: string, from: i32): RegexMatch \| null` | The first match at or after byte `from`. |

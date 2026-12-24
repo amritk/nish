@@ -11,6 +11,10 @@ Anchors are at the change that adds the kernel.
 
 ## Scope
 
+| File | What |
+| --- | --- |
+| `runtime/runtime-chacha20.c` | the kernel `nish_chacha20_xor`, its loops, its tail, its wipe and the CPU questions; not `nish_dit_enter` and `nish_dit_leave`, which are [ct-verification.md](ct-verification.md#the-bit-around-stdcrypto)'s |
+
 - **`runtime/runtime-chacha20.c`**:
   - the kernel `nish_chacha20_xor` (`:291`) and its guard (`:293` to `:302`);
   - the four-block minimum (`NISH_CHACHA20_MIN`, `:85`) and the volatile wipe (`:88`);

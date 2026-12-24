@@ -2088,11 +2088,10 @@ export const main = (): i32 => {
   `…_same_name_itself`, `…_same_name_class`). The constraint may still be the
   asking module's own declaration when the template's module imports that very
   declaration (`tests/link/generic_constraint_import_back`).
-  Two modules can no longer declare a `Shape` each at all (*A class or
-  interface name is program-wide*, under
-  [Generic classes and interfaces](#generic-classes-and-interfaces)), so the
-  four programs above are refused at the second declaration now, before any
-  call is checked; this rule is still what decides a constraint.
+  In those programs the asking module's `Shape` is private; two exported ones
+  are refused at the second declaration, before any call is checked (*Two
+  classes or interfaces may not share a symbol*, under
+  [Generic classes and interfaces](#generic-classes-and-interfaces)).
   Every position a type
   argument can be written in is a request of its own — a field, an array
   element, a `Result` arm, inside another instantiation, an `implements`
@@ -2179,38 +2178,57 @@ export const main = (): i32 => {
   the structs pass runs before the functions pass, so the template is always
   the one already there (`tests/cases/reject_generic_class_fn_clash`,
   `reject_generic_class_after_fn`, `reject_generic_class_redeclared`).
-- **A class or interface name is program-wide**, because a struct type is
-  identified by its name alone: `%struct.Base`, and a type id interned by that
-  name. So two modules may not both declare a class or interface of one name,
-  whether or not either is exported, whether it has fields only, and however
-  different the two field lists are. The later declaration in load order is
-  refused, once per name per module, naming the module that declared it first:
-  `` Class `Base` is also declared in main.ts; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone ``
-  (`tests/link/class_clash_fields`, `tests/link/iface_clash_private`; NL3028).
-  Left alone, a value of one was accepted where the other was expected and its
-  fields were read at the other's offsets, with no diagnostic (#193). Two
-  classes that share a name and a constructor or method are refused in the
-  same words, once (`tests/link/class_clash_constructor`, `…_method`,
-  `…_package`), and across two packages the wording is the one
-  `tests/link/two_packages_struct` pins. A declaration is compared with the
-  first of its name in its own package before any other, so when a third
-  package declared the name first, the first of the two is refused across
-  packages and the second in these words
-  (`tests/link/class_clash_after_package`, `…_package_after_root`). Importing
-  the one declaration is how two modules share a struct
-  (`tests/link/iface_same_name_imported`).
-- **An instantiation's name is program-wide**, because `%struct.Box$i32` and
-  `@Box$i32.constructor` are. So two modules may not both declare a generic
-  class or interface of one name once both instantiate it:
-  `` Generic class `Holder` is also declared in helper.ts; a class or interface name must be unique across the program, and an instantiation is named after its template ``
-  (`tests/link/generic_class_clash`), once per template even when signatures
-  have made both instantiations, constructor and methods included, before any
-  body is checked (`tests/link/generic_class_clash_signature`), and across two
-  packages the wording is the one `tests/link/package_generic_class_clash` pins.
-  As for a declared name, a template is compared with the first of its
-  instantiation's name in its own package before any other, so when a third
-  package instantiated the name first, the second module of the package is
-  refused in these words (`tests/link/generic_class_clash_after_package`). Nothing about the two
+- **Two modules may each keep a private class or interface of one name**
+  (WP57 S3d). A struct type is identified by its symbol, not its name. A class
+  or interface that is not exported, generic or not, and whose name any other
+  module of the program also declares, a dependency's included, has a symbol
+  qualified by its module's path, as
+  [a private function's](#export-and-import) is: `<package prefix><module>$.<name>`. So
+  `a.ts` and `b.ts` may each keep a `class Node` with fields of its own:
+  they are `%struct.a$.Node` and `%struct.b$.Node`, their members
+  `@a$.Node.constructor` and `@b$.Node.constructor`
+  (`tests/link/class_private_pair`, `class_clash_constructor`, `…_method`,
+  `class_private_package`). The two are different types: a value of one is
+  refused where the other is expected
+  (`tests/link/class_clash_fields`, `iface_clash_private`), and a message that
+  would read `expected Node, got Node` names the module of the one the
+  reported module does not declare. An exported class keeps its bare name as
+  its symbol, and a private one beside it is qualified
+  (`tests/link/class_private_reach`). A name no other module declares keeps its
+  bare symbol, so a program with one declaration of each name emits exactly
+  what it did. Two declarations of one name could build before where at least
+  one was generic, or was a program's own beside a package's; there the private
+  one's symbols are now qualified (`package_generic_class`,
+  `builder_export_hidden`, `map_own_class`). The answer does not depend on the order of the roots or of the imports.
+- **Two classes or interfaces may not share a symbol.** What stays refused is:
+  - two *exported* ones of one name, in one package or two, because each keeps
+    its bare name:
+    `` Class `Base` is also declared in main.ts, and both are exported, so each keeps its bare name as its symbol; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol ``
+    (NL3028), or across two packages
+    `` an exported class or interface name is still program-wide `` (NL3009);
+  - any two of one name under `--no-strict-exports`, where every class and
+    interface keeps its bare name (`tests/link/module_private_no_strict` is the
+    rule for functions);
+  - two private ones whose module paths spell one qualifier (`lib/util.ts` and
+    `lib_util.ts`): `` both modules' paths qualify it to one symbol ``
+    (`tests/link/class_private_residual`).
+
+  A generic class or interface has no symbol until it is instantiated, so two
+  templates of one name are refused only as the next point says.
+
+  The later declaration in load order is refused, once per name per module,
+  naming the module that declared it first. Left alone, a value of one was
+  accepted where the other was expected and its fields were read at the
+  other's offsets, with no diagnostic (#193). Importing the one declaration is
+  how two modules share a struct (`tests/link/iface_same_name_imported`).
+- **An instantiation is named after its template's symbol**, so a private
+  `Box<T>` in each of two modules gives `%struct.a$.Box$i32` and
+  `%struct.b$.Box$i32` (`tests/link/generic_class_clash`, `…_signature`,
+  `…_after_package`, `package_generic_class_clash`). Two templates that share a
+  symbol are refused where both are instantiated at the same type arguments,
+  once per template and before any body is checked:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported, so each keeps its bare name as its symbol; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template ``
+  (NL3013), and across two packages in NL3009's words. Nothing about the two
   declarations is visible at a call, so left unreported the second layout would
   simply replace the first and a field read would land on the wrong offset.
 - **`implements` may name an instantiation.** `class Box<T> implements
@@ -3996,10 +4014,9 @@ export const main = (): i32 => {
     `join`, `set` or `fill` — never an argument, a task's argument, a stored
     value or a returned one, and never through `slice` or a method that takes
     a callback — so nothing else can reach it. Anything else is
-    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, its methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
+    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
     (`tests/cases/reject_thread_region_dst_not_fresh`, and
-    `reject_thread_region_dst_as_arg` for one handed to a later task), whose
-    "its methods" are the six named here.
+    `reject_thread_region_dst_as_arg` for one handed to a later task).
   - From the first statement of the block that holds a `spawn` on the scope
     to the block's end — a `return`'s value aside, computed after the join —
     the program may not read a destination a task of the scope has been given
@@ -4505,7 +4522,7 @@ breaks one is refused with that rule's own code:
   called as on any other string. `push` — which can move the array into the
   task's arena — and every other method of an array, a `Map`, a `Set` or a
   class are
-  `` `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
+  `` `push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
   (NL2469, `reject_mutex_guard_push`). So a `Mutex<i32[]>` or a class with an
   `i32[]` field holds a histogram, sized when it is made.
 - **R5: one lock at a time, and nothing waited on while it is held.** Inside a
@@ -5426,7 +5443,10 @@ export const main = (): i32 => {
   is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
   and `nish/net/http-server`, leaves a proven call proven
-  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`). A
+  program that forwards to `copyBytes` or passes it as a value makes it all or
+  nothing instead (`std_bytes_copy_held_forward`, `std_bytes_copy_held_value`;
+  the [`contract`](semantics-decisions.md#panic-sites) entry of Panic sites).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers

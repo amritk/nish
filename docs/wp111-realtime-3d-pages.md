@@ -1,6 +1,6 @@
 # WP111: fast 3D pages and real-time servers
 
-**Status: the design, with nothing measured yet.** This note fixes what the
+**Status: the design, with the server rows measured ([section 8](#8-the-server-set-up-that-s14-chose)) and no page row yet.** This note fixes what the
 later stages build to: the budgets, the names of the storage they add, and what
 each module answers in a native build. The facts about the code were checked
 against `main` at `ba5197cb`. Measurements go in
@@ -45,15 +45,16 @@ timed and which stage fills it are in
 | Row | Budget | Why this number, or where it will come from |
 | --- | --- | --- |
 | Tick lateness at 64 Hz, p99 | 1 ms | A tick is 15.6 ms, so a client sees a late one as jitter of at most a fifteenth of a tick |
-| Datagram in to answer out, p50 and p99 | set from S14's baseline | S14 and S16 have to lower it |
-| Clients a core holds | set from S14's baseline | S14 and S16 have to raise it |
+| Datagram in to answer out, p50 and p99 | 900 µs, 2700 µs | S14's baseline with 128 clients, rounded up. S16 has to lower it |
+| Datagram out to answer in, p50 and p99 | none, only recorded | The client's side of the same answer. It races the paths, because the server cannot see what a relay adds |
+| Clients a core holds | 48 | S14's baseline. S16 has to raise it |
 | Server memory, 16 clients | 12 MB | `examples/relay` measured about 181 KB a QUIC connection, so the connections are about 2.9 MB of it |
 | Server memory, each further 16 | 4 MB | The same 2.9 MB, and about 1 MB for what the program keeps for 16 clients |
 | Building a frame's draw data | 40 µs | Culling a few hundred boxes and writing their instances, on one thread |
 | Loop-thread time a frame | p50 0.23 ms, p99 1.2 ms | A 144 Hz frame is 6.9 ms, and the page needs most of it for everything else it does |
 | Encoding a frame | set from S5's commit | S6 has to lower it |
-| Input to draw, p50 and p99 | set from S10's commit | S7 may not raise it |
-| Frame interval under page work, p99 | set from S10's commit | S7 has to lower it |
+| Input to draw, p50 and p99 | 14 ms, 38 ms | S9's baseline at 640x360 with software drawing, rounded up past its noise band. S7 may not raise it |
+| Frame interval under page work, p99 | 44 ms | S9's baseline, taken the same way. S7 has to lower it |
 | Garbage a frame | 64 B | S6 removes what the runtime's own code makes in a frame; this leaves room for what the engine does |
 | GPU time a frame | none, only recorded | It depends on the GPU, which the result names |
 | First-paint download | 100 kB | Bytes as served, gzipped. `page-gfx.mjs` and its imports are 45,879 of them at `ba5197cb`, which leaves about 54 kB for the program. The same files are 28,246 with their comments stripped, so 17,633 bytes of it explain the code; a build that strips them would win those back |
@@ -154,9 +155,11 @@ named here, because the plan describes the storage without naming it.
 | --- | --- | --- | --- |
 | `GFX_SPRITES_USED` | `nish/gfx/sprite`, S15 | One word, set by the first `SpriteBatch`, that tells the page to load the sprite file | here |
 | `GFX_MESH_INSTANCES` | `nish/gfx/mesh`, S3 | 65,536 floats the program fills in place, uploaded with one write | plan |
-| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 256 KiB of vertices and 16-bit indices | here |
+| `GFX_MESH_POOL` | `nish/gfx/mesh`, S3 | 192 KiB of vertices, 49,152 floats | here |
+| `GFX_MESH_INDICES` | `nish/gfx/mesh`, S3 | 64 KiB of 16-bit indices, two an int | here |
 | `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Where each mesh sits in the pool | here |
-| `GFX_PASS_FRAME_UNIFORMS` | `nish/gfx/pass`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
+| `GFX_MESH_ATTRIBUTES` | `nish/gfx/mesh`, S3 | 2,048 ints: each shader's vertex attributes | here |
+| `GFX_MESH_FRAME` | `nish/gfx/mesh`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
 | `GFX_POINTER_LOCK` | `nish/gfx/input`, S9 | One word: whether the program asks for the pointer lock | here |
 | `DATAGRAM_CTRL` | `nish/host/datagram`, S11 | Request, state, close code, largest datagram, and the counts dropped each way | plan |
 | `DATAGRAM_URL` | `nish/host/datagram`, S11 | The `https:` URL, in UTF-8 | plan |
@@ -235,6 +238,19 @@ budget in [section 2](#2-the-budgets) is on. All are gzipped bytes at `ba5197cb`
 | `page-gpu.mjs` | 5,896 | 7,426 | 6,072 | 11,913 |
 | `page-socket.mjs` | 2,277 | 3,807 | 2,345 | 7,310 |
 
+S11 adds a file, measured when it landed:
+
+| File | Stripped | With what it always imports | Ceiling | As served, with imports |
+| --- | --- | --- | --- | --- |
+| `page-datagram.mjs` | 2,768 | 4,298 | 2,851 | 8,301 |
+
+S12 adds one, and an entry in `page-parts.mjs`:
+
+| File | Stripped | With what it always imports | Ceiling | As served, with imports |
+| --- | --- | --- | --- | --- |
+| `page-fetch.mjs` | 2,002 | 2,002 | 2,062 | 3,269 |
+| `page-parts.mjs` | 704 | 704 | 725 | 1,588 |
+
 `node tests/run.js page-sizes` fails when a file passes its ceiling, when a page
 file has no ceiling, and when one loads a script that has none. A change that needs more raises the ceiling in the
 same PR and gives the new size.
@@ -246,6 +262,8 @@ New page code goes in a file of its own, imported only when the module's
 | --- | --- | --- |
 | `page-gfx-sprite.mjs` | The program uses sprites | S15 |
 | `page-gfx-audio.mjs` | The program has sound | S15 |
+| `page-gfx-input.mjs` | The layout has `GFX_POINTER_LOCK` | S9 |
+| `page-gfx-mesh.mjs` | The layout has `GFX_MESH_INSTANCES` | S3 |
 | `page-gfx-advice.mjs` | The browser has no WebGPU | S15 |
 | `page-parts.mjs` | Always: the table of optional parts, with the socket first | S15 |
 | `page-gfx-worker.mjs` | Drawing runs in a worker, if S7 wins its race | S7 |
@@ -264,3 +282,219 @@ New page code goes in a file of its own, imported only when the module's
   ([#3103](https://github.com/amritk/nish/issues/3103)).
 - Checks in Safari. Where a browser lacks WebTransport or the pointer lock, the
   state a program reads says so.
+
+## 8. The server set-up that S14 chose
+
+**Clients straight to the server, a process for each group of 16, all pinned to
+one core, built with `--profile speed`.** S16 starts from this set-up. It misses
+the 1 ms lateness budget at 128 clients, and so does every other set-up without a
+relay.
+
+The rig is `bench/realtime/server`: an echo that takes one datagram from each
+client and sends each about 1 kB, 64 times a second, over WebTransport with its
+encryption, in groups of 16. The server has one core, the load generator the
+others. The first column is the plainest set-up, straight to one process built
+with `speed`, and each other column changes one thing from it. The figures are
+the medians of the run in
+[`bench/realtime/README.md`](../bench/realtime/README.md#recorded-runs), five
+rounds of A and A′, on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 cores,
+with the A to A′ band in brackets. The latencies and the lateness are with 128
+clients. Every delay counts from when a tick was due, once for each group.
+
+| | One process | A process a group (chosen) | Through a relay | x86-64-v3 | Profile-guided |
+| --- | --- | --- | --- | --- | --- |
+| Tick lateness p99, ms | 3.386 (0.153) | 2.353 (0.347) | 0.8005 (0.094) | 3.9 (0.545) | 3.324 (0.105) |
+| In to answer out p50, µs | 1510 (149) | 812 (143) | not visible | 1529 (118) | 1420 (44) |
+| In to answer out p99, µs | 3820 (183) | 2680 (313) | not visible | 4439 (544) | 3772 (96) |
+| Out to answer in p50, µs | 1468 (163) | 915 (168) | 1655 (30) | 1471 (143) | 1370 (60) |
+| Out to answer in p99, µs | 3857 (226) | 3005 (483) | 5515 (58) | 4456 (620) | 3762 (61) |
+| Clients a core holds | 48 (0) | 48 (0) | 232 (32) | 48 (0) | 48 (0) |
+| Memory, 16 clients, MB | 5.967 (0.008) | 5.969 (0.020) | 11.74 (0.004) | 5.672 (0) | 5.947 (0.016) |
+| Memory, each further 16, MB | 3.081 (0.013) | 3.481 (0.006) | 3.078 (0.024) | 3.084 (0.002) | 3.083 (0.006) |
+
+A band is the gap between two medians, not the spread: a small one can hide a
+wide range. The searches for one process answered from 0 to 48 clients on side A
+and from 32 to 64 on side A′. A size fails when two runs of 3 seconds both fail,
+so the 0 is a search in which one group of 16 failed twice. Read this row over
+five rounds, never one.
+
+**The missed budget.** All 128 clients are due an answer at the same moment, and
+one core cannot encrypt and send 128 answers in 1 ms. The groups at the back
+start late: 3.386 ms at the p99 in one process, and 2.353 ms with a process a
+group. The same limit stops a search at 48 clients, three groups. The echo behind
+a relay, which encrypts nothing, is the only one inside the budget. S16 has to
+bring the lateness under 1 ms.
+
+**The layout: a process a group, because it is faster on every delay.** At 128
+clients it takes 1.033 ms off the p99 lateness, 698 µs off the median time from
+input to answer and 1140 µs off its p99, and 553 µs and 852 µs off the round
+trip. Each gain is past the bands of both. The ranges of the two layouts do not
+overlap at either median. Those of the lateness and of both p99s do, so the gain at the tail is
+less certain than the one at the middle. The clients a core holds do not separate
+the two. Its cost is memory: each further group adds 3.481 MB against 3.081 MB,
+0.4 MB more, with the pages of the program file, which the processes share,
+counted once. It also isolates: a crash ends one group, not every group on the
+core.
+
+**The path: straight, for latency and memory.** A relay adds 187 µs to the median
+round trip and 1658 µs to the p99, both past the bands, though the ranges
+overlap. With 16 clients it takes 11.74 MB against 5.967 MB, because it is
+a second process. Its lower lateness and its 232 clients do not show a faster
+server. Lateness is read at the echo, and behind a relay the echo encrypts
+nothing: the relay does that work on the same core, where only the round trip
+sees it. So its search stops when the p99 round trip passes a tick or the plain
+echo is late, and the others stop when an encrypting echo is late. A server that
+needs clients more than latency has a reason to race the relay again.
+
+**The build: `speed`, because no other build is shown to be faster.**
+Profile-guided is 90 µs lower at the median from input to answer and 98 µs lower
+on the round trip, inside the chosen build's bands of 149 µs and 163 µs, and its
+p99s are 48 µs and 95 µs lower, inside them too. It is ahead on every delay, so a
+gain too small for this machine to show is possible. x86-64-v3 is 19 µs and 3 µs
+slower at the medians, and its p99s are 619 µs and 599 µs slower; it saves 0.3 MB
+with 16 clients. The simplest
+build stays until something beats it.
+
+**What this does not show.** The path and the build were raced on one process,
+not on the layout that won, so S16 should not take them as settled for it. One
+four-core cloud machine ran everything over loopback. A network card, or more
+load than three cores can make, needs a second machine.
+
+## 9. How the server sends, receives and wakes (S16)
+
+**`Http3Server.flush` hands the kernel up to eight messages a call, from every
+connection it has work for, each with its ECN mark. The receive and the wake-up
+stay as they were.** The batch takes about a tenth off the median time from input to
+answer. It does not bring the p99 lateness at 128 clients under 1 ms, and nothing
+in the races shows a core holding more clients.
+
+Every race is one change to the set-up section 8 chose: a process a group, on the
+rig described there. The server is a session's answer a tick for 128, 64 and 48
+clients, and the rounds alternate between the candidates and two copies of the server as
+it was, A and A′. The figures, with every candidate, spread and band, are in
+[`bench/realtime/README.md`](../bench/realtime/README.md#the-server-races-s16).
+This table is races 4 and 5 there, 11 rounds each, medians in microseconds. The
+first figure is the middle of A and A′, with the gap between them in brackets.
+
+| | Before, race 4 | Batch of 8 | Before, race 5 | Batch of 8 |
+| --- | --- | --- | --- | --- |
+| Lateness p50, 128 clients | 882 (140) | 757 | 828 (20) | 754 |
+| Lateness p50, 64 clients | 360 (4) | 323 | 318 (3) | 289 |
+| Lateness p50, 48 clients | 238 (3) | 217 | 221 (3) | 204 |
+| In to answer out p50, 128 clients | 1087 (173) | 936 | 1013 (14) | 935 |
+| In to answer out p50, 64 clients | 562 (10) | 491 | 495 (2) | 445 |
+| In to answer out p50, 48 clients | 419 (16) | 380 | 395 (5) | 352 |
+| Out to answer in p50, 128 clients | 1163 (160) | 1048 | 1086 (7) | 1037 |
+| Out to answer in p50, 64 clients | 595 (8) | 568 | 553 (6) | 533 |
+| Out to answer in p50, 48 clients | 453 (20) | 443 | 434 (3) | 434 |
+
+**The send: one batch, because it is faster at the middle and slower nowhere.**
+From input to answer the batch is 8% to 14% faster at the median. That is past the
+band in both races at 48 and 64 clients, and in race 5 at 128. In race 4 at 128, A
+and A′ were too far apart to tell. The round trip is 4% to 10% faster at 64 and
+128, though race 4 at 128 is inside its band, and level at 48. One round can differ from the next by more than any of these
+gains, so read them as medians over many rounds. The p99s do not separate: in
+four of the six comparisons the batch's p99 lateness is lower than both copies',
+and in two it is between them, but the ranges are wider than the gaps.
+
+**Eight a call, not 64.** The first form sent up to 64 messages a call, the most
+the runtime hands over at once. It was as fast from input to answer, but its
+median round trip at 48 clients was 5% to 11% slower than the server as it was, in each of
+three races. A group is 16 clients. With all of them in one call, the first
+client's packet waits while the other fifteen are encrypted. With eight a call it
+waits for seven, and the loss is gone.
+
+**The mark comes with it.** `udpSendBatch` could not mark a message, and
+HTTP/3 needs ECT(0) on each one to hear about a full queue before it loses
+packets. So the first race was run without the mark, and the call then took one,
+`ecns`, a mark a message, before the races above. The mark cost nothing the rig can show.
+On macOS and Windows a call that asks for a mark or a segment size sends nothing
+and says so, and the server then sends one message at a time, as it did.
+
+**The receive: the GRO call stays.** `udpRecvBatch` makes under half as many
+receive calls. At 128 clients its median lateness and its median from input to
+answer were 6% lower than the server as it was, and at 64 they were level or
+slightly worse, so it has no gain that holds at both sizes. GRO already returns a
+client's packets in one call when there are several, and a tick server gets one
+small packet from each client. The batch form also returns no ECN mark, and
+adding one needs more than that to pay for it.
+
+**The wake: `pollWait`, rounded down.** The echo sleeps in whole milliseconds and
+spends what is left of the last one polling. Rounding up, with no polling, starts
+a tick 300 µs later at the median, because the wait ends up to a millisecond
+late. `pollWaitUs`, a prototype over `epoll_pwait2` that sleeps to the microsecond,
+was level with the polling at 128 clients. At 64 its ticks started 36 to 41 µs
+later and its answers left 12 to 34 µs later, about what a kernel that lets a
+sleep run 50 µs over would cost. So no builtin is added. A
+process with nothing else to do pays up to 6% of a core for the polling. A core
+that must be shared between many idle processes has a reason to race
+`pollWaitUs` again.
+
+**The buffers: a setting, not a new default.** Every size is already a field of
+`QuicServerConfig`. The echo starts from the relay's sizes, which already allow
+only 16 KB of stream data. Lowering the rest to one session and its three control
+streams, 1,200-byte datagrams and 4 KB of data saves 1% to 2% of the memory,
+and no latency. A connection still costs about 215 KB. Nearly all of
+it is fixed in `std/net/quic.ts`: the packet-number spaces, the
+records that loss recovery keeps, the queues of eight datagrams each way
+and the 16 KB window of the handshake. Making it smaller means making those
+settings too, which these races give no reason to do: no row here is limited by
+memory.
+
+
+**Requests: no slower.** Every HTTP/3 server gets the batch, so
+`node bench/h3-latency.mjs --baseline 14084446 --no-nginx --runs 7 --duration 4`
+timed it against the server as it was, with a second copy of the new one for the
+noise. Seven rounds, medians, on the same Intel(R) Xeon(R) Processor @ 2.30GHz:
+
+| | New | Its copy | Before |
+| --- | --- | --- | --- |
+| One connection, p50 | 54 µs | 57 µs | 55 µs |
+| 96 connections, p50 | 1.04 ms | 0.90 ms | 0.93 ms |
+| 96 connections, requests a second | 50.7k | 55.4k | 49.4k |
+| 96 connections, 10 streams each, p50 | 4.25 ms | 3.97 ms | 3.92 ms |
+| 96 connections, 10 streams each, requests a second | 140.5k | 149.8k | 136.6k |
+
+The two copies differ by 5% to 16% on these rows, and the server before is within
+4% of one copy or the other on each. The bench shows neither a loss nor a gain.
+
+**What is left: half of it is the kernel.** `perf record -e cpu-clock` at 1,999
+samples a second, over ten seconds of the batch of 8, one run a size. The shares are
+of the time the server's processes were running:
+
+| | 64 clients | 128 clients |
+| --- | --- | --- |
+| The server's own code | 47% | 51% |
+| Sending (`sendmmsg` and `sendmsg`) | 32% | 32% |
+| Waiting (`epoll_wait`, the last millisecond's polling with it) | 9% | 7% |
+| Receiving (`recvmsg`) | 3% | 3% |
+| Entering and leaving the kernel, and the rest | 9% | 7% |
+
+On loopback a send also does the receiver's half of the work, so 32% is more than
+a real network card would show. In the server's own code no one function has more
+than 5% of the time: the largest are reading a packet's frames, opening and
+sealing it, the session's queue, and the echo itself. So there is no single place
+left to fix. `sendmsg` is still there because a batch of one message goes as a
+plain send: that is a client's acknowledgement answered between ticks.
+
+System calls are more than the fifth of the time that the plan set for racing
+`io_uring` for UDP. That race is a stage of its own and was not run here.
+
+**What this does not show.** The 1 ms budget for p99 lateness is still missed at every size
+here. The clients a core holds (`clients-a-core`) was not measured for any
+candidate, the smaller buffers included. That it did not move is read from the
+"Held" count of the races: at 48 clients, five rounds in eleven met both limits
+for the batch, against four or five for the copies of the server before it.
+Section 8 left open whether its path and build, chosen on one process, hold
+for a process a group. These races took that set-up as given and did not run
+it again. Everything ran on one virtual machine over loopback, so the gain on a
+real network, and what the mark does when a queue on the way is full, are not
+measured.
+
+## 10. S6's budgets
+
+The budget table in section 2 says "set from S5's commit" for two rows. S6 set
+them from its own first readings, rounded up to the next 5: 305 µs for encoding a
+frame and 615 ms for the time to first frame. The readings, and the race against
+S5's commit, are in
+[`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s6-the-stage-against-s5).

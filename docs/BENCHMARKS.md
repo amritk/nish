@@ -5929,6 +5929,8 @@ Before / after is the base's time over the branch's: above 1.00x the branch is f
 One figure falls outside its bands: twitter.json's minimum, 0.94x, is a 6.4% slowdown, past its 6.0% and 6.2% bands; its median, 0.99x, is inside its 2.3% and 2.1% bands. Every other figure is inside the wider of its two bands, though several are past the narrower; for instance typed citm's 1.02x minimum is past its 0.8% before band, and the 242-byte body's 1.02x minimum past its 1.3% after band. canada.json is the float-heavy corpus whose Eisel–Lemire path calls `mulHigh`. It ran 1.01x at the minimum, inside both its bands, and 0.97x at the median, a 3% slowdown inside its 4.5% after band and past its 2.0% before band.
 
 The wasm32 build of the tokenizer was not timed and is not byte-identical. After `opt -O2` and `llc -mtriple=wasm32-wasi`, `jsonTokEiselLemire` grows from 263 to 277 instructions; every other function is unchanged. The removed `jsonTokMulHigh` left one cross product unmasked, which its sum has room for. The builtin's wasm32 sequence, like the removed P-256 helper, masks both.
+
+WP41 S4 has since left one of them unmasked, which brings `jsonTokEiselLemire` to 262: [the measurement](https://github.com/amritk/nish/blob/main/docs/wp41-mul-high.md#s4-one-cross-product-left-unmasked).
 <!-- mul-high:end -->
 <!-- sqlite-cursor:begin -->
 ## The feed through cursors against SQL
@@ -6785,11 +6787,11 @@ The verdict is **no-go**:
 <!-- web-frameworks:begin -->
 ## the-benchmarker/web-frameworks entry (WP90 S2)
 
-[bench/web-frameworks/](https://github.com/amritk/nish/blob/main/bench/web-frameworks/README.md) is the `nish/http-server` entry for the scenario v2 workload of [the-benchmarker/web-frameworks](https://github.com/the-benchmarker/web-frameworks). It is pinned to upstream commit `84788f2e0abcf8be53f0472f298f1691200e64f7`. This section records that the entry exists and how it is checked. It holds no figures: none have been measured here, and upstream publishes its own.
+[bench/web-frameworks/](https://github.com/amritk/nish/blob/main/bench/web-frameworks/README.md) is the `nish/http-server` entry for the scenario v2 workload of [the-benchmarker/web-frameworks](https://github.com/the-benchmarker/web-frameworks). It is pinned to upstream commit `2041016e52e7fc5e1e0122539954e6b711383197`. This section records that the entry exists and how it is checked. It holds no figures: none have been measured here, and upstream publishes its own.
 
 | Entry | Routes | Checked by | Figures |
 | --- | --- | --- | --- |
-| `nish/http-server` | v2: `/`, `/user/:id`, `POST /user`, `/serialization`, `/deserialization`, `/upload` | `tests/link/web_frameworks_entry`, and upstream's `.spec/run.rb` against a local server (bench/web-frameworks/README.md) | none recorded |
+| `nish/http-server` | v2: `/`, `/user/:id`, `POST /user`, `/serialization`, `/deserialization`, `/upload` | `tests/link/web_frameworks_entry`, and upstream's `.spec/run.rb` against the entry's container (bench/web-frameworks/README.md) | none recorded |
 <!-- web-frameworks:end -->
 
 <!-- httparena-held-rss:begin -->
@@ -8986,3 +8988,350 @@ same CPU, with 5 interleaved rounds:
 Without the index, `builder.ts` and `today.ts` meet G1: neither peak differs
 between 1,000 and 8,000 files. `naive.ts` still misses it, by 0.13 MB with a
 band of 0.00. Wall time is listed for scale and no gate reads it.
+
+## WP109 S10: how much of a TLS response is AES-GCM
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+WP109 S10 planned wider AES-GCM kernels (VAES and VPCLMULQDQ) in
+`runtime/runtime-aes.c`, and first asked whether a faster cipher could move
+`static-h2` past its band. By arithmetic from the shares below, with the
+encodings the profile asks for, a cipher twice as fast, which is what the plan
+assumed, does not. A free one does not either, so the kernels were not written.
+
+The question is one of share. The placement run above gives `static-h2` a band
+of 18.6% and `json-tls` one of 13.0%. By Amdahl's law a cipher twice as fast
+passes 18.6% only if AES-GCM is at least 31.4% of the time, and a cipher that
+costs nothing only from 15.7%. For `json-tls` the two are 23.0% and 11.5%.
+
+**The run:** 2026-12-23, `main` at `c01db586`, Intel(R) Xeon(R) Processor @
+2.30GHz, 4 CPUs, with VAES and VPCLMULQDQ present and unused. The server is
+`bench/httparena/main.ts` built with
+`nish -g --allow-panics --profile speed --link`, against a byte-identical copy
+of itself. There were 5 interleaved rounds with the order of the two swapped
+each round, and every counted response was a 2xx. The client is h2load (nghttp2
+1.59.0), `-D 4 --warm-up-time=2`. `perf record -a -e cpu-clock -F 999` sampled
+the whole machine for 3.2 s after the warm-up. The connections were open by
+then, and no sample fell in the RSA code of a handshake. "AES-GCM" is the
+samples in the kernels of `runtime/runtime-aes.c`. The `json-tls` rows were
+taken after the others, in 5 rounds of their own.
+
+- **One worker:** the server on CPU 0 and h2load on CPUs 1 to 3,
+  `-c 32 -m 32 -t 2`. The share is of the server's CPU time.
+- **Four workers:** the server and h2load share CPUs 0 to 3, as the placement
+  run's did, `-c 256 -m 32 -t 4`, or `--h1 -c 512 -t 4` for `json-tls`. The
+  share is of the server's and h2load's CPU time together, because a cycle
+  saved in one is only a part of what the two compete for.
+- **Encodings:** `static-h2` sends `accept-encoding: br;q=1, gzip;q=0.8`
+  ([WP73](https://github.com/amritk/nish/blob/main/docs/wp73-brotli.md)), so the "br, gzip" rows are the profile's load and
+  the decision rests on them. They carry 17.4 KB per response. The placement
+  run at HttpArena `3433ebf3eb09` recorded 16.8 KB
+  (`bench/httparena/placement/results/tls/static-h2.jsonl`, bandwidth over
+  rate). The "none" rows send no such header, so each file goes out whole at
+  41 KB. **That is not the profile's load**; they show how the share grows
+  with the bytes.
+- **`json-tls` bodies:** the 8 items of
+  `tests/link/httparena_entry/dataset.json` repeated to 50. The row asks for
+  10, 20 and 30 of them, 3.6 KB per response, chosen to match the 3.7 KB the
+  placement run recorded. The "larger" row asks for 25, 40 and 50, the counts
+  `json-comp` uses, at 6.6 KB. Neither sends an `accept-encoding`.
+
+The driver, the seal bench, the two variants and the commands that ran them
+are not in the repository. They are given in full in the "Reproducing" section
+of [PR #3867](https://github.com/amritk/nish/pull/3867).
+
+Each cell is a median and its spread. The band is the largest gap in one round
+between the two copies, the larger rate over the smaller, less 1.
+
+| shape | encodings | side | requests/s | band | AES-GCM, % |
+| --- | --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | server | 18,566 (16,998 to 22,531) | 66.6% | 10.94 (9.16 to 12.66) |
+| | | its copy | 16,783 (12,108 to 23,218) | | 11.53 (10.43 to 13.33) |
+| `static-h2`, four workers | br, gzip | server | 71,852 (63,460 to 75,810) | 34.2% | 10.23 (9.43 to 10.41) |
+| | | its copy | 68,135 (53,607 to 76,987) | | 10.20 (9.96 to 11.04) |
+| not the profile's load: `static-h2`, one worker | none | server | 15,142 (13,435 to 17,563) | 36.7% | 20.47 (19.22 to 20.58) |
+| | | its copy | 14,351 (9,826 to 15,046) | | 19.63 (17.59 to 20.74) |
+| not the profile's load: `static-h2`, four workers | none | server | 48,221 (45,246 to 53,423) | 11.0% | 16.88 (15.01 to 18.09) |
+| | | its copy | 47,938 (44,064 to 51,714) | | 15.68 (14.97 to 17.60) |
+| `json-tls`, four workers | none | server | 140,475 (139,122 to 165,030) | 18.4% | 5.02 (4.89 to 5.40) |
+| | | its copy | 151,753 (141,353 to 166,086) | | 5.01 (4.71 to 5.32) |
+| `json-tls`, four workers, larger | none | server | 104,638 (95,176 to 117,865) | 7.3% | 6.27 (5.64 to 6.36) |
+| | | its copy | 105,622 (99,721 to 112,300) | | 6.18 (5.61 to 6.60) |
+
+What the largest share seen in each shape would allow, which is arithmetic from
+the share and not a measurement:
+
+| shape | encodings | largest share | cipher twice as fast | cipher free |
+| --- | --- | ---: | ---: | ---: |
+| `static-h2`, one worker | br, gzip | 13.33% | 1.07x | 1.15x |
+| `static-h2`, four workers | br, gzip | 11.04% | 1.06x | 1.12x |
+| not the profile's load: `static-h2`, one worker | none | 20.74% | 1.12x | 1.26x |
+| not the profile's load: `static-h2`, four workers | none | 18.09% | 1.10x | 1.22x |
+| `json-tls`, four workers | none | 5.40% | 1.03x | 1.06x |
+| `json-tls`, four workers, larger | none | 6.60% | 1.03x | 1.07x |
+
+With the load `static-h2` sends, a cipher twice as fast gives at most 1.07x and
+a free one at most 1.15x, both inside the 18.6% band. `json-tls` stays inside
+its 13.0% the same way at both body sizes. Every one of those is also inside
+this run's own band for its row. Only the load the profile does not send would
+let a free cipher past 18.6%, and there a real one would have to be more than
+four times as fast.
+
+What this run does not show:
+
+- "AES-GCM" leaves out the part of GCM written in Nish, such as the length
+  block's GHASH in `std/crypto/aes.ts`, which wider kernels would not replace.
+- With four workers, h2load takes part of the same CPUs. Of the server's time
+  alone, AES-GCM on `static-h2` with br, gzip is 15.56% (14.43 to 16.76). If
+  the server had the machine to itself, a cipher twice as fast would give 1.09x
+  at the largest of those, inside 18.6%. A free one would give 1.20x, just past
+  it, and a real one would have to be about 16 times as fast to pass. The
+  placement run shares its CPUs, so this is not its case.
+- The files are stand-ins, random bytes at sizes chosen for this run and not
+  HttpArena's: 14 with a `.br` of 3 to 20 KB and 6 `.woff2` of 22 to 45 KB,
+  which matches the recorded bytes per response but not each file. Larger files
+  raise the AES-GCM share.
+- The plan put AES-GCM at about 32% of `static-h2`, 11% of `static-h3` and 8%
+  of `json-tls`. No `static-h2` row here reaches 32%, and how the plan's figure
+  was taken was not checked. At 32%, a cipher twice as fast would give 1.19x,
+  just past the 18.6% band.
+- `static-h3` was not run. At the plan's 11% share a cipher twice as fast gives
+  1.06x, and its band in the placement run is 28.1%.
+- One machine was measured, with h2load run directly and not through
+  HttpArena's `benchmark.sh`.
+
+### The two array clears in a record's seal
+
+`seal` in `std/net/tls/record.ts` and `aesGcmSeal` in `std/crypto/aes.ts` each
+clear a new array and then fill it. S10 also asked whether either clear could
+go. Both stay, because neither replacement gained time past the band.
+
+Median ns per `TlsRecordProtection.seal` with AES-128-GCM, 9 rounds in shuffled
+order on the same CPU model, `taskset -c 1`, `--profile speed`. `main` is
+`c01db586`, and the other sides are that commit with one change. Every side
+produced the same checksum:
+
+| side | 64 B | 1,400 B | 16,384 B |
+| --- | ---: | ---: | ---: |
+| `main` | 186 (154 to 226) | 623 (567 to 819) | 5,969 (5,267 to 7,670) |
+| its copy | 164 (154 to 233) | 599 (568 to 862) | 5,612 (5,239 to 8,123) |
+| `plaintext` made by `data.slice` when the record has no padding | 160 (153 to 204) | 592 (556 to 706) | 5,518 (5,336 to 6,057) |
+| `out` made by `withCapacity(plaintext, sealed)` and encrypted in place | 174 (166 to 207) | 625 (575 to 845) | 5,815 (5,337 to 8,117) |
+
+The largest gap in one round between `main` and its copy was 49.4%, 38.4% and
+36.7% at the three sizes. By cachegrind, the `slice` side ran 3.5% fewer
+instructions over the whole program and the `withCapacity` side 0.2% more. The
+`slice` side also needs a second path: a padded record relies on the zeroes,
+and `slice` can only be used when `data` holds a byte past the window, as this
+bench's did. It copies one byte past the caller's window before writing the
+content type over it. The `withCapacity` side would leave plaintext, not
+zeroes, in the output if the cipher ever returned without writing.
+
+## The C runtime as native objects in a speed link (#915)
+
+A `speed` link compiles the C runtime to LLVM bitcode, so full LTO optimises
+the runtime and the program together on every link.
+[#907](https://github.com/amritk/nish/pull/907) timed a link with the runtime
+as native objects instead, but recorded no gate for it. This section runs the
+gates for that option alone, with thin LTO, and with `--lto-partitions`.
+**None of the three replaces what `main` ships.** Each has a faster median
+link, and each makes at least 62 of the 102 counted programs execute more
+instructions.
+
+`main` is `efa6a132`. The other sides are that commit with the patch at the end
+of this section, which is not in the tree. `NISH_LTO_EXP` picks the side: unset
+or `main`, `native`, `native-thin` or `native-parts`. The runtime cache's key
+does not include it, so each side ran with its own `XDG_CACHE_HOME`:
+
+| side | runtime | program | partitions |
+| --- | --- | --- | --- |
+| `main` | bitcode, `-flto` | `-flto` | 1 |
+| native | native objects | `-flto` | 1 |
+| native + thin | native objects | `-flto=thin` | none |
+| native + partitions | native objects | `-flto` | 4 |
+
+`main` links with one partition here because the machine is x86-64.
+`scripts/build.sh` passes `--lto-partitions` only on a target without
+control-flow landing pads, so neither x86-64 nor arm64 gets it. The last side
+forces it on.
+
+### Link time
+
+Seconds for `nish --link --profile speed` of `tests/link/net_relay_f64`, 5
+interleaved rounds with the order changed each round, median (min to max). Cold
+starts with an empty runtime cache; warm has the runtime's objects cached.
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs in a shared container, not pinned
+because a link uses all four; clang and lld 18.1.3. Every binary gave the
+expected output and exit code:
+
+| side | cold s | warm s | binary, bytes |
+| --- | ---: | ---: | ---: |
+| `main` | 16.65 (15.03 to 19.00) | 15.98 (14.75 to 18.34) | 1,146,192 |
+| `main` again | 16.00 (15.23 to 19.80) | 15.16 (14.26 to 18.42) | 1,146,192 |
+| native | 13.81 (13.38 to 16.07) | 12.84 (12.57 to 16.10) | 1,000,824 |
+| native + thin | 7.37 (7.22 to 8.39) | 6.42 (6.30 to 6.57) | 997,240 |
+| native + partitions | 10.80 (10.59 to 13.26) | 10.02 (9.73 to 10.27) | 1,003,048 |
+
+The A-vs-A band, the largest gap in one round between `main` and `main` again,
+was 27.2% cold and 12.1% warm. By medians, native is 1.21x cold, inside that
+band, and 1.24x warm, past it, though its slowest warm link overlaps `main`'s
+range. Native + thin is 2.26x cold and 2.49x warm, and native + partitions
+1.54x and 1.59x, all past the band.
+
+#907's own cold medians, from an older commit in another container and so not
+comparable with this table, were 11.47 s for its base, 9.77 s native, 5.10 s
+native + thin and 7.47 s native + partitions.
+
+### The gates
+
+One pass of each gate for each side, on the same machine as the link table. The
+counts are therefore one round, with no spread:
+
+| gate | `main` | native | native + thin | native + partitions |
+| --- | ---: | ---: | ---: | ---: |
+| `npm run size-report`, `speed` row, bytes | 5,312 | 5,312 | 5,312 | 5,312 |
+| `npm run size-report`, `size` row, bytes | 5,296 | 5,296 | 5,296 | 5,296 |
+| `node bench/run.mjs --instructions --check`, rows over their pin | 20 | 52 | 71 | 68 |
+| programs more than 0.1% above `main` | | 62 | 82 | 84 |
+| programs more than 0.1% below `main` | | 10 | 8 | 6 |
+| programs within 0.1% of `main` | | 30 | 12 | 12 |
+| programs more than 5% above `main` | | 17 | 40 | 19 |
+| median change against `main` | | +0.45% | +3.36% | +1.04% |
+| `node tests/run.js performance` | 542 passed | 542 passed | 542 passed | 542 passed |
+
+- **size-report** does not tell the options apart. Its program, `add`, calls
+  nothing in the runtime, and every row it printed was the same on all four
+  sides. The link table's last column is the only size evidence here.
+- **instructions** exits 1 on every side, `main` included, because the pins
+  were counted on another machine. So compare each side with `main`, counted in
+  the same container: the rows "above", "below" and "within" do. They
+  cover 102 programs. The 103rd row, `self-compile`, runs the same compiler
+  binary on every side. 21 of the programs, counted a second time on each side in
+  unstripped builds, gave the same counts exactly.
+- **performance** passes on every side but does not test the option. The seed
+  links the compiler under test with its own packaged `build.sh`, and the
+  suite links its programs with `clang -O2`, so no link in it reads the patch.
+
+### Where the instructions go
+
+Cachegrind instructions for the whole program, then for one function that carries
+a large part of the change, on unstripped builds. 0 means the function was
+inlined away. These are `node bench/run.mjs --instructions --only <programs>`,
+with `strip_flag` in the patched `scripts/build.sh` emptied for this run only:
+
+| program | side | whole program, `main` | whole program, side | function | `main` | side |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| `builder-loop` | native | 62,358,936 | 98,385,308 (+57.8%) | `nish_str_from_i32` | 0 | 16,286,151 |
+| `std-date` | native | 141,710,238 | 197,522,021 (+39.4%) | `nish_str_from_i32` | 0 | 31,744,000 |
+| `std-failure` | native | 269,911,493 | 362,011,942 (+34.1%) | `nish_arena_release` | 0 | 76,677,117 |
+| `std-gfx-scale` | native | 152,491,729 | 190,030,083 (+24.6%) | `nish_floor` | 0 | 24,906,948 |
+| `await-all-nowait` | native | 46,415,449 | 16,419,763 (-64.6%) | `main` | 46,014,428 | 16,000,521 |
+| `Permute` | native + thin | 222,349,761 | 276,505,536 (+24.4%) | `Permute.permute` | 222,166,000 | 276,326,000 |
+| `crypto-sha512` | native + thin | 87,403,462 | 107,562,494 (+23.1%) | `Sha512Engine.compress` | 74,834,862 | 87,140,748 |
+| `fib` | native + partitions | 339,194,306 | 354,124,802 (+4.4%) | `fib` | 339,041,470 | 353,971,822 |
+
+With native objects, a runtime function the program calls in a loop stays a
+call: LTO can no longer inline it. Thin LTO and partitions then add a cost in
+the program's own code, on programs native alone leaves within 0.1% of `main`,
+such as `Permute` and `fib`. `await-all-nowait` goes the other way, and why its
+loop is shorter without the runtime's bitcode was not looked into.
+
+### What this run does not show
+
+- macOS with ld64, which has no `--lto-partitions`.
+- The GNU ld fallback, for a machine without lld.
+- Any core count other than 4.
+- The `getconf` and `sysctl` fallbacks for the core count. `nproc` answered
+  here.
+- arm64, or a target without landing pads, where `main` does pass
+  `--lto-partitions`. Thin LTO or partitions with the runtime left as bitcode
+  were not run again either; #907 has those.
+- Run time. The gates count instructions, and no program was timed.
+- Any link but `net_relay_f64`'s.
+
+<details><summary>The patch, against <code>scripts/build.sh</code> at <code>efa6a132</code></summary>
+
+```diff
+diff --git a/scripts/build.sh b/scripts/build.sh
+index 098e8dac..90289780 100755
+--- a/scripts/build.sh
++++ b/scripts/build.sh
+@@ -847,6 +847,11 @@ fi
+ # scripts/bootstrap.sh needs. ld64 and GNU ld have no such flag and link as
+ # before, and so does every other profile. The count comes from nproc (Linux),
+ # else getconf (both), else sysctl (macOS).
++exp="${NISH_LTO_EXP:-main}"
++case "$profile" in speed|size) ;; *) exp=main ;; esac
++if [ "$exp" = native-thin ]; then
++  for k in "${!optimise[@]}"; do [ "${optimise[$k]}" != -flto ] || optimise[$k]=-flto=thin; done
++fi
+ lto_parts=()
+ # The speed profile's SLP choice (`slp` above), handed to the LTO code
+ # generator, which clang's driver does not forward -mllvm to. lld and ld64
+@@ -856,7 +861,7 @@ if [ "$profile" = speed ] && { [ "$lld" = 1 ] || [ "$(uname -s)" = Darwin ]; };
+   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+   lto_opts=(-Wl,-mllvm,-slp-vectorize-hor=false)
+ fi
+-if [ "$profile" = speed ] && [ "$lld" = 1 ] && [ "$landing" = 0 ]; then
++if [ "$profile" = speed ] && [ "$lld" = 1 ] && { [ "$landing" = 0 ] || [ "$exp" = native-parts ]; }; then
+   cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
+     sysctl -n hw.ncpu 2>/dev/null || echo 1)
+   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+@@ -880,6 +885,10 @@ compile+=(${optimise[@]+"${optimise[@]}"})
+ # `slp`: they keep LLVM's default, which no bench of theirs was measured off.
+ native_compile=("${compile[@]}")
+ compile+=(${slp[@]+"${slp[@]}"})
++runtime_compile=()
++for flag in "${compile[@]}"; do
++  case "$exp:$flag" in main:*) runtime_compile+=("$flag") ;; *:-flto|*:-flto=thin) ;; *) runtime_compile+=("$flag") ;; esac
++done
+ # A program's modules are .ll alone, and clang warns that a -U it cannot
+ # apply to one went unused, so their compile leaves the FORTIFY pair out.
+ module_compile=()
+@@ -1057,7 +1066,7 @@ sqlite_units() {
+   while IFS= read -r unit; do
+     flags=()
+     for flag in "$@"; do
+-      case "$flag" in -flto) ;; *) flags+=("$flag") ;; esac
++      case "$flag" in -flto|-flto=thin) ;; *) flags+=("$flag") ;; esac
+     done
+     (cd -- "$sqlite_dir" && exec "$CC" "${flags[@]}" "${sqlite_defs[@]}" -I. -c "$unit" -o "$to/${unit%.c}.o") &
+     pids+=("$!")
+@@ -1110,7 +1119,7 @@ gfx_objects() {
+   mkdir -p -- "$work/gfx"
+   flags=()
+   for flag in "$@"; do
+-    case "$flag" in -flto) ;; *) flags+=("$flag") ;; esac
++    case "$flag" in -flto|-flto=thin) ;; *) flags+=("$flag") ;; esac
+   done
+   while IFS= read -r unit; do
+     (cd -- "$gfx_dir" && exec "$CC" "${flags[@]}" -I. -I"$gfx_prefix/include" -c "$unit" -o "$work/gfx/${unit%.c}.o") ||
+@@ -1163,7 +1172,7 @@ if [ -n "$objects_to" ]; then
+   # the first link that compiled it was run in.
+   runtime_dir=$(dirname -- "$runtime")
+   for unit in runtime.c $halves runtime-async.c; do
+-    (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
++    (cd -- "$runtime_dir" && exec "$CC" "${runtime_compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
+     pids+=("$!")
+   done
+   join_jobs || { echo "error: the runtime did not compile" >&2; exit 1; }
+@@ -1233,6 +1242,17 @@ case "$profile" in
+   speed|size)
+     # A link of --runtime-from objects compiles nothing, so it takes no `slp`.
+     if [ -n "$objects_from" ]; then slp=(); fi
++    if [ "$exp" != main ] && [ -z "$objects_from" ]; then
++      make_work
++      for k in "${!inputs[@]}"; do
++        case "${inputs[$k]##*/}" in
++          runtime.c|runtime-*.c)
++            "$CC" "${runtime_compile[@]}" -c "${inputs[$k]}" -o "$work/exp-$k.o" &
++            pids+=("$!"); inputs[$k]="$work/exp-$k.o" ;;
++        esac
++      done
++      join_jobs || { echo "error: the runtime did not compile" >&2; exit 1; }
++    fi
+     "$CC" "${common[@]}" "${optimise[@]}" ${slp[@]+"${slp[@]}"} ${lto_parts[@]+"${lto_parts[@]}"} ${lto_opts[@]+"${lto_opts[@]}"} \
+       "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
+   wasm|wasm-host)
+```
+
+</details>
