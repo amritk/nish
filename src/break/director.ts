@@ -1,6 +1,6 @@
 // The director of `nish break`, with no host: it hands the player from the
-// intro (`break-intro.ts`), where the balls carve a wall down to the title, to the
-// title card (`break-menu.ts`) and between it and the game (`break-game.ts`),
+// intro (`intro.ts`), where the balls carve a wall down to the title, to the
+// title card (`menu.ts`) and between it and the game (`game.ts`),
 // applies the function keys F3 to F9 from any scene, says what they changed in
 // a toast, and steps auto resolution down when the frames come too slowly.
 //

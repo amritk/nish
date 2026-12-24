@@ -148,7 +148,7 @@ const inputs = () => {
  */
 const asked = () => {
   const env = { ...process.env, NISH_AGENT: "0" }
-  for (const name of ["CLAUDECODE", "GEMINI_CLI", "NO_COLOR", "FORCE_COLOR", "CLICOLOR_FORCE"]) {
+  for (const name of ["CLAUDECODE", "GEMINI_CLI", "FORCE_COLOR", "CLICOLOR_FORCE"]) {
     delete env[name]
   }
   return { ...env, NO_COLOR: "1" }

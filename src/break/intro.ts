@@ -20,7 +20,6 @@ import {
   STEPS_PER_SECOND,
   View,
   WORLD_W,
-  bevelBrick,
   blendRect,
   clamp,
   disc,
@@ -51,10 +50,12 @@ import {
   WALL_BRICK_W,
   WALL_COLS,
   WALL_ROWS,
-  WALL_TOP,
+  drawWallBrick,
+  wallBrickX,
+  wallBrickY,
   wallColour,
 } from "./menu"
-import { SOUND_BREAK, SOUND_CLEAR, SOUND_EXPLODE, SOUND_LAUNCH } from "./game"
+import { BREAK_PITCHES, SOUND_BREAK, SOUND_CLEAR, SOUND_EXPLODE, SOUND_LAUNCH } from "./game"
 
 // ---- The interface the director reads ---------------------------------------
 
@@ -71,6 +72,10 @@ export const INTRO_QUIT: i32 = -1
 
 // Every cue is a step count, `STEPS_PER_SECOND` to a second, so it falls on the
 // same step in every run.
+
+/** The balls speed up from 0.60 s to 2.20 s. */
+const SPEED_FROM_STEP: i32 = 72
+const SPEED_TO_STEP: i32 = 264
 
 /** The first ball breaks in, 0.62 s in, as the last bricks light. */
 const LAUNCH_STEP: i32 = 74
@@ -151,7 +156,6 @@ const SHAKE_KEEP: f64 = 0.9277434863285529
 /** The steps between two sounds of breaking, which would otherwise run into a buzz. */
 const BREAK_SOUND_GAP: i32 = 6
 
-const TERMINAL: i32 = 0x05040c
 const WHITE: i32 = 0xffffff
 const TRAIL_PINK: i32 = 0xff4fa0
 const TRAIL_GOLD: i32 = 0xffc860
@@ -277,12 +281,6 @@ const introRoll = (intro: BreakIntro, sides: i32): i32 => {
 const introRandom = (intro: BreakIntro, lo: integer<-100, 100>, hi: integer<-100, 100>): i32 =>
   lo + introRoll(intro, hi - lo + 1)
 
-/** The world x of the centre of a brick in column `col`. */
-const brickX = (col: i32): f64 => (toF64(col) + 0.5) * WALL_BRICK_W
-
-/** The world y of the centre of a brick in row `row`. */
-const brickY = (row: i32): f64 => WALL_TOP + (toF64(row) + 0.5) * WALL_BRICK_H
-
 // ---- One step ---------------------------------------------------------------
 
 /**
@@ -391,8 +389,8 @@ const introStepBalls = (intro: BreakIntro, t: i32): void => {
   const balls: IntroBall[] = intro.balls
   const dt: f64 = 1.0 / toF64(STEPS_PER_SECOND)
   const falling: boolean = t >= FALL_STEP
-  // From 0.60 s to 2.20 s, as steps.
-  const speed: f64 = lerp(SPEED_FROM, SPEED_TO, clamp((toF64(t) - 72.0) / 192.0, 0.0, 1.0))
+  const ramp: f64 = toF64(t - SPEED_FROM_STEP) / toF64(SPEED_TO_STEP - SPEED_FROM_STEP)
+  const speed: f64 = lerp(SPEED_FROM, SPEED_TO, clamp(ramp, 0.0, 1.0))
   for (let i: i32 = 0; i < intro.ballCount && i < toI32(balls.length); i++) {
     const ball: IntroBall = balls[i]
     ball.prevX = ball.x
@@ -449,8 +447,9 @@ const introScaleBall = (ball: IntroBall, speed: f64): void => {
 
 /**
  * Break every lower brick `ball` overlaps, and turn it back off each on the
- * axis it overlaps least. A step moves a ball at most 4 units, half a brick's
- * height, so it cannot pass through one unseen.
+ * axis it overlaps least. While a lower brick stands, a step moves a ball at
+ * most 4 units, half a brick's height, so it cannot pass through one unseen. A
+ * falling ball goes faster, but by then the ring has broken them all.
  */
 const introHitBricks = (intro: BreakIntro, ball: IntroBall, t: i32): void => {
   const brokenAt: i32[] = intro.brokenAt
@@ -458,8 +457,8 @@ const introHitBricks = (intro: BreakIntro, ball: IntroBall, t: i32): void => {
     if (brokenAt[i] >= 0) {
       continue
     }
-    const dx: f64 = ball.x - brickX(i % WALL_COLS)
-    const dy: f64 = ball.y - brickY(i / WALL_COLS)
+    const dx: f64 = ball.x - wallBrickX(i % WALL_COLS)
+    const dy: f64 = ball.y - wallBrickY(i / WALL_COLS)
     const overX: f64 = WALL_BRICK_W / 2.0 + BALL_R - Math.abs(dx)
     const overY: f64 = WALL_BRICK_H / 2.0 + BALL_R - Math.abs(dy)
     if (overX <= 0.0 || overY <= 0.0) {
@@ -485,9 +484,12 @@ const introStepRing = (intro: BreakIntro, t: i32): void => {
   }
   const brokenAt: i32[] = intro.brokenAt
   for (let i: i32 = WALL_ROWS * WALL_COLS; i < toI32(brokenAt.length); i++) {
-    const dx: f64 = brickX(i % WALL_COLS) - RING_X
-    const dy: f64 = brickY(i / WALL_COLS) - FLOOR
-    if (brokenAt[i] < 0 && dx * dx + dy * dy <= r * r) {
+    if (brokenAt[i] >= 0) {
+      continue
+    }
+    const dx: f64 = wallBrickX(i % WALL_COLS) - RING_X
+    const dy: f64 = wallBrickY(i / WALL_COLS) - FLOOR
+    if (dx * dx + dy * dy <= r * r) {
       introBreakBrick(intro, i, t)
     }
   }
@@ -503,8 +505,8 @@ const introBreakBrick = (intro: BreakIntro, i: i32, t: i32): void => {
     return
   }
   brokenAt[i] = t
-  const x: f64 = brickX(i % WALL_COLS)
-  const y: f64 = brickY(i / WALL_COLS)
+  const x: f64 = wallBrickX(i % WALL_COLS)
+  const y: f64 = wallBrickY(i / WALL_COLS)
   const colour: i32 = wallColour(i / WALL_COLS)
   for (let k: i32 = 0; k < CHIPS; k++) {
     // One chip from each quarter of the brick, thrown out from its middle.
@@ -532,7 +534,7 @@ const introBreakBrick = (intro: BreakIntro, i: i32, t: i32): void => {
   // No step is past the end, which is what bounds the sum.
   if (sounded <= INTRO_STEPS && t >= sounded + BREAK_SOUND_GAP) {
     intro.breakSoundAt = t
-    intro.sounds.push(SOUND_BREAK + (count * 6) / LOWER_BRICKS)
+    intro.sounds.push(SOUND_BREAK + (count * BREAK_PITCHES) / LOWER_BRICKS)
   }
 }
 
@@ -559,7 +561,7 @@ export const drawBreakIntro = (intro: BreakIntro, fb: Framebuffer, alpha: f64): 
     viewFor(view, fb, 0.0, 0.0)
   }
   const fade: f64 = clamp((time / toF64(STEPS_PER_SECOND) - FADE_FROM_S) / FADE_S, 0.0, 1.0)
-  gradient(view, rasterMix(TERMINAL, BG_TOP, fade), rasterMix(TERMINAL, BG_BOTTOM, fade))
+  gradient(view, rasterMix(LETTERBOX, BG_TOP, fade), rasterMix(LETTERBOX, BG_BOTTOM, fade))
   introDrawBricks(intro, view, time, WALL_ROWS, ROWS)
   introDrawChips(intro.chips, view, a)
   // The title's wall goes over the chips, so none ever lies on it.
@@ -574,19 +576,21 @@ export const drawBreakIntro = (intro: BreakIntro, fb: Framebuffer, alpha: f64): 
 }
 
 /** The bricks of rows `from` to `to` (exclusive) that stand at `time`, in steps, popping in as they light. */
-const introDrawBricks = (intro: BreakIntro, view: View, time: f64, from: i32, to: i32): void => {
+const introDrawBricks = (
+  intro: BreakIntro,
+  view: View,
+  time: f64,
+  from: integer<0, 22>,
+  to: integer<0, 22>
+): void => {
   const brokenAt: i32[] = intro.brokenAt
-  for (let i: i32 = 0; i < toI32(brokenAt.length); i++) {
-    const row: i32 = i / WALL_COLS
-    if (row < from || row >= to) {
-      continue
-    }
+  for (let i: i32 = from * WALL_COLS; i < to * WALL_COLS && i < toI32(brokenAt.length); i++) {
     const broken: i32 = brokenAt[i]
     if (broken >= 0 && time >= toF64(broken)) {
       continue
     }
-    const x: f64 = brickX(i % WALL_COLS)
-    const y: f64 = brickY(row)
+    const x: f64 = wallBrickX(i % WALL_COLS)
+    const y: f64 = wallBrickY(i / WALL_COLS)
     // The wave spreads as an oval from the middle of the floor.
     const dx: f64 = x - WORLD_W / 2.0
     const dy: f64 = (y - FLOOR) * 1.2
@@ -595,24 +599,24 @@ const introDrawBricks = (intro: BreakIntro, view: View, time: f64, from: i32, to
     if (lit <= 0.0) {
       continue
     }
-    const size: f64 = outBack(lit)
-    const w: f64 = (WALL_BRICK_W - 1.0) * size
-    const h: f64 = (WALL_BRICK_H - 1.0) * size
-    bevelBrick(view, x - w / 2.0, y - h / 2.0, w, h, rasterMix(WHITE, wallColour(row), lit))
+    drawWallBrick(view, i, outBack(lit), rasterMix(WHITE, wallColour(i / WALL_COLS), lit))
   }
 }
 
 /** The white flash each brick leaves where it was broken. */
 const introDrawFlashes = (intro: BreakIntro, view: View, time: f64): void => {
   const brokenAt: i32[] = intro.brokenAt
-  for (let i: i32 = 0; i < toI32(brokenAt.length); i++) {
+  for (let i: i32 = WALL_ROWS * WALL_COLS; i < toI32(brokenAt.length); i++) {
     const broken: i32 = brokenAt[i]
-    const age: f64 = (time - toF64(broken)) / toF64(STEPS_PER_SECOND) / FLASH_S
-    if (broken < 0 || age < 0.0 || age >= 1.0) {
+    if (broken < 0) {
       continue
     }
-    const x: f64 = brickX(i % WALL_COLS)
-    const y: f64 = brickY(i / WALL_COLS)
+    const age: f64 = (time - toF64(broken)) / toF64(STEPS_PER_SECOND) / FLASH_S
+    if (age < 0.0 || age >= 1.0) {
+      continue
+    }
+    const x: f64 = wallBrickX(i % WALL_COLS)
+    const y: f64 = wallBrickY(i / WALL_COLS)
     if (intro.effects !== 0) {
       glow(view, x, y, FLASH_GLOW_R, FLASH_GLOW, 1.0 - age)
     }

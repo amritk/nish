@@ -27,6 +27,9 @@ const CH_Q: i32 = 113
 const CH_Q_UPPER: i32 = 81
 const CH_X: i32 = 120
 
+/** What the screen is before a brick lights. */
+const DARK: i32 = 0x05040c
+
 /** The steps the intro takes, and more than it may take before it must have ended. */
 const LENGTH: i32 = 414
 const LONGEST: i32 = 600
@@ -79,7 +82,7 @@ const stepUntilDone = (intro: BreakIntro): i32 => {
 const blank = (w: i32, h: i32): Framebuffer => {
   const fb = tryFramebuffer(w, h).unwrapOr(new Framebuffer())
   for (let i: i32 = 0; i < fb.pixelData().length; i++) {
-    fb.pixelData()[i] = 0x05040c
+    fb.pixelData()[i] = DARK
   }
   return fb
 }
@@ -172,13 +175,13 @@ const testWave = (t: Suite): void => {
   t.eqI32("the first frame is black", differing(frameOf(intro), blank(320, 180)), 0)
   runOut(intro, 24)
   const early = frameOf(intro)
-  t.ok("the bottom centre is lit first", brickPixel(early, 21 * 16 + 8) !== 0x05040c)
-  t.eqI32("while the top corner is dark", brickPixel(early, 0), 0x05040c)
+  t.ok("the bottom centre is lit first", brickPixel(early, 21 * 16 + 8) !== DARK)
+  t.eqI32("while the top corner is dark", brickPixel(early, 0), DARK)
   runOut(intro, 60)
   const full = frameOf(intro)
   let dark: i32 = 0
   for (let i: i32 = 0; i < BRICKS; i++) {
-    if (brickPixel(full, i) === 0x05040c) {
+    if (brickPixel(full, i) === DARK) {
       dark++
     }
   }
@@ -220,6 +223,7 @@ const testSeeds = (t: Suite): void => {
   let flat: i32 = 0
   let fellOut: i32 = 0
   let late: i32 = 0
+  let lingering: i32 = 0
   let standing: i32 = 0
   let left: i32 = 0
   let wrongLength: i32 = 0
@@ -256,7 +260,7 @@ const testSeeds = (t: Suite): void => {
         late++
       }
       if (steps === 390 && alive(intro.chips.lives) + alive(intro.sparks.lives) > 0) {
-        late++
+        lingering++
       }
     }
     if (steps !== LENGTH || answer !== INTRO_DONE) {
@@ -279,7 +283,8 @@ const testSeeds = (t: Suite): void => {
   t.eqI32("no ball skims flat along a row", flat, 0)
   t.ok("the balls fall through the floor at the end", fellOut > SEEDS)
   t.eqI32("the shake never passes 5", shaken, 0)
-  t.eqI32("the bricks are broken by 2.6 s and their pieces gone by 3.25 s", late, 0)
+  t.eqI32("the bricks are broken by 2.6 s", late, 0)
+  t.eqI32("and their pieces gone by 3.25 s", lingering, 0)
   t.eqI32("no lower brick is left", standing, 0)
   t.eqI32("no ball, chip, spark or shake is left", left, 0)
   t.eqI32("every seed ends by itself in 414 steps", wrongLength, 0)
@@ -413,12 +418,29 @@ const changedBy = (effects: i32): i32[] => {
   return counts
 }
 
+/** How many pixels a ball's long streak, its gold tip and its glow each change at high effects, in order. */
+const streakPixels = (): i32[] => {
+  const intro = bare(1)
+  const none = frameOf(intro)
+  intro.ballCount = 1
+  const ball = intro.balls[0]
+  const whole = frameOf(intro)
+  ball.trail.clear()
+  const noStreak = frameOf(intro)
+  ball.tip.clear()
+  const noTip = frameOf(intro)
+  return [differing(whole, noStreak), differing(noStreak, noTip), differing(noTip, none)]
+}
+
 /** What each effects setting draws: low keeps the balls, flashes, chips and ring, and drops the glows, trails and sparks. */
 const testEffects = (t: Suite): void => {
   const low = changedBy(0)
   const high = changedBy(1)
   t.ok("a ball at low effects is a disc and no more", low[0] > 0 && low[0] <= 36)
-  t.ok("and glows with a streak at high", high[0] > 100)
+  const streak = streakPixels()
+  t.ok("at high it trails a long streak", streak[0] > 0)
+  t.ok("with a brighter tip", streak[1] > 0)
+  t.ok("and glows past its disc", streak[2] > 100)
   t.ok("a broken brick at low effects flashes in its own cell", low[1] > 0 && low[1] <= 20 * 8)
   t.ok("and glows past it at high", high[1] > 20 * 8)
   t.ok("chips fly at low effects", low[2] > 0)
@@ -440,14 +462,14 @@ const testPop = (t: Suite): void => {
   runOut(intro, 4)
   const first = frameOf(intro)
   const beside: i32 = (6 + 21 * 8 + 4) * 320 + 8 * 20 + 2
-  t.ok("a brick lights from its middle", brickPixel(first, brick) !== 0x05040c && first.pixelData()[beside] === 0x05040c)
+  t.ok("a brick lights from its middle", brickPixel(first, brick) !== DARK && first.pixelData()[beside] === DARK)
   runOut(intro, 56)
   const settled = frameOf(intro)
-  t.ok("and grows to its edges", settled.pixelData()[beside] !== 0x05040c)
+  t.ok("and grows to its edges", settled.pixelData()[beside] !== DARK)
   t.ok("fading from white to its colour", lightness(brickPixel(first, brick)) > lightness(brickPixel(settled, brick)) + 60)
 }
 
-/** An intro just before step 231 with one lower brick standing, centred on (170, 106), and one ball. */
+/** An intro after step 231, which one ball took from `x`, `y` with one lower brick standing, centred on (170, 106). */
 const lone = (x: f64, y: f64, vx: f64, vy: f64): BreakIntro => {
   const intro = newBreakIntro(toI64(5))
   runOut(intro, 230)
@@ -494,6 +516,18 @@ const testSpeed = (t: Suite): void => {
   t.ok("is halfway to 480 at 1.40 s", speedOf(intro) > 354.0 && speedOf(intro) < 356.0)
   runOut(intro, 132)
   t.ok("and stays at 480 from 2.20 s", speedOf(intro) > 479.9 && speedOf(intro) < 480.1)
+}
+
+/** From 2.70 s a ball falls: a step adds 420 / 120 to its speed down. */
+const testFall = (t: Suite): void => {
+  const intro = bare(0)
+  intro.tick = 330
+  intro.ballCount = 1
+  const ball = intro.balls[0]
+  ball.y = 100.0
+  ball.vy = 0.0
+  runOut(intro, 1)
+  t.ok("a falling ball speeds up by its gravity", ball.vy > 3.49 && ball.vy < 3.51)
 }
 
 /** The pixels one ball at rest covers at step `tick`, at low effects. */
@@ -578,6 +612,7 @@ export const main = (): number => {
   testPop(t)
   testBounce(t)
   testSpeed(t)
+  testFall(t)
   testMoving(t)
   testDraw(t)
   return t.done()
