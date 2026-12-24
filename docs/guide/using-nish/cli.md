@@ -1091,6 +1091,9 @@ leaves the IR unchanged.
 
   A dependency linked from another directory finds its own imports from that
   directory, whether you import it by name or by a path into it.
+  A file that is itself a symbolic link, or a linked directory with no
+  `package.json` of its own, finds them from the first path that reaches it, so
+  the order of your imports can decide which package it gets.
 
   Only your own `package.json` grants: `--allow` does not, and neither does
   the dependency's. The standard library needs no grant. See

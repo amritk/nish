@@ -35492,6 +35492,14 @@ export const main = (): i32 => {
         ],
       ],
       [
+        "the root gives it to a function of the standard library",
+        true,
+        [
+          ["app/main.ts", '/shared/src/index";', '/shared/src/index";\nimport { map } from "nish/array";'],
+          ["app/main.ts", useIt, "return map([path], f)[0];"],
+        ],
+      ],
+      [
         "it is a method of an object",
         true,
         [
@@ -35607,6 +35615,29 @@ export const main = (): i32 => {
       "capabilities: a file of a root package reached through a link is reported at the path that was given",
       throughLink.status === 1 && `\n${throughLink.stderr}`.includes("\nlinked-root/deep.ts:"),
       shown(throughLink)
+    )
+
+    // So does an entry given by a path through a link: its imports are found
+    // from the directory it was given in.
+    const linkedEntry = path.join(elsewhere, "linked-entry")
+    fs.mkdirSync(path.join(linkedEntry, "node_modules"), { recursive: true })
+    fs.mkdirSync(path.join(linkedEntry, "packages", "tool"), { recursive: true })
+    fs.writeFileSync(path.join(linkedEntry, "package.json"), '{ "name": "linked-entry" }\n')
+    fs.symlinkSync(path.join("..", "packages", "tool"), path.join(linkedEntry, "node_modules", "tool"))
+    fs.writeFileSync(
+      path.join(linkedEntry, "packages", "tool", "main.ts"),
+      'import { which } from "../which";\n\nexport const main = (): i32 => which();\n'
+    )
+    for (const [at, answer] of [["node_modules", 11], ["packages", 22]]) {
+      fs.writeFileSync(path.join(linkedEntry, at, "which.ts"), `export const which = (): i32 => ${answer};\n`)
+    }
+    const entryRun = spawnNish(["node_modules/tool/main.ts", "-o", "out/"], { cwd: linkedEntry, encoding: "utf8" })
+    const whichAt = path.join(linkedEntry, "out", "which.ll")
+    const whichIr = fs.existsSync(whichAt) ? fs.readFileSync(whichAt, "utf8") : ""
+    check(
+      "capabilities: an entry reached through a link finds its imports from the path that was given",
+      entryRun.status === 0 && whichIr.includes("ret i32 11"),
+      `${shown(entryRun)}\n${whichIr}`
     )
     fs.rmSync(elsewhere, { recursive: true, force: true })
 
