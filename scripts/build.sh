@@ -167,7 +167,7 @@
 # Cross linking (WP78 S1, WP79 S2): `--target <triple> --sysroot <dir>` builds
 # from a Linux host for the other Linux architecture (x86_64-unknown-linux-gnu
 # or aarch64-unknown-linux-gnu) or for Windows x86-64 (x86_64-w64-windows-gnu,
-# whose sysroot is mingw-w64's; see the windows notes below), nothing else. Every compile and the link take
+# whose sysroot is mingw-w64's; see the windows notes below). Every compile and the link take
 # --target=<triple> and --sysroot=<dir>, so the module, the runtime, SQLite and
 # a package's own C are all that triple's code, and the link is lld's
 # (-fuse-ld=lld), which links every triple; GNU ld links only its own, so no
@@ -178,6 +178,11 @@
 # architecture. Only the debug, speed and size profiles take it, never
 # --pgo-*, and --cpu x86-64-v3 only for x86_64. `nish --link --target` passes
 # it with the sysroot from NISH_SYSROOT (docs/guide/using-nish/cross-compiling.md).
+#
+# From a macOS host (WP78 S2), `--target x86_64-apple-darwin` or
+# aarch64-apple-darwin builds for that macOS architecture. One SDK holds both,
+# so every compile and the ld64 link take --target=<triple> and -isysroot with
+# the SDK `xcrun --show-sdk-path` names; it takes no --sysroot and needs no lld.
 #
 # SQLite: an input .ll that declares an `sqlite3_*` or `nishsqlite_*` function
 # also compiles and links runtime/sqlite/nish-sqlite.c, the adapter, which
@@ -262,9 +267,11 @@ inline_to=""                           # --inline <file.mjs>: wasm-host's bytes 
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
 link_sources=()                        # --link-source <file.c>: a package's own C, compiled into the link
 link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
-cross_target=""                        # --target <triple>: the other Linux architecture (WP78 S1)
+cross_target=""                        # --target <triple>: another machine to build for (WP78, WP79)
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
 windows=0                              # 1 for --target x86_64-w64-windows-gnu (WP79 S2)
+darwin=0                               # 1 for --target <arch>-apple-darwin (WP78 S2)
+cross_flags=()                         # what --target adds to every compile and the link
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
@@ -352,18 +359,20 @@ if [ -n "$opt" ]; then
 fi
 if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
   [ -n "$cross_target" ] || { echo "error: --sysroot takes --target" >&2; exit 2; }
+  cross_host=Linux; cross_host_name=Linux
   case "$cross_target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) ;;
     x86_64-w64-windows-gnu) windows=1 ;;
-    *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu or x86_64-w64-windows-gnu, not '$cross_target'" >&2; exit 2 ;;
+    x86_64-apple-darwin|aarch64-apple-darwin) darwin=1; cross_host=Darwin; cross_host_name=macOS ;;
+    *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-w64-windows-gnu, x86_64-apple-darwin or aarch64-apple-darwin, not '$cross_target'" >&2; exit 2 ;;
   esac
-  [ "$(uname -s)" = Linux ] || { echo "error: --target $cross_target links on a Linux host, not $(uname -s)" >&2; exit 2; }
+  [ "$(uname -s)" = "$cross_host" ] || { echo "error: --target $cross_target links on a $cross_host_name host, not $(uname -s)" >&2; exit 2; }
   case "$profile" in
     debug|speed|size) ;;
     *) echo "error: --target takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
   [ ${#pgo[@]} -eq 0 ] || { echo "error: --target does not take --pgo-*: the instrumented binary would run on another machine" >&2; exit 2; }
-  [ -z "$cpu" ] || [ "$cross_target" != aarch64-unknown-linux-gnu ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
+  [ -z "$cpu" ] || [ "${cross_target#aarch64-}" = "$cross_target" ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
   if [ "$windows" = 1 ]; then
     # Windows (WP79 S2): the sysroot is mingw-w64's, `/usr` on Debian and
     # Ubuntu with gcc-mingw-w64-x86-64 installed (its headers and import
@@ -373,12 +382,22 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
     [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, mingw-w64's root (/usr with gcc-mingw-w64-x86-64 installed)" >&2; exit 2; }
     [ "$debug_arena" = 0 ] || { echo "error: --debug-arena is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2; exit 2; }
   fi
-  [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
-  [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
-  # The runtime and SQLite compile from inside runtime/, so a relative sysroot
-  # is made absolute here, before any cd.
-  cross_sysroot="$(cd "$cross_sysroot" && pwd)"
-  command -v ld.lld >/dev/null 2>&1 || { echo "error: --target $cross_target links with lld, and ld.lld is not on PATH; install lld" >&2; exit 2; }
+  if [ "$darwin" = 1 ]; then
+    # macOS (WP78 S2): the SDK is the installed one, never a directory the
+    # caller names, and ld64 links both architectures.
+    [ -z "$cross_sysroot" ] || { echo "error: --target $cross_target takes no --sysroot: its SDK is the one xcrun --show-sdk-path names" >&2; exit 2; }
+    darwin_sdk="$(xcrun --show-sdk-path 2>/dev/null)" || darwin_sdk=""
+    [ -d "$darwin_sdk" ] || { echo "error: --target $cross_target needs the macOS SDK, and xcrun --show-sdk-path names none; run xcode-select --install" >&2; exit 2; }
+    cross_flags=("--target=$cross_target" -isysroot "$darwin_sdk")
+  else
+    [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
+    [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
+    # The runtime and SQLite compile from inside runtime/, so a relative sysroot
+    # is made absolute here, before any cd.
+    cross_sysroot="$(cd "$cross_sysroot" && pwd)"
+    command -v ld.lld >/dev/null 2>&1 || { echo "error: --target $cross_target links with lld, and ld.lld is not on PATH; install lld" >&2; exit 2; }
+    cross_flags=("--target=$cross_target" "--sysroot=$cross_sysroot")
+  fi
 fi
 if [ "$debug_arena" = 1 ]; then
   case "$profile" in
@@ -646,20 +665,24 @@ if [ "$gfx_wanted" = 1 ]; then
     exit 2
   fi
   # The platform is the target's: the host's own, or Windows for
-  # --target x86_64-w64-windows-gnu (WP89 S10). A Linux --target links
-  # against the host's install, as it always has.
+  # --target x86_64-w64-windows-gnu (WP89 S10), or the other architecture for
+  # a macOS --target (WP78 S2). A Linux --target links against the host's
+  # install, as it always has.
   gfx_fetch="scripts/fetch-gfx.sh"
   if [ "$windows" = 1 ]; then gfx_fetch="scripts/fetch-gfx.sh --target $cross_target"; fi
+  if [ "$darwin" = 1 ]; then gfx_fetch="scripts/fetch-gfx.sh on a Mac of that architecture"; fi
   if [ -n "${NISH_GFX_PREFIX:-}" ]; then
     gfx_prefix=$NISH_GFX_PREFIX
   elif [ "$windows" = 1 ]; then
     gfx_prefix="$(cd "$(dirname "$0")/.." && pwd -P)/build/gfx/windows-x86_64"
   else
-    case "$(uname -s)-$(uname -m)" in
+    gfx_arch="$(uname -m)"
+    if [ "$darwin" = 1 ]; then gfx_arch="${cross_target%%-*}"; fi
+    case "$(uname -s)-$gfx_arch" in
       Linux-x86_64) gfx_platform=linux-x86_64 ;;
       Linux-aarch64|Linux-arm64) gfx_platform=linux-aarch64 ;;
       Darwin-x86_64) gfx_platform=macos-x86_64 ;;
-      Darwin-arm64) gfx_platform=macos-aarch64 ;;
+      Darwin-arm64|Darwin-aarch64) gfx_platform=macos-aarch64 ;;
       *) echo "error: the module calls runtime/gfx/, and scripts/fetch-gfx.sh pins no SDL3 or wgpu-native for $(uname -s)-$(uname -m); set NISH_GFX_PREFIX to an install of both" >&2
          exit 2 ;;
     esac
@@ -732,8 +755,9 @@ case "$(uname -s)" in
     if command -v ld.lld >/dev/null 2>&1; then common+=(-fuse-ld=lld); lld=1; fi ;;
 esac
 # --target: every compile and the link are the other triple's, against its
-# sysroot; ld.lld was required above, so the link is lld's.
-if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cross_sysroot"); fi
+# sysroot; ld.lld was required above, so the link is lld's. A macOS triple's
+# are against the SDK, and the link stays ld64's.
+common+=(${cross_flags[@]+"${cross_flags[@]}"})
 # Windows links a PE through lld's mingw driver: --gc-sections and -s are all
 # it shares with the ELF line above (no --as-needed, -O2, -fno-plt or build-id
 # note, which are ELF's). The runtime's entropy comes from bcrypt.dll and the

@@ -18145,6 +18145,47 @@ export const main = (): i32 => {
       refused(r, "linux-from-mac", "NL3065", "a Linux binary is not yet linked on this host"),
       detail(r)
     )
+    // WP78 S2: the other macOS architecture, against the SDK. The binary is
+    // checked by `lipo`, not run: Rosetta is not on every runner.
+    const [macHost, macOther, hostArch, otherArch] =
+      process.arch === "arm64"
+        ? ["aarch64-apple-darwin", "x86_64-apple-darwin", "arm64", "x86_64"]
+        : ["x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64", "arm64"]
+    // Named, not spelled at the spawn: knip reports a literal there as an unlisted binary.
+    const lipo = "lipo"
+    const absent = ["clang", "xcrun", lipo].filter((tool) => !has(tool))
+    if (absent.length > 0) {
+      skip(`cross_link: the ${macOther} link: ${absent.join(", ")} not installed`)
+    } else {
+      const cacheRoot = path.join(crossDir, "cache", "nish", "runtime")
+      const entries = () => (fs.existsSync(cacheRoot) ? fs.readdirSync(cacheRoot).sort() : [])
+      const holds = (out, arch) =>
+        spawnSync(lipo, [path.join(crossDir, out), "-verify_arch", arch]).status === 0
+      const plain = link("mac-plain")
+      const plainEntries = entries()
+      const native = link("mac-native", ["--target", macHost])
+      check(
+        `cross_link: --target ${macHost} on its own host links as no --target does, from the same cache entries`,
+        plain.status === 0 &&
+          native.status === 0 &&
+          holds("mac-native", hostArch) &&
+          plainEntries.length === 2 &&
+          entries().join(" ") === plainEntries.join(" "),
+        `${detail(plain)}\n${detail(native)}\n${entries().join(" ")}`
+      )
+      const cross = link("mac-cross", ["--target", macOther])
+      const crossEntries = entries()
+      check(
+        `cross_link: --link --target ${macOther} links a Mach-O for ${otherArch} alone`,
+        cross.status === 0 && holds("mac-cross", otherArch) && !holds("mac-cross", hostArch),
+        detail(cross)
+      )
+      check(
+        "cross_link: the macOS cross link caches its runtime and SQLite apart from the native link's",
+        crossEntries.length === 4 && plainEntries.every((e) => crossEntries.includes(e)),
+        `native ${plainEntries.join(" ")}\ncross ${crossEntries.join(" ")}`
+      )
+    }
   } else if (process.platform !== "linux") {
     skip(`cross_link: ${process.platform} is not a host the cross link runs or refuses on`)
   } else {
@@ -18292,6 +18333,165 @@ exec clang "$@"
         shRun !== null && shRun.status === nativeRun.status && shRun.stdout === nativeRun.stdout,
         `status ${sh.status}\n${sh.stdout}${sh.stderr}\n${shRun === null ? "" : `run: ${shRun.status}\n${shRun.stdout}${shRun.stderr}`}`
       )
+    }
+  }
+
+  // WP78 S2: what scripts/build.sh hands the C compiler for a macOS triple,
+  // read on any host: `uname`, `xcrun` and CC are stand-ins on PATH, and the
+  // CC writes one file per call, its arguments one to a line, then an empty
+  // output. The real link is the macOS branch above.
+  if (process.platform !== "win32") {
+    const shims = path.join(crossDir, "darwin-shims")
+    const sdk = path.join(crossDir, "MacOSX.sdk")
+    fs.mkdirSync(shims, { recursive: true })
+    fs.mkdirSync(sdk, { recursive: true })
+    // build.sh looks for SDL3 and wgpu-native in its own checkout's build/gfx/,
+    // which scripts/fetch-gfx.sh may have filled, so these rows run a copy of it
+    // from a root that holds runtime/ and no build/.
+    const bareRoot = path.join(crossDir, "bare-root")
+    const bareBuildSh = path.join(bareRoot, "scripts", "build.sh")
+    fs.mkdirSync(path.dirname(bareBuildSh), { recursive: true })
+    fs.copyFileSync(path.join(root, "scripts", "build.sh"), bareBuildSh)
+    fs.symlinkSync(path.join(root, "runtime"), path.join(bareRoot, "runtime"))
+    const shim = (name, body) =>
+      fs.writeFileSync(path.join(shims, name), `#!/usr/bin/env bash\n${body}`, { mode: 0o755 })
+    shim("uname", `case "\${1-}" in -m) echo arm64 ;; *) echo "\${SHIM_OS:-Darwin}" ;; esac\n`)
+    shim("xcrun", `[ "$*" = --show-sdk-path ] && [ -n "\${SHIM_SDK-}" ] || exit 1\necho "$SHIM_SDK"\n`)
+    shim(
+      "recording-cc",
+      `case "\${1-}" in
+  -dumpmachine) echo arm64-apple-darwin; exit 0 ;;
+  -print-prog-name=*) echo true; exit 0 ;;
+esac
+printf '%s\\n' "$@" > "$(mktemp "$SHIM_CALLS/call.XXXXXX")"
+while [ $# -gt 0 ]; do
+  if [ "$1" = -o ]; then : > "$2"; fi
+  shift
+done
+`
+    )
+    // A module that calls SQLite, so its unit is compiled too, and one that calls runtime/gfx/.
+    const sqliteLl = path.join(crossDir, "darwin.ll")
+    const gfxLl = path.join(crossDir, "darwin-gfx.ll")
+    fs.writeFileSync(sqliteLl, "declare i32 @sqlite3_initialize()\n")
+    fs.writeFileSync(gfxLl, "declare void @nishgfx_shim()\n")
+    /** build.sh under the stand-ins: its result, and each CC call's arguments. */
+    const shimmed = (name, flags, extra = {}, module = sqliteLl) => {
+      const calls = path.join(crossDir, `darwin-calls-${name}`)
+      fs.mkdirSync(calls, { recursive: true })
+      const r = spawnSync(
+        "bash",
+        [
+          bareBuildSh,
+          module,
+          path.join(root, "runtime", "runtime.c"),
+          "-o",
+          path.join(crossDir, `darwin-${name}`),
+          ...flags,
+        ],
+        {
+          cwd: root,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            NISH_GFX_PREFIX: "",
+            PATH: `${shims}${path.delimiter}${process.env.PATH}`,
+            CC: path.join(shims, "recording-cc"),
+            SHIM_CALLS: calls,
+            SHIM_SDK: sdk,
+            ...extra,
+          },
+        }
+      )
+      const argvs = fs.readdirSync(calls).map((f) => fs.readFileSync(path.join(calls, f), "utf8").split("\n"))
+      return { r, argvs }
+    }
+    const intel = "x86_64-apple-darwin"
+    const arm = "aarch64-apple-darwin"
+    for (const triple of [intel, arm]) {
+      for (const profile of ["debug", "speed", "size"]) {
+        const { r, argvs } = shimmed(`${triple}-${profile}`, ["--profile", profile, "--target", triple])
+        const targeted = argvs.filter(
+          (a) =>
+            a.includes(`--target=${triple}`) &&
+            a[a.indexOf("-isysroot") + 1] === sdk &&
+            !a.some((arg) => arg.startsWith("--sysroot") || arg.startsWith("-fuse-ld"))
+        )
+        check(
+          `cross_link: scripts/build.sh --target ${triple} --profile ${profile} hands every compile and the link the triple and xcrun's SDK`,
+          r.status === 0 &&
+            argvs.some((a) => a.some((arg) => arg.endsWith("nish-sqlite.c"))) &&
+            argvs.some((a) => !a.includes("-c")) &&
+            targeted.length === argvs.length,
+          `${detail(r)}\n${targeted.length} of ${argvs.length} calls targeted\n${argvs.map((a) => a.join(" ")).join("\n")}`
+        )
+      }
+    }
+    const untargeted = shimmed("native", ["--profile", "speed"], { SHIM_SDK: "" })
+    check(
+      "cross_link: scripts/build.sh on macOS with no --target passes no triple and no SDK, and asks xcrun for none",
+      untargeted.r.status === 0 &&
+        untargeted.argvs.length > 0 &&
+        untargeted.argvs.every((a) => !a.some((arg) => arg.startsWith("--target") || arg === "-isysroot")),
+      `${detail(untargeted.r)}\n${untargeted.argvs.map((a) => a.join(" ")).join("\n")}`
+    )
+    for (const [name, flags, extra, needle, module] of [
+      ["no-sdk", ["--target", intel], { SHIM_SDK: "" }, "needs the macOS SDK, and xcrun --show-sdk-path names none"],
+      ["sdk-gone", ["--target", intel], { SHIM_SDK: `${sdk}-gone` }, "needs the macOS SDK"],
+      ["sysroot", ["--target", intel, "--sysroot", "/"], {}, `--target ${intel} takes no --sysroot`],
+      ["on-linux", ["--target", intel], { SHIM_OS: "Linux" }, "links on a macOS host, not Linux"],
+      ["linux", ["--target", "x86_64-unknown-linux-gnu", "--sysroot", "/"], {}, "links on a Linux host, not Darwin"],
+      ["cpu", ["--target", arm, "--cpu", "x86-64-v3"], {}, `--target ${arm} does not take it`],
+      ["gfx", ["--target", intel], {}, "build/gfx/macos-x86_64/include/SDL3/SDL.h is not there: run scripts/fetch-gfx.sh on a Mac of that architecture", gfxLl],
+    ]) {
+      const { r, argvs } = shimmed(name, ["--profile", "debug", ...flags], extra, module)
+      check(
+        `cross_link: scripts/build.sh ${flags.join(" ")} (${name}) is refused, exit 2, before any compile`,
+        r.status === 2 && r.stderr.includes(needle) && argvs.length === 0,
+        detail(r)
+      )
+    }
+
+    // Each CPU-feature unit picks its kernel from the target's own macros, so
+    // an x86-64 macOS build on an arm64 host holds no ARM kernel. Read from
+    // the preprocessor, with empty stand-ins for the SDK's headers.
+    if (!HAS_CLANG) {
+      skip("cross_link: the CPU-feature kernels a macOS triple selects: clang not installed")
+    } else {
+      const stub = path.join(crossDir, "sdk-headers")
+      fs.mkdirSync(path.join(stub, "sys"), { recursive: true })
+      for (const header of ["stdlib.h", "string.h", "sys/sysctl.h"]) fs.writeFileSync(path.join(stub, header), "")
+      const kernels = (unit, triple) => {
+        const r = spawnSync(
+          "clang",
+          [
+            `--target=${triple}`,
+            "-ffreestanding",
+            "-isystem",
+            stub,
+            "-E",
+            "-dM",
+            path.join(root, "runtime", unit),
+          ],
+          { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+        )
+        const macros = r.stdout.match(/^#define NISH_\w+_(X86|ARM)\b/gm) ?? []
+        return r.status === 0 ? macros.map((m) => m.slice("#define ".length)).sort().join(" ") : r.stderr
+      }
+      for (const [unit, families] of [
+        ["runtime-sha256.c", ["NISH_SHA256"]],
+        ["runtime-aes.c", ["NISH_AES"]],
+        ["runtime-checksum.c", ["NISH_ADLER32", "NISH_CRC32"]],
+        ["runtime-chacha20.c", ["NISH_CHACHA20"]],
+      ]) {
+        const onIntel = kernels(unit, intel)
+        const onArm = kernels(unit, arm)
+        check(
+          `cross_link: runtime/${unit} selects x86-64 kernels alone for ${intel} and ARM ones alone for ${arm}`,
+          onIntel === families.map((f) => `${f}_X86`).join(" ") && onArm === families.map((f) => `${f}_ARM`).join(" "),
+          `${intel}: ${onIntel}\n${arm}: ${onArm}`
+        )
+      }
     }
   }
 }
@@ -56971,7 +57171,7 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos,cross_macos" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
@@ -56982,7 +57182,8 @@ if (selects("ci-scope", "ci.yml")) {
       simdOnly.lanes.windows === false &&
       simdOnly.lanes.gfx_macos === false &&
       simdOnly.lanes.gfx_windows === false &&
-      ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
+      // cross_macos is a release check with no paths of its own.
+      ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0 === (l.name !== "cross_macos")) &&
       ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp-elision" &&
       ciScope.NATIVE_ASSET === "x86_64-linux" &&
       ciScope.otherPlatformRow("bootstrap (aarch64-linux)") &&
@@ -57524,6 +57725,30 @@ if (selects("ci-scope", "ci.yml")) {
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
   )
+  // WP78 S2: linking the other macOS architecture is a release check, so a
+  // pull request that changes the link itself defers it, and the same change
+  // runs it with `ci:full` or on the Release PR.
+  const crossFiles = [
+    "scripts/build.sh",
+    "src/compile.ts",
+    "src/codegen/target.ts",
+    "runtime/runtime-sha256.c",
+    "runtime/runtime-aes.c",
+    "runtime/runtime-checksum.c",
+    "runtime/runtime-chacha20.c",
+  ]
+  const crossRuns = crossFiles.filter((f) => {
+    const r = on([f])
+    return r.lanes.cross_macos !== false || !r.deferred.includes("cross_macos")
+  })
+  const crossMissed = crossFiles.filter(
+    (f) => !on([f], { labels: ["ci:full"] }).lanes.cross_macos || !on([f], { head: "release/next" }).lanes.cross_macos
+  )
+  check(
+    "ci-scope: cross_macos is deferred on a pull request that changes the link, its triple or a CPU kernel, and runs with ci:full and on the Release PR",
+    crossRuns.length === 0 && crossMissed.length === 0,
+    `run it on a pull request: ${crossRuns.join(", ") || "none"}\ndo not run it with ci:full or on the Release PR: ${crossMissed.join(", ") || "none"}`
+  )
   // WP77 S2: the one job that runs nish/credential's Keychain backend.
   const keychainOwn = [
     "std/credential.ts",
@@ -57567,12 +57792,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -58711,6 +58936,19 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tools/gdb/ref32.py",
       ],
     },
+    cross_macos: {
+      "compiler-cache": compilerCache,
+      // The section links its own program, which imports nish/sqlite, for both architectures.
+      "node tests/run.js cross_link": [
+        ...importsOf("tests/run.js"),
+        "scripts/build.sh",
+        "src/compile.ts",
+        "std/sqlite.ts",
+        "runtime/runtime.c",
+        "runtime/sqlite/nish-sqlite.c",
+        "runtime/sqlite/sqlite3.c",
+      ],
+    },
   }
   // tests/run.js imports the two CI scripts for the checks of the ci.yml
   // sections, which FOCUS runs for a change to them; no lane's section calls
@@ -58726,9 +58964,10 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         .map((f) => `${lane}: ${command}: ${f} would not turn it on`),
     ]),
   ])
+  const commandCount = Object.values(laneCommands).reduce((n, commands) => n + Object.keys(commands).length, 0)
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (35) of all twelve lanes",
+    `ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (${commandCount}) of all ${ciScope.LANES.length} lanes`,
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )

@@ -13476,124 +13476,124 @@ function commandMain(): i32 -> @commandMain
   local +717:9 flag: string (let)
   local +734:9 flag: string (let)
   local +747:11 flag: string (const)
-  local +779:9 cross: CrossLink (const)
-  callee +779:17 crossLinkFor -> @crossLinkFor
-  callee +781:5 reportRootFailure -> @reportRootFailure
-  callee +787:5 reportRootFailure -> @reportRootFailure
-  local +801:11 problem: string (const)
-  callee +801:21 missingToolchain -> @missingToolchain
-  callee +803:7 reportToolchainFailure -> @reportToolchainFailure
-  callee +813:9 programOnPath -> @programOnPath
-  callee +814:7 reportToolchainFailure -> @reportToolchainFailure
-  local +840:9 pkg: PackageSearch (const)
-  callee +840:15 findPackage -> @findPackage
-  callee +841:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
-  callee +842:5 reportToolchainFailure -> @reportToolchainFailure
-  callee +843:79 PackageSearch.where -> @PackageSearch.where
-  callee +850:12 runWatch -> @runWatch
-  callee +857:7 simulatedInternalError -> @simulatedInternalError
-  callee +858:12 internalErrorFor -> @internalErrorFor
-  local +865:11 outcome: FixOutcome (const)
-  callee +865:21 fixProgram -> @fixProgram
-  callee +867:7 reportLoadFailure -> @reportLoadFailure
-  callee +871:7 report -> @report
-  local +874:11 warningStyle: WarningStyle (const)
-  callee +874:26 new WarningStyle -> @WarningStyle.constructor
-  callee +875:5 reportDeprecations -> @reportDeprecations
-  callee +876:5 reportPerformance -> @reportPerformance
-  callee +877:5 reportPortability -> @reportPortability
-  local +881:9 compilation: Compilation (const)
-  callee +881:23 new Compilation -> @Compilation.constructor
-  local +885:9 loaded: boolean (const)
-  callee +885:18 Compilation.loadAll -> @Compilation.loadAll
-  callee +889:5 writeTextFile -> @writeTextFile
-  callee +889:35 watchState -> @watchState
-  callee +889:63 isCheckout -> @isCheckout
-  callee +892:5 reportLoadFailure -> @reportLoadFailure
-  local +908:16 unit: ModuleUnit (const)
-  callee +909:13 astText -> @astText
-  callee +913:8 Compilation.check -> @Compilation.check
-  callee +914:5 report -> @report
-  callee +919:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  local +923:9 warningStyle: WarningStyle (const)
-  callee +923:24 new WarningStyle -> @WarningStyle.constructor
-  callee +924:3 reportDeprecations -> @reportDeprecations
-  callee +925:3 reportPerformance -> @reportPerformance
-  local +928:9 ts: EmittedProgram (const)
-  callee +928:39 emitTypeScript -> @emitTypeScript
-  callee +928:69 new EmittedProgram -> @EmittedProgram.constructor
-  callee +929:3 reportPortability -> @reportPortability
-  callee +939:5 Compilation.entry -> @Compilation.entry
-  local +941:9 asker: string (let)
-  callee +948:37 Compilation.entry -> @Compilation.entry
-  callee +955:29 Compilation.entry -> @Compilation.entry
-  callee +957:92 Compilation.entry -> @Compilation.entry
-  callee +964:5 writeTextFile -> @writeTextFile
-  callee +971:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  callee +974:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
-  callee +980:19 capabilitySummary -> @capabilitySummary
-  callee +983:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +986:5 writeCapabilityReport -> @writeCapabilityReport
-  callee +995:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +998:5 writeTextFile -> @writeTextFile
-  callee +998:36 Compilation.panicsText -> @Compilation.panicsText
-  callee +1004:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +1007:5 writeTextFile -> @writeTextFile
-  callee +1007:35 Compilation.arenaText -> @Compilation.arenaText
-  callee +1013:11 checkedText -> @checkedText
-  callee +1022:14 internalErrorFor -> @internalErrorFor
-  callee +1029:7 report -> @report
-  local +1043:16 file: EmittedFile (const)
-  local +1044:13 target: string | null (const)
-  callee +1044:22 realPath -> @realPath
-  callee +1044:31 joinPath -> @joinPath
-  local +1048:18 unit: ModuleUnit (const)
-  local +1049:15 source: string | null (const)
-  callee +1049:24 realPath -> @realPath
-  local +1058:16 file: EmittedFile (const)
-  local +1059:13 path: string (const)
-  callee +1059:20 joinPath -> @joinPath
-  callee +1060:12 makeDirectoryFor -> @makeDirectoryFor
-  callee +1063:7 writeTextFile -> @writeTextFile
-  local +1071:9 anySidecar: boolean (const)
-  local +1076:9 fns: ExternalFunction[] (const)
-  callee +1076:48 externalFunctions -> @externalFunctions
-  callee +1077:22 acceptsSidecars -> @acceptsSidecars
-  callee +1077:56 cDeclared -> @cDeclared
-  callee +1078:5 report -> @report
-  local +1085:7 hostFlag: string (let)
-  callee +1091:31 refuseCompactSidecars -> @refuseCompactSidecars
-  callee +1092:5 report -> @report
-  local +1095:9 emitted: EmittedModule[] (const)
-  callee +1095:19 Compilation.emit -> @Compilation.emit
-  local +1096:9 arenaRange: boolean (const)
-  callee +1096:22 hasCompactClass -> @hasCompactClass
-  local +1097:9 links: LinkSet (const)
-  callee +1097:17 new LinkSet -> @LinkSet.constructor
-  callee +1098:18 anyCallsSqlite -> @anyCallsSqlite
-  callee +1102:8 readLinkSet -> @readLinkSet
-  callee +1103:5 report -> @report
-  local +1107:11 cached: CachedBinary (const)
-  callee +1107:20 cachedBinary -> @cachedBinary
-  callee +1110:7 basenameWithout -> @basenameWithout
-  callee +1121:7 writeTextFile -> @writeTextFile
-  callee +1121:37 watchState -> @watchState
-  callee +1121:76 isCheckout -> @isCheckout
-  callee +1126:12 runProgram -> @runProgram
-  callee +1129:7 basenameWithout -> @basenameWithout
-  local +1141:9 stems: string[] (const)
-  local +1142:9 paths: string[] (const)
-  local +1145:14 module: EmittedModule (const)
-  local +1149:9 outputs: string[] (const)
-  callee +1149:19 planOutputs -> @planOutputs
-  local +1156:7 i: i32 (let)
-  local +1158:11 file: string (const)
-  callee +1159:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +1162:5 writeTextFile -> @writeTextFile
-  callee +1168:22 writeSidecars -> @writeSidecars
-  local +1179:9 irs: string[] (const)
-  local +1180:14 module: EmittedModule (const)
-  callee +1183:10 linkProgram -> @linkProgram
+  local +780:9 cross: CrossLink (const)
+  callee +780:17 crossLinkFor -> @crossLinkFor
+  callee +782:5 reportRootFailure -> @reportRootFailure
+  callee +788:5 reportRootFailure -> @reportRootFailure
+  local +802:11 problem: string (const)
+  callee +802:21 missingToolchain -> @missingToolchain
+  callee +804:7 reportToolchainFailure -> @reportToolchainFailure
+  callee +814:9 programOnPath -> @programOnPath
+  callee +815:7 reportToolchainFailure -> @reportToolchainFailure
+  local +841:9 pkg: PackageSearch (const)
+  callee +841:15 findPackage -> @findPackage
+  callee +842:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
+  callee +843:5 reportToolchainFailure -> @reportToolchainFailure
+  callee +844:79 PackageSearch.where -> @PackageSearch.where
+  callee +851:12 runWatch -> @runWatch
+  callee +858:7 simulatedInternalError -> @simulatedInternalError
+  callee +859:12 internalErrorFor -> @internalErrorFor
+  local +866:11 outcome: FixOutcome (const)
+  callee +866:21 fixProgram -> @fixProgram
+  callee +868:7 reportLoadFailure -> @reportLoadFailure
+  callee +872:7 report -> @report
+  local +875:11 warningStyle: WarningStyle (const)
+  callee +875:26 new WarningStyle -> @WarningStyle.constructor
+  callee +876:5 reportDeprecations -> @reportDeprecations
+  callee +877:5 reportPerformance -> @reportPerformance
+  callee +878:5 reportPortability -> @reportPortability
+  local +882:9 compilation: Compilation (const)
+  callee +882:23 new Compilation -> @Compilation.constructor
+  local +886:9 loaded: boolean (const)
+  callee +886:18 Compilation.loadAll -> @Compilation.loadAll
+  callee +890:5 writeTextFile -> @writeTextFile
+  callee +890:35 watchState -> @watchState
+  callee +890:63 isCheckout -> @isCheckout
+  callee +893:5 reportLoadFailure -> @reportLoadFailure
+  local +909:16 unit: ModuleUnit (const)
+  callee +910:13 astText -> @astText
+  callee +914:8 Compilation.check -> @Compilation.check
+  callee +915:5 report -> @report
+  callee +920:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  local +924:9 warningStyle: WarningStyle (const)
+  callee +924:24 new WarningStyle -> @WarningStyle.constructor
+  callee +925:3 reportDeprecations -> @reportDeprecations
+  callee +926:3 reportPerformance -> @reportPerformance
+  local +929:9 ts: EmittedProgram (const)
+  callee +929:39 emitTypeScript -> @emitTypeScript
+  callee +929:69 new EmittedProgram -> @EmittedProgram.constructor
+  callee +930:3 reportPortability -> @reportPortability
+  callee +940:5 Compilation.entry -> @Compilation.entry
+  local +942:9 asker: string (let)
+  callee +949:37 Compilation.entry -> @Compilation.entry
+  callee +956:29 Compilation.entry -> @Compilation.entry
+  callee +958:92 Compilation.entry -> @Compilation.entry
+  callee +965:5 writeTextFile -> @writeTextFile
+  callee +972:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  callee +975:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
+  callee +981:19 capabilitySummary -> @capabilitySummary
+  callee +984:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +987:5 writeCapabilityReport -> @writeCapabilityReport
+  callee +996:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +999:5 writeTextFile -> @writeTextFile
+  callee +999:36 Compilation.panicsText -> @Compilation.panicsText
+  callee +1005:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +1008:5 writeTextFile -> @writeTextFile
+  callee +1008:35 Compilation.arenaText -> @Compilation.arenaText
+  callee +1014:11 checkedText -> @checkedText
+  callee +1023:14 internalErrorFor -> @internalErrorFor
+  callee +1030:7 report -> @report
+  local +1044:16 file: EmittedFile (const)
+  local +1045:13 target: string | null (const)
+  callee +1045:22 realPath -> @realPath
+  callee +1045:31 joinPath -> @joinPath
+  local +1049:18 unit: ModuleUnit (const)
+  local +1050:15 source: string | null (const)
+  callee +1050:24 realPath -> @realPath
+  local +1059:16 file: EmittedFile (const)
+  local +1060:13 path: string (const)
+  callee +1060:20 joinPath -> @joinPath
+  callee +1061:12 makeDirectoryFor -> @makeDirectoryFor
+  callee +1064:7 writeTextFile -> @writeTextFile
+  local +1072:9 anySidecar: boolean (const)
+  local +1077:9 fns: ExternalFunction[] (const)
+  callee +1077:48 externalFunctions -> @externalFunctions
+  callee +1078:22 acceptsSidecars -> @acceptsSidecars
+  callee +1078:56 cDeclared -> @cDeclared
+  callee +1079:5 report -> @report
+  local +1086:7 hostFlag: string (let)
+  callee +1092:31 refuseCompactSidecars -> @refuseCompactSidecars
+  callee +1093:5 report -> @report
+  local +1096:9 emitted: EmittedModule[] (const)
+  callee +1096:19 Compilation.emit -> @Compilation.emit
+  local +1097:9 arenaRange: boolean (const)
+  callee +1097:22 hasCompactClass -> @hasCompactClass
+  local +1098:9 links: LinkSet (const)
+  callee +1098:17 new LinkSet -> @LinkSet.constructor
+  callee +1099:18 anyCallsSqlite -> @anyCallsSqlite
+  callee +1103:8 readLinkSet -> @readLinkSet
+  callee +1104:5 report -> @report
+  local +1108:11 cached: CachedBinary (const)
+  callee +1108:20 cachedBinary -> @cachedBinary
+  callee +1111:7 basenameWithout -> @basenameWithout
+  callee +1122:7 writeTextFile -> @writeTextFile
+  callee +1122:37 watchState -> @watchState
+  callee +1122:76 isCheckout -> @isCheckout
+  callee +1127:12 runProgram -> @runProgram
+  callee +1130:7 basenameWithout -> @basenameWithout
+  local +1142:9 stems: string[] (const)
+  local +1143:9 paths: string[] (const)
+  local +1146:14 module: EmittedModule (const)
+  local +1150:9 outputs: string[] (const)
+  callee +1150:19 planOutputs -> @planOutputs
+  local +1157:7 i: i32 (let)
+  local +1159:11 file: string (const)
+  callee +1160:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +1163:5 writeTextFile -> @writeTextFile
+  callee +1169:22 writeSidecars -> @writeSidecars
+  local +1180:9 irs: string[] (const)
+  local +1181:14 module: EmittedModule (const)
+  callee +1184:10 linkProgram -> @linkProgram
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
@@ -14044,7 +14044,7 @@ function crossLinkFor(link: string, profile: string, target: string): CrossLink 
   local +1:9 hostTriple: string (const)
   callee +3:12 nativeLink -> @nativeLink
   callee +6:12 nativeLink -> @nativeLink
-  callee +10:14 nativeLink -> @nativeLink
+  callee +10:14 new CrossLink -> @CrossLink.constructor
   callee +12:12 new CrossLink -> @CrossLink.constructor
   local +18:9 windows: boolean (const)
   local +20:11 what: string (const)
