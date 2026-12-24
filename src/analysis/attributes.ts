@@ -1805,6 +1805,17 @@ const ANSWER_DROPPED: i32 = 0
 const ANSWER_RETURNED: i32 = 1
 const ANSWER_KEPT: i32 = 2
 
+/** Records what becomes of the answer of the call at place `at` (`PointerParamFacts.answerKept`); a local has none. */
+const recordAnswer = (pointer: PointerParamFacts, at: i32, array: boolean, kept: i32): void => {
+  const places = pointer.answerKept
+  while (places.length <= at) {
+    places.push(ANSWER_KEPT)
+  }
+  if (at >= 0 && at < places.length) {
+    places[at] = array ? kept : Math.max(kept, ANSWER_RETURNED)
+  }
+}
+
 /**
  * The call of `callee` that `ref` itself is an argument or the receiver of,
  * through parentheses, a ternary arm or a `??`. Null for anything else,
@@ -2139,6 +2150,19 @@ const collectRefs = (program: CheckedProgram, node: Node, local: Local, out: Nod
   for (const child of node.children) {
     collectRefs(program, child, local, out)
   }
+}
+
+/** Whether there is an arrow at or under `node`. */
+const hasArrow = (node: Node): boolean => {
+  if (node.kind === NodeKind.Arrow) {
+    return true
+  }
+  for (const child of node.children) {
+    if (hasArrow(child)) {
+      return true
+    }
+  }
+  return false
 }
 
 /**
@@ -2553,6 +2577,8 @@ class FactCollector {
   /** The next `PanicSite.order`: how many sites the walk has put in evaluation order. */
   siteOrder: i32
   declsGathered: boolean
+  /** Whether the body has an arrow in it: -1 until asked, then 0 or 1 (`namedInArrow`). */
+  arrows: i32
   /** Every call answer and local followed so far, for each parameter (`settleAnswers`). */
   answers: AnswerNode[]
   /** Where in `answers` each of those locals is, by the parameter and its declaration's node id. */
@@ -2576,6 +2602,7 @@ class FactCollector {
     this.declNames = new StringMap()
     this.declBuckets = []
     this.declsGathered = false
+    this.arrows = -1
     this.answers = []
     this.holders = new StringMap()
   }
@@ -2805,6 +2832,14 @@ class FactCollector {
     }
   }
 
+  /** Whether an arrow in `body`, this function's own, names `local`; most bodies have no arrow to look in. */
+  namedInArrow(body: Node, local: Local): boolean {
+    if (this.arrows < 0) {
+      this.arrows = hasArrow(body) ? 1 : 0
+    }
+    return this.arrows === 1 && namedInArrow(this.unit.program, body, local, false)
+  }
+
   escapeParam(name: string): void {
     this.answerParam(name)
     const pointer = this.facts.pointerParam(name)
@@ -2855,12 +2890,13 @@ class FactCollector {
           pointer.answerUses.push(place)
           pointer.answerSources.push(source.at)
         }
-        const answer = new AnswerNode(pointer, place, takesArray(this.table, callee, found.index))
-        this.answers.push(answer)
-        if (call === null) {
-          answer.kept = ANSWER_KEPT
+        const array = takesArray(this.table, callee, found.index)
+        if (call !== null && this.answersOwnType(callee, found.index)) {
+          const answer = new AnswerNode(pointer, place, array)
+          this.answers.push(answer)
+          this.flowAnswer(call, answer)
         } else {
-          this.flowAnswer(call, this.answersOwnType(callee, found.index), answer)
+          recordAnswer(pointer, place, array, call === null ? ANSWER_KEPT : this.answerUse(call))
         }
       } else if (this.facts.escaping.add(name) && callee !== null) {
         this.facts.passedOn.push(name)
@@ -2890,14 +2926,27 @@ class FactCollector {
     )
   }
 
+  /** What this function does with the value of `call`, an `ANSWER_` constant, when no local it is stored in is followed. */
+  answerUse(call: Node): i32 {
+    const parent = this.unit.parents.parentOf(call)
+    if (parent !== null && parent.kind === NodeKind.ExprStmt) {
+      return ANSWER_DROPPED
+    }
+    if (this.isReturned(call)) {
+      return ANSWER_RETURNED
+    }
+    const kind = classifyUse(this.unit, this.table, call).kind
+    return kind === USE_NONE || kind === USE_READ || kind === USE_WRITE ? ANSWER_DROPPED : ANSWER_KEPT
+  }
+
   /**
    * Joins what this function does with `node` into `answer`: the value of a
    * call that is handed a parameter and may hand it back, or a use of
-   * a local that holds one. When `follow`, a value that is itself an argument
-   * is one more use of the parameter, and one a local takes is what that local
-   * is. Anything the walk cannot follow is kept.
+   * a local that holds one. A value that is itself an argument is one more use
+   * of the parameter, and one a local takes is what that local is. Anything
+   * the walk cannot follow is kept.
    */
-  flowAnswer(node: Node, follow: boolean, answer: AnswerNode): void {
+  flowAnswer(node: Node, answer: AnswerNode): void {
     if (this.isReturned(node)) {
       answer.kept = Math.max(answer.kept, ANSWER_RETURNED)
       return
@@ -2906,12 +2955,12 @@ class FactCollector {
     if (found.kind === USE_NONE || found.kind === USE_READ || found.kind === USE_WRITE) {
       return
     }
-    if (follow && found.kind === USE_ARGUMENT && found.callee !== null) {
+    if (found.kind === USE_ARGUMENT && found.callee !== null) {
       this.noteUse(answer.pointer.name, node, answer)
       return
     }
     let holder: AnswerNode | null = null
-    if (follow && found.kind === USE_ESCAPE) {
+    if (found.kind === USE_ESCAPE) {
       holder = this.answerHolder(node, answer.pointer)
     }
     if (holder === null) {
@@ -2924,7 +2973,7 @@ class FactCollector {
     // An assignment gives its value on as well: `ys = zs = xs.sort(f)`.
     const taken = this.unit.parents.parentOf(widestAnswer(this.unit, node))
     if (taken !== null && taken.kind === NodeKind.Binary) {
-      this.flowAnswer(taken, true, answer)
+      this.flowAnswer(taken, answer)
     }
   }
 
@@ -2962,7 +3011,7 @@ class FactCollector {
     if (known >= 0 && known < this.answers.length) {
       return this.answers[known]
     }
-    if (namedInArrow(program, body, local, false)) {
+    if (this.namedInArrow(body, local)) {
       return null
     }
     const holder = new AnswerNode(pointer, -1 - pointer.answerHolders, false)
@@ -2972,7 +3021,7 @@ class FactCollector {
     const refs: Node[] = []
     collectRefs(program, body, local, refs)
     for (const ref of refs) {
-      this.flowAnswer(ref, true, holder)
+      this.flowAnswer(ref, holder)
     }
     return holder
   }
@@ -2996,13 +3045,7 @@ class FactCollector {
       }
     }
     for (const answer of this.answers) {
-      const kept = answer.pointer.answerKept
-      while (kept.length <= answer.at) {
-        kept.push(ANSWER_KEPT)
-      }
-      if (answer.at >= 0 && answer.at < kept.length) {
-        kept[answer.at] = answer.array ? answer.kept : Math.max(answer.kept, ANSWER_RETURNED)
-      }
+      recordAnswer(answer.pointer, answer.at, answer.array, answer.kept)
     }
   }
 
@@ -4047,7 +4090,7 @@ class FactCollector {
       return
     }
     const body = this.sig.body()
-    if (body === null || namedInArrow(program, body, local, false)) {
+    if (body === null || this.namedInArrow(body, local)) {
       return
     }
     const refs: Node[] = []
@@ -7487,10 +7530,10 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
   // A pointer inherits what every callee it is passed to does with the
   // corresponding parameter. An unknown callee is assumed to do both.
   for (const pp of f.pointerParams) {
-    const handed = pp.handedOn()
+    const handed: boolean[] | null = pp.answerUses.length === 0 ? null : pp.handedOn()
     let i = 0
     while (i < pp.passedToFacts.length && i < pp.passedToIndices.length) {
-      if (i < handed.length && !handed[i]) {
+      if (handed !== null && i < handed.length && !handed[i]) {
         i = i + 1
         continue
       }
@@ -7512,9 +7555,12 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
           // A callee that only hands the pointer back leaves it reachable
           // through the call's answer and nowhere else.
           kept = target.keptPast
-          const answer = i < pp.answerKept.length ? pp.answerKept[i] : ANSWER_KEPT
-          outlives = target.outlives && (kept || answer !== ANSWER_DROPPED)
-          kept = kept || (outlives && answer === ANSWER_KEPT)
+          outlives = target.outlives
+          if (outlives && !kept) {
+            const answer = i < pp.answerKept.length ? pp.answerKept[i] : ANSWER_KEPT
+            outlives = answer !== ANSWER_DROPPED
+            kept = answer === ANSWER_KEPT
+          }
           reach = target.writesReach
           deep = target.writesDeep
           stores = target.storesReach
