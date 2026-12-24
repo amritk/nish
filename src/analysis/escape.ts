@@ -629,7 +629,7 @@ class EscapeAnalysis {
     if (type < 0 || !this.table.isStruct(type)) {
       return false
     }
-    const info = this.unit.program.struct(this.table.nameOf(type))
+    const info = this.unit.program.structByType(type)
     return info !== null && info.compact
   }
 
@@ -2126,7 +2126,7 @@ const holdsNoPointerSlot = (program: CheckedProgram, table: TypeTable, type: i32
   if (!table.isStruct(inner)) {
     return false
   }
-  const info = program.struct(table.nameOf(inner))
+  const info = program.structByType(inner)
   if (info === null) {
     return false
   }
@@ -2805,7 +2805,7 @@ const noCtorInitializerAllocates = (program: CheckedProgram, table: TypeTable, n
   if (node.kind !== NodeKind.New || type < 0 || !table.isStruct(type)) {
     return false
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.ctor === null && info.allocatingInitializer() !== null
 }
 
