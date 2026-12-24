@@ -468,9 +468,11 @@ export const main = (): i32 => {
 - In a URL, the host, the port and the query are percent-decoded, once, so a
   directory is written `%2Fvar%2Frun%2Fpostgresql`, or given as
   `?host=/var/run/postgresql`. A `host` or `port` in the query overrides the
-  one before the path; other keys are ignored. No port means 5432. An IPv6
-  address is bracketed, `postgres://[::1]:5433/app`, and its `host` comes
-  without the brackets.
+  one before the path, and `sslmode` sets the least TLS the target takes
+  ([Over TLS](#over-tls)). Other keys, `ssl` among them, are ignored: write
+  `sslmode=require`, not `ssl=true`. No port means 5432. An IPv6 address is
+  bracketed, `postgres://[::1]:5433/app`, and its `host` comes without the
+  brackets.
 - The user and password end at the first `@`, as in `libpq`. Write an `@` in
   a password as `%40`: a second raw `@` before the path is refused rather
   than read as part of the host.
@@ -480,8 +482,9 @@ export const main = (): i32 => {
   (`PG_TARGET_BAD_ESCAPE`); no host, more than one (a `,`), an unclosed `[`
   or text after its `]` other than `:port`, a raw `@` after the first or
   after a `?`, or a NUL byte anywhere (`PG_TARGET_BAD_HOST`); a port that is
-  not 1 to 65535 (`PG_TARGET_BAD_PORT`); and a socket path longer than the
-  107 bytes Linux holds, counted in bytes and never cut short
+  not 1 to 65535 (`PG_TARGET_BAD_PORT`); an `sslmode` that is empty
+  or not one of `libpq`'s six (`PG_TARGET_BAD_SSLMODE`); and a socket path
+  longer than the 107 bytes Linux holds, counted in bytes and never cut short
   (`PG_TARGET_TOO_LONG`). macOS holds 103: there `unixConnect` returns `-36`
   for a path between the two.
 - An empty port, `?port=` or `?host=` is refused, where `libpq` takes an
@@ -978,8 +981,8 @@ yourself. After it, `run`, `runInt` and `runText` answer `PG_CARRIER_FULL`
 and `next()` answers `PG_CARRIER_NONE`, and a second `close()` does nothing.
 
 The constructor panics on a cap or `watch` id out of range, a target that failed or a host
-name, TLS on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read, or a
-poll set the system would not create; `openPgCarrier(limits, pool, target, handler)`
+name, TLS on a Unix socket, a `PgConfig.tls` below the target's `tls`,
+`PG_TLS_VERIFY_FULL` with no root certificate to read, or a poll set the system would not create; `openPgCarrier(limits, pool, target, handler)`
 takes the same arguments and answers each of those as an `Err` instead. These panic too: `attach` past 8 batchers, after the pool connected, on a NUL in the
 batcher's name or SQL, or past 256 statements; `runInt` and
 `runText` on an id `attach` never gave; `request()` for a query run with no
@@ -1019,6 +1022,19 @@ a Unix socket target is a panic. Since the carrier resolves no names, a
 target is an address: set `tlsServerName` to the name on the server's
 certificate when it does not carry the address.
 
+A URL's `sslmode` is the least TLS its target takes. `pgTargetUrl` puts it on
+`target.tls`, and the carrier refuses a pool whose `PgConfig.tls` is less:
+
+| `sslmode` | `target.tls` |
+| --- | --- |
+| none, `disable`, `allow`, `prefer` | `PG_TLS_DISABLE` |
+| `require` | `PG_TLS_REQUIRE` |
+| `verify-ca`, `verify-full` | `PG_TLS_VERIFY_FULL` |
+
+Any other value fails the target with `PG_TARGET_BAD_SSLMODE`. The carrier
+does not set `PgConfig.tls` for you: set it to `target.tls`, or higher. On a
+Unix socket `target.tls` is always `PG_TLS_DISABLE`.
+
 The carrier sends PostgreSQL's SSLRequest, and a server that answers no
 fails each query with `PG_ERR_TLS` and `carrier.socketError` 0. A handshake
 that fails is `PG_ERR_TLS` too, with `socketError` the TLS alert the
@@ -1032,7 +1048,8 @@ and a `PgPool` you drive yourself do not, and neither does a client
 certificate. Rather than connect in the clear, they refuse a `PgConfig` that
 asks for TLS: the `PgConnection` constructor, `pgAsyncConnect` and
 `PgPool.connect` on a pool no carrier drives panic on a `tls` other than
-`PG_TLS_DISABLE`.
+`PG_TLS_DISABLE`. They do not read `target.tls`: when it is not
+`PG_TLS_DISABLE`, use the carrier.
 
 ## Awaiting a query from a task
 
@@ -1109,7 +1126,9 @@ export const main = async (): Promise<i32> => {
   task inherits another's session. `pgAsyncConnect` fills the slots that
   have no connection; call it again when `live()` falls.
 - **The target** is a Unix socket or a numeric address: the pool resolves no
-  names. Parameters go in text, never spliced into the SQL.
+  names. It does not read `target.tls` either, so a URL that asks for TLS
+  needs the [carrier](#over-tls). Parameters go in text, never spliced into
+  the SQL.
 
 `pgAsyncConnect` gives each connection `connectWaitMs` (10000 by default) to
 connect and finish its startup, and leaves a slot empty past it; `connects`
@@ -1222,7 +1241,8 @@ again.
 A target names one host: there is no list of hosts to try in turn, and no
 default socket directory for a URL with no host, which `libpq` would use.
 The user, password and database in a URL are not read by `pgTargetUrl`; set
-them on the `PgConfig`.
+them on the `PgConfig`. Of the query it reads `host`, `port` and
+[`sslmode`](#over-tls).
 
 It does not insist on authentication: a server that answers
 `AuthenticationOk` without asking for a password is believed, as

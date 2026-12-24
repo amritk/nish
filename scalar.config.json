@@ -1,6 +1,7 @@
 {
   "$schema": "https://registry.scalar.com/@scalar/schemas/config",
   "scalar": "2.0.0",
+  "publishOnMerge": true,
   "info": {
     "title": "Nish",
     "description": "Nish compiles TypeScript ahead of time to fast native binaries for x86_64, ARM64 and WebAssembly. No interpreter, no JIT, no garbage collector: just one small executable."
@@ -344,11 +345,13 @@
               },
               "/store": {
                 "type": "page",
-                "title": "Sharing a module's state with a page",
+                "title": "The Nish store: sharing state with a page",
                 "filepath": "docs/guide/using-nish/store.md",
                 "head": {
-                  "title": "Sharing a module's state with a page · Nish",
-                  "meta": [{ "property": "og:title", "content": "Sharing a module's state with a page" }],
+                  "title": "The Nish store: sharing state with a page · Nish",
+                  "meta": [
+                    { "property": "og:title", "content": "The Nish store: sharing state with a page" }
+                  ],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/store" }]
                 }
               },
@@ -478,7 +481,7 @@
                 "type": "link",
                 "title": "Demos",
                 "icon": "phosphor/regular/play-circle",
-                "to": "https://demos.nishlang.com/",
+                "url": "https://demos.nishlang.com/",
                 "newTab": true
               },
               "/networking": {
@@ -3617,6 +3620,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/jwt"
+                            }
+                          ]
+                        }
+                      },
+                      "/mldsa": {
+                        "type": "page",
+                        "title": "mldsa",
+                        "filepath": "docs/reference/crypto/mldsa.md",
+                        "head": {
+                          "title": "mldsa · Nish",
+                          "meta": [{ "property": "og:title", "content": "mldsa" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/mldsa"
                             }
                           ]
                         }

@@ -21,7 +21,7 @@ Context:
 Not yours: std/net/dns*.ts and fetch.ts's crypto.getRandomValues calls (S7c, after you), std/net/http3-server.ts, std/net/hpack.ts and std/net/webtransport.ts (S8b, in flight now), examples/** (S7c, S9), src/** and runtime/** (S7e, in flight now). If a remaining site can be cleared only by editing one of those, send `s7b-crypto-tls blocked: <the sites, one line>` (standing rule 5) and stop.
 Never merge your PR, and never merge anyone else's. The lead merges.
 Owns (standing rule 3): see your standing rules.
-Verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js crypto && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && bash scripts/smoke.sh && node tests/nish-cmp.js
+Verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js selfhost && node tests/run.js net && node tests/run.js crypto && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && bash scripts/smoke.sh && node tests/nish-cmp.js
 Targeted tests: node tests/run.js <section-or-filter>
 Generated files (regenerate with the repo's tooling, never edit or hand-merge): tests/self/goldens/checked/** (node tests/self/goldens.js --update), tests/differential/goldens* (node tests/differential/goldens.js --update), docs/reference/** and its scalar.config.json routes (node scripts/gen-reference.mjs), docs/IR_COOKBOOK.md (docs/cookbook/regen.sh), and the pinned std/<file>.ts:LINE:COL in tests/link/*/expected.*, tests/wordings/*.err and docs/reference/diagnostics/** (from the compiler's output). After any line move, grep `std/<file>.ts:[0-9]` for every std file you changed.
 
@@ -54,7 +54,7 @@ IR move of a corpus program adds a narrow DECLARED entry. A public std signature
 names only the first std site per call, so expect more sites to surface after each
 fix: rebuild both examples without --allow-panics until it builds, and list every
 site you cleared in the PR body. A src/ change runs `WASI_SYSROOT=/usr node
-tests/run.js wasi` (read its skip line) and `node tests/run.js performance` before
+tests/run.js wasi` (read its skip line) and `node tests/run.js selfhost` before
 it is pushed.
 
 Full plan, for context on how your stage fits with the others:
@@ -71,7 +71,7 @@ and is working in parallel right now.
 3. This repo configures no coverage command; its ratchets stand in for one and must
    hold: tests/std-panics.json exact counts (lowered where they fall), no
    bench/instructions.json count rises, and the NL9007 ratchet in `node tests/run.js
-   performance`. Every new Result arm has a test that reaches it. Do NOT raise a
+   selfhost`. Every new Result arm has a test that reaches it. Do NOT raise a
    ratchet, add an ignore, or skip a test.
    CI's run is the one that counts.
 4. `npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check`

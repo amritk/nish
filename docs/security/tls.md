@@ -200,6 +200,7 @@ CertificateVerify under the leaf's key and then the chain, through
 | TLS-7 | Low | `std/net/tls/client.ts` (`checkHello`) | TLS 1.2 and below are not spoken. A ServerHello without `supported_versions` naming 0x0304 is refused with `protocol_version`, and one whose `server_random` ends in RFC 8446 §4.1.3's downgrade sentinel with `illegal_parameter`, so a client of this tree cannot reach a TLS 1.2-only server. Client certificates, 0-RTT and client-side resumption are left out in the same way: a CertificateRequest is `unexpected_message`, and a NewSessionTicket is read and dropped. Pinned by `net_tls_client_refusals` ("missing supported_versions", "downgrade sentinel", "a CertificateRequest", "a NewSessionTicket is dropped"). | **Open, by design** (#480): refusing the older protocol is the point. |
 | TLS-8 | Low | `std/net/tls/client.ts` (`exchangeKeys`) | A secp256r1 share could be configured and was sent, but `nish/crypto/p256` had no ECDH, so a server that selected secp256r1 — in its ServerHello, or in a HelloRetryRequest the client then answered — failed the handshake with `internal_error` after the client's key was wiped. A server that takes only P-256 could not be reached; nothing was weakened. | **Closed** by `p256Ecdh(priv: Secret<u8[]>, peerPoint: u8[]): Secret<u8[]> \| null` (`docs/security/crypto-ecc.md`): `exchangeKeys` computes a secp256r1 share with it, wipes both private keys as for x25519, and answers a share that is not an uncompressed point on the curve, with `illegal_parameter` (RFC 8446 §4.2.8.2; a product at infinity is refused the same way, defensively: the encoded identity is refused by its length, and a valid point times a key in [1, n) is never infinity). Before, `net_tls_client_refusals` held "a P-256 key share" to `internal_error`; after, it holds the handshake secret of a P-256 share, and of a HelloRetryRequest to P-256, to the one a server computes from the leaf's key ("a P-256 key share: the server's handshake secret", "a retry to P-256: the server's handshake secret"), and refuses "a P-256 share off the curve" and "a compressed P-256 share". |
 | TLS-9 | Low | `std/net/tls/record-client.ts` (`fail`, `pump`) | `pump` installs the client's handshake write keys once `TlsClient` has the secret, after the records of a `receive` are processed. When the handshake fails within the same `receive` that delivered the ServerHello (bytes after it, an EncryptedExtensions that breaks a rule), `fail` seals its alert under the clear state, which a server that has moved to its handshake keys may not read. The connection ends either way and nothing secret is sent; the server only loses the alert's reason. | **Open**: install the write keys as soon as `TlsClient` derives them, before the next record is processed. |
+| TLS-10 | Low | `std/net/tls.ts` (`TlsServer.selectTicket`) | The number of identities the server tries in one ClientHello is a constant of the server, not of the ClientHello. | **Fixed.** `selectTicket` tries the first `TLS_SERVER_MAX_IDENTITIES` (4) and passes over the rest, so an offer whose only good ticket comes later is a full handshake (row 19 of the [fallback and abort table](#fallback-and-abort-table)). "a good ticket in the fifth place is a full handshake" (`tests/link/net_tls_psk_many`) failed before and passes after; "a good ticket in the fourth place resumes" pins the other side of the bound. |
 
 ## Fuzzing
 
@@ -717,8 +718,8 @@ enableTickets leaves tickets off`; 100 rounds through one restarted slot, 90
 resumed and 10 replays that fall back to a signed full handshake, each issued a
 ticket, with `Arena.mark()` unmoved after the first fallback; and twelve `tcp:`
 checks through `TlsTcpServer` over loopback (the carrier paragraph above), the
-resumed and the fallback ServerHello's share among them. `net_tls_resume_bench`
-is the measurement.
+resumed and the fallback ServerHello's share among them. `net_tls_psk_many`, 6
+checks, is row 19. `net_tls_resume_bench` is the measurement.
 
 `net_interop_server` and `net_interop_server_f64` run the interop server's
 in-process checks, the HTTP/2 port's tickets among them, over loopback:
@@ -1769,7 +1770,8 @@ verified: resumption). The program owns it and lends it to the
 call that opens tickets, as it lends the keys. The id is the ticket's seal nonce, which
 the AEAD authenticates, so an id comes only from a ticket this server sealed.
 
-- **The order.** Identities are read in the client's order, and the first that
+- **The order.** Identities are read in the client's order, the first four of
+  them and no more (TLS-10), and the first that
   opens, has not expired, is under the hash of the suite the server has already
   chosen (§4.2.11, §4.6.1), names the server name of this ClientHello, and is
   not in the register is selected; then its binder alone is verified (§4.2.11:
@@ -2140,8 +2142,9 @@ stage's tests cite this table by row.
 | 16 | `early_data` | the extension is ignored and the handshake goes on by the rows above; a 0-RTT record that follows is `bad_record_mac` | §4.2.10 |
 | 17 | an identity resumed as in row 1, then a client Finished that fails, a stream cut or a slot closed | the connection fails as today; the id stays recorded, and a later offer of the ticket is row 6 | §8.1; this design (recorded is spent) |
 | 18 | the same ClientHello on two slots before either finishes | the first resumes as in row 1; the second is row 6 | §8.1; this design (one call, no gap) |
+| 19 | an identity as in row 1 after the first four | not tried; full handshake if none of the first four qualifies | §4.2.11 (a non-PSK handshake when no acceptable PSK is found); this design (TLS-10) |
 
-Rows 2 to 8 and 18 never abort for a reason of the ticket: a client the server
+Rows 2 to 8, 18 and 19 never abort for a reason of the ticket: a client the server
 cannot resume gets the handshake it would have had without a ticket. Where
 one of them meets row 14 — a ticket that does not open, say, in a ClientHello
 without `signature_algorithms` — row 14 wins and the handshake is

@@ -1483,6 +1483,24 @@ const udpBatchEcn = () => [
     changelog: UDP_BATCH_ECN,
     why: "batch.ts is new and drives `Http3Server`, whose fields and stream types the library's `Http3Server`, `QuicStream` and `QuicStreams` changed since the reference was released, so the module lays those types out differently",
   })),
+  ...byFinding(UDP_BATCH_ECN)(
+    "`Http3Server` gains the arrays its batched sends fill, growing from 288 to 352 bytes, so each module and header that lays it out or borrows one changes",
+    {
+      "tests/link/net_http3_file_date/main.ts": ["checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_http3_file_date_f64/main.ts": ["checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_static_slow_reader/main.ts": [
+        "client.ll",
+        "main.ll",
+        "net_http_server_h1_tls_client.ll",
+        "net_http_server_h1_tls_rig.ll",
+        "net_http_server_h2c_preface_rig.ll",
+        "peers.ll",
+        "rig.ll",
+        "static.ll",
+        "taken.ll",
+      ],
+    }
+  ),
 ]
 
 /** The changelog words of WP89 S2, typed arrays a declared C function borrows. */
@@ -2280,9 +2298,9 @@ const gfxNativeSize = () => [
 /** The changelog words of WP111 S5, shadow maps and the window pass. */
 const GFX_WINDOW_PASS = "shadow maps and an antialiased pass straight into the window"
 /**
- * Each corpus program WP111 S5 moves. The three `bench/gfx-*` rows come from a
- * `--no-sidecars` run: a default run reports those programs as refused by both
- * for their sidecars.
+ * Each corpus program WP111 S5 moves. The `bench/gfx-*`, `bench/std-ui-app`
+ * and `ui_app_*` rows come from a `--no-sidecars` run: a default run reports
+ * those programs as refused by both for their sidecars.
  */
 const gfxWindowPass = () => [
   ...[
@@ -2292,6 +2310,9 @@ const gfxWindowPass = () => [
     ["bench/std-gfx-scale.ts", "clock.ll"],
     ["bench/std-gfx-scale.ts", "std-gfx-scale.d.ts"],
     ["bench/std-gfx-scale.ts", "std-gfx-scale.mjs"],
+    ["bench/std-ui-app.ts", "clock.ll"],
+    ["tests/cases/ui_app_events/main.ts", "clock.ll"],
+    ["tests/cases/ui_app_frame/main.ts", "clock.ll"],
   ].map(([program, file]) => ({
     program,
     file,
@@ -3214,20 +3235,48 @@ const EQLINES_F64 = "number the differing line in std/testing's eqLines as an f6
 const eqLinesF64 = byFinding(EQLINES_F64)
 /** That fix's programs that no earlier entry names `testing.ll` for. */
 const EQLINES_TESTING = [
+  "tests/cases/signals_api/main.ts",
+  "tests/cases/signals_depth/main.ts",
+  "tests/cases/signals_effects/main.ts",
+  "tests/cases/signals_graph/main.ts",
+  "tests/cases/signals_guards/main.ts",
+  "tests/cases/signals_misuse/main.ts",
+  "tests/cases/signals_regress/main.ts",
+  "tests/cases/signals_scopes/main.ts",
+  "tests/cases/signals_strings/main.ts",
+  "tests/cases/signals_text/main.ts",
+  "tests/cases/signals_upstream/main.ts",
+  "tests/cases/ui_app_events/main.ts",
+  "tests/cases/ui_app_frame/main.ts",
   "tests/link/crypto_aes_short/main.ts",
+  "tests/link/crypto_base64url_range/main.ts",
+  "tests/link/crypto_base64url_range_long_f64/main.ts",
   "tests/link/crypto_mlkem/main.ts",
   "tests/link/crypto_mlkem_f64/main.ts",
+  "tests/link/crypto_pki_public_suffix/main.ts",
   "tests/link/crypto_sha3/main.ts",
   "tests/link/crypto_sha3_f64/main.ts",
+  "tests/link/json_coerce/main.ts",
+  "tests/link/json_coerce_differential/main.ts",
+  "tests/link/json_coerce_stops/main.ts",
   "tests/link/json_optional_default/main.ts",
   "tests/link/json_ref/main.ts",
   "tests/link/json_rest/main.ts",
+  "tests/link/net_fetch_gzip_split_header/main.ts",
   "tests/link/net_grpc_buffer/main.ts",
+  "tests/link/net_hpack_repeat/main.ts",
+  "tests/link/net_hpack_repeat_f64/main.ts",
   "tests/link/net_http1_server_checked/main.ts",
+  "tests/link/net_http2_client/main.ts",
+  "tests/link/net_http2_client_errors/main.ts",
+  "tests/link/net_http2_client_errors_f64/main.ts",
+  "tests/link/net_http2_client_f64/main.ts",
   "tests/link/net_http2_end_stream/main.ts",
   "tests/link/net_http2_end_stream_f64/main.ts",
   "tests/link/net_http2_end_stream_h2c/main.ts",
   "tests/link/net_http2_end_stream_held/main.ts",
+  "tests/link/net_http3_file_date/main.ts",
+  "tests/link/net_http3_file_date_f64/main.ts",
   "tests/link/net_http3_server_ctor_timeout/main.ts",
   "tests/link/net_http3_server_listen_wide/main.ts",
   "tests/link/net_http3_server_refused_config/main.ts",
@@ -3238,23 +3287,36 @@ const EQLINES_TESTING = [
   "tests/link/net_http_server_stream_freed/main.ts",
   "tests/link/net_http_server_ws/main.ts",
   "tests/link/net_media_type/main.ts",
+  "tests/link/net_multipart/main.ts",
+  "tests/link/net_multipart_random/main.ts",
   "tests/link/net_multipart_read/main.ts",
   "tests/link/net_prefork_try_supervise/main.ts",
   "tests/link/net_proto_getsum/main.ts",
   "tests/link/net_quic_stream_ready/main.ts",
   "tests/link/net_quic_stream_ready_f64/main.ts",
   "tests/link/net_relay_grant_window/main.ts",
+  "tests/link/net_sse/main.ts",
+  "tests/link/net_static_slow_reader/main.ts",
   "tests/link/net_tls_rsa_server/main.ts",
+  "tests/link/net_url_encode/main.ts",
   "tests/link/net_websocket_batch/main.ts",
   "tests/link/region_file_io/main.ts",
+  "tests/link/schema_coerce/main.ts",
   "tests/link/schema_decode/main.ts",
   "tests/link/schema_discriminator/main.ts",
   "tests/link/schema_refs/main.ts",
   "tests/link/schema_unions/main.ts",
+  "tests/link/std_credential/main.ts",
+  "tests/link/std_credential_keychain/main.ts",
   "tests/link/std_gzip_into/main.ts",
+  "tests/link/std_gzip_small/main.ts",
   "tests/link/std_gzip_split_header/main.ts",
   "tests/link/std_gzip_window_codes/main.ts",
   "tests/link/std_host_byte_ring/main.ts",
+  "tests/link/std_host_datagram/main.ts",
+  "tests/link/std_host_datagram_wasm32/main.ts",
+  "tests/link/std_host_fetch/main.ts",
+  "tests/link/std_host_fetch_wasm32/main.ts",
   "tests/link/std_host_socket/main.ts",
   "tests/link/std_host_socket_wasm32/main.ts",
   "tests/link/std_sqlite_expr_depth/main.ts",
@@ -16711,6 +16773,18 @@ const DECLARED = [
     file: "exit",
     changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
     why: "the program imports nish/crypto/mlkem, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
+  // PQ signatures M1: nish/crypto/mldsa is new, so the seed refuses the programs that use it.
+  ...[
+    "tests/link/crypto_mldsa/main.ts",
+    "tests/link/crypto_mldsa_f64/main.ts",
+    "tests/link/crypto_mldsa_proven/main.ts",
+    "bench/crypto/mldsa/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "ML-DSA-65 verify in std/crypto/mldsa",
+    why: "the program imports nish/crypto/mldsa, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
   // PQ S3: the SHA-3 sponge is wiped with volatile stores (nish:secret's wipe),
   // so every program that links std/crypto/sha3 has a new sha3.ll.
@@ -35549,6 +35623,38 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // #3865: the TLS, certificate, JWT and Postgres checks, and the four link cases new with them.
+  {
+    program: "tests/link/std_postgres_sslmode/main.ts",
+    file: "exit",
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: it reads `PG_TARGET_BAD_SSLMODE`, which the reference's nish/net/postgres does not export, so only the candidate compiles it",
+  },
+  ...["jwt.ll", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_jwt_reuse/main.ts",
+    file,
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: `JwtVerifier` gains the private method `clearClaims`, which jwt.ll defines and main.ll declares, so the lines after it move",
+  })),
+  ...byFinding("TLS, certificate, JWT and Postgres checks follow their documented rules")(
+    "`selectTicket` reads at most `TLS_SERVER_MAX_IDENTITIES` identities, so its loop has a second condition and the labels and values after it renumber",
+    {
+      "tests/link/net_fetch_async_coding/main.ts": ["tls.ll"],
+      "tests/link/net_fetch_gzip_split_header/main.ts": ["tls.ll"],
+      "tests/link/net_hpack_repeat/main.ts": ["tls.ll"],
+      "tests/link/net_hpack_repeat_f64/main.ts": ["tls.ll"],
+      "tests/link/net_http3_file_date/main.ts": ["tls.ll"],
+      "tests/link/net_http3_file_date_f64/main.ts": ["tls.ll"],
+      "tests/link/net_sse_fetch/main.ts": ["tls.ll"],
+      "tests/link/net_static_slow_reader/main.ts": ["tls.ll"],
+      "tests/link/net_tls_psk_many/main.ts": ["tls.ll"],
+    }
+  ),
+  ...eqLinesF64("a case new in this change that imports nish/testing, whose `Suite.eqLines` counts the differing line's number as an `f64`", {
+    "tests/link/crypto_jwt_reuse/main.ts": ["testing.ll"],
+    "tests/link/crypto_pki_dns_constraint/main.ts": ["testing.ll"],
+    "tests/link/net_tls_psk_many/main.ts": ["testing.ll"],
+  }),
   // WP70 S2 (#2041): nish/json-recover is a module the seed's standard library lacks.
   ...["bench/std-json-recover.ts", "tests/link/std_json_recover/main.ts"].map((program) => ({
     program,
