@@ -822,34 +822,13 @@ const WINDOW_MUTANTS = [
     page: "window",
     field: "passes",
   },
-  {
-    guard: "the red of each pass's clear colour",
-    was: "clear.r = commands[at + 3];",
+  ...["r", "g", "b", "a"].map((channel, i) => ({
+    guard: `the ${channel} of each pass's clear colour`,
+    was: `clear.${channel} = commands[at + ${3 + i}];`,
     to: "",
     page: "window",
     field: "clears",
-  },
-  {
-    guard: "the green of each pass's clear colour",
-    was: "clear.g = commands[at + 4];",
-    to: "",
-    page: "window",
-    field: "clears",
-  },
-  {
-    guard: "the blue of each pass's clear colour",
-    was: "clear.b = commands[at + 5];",
-    to: "",
-    page: "window",
-    field: "clears",
-  },
-  {
-    guard: "the alpha of each pass's clear colour",
-    was: "clear.a = commands[at + 6];",
-    to: "",
-    page: "window",
-    field: "clears",
-  },
+  })),
   {
     guard: "the slot of each draw",
     was: "          slotOffsets,\n          commands[at + 3],",

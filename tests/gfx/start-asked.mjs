@@ -4,7 +4,7 @@
 // tests/gfx/checks/support.js in a process of its own over the page-gfx.mjs at
 // argv[2] (the real one or a mutant), as startGfx is async and the checks are
 // not; it prints one JSON line, each check's answer by name.
-import { fakePage, gfxModule } from "./fake-page.mjs"
+import { fakePage, gfxModule, settle } from "./fake-page.mjs"
 
 const { createGfxPasses, gfxSupport, startGfx } = await import(process.argv[2])
 
@@ -12,12 +12,6 @@ const got = {}
 let unhandled = 0
 process.on("unhandledRejection", () => unhandled++)
 
-/** Every settled promise's turn. */
-const settle = async () => {
-  for (let i = 0; i < 10; i++) {
-    await new Promise(setImmediate)
-  }
-}
 /** Records `name`'s answer, false for one whose test threw, left a rejection nobody awaits or was still waiting after a second. */
 const answer = async (name, test) => {
   unhandled = 0
@@ -30,12 +24,9 @@ const answer = async (name, test) => {
     got[name] = false
   }
 }
-/** A promise and what settles it. */
-const held = () => Promise.withResolvers()
-
 /** A GPU that keeps what requestAdapter was asked with, and answers when the test says. */
 const heldGpu = () => {
-  const adapter = held()
+  const adapter = Promise.withResolvers()
   const asked = []
   const requestAdapter = (options) => {
     asked.push(options)
@@ -48,7 +39,7 @@ const URL_OF_MODULE = "http://page.test/main.wasm"
 await answer("start: the adapter is asked for before the module has arrived, and for the fast GPU", async () => {
   const { canvas } = fakePage()
   const { asked, gpu } = heldGpu()
-  globalThis.fetch = () => held().promise
+  globalThis.fetch = () => Promise.withResolvers().promise
   startGfx(canvas, URL_OF_MODULE, { loader: { load: async () => null }, gpu })
   await settle()
   return asked.length === 1 && asked[0].powerPreference === "high-performance"
@@ -56,7 +47,7 @@ await answer("start: the adapter is asked for before the module has arrived, and
 await answer("start: a page's own powerPreference is the one startGfx asks with", async () => {
   const { canvas } = fakePage()
   const { asked, gpu } = heldGpu()
-  startGfx(canvas, URL_OF_MODULE, { loader: { load: () => held().promise }, gpu, powerPreference: "low-power" })
+  startGfx(canvas, URL_OF_MODULE, { loader: { load: () => Promise.withResolvers().promise }, gpu, powerPreference: "low-power" })
   await settle()
   return asked.length === 1 && asked[0].powerPreference === "low-power"
 })
@@ -182,7 +173,7 @@ const passPage = (refuses = "", compiler = {}) => {
     if (refuses.includes(code)) {
       scopes.at(-1).error ??= { message: `scope of ${code}` }
     }
-    const p = held()
+    const p = Promise.withResolvers()
     pending.set(code, p)
     return p.promise
   }

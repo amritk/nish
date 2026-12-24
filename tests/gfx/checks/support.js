@@ -135,8 +135,8 @@ const START_MUTANTS = [
   },
   {
     guard: "an error scope closed before another shader's opens",
-    was: "settledBuild(device.popErrorScope(), compiled, making, why);\n    const pipeline",
-    to: "settledBuild(Promise.resolve().then(() => device.popErrorScope()), compiled, making, why);\n    const pipeline",
+    was: '    device.popErrorScope(),\n    compiled?.error ?? "",',
+    to: '    Promise.resolve().then(() => device.popErrorScope()),\n    compiled?.error ?? "",',
     fails:
       "start: of shaders built side by side, only the one the device refuses is dead, with its own error",
   },

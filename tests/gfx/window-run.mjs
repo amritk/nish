@@ -23,7 +23,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { fakePage } from "./fake-page.mjs"
+import { fakePage, settle } from "./fake-page.mjs"
 
 const [file, dir, json] = process.argv.slice(2)
 const wanted = JSON.parse(json)
@@ -183,11 +183,6 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 }
 
-const settle = async () => {
-  for (let i = 0; i < 20; i++) {
-    await new Promise(setImmediate)
-  }
-}
 const errors = []
 const frames = []
 let threw = null

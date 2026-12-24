@@ -1098,14 +1098,27 @@ const compiledModule = (device, code) => {
 };
 
 /**
- * Waits for one shader's pipelines, `making`, its module `compiled` and its
- * error scope: the pipelines and `why` one failed, "" when none did. The first
- * reason is given of `why` already known, the compiler's, a pipeline's and the
- * scope's, as the compiler's names the line.
+ * Builds one shader in an error scope of its own. `start` runs whole between
+ * the scope's push and its pop, so builds side by side never catch each
+ * other's errors: it returns the shader's module `compiled` and the promises of
+ * its pipelines, `making`, and starts no pipeline before a call that can throw.
+ *
+ * @returns the pipelines and `why` one failed, "" when none did: the first of
+ *   what `start` threw, the compiler's error, a pipeline's and the scope's, as
+ *   the compiler's names the line
  */
-const settledBuild = async (scope, compiled, making, why) => {
+const scopedBuild = async (device, start) => {
+  let started = null;
+  let why = "";
+  device.pushErrorScope("validation");
+  try {
+    started = start();
+  } catch (e) {
+    why = String(e?.message ?? e);
+  }
+  const { compiled, making = [] } = started ?? {};
   const [scoped, error, ...results] = await Promise.all([
-    scope,
+    device.popErrorScope(),
     compiled?.error ?? "",
     ...making.map((p) => p.then((made) => ({ made }), (e) => ({ failed: String(e?.message ?? e) || "the shader did not build" }))),
   ]);
@@ -1151,8 +1164,7 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
   }
   let noColor = null;
   // Runs to its first await for every shader before any answers, so the browser
-  // compiles them side by side. No await parts a push of the error scope from
-  // its pop, or a scope would catch another shader's error.
+  // compiles them side by side.
   const build = async (id) => {
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
@@ -1164,11 +1176,7 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
     );
     const inWindow = format === PASS_FORMAT_WINDOW;
     const count = inWindow ? window.samples : ownSamples;
-    let compiled = null;
-    let making = [];
-    let why = "";
-    device.pushErrorScope("validation");
-    try {
+    const built = await scopedBuild(device, () => {
       const { vertex = "vs", fragment = "fs", buffers = [], cullMode = "none" } = meshes?.shader(s, id) ?? {};
       const source = `${start}:${end}`;
       if (!modules.has(source)) {
@@ -1178,7 +1186,7 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
         );
         modules.set(source, compiledModule(device, code));
       }
-      compiled = modules.get(source);
+      const compiled = modules.get(source);
       const { module } = compiled;
       const color = { format: inWindow ? window.format : passFormat(format, true) };
       let stage = { module, entryPoint: fragment, targets: [blend === null ? color : { ...color, blend }] };
@@ -1189,7 +1197,7 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
         stage = { module: noColor, entryPoint: "f", targets: [{ ...color, writeMask: 0 }] };
       }
       const wanted = inWindow ? [window.depth] : [...depths];
-      making = (own === 0 ? wanted : [own]).map(async (depth) => {
+      const making = (own === 0 ? wanted : [own]).map(async (depth) => {
         // A format or a compare that is none of the module's has no name
         // here, which createRenderPipeline refuses: the shader is dead.
         const depthStencil = {
@@ -1209,15 +1217,13 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
         });
         return [depth, pipeline];
       });
-    } catch (e) {
-      why = String(e?.message ?? e);
-    }
-    const { made, why: failed } = await settledBuild(device.popErrorScope(), compiled, making, why);
-    const pipeline = failed === "" ? new Map(made) : null;
+      return { compiled, making };
+    });
+    const pipeline = built.why === "" ? new Map(built.made) : null;
     const after = storage();
     after.GFX_PASS_SHADERS[at + 3] =
       pipeline === null ? PASS_SHADER_DEAD : PASS_SHADER_BUILT;
-    passErrorWrite(after.GFX_PASS_SHADER_ERRORS, id, failed);
+    passErrorWrite(after.GFX_PASS_SHADER_ERRORS, id, built.why);
     return pipeline;
   };
   return Promise.all(Array.from({ length: n }, (_, id) => build(id)));
@@ -1360,17 +1366,13 @@ const buildPassComputes = async (device, storage, storages, uniforms, stage) => 
     let made = null;
     let why = PASS_COMPUTE_NO_STORAGE;
     if (layout !== null) {
-      why = "";
-      let compiled = null;
-      let making = [];
-      device.pushErrorScope("validation");
-      try {
-        compiled = compiledModule(device, bytes(start, entryAt));
+      let group = null;
+      const built = await scopedBuild(device, () => {
+        const compiled = compiledModule(device, bytes(start, entryAt));
         const compute = { module: compiled.module, entryPoint: bytes(entryAt, end) };
-        making = [(async () => device.createComputePipelineAsync({ layout, compute }))()];
         // Every one is of the same buffers and layout, so it is made whether or
         // not the pipeline builds.
-        const group = device.createBindGroup({
+        group = device.createBindGroup({
           layout: groupLayout,
           entries: [
             ...storages.map((buffer, binding) => ({
@@ -1383,13 +1385,10 @@ const buildPassComputes = async (device, storage, storages, uniforms, stage) => 
             },
           ],
         });
-        made = { pipeline: null, group };
-      } catch (e) {
-        why = String(e?.message ?? e);
-      }
-      const built = await settledBuild(device.popErrorScope(), compiled, making, why);
+        return { compiled, making: [device.createComputePipelineAsync({ layout, compute })] };
+      });
       why = built.why;
-      made = why === "" ? { ...made, pipeline: built.made[0] } : null;
+      made = why === "" ? { pipeline: built.made[0], group } : null;
     }
     const after = storage();
     after.GFX_PASS_COMPUTES[at + 3] =
@@ -2448,15 +2447,15 @@ export const createGfxRenderer = ({
   const view = new Float32Array(8);
   let firstFrame = true;
 
-  // Begins a pass into `view` for the frame's own clear colour, and draws
-  // GFX_FRAMEBUFFER's pixels in it with `p` and `g` when `pixels`.
-  const cleared = (encoder, f, view, load, pixels, p, g) => {
+  // Begins a pass into `view` for the frame's own clear colour, and covers it
+  // with `p` and `g` when `quad`: GFX_FRAMEBUFFER's pixels, or an upscale.
+  const cleared = (encoder, f, view, load, quad, p, g) => {
     clear.r = f[0];
     clear.g = f[1];
     clear.b = f[2];
     clear.a = f[3];
     const pass = beginPass(encoder, view, undefined, load, "store", null, "store");
-    if (pixels) {
+    if (quad) {
       pass.setPipeline(p);
       pass.setBindGroup(0, g);
       pass.draw(6);
@@ -2562,10 +2561,7 @@ export const createGfxRenderer = ({
       );
       sprites?.draw(scenePass, frameRuns(s.GFX_RUNS, 0, sceneRuns).runs, true);
       scenePass.end();
-      const screen = cleared(encoder, f, out.createView(), "clear", false);
-      screen.setPipeline(dividedUpscale);
-      screen.setBindGroup(0, dividedUp);
-      screen.draw(6);
+      const screen = cleared(encoder, f, out.createView(), "clear", true, dividedUpscale, dividedUp);
       sprites?.draw(screen, frameRuns(s.GFX_RUNS, sceneRuns).runs, false);
       screen.end();
     } else if (passes === null) {
@@ -2620,13 +2616,9 @@ export const createGfxRenderer = ({
       if (ready) {
         replay(encoder, s, st[PASS_SPLIT], st[PASS_COMMANDS], sides);
       }
-      const screen = cleared(encoder, f, context.getCurrentTexture().createView(), "clear", false);
-      screen.setPipeline(passes.upscale);
-      screen.setBindGroup(
-        0,
-        upscaleGroup(ready ? st[PASS_PRESENT] : PASS_TARGET_SCENE),
-      );
-      screen.draw(6);
+      const shown = upscaleGroup(ready ? st[PASS_PRESENT] : PASS_TARGET_SCENE);
+      const canvas = context.getCurrentTexture().createView();
+      const screen = cleared(encoder, f, canvas, "clear", true, passes.upscale, shown);
       sprites?.draw(screen, frameRuns(s.GFX_RUNS, sceneRuns).runs, false);
       screen.end();
     }
