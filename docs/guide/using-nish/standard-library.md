@@ -278,6 +278,7 @@ shown).
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
 | [`nish/json-value`](#nishjson-value) | `JsonDocument`: any JSON document as a tree to read, change and write back, with every number kept exactly as written |
+| [`nish/json-recover`](#nishjson-recover) | `JsonRecoverReader`: a broken JSON document read past its errors, for a linter or an editor: every error with its range, and the tree of what could be read |
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
@@ -1858,6 +1859,93 @@ them, so walk a large object once with `keys` (or `keyAt`) and `at` rather than 
 `parseText` and the builders take one byte per character, so non-ASCII text
 differs from the native build there; `parse` over bytes reads the same both
 ways. Its security record is
+[docs/security/json.md](../../security/json.md).
+
+## `nish/json-recover`
+
+`JsonDocument` stops at the first thing wrong with a document. A linter or an
+editor has to say everything that is wrong with it, and still look at the rest.
+`JsonRecoverReader` reads on past every error, and answers the errors with
+their ranges and a tree of what it could read.
+
+<!-- nish:ok -->
+```ts
+import { jsonRecoverErrorName, JsonRecoverReader } from "nish/json-recover";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+
+export const main = (): i32 => {
+  const text = `{"name":"tea","size":,"tags":["green",],"name":"mate"}`;
+  const doc = new JsonDocument(new JsonLimits());
+  let root = doc.parseTextRanged(text);
+  if (root < 0) {
+    const reader = new JsonRecoverReader();
+    root = reader.read(text, doc);
+    for (let i: i32 = 0; i < reader.errorCount(); i += 1) {
+      const name = jsonRecoverErrorName(reader.errorCode(i));
+      console.log(`${reader.errorStart(i)}-${reader.errorEnd(i)} ${name}`);
+    }
+    // 21-22 ValueExpected
+    // 38-39 ValueExpected
+    // 40-46 DuplicateKey
+  }
+  if (root < 0) {
+    console.log(`nothing to look at: code ${root}`);
+    return 1;
+  }
+  console.log(doc.stringify(root)); // {"name":"mate","tags":["green"]}
+  return 0;
+};
+```
+
+Try the strict parser first, as here. A document it accepts never reaches the
+recovering reader. That parser refuses a repeated key unless you set
+`doc.duplicates = JSON_VALUE_DUPLICATE_LAST`; leave it as it is when repeats
+have to be reported.
+
+**The errors are the ones jsonc-parser 2.2 gives**, at the same offsets, as
+`@stoplight/json` passes them to Spectral. `errorCode(i)` is a
+`JSON_RECOVER_ERR_*` constant, `jsonRecoverErrorName` its jsonc-parser name, and
+`errorStart(i)` and `errorEnd(i)` its range in bytes. One mistake can be two
+errors: `{"a":1,}` is `PropertyNameExpected` and then `ValueExpected`, both at
+the brace. And some texts the strict parser refuses have no error, as with
+jsonc-parser: a vertical tab, a form feed or a Unicode space between tokens is
+white space here, and a string need not be valid UTF-8.
+
+**The tree holds only what has a value.** `size` above is not in the object,
+and a missing array element is not in its array, so the ones after it move
+down by one. The values and keys keep their source ranges, as
+`parseTextRanged` gives them. `read` answers a negative code, and no root,
+for a text with no value at all (`JSON_RECOVER_ERR_NO_VALUE`), one that is
+longer than the document's `maxTotalBytes`, one with more values, or more keys,
+than its `maxValues`, or one that nests too deeply. The errors found up to
+there, repeated keys among them, are listed all the same.
+
+**A repeated key** is a `DuplicateKey` at the repeat. The object keeps the last
+value, at the place of the first. `@stoplight/json` moves the key to the end of
+the object instead, so a program that walks members in order can see another
+order than Spectral does.
+
+**Comments** are skipped, and each is an error unless you set
+`reader.comments = true`, as Spectral does. A trailing comma is an error either
+way.
+
+**Two limits** are the reader's own. Arrays and objects nest at most
+`maxDepth` deep, which is 64 unless you set it lower. It cannot go higher; the
+container that is one too deep is the last error, `TooDeep`, unless `maxErrors`
+came first, and `read` answers `JSON_RECOVER_ERR_DEPTH`. jsonc-parser has no
+limit, so it reads documents this reader stops in. And `maxErrors`, 65,536 at
+first, is how many errors are kept. Those past it are counted in `dropped`, and
+the tree is the same. Of the document's own limits the reader keeps
+`maxTotalBytes` and `maxValues`; those on the length of one string or number
+and on the depth are not looked at.
+
+Keep one reader and one document for many texts. Both keep the memory they have
+grown to and use it again, so reading the same text again and again takes no
+more.
+
+`read` takes a `string`. Under Node, where a string is UTF-16, it expects one
+byte in each character, as `parseText` does. Its security record is
 [docs/security/json.md](../../security/json.md).
 
 ## `nish/json-number`
