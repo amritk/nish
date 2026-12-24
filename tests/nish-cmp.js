@@ -35762,13 +35762,7 @@ const DECLARED = [
     ["tests/link/net_http2_client_f64/main.ts", "checks.ll"],
     ["tests/link/net_http2_client_f64/main.ts", "net_http2_client_peer.ll"],
     ["tests/link/net_http2_client_f64/main.ts", "net_http2_peer.ll"],
-    ["tests/link/net_http3_file_date/main.ts", "checks.ll"],
-    ["tests/link/net_http3_file_date/main.ts", "main.h"],
-    ["tests/link/net_http3_file_date/main.ts", "peer.ll"],
     ["tests/link/net_http3_file_date/main.ts", "record.ll"],
-    ["tests/link/net_http3_file_date_f64/main.ts", "checks.ll"],
-    ["tests/link/net_http3_file_date_f64/main.ts", "main.h"],
-    ["tests/link/net_http3_file_date_f64/main.ts", "peer.ll"],
     ["tests/link/net_http3_file_date_f64/main.ts", "record.ll"],
     ["tests/link/net_http_fetch/main.ts", "coding.ll"],
     ["tests/link/net_sse_fetch/main.ts", "fetch.ll"],
@@ -35793,6 +35787,117 @@ const DECLARED = [
     changelog: "BufferPool.give and giveSecret answer false for a misused give",
     why: "the methods that give a borrowed buffer back (`Http2Connection.giveInput`, `TlsRecordReader.reset` and their siblings) return a boolean, and `QuicStreams` gains a field that records a refused give, so each module that declares them, lays that class out or prints it in a header moves and renumbers",
   })),
+  // Two causes at once, and neither alone is the whole difference: this change's
+  // `QuicStreams` field, and #3949's `Http3Server` batch fields, which the
+  // 0.75.0 seed's std/ lacks.
+  ...[
+    ["tests/link/net_http3_file_date/main.ts", "checks.ll"],
+    ["tests/link/net_http3_file_date/main.ts", "main.h"],
+    ["tests/link/net_http3_file_date/main.ts", "peer.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "checks.ll"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "main.h"],
+    ["tests/link/net_http3_file_date_f64/main.ts", "peer.ll"],
+    ["tests/link/net_http3_server_bad_config/main.ts", "loopback.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "loopback.ll"],
+    ["tests/link/net_relay/main.ts", "open.ll"],
+    ["tests/link/net_relay_f64/main.ts", "open.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`QuicStreams` gains a field that records a refused give, and `Http3Server` gains the fields that hold a batch of sends (#3949), so each module that lays the two out or prints them in a header moves and renumbers",
+  })),
+  // A case new in this change. The reference builds it against its own std/, so
+  // each file differs as `tests/link/net_relay`'s file of that name does.
+  ...[
+    "buffer-pool.ll",
+    "main.h",
+    "main.ll",
+    "net_webtransport_peer.ll",
+    "record.ll",
+    "relay.ll",
+    "rig.ll",
+    "webtransport.ll",
+  ].map((file) => ({
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a relay case new in this change: the reference's std/ has a give that panics, no `QuicStreams` field for a refused give and no batch fields in `Http3Server` (#3949), so the pool, the modules that give and the modules that lay those classes out all differ",
+  })),
+  {
+    program: "examples/relay/main.ts",
+    file: "exit",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "the relay drops its --allow-panics opt-out, and the reference's `openHttp3Server`, `Http3Server.receive` and `Http3Server.flush` can panic, so its strict build refuses the program",
+  },
+  // #3951's own difference, in the programs its list does not name.
+  ...eqLinesF64(
+    "`Suite.eqLines` counts the differing line's number as an `f64`, so testing.ll converts, adds and prints it as a double (#3747)",
+    Object.fromEntries(
+      [
+        "tests/link/crypto_base64url_range/main.ts",
+        "tests/link/crypto_base64url_range_long_f64/main.ts",
+        "tests/link/crypto_pki_public_suffix/main.ts",
+        "tests/link/json_coerce/main.ts",
+        "tests/link/json_coerce_differential/main.ts",
+        "tests/link/json_coerce_stops/main.ts",
+        "tests/link/net_fetch_gzip_split_header/main.ts",
+        "tests/link/net_hpack_repeat/main.ts",
+        "tests/link/net_hpack_repeat_f64/main.ts",
+        "tests/link/net_http2_client/main.ts",
+        "tests/link/net_http2_client_errors/main.ts",
+        "tests/link/net_http2_client_errors_f64/main.ts",
+        "tests/link/net_http2_client_f64/main.ts",
+        "tests/link/net_http3_file_date/main.ts",
+        "tests/link/net_http3_file_date_f64/main.ts",
+        "tests/link/net_multipart/main.ts",
+        "tests/link/net_multipart_random/main.ts",
+        "tests/link/net_relay_no_poll/main.ts",
+        "tests/link/net_sse/main.ts",
+        "tests/link/net_url_encode/main.ts",
+        "tests/link/std_credential/main.ts",
+        "tests/link/std_credential_keychain/main.ts",
+        "tests/link/std_gzip_small/main.ts",
+        "tests/link/std_host_datagram/main.ts",
+        "tests/link/std_host_datagram_wasm32/main.ts",
+        "tests/link/std_host_fetch/main.ts",
+        "tests/link/std_host_fetch_wasm32/main.ts",
+      ].map((program) => [program, ["testing.ll"]])
+    )
+  ),
+  // Compared only under `--no-sidecars`: the default run reports these programs
+  // as refused by both for their sidecars.
+  ...eqLinesF64(
+    "`Suite.eqLines` counts the differing line's number as an `f64`, so testing.ll converts, adds and prints it as a double (#3747)",
+    Object.fromEntries(
+      [
+        "tests/cases/signals_api/main.ts",
+        "tests/cases/signals_depth/main.ts",
+        "tests/cases/signals_effects/main.ts",
+        "tests/cases/signals_graph/main.ts",
+        "tests/cases/signals_guards/main.ts",
+        "tests/cases/signals_misuse/main.ts",
+        "tests/cases/signals_regress/main.ts",
+        "tests/cases/signals_scopes/main.ts",
+        "tests/cases/signals_strings/main.ts",
+        "tests/cases/signals_text/main.ts",
+        "tests/cases/signals_upstream/main.ts",
+        "tests/cases/ui_app_events/main.ts",
+        "tests/cases/ui_app_frame/main.ts",
+        "tests/link/net_static_slow_reader/main.ts",
+        "tests/link/schema_coerce/main.ts",
+      ].map((program) => [program, ["testing.ll"]])
+    )
+  ),
+  // #3957's own difference, compared only under `--no-sidecars` as above.
+  ...["bench/std-ui-app.ts", "tests/cases/ui_app_events/main.ts", "tests/cases/ui_app_frame/main.ts"].map(
+    (program) => ({
+      program,
+      file: "clock.ll",
+      changelog: GFX_WINDOW_PASS,
+      why: "nish/gfx/clock's GFX_APP grows from 16 slots to 19 for the window's samples, depth and sRGB, and the module gains the check of those options, so its IR changes",
+    })
+  ),
 ]
 
 /**

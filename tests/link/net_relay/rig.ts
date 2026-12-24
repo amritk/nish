@@ -52,7 +52,6 @@ export const rigRelaySocket = (): i32 => {
   return fd === RIG_NO_OFFLOAD ? udpBind("127.0.0.1", n32(0), n32(0)) : fd;
 };
 
-
 /** The caps of a small relay that logs nothing. */
 export const small = (): RelayConfig => {
   const config = new RelayConfig();
