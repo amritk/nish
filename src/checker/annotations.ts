@@ -653,13 +653,16 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   // A class or interface: one this module declares or imports. A name that is
   // imported but not yet bound resolves provisionally, exactly as stage0 does,
   // and pass 1b rejects it if it turns out to name a function or a constant.
+  // The provisional type is the exported name's: that is the symbol an exported
+  // class carries, whatever `as` calls it here.
   if (ctx.program.typeNames.has(name)) {
     const struct = ctx.program.struct(name)
     if (struct !== null) {
       return struct.type
     }
     ctx.program.importsUsedAsTypes.add(name)
-    return ctx.table.structOf(name)
+    const imported = ctx.program.importNamed(name)
+    return ctx.table.structOf(imported !== null ? imported.importedName : name)
   }
 
   if (simdLaneType(name) !== T_ERROR || simdMaskWidth(name) > 0) {
