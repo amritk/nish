@@ -35642,6 +35642,38 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // #3865: the TLS, certificate, JWT and Postgres checks, and the four link cases new with them.
+  {
+    program: "tests/link/std_postgres_sslmode/main.ts",
+    file: "exit",
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: it reads `PG_TARGET_BAD_SSLMODE`, which the reference's nish/net/postgres does not export, so only the candidate compiles it",
+  },
+  ...["jwt.ll", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_jwt_reuse/main.ts",
+    file,
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: `JwtVerifier` gains the private method `clearClaims`, which jwt.ll defines and main.ll declares, so the lines after it move",
+  })),
+  ...byFinding("TLS, certificate, JWT and Postgres checks follow their documented rules")(
+    "`selectTicket` reads at most `TLS_SERVER_MAX_IDENTITIES` identities, so its loop has a second condition and the labels and values after it renumber",
+    {
+      "tests/link/net_fetch_async_coding/main.ts": ["tls.ll"],
+      "tests/link/net_fetch_gzip_split_header/main.ts": ["tls.ll"],
+      "tests/link/net_hpack_repeat/main.ts": ["tls.ll"],
+      "tests/link/net_hpack_repeat_f64/main.ts": ["tls.ll"],
+      "tests/link/net_http3_file_date/main.ts": ["tls.ll"],
+      "tests/link/net_http3_file_date_f64/main.ts": ["tls.ll"],
+      "tests/link/net_sse_fetch/main.ts": ["tls.ll"],
+      "tests/link/net_static_slow_reader/main.ts": ["tls.ll"],
+      "tests/link/net_tls_psk_many/main.ts": ["tls.ll"],
+    }
+  ),
+  ...eqLinesF64("a case new in this change that imports nish/testing, whose `Suite.eqLines` counts the differing line's number as an `f64`", {
+    "tests/link/crypto_jwt_reuse/main.ts": ["testing.ll"],
+    "tests/link/crypto_pki_dns_constraint/main.ts": ["testing.ll"],
+    "tests/link/net_tls_psk_many/main.ts": ["testing.ll"],
+  }),
   // WP70 S2 (#2041): nish/json-recover is a module the seed's standard library lacks.
   ...["bench/std-json-recover.ts", "tests/link/std_json_recover/main.ts"].map((program) => ({
     program,
