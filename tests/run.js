@@ -3666,7 +3666,7 @@ if (dealtHere("termIo")) {
     // draw in ascii, whose frames are small enough to keep both openings. The stage
     // run pauses before F4 so the reopened stage can be held to the one it left;
     // 120 frames is past the title's outro at any rate the relay draws. The play and
-    // stage runs skip the opening (the help falling apart) with a space at frame 2,
+    // stage runs skip the opening (the wall being carved) with a space at frame 2,
     // so the title is up by frame 5. Each run keeps its settings in a config
     // directory of its own, never the real `~/.config/nish/break`.
     const configs = [0, 1, 2].map(() => fs.mkdtempSync(path.join(os.tmpdir(), "nish-break-config-")))

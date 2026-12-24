@@ -430,6 +430,115 @@ const testEffects = (t: Suite): void => {
   t.ok("the shockwave is drawn at low effects", pixels[79 * 320 + 249] !== pixels[79 * 320 + 200])
 }
 
+/** The red, green and blue of `colour` added up: how light it is. */
+const lightness = (colour: i32): i32 => ((colour >> 16) & 255) + ((colour >> 8) & 255) + (colour & 255)
+
+/** A brick lights small and near white, then settles at its size and colour. */
+const testPop = (t: Suite): void => {
+  const brick: i32 = 21 * 16 + 8
+  const intro = newBreakIntro(toI64(7))
+  runOut(intro, 4)
+  const first = frameOf(intro)
+  const beside: i32 = (6 + 21 * 8 + 4) * 320 + 8 * 20 + 2
+  t.ok("a brick lights from its middle", brickPixel(first, brick) !== 0x05040c && first.pixelData()[beside] === 0x05040c)
+  runOut(intro, 56)
+  const settled = frameOf(intro)
+  t.ok("and grows to its edges", settled.pixelData()[beside] !== 0x05040c)
+  t.ok("fading from white to its colour", lightness(brickPixel(first, brick)) > lightness(brickPixel(settled, brick)) + 60)
+}
+
+/** An intro just before step 231 with one lower brick standing, centred on (170, 106), and one ball. */
+const lone = (x: f64, y: f64, vx: f64, vy: f64): BreakIntro => {
+  const intro = newBreakIntro(toI64(5))
+  runOut(intro, 230)
+  for (let i: i32 = TITLE_BRICKS; i < intro.brokenAt.length; i++) {
+    intro.brokenAt[i] = i === 200 ? -1 : 0
+  }
+  intro.chips.clear()
+  intro.sparks.clear()
+  intro.shake = 0.0
+  intro.ballCount = 1
+  const ball = intro.balls[0]
+  ball.x = x
+  ball.y = y
+  ball.vx = vx
+  ball.vy = vy
+  runOut(intro, 1)
+  return intro
+}
+
+/** A ball turns back off the side of a brick it meets, and the brick throws its pieces and shakes the screen. */
+const testBounce = (t: Suite): void => {
+  const side = lone(156.0, 106.0, 300.0, 150.0)
+  t.ok("a ball turns back off a brick's side", side.balls[0].vx < 0.0 && side.balls[0].vy > 0.0)
+  t.ok("which breaks", side.brokenAt[200] === 231)
+  t.eqI32("into 4 chips", alive(side.chips.lives), 4)
+  t.eqI32("and 5 sparks", alive(side.sparks.lives), 5)
+  t.ok("and shakes the screen by 0.6", side.shake > 0.5 && side.shake < 0.6)
+  const under = lone(170.0, 114.0, 150.0, -300.0)
+  t.ok("a ball turns back off a brick's underside", under.balls[0].vx > 0.0 && under.balls[0].vy > 0.0)
+}
+
+/** How fast the first ball is going. */
+const speedOf = (intro: BreakIntro): f64 => {
+  const ball = intro.balls[0]
+  return Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+}
+
+/** The balls speed up from 230 to 480 between 0.60 s and 2.20 s. */
+const testSpeed = (t: Suite): void => {
+  const intro = newBreakIntro(toI64(9))
+  runOut(intro, 74)
+  t.ok("the first ball enters at about 230", speedOf(intro) > 229.0 && speedOf(intro) < 236.0)
+  runOut(intro, 94)
+  t.ok("is halfway to 480 at 1.40 s", speedOf(intro) > 354.0 && speedOf(intro) < 356.0)
+  runOut(intro, 132)
+  t.ok("and stays at 480 from 2.20 s", speedOf(intro) > 479.9 && speedOf(intro) < 480.1)
+}
+
+/** The pixels one ball at rest covers at step `tick`, at low effects. */
+const ballPixels = (tick: i32): i32 => {
+  const intro = bare(0)
+  intro.tick = tick
+  const none = frameOf(intro)
+  intro.ballCount = 1
+  const ball = intro.balls[0]
+  ball.x = 100.5
+  ball.y = 130.5
+  return differing(frameOf(intro), none)
+}
+
+/** The balls shrink away from 2.80 s to 3.30 s, and what moves is drawn between its last two steps. */
+const testMoving = (t: Suite): void => {
+  const whole = ballPixels(330)
+  const half = ballPixels(366)
+  t.eqI32("a ball is whole until 2.80 s", ballPixels(336), whole)
+  t.ok("and half gone by 3.05 s", half > 0 && half * 2 < whole)
+
+  const intro = bare(0)
+  intro.tick = 330
+  intro.ballCount = 1
+  const ball = intro.balls[0]
+  ball.prevX = 100.5
+  ball.x = 120.5
+  ball.prevY = 130.5
+  ball.y = 130.5
+  const fb = blank(320, 180)
+  drawBreakIntro(intro, fb, 0.5)
+  const pixels = fb.pixelData()
+  t.eqI32("a ball is drawn halfway between two steps", pixels[130 * 320 + 110], 0xffffff)
+  t.ok("and not where it ends", pixels[130 * 320 + 120] !== 0xffffff)
+
+  // By step 345 the ring and the fade are over, so only the chips move.
+  const full = newBreakIntro(toI64(5))
+  runOut(full, 288)
+  intro.ballCount = 0
+  intro.tick = 345
+  intro.chips = full.chips
+  drawBreakIntro(intro, fb, 0.0)
+  t.ok("chips move between two steps", differing(fb, frameOf(intro)) > 0)
+}
+
 /** Every size of framebuffer, at both effects settings, through a whole run; and steps past the end. */
 const testDraw = (t: Suite): void => {
   const tiny = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
@@ -466,6 +575,10 @@ export const main = (): number => {
   testSounds(t)
   testSame(t)
   testEffects(t)
+  testPop(t)
+  testBounce(t)
+  testSpeed(t)
+  testMoving(t)
   testDraw(t)
   return t.done()
 }

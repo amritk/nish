@@ -91,7 +91,8 @@ export const main = (): number => {
   const stats = new TermStats()
 
   t.eqI32("starts in the intro", d.scene, SCENE_INTRO)
-  t.ok("the intro steps", idle(d, input, 40))
+  // Far enough in for the balls, their pieces and the shockwave all to be on screen.
+  t.ok("the intro steps", idle(d, input, 270))
   const intro: u32 = frame(d, fb, stats, "intro")
   t.ok("F4 keeps the step going", tap(d, input, KEY_F4))
   t.eqBool("and asks for no reopening", d.reopen, false)

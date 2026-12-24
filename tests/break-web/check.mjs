@@ -1125,7 +1125,7 @@ const hashFrame = (game) => {
   }
   const frame = () => hashFrame(game)
   const seen = {}
-  idle(40)
+  idle(270)
   seen.intro = frame()
   tap(F4)
   tap(SPACE)
