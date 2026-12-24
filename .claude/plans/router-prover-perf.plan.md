@@ -19,7 +19,7 @@ stages:
   - id: rp-s2-loops
     title: Router perf S2 — loop-carried bounds in while loops and conjunctive conditions
     goal: The prover keeps a loop counter's bound across a while loop whose condition is a conjunction, and bounds a counter that rises at most once per pass by the loop variable's range, so the router's segments, end and length guards are proved.
-    verification: node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
+    verification: node tests/run.js performance && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
     issue: 2222
     todos:
       - id: rp-s2-passbound
@@ -37,7 +37,7 @@ stages:
   - id: rp-s3-exit-facts
     title: Router perf S3 — facts that cross a call (callee exit facts)
     goal: A private method or module-local function whose every return leaves a fact on a field or out-parameter it writes lets the caller assume that fact after the call, so match, descend and staticRoute stop re-checking what enter() just established.
-    verification: node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
+    verification: node tests/run.js performance && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/nish-cmp.js && bash scripts/bootstrap.sh --verify
     issue: 2223
     todos:
       - id: rp-s3-design
@@ -302,6 +302,7 @@ For each `src/` stage, before pushing:
 ```bash
 npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
 node tests/run.js performance
+node tests/run.js selfhost
 WASI_SYSROOT=/usr node tests/run.js wasi
 node tests/run.js std-panics
 node tests/run.js instructions

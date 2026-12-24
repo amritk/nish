@@ -9,7 +9,7 @@ stages:
     issue: 2525
     title: Prove under --link what the open-world build proves
     goal: A std site proven in a program's open-world build is proven in its closed-world --link build, and the 15 unowned json entries leave tests/downstream-report/known.json
-    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
+    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/run.js selfhost && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
     todos:
       - id: gap-root-cause
         content: Find which pass drops the proof under --link for jsonHex4, jsonTokDigitsExceed and bytesUtf8End — see Prove under --link what the open-world build proves
@@ -59,7 +59,7 @@ stages:
     issue: 2515
     title: Prove setU32LE's window under the same guard getU32LE passes
     goal: A setU32LE call under b.length >= 4 at offset 0 compiles with --deny-panics, as the matching getU32LE call does
-    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance
+    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/run.js selfhost
     todos:
       - id: setu32le-prove
         content: Teach src/analysis/bounds.ts to discharge the setU32LE window the getU32LE window already discharges — see Prove setU32LE's window under the same guard getU32LE passes

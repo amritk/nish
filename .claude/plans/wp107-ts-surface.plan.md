@@ -611,6 +611,7 @@ npm run lint:dead
 node docs/check-links.mjs
 node tests/run.js <each case the stage adds>
 node tests/run.js performance
+node tests/run.js selfhost
 node bench/run.mjs --instructions --check
 WASI_SYSROOT=/usr node tests/run.js wasi
 NISH=build/nish bash docs/cookbook/regen.sh --check
