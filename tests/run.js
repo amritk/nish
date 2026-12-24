@@ -49312,12 +49312,13 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
       ["nested", 'import { shout } from "./shout.ts"\nexport const size = (n: i32): i32 => shout(n).length\n', ["shout", "1"], '["HEY","HEY"]', { arena: true, crosses: true }],
       ["summed", 'import { total } from "./total.ts"\nexport const three = (): i32 => total([1, 2])\n', ["total", "i32[1,2,3]"], "[6,6]", { arena: true, crosses: true }],
       // It carries neither a standard module's exports nor an export whose signature it
-      // skips (a string argument, an array with no typed array), so neither links a helper
+      // skips (a string argument, an array with no typed array, a class, a callback, a nullable
+      // type), so neither links a helper
       // (`library` has the arena because `base64Encode` allocates in it).
       ["library", 'import { base64Encode } from "nish/base64"\nexport const size = (n: i32): i32 => {\n  const text = base64Encode([1, 2, 3])\n  return text === null ? 0 : text.length + (n % 2)\n}\n', ["size", "3"], "[5,5]", { arena: true, crosses: false }, ["--allow-panics"]],
       [
         "skipped",
-        "export const same = (n: i32): i32 => n\nexport const len = (s: string): i32 => s.length\nexport const up = (s: string): string => s\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string): i32 => xs.length\n",
+        "export const same = (n: i32): i32 => n\nexport const len = (s: string): i32 => s.length\nexport const up = (s: string): string => s\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string): i32 => xs.length\nexport class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\nexport const wrap = (xs: i32[]): Point => new Point(xs.length)\nexport const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\nexport const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\nexport const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n",
         ["same", "5"],
         "[5,5]",
         { arena: false, crosses: false },
@@ -53370,6 +53371,53 @@ if (!only || "wasm-size".includes(only)) {
           { encoding: "utf8", env: bare }
         ).stderr
       )
+    // A module whose string or array exports are all ones the loader skips passes no value
+    // to the page, so it is held to the page ceiling, 1,024 bytes as the owner set it (#1953),
+    // with runtime-wasm.c named and without. The compiler must ask the loader's own rule
+    // (`wasmSkipReason`) for that: a signature only one of them counts links the crossing
+    // runtime for nothing. `plain` is the export the loader does carry.
+    const point = "export class Point {\n  x: i32\n  constructor(x: i32) {\n    this.x = x\n  }\n}\n"
+    for (const [stem, what, source] of [
+      ["skip-class-in", "a class parameter beside an array", `${point}export const shift = (p: Point, xs: i32[]): i32 => (xs.length > 0 ? xs[0] : p.x)\n`],
+      ["skip-class-out", "a class result beside an array", `${point}export const wrap = (xs: i32[]): Point => new Point(xs.length)\n`],
+      ["skip-null-array", "a `T[] | null` result", "export const pick = (xs: i32[]): i32[] | null => (xs.length > 0 ? xs : null)\n"],
+      ["skip-null-string", "a `string | null` parameter beside an array", "export const named = (xs: i32[], s: string | null): i32 => (s === null ? xs.length : s.length)\n"],
+      ["skip-callback", "a callback parameter beside an array", "export const apply = (xs: i32[], f: (n: i32) => i32): i32 => f(xs.length)\n"],
+    ]) {
+      const at = (name) => path.join(dir, `${stem}${name}`)
+      fs.writeFileSync(at(".ts"), `export const plain = (n: i32): i32 => n\n${source}`)
+      const compiled = ["1", "2"].map((m) =>
+        spawnNish(
+          [at(".ts"), "--target", "wasm32", "--memories", m, "--emit-dts", at(`.${m}.d.ts`), "-o", at(`.${m}.ll`)],
+          { cwd: root, encoding: "utf8", timeout: 120000 }
+        )
+      )
+      const failed = compiled.find((r) => r.status !== 0)
+      for (const [how, named] of [
+        ["named", ["runtime/runtime-wasm.c"]],
+        ["not named", []],
+      ]) {
+        const linked =
+          failed === undefined
+            ? ["1", "2"].map((m) => link([at(`.${m}.ll`), ...named], ["-o", at(`.${m}.wasm`), "--profile", "wasm-host", "--memories", m], stubbed(true)))
+            : [failed]
+        const bad = linked.find((r) => r.status !== 0)
+        const [one, two] = bad === undefined ? ["1", "2"].map((m) => fs.readFileSync(at(`.${m}.wasm`))) : [Buffer.alloc(0), Buffer.alloc(0)]
+        const names = bad === undefined ? WebAssembly.Module.exports(new WebAssembly.Module(two)).map((e) => e.name) : []
+        // The loader's side: it writes `plain` and not the skipped export.
+        const loader = bad === undefined ? fs.readFileSync(at(".2.mjs"), "utf8") : ""
+        const skips = /\bplain\b/.test(loader) && !/\b(?:shift|wrap|pick|named|apply)\b/.test(loader)
+        check(
+          `wasm-size: a module whose only array export has ${what} grows ${two.length - one.length} bytes over its one-memory ${one.length}, runtime-wasm.c ${how}, at most 1024`,
+          bad === undefined &&
+            skips &&
+            names.includes("nish_memory_bytes") &&
+            !names.includes("nish_exchange") &&
+            two.length - one.length <= 1024,
+          bad === undefined ? `loader skips it: ${skips}\nexports: ${names.join(", ")}` : shown(bad)
+        )
+      }
+    }
     let checkedSwitch = false
     for (const { src, runtime, host: hostModule, modules: several = false, memory, crosses, ...ceilings } of WASM_HOST_SIZE_BUDGETS) {
       const stem = path.basename(src, ".ts")

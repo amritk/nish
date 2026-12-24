@@ -250,6 +250,8 @@ import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
+import { typedView } from "../interop/abi"
+import { wasmSkipReason } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
 
@@ -286,16 +288,8 @@ import {
   accessAlign,
   isForeignBuffer,
   isHostWindow,
-  K_ARRAY,
-  T_F32,
-  T_F64,
   T_I32,
-  T_I64,
   T_STRING,
-  T_U16,
-  T_U32,
-  T_U64,
-  T_U8,
   T_VOID,
   TypeTable,
 } from "../checker/types"
@@ -387,38 +381,6 @@ export const crossesMemories = (opts: Options): boolean => {
 export const crossesPage = (opts: Options): boolean => buildsPageModule(opts) && crossesMemories(opts)
 
 /**
- * The element size in bytes of an exported array the page reads as a typed
- * array, 0 for any other type: the same element types `typedView` maps in
- * `src/interop/abi.ts`, spelled here so the emitter does not import the
- * interop modules into every program that compiles it.
- */
-const lentElemSize = (table: TypeTable, t: i32): i32 => {
-  if (table.kindOf(t) !== K_ARRAY) {
-    return 0
-  }
-  switch (table.kindOf(table.refOf(t))) {
-    case T_U8:
-      return 1
-    case T_U16:
-      return 2
-    case T_I32:
-    case T_U32:
-    case T_F32:
-      return 4
-    case T_I64:
-    case T_U64:
-    case T_F64:
-      return 8
-    default:
-      return 0
-  }
-}
-
-/** Whether `t` is an array the page has no typed array for (`boolean[]`, `string[]`). */
-const unviewable = (table: TypeTable, t: i32): boolean =>
-  table.kindOf(t) === K_ARRAY && lentElemSize(table, t) === 0
-
-/**
  * WP59 S3: whether the loader lists `sig`: a function the build describes to
  * its host (`FunctionSig.described`: the root package's own, so no std or
  * dependency function) that is an external symbol (every one under
@@ -429,17 +391,13 @@ const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
   sig.described && !privateAbi(opts, sig.exported)
 
 /**
- * WP59 S3: whether the loader may carry `sig` to the page. A string argument
- * or an array the page has no typed array for keeps a function off the bridge
- * (`wasmSkipReason` in `src/interop/wasm.ts`), so none of its values cross.
- * This may let through a signature the loader skips (a class), which costs
- * only its helpers' bytes; it must never stop one the loader carries, which
- * would break the page.
+ * WP59 S3: whether the loader carries `sig` to the page. It asks the loader's
+ * own rule (`wasmSkipReason` in `src/interop/wasm.ts`, whose last argument
+ * only words the reason), so a module links the crossing helpers its loader
+ * calls and no others.
  */
 const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
-  listedToPage(opts, sig) &&
-  !sig.paramTypes.some((type) => type === T_STRING || unviewable(table, type)) &&
-  !unviewable(table, sig.returnType)
+  listedToPage(opts, sig) && wasmSkipReason(table, sig, new StringSet()).length === 0
 
 export class Emitter {
   program: CheckedProgram
@@ -2059,13 +2017,13 @@ export class Emitter {
         continue
       }
       for (const type of sig.paramTypes) {
-        if (lentElemSize(this.table, type) !== 0) {
+        if (typedView(this.table, type) !== null) {
           argIn = true
         }
       }
       if (sig.returnType === T_STRING) {
         stringOut = true
-      } else if (lentElemSize(this.table, sig.returnType) !== 0) {
+      } else if (typedView(this.table, sig.returnType) !== null) {
         arrayOut = true
       }
     }
@@ -2115,10 +2073,11 @@ export class Emitter {
     }
     let elem = 0
     if (type !== T_STRING) {
-      elem = lentElemSize(this.table, type)
-      if (elem === 0) {
+      const view = typedView(this.table, type)
+      if (view === null) {
         return
       }
+      elem = view.elemSize
     }
     const ty = this.llvm(type)
     const bytes = ty === "i8*" ? result : this.fn.emitValue(`bitcast ${ty} ${result} to i8*`)
