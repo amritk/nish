@@ -108,7 +108,7 @@ Reuses #2525.
 1. Reproduce with `jsonHex4` alone: a program calling `jsonField` once, built with and without `--link exe`, and `--emit-panics` on each. Bisect which input to `takesEntryFacts` or which entry join differs, and find the fact the closed-world walk lacks at `std/json.ts:419`.
 2. Fix it in `src/analysis/ranges.ts`, `src/checker/visibility.ts` or `src/analysis/bounds.ts` so an entry fact only adds to what a body proves on its own. Treat the `std/bytes.ts` and `jsonTokDigitsExceed` sites as the same bug until shown otherwise; a second cause gets its own todo here.
 3. Drop the 15 `unowned` entries from `tests/downstream-report/known.json`; the remaining entries are #2493's.
-4. A `src/` change: run `wasi` and `performance` (NL9007 ratchet), regenerate `tests/self/goldens/checked/`, rerun the cookbook check, and add `DECLARED` entries to `tests/nish-cmp.js` for any corpus program whose IR moves.
+4. A `src/` change: run `wasi` and `selfhost` (NL9007 ratchet), regenerate `tests/self/goldens/checked/`, rerun the cookbook check, and add `DECLARED` entries to `tests/nish-cmp.js` for any corpus program whose IR moves.
 
 ## Measure std panics under a closed-world link
 

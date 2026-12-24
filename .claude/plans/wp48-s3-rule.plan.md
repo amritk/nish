@@ -193,7 +193,7 @@ tighten the rule further or stop and report, never widen the band.
 - **Goldens.** Regenerate them: `node tests/self/goldens.js --update`, and
   `node tests/differential/goldens.js --update` for any new positive case.
 - **Test runs.** Run `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`)
-  and `node tests/run.js performance`, and read the skip line. A new
+  and `node tests/run.js selfhost`, and read the skip line. A new
   NL9007 in `src/` fails the ratchet.
 
 ### Docs

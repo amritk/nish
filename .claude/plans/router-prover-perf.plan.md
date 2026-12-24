@@ -292,7 +292,7 @@ If CI's std-router figure after S5 is above 155,580,314, do not raise the gate: 
 4. Each new prover fact (S2's conjunct bound and per-pass counter, S3's exit facts) has a golden `tests/cases/` case with a `.ll`, and a negative that keeps its check.
 5. No exit fact crosses a public or exported function or a module boundary (a `tests/link` case pins it), and docs/wp15-performance.md §2.4 stands with S5's outcome recorded.
 6. The WP80 `s6-router` exception is removed, and docs/LANGUAGE.md "Panic sites" and the guide's panic-check page describe the new facts.
-7. No other row of `bench/instructions.json` rises, and `src/` gains no NL9007 warning (`node tests/run.js performance`).
+7. No other row of `bench/instructions.json` rises, and `src/` gains no NL9007 warning (`node tests/run.js selfhost`).
 8. S1's per-function table sums to within 5% of 6,724,002.
 
 ## Verification

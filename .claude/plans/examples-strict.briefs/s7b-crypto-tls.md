@@ -54,7 +54,7 @@ IR move of a corpus program adds a narrow DECLARED entry. A public std signature
 names only the first std site per call, so expect more sites to surface after each
 fix: rebuild both examples without --allow-panics until it builds, and list every
 site you cleared in the PR body. A src/ change runs `WASI_SYSROOT=/usr node
-tests/run.js wasi` (read its skip line) and `node tests/run.js performance` before
+tests/run.js wasi` (read its skip line) and `node tests/run.js selfhost` before
 it is pushed.
 
 Full plan, for context on how your stage fits with the others:
@@ -71,7 +71,7 @@ and is working in parallel right now.
 3. This repo configures no coverage command; its ratchets stand in for one and must
    hold: tests/std-panics.json exact counts (lowered where they fall), no
    bench/instructions.json count rises, and the NL9007 ratchet in `node tests/run.js
-   performance`. Every new Result arm has a test that reaches it. Do NOT raise a
+   selfhost`. Every new Result arm has a test that reaches it. Do NOT raise a
    ratchet, add an ignore, or skip a test.
    CI's run is the one that counts.
 4. `npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check`

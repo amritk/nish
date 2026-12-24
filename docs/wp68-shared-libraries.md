@@ -670,7 +670,7 @@ the point of sharing.
   only under Node, where it is a UTF-16 code unit, so the guard is for the
   Node run and for the prover, not for native input. A stage that
   adds an index the prover cannot discharge gets an NL9007 warning, and
-  `node tests/run.js performance` fails on it.
+  `node tests/run.js selfhost` fails on it.
 
 ## 9. Decisions for the owner
 
