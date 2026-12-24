@@ -289,6 +289,7 @@
     "class_dollar_name_imported": 0,
     "class_export": 0,
     "class_import_rename": 0,
+    "class_import_rename_literal": 0,
     "class_import_rename_pair": 0.2,
     "class_import_rename_private": 0.2,
     "class_import_rename_swap": 0.2,

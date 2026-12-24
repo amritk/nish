@@ -2208,8 +2208,10 @@ export const main = (): i32 => {
   compiler ``, and a `package.json` that is not JSON names its line and
   column — each with its own `--json` code (`NL3017`–`NL3021`).
 - Anything exported may be renamed on import, classes and interfaces included:
-  `import { Point as P }`. Only `P` is bound; `Point` is then free for the
-  module's own private class. Messages, C headers and symbols still say `Point`.
+  `import { Point as P }`. Only `P` is bound; a private class of the module may
+  be called `Point`, except under `--no-strict-exports`. C headers and symbols
+  still say `Point`, and so does a message that names a value's type; one that
+  quotes the source says `P`.
 - Import cycles are allowed; a shared dependency is compiled once.
 - **An exported function name is unique across the whole program**; two
   modules may each keep a *private* function or generic of one name (its

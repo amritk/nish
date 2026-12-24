@@ -948,10 +948,26 @@ const takesDeclaredContext = (value: Node): boolean => {
 const hasMethods = (info: StructInfo): boolean =>
   info.methodSigs.length > 0 || info.methodTemplateList.length > 0
 
-/** NL2556: an object literal typed as a class with methods. */
-const classLiteralMessage = (name: string): string =>
+/**
+ * What this module writes for a class or interface: the local name when an
+ * import renamed it (`import { Point as P }`), the declared one otherwise. A
+ * message that suggests code uses it, because `Point` may be unbound here, or
+ * another class.
+ */
+const localTypeName = (ctx: CheckContext, info: StructInfo): string => {
+  for (const imp of ctx.program.imports) {
+    const struct = imp.struct
+    if (struct !== null && struct === info) {
+      return imp.localName
+    }
+  }
+  return ctx.table.plainTypeName(info.type)
+}
+
+/** NL2556: an object literal typed as a class with methods; `written` is `localTypeName`. */
+const classLiteralMessage = (name: string, written: string): string =>
   `\`${name}\` has methods, so it is made only by \`new\`: an object literal would be a plain object under Node, ` +
-  `with none of the methods the class is used through. Write \`new ${name}(...)\``
+  `with none of the methods the class is used through. Write \`new ${written}(...)\``
 
 /**
  * NL2556's words for an interface that declares methods (WP60), naming the
@@ -1244,7 +1260,7 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
   if (info.kind === STRUCT_CLASS && hasMethods(info) && !isThreadsStruct(info)) {
-    return ctx.errorType(expr, classLiteralMessage(ctx.table.plainTypeName(info.type)))
+    return ctx.errorType(expr, classLiteralMessage(ctx.table.plainTypeName(info.type), localTypeName(ctx, info)))
   }
   // WP60: an interface that declares methods is made only by `new` of a class
   // that implements it, for the reason above: a literal has no methods to run.

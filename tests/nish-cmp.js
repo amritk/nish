@@ -20884,7 +20884,7 @@ const DECLARED = [
     program: `tests/link/${name}/main.ts`,
     file: "exit",
     changelog: "a class or interface may be renamed on import",
-    why: `${name} renames a class or interface on import, which the 0.74.0 seed refuses as NL2120; the candidate binds the local name to the declared class and compiles it (WP57 S3e)`,
+    why: `${name} renames a class or interface on import, which the 0.75.0 seed refuses as NL2120; the candidate binds the local name to the declared class and compiles it (WP57 S3e)`,
   })),
   // WP63 S2: `NET_LISTEN_RING` and the ring builtins are new to `nish:net`, so
   // the 0.41.0 seed refuses the program that calls them.
