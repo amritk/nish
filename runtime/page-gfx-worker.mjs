@@ -393,13 +393,39 @@ const runGame = async (start) => {
       game?.request();
     }
   };
+  // A browser holds a worker's animation frames while the GPU is behind, and lets
+  // them go in pairs once it has caught up. So a turn that found the GPU busy
+  // is taken again when the GPU finishes, if no animation frame came first.
   const next = globalThis.requestAnimationFrame.bind(globalThis);
-  globalThis.requestAnimationFrame = (frame) =>
-    next((now) => {
-      before();
-      frame(now);
-      after();
+  let waiting = null;
+  let drew = false;
+  const turn = (now) => {
+    const frame = waiting;
+    if (frame === null) {
+      return;
+    }
+    waiting = null;
+    drew = false;
+    before();
+    frame(now);
+    after();
+  };
+  globalThis.requestAnimationFrame = (frame) => {
+    waiting = frame;
+    return next((now) => waiting === frame && turn(now));
+  };
+  const { onSubmittedWorkDone } = GPUQueue.prototype;
+  GPUQueue.prototype.onSubmittedWorkDone = function () {
+    drew = true;
+    const done = onSubmittedWorkDone.call(this);
+    // Two turns of the microtask queue: the loop's own answer to `done` is first.
+    done.then(() => Promise.resolve()).then(() => {
+      if (!drew) {
+        turn(performance.now());
+      }
     });
+    return done;
+  };
   const loader = {
     async load(...given) {
       const { load } = await import(start.loaderUrl ?? start.wasmUrl.replace(/\.wasm(?=$|[?#])/, ".mjs"));

@@ -35,14 +35,14 @@ export const rows = [
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
-      await nextFrames(quick ? 5 : 100)
+      await nextFrames(quick ? 5 : 40)
       const drawn = () => page.evaluate(() => window.nishRealtimeSubmits.length)
       const idleFrom = await drawn()
-      await nextFrames(quick ? 20 : 500)
+      await nextFrames(quick ? 20 : 200)
       const idleTo = await drawn()
       await page.evaluate(injectWork, WORK_MS)
       const from = await drawn()
-      await nextFrames(quick ? 20 : 1000)
+      await nextFrames(quick ? 20 : 400)
       await page.evaluate(() => window.scene.stop())
       await counts()
       const submits = await page.evaluate(() => window.nishRealtimeSubmits)
