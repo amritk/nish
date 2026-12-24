@@ -2025,6 +2025,7 @@ const JSON_WRITER_SEP_COMMA: i32 = 1
 const JSON_WRITER_SEP_INDENTED: i32 = 2
 const JSON_WRITER_SEP_COMMA_BREAK: i32 = 3
 const JSON_PLAIN_RUN_MIN: i32 = 16
+const JSON_SMALL_LIMIT: i32 = 1000
 struct JsonMember (class) size=20 align=4
   field keyAt: i32 index=0 offset=0 initialized
   field keyEnd: i32 index=1 offset=4 initialized
@@ -2321,14 +2322,14 @@ function JsonWriter.text(this: JsonWriter): string -> @nish.JsonWriter.text [exp
   local +1:11 parts: string[] (const)
   local +2:14 k: i32 (let)
 function JsonWriter.beginObject(this: JsonWriter): void -> @nish.JsonWriter.beginObject [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterOpen
   calls: nish.jsonWriterOpen
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterOpen#0
   stackSites=0 stackLocals=0
   callee +0:5 jsonWriterOpen -> @nish.jsonWriterOpen
 function JsonWriter.endObject(this: JsonWriter): void -> @nish.JsonWriter.endObject [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterCloseIndented
   calls: nish.jsonWriterClose nish.jsonWriterCloseIndented
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterCloseIndented#0 nish.jsonWriterClose#0
@@ -2336,14 +2337,14 @@ function JsonWriter.endObject(this: JsonWriter): void -> @nish.JsonWriter.endObj
   callee +0:7 jsonWriterCloseIndented -> @nish.jsonWriterCloseIndented
   callee +2:7 jsonWriterClose -> @nish.jsonWriterClose
 function JsonWriter.beginArray(this: JsonWriter): void -> @nish.JsonWriter.beginArray [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterOpen
   calls: nish.jsonWriterOpen
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterOpen#0
   stackSites=0 stackLocals=0
   callee +0:5 jsonWriterOpen -> @nish.jsonWriterOpen
 function JsonWriter.endArray(this: JsonWriter): void -> @nish.JsonWriter.endArray [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterCloseIndented
   calls: nish.jsonWriterClose nish.jsonWriterCloseIndented
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterCloseIndented#0 nish.jsonWriterClose#0
@@ -2351,23 +2352,24 @@ function JsonWriter.endArray(this: JsonWriter): void -> @nish.JsonWriter.endArra
   callee +0:7 jsonWriterCloseIndented -> @nish.jsonWriterCloseIndented
   callee +2:7 jsonWriterClose -> @nish.jsonWriterClose
 function JsonWriter.key(this: JsonWriter, name: string): void -> @nish.JsonWriter.key [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: name
-  calls: nish.jsonWriterInObject nish.jsonWriterIndented nish.jsonWriterPutByte nish.jsonWriterPutString
-  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.jsonWriterIndented#0 nish.jsonWriterPutByte#0 nish.jsonWriterPutString#0 nish.jsonWriterPutByte#0
+  calls: nish.jsonWriterInObject nish.jsonWriterIndented nish.jsonWriterPutByte nish.jsonWriterPutString nish.putPlain
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.putPlain#0 nish.jsonWriterIndented#0 nish.jsonWriterPutByte#0 nish.jsonWriterPutString#0 nish.jsonWriterPutByte#0
   stackSites=0 stackLocals=0
   callee +3:10 jsonWriterInObject -> @nish.jsonWriterInObject
   local +7:11 sep: i32 (const)
-  callee +10:9 jsonWriterIndented -> @nish.jsonWriterIndented
-  callee +13:12 jsonWriterPutByte -> @nish.jsonWriterPutByte
-  callee +17:9 jsonWriterPutString -> @nish.jsonWriterPutString
-  callee +17:44 jsonWriterPutByte -> @nish.jsonWriterPutByte
+  callee +9:11 putPlain -> @nish.putPlain
+  callee +16:9 jsonWriterIndented -> @nish.jsonWriterIndented
+  callee +19:12 jsonWriterPutByte -> @nish.jsonWriterPutByte
+  callee +23:9 jsonWriterPutString -> @nish.jsonWriterPutString
+  callee +23:44 jsonWriterPutByte -> @nish.jsonWriterPutByte
 function JsonWriter.keyQuoted(this: JsonWriter, name: string, quoted: string): void -> @nish.JsonWriter.keyQuoted [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: name
-  calls: nish.JsonWriter.key nish.jsonWriterInObject
+  escaping: name quoted
+  calls: nish.JsonWriter.key nish.copyText nish.jsonWriterInObject
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.JsonWriter.key#0
   stackSites=0 stackLocals=0
   local -22:11 buf: u8[] (const)
@@ -2378,9 +2380,9 @@ function JsonWriter.keyQuoted(this: JsonWriter, name: string, quoted: string): v
   callee -12:8 jsonWriterInObject -> @nish.jsonWriterInObject
   callee -6:7 JsonWriter.key -> @nish.JsonWriter.key
   local -2:9 j: i32 (let)
-  local +3:9 k: i32 (let)
+  callee +3:16 copyText -> @nish.copyText
 function JsonWriter.string(this: JsonWriter, s: string): void -> @nish.JsonWriter.string [exported method]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
   escaping: s
   calls: nish.jsonWriterPutString nish.jsonWriterValueDone nish.jsonWriterValueDue
@@ -2422,37 +2424,40 @@ function JsonWriter.i32(this: JsonWriter, v: i32): void -> @nish.JsonWriter.i32 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
   escaping: v
-  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI32
+  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putI32
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterDigitsEnd#0 nish.jsonWriterValueDone#0
   stackSites=0 stackLocals=0
   callee +0:9 jsonWriterValueDue -> @nish.jsonWriterValueDue
   callee +0:37 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
-  callee +0:63 putDecimalI32 -> @nish.putDecimalI32
+  callee +0:63 putI32 -> @nish.putI32
   callee +1:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function JsonWriter.u32(this: JsonWriter, v: u32): void -> @nish.JsonWriter.u32 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
-  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI32 nish.putDecimalI64
+  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI64 nish.putI32
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterDigitsEnd#0 nish.jsonWriterValueDone#0
   stackSites=0 stackLocals=0
   callee +0:10 jsonWriterValueDue -> @nish.jsonWriterValueDue
   local +5:11 i32Max: u32 (const)
   local +6:11 end: i32 (const)
-  callee +7:21 putDecimalI32 -> @nish.putDecimalI32
-  callee +7:67 putDecimalI64 -> @nish.putDecimalI64
+  callee +7:21 putI32 -> @nish.putI32
+  callee +7:60 putDecimalI64 -> @nish.putDecimalI64
   callee +8:9 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
   callee +9:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function JsonWriter.i64(this: JsonWriter, v: i64): void -> @nish.JsonWriter.i64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterValueDue
   escaping: v
-  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI64
+  calls: nish.jsonWriterDigitsEnd nish.jsonWriterValueDone nish.jsonWriterValueDue nish.putDecimalI64 nish.putI32
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterValueDue#0 nish.jsonWriterDigitsEnd#0 nish.jsonWriterValueDone#0
   stackSites=0 stackLocals=0
-  callee +0:9 jsonWriterValueDue -> @nish.jsonWriterValueDue
-  callee +0:37 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
-  callee +0:63 putDecimalI64 -> @nish.putDecimalI64
-  callee +1:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
+  callee +0:10 jsonWriterValueDue -> @nish.jsonWriterValueDue
+  local +3:11 small: boolean (const)
+  local +4:11 end: i32 (const)
+  callee +4:30 putI32 -> @nish.putI32
+  callee +4:69 putDecimalI64 -> @nish.putDecimalI64
+  callee +5:9 jsonWriterDigitsEnd -> @nish.jsonWriterDigitsEnd
+  callee +6:7 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function JsonWriter.f64(this: JsonWriter, v: f64): void -> @nish.JsonWriter.f64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -2503,7 +2508,7 @@ function jsonWriterInObject(w: JsonWriter): boolean -> @nish.jsonWriterInObject
   pointer w: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function jsonWriterValueDue(w: JsonWriter): boolean -> @nish.jsonWriterValueDue
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.jsonWriterInObject nish.jsonWriterIndented nish.jsonWriterPutByte
   pointer w: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.jsonWriterPutByte#0 nish.jsonWriterIndented#0
@@ -2525,7 +2530,7 @@ function jsonWriterValueDone(w: JsonWriter): void -> @nish.jsonWriterValueDone
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function jsonWriterOpen(w: JsonWriter, object: boolean, opener: i32): void -> @nish.jsonWriterOpen
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: opener
   calls: nish.jsonWriterPutByte nish.jsonWriterValueDue
@@ -2548,7 +2553,7 @@ function jsonWriterClose(w: JsonWriter, object: boolean, closer: i32): void -> @
   local +9:11 high: i32 (const)
   callee +12:5 jsonWriterValueDone -> @nish.jsonWriterValueDone
 function jsonWriterCloseIndented(w: JsonWriter, object: boolean, closer: i32): void -> @nish.jsonWriterCloseIndented
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.jsonWriterIndented
   escaping: closer object
   calls: nish.jsonWriterClose nish.jsonWriterInObject nish.jsonWriterIndented
@@ -2566,7 +2571,7 @@ function jsonWriterPutByte(w: JsonWriter, code: i32): boolean -> @nish.jsonWrite
   local -3:9 buf: u8[] (const)
   local -2:9 at: i32 (const)
 function jsonWriterIndented(w: JsonWriter, level: i32, name: string): boolean -> @nish.jsonWriterIndented
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name
   calls: nish.jsonWriterInObject nish.jsonWriterPutByte nish.jsonWriterPutString
@@ -2600,32 +2605,110 @@ function jsonWriterBreakBeforeKey(w: JsonWriter): boolean -> @nish.jsonWriterBre
   local -2:9 end: u32 (const)
   local +3:9 stop: i32 (const)
 function jsonWriterPutText(w: JsonWriter, text: string): boolean -> @nish.jsonWriterPutText
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
+  escaping: text
+  calls: nish.copyText
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:9 buf: u8[] (const)
   local -3:9 n: i32 (const)
   local -2:9 at: i32 (const)
-  local +4:7 j: i32 (let)
-  local +5:12 k: i32 (let)
-function jsonWriterPutString(w: JsonWriter, s: string): boolean -> @nish.jsonWriterPutString
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  callee +3:11 copyText -> @nish.copyText
+function copyText(buf: u8[], at: i32, text: string): i32 -> @nish.copyText
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.jsonHexByte nish.jsonIsPlainByte nish.jsonShortEscape
+  escaping: at text
+  calls: nish.putWord nish.wordAt
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.putWord#0
+  stackSites=0 stackLocals=0
+  local -9:9 n: i32 (const)
+  local -8:9 cap: i32 (const)
+  local -7:7 j: i32 (let)
+  local -6:7 k: i32 (let)
+  callee -5:38 putWord -> @nish.putWord
+  callee -5:54 wordAt -> @nish.wordAt
+function wordAt(s: string, k: i32): u32 -> @nish.wordAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 mask: u32 (const)
+  local +1:9 b0: u32 (const)
+  local +2:9 b1: u32 (const)
+  local +3:9 b2: u32 (const)
+  local +4:9 b3: u32 (const)
+function byteAt(s: string, k: i32): u32 -> @nish.byteAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 mask: u32 (const)
+function wordEscapes(x: u32): u32 -> @nish.wordEscapes
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 quote: u32 (const)
+  local +1:9 backslash: u32 (const)
+function putWord(buf: u8[], at: i32, x: u32): boolean -> @nish.putWord
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  pointer buf: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:9 mask: u32 (const)
+function putPlain(w: JsonWriter, s: string, lead: i32, tail: i32): boolean -> @nish.putPlain
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: s
+  calls: nish.byteAt nish.putWord nish.wordAt nish.wordEscapes
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  local -22:9 buf: u8[] (const)
+  local -21:9 cap: i32 (const)
+  local -20:9 n: i32 (const)
+  local -19:7 at: i32 (let)
+  local -13:9 room: i32 (const)
+  local -8:9 rest: i32 (const)
+  local -2:9 stop: i32 (const)
+  local +11:11 first: u32 (const)
+  callee +11:24 wordAt -> @nish.wordAt
+  local +12:11 last: u32 (const)
+  callee +12:23 wordAt -> @nish.wordAt
+  callee +13:10 wordEscapes -> @nish.wordEscapes
+  callee +13:31 wordEscapes -> @nish.wordEscapes
+  callee +13:60 putWord -> @nish.putWord
+  local +16:14 k: i32 (let)
+  local +18:13 x: u32 (const)
+  callee +18:22 wordAt -> @nish.wordAt
+  callee +19:11 wordEscapes -> @nish.wordEscapes
+  callee +19:36 putWord -> @nish.putWord
+  callee +23:22 putWord -> @nish.putWord
+  local +29:11 half: i32 (const)
+  local +30:11 x: u32 (const)
+  callee +30:20 byteAt -> @nish.byteAt
+  callee +30:36 byteAt -> @nish.byteAt
+  callee +30:61 byteAt -> @nish.byteAt
+  callee +31:9 wordEscapes -> @nish.wordEscapes
+  local +34:11 mask: u32 (const)
+function jsonWriterPutString(w: JsonWriter, s: string): boolean -> @nish.jsonWriterPutString
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: s
+  calls: nish.jsonHexByte nish.jsonIsPlainByte nish.jsonShortEscape nish.putPlain nish.putWord nish.wordAt nish.wordEscapes
+  pointer w: size=48 writesThrough=true captured=false passedTo=nish.putPlain#0
+  stackSites=0 stackLocals=0
+  callee -8:7 putPlain -> @nish.putPlain
   local -5:9 buf: u8[] (const)
   local -4:9 cap: i32 (const)
   local -3:9 n: i32 (const)
   local -2:7 at: i32 (let)
-  local +5:12 i: i32 (let)
-  local +6:11 code: i32 (const)
-  callee +10:9 jsonIsPlainByte -> @nish.jsonIsPlainByte
-  local +19:11 letter: i32 (const)
-  callee +19:25 jsonShortEscape -> @nish.jsonShortEscape
-  callee +38:24 jsonHexByte -> @nish.jsonHexByte
-  callee +39:24 jsonHexByte -> @nish.jsonHexByte
+  local +5:7 i: i32 (let)
+  local +8:11 x: u32 (const)
+  callee +8:20 wordAt -> @nish.wordAt
+  callee +9:9 wordEscapes -> @nish.wordEscapes
+  callee +9:62 putWord -> @nish.putWord
+  local +14:11 code: i32 (const)
+  callee +19:9 jsonIsPlainByte -> @nish.jsonIsPlainByte
+  local +28:11 letter: i32 (const)
+  callee +28:25 jsonShortEscape -> @nish.jsonShortEscape
+  callee +47:24 jsonHexByte -> @nish.jsonHexByte
+  callee +48:24 jsonHexByte -> @nish.jsonHexByte
 function jsonWriterPutBytes(w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean -> @nish.jsonWriterPutBytes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2672,6 +2755,19 @@ function jsonWriterPutRuns(w: JsonWriter, bytes: u8[], off: i32, len: i32): bool
   callee +32:25 jsonShortEscape -> @nish.jsonShortEscape
   callee +51:24 jsonHexByte -> @nish.jsonHexByte
   callee +52:24 jsonHexByte -> @nish.jsonHexByte
+function putI32(buf: u8[], at: i32, v: i32): i32 -> @nish.putI32
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at v
+  calls: nish.putDecimalI32
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.putDecimalI32#0
+  stackSites=0 stackLocals=0
+  callee -8:12 putDecimalI32 -> @nish.putDecimalI32
+  local -5:9 m: u32 (const)
+  local -4:9 ten: u32 (const)
+  local -3:9 hundred: u32 (const)
+  local -2:9 zero: u32 (const)
+  local +3:9 tens: u32 (const)
 function jsonWriterDigitsEnd(w: JsonWriter, end: i32): boolean -> @nish.jsonWriterDigitsEnd
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

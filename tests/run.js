@@ -63003,6 +63003,19 @@ if (!only || "std_json_writer".includes(only)) {
   }
 }
 
+// `JsonWriter` packs four bytes of a string into a `u32`, which is a number under
+// Node, where `toU8` clamps instead of taking the low byte. The case's own
+// program is run there too, against the expected.out its native build prints.
+if (!only || "std_json_writer_plain".includes(only)) {
+  const dir = path.join(linkDir, "std_json_writer_plain")
+  const run = runUnderPrelude(path.join(dir, "main.ts"), [])
+  check(
+    "link/std_json_writer_plain: main.ts under Node prints expected.out",
+    run.status === 0 && run.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(run)
+  )
+}
+
 // The f64 seam: a native `JsonWriter.f64` writes its digits through
 // `nish_json_put_f64` (runtime/runtime-text.c) straight into the writer's buffer,
 // where the Nish body, `jsonPutF64Walk` in std/json.ts, builds `${v}` first.
