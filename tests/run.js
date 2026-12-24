@@ -56490,6 +56490,7 @@ if (selects("ci-scope", "ci.yml")) {
   const ownPath = {
     simd: on(["runtime/runtime-simd.c"]),
     sha256_macos: on(["runtime/runtime-sha256.c"]),
+    macos_keychain: on(["std/credential.ts"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx: on(["tests/gfx/sprite-pixels.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
@@ -56498,7 +56499,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56518,7 +56519,7 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/analysis/bounds.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,ref32_macos,cross_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos,cross_macos" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
@@ -56984,6 +56985,7 @@ if (selects("ci-scope", "ci.yml")) {
     ["nish-cmp (aarch64-linux)", "nish_cmp"],
     ["the NEON path agrees (aarch64-linux)", "simd"],
     ["SHA-256 on Apple silicon (macos-latest)", "sha256_macos"],
+    ["credentials in the macOS Keychain (macos-latest)", "macos_keychain"],
     ["test (ubuntu-latest, shard 1/9)", null],
     ["lint", null],
     ["the golden cases, in Nish (shard 1/3)", null],
@@ -57091,6 +57093,22 @@ if (selects("ci-scope", "ci.yml")) {
     crossOwn.length === 0 && crossStd.lanes.cross_macos === false && crossStd.deferred.includes("cross_macos"),
     `own paths that do not run it: ${crossOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(crossStd.lanes)} deferred ${crossStd.deferred.join()}`
   )
+  // WP77 S2: the one job that runs nish/credential's Keychain backend.
+  const keychainOwn = [
+    "std/credential.ts",
+    "std/crypto/base64url.ts",
+    "runtime/runtime-os.c",
+    "tests/link/std_credential_keychain/main.ts",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.macos_keychain !== true || r.deferred.includes("macos_keychain")
+  })
+  const keychainOther = on(["std/json.ts"])
+  check(
+    "ci-scope: macos_keychain runs on a pull request that changes the credential store, its encoder, the process spawn or its program, and is deferred otherwise",
+    keychainOwn.length === 0 && keychainOther.lanes.macos_keychain === false && keychainOther.deferred.includes("macos_keychain"),
+    `own paths that do not run it: ${keychainOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(keychainOther.lanes)} deferred ${keychainOther.deferred.join()}`
+  )
   // simd-arm64 is the one aarch64 run of std/crypto under Valgrind, so a pull request
   // that changes any std/crypto module or the check itself runs it.
   const memcheckOwn = [
@@ -57118,12 +57136,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -57899,6 +57917,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -57919,6 +57938,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
+        "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -57965,6 +57992,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -57985,6 +58013,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
+        "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -58040,6 +58076,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/windows/dacl.c",
       ],
       "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
+    },
+    macos_keychain: {
+      "compiler-cache": compilerCache,
+      "node tests/run.js credential-keychain": [
+        ...importsOf("tests/run.js"),
+        "tests/link/std_credential_keychain/main.ts",
+        "std/credential.ts",
+      ],
     },
     ref32_macos: {
       "compiler-cache": compilerCache,
@@ -67544,6 +67588,31 @@ if (!only || "schema".includes(only)) {
     shown(breaks)
   )
 
+  // A module and a message are plain text whatever the schema, its file name or
+  // a flag holds: a control or bidi formatting character is written as `\uXXXX`.
+  // tests/schema/control-characters.json pins the schema's own text.
+  const raw = "\u202e\u001b\u009b"
+  const escaped = "\\u202e\\u001b\\u009b"
+  const named = `named${raw}.json`
+  fs.writeFileSync(path.join(schemaDir, named), '{"title":"Named","type":"object","properties":{}}')
+  const plain = schema([named, "-o", "plain.ts", "--allow-unknown", `x${raw}`])
+  const plainText = plain.status === 0 ? fs.readFileSync(path.join(schemaDir, "plain.ts"), "utf8") : ""
+  check(
+    "schema: a control character in the file name or a flag value is written as its escape in the module's header",
+    plainText.startsWith(`// Generated by nish schema from named${escaped}.json; do not edit.\n`) &&
+      plainText.includes(`\n// Flags: --allow-unknown 'x${escaped}'\n`),
+    shown(plain)
+  )
+  fs.writeFileSync(input, JSON.stringify({ type: "object", properties: { [`a${raw}\n\t\u2028\u2029b`]: { type: "string", minimum: 1 } } }))
+  const plainRefusal = schema(["in.json", "-o", "new.ts"])
+  check(
+    "schema: a control character, line break or tab in a refused pointer is printed as its escape",
+    plainRefusal.status === 1 &&
+      plainRefusal.stderr.startsWith(`schema: in.json: #/properties/a${escaped}\\u000a\\u0009\\u2028\\u2029b/minimum: `) &&
+      plainRefusal.stderr.trimEnd().split("\n").length === 1,
+    shown(plainRefusal)
+  )
+
   const help = schema(["--help"])
   check(
     "schema: --help prints the usage on stdout and exits 0",
@@ -71982,8 +72051,8 @@ int main(int argc, char **argv) {
 // process's sends and its changes to an epoll registration. A round is 16
 // requests on one connection, so the limits sit between one send a round and
 // one an answer, with room for a burst the kernel hands over in two pieces.
-// Nothing here fills a socket, so an HTTP connection never changes what it
-// waits for; the WebSocket carrier pauses its reads and resumes them.
+// Nothing here fills a socket and every message is answered in its turn, so no
+// connection ever changes what it waits for.
 // LD_PRELOAD and epoll are Linux's; what the peer sees is checked everywhere,
 // by `link/net_http_server_flush` and `link/net_websocket_batch`.
 if (!only || "net_http_server_flush_count".includes(only)) {
@@ -72014,7 +72083,7 @@ if (!only || "net_http_server_flush_count".includes(only)) {
         ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
         ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
         ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
-        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 0],
         ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
       ]) {
         if (profile === "list") {
@@ -72549,7 +72618,7 @@ if (selects("realtime-bench")) {
 
 // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
 if (selects("gfx-page-scope")) {
-  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
@@ -72563,6 +72632,214 @@ if (selects("gfx-page-scope")) {
   fs.rmSync(tree, { recursive: true, force: true })
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
+  }
+}
+
+// --- the credential store on a macOS Keychain (WP77 S2) ---
+// CI's `macos-keychain` job runs this section and fails on any SKIP. The
+// keychain is a file of the check's own, named by path in every command, so
+// the user's login keychain is never opened, locked or searched.
+if (selects("credential-keychain")) {
+  if (process.platform !== "darwin") {
+    skip(`credential-keychain: nish/credential on a throwaway Keychain (needs macOS and /usr/bin/security; this is ${process.platform})`)
+  } else {
+    const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-keychain-")))
+    fs.mkdirSync(path.join(home, "Library"))
+    // The space holds the store to quoting the path too.
+    const keychain = path.join(home, "throw away.keychain-db")
+    const exe = path.join(home, "store")
+    const options = { cwd: home, env: { ...process.env, HOME: home }, encoding: "utf8", timeout: 180000 }
+    const security = (...args) => spawnSync("/usr/bin/security", args, options)
+    const store = (role) => spawnSync(exe, [role, keychain], options)
+    try {
+      const made = [
+        security("create-keychain", "-p", "throwaway", keychain),
+        // No flag is no timeout and no lock on sleep.
+        security("set-keychain-settings", keychain),
+        security("unlock-keychain", "-p", "throwaway", keychain),
+      ]
+      check("credential-keychain: a throwaway keychain is made and unlocked", made.every((r) => r.status === 0), made.map(shown).join("\n"))
+      const built = spawnNish([path.join(linkDir, "std_credential_keychain", "main.ts"), "-o", home + path.sep, "--link", exe], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check("credential-keychain: the program builds", built.status === 0, shown(built))
+
+      // What the store relies on from the tool itself, asked without the store.
+      const added = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `add-generic-password -U -s "probe" -a "a \\"b\\" \\\\" -w probe-secret "${keychain}"\n`,
+      })
+      check(
+        "credential-keychain: security -i adds an item and prints no secret",
+        added.status === 0 && !`${added.stdout}${added.stderr}`.includes("probe-secret"),
+        shown(added)
+      )
+      const probe = security("find-generic-password", "-s", "probe", "-a", 'a "b" \\', "-w", keychain)
+      check("credential-keychain: its line parser takes the store's quoting", probe.status === 0 && probe.stdout === "probe-secret\n", shown(probe))
+      const absent = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `find-generic-password -s "probe" -a "nobody" -w "${keychain}"\n`,
+      })
+      check("credential-keychain: security -i ends with 44 for a missing item", absent.status === 44 && absent.stdout === "", shown(absent))
+
+      const suite = store("suite")
+      check("credential-keychain: the store's round trips, quoting, limits and index", suite.status === 0, shown(suite))
+      const service = 'nish "credential" \\ test'
+      const item = security("find-generic-password", "-s", service, "-a", "alice", "-w", keychain)
+      const kept = `nish-credential:${Buffer.from("second").toString("base64")}\n`
+      check("credential-keychain: the item holds the prefix and the secret's base64", item.status === 0 && item.stdout === kept, shown(item))
+
+      // Every process of the machine, sampled for as long as the store runs.
+      // `security` is short-lived, and ps on macOS lists the processes first
+      // and reads their arguments afterwards, so a child is often gone by then.
+      // Each sample therefore holds the store's child still (SIGSTOP), and the
+      // store runs until 20 samples had a live one, or for 60 s, which fails
+      // below when none did.
+      const samples = path.join(home, "ps.txt")
+      const watch = [
+        '"$1" churn "$2" & pid=$!',
+        'echo "$pid"',
+        "live=0",
+        'while kill -0 "$pid" 2>/dev/null; do',
+        '  pkill -STOP -P "$pid"',
+        '  ps -axww -o ppid=,stat=,args= >"$3.now"',
+        '  pkill -CONT -P "$pid"',
+        '  cat "$3.now" >>"$3"',
+        '  if grep -Eq "^ *$pid +[^ ]+ +/usr/bin/security -i *$" "$3.now"; then live=$((live + 1)); fi',
+        '  if [ "$live" -ge 20 ] || [ "$SECONDS" -ge 60 ]; then : >"$2.seen"; fi',
+        "done",
+        'wait "$pid"',
+      ].join("\n")
+      const watched = spawnSync("bash", ["-c", watch, "watch", exe, keychain, samples], options)
+      const rows = fs.existsSync(samples) ? fs.readFileSync(samples, "utf8").split("\n") : []
+      const pid = watched.stdout.split("\n")[0]
+      const children = rows
+        .map((row) => /^\s*(\d+)\s+(\S+)\s*(.*?)\s*$/.exec(row))
+        .filter((m) => m && m[1] === pid)
+        .map((m) => ({ stat: m[2], args: m[3] }))
+      const started = children.filter(({ args }) => args === "/usr/bin/security -i")
+      // A child sampled between the fork and the exec still shows the store's own arguments.
+      const strange = children.filter(({ args }) => args !== "/usr/bin/security -i" && args !== `${exe} churn ${keychain}`)
+      // One that has ended and is not reaped has no arguments left to read, and
+      // ps on macOS prints one of these in their place: `<defunct>` for a zombie,
+      // or the name alone in parentheses. Any other text is reported.
+      const unread = ["(security)", "(store)", "<defunct>"]
+      const ended = ({ args }) => unread.includes(args)
+      const others = strange.filter((child) => !ended(child))
+      const spelled = (list) => [...new Set(list.map(({ stat, args }) => `${stat} ${args}`))].join(" | ")
+      console.log(`      ${started.length} samples of security -i; left out as ended: ${spelled(strange.filter(ended)) || "none"}`)
+      check(
+        "credential-keychain: the only argument list the store starts is /usr/bin/security -i",
+        watched.status === 0 && started.length > 0 && others.length === 0,
+        `${shown(watched)}\n${started.length} seen; others: ${spelled(others)}`
+      )
+      const leaked = rows.filter((row) => row.includes("hunter2") || row.includes(Buffer.from("hunter2").toString("base64")))
+      check("credential-keychain: no process's arguments hold the secret", rows.length > 0 && leaked.length === 0, leaked.join("\n"))
+
+      // Over ssh the tool answers 36 at once; in a session with a window server
+      // it may wait on a dialog until the store's deadline. Neither is "not found".
+      const locked = security("lock-keychain", keychain)
+      const refused = store("get")
+      console.log(`      locked, the store answers: ${refused.stdout.trim()}`)
+      check(
+        "credential-keychain: a locked keychain is an error and not a missing secret",
+        locked.status === 0 && /^get STORE: (the Keychain is locked|\/usr\/bin\/security did not finish: status -3)\n$/.test(refused.stdout),
+        `${shown(locked)}\n${shown(refused)}`
+      )
+      const unlocked = security("unlock-keychain", "-p", "throwaway", keychain)
+      const again = store("get")
+      check("credential-keychain: unlocked, the secret is there again", unlocked.status === 0 && again.stdout.startsWith("get second: "), shown(again))
+      const dropped = security("delete-generic-password", "-s", service, "-a", "alice", keychain)
+      const gone = store("get")
+      check(
+        "credential-keychain: an item deleted behind the store's back is not found",
+        dropped.status === 0 && gone.stdout.startsWith("get NOT_FOUND: "),
+        `${shown(dropped)}\n${shown(gone)}`
+      )
+    } finally {
+      security("delete-keychain", keychain)
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  }
+}
+
+// -- net_http2_tls_clock: the clock reads of an `HttpServer` turn ----------------
+//
+// WP109 S4: a turn reads the clock once before its wait and once after it, and
+// its HTTP/2 connections over TLS take their stamps from those. `count.ts`
+// plays the clients and the server in one process, and `count.c`, preloaded,
+// counts the process's reads. An idle wait is two; reading the clock again
+// after the sends of a turn that sent nothing makes it three. A round of
+// `records` costs two reads a connection in `Http2TlsServer`'s `TlsTcpServer`
+// and one for the answer the program sends between turns, which is stamped by
+// the clock and not by the turn before: `records` falls a thousand short of
+// `least` when it is not. The request read inside the turn takes the turn's
+// instant: a read of its own puts `records` a thousand up, past `most`.
+// A turn that sends what the last one left measures its wait after that send,
+// so the wait still ends at the nearest deadline. `h1` has each send take
+// 400 ms by the clock the server reads, with the next sweep at most a second
+// from the turn before: 601 ms is the longest right wait, and one measured
+// before the send is about 1000.
+// LD_PRELOAD is Linux's; that the deadlines hold is checked everywhere, by
+// `link/net_http2_tls`.
+if (selects("net_http2_tls_clock")) {
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("net_http2_tls_clock: clock reads per turn (needs Linux and clang)")
+  } else {
+    const dir = path.join(buildDir, "net_http2_tls_clock")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const source = path.join(linkDir, "net_http2_tls")
+    const exe = path.join(dir, "count")
+    const shim = path.join(dir, "count.so")
+    const cc = spawnSync(
+      "clang",
+      ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, path.join(source, "count.c"), "-ldl"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const built = spawnNish([path.join(source, "count.ts"), "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    if (cc.status !== 0 || built.status !== 0) {
+      check("net_http2_tls_clock: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
+    } else {
+      const counted = (profile, extra) =>
+        spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim, ...extra },
+        })
+      // `least` fails a counter that has stopped seeing the server's reads.
+      for (const [profile, what, least, most] of [
+        ["waits", "1000 idle waits", 2000, 2100],
+        ["records", "64 rounds of a request on each of 16 connections", 4200, 5000],
+      ]) {
+        const ran = counted(profile, {})
+        const counts = /reads=(\d+)/.exec(ran.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} in ${least} to ${most} clock reads, with every answer in`,
+          ran.status === 0 && counts !== null && Number(counts[1]) >= least && Number(counts[1]) <= most,
+          shown(ran)
+        )
+      }
+      for (const [profile, what] of [
+        ["h1", "a turn that sends before it waits"],
+        ["starved", "a turn that answers a connection which waited for a request"],
+      ]) {
+        const slow = counted(profile, { SEND_MS: "400" })
+        const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} still wakes by the next sweep`,
+          slow.status === 0 && waited !== null && Number(waited[1]) > 0 && Number(waited[1]) <= 601,
+          shown(slow)
+        )
+      }
+    }
   }
 }
 
