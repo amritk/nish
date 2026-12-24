@@ -55678,11 +55678,11 @@ if (selects("fault-eval")) {
       },
     ]
     const origin = new Map()
-    for (const [i, seed] of seeds.entries()) {
-      const copy = path.join(seedDir, `s${i}`, path.basename(seed.file))
+    for (const [i, planted] of seeds.entries()) {
+      const copy = path.join(seedDir, `s${i}`, path.basename(planted.file))
       fs.mkdirSync(path.dirname(copy), { recursive: true })
-      fs.writeFileSync(copy, `${readText(seed.file)}\nexport const faultEvalSeed = (): void => {\n${seed.calls.map((c) => `  ${c}\n`).join("")}}\n`)
-      origin.set(path.relative(root, copy), seed)
+      fs.writeFileSync(copy, `${readText(planted.file)}\nexport const faultEvalSeed = (): void => {\n${planted.calls.map((c) => `  ${c}\n`).join("")}}\n`)
+      origin.set(path.relative(root, copy), planted)
     }
     const jobs = [
       ...swept.map((name) => {
@@ -55701,9 +55701,9 @@ if (selects("fault-eval")) {
       const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean) : []
       for (const line of lines) {
         const record = JSON.parse(line)
-        const seed = origin.get(record.module)
-        record.module = seed?.file ?? record.module
-        record.argument = record.argument || (seed?.argument ?? "")
+        const planted = origin.get(record.module)
+        record.module = planted?.file ?? record.module
+        record.argument = record.argument || (planted?.argument ?? "")
         // The answer and known bit are part of the key: two compiles that answer
         // one call differently both stay, and at most one can match natively.
         records.set(JSON.stringify([record.module, record.function, record.argument, record.f64, record.known, record.answer]), record)
