@@ -71921,4 +71921,76 @@ if (selects("gfx-page-scope")) {
   }
 }
 
+// --- a server that serves no files needs no fs.read ---
+// `std/net/static.ts` reads files; `HttpServer` and `HttpHandler` do not, so a
+// policy, a sandbox and a dependency's grant can each leave `fs.read` out.
+if (selects("net-server-capabilities")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-server-caps-"))
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+    fs.writeFileSync(path.join(dir, rel), text)
+  }
+  const serves = {
+    HttpServer: [
+      'import { HttpServer, HttpServerLimits } from "nish/net/http-server"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const server = new HttpServer(new HttpServerLimits(), router)",
+      "  while (server.ready()) {",
+      "    server.end(server.take())",
+      "  }",
+      "  return server.connections()",
+      "}",
+      "",
+    ],
+    HttpHandler: [
+      'import { HandlerLimits, HttpHandler } from "nish/net/handler"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const handler = new HttpHandler(new HandlerLimits(), -1, router)",
+      "  const r = handler.take()",
+      "  if (r !== null) {",
+      "    handler.end(r)",
+      "  }",
+      "  return handler.connections()",
+      "}",
+      "",
+    ],
+  }
+  for (const [name, lines] of Object.entries(serves)) {
+    const served = name.toLowerCase()
+    put(`${served}/node_modules/${served}/package.json`, `${JSON.stringify({ name: served, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } })}\n`)
+    put(`${served}/node_modules/${served}/index.ts`, lines.join("\n"))
+    put(
+      `${served}/package.json`,
+      `${JSON.stringify({ name: "app", private: true, nish: { capabilities: { dependencies: { [served]: ["net", "unsafe"] } } } })}\n`
+    )
+    put(`${served}/main.ts`, `import { run } from "${served}"\n\nexport const main = (): i32 => run()\n`)
+    for (const [how, flags] of [
+      ["--deny fs.read", ["--deny", "fs.read"]],
+      ["--sandbox --allow net,clock", ["--sandbox", "--allow", "net,clock"]],
+      ["a dependency grant without fs.read", []],
+    ]) {
+      const label = `net-server-capabilities: a program that uses ${name} and serves no files links under ${how}`
+      if (flags[0] === "--sandbox" && process.platform !== "linux") {
+        skip(`${label} (--sandbox confines a Linux process)`)
+        continue
+      }
+      const res = spawnSync(
+        NISH,
+        withAllowPanics(NISH, [path.join(dir, served, "main.ts"), ALLOW_PANICS, "--link", path.join(dir, served, "app"), "--profile", "debug", ...flags]),
+        { cwd: root, encoding: "utf8" }
+      )
+      check(label, res.status === 0, shown(res))
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true })
+}
+
 summarise()
