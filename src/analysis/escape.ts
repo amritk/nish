@@ -451,6 +451,11 @@ class EscapeAnalysis {
    * since the local being decided was entered (`localOutcome`).
    */
   reliedOn: i32
+  /**
+   * The locals being decided that plain assignments alone lead through, since
+   * the last call whose result was followed (`answeredOutcome`).
+   */
+  assignedPath: Local[]
   /** The signature being analysed; WP17 reads its parameter list. */
   sig: FunctionSig
   /**
@@ -488,6 +493,7 @@ class EscapeAnalysis {
     this.outcomeLocals = []
     this.outcomeValues = []
     this.reliedOn = 0
+    this.assignedPath = []
     this.listing = false
     this.carriesPayload = false
     this.captured = []
@@ -1051,10 +1057,10 @@ class EscapeAnalysis {
       followed.settled = held.settled
       return followed
     }
-    // Locals assigned to each other with no call between (`t = a; a = b; b = t`)
-    // are not followed round: only a call's result assigned back to its own
-    // argument is (`answeredOutcome`).
-    return new Outcome(FLOW_LEAKS, true, held.escapes || pending)
+    // Locals assigned round to each other with no call between
+    // (`t = a; a = b; b = t`) are not followed: only a cycle through a call's
+    // result is (`answeredOutcome`).
+    return new Outcome(FLOW_LEAKS, true, held.escapes || holdsLocal(this.assignedPath, target))
   }
 
   /**
@@ -1092,7 +1098,10 @@ class EscapeAnalysis {
       return null
     }
     const target = this.assignedLocal(call)
+    const path = this.assignedPath
+    this.assignedPath = []
     const result = target === null ? this.valueOutcome(call, visiting) : this.localOutcome(target, visiting)
+    this.assignedPath = path
     if (result.escapes) {
       return null
     }
@@ -1599,12 +1608,13 @@ class EscapeAnalysis {
       if (visiting[i] === v) {
         // `x = f(x)` comes back here. The re-entry adds nothing: the walk that
         // entered `v` joins every use of it, so the local the walk began with
-        // has them all. A plain `x = y` back into it is `useOutcome`'s to refuse.
+        // has them all. A cycle of plain assignments is `useOutcome`'s to refuse.
         this.reliedOn = Math.min(this.reliedOn, i)
         return new Outcome(FLOW_LOCAL, true, false)
       }
     }
     visiting.push(v)
+    this.assignedPath.push(v)
     const outer = this.reliedOn
     this.reliedOn = depth
     let flow = captures.flow
@@ -1639,6 +1649,7 @@ class EscapeAnalysis {
       this.outcomeValues.push(outcome)
     }
     this.reliedOn = Math.min(outer, this.reliedOn)
+    this.assignedPath.pop()
     return outcome
   }
 
