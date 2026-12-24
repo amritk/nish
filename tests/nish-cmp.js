@@ -35163,6 +35163,49 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // WP57 S3d: a private class or interface whose name another module declares is
+  // qualified by its module's path, so the 0.74.0 seed refuses these programs
+  // with its whole-program name rule and only the candidate compiles them.
+  ...[
+    ["class_clash_method", "NL3028"],
+    ["class_clash_constructor", "NL3028"],
+    ["class_clash_package", "NL3028"],
+    ["class_clash_package_after_root", "NL3009"],
+    ["class_clash_after_package", "NL3009"],
+    ["generic_class_clash", "NL3013"],
+    ["generic_class_clash_signature", "NL3013"],
+    ["generic_class_clash_after_package", "NL3009"],
+    ["package_generic_class_clash", "NL3009"],
+    ["two_packages_struct", "NL3009"],
+    ["class_private_c_names", "NL3028"],
+    ["class_private_json", "NL3028"],
+    ["class_private_package", "NL3009"],
+    ["class_private_pair", "NL3028"],
+    ["class_private_paths", "NL3028"],
+    ["class_private_reach", "NL3028"],
+    ["map_private_beside_global", "NL3030"],
+  ].map(([name, code]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `the modules of ${name} each keep a class or interface of one name, which the 0.74.0 seed refuses as ${code}; the candidate gives each private one a symbol of its own and compiles it (WP57 S3d)`,
+  })),
+  // Two programs the seed already compiled: the parties are instantiated at
+  // different arguments, or one is the implementation of a global. Their private
+  // classes are qualified too, which moves only the spelling of the symbols.
+  ...[
+    ["map_own_class", "main.ll"],
+    ["map_own_class", "main.h"],
+    ["package_generic_class", "main.ll"],
+    ["package_generic_class", "main.h"],
+    ["package_generic_class", "node_modules_pkg_a_index.ll"],
+    ["package_generic_class", "node_modules_pkg_b_index.ll"],
+  ].map(([name, file]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file,
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
+  })),
 ]
 
 /**
@@ -35826,49 +35869,6 @@ const sidecarFlags = (dir, stem) => [
   path.join(dir, `${stem}.d.ts`),
   "--emit-napi",
   path.join(dir, `${stem}.napi.c`),
-  // WP57 S3d: a private class or interface whose name another module declares is
-  // qualified by its module's path, so the 0.74.0 seed refuses these programs
-  // with its whole-program name rule and only the candidate compiles them.
-  ...[
-    ["class_clash_method", "NL3028"],
-    ["class_clash_constructor", "NL3028"],
-    ["class_clash_package", "NL3028"],
-    ["class_clash_package_after_root", "NL3009"],
-    ["class_clash_after_package", "NL3009"],
-    ["generic_class_clash", "NL3013"],
-    ["generic_class_clash_signature", "NL3013"],
-    ["generic_class_clash_after_package", "NL3009"],
-    ["package_generic_class_clash", "NL3009"],
-    ["two_packages_struct", "NL3009"],
-    ["class_private_c_names", "NL3028"],
-    ["class_private_json", "NL3028"],
-    ["class_private_package", "NL3009"],
-    ["class_private_pair", "NL3028"],
-    ["class_private_paths", "NL3028"],
-    ["class_private_reach", "NL3028"],
-    ["map_private_beside_global", "NL3030"],
-  ].map(([name, code]) => ({
-    program: `tests/link/${name}/main.ts`,
-    file: "exit",
-    changelog: "two modules may each keep a private class or interface of one name",
-    why: `the modules of ${name} each keep a class or interface of one name, which the 0.74.0 seed refuses as ${code}; the candidate gives each private one a symbol of its own and compiles it (WP57 S3d)`,
-  })),
-  // The three programs the seed already compiled: one party is generic where the
-  // other is not, or is instantiated at other arguments, or is a global's
-  // implementation. Their private classes are qualified too, which moves only
-  // the spelling of the symbols.
-  ...[
-    ["builder_export_hidden", "report.ll"],
-    ["map_own_class", "main.ll"],
-    ["package_generic_class", "main.ll"],
-    ["package_generic_class", "node_modules_pkg_a_index.ll"],
-    ["package_generic_class", "node_modules_pkg_b_index.ll"],
-  ].map(([name, file]) => ({
-    program: `tests/link/${name}/main.ts`,
-    file,
-    changelog: "two modules may each keep a private class or interface of one name",
-    why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
-  })),
 ]
 
 const fresh = (dir) => {

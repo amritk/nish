@@ -1,7 +1,8 @@
 # WP57: Module-scoped names
 
 **Status: S1 built (#1812); S2 decided, keep refusing (§6); S3 split into
-five stages, S3a built (#1840), S3b built (#3543), S3c built (§7, §8).** Two
+five stages, S3a built (#1840), S3b built (#3543), S3c built, S3d built (§7,
+§8).** Two
 modules may each keep a private function or generic template of one name: a clashing one's symbol is
 qualified by its module path (§4), as
 [LANGUAGE.md](LANGUAGE.md#export-and-import) states. Exported names stay
@@ -560,6 +561,12 @@ modules may each keep a private class or interface of one name`.
 - **`new C()` for a class never imported** finds only an exported `C` a value
   of which reached the module; a qualified private one is unknown
   (`class_private_new_unimported`).
+- **Three programs that built before have a symbol respelled**, because their
+  modules already shared a name the old checks let through: a generic class
+  beside a plain one or instantiated at other arguments
+  (`package_generic_class`, `builder_export_hidden`), and a program's own
+  private `Map` beside the one `std/map` exports (`map_own_class`). Only the
+  spelling of the private one's symbols moves.
 
 **S3e: rename a class or interface on import.** The refusal at
 `checker.ts:1974` goes and `class_import_rename` turns positive: the local
