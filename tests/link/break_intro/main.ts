@@ -1,17 +1,15 @@
-// The opening of the brick breaker (`src/break/intro.ts`): the help cut into
-// pieces with the colours its escapes set, the missing brick its rule leaves
-// found and dropped in, the collapse, the sweep of courses and the clear that
-// leaves the title's wall, driven a step at a time. It checks the sounds each
-// beat asks for, that any key skips and q or Esc quits, that the intro ends on
-// its own, and that its last frame is the title's first. The negatives are a
-// help with no gap, an empty help, and framebuffers too small to draw in,
-// which must draw nothing and never panic.
+// The opening of the brick breaker (`src/break/intro.ts`), driven a step at a
+// time: the wave that lights the wall, the balls that split and carve it, the
+// shockwave that clears what they leave, and the sounds of each. It checks that
+// the title's six rows never break, that every seed ends on exactly the title's
+// first frame, that a seed always plays the same, that low effects change only
+// what is drawn, and that any key skips and q or Esc quits. The negatives are
+// framebuffers too small to draw in, which must never panic, and steps past the
+// end, which must change nothing.
 import { Suite } from "../../../std/testing"
 import { ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, KEY_CHAR, KEY_ESCAPE, KEY_SPACE, KeyState, TermEvent } from "nish/term"
 import { StepInput } from "../../../std/input"
 import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
-import { Style } from "../../../std/cli"
-import { helpText } from "../../../src/driver/cli-style"
 import {
   BreakIntro,
   INTRO_DONE,
@@ -22,21 +20,23 @@ import {
   stepBreakIntro,
 } from "../../../src/break/intro"
 import { drawBreakMenu, newBreakMenu } from "../../../src/break/menu"
-import { SOUND_CLEAR, SOUND_STEEL, SOUND_WALL } from "../../../src/break/game"
+import { SOUND_BREAK, SOUND_CLEAR, SOUND_EXPLODE, SOUND_LAUNCH } from "../../../src/break/game"
 
 /** The letter codes the intro reads. */
 const CH_Q: i32 = 113
 const CH_Q_UPPER: i32 = 81
 const CH_X: i32 = 120
 
-/** The colours the cut gives plain, cyan and bold magenta text, and the missing brick. */
-const PLAIN: i32 = 0xd8d4f0
-const CYAN: i32 = 0x58d8e8
-const MAGENTA: i32 = 0xe070f0
-const GAP_BRICK: i32 = 0xffd070
-
-/** The steps the intro may take before it must have ended on its own. */
+/** The steps the intro takes, and more than it may take before it must have ended. */
+const LENGTH: i32 = 414
 const LONGEST: i32 = 600
+
+/** The bricks of the screen, and those of the title's wall, which come first. */
+const BRICKS: i32 = 352
+const TITLE_BRICKS: i32 = 96
+
+/** The seeds the checks of every run go through. */
+const SEEDS: i32 = 12
 
 /** An input with no events: a step where the player does nothing. */
 const quiet = (): StepInput => new StepInput(new KeyState())
@@ -50,15 +50,6 @@ const keyInput = (key: i32, code: i32, action: i32): StepInput => {
   e.action = action
   input.events.push(e)
   return input
-}
-
-/** The help `nish --help` prints in colour. */
-const realHelp = (): string => helpText(new Style(true, true), "")
-
-/** A small help: a coloured name, a rule of four bricks with the third knocked out, and a cyan flag. */
-const smallHelp = (): string => {
-  const b = "▀▀▀▀"
-  return "\u001b[1;35mnish\u001b[0m tool\n" + b + " " + b + "      " + b + "\n  \u001b[36m--help\u001b[0m\n"
 }
 
 /** Steps `intro` with no input until it stops playing or `n` steps pass; answers the steps taken. */
@@ -84,16 +75,6 @@ const stepUntilDone = (intro: BreakIntro): i32 => {
   return answer
 }
 
-/** The index of the first piece whose text is `text`, or -1. */
-const pieceOf = (intro: BreakIntro, text: string): i32 => {
-  for (let i: i32 = 0; i < intro.texts.length; i++) {
-    if (intro.texts[i] === text) {
-      return i
-    }
-  }
-  return -1
-}
-
 /** A framebuffer of `w` by `h` pixels, every one the terminal's dark. */
 const blank = (w: i32, h: i32): Framebuffer => {
   const fb = tryFramebuffer(w, h).unwrapOr(new Framebuffer())
@@ -114,154 +95,311 @@ const differing = (a: Framebuffer, b: Framebuffer): i32 => {
   return n
 }
 
-/** The piece cut: texts, colours from the escapes, columns, and the gap. */
-const testCut = (t: Suite): void => {
-  const intro = newBreakIntro(smallHelp(), toI64(7))
-  const name = pieceOf(intro, "nish")
-  t.ok("the name is a piece", name >= 0)
-  t.eqI32("the name takes the escape's bold magenta", intro.colours[name], MAGENTA)
-  const tool = pieceOf(intro, "tool")
-  t.ok("the word after the reset is a piece", tool >= 0)
-  t.eqI32("the reset brings back plain text", intro.colours[tool], PLAIN)
-  t.eqI32("the escape takes no column", intro.widths[name], 4)
-  const flag = pieceOf(intro, "--help")
-  t.eqI32("the flag is cyan", intro.colours[flag], CYAN)
-  t.eqI32("the flag is on the third line", intro.lines[flag], 2)
-  t.ok("the rule's gap is found", intro.gap >= 0)
-  t.eqI32("the missing brick is the gold one", intro.colours[intro.gap], GAP_BRICK)
-  t.eqI32("the missing brick is four columns wide", intro.widths[intro.gap], 4)
-  t.eqI32("the missing brick is on the rule's line", intro.lines[intro.gap], 1)
-  // The rule's bricks start at columns 0, 5 and 15; the gap is the one at 10.
-  t.ok("the missing brick lands between the second and third", intro.xs[intro.gap] > 0.0)
-
-  const solid = "▀▀▀▀ ▀▀▀▀ ▀▀▀▀\n"
-  t.eqI32("a rule with no gap has no missing brick", newBreakIntro(solid, toI64(7)).gap, -1)
-  const empty = newBreakIntro("", toI64(7))
-  t.eqI32("an empty help has no pieces", empty.texts.length, 0)
-  t.eqI32("an empty help has no gap", empty.gap, -1)
-  t.eqI32("an empty help still ends", stepUntilDone(empty), INTRO_DONE)
-
-  const real = newBreakIntro(realHelp(), toI64(20251030))
-  t.ok("the real help's rule has its gap", real.gap >= 0)
-  t.ok("the real help is cut into many pieces", real.texts.length > 100)
-}
-
 /** Any key skips, q and Esc quit, and a release does neither. */
 const testKeys = (t: Suite): void => {
-  const skip = newBreakIntro(realHelp(), toI64(1))
+  const skip = newBreakIntro(toI64(1))
   t.eqI32("a quiet step plays on", stepBreakIntro(skip, quiet()), INTRO_PLAYING)
   t.eqI32("space skips", stepBreakIntro(skip, keyInput(KEY_SPACE, 0, ACTION_PRESS)), INTRO_DONE)
-  const letter = newBreakIntro(realHelp(), toI64(1))
+  const letter = newBreakIntro(toI64(1))
   t.eqI32("a letter skips", stepBreakIntro(letter, keyInput(KEY_CHAR, CH_X, ACTION_PRESS)), INTRO_DONE)
-  const q = newBreakIntro(realHelp(), toI64(1))
+  const q = newBreakIntro(toI64(1))
   t.eqI32("q quits", stepBreakIntro(q, keyInput(KEY_CHAR, CH_Q, ACTION_PRESS)), INTRO_QUIT)
-  const upper = newBreakIntro(realHelp(), toI64(1))
+  const upper = newBreakIntro(toI64(1))
   t.eqI32("Q quits", stepBreakIntro(upper, keyInput(KEY_CHAR, CH_Q_UPPER, ACTION_PRESS)), INTRO_QUIT)
-  const esc = newBreakIntro(realHelp(), toI64(1))
+  const esc = newBreakIntro(toI64(1))
   t.eqI32("Esc quits", stepBreakIntro(esc, keyInput(KEY_ESCAPE, 0, ACTION_PRESS)), INTRO_QUIT)
-  const release = newBreakIntro(realHelp(), toI64(1))
+  const release = newBreakIntro(toI64(1))
   t.eqI32("a release plays on", stepBreakIntro(release, keyInput(KEY_SPACE, 0, ACTION_RELEASE)), INTRO_PLAYING)
 }
 
-/** The intro ends on its own, with the beats' sounds in order. */
-const testRun = (t: Suite): void => {
-  const intro = newBreakIntro(realHelp(), toI64(20251030))
+/** The intro's frame in a new framebuffer of the world's own size, where a pixel is a world unit. */
+const frameOf = (intro: BreakIntro): Framebuffer => {
+  const fb = blank(320, 180)
+  drawBreakIntro(intro, fb, 1.0)
+  return fb
+}
+
+/** The title's first frame. */
+const titleFrame = (): Framebuffer => {
+  const fb = blank(320, 180)
+  drawBreakMenu(newBreakMenu(1, toI64(20251030)), fb, 1.0)
+  return fb
+}
+
+/** The pixel in the middle of brick `i` of a 320 by 180 frame. */
+const brickPixel = (fb: Framebuffer, i: i32): i32 => {
+  const at: i32 = (6 + (i / 16) * 8 + 4) * 320 + (i % 16) * 20 + 10
+  const pixels = fb.pixelData()
+  return at >= 0 && at < pixels.length ? pixels[at] : -1
+}
+
+/** How many of the title wall's bricks have a different middle in `a` than in `b`. */
+const wallDiffers = (a: Framebuffer, b: Framebuffer): i32 => {
+  let n: i32 = 0
+  for (let i: i32 = 0; i < TITLE_BRICKS; i++) {
+    if (brickPixel(a, i) !== brickPixel(b, i)) {
+      n++
+    }
+  }
+  return n
+}
+
+/** How many bricks from `from` up to `to` are broken. */
+const brokenIn = (intro: BreakIntro, from: i32, to: i32): i32 => {
+  let n: i32 = 0
+  for (let i: i32 = from; i < to && i < intro.brokenAt.length; i++) {
+    if (i >= 0 && intro.brokenAt[i] >= 0) {
+      n++
+    }
+  }
+  return n
+}
+
+/** How many of a pool's particles are alive. */
+const alive = (lives: f64[]): i32 => {
+  let n: i32 = 0
+  for (const life of lives) {
+    if (life > 0.0) {
+      n++
+    }
+  }
+  return n
+}
+
+/** The wave: black, then bricks from the bottom centre up, then every brick of the screen in its colour. */
+const testWave = (t: Suite): void => {
+  const intro = newBreakIntro(toI64(7))
+  t.eqI32("the first frame is black", differing(frameOf(intro), blank(320, 180)), 0)
+  runOut(intro, 24)
+  const early = frameOf(intro)
+  t.ok("the bottom centre is lit first", brickPixel(early, 21 * 16 + 8) !== 0x05040c)
+  t.eqI32("while the top corner is dark", brickPixel(early, 0), 0x05040c)
+  runOut(intro, 60)
+  const full = frameOf(intro)
+  let dark: i32 = 0
+  for (let i: i32 = 0; i < BRICKS; i++) {
+    if (brickPixel(full, i) === 0x05040c) {
+      dark++
+    }
+  }
+  t.eqI32("every brick is lit by 0.7 s", dark, 0)
+  intro.effects = 0
+  t.eqI32("the top rows are the title's wall in its colours", wallDiffers(frameOf(intro), titleFrame()), 0)
+}
+
+/** The balls: one, then 3, 7 and 16, each split on its step, all kept off the title's wall. */
+const testBalls = (t: Suite): void => {
+  const intro = newBreakIntro(toI64(7))
+  runOut(intro, 73)
+  t.eqI32("no ball before the first enters", intro.ballCount, 0)
+  runOut(intro, 1)
+  t.eqI32("one ball breaks in at 0.62 s", intro.ballCount, 1)
+  t.ok("and the screen shakes", intro.shake > 4.0)
+  runOut(intro, 39)
+  t.eqI32("one ball until the first split", intro.ballCount, 1)
+  runOut(intro, 1)
+  t.eqI32("three balls at 0.95 s", intro.ballCount, 3)
+  runOut(intro, 42)
+  t.eqI32("seven at 1.30 s", intro.ballCount, 7)
+  runOut(intro, 42)
+  t.eqI32("sixteen at 1.65 s", intro.ballCount, 16)
+  runOut(intro, 59)
+  const carved = brokenIn(intro, TITLE_BRICKS, BRICKS)
+  t.ok("the balls carve before the shockwave leaves", carved >= 40)
+  t.ok("and leave some for it", carved < BRICKS - TITLE_BRICKS)
+}
+
+/** What every seed must keep: the title's wall whole, the balls under it, and an exact, empty end. */
+const testSeeds = (t: Suite): void => {
   const none = quiet()
-  let steel: i32 = -1
-  let firstWall: i32 = -1
-  let walls: i32 = 0
-  let clear: i32 = -1
-  let answer: i32 = INTRO_PLAYING
-  let steps: i32 = 0
-  while (answer === INTRO_PLAYING && steps < LONGEST) {
-    answer = stepBreakIntro(intro, none)
-    steps++
-    for (const s of intro.sounds) {
-      if (s === SOUND_STEEL && steel < 0) {
-        steel = steps
-      }
-      if (s === SOUND_WALL) {
-        walls++
-        if (firstWall < 0) {
-          firstWall = steps
+  const title = titleFrame()
+  let titleBroken: i32 = 0
+  let overWall: i32 = 0
+  let outside: i32 = 0
+  let shaken: i32 = 0
+  let late: i32 = 0
+  let standing: i32 = 0
+  let left: i32 = 0
+  let wrongLength: i32 = 0
+  let wrongEnd: i32 = 0
+  for (let seed: i32 = 0; seed < SEEDS; seed++) {
+    const intro = newBreakIntro(toI64(seed) * toI64(7919))
+    let steps: i32 = 0
+    let answer: i32 = INTRO_PLAYING
+    while (answer === INTRO_PLAYING && steps < LONGEST) {
+      answer = stepBreakIntro(intro, none)
+      steps++
+      titleBroken += brokenIn(intro, 0, TITLE_BRICKS)
+      for (let i: i32 = 0; i < intro.ballCount && i < intro.balls.length; i++) {
+        const ball = intro.balls[i]
+        if (ball.y < 57.0) {
+          overWall++
+        }
+        if (ball.x < 2.0 || ball.x > 318.0) {
+          outside++
         }
       }
-      if (s === SOUND_CLEAR && clear < 0) {
-        clear = steps
+      if (intro.shake < 0.0 || intro.shake > 5.0) {
+        shaken++
+      }
+      // Before the clear at 3.30 s, so this is what the balls and the ring did by themselves.
+      if (steps === 312 && brokenIn(intro, TITLE_BRICKS, BRICKS) !== BRICKS - TITLE_BRICKS) {
+        late++
+      }
+      if (steps === 390 && alive(intro.chips.lives) + alive(intro.sparks.lives) > 0) {
+        late++
+      }
+    }
+    if (steps !== LENGTH || answer !== INTRO_DONE) {
+      wrongLength++
+    }
+    standing += BRICKS - TITLE_BRICKS - brokenIn(intro, TITLE_BRICKS, BRICKS)
+    left += intro.ballCount + alive(intro.chips.lives) + alive(intro.sparks.lives)
+    if (intro.shake !== 0.0 || intro.shakeX !== 0.0 || intro.prevShakeX !== 0.0) {
+      left++
+    }
+    // Only the menu's own ball and its glow, at most 22 pixels square, are new on the title's first frame.
+    const changed = differing(frameOf(intro), title)
+    if (changed <= 0 || changed > 22 * 22) {
+      wrongEnd++
+    }
+  }
+  t.eqI32("no brick of the title's wall ever breaks", titleBroken, 0)
+  t.eqI32("no ball goes over the title's wall", overWall, 0)
+  t.eqI32("no ball leaves by the sides", outside, 0)
+  t.eqI32("the shake never passes 5", shaken, 0)
+  t.eqI32("the bricks are broken by 2.6 s and their pieces gone by 3.25 s", late, 0)
+  t.eqI32("no lower brick is left", standing, 0)
+  t.eqI32("no ball, chip, spark or shake is left", left, 0)
+  t.eqI32("every seed ends by itself in 414 steps", wrongLength, 0)
+  t.eqI32("every seed ends on the title's first frame but for its ball", wrongEnd, 0)
+}
+
+/** The sounds, in order and never in a buzz. */
+const testSounds = (t: Suite): void => {
+  const intro = newBreakIntro(toI64(20251030))
+  const none = quiet()
+  let launch: i32 = -1
+  let explode: i32 = -1
+  let clear: i32 = -1
+  let launches: i32 = 0
+  let firstBreak: i32 = -1
+  let lastBreak: i32 = -100
+  let highest: i32 = SOUND_BREAK
+  let tooClose: i32 = 0
+  let fell: i32 = 0
+  let other: i32 = 0
+  for (let step: i32 = 1; step <= LENGTH; step++) {
+    stepBreakIntro(intro, none)
+    for (const s of intro.sounds) {
+      if (s === SOUND_LAUNCH) {
+        launch = step
+        launches++
+      } else if (s === SOUND_EXPLODE) {
+        explode = step
+      } else if (s === SOUND_CLEAR) {
+        clear = step
+      } else if (s >= SOUND_BREAK && s <= SOUND_BREAK + 5) {
+        if (firstBreak < 0) {
+          firstBreak = step
+        }
+        if (step < lastBreak + 6) {
+          tooClose++
+        }
+        if (s < highest) {
+          fell++
+        }
+        lastBreak = step
+        highest = s
+      } else {
+        other++
       }
     }
   }
-  t.eqI32("the intro ends on its own", answer, INTRO_DONE)
-  t.ok("the intro ends before its longest", steps < LONGEST)
-  t.ok("the intro lasts over two seconds", steps > 240)
-  t.ok("the missing brick rings as it lands", steel > 0)
-  t.ok("each course laid knocks", walls >= 6)
-  t.ok("the courses come after the brick lands", firstWall > steel)
-  t.ok("the wall's last brick chimes after the courses", clear > firstWall)
+  t.eqI32("the launch sounds as the first ball enters", launch, 74)
+  t.eqI32("and only once", launches, 1)
+  t.ok("the breaking starts after it", firstBreak >= launch)
+  t.eqI32("the breaks never sound twice in six steps", tooClose, 0)
+  t.eqI32("the breaks never sound lower than the last", fell, 0)
+  t.eqI32("and climb to the highest", highest, SOUND_BREAK + 5)
+  t.eqI32("the shockwave explodes at 2.15 s", explode, 258)
+  t.eqI32("the clear chimes on the last step", clear, LENGTH)
+  t.eqI32("nothing else sounds", other, 0)
 }
 
-/** The last frame is the title's first, but for its ball, and small frames never panic. */
-const testDraw = (t: Suite): void => {
-  const intro = newBreakIntro(realHelp(), toI64(20251030))
-  t.eqI32("the intro reaches its end", stepUntilDone(intro), INTRO_DONE)
-  const last = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
-  drawBreakIntro(intro, last, 1.0)
-  const title = tryFramebuffer(320, 180).unwrapOr(new Framebuffer())
-  drawBreakMenu(newBreakMenu(1, toI64(20251030)), title, 1.0)
-  // Only the attract ball and its glow, at most 22 pixels square, are new on the title's first frame.
-  const changed = differing(last, title)
-  t.ok("the last frame is the title's first but for the ball", changed > 0 && changed <= 22 * 22)
-
-  const playing = newBreakIntro(realHelp(), toI64(3))
-  runOut(playing, 100)
-  const big = tryFramebuffer(640, 360).unwrapOr(new Framebuffer())
-  drawBreakIntro(playing, big, 0.5)
-  t.ok("a frame mid-collapse draws text over the dark", differing(big, blank(640, 360)) > 1000)
-  drawBreakIntro(playing, tryFramebuffer(1, 1).unwrapOr(new Framebuffer()), 0.5)
-  drawBreakIntro(playing, new Framebuffer(), 0.5)
-  drawBreakIntro(playing, tryFramebuffer(3, 200).unwrapOr(new Framebuffer()), 0.5)
-  t.pass("framebuffers too small to draw in never panic")
-  playing.effects = 0
-  runOut(playing, 600)
-  drawBreakIntro(playing, big, 0.5)
-  t.pass("low effects run and draw to the end")
-}
-
-/** `n` spaces. */
-const spaces = (n: i32): string => {
-  let out: string = ""
-  for (let i: i32 = 0; i < n; i++) {
-    out = out + " "
+/** A seed always plays the same, another plays differently, and low effects change only the picture. */
+const testSame = (t: Suite): void => {
+  const first = newBreakIntro(toI64(41))
+  const again = newBreakIntro(toI64(41))
+  const other = newBreakIntro(toI64(42))
+  const low = newBreakIntro(toI64(41))
+  low.effects = 0
+  let unlike: i32 = 0
+  let apart: i32 = 0
+  let moved: i32 = 0
+  let lowMoved: i32 = 0
+  const title = titleFrame()
+  for (let part: i32 = 0; part < 10; part++) {
+    runOut(first, 40)
+    runOut(again, 40)
+    runOut(other, 40)
+    runOut(low, 40)
+    const frame = frameOf(first)
+    unlike += differing(frame, frameOf(again))
+    if (part >= 3 && part < 7) {
+      apart += differing(frame, frameOf(other))
+      moved += wallDiffers(frame, title)
+      lowMoved += wallDiffers(frameOf(low), title)
+    }
   }
-  return out
+  t.eqI32("a seed draws the same frames twice", unlike, 0)
+  t.ok("another seed draws others", apart > 1000)
+  t.ok("the shake moves the title's wall", moved > 0)
+  t.eqI32("low effects leave it still", lowMoved, 0)
+  let differ: i32 = 0
+  for (let i: i32 = 0; i < first.brokenAt.length && i < low.brokenAt.length; i++) {
+    if (first.brokenAt[i] !== low.brokenAt[i]) {
+      differ++
+    }
+  }
+  t.eqI32("and break the same bricks on the same steps", differ, 0)
 }
 
-/**
- * The cut passes over text from column 1024 on: a word that crosses it keeps
- * the columns before it, a word past it is no piece, and an escape past it
- * still sets the colour of the next line.
- */
-const testFarColumns = (t: Suite): void => {
-  const help =
-    "near" + spaces(1016) + "crossing" + spaces(80) + "far\u001b[36m\n" + "next\n" + spaces(1030) + "▀▀▀▀\n"
-  const intro = newBreakIntro(help, toI64(7))
-  t.ok("a word before column 1024 is a piece", pieceOf(intro, "near") >= 0)
-  const crossing = pieceOf(intro, "cros")
-  t.ok("a word crossing column 1024 keeps its first four columns", crossing >= 0)
-  t.eqI32("and is four columns wide", crossing >= 0 ? intro.widths[crossing] : -1, 4)
-  t.eqI32("its rest is no piece", pieceOf(intro, "sing"), -1)
-  t.eqI32("a word past column 1024 is no piece", pieceOf(intro, "far"), -1)
-  const next = pieceOf(intro, "next")
-  t.eqI32("an escape past column 1024 still colours the next line", next >= 0 ? intro.colours[next] : -1, CYAN)
-  t.eqI32("bricks past column 1024 are no pieces", intro.texts.length, 3)
+/** Every size of framebuffer, at both effects settings, through a whole run; and steps past the end. */
+const testDraw = (t: Suite): void => {
+  const tiny = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
+  const thin = tryFramebuffer(3, 200).unwrapOr(new Framebuffer())
+  const empty = new Framebuffer()
+  const big = blank(960, 540)
+  for (let effects: i32 = 0; effects < 2; effects++) {
+    const intro = newBreakIntro(toI64(3))
+    intro.effects = effects
+    for (let part: i32 = 0; part < 70; part++) {
+      drawBreakIntro(intro, tiny, 0.5)
+      drawBreakIntro(intro, thin, 0.5)
+      drawBreakIntro(intro, empty, 0.5)
+      drawBreakIntro(intro, big, 0.5)
+      runOut(intro, 6)
+    }
+  }
+  t.pass("a whole run draws at 1 by 1, 3 by 200, empty and 960 by 540 without a panic")
+
+  const over = newBreakIntro(toI64(3))
+  t.eqI32("the intro reaches its end", stepUntilDone(over), INTRO_DONE)
+  const end = frameOf(over)
+  t.eqI32("a step past the end is still done", stepBreakIntro(over, quiet()), INTRO_DONE)
+  t.eqI32("and asks for no sound", over.sounds.length, 0)
+  t.eqI32("and holds the last frame", differing(frameOf(over), end), 0)
 }
 
 export const main = (): number => {
   const t = new Suite("break-intro")
-  testCut(t)
-  testFarColumns(t)
   testKeys(t)
-  testRun(t)
+  testWave(t)
+  testBalls(t)
+  testSeeds(t)
+  testSounds(t)
+  testSame(t)
   testDraw(t)
   return t.done()
 }

@@ -1,16 +1,17 @@
-// The intro of `nish break`: the help it hides in comes apart into the title
-// card. The help's opening lines are drawn as the terminal shows them, in
-// their colours, with the brick rule under the title and its one missing
-// brick. The missing brick drops into its gap, then every word and brick of
-// the help falls away, a wall is laid across the screen course by course from
-// the bottom up, and all but the menu's own six rows of it fall out, leaving
-// the scene `break-menu.ts` opens on, whose logo then drops in.
+// The intro of `nish break`: a wall is laid across the whole screen and then
+// carved down to the title. Bricks light up in a wave from the bottom centre,
+// a ball breaks in from below and splits until sixteen of them are eating the
+// wall, and a shockwave clears what they leave. Only the title's own six rows
+// are never broken, so the scene it ends on is the one `menu.ts` opens with,
+// whose logo then drops in.
 //
 // Like the menu it is pure: `stepBreakIntro` reads one step of input and
 // answers whether the intro goes on, `drawBreakIntro` paints a framebuffer,
 // and neither touches the terminal. Every array is made in `newBreakIntro`
 // and reused, and anything that moves is drawn at `lerp(previous, current,
-// alpha)`, as in the menu and the game.
+// alpha)`, as in the menu and the game. The page and the terminal draw the
+// same frames from one seed, so the motion uses nothing but arithmetic and
+// `Math.sqrt`, which round the same everywhere.
 
 import { Framebuffer } from "nish/term-pixels"
 import { ACTION_PRESS, EVENT_KEY, KEY_CHAR, KEY_ESCAPE } from "nish/term"
@@ -18,25 +19,28 @@ import { StepInput } from "../../std/input"
 import {
   STEPS_PER_SECOND,
   View,
-  WORLD_H,
+  WORLD_W,
   bevelBrick,
+  blendRect,
   clamp,
+  disc,
   drawParticles,
-  drawText,
+  drawTrail,
   fillLetterbox,
+  fillRect,
   glow,
   gradient,
   lerp,
-  outBounce,
-  outCubic,
+  outBack,
+  ring,
   stepParticles,
   viewFor,
 } from "./gfx"
 import {
-  RASTER_GLYPH_ADVANCE,
-  RASTER_GLYPH_H,
   RasterParticles,
+  RasterTrail,
   rasterMix,
+  rasterPushTrail,
   rasterSpawnParticle,
 } from "../../std/raster"
 import {
@@ -50,7 +54,7 @@ import {
   WALL_TOP,
   wallColour,
 } from "./menu"
-import { SOUND_CLEAR, SOUND_STEEL, SOUND_WALL } from "./game"
+import { SOUND_BREAK, SOUND_CLEAR, SOUND_EXPLODE, SOUND_LAUNCH } from "./game"
 
 // ---- The interface the director reads ---------------------------------------
 
@@ -63,179 +67,188 @@ export const INTRO_DONE: i32 = 1
 /** `stepBreakIntro`'s answer when the player pressed q or Esc. */
 export const INTRO_QUIT: i32 = -1
 
-// ---- The help as drawn ------------------------------------------------------
+// ---- The timeline -----------------------------------------------------------
 
-/** The help lines drawn: as many as fill the world at `LINE_H`. */
-export const INTRO_LINES: i32 = 30
+// Every cue is a step count, `STEPS_PER_SECOND` to a second, so it falls on the
+// same step in every run.
 
-/** A column and a line of the help in world units: 80 columns fill the world's width. */
-const COL_W: f64 = 4.0
-const LINE_H: f64 = 6.0
+/** The first ball breaks in, 0.62 s in, as the last bricks light. */
+const LAUNCH_STEP: i32 = 74
 
-/** Where the help's first column and first line start. */
-const TEXT_X: f64 = 1.0
-const TEXT_Y: f64 = 0.0
+/** The balls split to 3, 7 and 16: 0.95, 1.30 and 1.65 s. */
+const SPLIT_3_STEP: i32 = 114
+const SPLIT_7_STEP: i32 = 156
+const SPLIT_16_STEP: i32 = 198
 
-/** The columns of a help line cut into pieces: far more than the 80 the world shows. */
-const CUT_COLUMNS: i32 = 1024
+/** The shockwave leaves the floor, 2.15 s in. */
+const RING_STEP: i32 = 258
 
-/** The colours the help's SGR codes stand for: the terminal's plain text, bold, faint, and the theme's three. */
-const PLAIN: i32 = 0xd8d4f0
-const BOLD: i32 = 0xf4f2ff
-const FAINT: i32 = 0x7c7898
-const MAGENTA: i32 = 0xe070f0
-const CYAN: i32 = 0x58d8e8
-const YELLOW: i32 = 0xf0cc58
+/** The balls stop bouncing off the floor and fall, 2.70 s in. */
+const FALL_STEP: i32 = 324
 
-/** The missing brick, which glows as it drops into its gap. */
-const GAP_BRICK: i32 = 0xffd070
+/** The balls start to shrink, 2.80 s in. */
+const SHRINK_STEP: i32 = 336
 
-/** The terminal's dark the help sits on before the title's background fades in. */
+/** Nothing but the title's wall is left from here, 3.30 s in. */
+const CLEAR_STEP: i32 = 396
+
+/** The intro ends, 3.45 s in. */
+const INTRO_STEPS: i32 = 414
+
+/** Seconds a brick takes to pop in as the wave lights it. */
+const LIGHT_S: f64 = 0.16
+
+/** Seconds a broken brick flashes white. */
+const FLASH_S: f64 = 0.18
+
+/** Seconds the shockwave takes to fade. */
+const RING_S: f64 = 0.5
+
+/** Seconds the title's background takes to fade in, and when it starts. */
+const FADE_FROM_S: f64 = 0.9
+const FADE_S: f64 = 1.7
+
+// ---- The wall and what breaks it --------------------------------------------
+
+/** The rows that fill the screen: the title's `WALL_ROWS`, then the ones to be carved away. */
+const ROWS: i32 = 22
+
+/** Every brick of the screen, and those under the title's wall, which are all broken. */
+const BRICKS: i32 = ROWS * WALL_COLS
+const LOWER_BRICKS: i32 = BRICKS - WALL_ROWS * WALL_COLS
+
+/** What each broken brick throws. */
+const CHIPS: i32 = 4
+const SPARKS: i32 = 5
+
+/** The most balls at once. */
+const BALLS: i32 = 16
+
+const BALL_R: f64 = 2.6
+
+/** The world lines a ball's centre turns back at: the sides, the title's wall and the floor. */
+const SIDE_LEFT: f64 = 2.0
+const SIDE_RIGHT: f64 = WORLD_W - 2.0
+const CEILING: f64 = 57.0
+const FLOOR: f64 = 178.0
+
+/** The balls' speed in world units a second, from the first ball's entry to its peak. */
+const SPEED_FROM: f64 = 230.0
+const SPEED_TO: f64 = 480.0
+
+/** What falls, chips and the last balls, falls this hard; sparks hang longer. */
+const GRAVITY: f64 = 420.0
+const SPARK_GRAVITY: f64 = 120.0
+
+/** Where the shockwave starts, and how fast it spreads. */
+const RING_X: f64 = 150.0
+const RING_SPEED: f64 = 560.0
+
+/** The most the screen shakes, in world units, and what a step leaves of it: `exp(-9 / 120)`. */
+const SHAKE_MAX: f64 = 5.0
+const SHAKE_KEEP: f64 = 0.9277434863285529
+
+/** The steps between two sounds of breaking, which would otherwise run into a buzz. */
+const BREAK_SOUND_GAP: i32 = 6
+
 const TERMINAL: i32 = 0x05040c
+const WHITE: i32 = 0xffffff
+const TRAIL_PINK: i32 = 0xff4fa0
+const TRAIL_GOLD: i32 = 0xffc860
+const BALL_GLOW: i32 = 0x705020
+const FLASH_GLOW: i32 = 0x605038
+const RING_COLOUR: i32 = 0xffe8b0
 
-/** A piece's kinds: a run of text in one colour, or a run of `▀` drawn as a brick. */
-const PIECE_TEXT: i32 = 0
-const PIECE_BRICK: i32 = 1
+/** One ball, and the streak behind it: pink along its length, gold over the newest half. */
+class IntroBall {
+  trail: RasterTrail
+  tip: RasterTrail
+  x: f64
+  y: f64
+  /** Where it was a step ago, which a draw interpolates from. */
+  prevX: f64
+  prevY: f64
+  /** World units a second. */
+  vx: f64
+  vy: f64
 
-// ---- The timeline, in steps -------------------------------------------------
+  constructor() {
+    this.trail = new RasterTrail(22)
+    this.tip = new RasterTrail(11)
+    this.x = 0.0
+    this.y = 0.0
+    this.prevX = 0.0
+    this.prevY = 0.0
+    this.vx = 0.0
+    this.vy = 0.0
+  }
+}
 
-/** The missing brick starts its drop, and the steps it takes to land. */
-const GAP_FROM: i32 = 30
-const GAP_STEPS: i32 = 36
-
-/** The step the missing brick first touches down: `outBounce` lands at 1 / 2.75 of its drop. */
-const GAP_CONTACT: i32 = GAP_FROM + 14
-
-/** How far above its gap the missing brick starts. */
-const GAP_HEIGHT: f64 = 40.0
-
-/** The help starts to fall, bottom lines first, each piece up to `COLLAPSE_JITTER` steps late. */
-const COLLAPSE_FROM: i32 = 84
-const COLLAPSE_JITTER: i32 = 18
-
-/** The steps over which the terminal's dark gives way to the title's background. */
-const FADE_STEPS: i32 = 60
-
-/** The first brick of the wall is laid, each course from the bottom up this many steps after the last. */
-const SWEEP_FROM: i32 = 126
-const COURSE_STEPS: i32 = 4
-
-/** A brick's steps to slide into place, and how far it slides from. */
-const LAY_STEPS: i32 = 10
-const LAY_SLIDE: f64 = 24.0
-
-/** The bricks below the menu's wall start to fall, bottom courses first, each up to `CLEAR_JITTER` steps late. */
-const CLEAR_FROM: i32 = 256
-const CLEAR_JITTER: i32 = 8
-
-/** The longest the intro runs, whatever the falling bricks are doing: 5 s. */
-const INTRO_MAX_STEPS: i32 = 600
-
-/** Gravity on the help's falling pieces, and on the wall's, in world units a second squared. */
-const FALL_GRAVITY: f64 = 540.0
-const CLEAR_GRAVITY: f64 = 720.0
-
-/** The courses the wall is laid in: enough to reach the bottom of the world. */
-const SWEEP_ROWS: i32 = 22
-
-/** The sparks alive at once. */
-const SPARK_CAPACITY: i32 = 48
-
-/** The intro: the help in pieces, the wall laid over the screen, and the clock both run on. */
+/** The intro: the wall, the balls carving it and what they knock out of it. */
 export class BreakIntro {
-  /** Each piece's world position now and a step ago, velocity, and width in columns. */
-  xs: f64[]
-  ys: f64[]
-  prevXs: f64[]
-  prevYs: f64[]
-  vxs: f64[]
-  vys: f64[]
-  /** Each piece's text (empty for a brick), kind, colour, help line and the step it falls from. */
-  texts: string[]
-  kinds: i32[]
-  colours: i32[]
-  widths: i32[]
-  lines: integer<0, 29>[]
-  releases: i32[]
-
-  /** Each wall brick's x now and a step ago, its y now and a step ago, velocity, and the steps it is laid and comes loose at (0 for never). */
-  wallXs: f64[]
-  wallPrevXs: f64[]
-  wallYs: f64[]
-  wallPrevYs: f64[]
-  wallVxs: f64[]
-  wallVys: f64[]
-  wallLaid: i32[]
-  wallReleases: i32[]
-
-  /** The sounds this step asks for, as the game's `SOUND_*`; cleared at the top of each step. */
+  /** The sounds this step asked for, for the director to play. */
   sounds: i32[]
+  /** The step each brick was broken on, row by row from the top, or -1 while it stands. */
+  brokenAt: i32[]
+  /** Every ball there will be; the first `ballCount` are in play. */
+  balls: IntroBall[]
+  /**
+   * The chips and sparks. Each pool holds all that every lower brick can throw,
+   * and a brick breaks once, so a spawn never takes the slot of a live one.
+   */
+  chips: RasterParticles
   sparks: RasterParticles
-  /** The view `drawBreakIntro` reuses, so a frame allocates none. */
   view: View
-
-  // The 32-bit fields last.
-  /** Steps since the intro started. */
-  tick: i32
-  /** The piece the missing brick is, or -1 when the help's rule has no gap. */
-  gap: i32
-  /** The menu's effects setting, 0 low and 1 high; the director sets it each step. */
+  /** How hard the screen shakes, and where that puts it now and a step ago. */
+  shake: f64
+  shakeX: f64
+  shakeY: f64
+  prevShakeX: f64
+  prevShakeY: f64
+  ballCount: i32
+  /** The bricks broken so far, which the sounds climb with. */
+  brokenCount: i32
+  /** The step the last sound of breaking was asked for on. */
+  breakSoundAt: i32
+  /** The effects setting: at 0 no glow, trail, spark or shake is drawn. */
   effects: i32
-  /** The xorshift state the falls' dice read; never 0. */
+  /** The steps taken. */
+  tick: i32
   rngState: i32
 
-  /** An intro with no pieces yet; `newBreakIntro` is the way to make one. */
   constructor(seed: i32) {
-    this.xs = []
-    this.ys = []
-    this.prevXs = []
-    this.prevYs = []
-    this.vxs = []
-    this.vys = []
-    this.texts = []
-    this.kinds = []
-    this.colours = []
-    this.widths = []
-    this.lines = []
-    this.releases = []
-    this.wallXs = []
-    this.wallPrevXs = []
-    this.wallYs = []
-    this.wallPrevYs = []
-    this.wallVxs = []
-    this.wallVys = []
-    this.wallLaid = []
-    this.wallReleases = []
     this.sounds = []
-    this.sparks = new RasterParticles(SPARK_CAPACITY)
+    this.brokenAt = new Array<i32>(BRICKS)
+    this.brokenAt.fill(-1)
+    this.balls = []
+    for (let i: i32 = 0; i < BALLS; i++) {
+      this.balls.push(new IntroBall())
+    }
+    this.chips = new RasterParticles(LOWER_BRICKS * CHIPS)
+    this.sparks = new RasterParticles(LOWER_BRICKS * SPARKS)
     this.view = new View()
-    this.tick = 0
-    this.gap = -1
+    this.shake = 0.0
+    this.shakeX = 0.0
+    this.shakeY = 0.0
+    this.prevShakeX = 0.0
+    this.prevShakeY = 0.0
+    this.ballCount = 0
+    this.brokenCount = 0
+    this.breakSoundAt = -BREAK_SOUND_GAP
     this.effects = 1
+    this.tick = 0
     this.rngState = seed === 0 ? 0x2545f491 : seed
   }
 }
 
-/**
- * An intro over `help`, the text `--help` prints with its SGR colours in: its
- * first `INTRO_LINES` lines are cut into pieces, the missing brick of its
- * rule is found, and every fall and every brick of the wall is scheduled.
- */
-export const newBreakIntro = (help: string, seed: i64): BreakIntro => {
+/** An intro at its first step. `seed` picks where the balls go and how the bricks scatter. */
+export const newBreakIntro = (seed: i64): BreakIntro => {
   const low: i32 = toI32(seed & toI64(0x7fffffff))
   const high: i32 = toI32((seed >> toI64(31)) & toI64(0x7fffffff))
-  const intro: BreakIntro = new BreakIntro(low ^ high)
-  introCutHelp(intro, help)
-  introFindGap(intro)
-  introScheduleCollapse(intro)
-  introScheduleWall(intro)
-  return intro
+  return new BreakIntro(low ^ high)
 }
 
-/**
- * A number in [0, `sides`) from xorshift32, as the menu draws its dice, or 0
- * for a die with no sides. Every die the intro rolls has at most 256 sides.
- */
+/** A die of `sides` from the intro's own generator, 0 to `sides - 1`. */
 const introRoll = (intro: BreakIntro, sides: i32): i32 => {
   let x: i32 = intro.rngState
   x = x ^ (x << 13)
@@ -255,254 +268,24 @@ const introRoll = (intro: BreakIntro, sides: i32): i32 => {
   return k
 }
 
-/** A number in [`lo`, `hi`], both ends included. */
+/** A whole number from `lo` to `hi`, both included. */
 const introRandom = (intro: BreakIntro, lo: integer<-100, 100>, hi: integer<-100, 100>): i32 =>
   lo + introRoll(intro, hi - lo + 1)
 
-// ---- Cutting the help -------------------------------------------------------
+/** The world x of the centre of a brick in column `col`. */
+const brickX = (col: i32): f64 => (toF64(col) + 0.5) * WALL_BRICK_W
 
-/** The colour one SGR parameter `v` leaves the text in, from the colour before it. */
-const introSgrParam = (v: i32, colour: i32): i32 => {
-  if (v === 0) {
-    return PLAIN
-  }
-  if (v === 1) {
-    return colour === PLAIN ? BOLD : colour
-  }
-  if (v === 2) {
-    return FAINT
-  }
-  if (v === 33) {
-    return YELLOW
-  }
-  if (v === 35) {
-    return MAGENTA
-  }
-  if (v === 36) {
-    return CYAN
-  }
-  return colour
-}
+/** The world y of the centre of a brick in row `row`. */
+const brickY = (row: i32): f64 => WALL_TOP + (toF64(row) + 0.5) * WALL_BRICK_H
 
-/** The colour an SGR parameter list leaves the text in, from the colour and boldness before it. */
-const introSgrColour = (params: string, colour: i32): i32 => {
-  let out: i32 = colour
-  let value: i32 = 0
-  let digits: boolean = false
-  for (let i: i32 = 0; i < params.length; i++) {
-    const c: i32 = params.charCodeAt(i)
-    if (c >= 48 && c <= 57) {
-      // No parameter the help is read for has more than two digits, so a
-      // longer one stops growing rather than overflowing and matches none.
-      if (value >= 0 && value < 100000) {
-        value = value * 10 + (c - 48)
-      }
-      digits = true
-      continue
-    }
-    if (c !== 59) {
-      continue
-    }
-    out = introSgrParam(digits ? value : 0, out)
-    value = 0
-    digits = false
-  }
-  // The list ends a parameter the way a `;` does.
-  return introSgrParam(digits ? value : 0, out)
-}
-
-/** Add a piece: `text` (empty for a brick) at `column` of `line`, `width` columns wide, raised `lift` above it. */
-const introAddPiece = (
-  intro: BreakIntro,
-  kind: i32,
-  text: string,
-  colour: i32,
-  line: integer<0, 29>,
-  column: i32,
-  width: i32,
-  lift: f64
-): void => {
-  const x: f64 = TEXT_X + toF64(column) * COL_W
-  const y: f64 = TEXT_Y + toF64(line) * LINE_H - lift
-  intro.xs.push(x)
-  intro.ys.push(y)
-  intro.prevXs.push(x)
-  intro.prevYs.push(y)
-  const still: f64 = 0.0
-  intro.vxs.push(still)
-  intro.vys.push(still)
-  intro.texts.push(text)
-  intro.kinds.push(kind)
-  intro.colours.push(colour)
-  intro.widths.push(width)
-  intro.lines.push(line)
-  intro.releases.push(0)
-}
-
-/** Whether `help` holds `▀` (E2 96 80 in UTF-8) at byte `i`. */
-const introUpperHalfAt = (help: string, i: i32): boolean =>
-  i >= 0 &&
-  i < toI32(help.length) - 2 &&
-  help.charCodeAt(i) === 0xe2 &&
-  help.charCodeAt(i + 1) === 0x96 &&
-  help.charCodeAt(i + 2) === 0x80
+// ---- One step ---------------------------------------------------------------
 
 /**
- * Cut the first `INTRO_LINES` lines of `help` into pieces: each run of
- * non-blank text in one colour becomes a text piece, each run of `▀` a brick,
- * placed at the column the terminal shows it in. An SGR escape changes the
- * colour and takes no column; any other UTF-8 character takes one.
- */
-const introCutHelp = (intro: BreakIntro, help: string): void => {
-  let line: i32 = 0
-  let column: i32 = 0
-  let colour: i32 = PLAIN
-  let i: i32 = 0
-  while (i >= 0 && i < help.length && line < INTRO_LINES) {
-    const c: i32 = help.charCodeAt(i)
-    if (c === 10) {
-      line++
-      column = 0
-      i++
-      continue
-    }
-    if (c === 27 && i < help.length - 1 && help.charCodeAt(i + 1) === 91) {
-      let end: i32 = i + 2
-      while (end < help.length && help.charCodeAt(end) !== 109 && help.charCodeAt(end) !== 10) {
-        end++
-      }
-      if (end < help.length && help.charCodeAt(end) === 109) {
-        colour = introSgrColour(help.substring(i + 2, end), colour)
-        i = end + 1
-      } else {
-        i = end
-      }
-      continue
-    }
-    // Past `CUT_COLUMNS` a line is far off the world's right edge and is never
-    // seen, so its text is passed over; its escapes above still set the colour.
-    if (column < 0 || column >= CUT_COLUMNS) {
-      i++
-      continue
-    }
-    if (c === 32) {
-      column++
-      i++
-      continue
-    }
-    if (introUpperHalfAt(help, i)) {
-      const from: i32 = column
-      while (column < CUT_COLUMNS && i >= 0 && i < help.length - 2 && introUpperHalfAt(help, i)) {
-        column++
-        i = i + 3
-      }
-      introAddPiece(intro, PIECE_BRICK, "", colour, line, from, column - from, 0.0)
-      continue
-    }
-    const start: i32 = i
-    const from: i32 = column
-    while (i < help.length && column < CUT_COLUMNS) {
-      const d: i32 = help.charCodeAt(i)
-      if (d === 10 || d === 32 || d === 27 || introUpperHalfAt(help, i)) {
-        break
-      }
-      // A UTF-8 continuation byte belongs to the character before it and takes no column.
-      if ((d & 0xc0) !== 0x80) {
-        column++
-      }
-      i++
-    }
-    // The loop stops at the end of `help` at the latest; saying so proves the cut in range.
-    if (start >= 0 && start <= i && i <= help.length) {
-      introAddPiece(intro, PIECE_TEXT, help.substring(start, i), colour, line, from, column - from, 0.0)
-    }
-  }
-}
-
-/**
- * Find the rule's missing brick: the first place two bricks on a line stand
- * a brick and a gap further apart than their neighbours, and add a brick
- * there, to drop in. It stays -1 when no rule has a gap.
- */
-const introFindGap = (intro: BreakIntro): void => {
-  const n: i32 = toI32(intro.kinds.length)
-  // Every piece array is as long as `kinds`; the loop reads all four it uses.
-  for (
-    let i: i32 = 1;
-    i < intro.kinds.length && i < intro.lines.length && i < intro.widths.length && i < intro.xs.length;
-    i++
-  ) {
-    const line: integer<0, 29> = intro.lines[i]
-    if (intro.kinds[i] !== PIECE_BRICK || intro.kinds[i - 1] !== PIECE_BRICK || line !== intro.lines[i - 1]) {
-      continue
-    }
-    const width: i32 = intro.widths[i - 1]
-    const end: f64 = intro.xs[i - 1] + toF64(width) * COL_W
-    const space: i32 = toI32(Math.round((intro.xs[i] - end) / COL_W))
-    // A piece is never wider than the columns cut, so `width + 2` fits.
-    if (width > 0 && width <= CUT_COLUMNS && space >= width + 2) {
-      const column: i32 = toI32(Math.round((end - TEXT_X) / COL_W) + 1.0)
-      introAddPiece(intro, PIECE_BRICK, "", GAP_BRICK, line, column, width, GAP_HEIGHT)
-      intro.gap = n
-      return
-    }
-  }
-}
-
-/** Give every piece the step it falls from, bottom lines first, and the kick it falls with. */
-const introScheduleCollapse = (intro: BreakIntro): void => {
-  // Every piece array is as long as `releases`; the loop reads all four it uses.
-  for (
-    let i: i32 = 0;
-    i < intro.releases.length && i < intro.lines.length && i < intro.vxs.length && i < intro.vys.length;
-    i++
-  ) {
-    const line: integer<0, 29> = intro.lines[i]
-    const fromBottom: i32 = INTRO_LINES - 1 - line
-    intro.releases[i] = COLLAPSE_FROM + fromBottom + introRoll(intro, COLLAPSE_JITTER + 1)
-    intro.vxs[i] = toF64(introRandom(intro, -40, 40))
-    intro.vys[i] = -toF64(introRandom(intro, 10, 70))
-  }
-}
-
-/**
- * Give every wall brick its home, the step it is laid (courses from the bottom
- * up, each one laid the other way from the last), and, below the menu's six
- * rows, the step it comes loose and the kick it falls with.
- */
-const introScheduleWall = (intro: BreakIntro): void => {
-  // The bricks are pushed in index order, `row * WALL_COLS + col`.
-  for (let row: i32 = 0; row < SWEEP_ROWS; row++) {
-    const course: i32 = SWEEP_ROWS - 1 - row
-    for (let col: i32 = 0; col < WALL_COLS; col++) {
-      const x: f64 = toF64(col) * WALL_BRICK_W
-      const y: f64 = WALL_TOP + toF64(row) * WALL_BRICK_H
-      intro.wallXs.push(x)
-      intro.wallPrevXs.push(x)
-      intro.wallYs.push(y)
-      intro.wallPrevYs.push(y)
-      const start: i32 = SWEEP_FROM + course * COURSE_STEPS
-      intro.wallLaid.push(course % 2 === 0 ? start + (col * 3) / 2 : start + ((WALL_COLS - 1 - col) * 3) / 2)
-      if (row >= WALL_ROWS) {
-        intro.wallReleases.push(CLEAR_FROM + (course * 3) / 2 + introRoll(intro, CLEAR_JITTER + 1))
-        intro.wallVxs.push(toF64(introRandom(intro, -25, 25)))
-        intro.wallVys.push(-toF64(introRandom(intro, 0, 30)))
-      } else {
-        const still: f64 = 0.0
-        intro.wallReleases.push(0)
-        intro.wallVxs.push(still)
-        intro.wallVys.push(still)
-      }
-    }
-  }
-}
-
-// ---- Stepping ---------------------------------------------------------------
-
-/**
- * One step: q or Esc quits, any other key skips to the title, and otherwise
- * the missing brick drops, the help falls, the wall is laid and its lower
- * courses fall out. Answers `INTRO_DONE` once nothing is left in the air.
+ * One step of the intro: the keys, then the next moment of the timeline.
+ *
+ * Answers `INTRO_QUIT` on a press of q or Esc, `INTRO_DONE` at the end or on
+ * any other press, and `INTRO_PLAYING` otherwise. The sounds it asks for are
+ * in `intro.sounds` until the next step.
  */
 export const stepBreakIntro = (intro: BreakIntro, input: StepInput): i32 => {
   intro.sounds = []
@@ -510,243 +293,389 @@ export const stepBreakIntro = (intro: BreakIntro, input: StepInput): i32 => {
     if (e.type !== EVENT_KEY || e.action !== ACTION_PRESS) {
       continue
     }
+    // 113 and 81 are q and Q.
     if (e.key === KEY_ESCAPE || (e.key === KEY_CHAR && (e.code === 113 || e.code === 81))) {
       return INTRO_QUIT
     }
     return INTRO_DONE
   }
-  // The clock stops where the intro ends at the latest: every step past it
-  // answers `INTRO_DONE` and moves the pieces just as a later tick would.
   const last: i32 = intro.tick
-  if (last >= 0 && last < INTRO_MAX_STEPS) {
-    intro.tick = last + 1
+  // The clock stops at the end, so a host that steps on past it holds the last frame.
+  if (last < 0 || last >= INTRO_STEPS) {
+    return INTRO_DONE
   }
-  const t: i32 = intro.tick
-  introStepGap(intro, t)
-  const pieces: boolean = introStepPieces(intro, t)
-  const wall: boolean = introStepWall(intro, t)
-  stepParticles(intro.sparks, 200.0, 1.5)
-  if (t === SWEEP_FROM + (SWEEP_ROWS - 1) * COURSE_STEPS + ((WALL_COLS - 1) * 3) / 2 + LAY_STEPS) {
+  const t: i32 = last + 1
+  intro.tick = t
+  stepParticles(intro.chips, GRAVITY, 0.4)
+  stepParticles(intro.sparks, SPARK_GRAVITY, 1.5)
+  introStepBallCount(intro, t)
+  introStepBalls(intro, t)
+  introStepRing(intro, t)
+  introStepShake(intro)
+  if (t >= CLEAR_STEP) {
+    introClear(intro)
+  }
+  if (t >= INTRO_STEPS) {
     intro.sounds.push(SOUND_CLEAR)
-  }
-  if (t >= INTRO_MAX_STEPS || (t > CLEAR_FROM && !pieces && !wall)) {
     return INTRO_DONE
   }
   return INTRO_PLAYING
 }
 
-/** The missing brick's drop into its gap, bouncing, with a puff of sparks and a clink where it first lands. */
-const introStepGap = (intro: BreakIntro, t: i32): void => {
-  const g: i32 = intro.gap
-  // One step past the landing, so the step a moment ago is home too and a draw holds it still.
-  // The clock never runs below 0, so `t < 0` never returns; it bounds `t - GAP_FROM` below.
-  if (g < 0 || t < 0 || t > GAP_FROM + GAP_STEPS + 1) {
-    return
-  }
-  // `gap` is always a piece, so this test never fails; it proves the reads below.
-  if (
-    g >= intro.lines.length ||
-    g >= intro.ys.length ||
-    g >= intro.prevYs.length ||
-    g >= intro.xs.length ||
-    g >= intro.widths.length
-  ) {
-    return
-  }
-  const home: f64 = TEXT_Y + toF64(intro.lines[g]) * LINE_H
-  const drop: f64 = clamp(toF64(t - GAP_FROM) / toF64(GAP_STEPS), 0.0, 1.0)
-  intro.prevYs[g] = intro.ys[g]
-  intro.ys[g] = home - (1.0 - outBounce(drop)) * GAP_HEIGHT
-  if (t === GAP_CONTACT) {
-    // Read before the push, which ends what the checker knows of every array's length.
-    const cx: f64 = intro.xs[g] + (toF64(intro.widths[g]) * COL_W) / 2.0
-    intro.sounds.push(SOUND_STEEL)
-    const count: i32 = intro.effects === 0 ? 3 : 10
-    for (let k: i32 = 0; k < count; k++) {
-      const vx: f64 = toF64(introRandom(intro, -60, 60))
-      const vy: f64 = toF64(introRandom(intro, -70, -10))
-      rasterSpawnParticle(intro.sparks, cx, home, vx, vy, 0.5, 1.2, GAP_BRICK)
-    }
+/** Leave only the title's wall, so the end is the title's first frame whatever the seed did. */
+const introClear = (intro: BreakIntro): void => {
+  intro.ballCount = 0
+  intro.chips.clear()
+  intro.sparks.clear()
+  intro.shake = 0.0
+  intro.shakeX = 0.0
+  intro.shakeY = 0.0
+  intro.prevShakeX = 0.0
+  intro.prevShakeY = 0.0
+}
+
+/** The balls that join on step `t`: the first from under the floor, the rest by splitting. */
+const introStepBallCount = (intro: BreakIntro, t: i32): void => {
+  if (t === LAUNCH_STEP) {
+    intro.ballCount = 1
+    introPlaceBall(intro, 0, 160.0, 186.0, 70.0, -260.0)
+    intro.shake = SHAKE_MAX
+    intro.sounds.push(SOUND_LAUNCH)
+  } else if (t === SPLIT_3_STEP) {
+    introSplit(intro, 3)
+  } else if (t === SPLIT_7_STEP) {
+    introSplit(intro, 7)
+  } else if (t === SPLIT_16_STEP) {
+    introSplit(intro, BALLS)
   }
 }
 
-/** Every falling piece's step under gravity; answers whether any piece is still on screen. */
-const introStepPieces = (intro: BreakIntro, t: i32): boolean => {
-  const dt: f64 = 1.0 / toF64(STEPS_PER_SECOND)
-  let left: boolean = false
-  // Every piece array is as long as `releases`; the loop reads all seven it uses.
-  for (
-    let i: i32 = 0;
-    i < intro.releases.length &&
-    i < intro.xs.length &&
-    i < intro.ys.length &&
-    i < intro.prevXs.length &&
-    i < intro.prevYs.length &&
-    i < intro.vxs.length &&
-    i < intro.vys.length;
-    i++
-  ) {
-    if (intro.ys[i] > WORLD_H) {
-      continue
+/** Add balls until `count` are in play, each where a random one of them is, in a random direction. */
+const introSplit = (intro: BreakIntro, count: i32): void => {
+  const balls: IntroBall[] = intro.balls
+  for (let i: i32 = intro.ballCount; i < count; i++) {
+    const from: i32 = introRoll(intro, i)
+    if (from < 0 || from >= toI32(balls.length)) {
+      return
     }
-    left = true
-    if (t < intro.releases[i]) {
-      continue
-    }
-    intro.prevXs[i] = intro.xs[i]
-    intro.prevYs[i] = intro.ys[i]
-    intro.vys[i] = intro.vys[i] + FALL_GRAVITY * dt
-    intro.xs[i] = intro.xs[i] + intro.vxs[i] * dt
-    intro.ys[i] = intro.ys[i] + intro.vys[i] * dt
+    const vx: f64 = toF64(introRandom(intro, -100, 100))
+    const vy: f64 = toF64(introRandom(intro, -100, 100))
+    introPlaceBall(intro, i, balls[from].x, balls[from].y, vx, vy)
   }
-  return left
+  intro.ballCount = count
+}
+
+/** Put ball `i` at `x`, `y` with nothing behind it; its first step sets the speed `vx`, `vy` only point in. */
+const introPlaceBall = (intro: BreakIntro, i: i32, x: f64, y: f64, vx: f64, vy: f64): void => {
+  if (i < 0 || i >= toI32(intro.balls.length)) {
+    return
+  }
+  const ball: IntroBall = intro.balls[i]
+  ball.x = x
+  ball.y = y
+  ball.prevX = x
+  ball.prevY = y
+  ball.vx = vx
+  ball.vy = vy
+  ball.trail.clear()
+  ball.tip.clear()
+}
+
+/** Move every ball in play, bouncing it and breaking what it meets. */
+const introStepBalls = (intro: BreakIntro, t: i32): void => {
+  const balls: IntroBall[] = intro.balls
+  const dt: f64 = 1.0 / toF64(STEPS_PER_SECOND)
+  const falling: boolean = t >= FALL_STEP
+  // From 0.60 s to 2.20 s, as steps.
+  const speed: f64 = lerp(SPEED_FROM, SPEED_TO, clamp((toF64(t) - 72.0) / 192.0, 0.0, 1.0))
+  for (let i: i32 = 0; i < intro.ballCount && i < toI32(balls.length); i++) {
+    const ball: IntroBall = balls[i]
+    ball.prevX = ball.x
+    ball.prevY = ball.y
+    if (falling) {
+      ball.vy += GRAVITY * dt
+    } else {
+      introAimBall(ball, speed)
+    }
+    ball.x += ball.vx * dt
+    ball.y += ball.vy * dt
+    if (ball.x < SIDE_LEFT) {
+      ball.x = SIDE_LEFT
+      ball.vx = Math.abs(ball.vx)
+    } else if (ball.x > SIDE_RIGHT) {
+      ball.x = SIDE_RIGHT
+      ball.vx = -Math.abs(ball.vx)
+    }
+    if (ball.y < CEILING) {
+      ball.y = CEILING
+      ball.vy = Math.abs(ball.vy)
+    } else if (!falling && ball.y > FLOOR && ball.vy > 0.0) {
+      // The first ball comes in from under the floor, so one already below it
+      // turns back where it is instead of jumping up to the line.
+      ball.y = Math.max(FLOOR, Math.min(ball.y, ball.prevY))
+      ball.vy = -ball.vy
+    }
+    introHitBricks(intro, ball, t)
+    rasterPushTrail(ball.trail, ball.x, ball.y)
+    rasterPushTrail(ball.tip, ball.x, ball.y)
+  }
+}
+
+/** Set `ball` to `speed`, and steepen a path so flat it would skim along a row for good. */
+const introAimBall = (ball: IntroBall, speed: f64): void => {
+  introScaleBall(ball, speed)
+  if (Math.abs(ball.vy) < 0.3 * speed) {
+    ball.vy += ball.vy < 0.0 ? -0.2 * speed : 0.2 * speed
+    introScaleBall(ball, speed)
+  }
+}
+
+/** Scale the ball's velocity to `speed`; one with no direction at all goes up. */
+const introScaleBall = (ball: IntroBall, speed: f64): void => {
+  const length: f64 = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+  if (length < 0.001) {
+    ball.vx = 0.0
+    ball.vy = -speed
+    return
+  }
+  ball.vx = (ball.vx / length) * speed
+  ball.vy = (ball.vy / length) * speed
 }
 
 /**
- * Every wall brick below the menu's rows falling once it is loose, and a
- * course's clack as its first brick lands; answers whether any loose brick
- * is still on screen.
+ * Break every lower brick `ball` overlaps, and turn it back off each on the
+ * axis it overlaps least. A step moves a ball at most 4 units, half a brick's
+ * height, so it cannot pass through one unseen.
  */
-const introStepWall = (intro: BreakIntro, t: i32): boolean => {
-  // The clock never runs below 0, so this never returns; it bounds `t - LAY_STEPS` below.
-  if (t < 0) {
-    return false
-  }
-  const dt: f64 = 1.0 / toF64(STEPS_PER_SECOND)
-  let left: boolean = false
-  // The clacks are pushed after the loop, as a push ends what the checker
-  // knows of every array's length; nothing else in the loop makes a sound,
-  // so the step's sounds come out in the same order.
-  let clacks: i32 = 0
-  // Every wall array is as long as `wallReleases`; the loop reads all eight.
-  for (
-    let i: i32 = 0;
-    i < intro.wallReleases.length &&
-    i < intro.wallLaid.length &&
-    i < intro.wallXs.length &&
-    i < intro.wallYs.length &&
-    i < intro.wallPrevXs.length &&
-    i < intro.wallPrevYs.length &&
-    i < intro.wallVxs.length &&
-    i < intro.wallVys.length;
-    i++
-  ) {
-    // A course's first brick starts one of the wall's `SWEEP_ROWS` rows, so
-    // `clacks < SWEEP_ROWS` never fails; it bounds the count.
-    if (t - LAY_STEPS === intro.wallLaid[i] && i % WALL_COLS === 0 && clacks < SWEEP_ROWS) {
-      clacks++
-    }
-    if (intro.wallReleases[i] === 0 || intro.wallYs[i] > WORLD_H) {
+const introHitBricks = (intro: BreakIntro, ball: IntroBall, t: i32): void => {
+  const brokenAt: i32[] = intro.brokenAt
+  for (let i: i32 = WALL_ROWS * WALL_COLS; i < toI32(brokenAt.length); i++) {
+    if (brokenAt[i] >= 0) {
       continue
     }
-    left = true
-    if (t < intro.wallReleases[i]) {
+    const dx: f64 = ball.x - brickX(i % WALL_COLS)
+    const dy: f64 = ball.y - brickY(i / WALL_COLS)
+    const overX: f64 = WALL_BRICK_W / 2.0 + BALL_R - Math.abs(dx)
+    const overY: f64 = WALL_BRICK_H / 2.0 + BALL_R - Math.abs(dy)
+    if (overX <= 0.0 || overY <= 0.0) {
       continue
     }
-    intro.wallPrevXs[i] = intro.wallXs[i]
-    intro.wallPrevYs[i] = intro.wallYs[i]
-    intro.wallVys[i] = intro.wallVys[i] + CLEAR_GRAVITY * dt
-    intro.wallXs[i] = intro.wallXs[i] + intro.wallVxs[i] * dt
-    intro.wallYs[i] = intro.wallYs[i] + intro.wallVys[i] * dt
+    if (overX < overY) {
+      ball.vx = dx < 0.0 ? -Math.abs(ball.vx) : Math.abs(ball.vx)
+    } else {
+      ball.vy = dy < 0.0 ? -Math.abs(ball.vy) : Math.abs(ball.vy)
+    }
+    introBreakBrick(intro, i, t)
   }
-  for (let k: i32 = 0; k < clacks; k++) {
-    intro.sounds.push(SOUND_WALL)
-  }
-  return left
 }
 
-// ---- Drawing ----------------------------------------------------------------
+/** The shockwave on step `t`: it breaks every lower brick whose centre it has passed. */
+const introStepRing = (intro: BreakIntro, t: i32): void => {
+  if (t === RING_STEP) {
+    intro.sounds.push(SOUND_EXPLODE)
+  }
+  const r: f64 = introRingRadius(toF64(t))
+  if (r <= 0.0) {
+    return
+  }
+  const brokenAt: i32[] = intro.brokenAt
+  for (let i: i32 = WALL_ROWS * WALL_COLS; i < toI32(brokenAt.length); i++) {
+    const dx: f64 = brickX(i % WALL_COLS) - RING_X
+    const dy: f64 = brickY(i / WALL_COLS) - FLOOR
+    if (brokenAt[i] < 0 && dx * dx + dy * dy <= r * r) {
+      introBreakBrick(intro, i, t)
+    }
+  }
+}
 
-/**
- * The intro as it stands `alpha` of the way from the last step to the next,
- * into `fb`: the background fading from the terminal's dark to the title's,
- * the wall as laid so far, then the help's pieces and the sparks over it.
- */
+/** The shockwave's radius at `time`, in steps: 0 or less before it leaves. */
+const introRingRadius = (time: f64): f64 => ((time - toF64(RING_STEP)) / toF64(STEPS_PER_SECOND)) * RING_SPEED
+
+/** Break standing brick `i` on step `t`: its chips, its sparks, a knock to the screen and a sound. */
+const introBreakBrick = (intro: BreakIntro, i: i32, t: i32): void => {
+  const brokenAt: i32[] = intro.brokenAt
+  if (i < 0 || i >= toI32(brokenAt.length)) {
+    return
+  }
+  brokenAt[i] = t
+  const x: f64 = brickX(i % WALL_COLS)
+  const y: f64 = brickY(i / WALL_COLS)
+  const colour: i32 = wallColour(i / WALL_COLS)
+  for (let k: i32 = 0; k < CHIPS; k++) {
+    // One chip from each quarter of the brick, thrown out from its middle.
+    const sideX: f64 = k % 2 === 0 ? -1.0 : 1.0
+    const sideY: f64 = k < 2 ? -1.0 : 1.0
+    const vx: f64 = sideX * toF64(introRandom(intro, 15, 80))
+    const vy: f64 = toF64(introRandom(intro, -100, -10))
+    const life: f64 = toF64(introRandom(intro, 35, 60)) / 100.0
+    rasterSpawnParticle(intro.chips, x + sideX * 5.0, y + sideY * 2.0, vx, vy, life, 6.0, colour)
+  }
+  for (let k: i32 = 0; k < SPARKS; k++) {
+    const vx: f64 = toF64(introRandom(intro, -90, 90))
+    const vy: f64 = toF64(introRandom(intro, -90, 60))
+    rasterSpawnParticle(intro.sparks, x, y, vx, vy, 0.6, 1.2, rasterMix(colour, WHITE, 0.5))
+  }
+  intro.shake = Math.min(intro.shake + 0.6, SHAKE_MAX)
+  const count: i32 = intro.brokenCount
+  // A brick breaks once, so the count never passes the bricks there are to
+  // break; the test is what bounds the sums below.
+  if (count < 0 || count >= LOWER_BRICKS) {
+    return
+  }
+  intro.brokenCount = count + 1
+  const sounded: i32 = intro.breakSoundAt
+  // No step is past the end, which is what bounds the sum.
+  if (sounded <= INTRO_STEPS && t >= sounded + BREAK_SOUND_GAP) {
+    intro.breakSoundAt = t
+    intro.sounds.push(SOUND_BREAK + (count * 6) / LOWER_BRICKS)
+  }
+}
+
+/** Throw the screen a new way each step, less hard each time. */
+const introStepShake = (intro: BreakIntro): void => {
+  intro.prevShakeX = intro.shakeX
+  intro.prevShakeY = intro.shakeY
+  intro.shakeX = (toF64(introRandom(intro, -100, 100)) / 100.0) * intro.shake
+  intro.shakeY = (toF64(introRandom(intro, -100, 100)) / 100.0) * intro.shake
+  intro.shake *= SHAKE_KEEP
+}
+
+// ---- One frame --------------------------------------------------------------
+
+/** Draw the intro into `fb`, `alpha` (0..1) of the way from the last step to this one. */
 export const drawBreakIntro = (intro: BreakIntro, fb: Framebuffer, alpha: f64): void => {
   const view: View = intro.view
-  viewFor(view, fb, 0.0, 0.0)
   const a: f64 = clamp(alpha, 0.0, 1.0)
   const time: f64 = Math.max(toF64(intro.tick) - 1.0 + a, 0.0)
-  const fade: f64 = clamp((time - toF64(COLLAPSE_FROM)) / toF64(FADE_STEPS), 0.0, 1.0)
+  const effects: boolean = intro.effects !== 0
+  if (effects) {
+    viewFor(view, fb, lerp(intro.prevShakeX, intro.shakeX, a), lerp(intro.prevShakeY, intro.shakeY, a))
+  } else {
+    viewFor(view, fb, 0.0, 0.0)
+  }
+  const fade: f64 = clamp((time / toF64(STEPS_PER_SECOND) - FADE_FROM_S) / FADE_S, 0.0, 1.0)
   gradient(view, rasterMix(TERMINAL, BG_TOP, fade), rasterMix(TERMINAL, BG_BOTTOM, fade))
-  introDrawWall(intro, view, a, time)
-  introDrawPieces(intro, view, a)
-  drawParticles(view, intro.sparks, a)
+  introDrawBricks(intro, view, time, WALL_ROWS, ROWS)
+  introDrawChips(intro.chips, view, a)
+  // The title's wall goes over the chips, so none ever lies on it.
+  introDrawBricks(intro, view, time, 0, WALL_ROWS)
+  introDrawFlashes(intro, view, time)
+  if (effects) {
+    drawParticles(view, intro.sparks, a)
+  }
+  introDrawRing(view, time)
+  introDrawBalls(intro, view, time, a)
   fillLetterbox(view, LETTERBOX)
 }
 
-/**
- * The wall as laid by `time`: each brick slides in from the side its course
- * is laid from, out of the background into its row's colour, and the menu's
- * own six rows end where `break-menu.ts` draws them.
- */
-const introDrawWall = (intro: BreakIntro, view: View, alpha: f64, time: f64): void => {
-  // Every wall array is as long as `wallLaid`; the loop reads all five it uses.
-  for (
-    let i: i32 = 0;
-    i < intro.wallLaid.length &&
-    i < intro.wallXs.length &&
-    i < intro.wallYs.length &&
-    i < intro.wallPrevXs.length &&
-    i < intro.wallPrevYs.length;
-    i++
-  ) {
-    const laid: f64 = clamp((time - toF64(intro.wallLaid[i])) / toF64(LAY_STEPS), 0.0, 1.0)
-    if (laid <= 0.0) {
-      continue
-    }
+/** The bricks of rows `from` to `to` (exclusive) that stand at `time`, in steps, popping in as they light. */
+const introDrawBricks = (intro: BreakIntro, view: View, time: f64, from: i32, to: i32): void => {
+  const brokenAt: i32[] = intro.brokenAt
+  for (let i: i32 = 0; i < toI32(brokenAt.length); i++) {
     const row: i32 = i / WALL_COLS
-    const y: f64 = lerp(intro.wallPrevYs[i], intro.wallYs[i], alpha)
-    if (y > WORLD_H) {
+    if (row < from || row >= to) {
       continue
     }
-    // The course, `SWEEP_ROWS - 1 - row`, is even exactly when the row is odd,
-    // as `SWEEP_ROWS` is even; the row's parity needs no subtraction to bound.
-    const side: f64 = row % 2 !== 0 ? -1.0 : 1.0
-    const settled: f64 = outCubic(laid)
-    const x: f64 = lerp(intro.wallPrevXs[i], intro.wallXs[i], alpha) + side * (1.0 - settled) * LAY_SLIDE
-    const colour: i32 = rasterMix(BG_TOP, wallColour(row), settled)
-    bevelBrick(view, x + 0.5, y + 0.5, WALL_BRICK_W - 1.0, WALL_BRICK_H - 1.0, colour)
+    const broken: i32 = brokenAt[i]
+    if (broken >= 0 && time >= toF64(broken)) {
+      continue
+    }
+    const x: f64 = brickX(i % WALL_COLS)
+    const y: f64 = brickY(row)
+    // The wave spreads as an oval from the middle of the floor.
+    const dx: f64 = x - WORLD_W / 2.0
+    const dy: f64 = (y - FLOOR) * 1.2
+    const start: f64 = Math.sqrt(dx * dx + dy * dy) / 520.0
+    const lit: f64 = clamp((time / toF64(STEPS_PER_SECOND) - start) / LIGHT_S, 0.0, 1.0)
+    if (lit <= 0.0) {
+      continue
+    }
+    const size: f64 = outBack(lit)
+    const w: f64 = (WALL_BRICK_W - 1.0) * size
+    const h: f64 = (WALL_BRICK_H - 1.0) * size
+    bevelBrick(view, x - w / 2.0, y - h / 2.0, w, h, rasterMix(WHITE, wallColour(row), lit))
   }
 }
 
-/**
- * The help's pieces still on screen: text in the font at the largest scale
- * whose glyph steps fit a column, bricks as the top half of their line, and
- * the missing brick with a glow while it drops.
- */
-const introDrawPieces = (intro: BreakIntro, view: View, alpha: f64): void => {
-  const scale: i32 = Math.max(
-    toI32(Math.floor((COL_W * view.scale) / toF64(RASTER_GLYPH_ADVANCE) + 0.000001)),
-    1
-  )
-  const lift: f64 = (LINE_H - (toF64(RASTER_GLYPH_H) * toF64(scale)) / view.scale) / 2.0
-  // Every piece array is as long as `kinds`; the loop reads all eight it uses.
+/** The white flash each brick leaves where it was broken. */
+const introDrawFlashes = (intro: BreakIntro, view: View, time: f64): void => {
+  const brokenAt: i32[] = intro.brokenAt
+  for (let i: i32 = 0; i < toI32(brokenAt.length); i++) {
+    const broken: i32 = brokenAt[i]
+    const age: f64 = (time - toF64(broken)) / toF64(STEPS_PER_SECOND) / FLASH_S
+    if (broken < 0 || age < 0.0 || age >= 1.0) {
+      continue
+    }
+    const x: f64 = brickX(i % WALL_COLS)
+    const y: f64 = brickY(i / WALL_COLS)
+    if (intro.effects !== 0) {
+      glow(view, x, y, 14.0, FLASH_GLOW, 1.0 - age)
+    }
+    blendRect(
+      view,
+      x - WALL_BRICK_W / 2.0 + 0.5,
+      y - WALL_BRICK_H / 2.0 + 0.5,
+      WALL_BRICK_W - 1.0,
+      WALL_BRICK_H - 1.0,
+      WHITE,
+      1.0 - age
+    )
+  }
+}
+
+/** The chips, each shrinking to nothing over its life; `drawParticles` would keep their size and fade them. */
+const introDrawChips = (pool: RasterParticles, view: View, alpha: f64): void => {
+  const { lives, spans, sizes, xs, ys, prevXs, prevYs, colours } = pool
   for (
     let i: i32 = 0;
-    i < intro.kinds.length &&
-    i < intro.xs.length &&
-    i < intro.ys.length &&
-    i < intro.prevXs.length &&
-    i < intro.prevYs.length &&
-    i < intro.texts.length &&
-    i < intro.colours.length &&
-    i < intro.widths.length;
+    i < toI32(lives.length) &&
+    i < toI32(spans.length) &&
+    i < toI32(sizes.length) &&
+    i < toI32(xs.length) &&
+    i < toI32(ys.length) &&
+    i < toI32(prevXs.length) &&
+    i < toI32(prevYs.length) &&
+    i < toI32(colours.length);
     i++
   ) {
-    const y: f64 = lerp(intro.prevYs[i], intro.ys[i], alpha)
-    if (y > WORLD_H) {
+    if (lives[i] <= 0.0) {
       continue
     }
-    const x: f64 = lerp(intro.prevXs[i], intro.xs[i], alpha)
-    if (intro.kinds[i] === PIECE_TEXT) {
-      drawText(view, x, y + lift, scale, intro.texts[i], intro.colours[i])
-      continue
+    const w: f64 = sizes[i] * clamp(lives[i] / spans[i], 0.0, 1.0)
+    const h: f64 = w * 0.6
+    const x: f64 = lerp(prevXs[i], xs[i], alpha)
+    const y: f64 = lerp(prevYs[i], ys[i], alpha)
+    fillRect(view, x - w / 2.0, y - h / 2.0, w, h, colours[i])
+  }
+}
+
+/** The shockwave at `time`: a wide faint band with a bright edge in it, fading as it spreads. */
+const introDrawRing = (view: View, time: f64): void => {
+  const r: f64 = introRingRadius(time)
+  const left: f64 = 1.0 - r / (RING_SPEED * RING_S)
+  if (r <= 0.0 || left <= 0.0) {
+    return
+  }
+  ring(view, RING_X, FLOOR, r, 9.0, RING_COLOUR, 0.3 * left)
+  ring(view, RING_X, FLOOR, r, 3.0, WHITE, 0.8 * left)
+}
+
+/** The balls in play over their glows and streaks, all shrinking away together at the end. */
+const introDrawBalls = (intro: BreakIntro, view: View, time: f64, alpha: f64): void => {
+  const balls: IntroBall[] = intro.balls
+  const size: f64 = clamp((toF64(CLEAR_STEP) - time) / toF64(CLEAR_STEP - SHRINK_STEP), 0.0, 1.0)
+  if (size <= 0.0) {
+    return
+  }
+  for (let i: i32 = 0; i < intro.ballCount && i < toI32(balls.length); i++) {
+    const ball: IntroBall = balls[i]
+    const x: f64 = lerp(ball.prevX, ball.x, alpha)
+    const y: f64 = lerp(ball.prevY, ball.y, alpha)
+    if (intro.effects !== 0) {
+      drawTrail(view, ball.trail, BALL_R * size, TRAIL_PINK, 0.4 * size)
+      drawTrail(view, ball.tip, BALL_R * size, TRAIL_GOLD, 0.5 * size)
+      glow(view, x, y, 12.0 * size, BALL_GLOW, 0.8 * size)
     }
-    const w: f64 = toF64(intro.widths[i]) * COL_W - 0.5
-    if (i === intro.gap && intro.effects !== 0) {
-      glow(view, x + w / 2.0, y + LINE_H / 4.0, 10.0, 0x604010, 0.7)
-    }
-    bevelBrick(view, x, y + 0.5, w, LINE_H / 2.0 - 0.5, intro.colours[i])
+    disc(view, x, y, BALL_R * size, WHITE)
   }
 }
