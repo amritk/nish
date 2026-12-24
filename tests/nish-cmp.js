@@ -2296,6 +2296,27 @@ const gfxGameInput = () =>
     }))
   )
 
+/** The changelog words of WP111 S9, pointer lock, the late look, physical keys and gyro in nish/gfx. */
+const GFX_LATE_LOOK = "late mouse look"
+/**
+ * Each corpus file WP111 S9 moves, from a `--no-sidecars` run: `GfxInput`
+ * gains the look, the lock, the orientation and the physical keys, and
+ * std/gfx.ts's drain asks the native shim for its relative mouse.
+ */
+const gfxLateLook = () =>
+  Object.entries({
+    "bench/gfx-arena/main.ts": ["gfx.ll", "std_gfx_input.ll"],
+    "bench/gfx-idle/main.ts": ["gfx.ll", "main.ll", "std_gfx_input.ll"],
+    "bench/gfx-sprites/main.ts": ["gfx.ll", "std_gfx_input.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: GFX_LATE_LOOK,
+      why: "GfxInput gains the mouse look, the lock, the orientation and the physical keys, and std/gfx.ts declares nishgfx_relative_mouse, with which its drain plays the lock on the native window",
+    }))
+  )
+
 /** The changelog words of WP101 S3, game audio in nish/gfx. */
 const GFX_GAME_AUDIO = "game audio in std"
 /**
@@ -19775,6 +19796,7 @@ const DECLARED = [
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
   ...gfxGameInput(),
+  ...gfxLateLook(),
   ...gfxGameAudio(),
   ...gfxPresentLend(),
   ...storageIndex(),
@@ -35372,6 +35394,19 @@ const DECLARED = [
     file: "exit",
     changelog: "load YAML non-finite numbers and resolved keys on request",
     why: "a case new in this change: it reads `JSON_NUMBER_ERR_NAN` and sets two `YamlJsonLoader` options, none of which the reference's std/ has, so only the candidate compiles it",
+  },
+  // WP77 S2: the programs that use the byte-range forms of nish/crypto/base64url or the Keychain backend.
+  ...["tests/link/crypto_base64url_range/main.ts", "tests/link/crypto_base64url_range_long_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "the macOS Keychain backend through",
+    why: "a program new in this change: it imports the byte-range forms, which the reference's nish/crypto/base64url does not have",
+  })),
+  {
+    program: "tests/link/std_credential_keychain/main.ts",
+    file: "exit",
+    changelog: "the macOS Keychain backend through",
+    why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
   },
   // WP76 S1 (#2086): the five programs that import nish/net/http2-client, a module new in this change.
   ...[
