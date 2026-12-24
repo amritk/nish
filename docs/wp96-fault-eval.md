@@ -13,23 +13,31 @@ note records the acceptance criteria the follow-up issue #2514 reopened.
   it is known, number mode. The `fault-eval` section of `tests/run.js`
   compiles with it every `tests/link` case that can reach a fault guard (its
   own `...Fault` or a `nish/` import that reaches a std module declaring
-  one), every std module, and a seeded copy of `std/net/router.ts`. It
-  copies each known record's module into a scratch tree with an exported probe
-  returning `F(argument)`, runs the probes natively and checks that the text
-  is the answer:
+  one), every std module, and seeded copies of `std/net/router.ts` and
+  `std/net/quic.ts`. It copies each known record's module into a scratch tree
+  with an exported probe returning `F(argument)`, runs the probes natively and
+  checks that the text is the answer:
   "fault-eval: each of N known compile-time fault answers from M compiles
   equals the compiled F run natively on the same argument". A planted record
   with a wrong answer must be the only one flagged. On the run that landed
   it, 26 known answers from 526 compiles agreed.
 - [x] **5, floor.** "fault-eval: the answer sweep compares N distinct F (...),
   among them routerLimitsFault, atomicArrayLengthFault, httpBodyDecoderFault,
-  http3ServerSizeFault" names the distinct `F` compared (12 on that run) and
-  fails when a sweep reaches none of the std-only `F` it requires. The floor
-  was amended on #2522: `handlerLimitsFault` has no compile-time answer to
-  compare, so it is not required; see below.
+  quicWorkerFault" names the distinct `F` compared (12 on the run that landed
+  it) and fails when a sweep misses any of the std-only `F` it requires. The
+  floor was amended twice. On #2522, `handlerLimitsFault` was left out: it has
+  no compile-time answer to compare; see below. On #3996, `quicWorkerFault`
+  took the place of `http3ServerSizeFault`, which no guard calls any more, so
+  the compiler never evaluates it. Both format an `i32` into their text.
 
 ## What the sweep cannot reach
 
+- `quicWorkerFault` (`std/net/quic.ts`) is reached only by a copy of its
+  module with a `quicWorkerCheck({...})` call appended: two copies, one with a
+  valid worker pair and one without. No corpus program passes it a literal.
+  The evaluator reads the pair and answers, but its record leaves the argument
+  empty, since the `i64` and array fields have no literal it writes back; the
+  sweep gives the native probe the argument it wrote into the copy.
 - `routerLimitsFault` (`std/net/router.ts`) is reached only by a copy of its
   module with two `routerCheckLimits({...})` calls appended. No corpus
   program passes it a literal, and the evaluator answers unknown for a call
