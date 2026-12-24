@@ -1,13 +1,15 @@
 // The scene WP111's rows are measured on: 450 boxes that stand still, in 13
 // groups of one colour each, and 100 walking figures of 7 parts, drawn as 20
-// instanced meshes in one pass, back faces culled and depth tested, at
-// 1920x1080. It is budgeted as it stands and is not to be shrunk: a later stage
-// adds its shadow map, its pre-pass and its samples to this file.
+// instanced meshes, back faces culled, at 1920x1080. One pass draws them twice:
+// into a reversed 32-bit depth alone, then in colour where the depth is equal,
+// so a pixel is shaded once. It is budgeted as it stands and is not to be
+// shrunk: a later stage adds its shadow map and its samples to this file.
 //
 // A page runs it through nish/page/gfx (bench/realtime/scene.mjs builds it).
 // `drawData` is the row "Building a frame's draw data" by itself: the camera,
 // the culling and the instances of a frame, with nothing recorded or drawn.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
+import { gfxLateLook, gfxLockPointer, gfxReadInput } from "nish/gfx/input"
 import {
   GFX_CULL_BACK,
   GFX_MESH_INSTANCES,
@@ -20,13 +22,16 @@ import {
   gfxShaderFrom,
 } from "nish/gfx/mesh"
 import {
-  GFX_DEPTH_TEST_WRITE,
-  GFX_FORMAT_SCENE,
+  GFX_COMPARE_EQUAL,
+  GFX_COMPARE_GREATER,
+  GFX_FORMAT_DEPTH32F,
   GFX_LOAD_CLEAR,
+  GfxTargetDesc,
   gfxPass,
+  gfxPassDepth,
   gfxPassPresent,
   gfxPassesReady,
-  gfxTargetScaledDepth,
+  gfxTargetWith,
   gfxUniform,
 } from "nish/gfx/pass"
 
@@ -51,6 +56,8 @@ const FAR: f64 = 160.0
 const TAN_Y: f64 = 0.5773502691896257
 const TAN_X: f64 = 1.0264004785593347
 const SECONDS_A_FRAME: f64 = 0.016666666666666666
+// How far a pixel of mouse motion turns the camera.
+const RADIANS_A_PIXEL: f64 = 0.0005
 // The sphere round a figure, by which it is culled as one.
 const FIGURE_RADIUS: f64 = 1.1
 
@@ -62,7 +69,7 @@ struct Frame {
 @group(0) @binding(4) var<uniform> colour: vec4<f32>;
 @group(0) @binding(7) var<uniform> frame: Frame;
 struct Out {
-  @builtin(position) at: vec4<f32>,
+  @invariant @builtin(position) at: vec4<f32>,
   @location(0) normal: vec3<f32>,
   @location(1) shade: f32,
 };
@@ -112,8 +119,10 @@ const FACES: readonly f64[] = [
   0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0,
 ]
 
-// [0] the target, [1] the shader, [2] the instances of the last frame built.
-const IDS = new Int32Array(3)
+// [0] the target, [1] the shader of the depth alone, [2] the instances of the
+// last frame built, [3] the shader of the colour, [4] and [5] the draws the
+// last frame recorded with each of them.
+const IDS = new Int32Array(6)
 // The box, then the parts.
 const MESHES = new Int32Array(8)
 // Each draw's first instance and its count, the groups and then the parts.
@@ -122,6 +131,9 @@ const DRAW_COUNT = new Int32Array(20)
 // [0] the seconds the scene has run, [1] the frames drawn, [2] the frames
 // whose passes were not ready.
 const STATE = new Float64Array(3)
+// How far the mouse has turned the camera, in pixels to the right: [0] what the
+// steps have counted, [1] what the last frame was drawn with.
+const LOOK = new Float64Array(2)
 // The camera: [0..2] its place, [3..5] to its right, [6..8] up, [9..11] ahead.
 const CAMERA = new Float64Array(12)
 
@@ -216,13 +228,8 @@ const scatter = (): void => {
   }
 }
 
-/** Declares the target, the meshes and the shader, and places everything. */
-export const setup = (): void => {
-  IDS[0] = gfxTargetScaledDepth(1, GFX_FORMAT_SCENE)
-  MESHES[0] = taperedBox(1.0)
-  for (let part: i32 = 0; part < PARTS; part++) {
-    MESHES[part + 1] = taperedBox(look(PART_LOOK, part * PART_FLOATS + 8))
-  }
+/** Declares a shader of the scene: of its depth alone, or of its colour where the depth is equal. */
+const sceneShader = (colour: boolean): i32 => {
   const desc = new GfxShaderDesc(SCENE_WGSL)
   desc.vertexStride = 24
   desc.attribute(GFX_VERTEX_F32X3, 0, 0)
@@ -232,21 +239,45 @@ export const setup = (): void => {
   desc.instanceAttribute(GFX_VERTEX_F32X4, 16, 3)
   desc.instanceAttribute(GFX_VERTEX_F32X4, 32, 4)
   desc.cull = GFX_CULL_BACK
-  desc.depth = GFX_DEPTH_TEST_WRITE
-  IDS[1] = gfxShaderFrom(desc)
+  desc.fragment = colour ? "fs" : ""
+  desc.depthFormat = GFX_FORMAT_DEPTH32F
+  desc.depthCompare = colour ? GFX_COMPARE_EQUAL : GFX_COMPARE_GREATER
+  desc.depthWrite = !colour
+  return gfxShaderFrom(desc)
+}
+
+/** Declares the target, the meshes and the shaders, and places everything. */
+export const setup = (): void => {
+  const target = new GfxTargetDesc()
+  target.depthFormat = GFX_FORMAT_DEPTH32F
+  IDS[0] = gfxTargetWith(target)
+  MESHES[0] = taperedBox(1.0)
+  for (let part: i32 = 0; part < PARTS; part++) {
+    MESHES[part + 1] = taperedBox(look(PART_LOOK, part * PART_FLOATS + 8))
+  }
+  IDS[1] = sceneShader(false)
+  IDS[3] = sceneShader(true)
   scatter()
 }
 
-/** Moves the camera on by a frame: it circles inside the field, looking ahead and in. */
+/**
+ * Moves the camera on by a frame: it circles inside the field, looking ahead and
+ * in, turned by the mouse. The motion no step has counted yet turns it too, so a
+ * frame that runs no step still draws the newest.
+ */
 const moveCamera = (): void => {
   STATE[0] = STATE[0] + SECONDS_A_FRAME
   const angle: f64 = STATE[0] * 0.2
   const s: f64 = Math.sin(angle)
   const c: f64 = Math.cos(angle)
+  LOOK[1] = LOOK[0] + gfxLateLook().x
+  const facing: f64 = angle - LOOK[1] * RADIANS_A_PIXEL
+  const fs: f64 = Math.sin(facing)
+  const fc: f64 = Math.cos(facing)
   // Ahead of the camera: along its circle, in towards the middle, and down.
-  const ax: f64 = c * 0.35 - s * 0.9
+  const ax: f64 = fc * 0.35 - fs * 0.9
   const ay: f64 = -0.25
-  const az: f64 = -s * 0.35 - c * 0.9
+  const az: f64 = -fs * 0.35 - fc * 0.9
   const flat: f64 = Math.sqrt(ax * ax + az * az)
   const length: f64 = Math.sqrt(ax * ax + ay * ay + az * az)
   CAMERA[0] = s * 30.0
@@ -430,6 +461,11 @@ const clipRow = (row: i32, axis: i32, scale: f64, add: f64): void => {
   gfxFrameUniform(row + 12, add - away * scale)
 }
 
+/** Counts the mouse motion of a step. */
+export const step = (): void => {
+  LOOK[0] = LOOK[0] + gfxReadInput().lookX
+}
+
 /** Counts the frame, and the last one when its passes were not ready. */
 export const draw = (alpha: f64): void => {
   if (STATE[1] >= 1.0 && !gfxPassesReady()) {
@@ -438,15 +474,34 @@ export const draw = (alpha: f64): void => {
   STATE[1] = STATE[1] + 1.0
 }
 
-/** Records draw `slot`, if anything of it is in view, in the colour at `at` of `table`. */
-const drawSlot = (slot: i32, mesh: i32, table: readonly f64[], at: i32): void => {
+/** Records draw `slot` with `shader`, if anything of it is in view, in the colour at `at` of `table`: whether it did. */
+const drawSlot = (shader: i32, slot: i32, mesh: i32, table: readonly f64[], at: i32): boolean => {
   if (slot < 0 || slot >= DRAWS || at < 0 || at > 100 || DRAW_COUNT[slot] === 0) {
-    return
+    return false
   }
   gfxUniform(0, look(table, at))
   gfxUniform(1, look(table, at + 1))
   gfxUniform(2, look(table, at + 2))
-  gfxDrawMesh(IDS[1], mesh, DRAW_FIRST[slot], DRAW_COUNT[slot])
+  return gfxDrawMesh(shader, mesh, DRAW_FIRST[slot], DRAW_COUNT[slot])
+}
+
+/** Records everything in view with `shader`, and answers the draws recorded. */
+const drawScene = (shader: i32): i32 => {
+  let draws: i32 = 0
+  for (let group: i32 = 0; group < GROUPS; group++) {
+    if (drawSlot(shader, group, MESHES[0], GROUP_LOOK, group * 6 + 3) && draws < DRAWS) {
+      draws = draws + 1
+    }
+  }
+  for (let part: i32 = 0; part < PARTS; part++) {
+    if (
+      drawSlot(shader, GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9) &&
+      draws < DRAWS
+    ) {
+      draws = draws + 1
+    }
+  }
+  return draws
 }
 
 /** Builds and draws a frame into the target with depth, and presents it. */
@@ -454,19 +509,17 @@ export const post = (alpha: f64): void => {
   build()
   clipRow(0, 3, 1.0 / TAN_X, 0.0)
   clipRow(1, 6, 1.0 / TAN_Y, 0.0)
-  clipRow(2, 9, FAR / (FAR - NEAR), (-NEAR * FAR) / (FAR - NEAR))
+  // Reversed: 1 at NEAR and 0 at FAR, where a float's steps are finest.
+  clipRow(2, 9, -NEAR / (FAR - NEAR), (NEAR * FAR) / (FAR - NEAR))
   clipRow(3, 9, 1.0, 0.0)
   gfxFrameUniform(16, 0.48)
   gfxFrameUniform(17, 0.8)
   gfxFrameUniform(18, 0.36)
   gfxFrameUniform(19, 0.35)
   gfxPass(IDS[0], GFX_LOAD_CLEAR, 0.55, 0.7, 0.85, 1.0)
-  for (let group: i32 = 0; group < GROUPS; group++) {
-    drawSlot(group, MESHES[0], GROUP_LOOK, group * 6 + 3)
-  }
-  for (let part: i32 = 0; part < PARTS; part++) {
-    drawSlot(GROUPS + part, MESHES[part + 1], PART_LOOK, part * PART_FLOATS + 9)
-  }
+  gfxPassDepth(0.0)
+  IDS[4] = drawScene(IDS[1])
+  IDS[5] = drawScene(IDS[3])
   gfxPassPresent(IDS[0])
 }
 
@@ -481,17 +534,15 @@ export const start = (): i32 => {
   app.height = HEIGHT
   app.presentMode = GFX_PRESENT_FIFO
   app.setup = setup
+  app.step = step
   app.post = post
+  gfxLockPointer(true)
   return runApp(app)
 }
 
-/** The frames drawn, those not ready, and the last one's draws and instances. */
-export const counts = (): string => {
-  let draws: i32 = 0
-  for (let i: i32 = 0; i < DRAWS; i++) {
-    if (DRAW_COUNT[i] > 0) {
-      draws = draws + 1
-    }
-  }
-  return `frames ${STATE[1]} unready ${STATE[2]} draws ${draws} instances ${IDS[2]}`
-}
+/** The mouse motion the last frame was drawn with, in pixels to the right since the scene began. */
+export const looked = (): f64 => LOOK[1]
+
+/** The frames drawn, those not ready, and the last one's draws, of the depth and of the colour, and instances. */
+export const counts = (): string =>
+  `frames ${STATE[1]} unready ${STATE[2]} draws ${IDS[4]} and ${IDS[5]} instances ${IDS[2]}`

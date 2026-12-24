@@ -233,7 +233,7 @@ loop-push src/checker/constants.ts 2
 loop-push src/checker/context.ts 3
 loop-push src/checker/declarations.ts 1
 loop-push src/checker/expressions.ts 18
-loop-push src/checker/generics.ts 25
+loop-push src/checker/generics.ts 23
 loop-push src/checker/hygiene.ts 4
 loop-push src/checker/loop-flow.ts 5
 loop-push src/checker/members.ts 4
@@ -370,13 +370,13 @@ stem-prefix std/crypto/x25519.ts 4
 stem-prefix std/crypto/x509.ts 81
 stem-prefix std/date.ts 9
 stem-prefix std/failure.ts 5
-stem-prefix std/gfx.ts 41
+stem-prefix std/gfx.ts 38
 stem-prefix std/gfx.wasm32.ts 2
 stem-prefix std/gfx/actions.ts 6
 stem-prefix std/gfx/audio.ts 1
 stem-prefix std/gfx/framebuffer.ts 3
 stem-prefix std/gfx/input.ts 18
-stem-prefix std/gfx/pass.ts 21
+stem-prefix std/gfx/pass.ts 19
 stem-prefix std/gfx/scale.ts 2
 stem-prefix std/gfx/sprite.ts 6
 stem-prefix std/gfx/texture.ts 2

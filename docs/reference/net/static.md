@@ -82,6 +82,18 @@ Nothing is cached by URL, and no response is cached.
 
 </scalar-detail>
 
+<scalar-detail title="Bodies waiting to be sent are bounded">
+
+The server keeps what a client
+has not taken yet, so each file response counts its whole body until it
+ends, however it ends. A request whose body would take the count past
+`StaticLimits.maxWaitingBytes` is answered 503 with no body, and its file
+is not read. With nothing counted any file is sent, whatever its size, so
+the bound is the larger of the limit and one body. The count belongs to the
+`HttpServer` or `HttpHandler`: every `StaticFiles` it serves adds to it.
+
+</scalar-detail>
+
 <scalar-detail title="A precompressed sibling is sent when it is asked for">
 
 With
@@ -151,7 +163,7 @@ class StaticFiles
 
 | Member | |
 | --- | --- |
-| `new StaticFiles(root: string, limits: StaticLimits)` | A server of the files under `root`, which is resolved once, now. Limits out of range (`maxEntries` or `maxPath` outside 1 to 4096, or a `maxCachedBytes` outside 0 to 2^30) leave the root empty, so every GET or HEAD is not found. |
+| `new StaticFiles(root: string, limits: StaticLimits)` | A server of the files under `root`, which is resolved once, now. Limits out of range (`maxEntries` or `maxPath` outside 1 to 4096, a `maxCachedBytes` outside 0 to 2^30, or a negative `maxWaitingBytes`) leave the root empty, so every GET or HEAD is not found. |
 | `refused: boolean` | Whether the last `serve` that answered `STATIC_NOT_FOUND` refused the path rather than missing the file. |
 | `root: string` | The root's real path, or `""` when it did not resolve (then every request is not found). |
 | `status: i32` | The status the last `serve` sent, or 0 when it sent none. |
@@ -174,6 +186,7 @@ class StaticLimits
 | `maxCachedBytes: i32` | The largest file the cache keeps, at most 2^30; a larger one is read from disk on each request. |
 | `maxEntries: i32` | How many files the cache keeps at once. |
 | `maxPath: i32` | The longest path span `serve` takes, before decoding; a longer one is refused. |
+| `maxWaitingBytes: i64` | The most body bytes of files, whole or ranges, that the server's responses may hold at once; a request past it is answered 503. A body larger than this is sent when no other is held, so 0 sends one at a time. |
 | `precompressed: boolean` | Whether a `name.br` or `name.gz` beside `name` is sent when `Accept-Encoding` offers it. |
 
 ## Constants

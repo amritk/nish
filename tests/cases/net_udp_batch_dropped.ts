@@ -4,6 +4,6 @@
 export const main = (): i32 => {
   const none: u8[] = [];
   const zero: i32[] = [];
-  udpSendBatch(-1, none, zero, zero, none, zero, zero, 0);
+  udpSendBatch(-1, none, zero, zero, none, zero, zero, zero, 0);
   return 0;
 };

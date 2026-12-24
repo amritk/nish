@@ -297,9 +297,10 @@ shown).
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
+| [`nish/host/fetch`](#nishhostfetch) | `fetchGet`, `fetchPost` and `fetchBody`: one small HTTP request at a time that a `wasm32` game's page makes for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
-| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read |
+| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read, or in the macOS Keychain |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
 | [`nish:secret`](#nishsecret) | `Secret<T>`: key material the compiler keeps from leaking, and wipes |
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
@@ -595,6 +596,12 @@ repeat count over 1,000, more than 1,024 capturing groups, more than 10,000
 ranges in one class, more than 100,000 instructions once its repeats are
 written out, or property escapes and case folding that add more than 100,000
 ranges to its classes.
+
+A counted repeat is written out as that many copies: `a{0,500}` is 500
+optional `a`s, and `(?:a{0,500}){0,20}` is 10,000 of them. A search can cost
+a few steps per copy for each character it reads, so a short pattern with
+large nested counts can be slow on a long text. When a pattern comes from
+someone else, limit its counts or the length of the text.
 
 Offsets are UTF-8 bytes, as `s.length` is, and `\w`,
 `\d` and `\b` are ASCII, as they are in JavaScript. The `i` flag folds every
@@ -3572,6 +3579,109 @@ export const main = (): i32 => {
 };
 ```
 
+## `nish/host/fetch`
+
+`nish/host/fetch` lets a game built with `--target wasm32` ask a server one
+small question over HTTP: which server to join, a token, a certificate's hash.
+A step cannot wait for an answer, so the game starts a request in one step and
+reads the answer in a later one. The game declares no import. As with
+[`nish/host/socket`](#nishhostsocket), it writes its request into module
+storage, and the page that runs it (`startGame`, or a `nish/gfx` page) acts on
+it between steps.
+
+| Call | Does |
+| --- | --- |
+| `fetchGet(url)` | asks the page for `url`; `false` when it was not asked for |
+| `fetchPost(url, contentType, src, at, n)` | sends `n` bytes of `src` from `at` as a `POST`; `""` for `contentType` sends none |
+| `fetchState()` | `FETCH_IDLE`, `FETCH_PENDING`, `FETCH_DONE` or `FETCH_FAILED` |
+| `fetchBody(dst)` | copies the answer's body into `dst` and answers its length; -1 when it does not fit, or with no answer to read |
+| `fetchStatus()` | the answer's HTTP status; 0 with no answer |
+| `fetchRedirected()` | whether the answer came after a redirect |
+| `fetchFailure()` | why there is no answer, once the state is `FETCH_FAILED` |
+| `fetchLastError()` | why the last `fetchGet` or `fetchPost` answered `false`; 0 when it answered `true` |
+
+There is one request at a time. A call while one is pending answers `false`
+with `FETCH_BUSY`, and there is no way to cancel one. The answer stays, and can
+be read again, until the next request.
+
+**A 404 is an answer.** The state is `FETCH_DONE` for any status the server
+sends, so check `fetchStatus()` before you use the body. `FETCH_FAILED` means
+that there is no answer to read:
+
+| Reason | Means |
+| --- | --- |
+| `FETCH_TOO_LONG` | the body was over 64 KiB |
+| `FETCH_REFUSED` | the page would not send the request: its URL does not parse, is not `http:` or `https:`, or has a user name or password, or its content type is not a header's value |
+| `FETCH_TIMED_OUT` | the whole answer had not arrived at the page's time limit: 8 seconds, or its [`timeoutMs`](browser-games.md#asking-a-server-first) |
+| `FETCH_LOST` | the browser reported an error: no connection, a connection that broke, or a server the page may not read |
+
+A browser does not say which of those the last one was. A server on another
+origin must allow the page with CORS headers, for a `POST` often in answer to an
+`OPTIONS` request first.
+
+**Bounds.** A URL is at most 1,024 bytes, a content type 128, a `POST`'s body
+16 KiB and an answer's body 64 KiB, counted after the browser has decompressed
+it. A longer answer is a failure, never a cut body. A request that is too long
+answers `false` with `FETCH_TOO_LONG`, and one whose `at` and `n` leave `src`
+with `FETCH_BAD_RANGE`.
+
+**`FETCH_DONE` does not promise a whole body.** A connection that is reset, a
+body shorter than its `Content-Length` and a chunked body without its end are
+`FETCH_LOST`. An answer with neither length nor chunks ends when the server
+closes the connection, so one that stops early looks finished, and a browser may
+also accept a compressed body that was cut short. Read the body as one that may
+be incomplete.
+
+**Where it goes.** A URL is read against the page's own address: `token` is
+beside the page, `/token` is the page's own host, and `//host/token` is another
+one. A `<base href>` in the page does not change that. Browsers read other
+spellings as `//` too, such as `/\host`, so do not build the URL from untrusted
+text. Cookies go to the page's own origin and to no other. Redirects are followed. After a 307 or 308 the browser sends a
+`POST`'s body on to wherever the server points, so send a secret only to a
+server you trust with that.
+
+The body is whatever the server sent. Check it as you would any untrusted
+input: [`nish/json-tokenizer`](#nishjson-tokenizer) reads JSON from the byte
+array as it stands. [Asking a server first](browser-games.md#asking-a-server-first)
+shows a game's `step` that does it, and the security record is
+[docs/security/host-fetch.md](../../security/host-fetch.md).
+
+The module adds about 83 KB of storage to a program that imports it. On a
+native target it compiles and every call answers: `fetchGet` and `fetchPost`
+answer `false` with `FETCH_UNSUPPORTED`, and the state stays `FETCH_IDLE`. A
+native program uses [`nish/net/fetch`](http-client.md).
+
+<!-- nish:ok -->
+```ts
+import {
+  FETCH_DONE,
+  FETCH_IDLE,
+  FETCH_UNSUPPORTED,
+  fetchBody,
+  fetchGet,
+  fetchLastError,
+  fetchState,
+  fetchStatus,
+} from "nish/host/fetch";
+
+// Called once a step by the page's loop: the answer's length, or -1 before it.
+const step = (body: u8[]): i32 => {
+  if (fetchState() === FETCH_IDLE) {
+    fetchGet("session");
+  }
+  return fetchState() === FETCH_DONE && fetchStatus() === 200 ? fetchBody(body) : -1;
+};
+
+export const main = (): i32 => {
+  const body: u8[] = new Array<u8>(4096);
+  const length: i32 = step(body);
+  // Natively there is no page, and the module says so.
+  console.log(fetchLastError() === FETCH_UNSUPPORTED);
+  console.log(length);
+  return 0;
+};
+```
+
 ## `nish/base64`
 
 `nish/base64` writes standard base64 (RFC 4648 §4): the alphabet
@@ -3874,8 +3984,8 @@ until there is one. Your program draws the nodes in its `painter`. See
 
 A program's tokens and passwords, kept between runs: a `CredentialStore` with
 `get`, `set`, `delete` and `accounts`, each secret a `Secret` in a file only
-this user can read, and every failure a code. The files are not encrypted. It
-has a page of its own, [Stored credentials](credentials.md).
+this user can read or in the macOS Keychain, and every failure a code. The files
+are not encrypted. It has a page of its own, [Stored credentials](credentials.md).
 
 ## `nish/threads`
 
@@ -4412,6 +4522,20 @@ connection accepted into it (an `Http2TlsServer` builds slot 0 in its
 constructor), so a pool's size is a ceiling on its connections. What start-up
 still takes grows with it: the tables sized from the cap, such as an
 `Http3Server`'s connection-ID index, timer wheel and rings.
+
+`nish/net/http2-client` is the client side of one HTTP/2 connection, sans-IO:
+`Http2ClientConnection` runs many requests at once over whatever carries its
+bytes. `start` queues its preface, `request` opens a stream and answers its
+id, and `writeData` sends a body as far as the server's windows and the output
+buffer let it. Hand `feed` what the server sent and call `next` until it
+answers `H2_CLIENT_NEED_MORE`, or `H2_CLIENT_ERROR`, which is final and is
+what every later `next` answers. Before that it answers response heads, data,
+trailers and resets as they come, and `notProcessed` on a reset says the server
+promised it never acted on that request, so it is safe to send again. The
+connection has no clock of its own: pass `begin(now)` the time you started, set
+`lastActive` to the time whenever you have read or written bytes, and ask
+`expired(now)` from your loop. Neither of its deadlines ends a response that
+keeps trickling, so keep your own for the whole request.
 
 `nish/net/tls/client` and `nish/net/tls/record-client` are the client side of
 TLS 1.3, sans-IO like the server. `nish/net/tls/verify` checks the server for

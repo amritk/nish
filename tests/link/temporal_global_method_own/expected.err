@@ -1,0 +1,1 @@
+main.ts:9:32: error: `add` with an object is outside the subset of Temporal this version binds: pass a `Temporal.Duration`

@@ -518,7 +518,7 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): s
     return ""
   }
   for (const outer of path) {
-    if (outer === cls.name) {
+    if (outer === cls.symbol) {
       return `a new \`${cls.name}\` builds another`
     }
   }
@@ -536,7 +536,7 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): s
   if (ctor !== null && ctor.decl.children[0].children.length > 0) {
     return `\`${cls.name}\`'s constructor takes arguments`
   }
-  path.push(cls.name)
+  path.push(cls.symbol)
   let problem = jsonCtorOnlyDefaults(cls)
   for (const field of cls.fields) {
     if (problem !== "") {
@@ -1028,7 +1028,7 @@ const jsonRawOf = (program: CheckedProgram, table: TypeTable, type: i32): Struct
   if (!table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.jsonRaw ? info : null
 }
 
@@ -2066,7 +2066,7 @@ const jsonClassOf = (program: CheckedProgram, table: TypeTable, type: i32): Stru
   if (!table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   // WP27 S4.1: a `declare class` is C's memory, filled by C, not by a decoder.
   if (info === null || info.kind !== STRUCT_CLASS || info.instance !== null || info.layout) {
     return null
@@ -2083,7 +2083,7 @@ const jsonMapOf = (program: CheckedProgram, table: TypeTable, type: i32): Struct
   if (!table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   const instance: StructInstantiation | null = info?.instance ?? null
   if (
     info === null ||
@@ -2308,7 +2308,7 @@ export const jsonClasses = (program: CheckedProgram, table: TypeTable, roots: St
   const out: StructInfo[] = []
   const seen = new StringSet()
   for (const root of roots) {
-    if (seen.add(root.name)) {
+    if (seen.add(root.symbol)) {
       out.push(root)
     }
   }
@@ -2332,11 +2332,11 @@ export const jsonClasses = (program: CheckedProgram, table: TypeTable, roots: St
       jsonValuesOf(f, values)
       for (const v of values) {
         const cls = v.cls
-        if (cls !== null && seen.add(cls.name)) {
+        if (cls !== null && seen.add(cls.symbol)) {
           out.push(cls)
         }
         for (const variant of v.variants) {
-          if (seen.add(variant.name)) {
+          if (seen.add(variant.symbol)) {
             out.push(variant)
           }
         }
@@ -2393,18 +2393,18 @@ const jsonMadeClasses = (
   const made = new StringSet()
   if (union) {
     for (const root of roots) {
-      if (made.add(root.name)) {
+      if (made.add(root.symbol)) {
         out.push(root)
       }
     }
   }
   for (const f of jsonValues(program, table, roots)) {
     const cls = f.cls
-    if (cls !== null && (f.kind === JSON_FIELD_CLASS_ARRAY || jsonMakes(f)) && made.add(cls.name)) {
+    if (cls !== null && (f.kind === JSON_FIELD_CLASS_ARRAY || jsonMakes(f)) && made.add(cls.symbol)) {
       out.push(cls)
     }
     for (const variant of f.variants) {
-      if (made.add(variant.name)) {
+      if (made.add(variant.symbol)) {
         out.push(variant)
       }
     }
@@ -2423,7 +2423,7 @@ const jsonMaps = (
   const seen = new StringSet()
   for (const f of jsonValues(program, table, roots)) {
     const map = f.map
-    if (map !== null && (!madeOnly || jsonMakes(f)) && seen.add(map.name)) {
+    if (map !== null && (!madeOnly || jsonMakes(f)) && seen.add(map.symbol)) {
       out.push(map)
     }
   }
@@ -2676,7 +2676,7 @@ export const jsonRefusal = (
   // Only `jsonDecodeUnion`'s value may be `| null`: the object it decodes into when there is one.
   const none: StructInfo[] = []
   const roots = type !== base && role !== JSON_DECODE_UNION ? none : jsonRootsOf(program, table, type)
-  const declared: StructInfo | null = table.isStruct(base) ? program.struct(table.nameOf(base)) : null
+  const declared: StructInfo | null = table.isStruct(base) ? program.structByType(base) : null
   if (roots.length === 0 && declared !== null && declared.layout) {
     // WP27 S4.1: a `declare class` is C's memory, filled by C, not by a decoder.
     return `\`${name}\`'s value is \`${table.typeName(base)}\`, a \`declare class\`: C reads and writes its fields, and typed JSON only those of a class Nish lays out`
@@ -2927,9 +2927,9 @@ const jsonAddLeafMethod = (names: StringSet, decode: boolean, info: StructInfo):
  * asking each class this covers every number a reset reaches; a field the
  * reset never reaches only costs the method an unused copy.
  */
-const jsonResetsNumber = (program: CheckedProgram, table: TypeTable, info: StructInfo): boolean => {
+const jsonResetsNumber = (program: CheckedProgram, info: StructInfo): boolean => {
   for (const field of info.fields) {
-    const cls = program.struct(table.nameOf(field.type))
+    const cls = program.structByType(field.type)
     if (cls !== null && cls.jsonNumber) {
       return true
     }
@@ -2998,7 +2998,7 @@ const jsonRouteNames = (
         names.add(name)
       }
     }
-    if (decode && jsonResetsNumber(program, table, info)) {
+    if (decode && jsonResetsNumber(program, info)) {
       names.add("resetNumber")
     }
     if (info.jsonRest.length > 0) {
@@ -3114,16 +3114,12 @@ const jsonAddChecks = (
 }
 
 /** The `JsonDecoder` that `receiver` wraps as its field `d`, when it is `JsonCoerceDecoder`. */
-const jsonWrappedDecoder = (
-  program: CheckedProgram,
-  table: TypeTable,
-  receiver: StructInfo
-): StructInfo | null => {
+const jsonWrappedDecoder = (program: CheckedProgram, receiver: StructInfo): StructInfo | null => {
   if (receiver.name !== JSON_COERCE_DECODER) {
     return null
   }
   const field = receiver.field("d")
-  return field === null ? null : program.struct(table.nameOf(field.type))
+  return field === null ? null : program.structByType(field.type)
 }
 
 /**
@@ -3144,7 +3140,7 @@ export const jsonRouteCallees = (
   if (instance === null || instance.typeArgs.length !== 1 || sig.paramTypes.length !== 2) {
     return out
   }
-  const receiver = program.struct(table.nameOf(sig.paramTypes[0]))
+  const receiver = program.structByType(sig.paramTypes[0])
   const roots = jsonRootsOf(program, table, instance.typeArgs[0])
   if (receiver === null || roots.length === 0) {
     return out
@@ -3153,7 +3149,7 @@ export const jsonRouteCallees = (
   const names = jsonRouteNames(program, table, instance.jsonRoute, roots, union)
   // `JsonCoerceDecoder` reads through the `JsonDecoder` it wraps: a method
   // it does not have is that decoder's.
-  const inner = jsonWrappedDecoder(program, table, receiver)
+  const inner = jsonWrappedDecoder(program, receiver)
   let i = 0
   while (i < names.size()) {
     let method = receiver.method(names.at(i))

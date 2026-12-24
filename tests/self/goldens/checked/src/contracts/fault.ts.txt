@@ -11,6 +11,15 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: evaluatedInitializer$arrow0
@@ -356,51 +365,52 @@ struct Regex (class) size=520 align=8 exported
   field dMaskF: i32[] index=43 offset=344
   field dMaskR: i32[] index=44 offset=352
   field dStartOff: i32[] index=45 offset=360
-  field dPrefOff: i32 index=46 offset=368
-  field innerWaste: f64 index=47 offset=376
-  field innerGain: f64 index=48 offset=384
-  field groups: i32 index=49 offset=392
-  field width: i32 index=50 offset=396
-  field levels: i32 index=51 offset=400
-  field checkDepth: i32 index=52 offset=404
-  field cCount: i32 index=53 offset=408
-  field nCount: i32 index=54 offset=412
-  field gen: i32 index=55 offset=416
-  field fwdCount: i32 index=56 offset=420
-  field revEntry: i32 index=57 offset=424
-  field innerEntry: i32 index=58 offset=428
-  field dStop: i32 index=59 offset=432
-  field dBegin: i32 index=60 offset=436
-  field rareAt: i32 index=61 offset=440
-  field scanDepth: i32 index=62 offset=444
-  field scanWidth: i32 index=63 offset=448
-  field scanOff: i32 index=64 offset=452
-  field dShift: i32 index=65 offset=456
-  field dCount: i32 index=66 offset=460
-  field dCap: i32 index=67 offset=464
-  field dMax: i32 index=68 offset=468
-  field dPoolLen: i32 index=69 offset=472
-  field dPoolMax: i32 index=70 offset=476
-  field dGen: i32 index=71 offset=480
-  field dEpoch: i32 index=72 offset=484
-  field dFlushes: i32 index=73 offset=488
-  field dPos: i32 index=74 offset=492
-  field dEot: i32 index=75 offset=496
-  field dWide: i32 index=76 offset=500
-  field hasNames: boolean index=77 offset=504
-  field tooBig: boolean index=78 offset=505
-  field literal: boolean index=79 offset=506
-  field anchored: boolean index=80 offset=507
-  field firstWide: boolean index=81 offset=508
-  field nullable: boolean index=82 offset=509
-  field revOk: boolean index=83 offset=510
-  field dReady: boolean index=84 offset=511
-  field dOk: boolean index=85 offset=512
-  field dSkip: boolean index=86 offset=513
-  field scanSel: boolean index=87 offset=514
-  field prefixExact: boolean index=88 offset=515
-  field dCtxFree: boolean index=89 offset=516
-  field dPrefFast: boolean index=90 offset=517
+  field innerWaste: f64 index=46 offset=368
+  field innerGain: f64 index=47 offset=376
+  field dPrefOff: i32 index=48 offset=384
+  field groups: i32 index=49 offset=388
+  field visits: u32 index=50 offset=392 initialized
+  field width: i32 index=51 offset=396
+  field levels: i32 index=52 offset=400
+  field checkDepth: i32 index=53 offset=404
+  field cCount: i32 index=54 offset=408
+  field nCount: i32 index=55 offset=412
+  field gen: i32 index=56 offset=416
+  field fwdCount: i32 index=57 offset=420
+  field revEntry: i32 index=58 offset=424
+  field innerEntry: i32 index=59 offset=428
+  field dStop: i32 index=60 offset=432
+  field dBegin: i32 index=61 offset=436
+  field rareAt: i32 index=62 offset=440
+  field scanDepth: i32 index=63 offset=444
+  field scanWidth: i32 index=64 offset=448
+  field scanOff: i32 index=65 offset=452
+  field dShift: i32 index=66 offset=456
+  field dCount: i32 index=67 offset=460
+  field dCap: i32 index=68 offset=464
+  field dMax: i32 index=69 offset=468
+  field dPoolLen: i32 index=70 offset=472
+  field dPoolMax: i32 index=71 offset=476
+  field dGen: i32 index=72 offset=480
+  field dEpoch: i32 index=73 offset=484
+  field dFlushes: i32 index=74 offset=488
+  field dPos: i32 index=75 offset=492
+  field dEot: i32 index=76 offset=496
+  field dWide: i32 index=77 offset=500
+  field hasNames: boolean index=78 offset=504
+  field tooBig: boolean index=79 offset=505
+  field literal: boolean index=80 offset=506
+  field anchored: boolean index=81 offset=507
+  field firstWide: boolean index=82 offset=508
+  field nullable: boolean index=83 offset=509
+  field revOk: boolean index=84 offset=510
+  field dReady: boolean index=85 offset=511
+  field dOk: boolean index=86 offset=512
+  field dSkip: boolean index=87 offset=513
+  field scanSel: boolean index=88 offset=514
+  field prefixExact: boolean index=89 offset=515
+  field dCtxFree: boolean index=90 offset=516
+  field dPrefFast: boolean index=91 offset=517
   constructor -> @nish.Regex.constructor
   method groupCount -> @nish.Regex.groupCount
   method groupIndex -> @nish.Regex.groupIndex
@@ -1957,21 +1967,22 @@ function Regex.addThread(this: Regex, dense: i32[], slots: i32[], count0: i32, p
   sharedWrite: +0:5
   escaping: count0 ns p pc0 text
   calls: nish.Regex.assertHolds nish.regexStoreSlots
-  pointer this: size=520 writesThrough=false captured=false passedTo=nish.Regex.assertHolds#0
+  pointer this: size=520 writesThrough=true captured=false passedTo=nish.Regex.assertHolds#0
   pointer dense: size=0 writesThrough=true captured=false
   pointer slots: size=0 writesThrough=true captured=false passedTo=nish.regexStoreSlots#0
   stackSites=0 stackLocals=0
-  local -21:9 count: i32 (let)
-  local -20:11 levels: i32 (const)
-  local -19:11 states: i32 (const)
-  local -18:11 op: i32[] (const)
-  local -17:11 nOp: i32 (const)
-  local -16:11 ia: i32[] (const)
-  local -15:11 ib: i32[] (const)
-  local -14:11 visit: i32[] (const)
-  local -13:11 caps: i32[] (const)
-  local -12:11 stk: i32[] (const)
-  local -11:11 gen: i32 (const)
+  local -22:9 count: i32 (let)
+  local -21:11 levels: i32 (const)
+  local -20:11 states: i32 (const)
+  local -19:11 op: i32[] (const)
+  local -18:11 nOp: i32 (const)
+  local -17:11 ia: i32[] (const)
+  local -16:11 ib: i32[] (const)
+  local -15:11 visit: i32[] (const)
+  local -14:11 caps: i32[] (const)
+  local -13:11 stk: i32[] (const)
+  local -12:11 gen: i32 (const)
+  local -11:9 visits: u32 (let)
   local +4:9 top: u32 (let)
   local +7:13 f: i32 (const)
   local +12:15 k: i32 (const)
@@ -1980,14 +1991,14 @@ function Regex.addThread(this: Regex, dense: i32[], slots: i32[], count0: i32, p
   local +26:15 o: i32 (const)
   local +29:15 row: i32 (const)
   local +30:15 at: i32 (const)
-  local +39:15 push: i32 (const)
-  local +52:17 k: i32 (const)
-  local +70:15 k: i32 (let)
-  local +71:17 end: i32 (const)
-  local +73:19 g: i32 (const)
-  callee +88:15 Regex.assertHolds -> @nish.Regex.assertHolds
-  local +97:17 k: i32 (const)
-  callee +109:9 regexStoreSlots -> @nish.regexStoreSlots
+  local +40:15 push: i32 (const)
+  local +53:17 k: i32 (const)
+  local +71:15 k: i32 (let)
+  local +72:17 end: i32 (const)
+  local +74:19 g: i32 (const)
+  callee +89:15 Regex.assertHolds -> @nish.Regex.assertHolds
+  local +98:17 k: i32 (const)
+  callee +110:9 regexStoreSlots -> @nish.regexStoreSlots
 function Regex.findPrefix(this: Regex, text: string, from: i32): i32 -> @nish.Regex.findPrefix [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from text
@@ -2513,7 +2524,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Regex.setBounds
   escaping: from text want
-  calls: nish.Regex.dfaForward nish.Regex.dfaInit nish.Regex.dfaInner nish.Regex.dfaReverse nish.Regex.findPrefix nish.Regex.setBounds nish.Regex.vm nish_str_eq
+  calls: nish.Regex.dfaForward nish.Regex.dfaInit nish.Regex.dfaInner nish.Regex.dfaReverse nish.Regex.findPrefix nish.Regex.setBounds nish.Regex.vm nish.stopAt nish_str_eq
   pointer this: size=520 writesThrough=true captured=false passedTo=nish.Regex.findPrefix#0 nish.Regex.setBounds#0 nish.Regex.dfaInit#0 nish.Regex.dfaInner#0 nish.Regex.setBounds#0 nish.Regex.vm#0 nish.Regex.dfaForward#0 nish.Regex.dfaForward#0 nish.Regex.dfaReverse#0 nish.Regex.setBounds#0 nish.Regex.vm#0 nish.Regex.vm#0
   stackSites=0 stackLocals=0
   local +0:11 len: i32 (const)
@@ -2526,6 +2537,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   callee +24:22 Regex.dfaInner -> @nish.Regex.dfaInner
   callee +30:11 Regex.setBounds -> @nish.Regex.setBounds
   callee +35:16 Regex.vm -> @nish.Regex.vm
+  callee +35:49 stopAt -> @nish.stopAt
   local +39:15 e: i32 (const)
   callee +39:24 Regex.dfaForward -> @nish.Regex.dfaForward
   local +44:15 e: i32 (const)
@@ -2534,6 +2546,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   callee +49:26 Regex.dfaReverse -> @nish.Regex.dfaReverse
   callee +51:13 Regex.setBounds -> @nish.Regex.setBounds
   callee +55:20 Regex.vm -> @nish.Regex.vm
+  callee +55:43 stopAt -> @nish.stopAt
   callee +60:12 Regex.vm -> @nish.Regex.vm
 function Regex.setBounds(this: Regex, s: i32, e: i32): void -> @nish.Regex.setBounds [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -2542,7 +2555,7 @@ function Regex.setBounds(this: Regex, s: i32, e: i32): void -> @nish.Regex.setBo
   pointer this: size=520 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 m: i32[] (const)
-function Regex.vm(this: Regex, text: string, from: i32, want: i32, pinned: boolean): boolean -> @nish.Regex.vm [exported method]
+function Regex.vm(this: Regex, text: string, from: i32, want: i32, end: i32): boolean -> @nish.Regex.vm [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from text want
@@ -2834,6 +2847,13 @@ function regexEscape(text: string): string -> @nish.regexEscape [exported]
   local +6:11 c: i32 (const)
   callee +25:18 regexSpan -> @nish.regexSpan
   callee +34:14 regexSpan -> @nish.regexSpan
+function stopAt(text: string, from: i32, e: i32): i32 -> @nish.stopAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: e from text
+  calls: nish.regexByteAt
+  stackSites=0 stackLocals=0
+  local +0:9 b: i32 (const)
+  callee +0:18 regexByteAt -> @nish.regexByteAt
 module std/json-format.ts [package nish]
 import regexCompile from "nish/regex" -> function @nish.regexCompile
 const JSON_FORMAT_VALID: i32 = 1 [exported]
@@ -4148,7 +4168,7 @@ function faultDeclarationOf(node: Node, name: string): Node | null -> @faultDecl
   local +4:11 found: Node | null (const)
   callee +4:19 faultDeclarationOf -> @faultDeclarationOf
 function readonlyFields(program: CheckedProgram, type: i32): boolean -> @readonlyFields
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType
   pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
@@ -4157,7 +4177,7 @@ function readonlyFields(program: CheckedProgram, type: i32): boolean -> @readonl
   callee +0:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +4:14 field: FieldInfo (const)
 function literalArgument(program: CheckedProgram, caller: FunctionSig, node: Node, type: i32): Node | null -> @literalArgument [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node type
   calls: FunctionSig.body faultDeclarationOf isSteady nish_panic_index readonlyFields src_contracts_fault$.argumentAt
   pointer program: size=1016 writesThrough=false captured=false passedTo=readonlyFields#0
