@@ -1,0 +1,51 @@
+{
+  "title": "Owner",
+  "type": "object",
+  "required": [
+    "pet"
+  ],
+  "properties": {
+    "pet": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "$ref": "#/$defs/Dog"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Cat": {
+      "type": "object",
+      "required": [
+        "petType"
+      ],
+      "properties": {
+        "petType": {
+          "const": "cat",
+          "enum": [
+            "cat",
+            "x"
+          ]
+        }
+      }
+    },
+    "Dog": {
+      "type": "object",
+      "required": [
+        "petType"
+      ],
+      "properties": {
+        "petType": {
+          "const": "dog",
+          "enum": [
+            "puppy",
+            "dog"
+          ]
+        }
+      }
+    }
+  }
+}

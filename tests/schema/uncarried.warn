@@ -1,0 +1,10 @@
+schema: uncarried.json: warning: #/properties/scores/additionalProperties/description: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/properties/scores/additionalProperties/x-unit: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/$defs/Code/title: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/$defs/Code/externalDocs: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/properties/note/oneOf/0/description: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/properties/size/allOf/0/title: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/properties/size/allOf/1/deprecated: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/$defs/Cat/properties/k/description: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/$defs/Unused/description: it annotates no class or field, so no comment carries it
+schema: uncarried.json: warning: #/$defs/Unused/examples: it annotates no class or field, so no comment carries it
