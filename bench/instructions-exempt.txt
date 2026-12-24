@@ -37,6 +37,8 @@ std/gpu/texture.wasm32.ts: the wasm32 twin of std/gpu/texture.ts, built only for
 std/gpu/web.ts: declarations of the page's WebGPU host imports, read only for their signatures under --host by a --target wasm32 build, never compiled as a body
 std/host/datagram.ts: the native twin of std/host/datagram.wasm32.ts, whose calls answer DATAGRAM_UNSUPPORTED with no session behind them; a count of it measures no datagram work, and tests/link/std_host_datagram pins its answers
 std/host/datagram.wasm32.ts: the wasm32 twin of std/host/datagram.ts, built only for --target wasm32 and driven by runtime/page-datagram.mjs's WebTransport, which a native counted run cannot load
+std/host/fetch.ts: the native twin of std/host/fetch.wasm32.ts, whose calls answer FETCH_UNSUPPORTED with no page behind them; a count of it measures no request, and tests/link/std_host_fetch pins its answers
+std/host/fetch.wasm32.ts: the wasm32 twin of std/host/fetch.ts, built only for --target wasm32 and driven by runtime/page-fetch.mjs's fetch, which a native counted run cannot load
 std/host/socket.ts: the native twin of std/host/socket.wasm32.ts, whose calls answer SOCKET_UNSUPPORTED with no connection behind them; a count of it measures no socket work, and tests/link/std_host_socket pins its answers
 std/host/socket.wasm32.ts: the wasm32 twin of std/host/socket.ts, built only for --target wasm32 and driven by nish/page/socket's WebSocket, which a native counted run cannot load
 std/net/dns-host.windows.ts: the Windows twin of std/net/dns-host.ts, built only for --target x86_64-w64-windows-gnu and reading GetNetworkParams through Win32; no counted program builds for the Windows triple
