@@ -144,7 +144,7 @@ the other macOS architecture, and `postgres` of a live server, which a recorded
 exchange can disagree with. Each is `pullRequests: false` in
 `scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
 their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
-debugger formatters and the ref32 layout, `src/compile.ts` for the cross link, and `scripts/build.sh`. A pull request runs the lane when it changes one of
+debugger formatters and the ref32 layout, `src/compile.ts` and `src/codegen/target.ts` for the cross link, and `scripts/build.sh`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
 It also defers the other platforms' rows of `bootstrap` and
 `nish-cmp-elision`: `scope` writes `rows=native`, and those two jobs take
@@ -177,9 +177,9 @@ lane's allowlist of paths it does not read (`docs/`, `web/`, `skills/`,
 `.claude/`, the top-level prose files and the other lanes' test trees), and
 the read set wins over the allowlist. A path on neither list turns every lane
 on. Each list was read from the code of every command the lane runs, composite
-actions included (`node tests/run.js ci-scope` pins a file per command, 35
-commands across the twelve lanes, the compiler-cache action counted once for
-each of the nine lanes that run it). That check proves only that a change to a
+actions included (`node tests/run.js ci-scope` pins a file per command, 37
+commands across the thirteen lanes, the compiler-cache action counted once for
+each of the ten lanes that run it). That check proves only that a change to a
 listed file turns its lane on: it cannot find a read nobody listed. Some were also traced with `strace -f` on
 x86_64 Linux: the compiler-cache key, the `nish-cli` build and run,
 `soundness.js`, the `simd`, `float-corpus`, `sha256_hw` and five kernel

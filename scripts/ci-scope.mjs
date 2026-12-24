@@ -406,12 +406,15 @@ export const LANES = [
     // link, and one SQLite program linked for each macOS architecture.
     minutes: 4,
     // The one job that links a Mach-O for the other macOS architecture, so a
-    // pull request that changes the cross link, or a runtime unit that picks
-    // a CPU kernel for the target, still runs it.
+    // pull request that changes the link's recipe, the triple's lowering, or
+    // one of the four units WP78 S2 names for their CPU kernels still runs it.
+    // Another runtime file, runtime-simd.c and runtime-bytes.c included, waits
+    // for the merge.
     pullRequests: false,
     pullRequestPaths: [
       "scripts/build.sh",
       "src/compile.ts",
+      "src/codegen/target.ts",
       "runtime/runtime-sha256.c",
       "runtime/runtime-aes.c",
       "runtime/runtime-checksum.c",

@@ -79,8 +79,8 @@ native build of the same program.
 
 ## What is refused
 
-A cross link that cannot be done is a usage error: `nish` exits with status
-2, before it compiles anything, and names what is missing.
+These cross links are usage errors: `nish` exits with status 2, before it
+compiles anything, and names what is missing.
 
 - **No sysroot.** Without `NISH_SYSROOT`, with it empty, or naming no
   directory (that case adds `; <path> is not a directory`). A relative path
@@ -101,6 +101,10 @@ A cross link that cannot be done is a usage error: `nish` exits with status
   writes the IR.
 - **A Linux target from macOS.** A Mac does not link a Linux binary yet;
   build it on Linux.
+
+A problem that shows only at the link, after your program has compiled, exits
+with status 3 instead. A missing macOS SDK is one, and so are missing SDL3 and
+wgpu-native libraries for a program that draws.
 
 `--target` with the host's own triple (or `--target host`) is a native link
 and needs neither a sysroot nor lld. A cross link takes the `debug`,

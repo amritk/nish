@@ -18291,6 +18291,14 @@ exec clang "$@"
     const sdk = path.join(crossDir, "MacOSX.sdk")
     fs.mkdirSync(shims, { recursive: true })
     fs.mkdirSync(sdk, { recursive: true })
+    // build.sh looks for SDL3 and wgpu-native in its own checkout's build/gfx/,
+    // which scripts/fetch-gfx.sh may have filled, so these rows run a copy of it
+    // from a root that holds runtime/ and no build/.
+    const bareRoot = path.join(crossDir, "bare-root")
+    const bareBuildSh = path.join(bareRoot, "scripts", "build.sh")
+    fs.mkdirSync(path.dirname(bareBuildSh), { recursive: true })
+    fs.copyFileSync(path.join(root, "scripts", "build.sh"), bareBuildSh)
+    fs.symlinkSync(path.join(root, "runtime"), path.join(bareRoot, "runtime"))
     const shim = (name, body) =>
       fs.writeFileSync(path.join(shims, name), `#!/usr/bin/env bash\n${body}`, { mode: 0o755 })
     shim("uname", `case "\${1-}" in -m) echo arm64 ;; *) echo "\${SHIM_OS:-Darwin}" ;; esac\n`)
@@ -18320,7 +18328,7 @@ done
       const r = spawnSync(
         "bash",
         [
-          path.join(root, "scripts", "build.sh"),
+          bareBuildSh,
           module,
           path.join(root, "runtime", "runtime.c"),
           "-o",
@@ -56672,11 +56680,12 @@ if (selects("ci-scope", "ci.yml")) {
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
   )
   // WP78 S2: the one job that links the other macOS architecture runs on a
-  // pull request that changes the cross link or a CPU-kernel unit, and is
-  // deferred for one that changes only std/.
+  // pull request that changes one of its own paths, and is deferred for one
+  // that changes only std/.
   const crossOwn = [
     "scripts/build.sh",
     "src/compile.ts",
+    "src/codegen/target.ts",
     "runtime/runtime-sha256.c",
     "runtime/runtime-aes.c",
     "runtime/runtime-checksum.c",
@@ -56687,7 +56696,7 @@ if (selects("ci-scope", "ci.yml")) {
   })
   const crossStd = on(["std/json.ts"])
   check(
-    "ci-scope: cross_macos runs on a pull request that changes the cross link or a CPU-kernel unit, and is deferred otherwise",
+    "ci-scope: cross_macos runs on a pull request that changes one of its own paths, and is deferred for one that changes only std/",
     crossOwn.length === 0 && crossStd.lanes.cross_macos === false && crossStd.deferred.includes("cross_macos"),
     `own paths that do not run it: ${crossOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(crossStd.lanes)} deferred ${crossStd.deferred.join()}`
   )
@@ -57678,9 +57687,10 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ...unread(lane, files).map((f) => `${lane}: ${command}: ${f} would not turn it on`),
     ]),
   ])
+  const commandCount = Object.values(laneCommands).reduce((n, commands) => n + Object.keys(commands).length, 0)
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (35) of all twelve lanes",
+    `ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (${commandCount}) of all ${ciScope.LANES.length} lanes`,
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )
