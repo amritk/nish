@@ -1630,8 +1630,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
     the import with its `as`.
 - Importing a name the module declares but does not export, or does not
   declare at all, is an error with distinct messages
-  (`tests/link/not_exported`, `tests/link/unknown_export`); importing the
-  same local name twice, or a name also declared locally, is an error
+  (`tests/link/not_exported`, `tests/link/unknown_export`); importing
+  one function name from two modules is an error
   (`tests/link/duplicate_import`).
 - An imported class or interface brings the **layouts** of the classes and
   interfaces its own members mention — field types, and the parameter and
