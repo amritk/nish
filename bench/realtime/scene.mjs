@@ -12,7 +12,8 @@
 //
 // NISH_BENCH_BASE names a second checkout, with a build/nish of its own. Each row
 // that opens the scene then races "here" against "base": the other checkout's
-// scene, compiler and page runtime, timed by this one's harness.
+// scene, compiler and page runtime, timed by this one's harness. With
+// NISH_BENCH_BUILDS set, they race this checkout's module built four ways instead.
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -23,8 +24,17 @@ const repository = fileURLToPath(new URL("../..", import.meta.url))
 const compiler = path.resolve(repository, process.env.NISH ?? "build/nish")
 const base = process.env.NISH_BENCH_BASE
 
-/** What a row that opens the scene lists as its `candidates`: nothing to race without a second checkout. */
-export const commits = base === undefined ? undefined : ["here", "base"]
+/** The module's four builds, each with what it adds to `scripts/build.sh`. */
+const BUILDS = {
+  size: [],
+  "size-simd128": ["--cpu", "simd128"],
+  speed: ["--opt", "speed"],
+  "speed-simd128": ["--opt", "speed", "--cpu", "simd128"],
+}
+
+const raced = base === undefined ? undefined : ["here", "base"]
+/** What a row that opens the scene lists as its `candidates`: the builds, or two checkouts, or nothing to race. */
+export const commits = process.env.NISH_BENCH_BUILDS ? Object.keys(BUILDS) : raced
 
 /**
  * The page. `window.scene` is the running game, and `window.times` a time for
@@ -100,11 +110,11 @@ const run = (root, command, args) => {
   }
 }
 
-/** Each checkout whose scene this run has built. */
+/** Each folder this run has built the scene in. */
 const built = new Set()
 
 /**
- * Builds the scene of `candidate`'s checkout, once a run, and answers
+ * Builds the scene of `candidate`, a checkout or one of `BUILDS`, once a run, and answers
  * `{ root, folder }`: the checkout, and where in it the scene is. Answers
  * `{ notMeasured }` where there is no compiler, and throws when the scene does
  * not build.
@@ -112,11 +122,16 @@ const built = new Set()
 export const buildScene = (candidate) => {
   const root = candidate === "base" ? path.resolve(base) : repository
   const nish = candidate === "base" ? path.join(root, "build", "nish") : compiler
-  const folder = path.join(root, "build", "realtime-scene")
+  const flags = BUILDS[candidate]
+  const folder = path.join(
+    root,
+    "build",
+    flags === undefined ? "realtime-scene" : `realtime-scene-${candidate}`
+  )
   if (!existsSync(nish)) {
     return { notMeasured: `${path.relative(repository, nish)} is not built` }
   }
-  if (built.has(root)) {
+  if (built.has(folder)) {
     return { root, folder }
   }
   rmSync(folder, { recursive: true, force: true })
@@ -132,9 +147,10 @@ export const buildScene = (candidate) => {
     path.join(folder, "main.wasm"),
     "--profile",
     "wasm-host",
+    ...(flags ?? []),
   ])
   writeFileSync(path.join(folder, "index.html"), HTML)
-  built.add(root)
+  built.add(folder)
   return { root, folder }
 }
 
@@ -150,14 +166,17 @@ export const buildScene = (candidate) => {
  * adapter the threads that fill the pixels are on the cores that it is timed on.
  */
 export const openScene = async (openPage, candidate, small = false) => {
-  const { root, notMeasured } = buildScene(candidate)
+  const { root, folder, notMeasured } = buildScene(candidate)
   if (notMeasured !== undefined) {
     return { notMeasured }
   }
   if (!hasPlaywright()) {
     return { notMeasured: "Playwright is not installed" }
   }
-  const opened = await openPage({ path: `/build/realtime-scene/index.html${small ? "?small" : ""}`, root })
+  const opened = await openPage({
+    path: `/build/${path.basename(folder)}/index.html${small ? "?small" : ""}`,
+    root,
+  })
   const { page } = opened
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
   const counts = async () => {

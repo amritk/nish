@@ -2,7 +2,7 @@
 // given on a fake device, and prints the bytes one frame allocates.
 //
 //   node --expose-gc --single-threaded --min-semi-space-size=64 \
-//        --max-semi-space-size=64 bench/realtime/garbage.mjs <checkout>
+//        --max-semi-space-size=64 bench/realtime/garbage.mjs <checkout> <scene's folder>
 //
 // The device answers the same objects on every call, so what is counted is what
 // the runtime makes, and not what WebGPU has to hand out new. Frames ahead of the
@@ -16,7 +16,7 @@ import { getHeapStatistics } from "node:v8"
 const WARM = 5000
 const FRAMES = 2000
 
-const root = process.argv[2]
+const [root, folder] = process.argv.slice(2)
 const at = (name) => pathToFileURL(path.join(root, name)).href
 const none = () => undefined
 
@@ -107,7 +107,7 @@ const gpu = {
   getPreferredCanvasFormat: () => "bgra8unorm",
 }
 
-const wasm = readFileSync(path.join(root, "build/realtime-scene/main.wasm"))
+const wasm = readFileSync(path.join(folder, "main.wasm"))
 let frame = none
 Object.assign(globalThis, {
   devicePixelRatio: 1,
@@ -124,7 +124,7 @@ globalThis.ResizeObserver = class {
 }
 
 const { startGfx } = await import(at("runtime/page-gfx.mjs"))
-const loader = await import(at("build/realtime-scene/main.mjs"))
+const loader = await import(pathToFileURL(path.join(folder, "main.mjs")).href)
 const scene = await startGfx(canvas, "http://localhost/main.wasm", {
   loader,
   gpu,

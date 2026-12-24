@@ -16,7 +16,7 @@ export const rows = [
     metrics: { frame: { unit: "B", budget: 64 } },
     candidates: commits,
     measure: ({ candidate }) => {
-      const { root, notMeasured } = buildScene(candidate)
+      const { root, folder, notMeasured } = buildScene(candidate)
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
@@ -27,7 +27,7 @@ export const rows = [
         "--min-semi-space-size=64",
         "--max-semi-space-size=64",
       ]
-      const ran = spawnSync(process.execPath, [...flags, child, root], { encoding: "utf8" })
+      const ran = spawnSync(process.execPath, [...flags, child, root, folder], { encoding: "utf8" })
       if (ran.status !== 0) {
         throw new Error(`garbage.mjs failed: ${ran.stderr}`)
       }
