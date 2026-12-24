@@ -393,6 +393,8 @@ export class TypeTable {
    * (WP57 S3d), an instantiation's template included, or empty.
    */
   homes: string[]
+  /** Whether any struct has a home, so `structName` can answer without asking. */
+  hasHomes: boolean
   /** An instantiated struct's type arguments, or `noArgs`. */
   structArgs: i32[][]
   /** The one empty list of every type that is no instantiated struct. */
@@ -403,7 +405,10 @@ export class TypeTable {
    * `expected Shape (b.ts), got Shape`.
    */
   viewer: string
-  /** Whether `mangle` spells a struct by its source name (`sourceMangle`). */
+  /**
+   * Whether `mangle` spells a struct by its source name. Set only while
+   * `instanceStructType` writes one: such a name is no identity.
+   */
   manglesSource: boolean
   /**
    * WP66 S3: whether a struct id names an opaque `declare class`, one with no
@@ -500,6 +505,7 @@ export class TypeTable {
     this.displays = []
     this.sources = []
     this.homes = []
+    this.hasHomes = false
     this.structArgs = []
     this.noArgs = []
     this.viewer = ""
@@ -654,14 +660,6 @@ export class TypeTable {
     this.sources[type] = name
   }
 
-  /** `mangle` spelling every struct by its source name (WP57 S3d). */
-  sourceMangle(type: i32): string {
-    this.manglesSource = true
-    const out = this.mangle(type)
-    this.manglesSource = false
-    return out
-  }
-
   /** Records whether the struct id `type` is an opaque `declare class` (WP66 S3). */
   setOpaque(type: i32, opaque: boolean): void {
     this.opaques[type] = opaque
@@ -690,6 +688,7 @@ export class TypeTable {
   /** Records that `path` declares the clashing struct `type` (WP57 S3d). */
   setHome(type: i32, path: string): void {
     this.homes[type] = path
+    this.hasHomes = true
   }
 
   /** Records what the instantiated struct `type` was instantiated with. */
@@ -709,7 +708,7 @@ export class TypeTable {
   /** The struct `type` as a diagnostic in `viewer` spells it: `Node`, `Node (b.ts)`, `Box<Node (b.ts)>`. */
   structName(type: i32): string {
     const plain = this.displays[type].length > 0 ? this.displays[type] : this.names[type]
-    if (this.viewer.length === 0) {
+    if (!this.hasHomes || this.viewer.length === 0) {
       return plain
     }
     const args = this.structArgs[type]

@@ -99,7 +99,7 @@ import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
 import { EmittedProgram, emitTypeScript } from "./emit-ts/emit-ts"
 import { emitFaultEvals } from "./contracts/fault-eval"
-import { fixProgram, loadRoots } from "./diagnostics/fix"
+import { fixProgram } from "./diagnostics/fix"
 import {
   internalErrorFor,
   simulatedInternalError,
@@ -1694,7 +1694,7 @@ const commandMain = (): number => {
   // The tree is printed from what parsed and validated, so pass 1's refusals
   // do not stop the load — stage0 records them and reaches its dump first.
   compilation.dumpOnly = emitAst
-  const loaded = loadRoots(compilation, roots, false)
+  const loaded = compilation.loadAll(roots, false)
   // A watch needs the modules even of a build that fails, so that fixing an
   // imported one rebuilds; the build that succeeds writes its binary over this.
   if (runMode && watchStateFile.length > 0) {
@@ -2829,7 +2829,7 @@ const cachedTool = (
   // no panic, and a user could not change it if it were refused.
   opts.denyPanics = false
   const compilation = new Compilation(opts)
-  if (!loadRoots(compilation, [file], false) || !compilation.check()) {
+  if (!compilation.loadAll([file], false) || !compilation.check()) {
     report(compilation, json)
     tool.status = internalErrorFor(`${what} did not compile`, json)
     return tool

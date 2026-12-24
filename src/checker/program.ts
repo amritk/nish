@@ -2114,11 +2114,13 @@ export class CheckedProgram {
    */
   structs: StringMap
   /**
-   * Type id (decimal) -> index into `structList` (WP57 S3a): the same structs
-   * as `structs`, found by the type a value carries rather than by a name, so
-   * a walk across modules reaches a struct by its identity.
+   * Index into `structList` by type id, -1 for an id that is no struct known
+   * here (WP57 S3a): the same structs as `structs`, found by the type a value
+   * carries rather than by a name, so a walk across modules reaches a struct
+   * by its identity. It ends at the highest id recorded; read it with
+   * `structTypeAt`.
    */
-  structTypes: StringMap
+  structTypes: i32[]
   structList: StructInfo[]
   /**
    * WP93 S4: each `===` or `!==` between two function references, neither
@@ -2584,7 +2586,7 @@ export class CheckedProgram {
     this.gathered = false
     this.indexReceiver = -1
     this.structs = new StringMap()
-    this.structTypes = new StringMap()
+    this.structTypes = []
     this.structList = []
     this.referenceCompares = []
     this.referenceCompareTypes = []
@@ -2920,22 +2922,37 @@ export class CheckedProgram {
     return at < 0 ? null : this.structList[at]
   }
 
+  /** The index in `structList` recorded for the type id `type`, or -1. */
+  structTypeAt(type: i32): i32 {
+    return type >= 0 && type < this.structTypes.length ? this.structTypes[type] : -1
+  }
+
+  /** Record `at` as the index in `structList` of the type id `type`. */
+  setStructType(type: i32, at: i32): void {
+    while (this.structTypes.length <= type) {
+      this.structTypes.push(-1)
+    }
+    if (type >= 0 && type < this.structTypes.length) {
+      this.structTypes[type] = at
+    }
+  }
+
   /** The struct whose `TypeTable` id is `type` (WP57 S3a), or `null`. */
   structByType(type: i32): StructInfo | null {
-    const at = this.structTypes.get(`${type}`, -1)
+    const at = this.structTypeAt(type)
     return at < 0 ? null : this.structList[at]
   }
 
   /** Index of `info` in `structList` (WP57 S3a), or -1 when it is not registered here. */
   structIndex(info: StructInfo): i32 {
-    const at = this.structTypes.get(`${info.type}`, -1)
+    const at = this.structTypeAt(info.type)
     return at >= 0 && this.structList[at] === info ? at : -1
   }
 
   /** Register `info` under `name`; the caller has already checked for a clash. */
   addStruct(name: string, info: StructInfo): void {
-    if (this.structTypes.get(`${info.type}`, -1) < 0) {
-      this.structTypes.set(`${info.type}`, this.structList.length)
+    if (this.structTypeAt(info.type) < 0) {
+      this.setStructType(info.type, this.structList.length)
     }
     this.structs.set(name, this.structList.length)
     this.structList.push(info)
@@ -2962,10 +2979,10 @@ export class CheckedProgram {
    * another module's exported struct of the name, whose id it is.
    */
   requalifyStruct(info: StructInfo, type: i32): void {
-    const at = this.structTypes.get(`${info.type}`, -1)
-    this.structTypes.set(`${info.type}`, -1)
+    const at = this.structTypeAt(info.type)
+    this.setStructType(info.type, -1)
     info.type = type
-    this.structTypes.set(`${type}`, at)
+    this.setStructType(type, at)
   }
 
   constant(name: string): ConstInfo | null {

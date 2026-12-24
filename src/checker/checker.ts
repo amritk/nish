@@ -332,7 +332,7 @@ export class Checker {
     if (!this.ctx.strictExports) {
       return
     }
-    let stem = ""
+    const stem = `${this.program.symbolPrefix}${moduleSymbolQualifier(this.program.source.path, entryPath)}$.`
     for (const info of this.declared) {
       if (parties.get(info.name, 0) < 2) {
         continue
@@ -341,9 +341,6 @@ export class Checker {
       this.ctx.table.setOpaque(info.type, false)
       if (info.exported) {
         continue
-      }
-      if (stem.length === 0) {
-        stem = this.structSymbolStem(entryPath)
       }
       info.symbol = `${stem}${info.name}`
       info.qualified = true
@@ -357,16 +354,8 @@ export class Checker {
       if (template.exported) {
         continue
       }
-      if (stem.length === 0) {
-        stem = this.structSymbolStem(entryPath)
-      }
       template.symbol = `${stem}${template.sourceName}`
     }
-  }
-
-  /** What a private struct's qualified symbol starts with: `dep.lib_util$.`. */
-  structSymbolStem(entryPath: string): string {
-    return `${this.program.symbolPrefix}${moduleSymbolQualifier(this.program.source.path, entryPath)}$.`
   }
 
   /** Mark each clashing struct's final id (`qualifyClashingStructs`) as its declaration says, and with its module. */

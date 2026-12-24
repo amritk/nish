@@ -879,8 +879,10 @@ export class Compilation {
    * when a file could not be read or a module failed to parse or Phase 0. A
    * module's own errors are in the sink; a *root* that could not be opened is
    * in `unreadableRoot`, because it has no span and no importer to report it
-   * against. `keepGoing` false stops at the first root that fails, whose
-   * report then says nothing about the roots after it.
+   * against. `keepGoing` false is the plain run, which stops at the first root
+   * that fails, so its report says nothing about the roots after it. `--fix`
+   * collects with `keepGoing` true, because a Phase 0 refusal is exactly what a
+   * fix answers, and reports from a plain load.
    *
    * Call it once, with every root: the second and later ones are modules
    * nothing imports, and a root an earlier one imports is not read again.

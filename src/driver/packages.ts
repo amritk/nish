@@ -169,9 +169,10 @@ export const packageSymbolPrefix = (packageName: string): string => {
  * rules, so `lib/util.ts` gives `lib_util` and a private `helper` there is
  * `@lib_util$.helper` (`Compilation.qualifyClashingSymbols`) and a private
  * `class Node` there is `%struct.lib_util$.Node`
- * (`Compilation.qualifyClashingStructs`). The root package's root is the entry's directory; a dependency's is the package
- * directory its path names, or the entry's directory when it names none, as
- * for a package reached through a linked copy.
+ * (`Compilation.qualifyClashingStructs`). The root package's root is the
+ * entry's directory; a dependency's is the package directory its path names,
+ * or the entry's directory when it names none, as for a package reached
+ * through a linked copy.
  *
  * The path is taken relative to that root (`relativePath`), so a module
  * outside it keeps its `..` steps: `nish app/main.ts` importing

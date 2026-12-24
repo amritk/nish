@@ -456,10 +456,9 @@ const instanceStructType = (table: TypeTable, symbol: string, base: string, args
   const type = table.structOf(instanceSymbol(table, symbol, args))
   table.setDisplayName(type, instanceDisplayName(table, base, args))
   table.setStructArgs(type, args)
-  let source = base
-  for (const arg of args) {
-    source = source + "$" + table.sourceMangle(arg)
-  }
+  table.manglesSource = true
+  const source = instanceSymbol(table, base, args)
+  table.manglesSource = false
   table.setSourceName(type, source)
   return type
 }
@@ -1367,7 +1366,7 @@ const instantiateStructHere = (
     template.origin
   )
   info.symbol = symbol
-  info.qualified = template.symbol !== template.sourceName
+  info.qualified = template.qualified()
   info.exported = template.exported
   const instance = new StructInstantiation(template, args, info, bindings)
   instance.from = site.fromStruct
