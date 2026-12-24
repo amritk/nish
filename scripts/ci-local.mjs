@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url"
 import {
   FOCUS,
   REST_LIMIT,
+  SIMD_FILTERS,
   SECTION_NAME,
   decide,
   formatReceipt,
@@ -38,6 +39,7 @@ import {
   spotChecked,
   suiteFiles,
   voidedBy,
+  workflowBlocks,
 } from "./ci-scope.mjs"
 
 /**
@@ -79,11 +81,8 @@ export const SHARD_STEPS = {
  *   `if:` names, and its script
  */
 export const testSteps = (workflow) => {
-  const at = workflow.search(/^ {2}test:$/m)
-  const rest = workflow.slice(at + 1)
-  const end = rest.slice(1).search(/^ {2}[\w-]+:$/m)
-  const job = at < 0 ? "" : rest.slice(0, end < 0 ? undefined : end + 1)
-  return job
+  const job = workflowBlocks(workflow).get("jobs.test") ?? ""
+  return `${job}\n`
     .split(/^ {6}- /m)
     .slice(1)
     .flatMap((step) => {
@@ -290,11 +289,8 @@ export const sectionNamer = (ts, files) => {
       return answers.every((a) => a.ok) && answers.some((a) => a.names)
     }
     // CI runs the pinned simd group in the shard whose steps read it, by the
-    // filters `simd` and `kernel` (`planTests`), and both go by the one name.
-    if (
-      gates.some((g) => g.node.getText().includes('dealtHere("simd")')) &&
-      ["simd", "kernel"].some(accepts)
-    ) {
+    // filters SIMD_FILTERS lists, which all go by the one name.
+    if (gates.some((g) => g.node.getText().includes('dealtHere("simd")')) && SIMD_FILTERS.some(accepts)) {
       return "simd"
     }
     const words = []
@@ -393,17 +389,26 @@ const unpushedHead = (root) => {
  * @returns {string} the merge base; throws `Stop` when the clone does not reach it
  */
 const mergeBase = (root, head) => {
-  const r = spawnSync("git", ["merge-base", "refs/remotes/origin/main", head], {
-    cwd: root,
-    encoding: "utf8",
-  })
-  if (r.status !== 0) {
+  try {
+    return git(root, ["merge-base", "refs/remotes/origin/main", head]).trim()
+  } catch {
     throw new Stop(
       "this clone holds no commit the branch and main share: run `git fetch --unshallow origin`",
       2
     )
   }
-  return r.stdout.trim()
+}
+
+/**
+ * Leaves a section to CI.
+ *
+ * @param {Map<string, string[]>} rest what is left to CI: each section with its reasons
+ * @param {string} name the section
+ * @param {string} reason what did not run here
+ * @returns {void}
+ */
+const leave = (rest, name, reason) => {
+  rest.set(name, [...(rest.get(name) ?? []), reason])
 }
 
 /**
@@ -439,10 +444,10 @@ const tee = (command, args, { cwd, env, log }) =>
  * @param {NodeJS.ProcessEnv} run.env its environment
  * @param {string} run.temp a directory for the log and the report of the skips
  * @param {(frames: {file: string, line: number, column: number}[]) => string | null} run.nameOf `sectionNamer`'s answer
- * @returns {Promise<Map<string, string[]>>} each section with what it skipped; throws `Stop` when the
- *   run failed, or skipped something no section answers for
+ * @param {Map<string, string[]>} run.rest what is left to CI, which each skip adds its section to
+ * @returns {Promise<void>} throws `Stop` when the run failed, or skipped something no section answers for
  */
-const runSuite = async ({ root, args, env, temp, nameOf }) => {
+const runSuite = async ({ root, args, env, temp, nameOf, rest }) => {
   const report = path.join(temp, "skips.jsonl")
   fs.writeFileSync(report, "")
   const log = path.join(temp, "test.log")
@@ -463,7 +468,6 @@ const runSuite = async ({ root, args, env, temp, nameOf }) => {
   if (skips.length !== Number(summary[2] ?? 0)) {
     throw new Stop(`the suite skipped ${summary[2] ?? 0} time(s) and reported ${skips.length}: no receipt`, 1)
   }
-  const rest = new Map()
   for (const { reason, stack } of skips) {
     const frames = [...stack.matchAll(/(tests\/(?:run|suite\/[\w-]+)\.js):(\d+):(\d+)/g)]
     const name = nameOf(
@@ -475,9 +479,8 @@ const runSuite = async ({ root, args, env, temp, nameOf }) => {
         1
       )
     }
-    rest.set(name, [...(rest.get(name) ?? []), reason])
+    leave(rest, name, reason)
   }
-  return rest
 }
 
 /**
@@ -515,7 +518,7 @@ const runShardSteps = ({ root, steps, env, rest }) => {
     if (kind === "run") {
       throw new Stop(`ci.yml's step "${name}" failed: no receipt`, 1)
     }
-    rest.set(kind.section, [...(rest.get(kind.section) ?? []), `the step "${name}" did not pass here`])
+    leave(rest, kind.section, `the step "${name}" did not pass here`)
   }
 }
 
@@ -541,7 +544,7 @@ const checkBranch = async (root) => {
   if (!suite) {
     return "CI runs no `test` shard for this change, so there is nothing to check here and no receipt to write"
   }
-  const voided = voidedBy(files.flatMap((f) => [f.path, f.previous].filter(Boolean)))
+  const voided = voidedBy(files)
   if (voided !== null) {
     throw new Stop(`CI ignores a receipt for this branch: ${voided}. Push it, and CI runs its tests`, 2)
   }
@@ -568,9 +571,7 @@ const checkBranch = async (root) => {
     }
     const rest = new Map()
     for (const filter of suite === "focus" ? FOCUS.map((f) => [f]) : [[]]) {
-      for (const [name, reasons] of await runSuite({ root, args: [...args, ...filter], env, temp, nameOf })) {
-        rest.set(name, [...(rest.get(name) ?? []), ...reasons])
-      }
+      await runSuite({ root, args: [...args, ...filter], env, temp, nameOf, rest })
     }
     if (suite === true) {
       runShardSteps({ root, steps, env, rest })

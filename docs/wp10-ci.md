@@ -136,9 +136,9 @@ A lane's empty or missing output runs it, and a missing `shards` fails the
 run. If `scope` itself fails, GitHub skips the jobs that need it, and
 `ci-gate` fails on that. No step and no `runs-on` asks again whether its job
 was selected; the steps of `test` read only what their shard is to run
-(`focus`, `filters`, `rest` and `shards`). `node tests/run.js ci-scope` evaluates every one of those `if:`s with each output off in turn and
-requires the jobs they skip to be the ones `unselected`, which the gate reads,
-names.
+(`focus`, `filters`, `rest` and `shards`). `node tests/run.js ci-scope`
+evaluates every one of those `if:`s with each output off in turn and requires
+the jobs they skip to be the ones `unselected`, which the gate reads, names.
 
 Until 2026-12-24 each of these jobs started a machine, wrote why it had
 nothing to do and reported green, and the shards decided for themselves with

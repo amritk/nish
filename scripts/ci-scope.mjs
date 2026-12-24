@@ -655,7 +655,7 @@ export const workflowPaths = (text) => {
  * @param {string} text the workflow's YAML
  * @returns {Map<string, string>} the text of each top-level key, and of each job as `jobs.<id>`
  */
-const workflowBlocks = (text) => {
+export const workflowBlocks = (text) => {
   const blocks = new Map()
   let key = ""
   for (const line of text.split("\n")) {
@@ -907,6 +907,26 @@ export const fetchFiles = async (repo, pr, token, get = fetch) => {
 }
 
 /**
+ * Reads one thing of a repository from the REST API.
+ *
+ * @param {{repo: string, token: string, get: typeof fetch}} from the repository, a token that can
+ *   read it, and the fetch to use
+ * @param {string} what the path under the repository's own
+ * @param {string} [accept] the media type to ask for
+ * @returns {Promise<Response>} the response; throws on any status but a success
+ */
+const readRepo = async ({ repo, token, get }, what, accept = "application/vnd.github+json") => {
+  const res = await get(`https://api.github.com/repos/${repo}/${what}`, {
+    headers: { authorization: `Bearer ${token}`, accept },
+    signal: AbortSignal.timeout(20000),
+  })
+  if (!res.ok) {
+    throw new Error(`GET ${what}: ${res.status}`)
+  }
+  return res
+}
+
+/**
  * The ci.yml jobs a pull request edits, from the two copies its merge commit
  * holds. The base copy is the commit's first parent, not the event's base
  * commit, which may be older than the one GitHub merged with.
@@ -920,23 +940,14 @@ export const fetchFiles = async (repo, pr, token, get = fetch) => {
  * @returns {Promise<string[]>} the job ids (`changedJobs`); throws on anything it cannot read
  */
 export const fetchJobs = async ({ repo, sha, token, paths, get = fetch }) => {
-  const read = async (what, accept) => {
-    const res = await get(`https://api.github.com/repos/${repo}/${what}`, {
-      headers: { authorization: `Bearer ${token}`, accept },
-      signal: AbortSignal.timeout(20000),
-    })
-    if (!res.ok) {
-      throw new Error(`GET ${what}: ${res.status}`)
-    }
-    return res
-  }
-  const { parents } = await (await read(`git/commits/${sha}`, "application/vnd.github+json")).json()
+  const from = { repo, token, get }
+  const { parents } = await (await readRepo(from, `git/commits/${sha}`)).json()
   if (!Array.isArray(parents) || parents.length !== 2) {
     throw new Error(`${sha} is not a pull request's merge commit`)
   }
   const [before, after] = await Promise.all(
     [parents[0].sha, sha].map(async (ref) =>
-      (await read(`contents/${WORKFLOW}?ref=${ref}`, "application/vnd.github.raw+json")).text()
+      (await readRepo(from, `contents/${WORKFLOW}?ref=${ref}`, "application/vnd.github.raw+json")).text()
     )
   )
   return changedJobs({ before, after, paths })
@@ -1189,11 +1200,11 @@ export const PLATFORM_LANES = [
 /**
  * The first changed path no receipt may cover, and why.
  *
- * @param {string[]} paths the changed paths, a rename's old one included
+ * @param {{path: string, previous?: string}[]} files the changed files, whose old names count too
  * @returns {string | null} the reason, or null when a receipt may cover them all
  */
-export const voidedBy = (paths) => {
-  for (const p of paths) {
+export const voidedBy = (files) => {
+  for (const p of files.flatMap((f) => [f.path, f.previous].filter(Boolean))) {
     if (matches(p, RECEIPT_VOIDS)) {
       return `the change touches ${p}, which the suite's own running depends on`
     }
@@ -1384,7 +1395,7 @@ export const judgeReceipt = (input) => {
   if (input.files === null || input.files.length === 0 || input.truncated) {
     return refuse("the changed files are unknown")
   }
-  const voided = voidedBy(input.files.flatMap((f) => [f.path, f.previous].filter(Boolean)))
+  const voided = voidedBy(input.files)
   if (voided !== null) {
     return refuse(voided)
   }
@@ -1412,6 +1423,12 @@ export const judgeReceipt = (input) => {
 export const spotChecked = (tree) => BigInt(`0x${tree}`) % 10n === 0n
 
 /**
+ * The filters that run the pinned simd group, which a receipt names `simd`:
+ * the lowerings the group also holds are gated on `<name> kernel`.
+ */
+export const SIMD_FILTERS = ["simd", "kernel"]
+
+/**
  * What the `test` job runs: the shards, and for a run of named sections the
  * filters each takes.
  *
@@ -1428,8 +1445,7 @@ export const planTests = (suite, windows, rest) => {
   }
   const byShard = new Map()
   if (rest.includes("simd")) {
-    // The lowerings the group also holds are gated on `<name> kernel`.
-    byShard.set(2, ["simd", "kernel"])
+    byShard.set(2, SIMD_FILTERS)
   }
   if (rest.includes("windows") || (windows && suite === true)) {
     byShard.set(3, ["windows"])
@@ -1458,14 +1474,7 @@ export const planTests = (suite, windows, rest) => {
  * @returns {Promise<{message: string, tree: string}>} the commit; throws on anything it cannot read
  */
 export const fetchCommit = async (repo, sha, token, get = fetch) => {
-  const res = await get(`https://api.github.com/repos/${repo}/git/commits/${sha}`, {
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
-    signal: AbortSignal.timeout(20000),
-  })
-  if (!res.ok) {
-    throw new Error(`GET git/commits/${sha}: ${res.status}`)
-  }
-  const commit = await res.json()
+  const commit = await (await readRepo({ repo, token, get }, `git/commits/${sha}`)).json()
   if (commit?.sha !== sha || typeof commit.message !== "string" || typeof commit.tree?.sha !== "string") {
     throw new Error(`the response for ${sha} is not that commit`)
   }
@@ -1639,7 +1648,9 @@ const readReceipt = async (change, env) => {
 }
 
 /**
- * The files the suite's sections are in.
+ * The files the suite's sections are in, as `tests/suite-source.js` lists them
+ * too: the `scope` job checks out only what this script needs, so it reads
+ * them by itself.
  *
  * @param {string} dir the repository's root
  * @returns {{name: string, text: string}[]} `tests/run.js`, then each `tests/suite/` file, by its

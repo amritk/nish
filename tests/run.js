@@ -58152,6 +58152,12 @@ if (selects("ci-receipt", "ci.yml")) {
     covered.length === 0 && absent.length === 0,
     [...covered, ...absent.map((p) => `RECEIPT_VOIDS names ${p}, which is not there`)].join("\n")
   )
+  // A lane added for another platform has to join PLATFORM_LANES: the author's
+  // machine cannot run its job.
+  const elsewhere = ciScope.LANES.filter(
+    (l) => l.pullRequestPaths && l.jobs.some((job) => /^ {4}runs-on: (?!ubuntu-latest$)/m.test(ciJob(workflow, job)))
+  ).map((l) => l.name)
+  check("ci-receipt: every lane with a job off Linux x64 is a platform lane", same(elsewhere, ciScope.PLATFORM_LANES), `${elsewhere}\n${ciScope.PLATFORM_LANES}`)
   const everyShardOne = [...ciScope.SHARD_ONE_SECTIONS, "simd", "windows"]
   const takes = [
     ["a receipt that leaves nothing", judged({}), [], "receipt accepted: the test shards run nothing"],
@@ -58375,7 +58381,7 @@ ${lots.join("\n")}
 if (stub === "moves") execFileSync("git", ["commit", "--quiet", "--allow-empty", "-m", "moved"])
 const count = skipped.length + (stub === "miscounts" ? 1 : 0)
 console.log((stub === "empty" ? 0 : 3) + " passed, " + (stub === "fails" ? 1 : 0) + " failed" + (count > 0 ? ", " + count + " skipped" : "") + ".")
-process.exitCode = stub === "fails" ? 1 : 0
+process.exitCode = stub === "fails" || stub === "crashes" ? 1 : 0
 `
   )
   const step = (name, shard, body) => `      - name: ${name}\n        if: matrix.shard == ${shard}\n        ${body}\n`
@@ -58464,6 +58470,7 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
   const hook = path.join(repo, ".git", "hooks", "pre-commit")
   const none = [
     ...local("fails", { stub: "fails", want: 1, says: "failed: no receipt" }),
+    ...local("crashes", { stub: "crashes", want: 1, says: "failed: no receipt" }),
     ...local("empty", { stub: "empty", want: 1, says: "failed: no receipt" }),
     ...local("bench", { stub: "bench", want: 1, says: 'step "The CRC-32 benchmark answers the same on both paths" failed: no receipt' }),
     ...local("nameless", { stub: "nameless", want: 1, says: "no section is known for this skip, so CI could not be left to run it: nobody's" }),
