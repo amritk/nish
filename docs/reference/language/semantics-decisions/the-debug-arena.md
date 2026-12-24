@@ -10,7 +10,8 @@ that wrong, the program would read memory that now holds something else, and
 quietly carry on with a wrong value. That kind of bug is very hard to find.
 
 With the flag it is easy to find. Memory that has been given back is locked,
-so reading it stops the program at that exact line:
+so reading it stops the program at that exact line. (A process that has reached its
+limit of memory mappings is the exception: see [the exact rule below](#never-ship-it).)
 
 ```sh
 nish run --debug-arena app.ts
@@ -23,8 +24,9 @@ touches released memory stops with:
 nish: --debug-arena: stale arena reference at 0x00007e9a73001010: the memory was released by the scope that allocated it
 ```
 
-You should never see that line from your own code, because the compiler does not
-let you write this mistake. It means a bug in Nish itself. The mode is here for
+A correct program never prints that line, because the compiler's memory rules never
+release memory the program can still reach. If you see it, it means a bug in Nish
+itself. The mode is here for
 testing the compiler and its runtime. To learn how memory is reused, read the
 [Memory model](../memory-model.md) first.
 

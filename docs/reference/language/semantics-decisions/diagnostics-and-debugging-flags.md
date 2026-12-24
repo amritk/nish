@@ -33,14 +33,14 @@ serious it is, and what is wrong. Then your own line, with the exact part marked
 | Kind | What it means |
 | --- | --- |
 | `error` | the code is not valid Nish |
-| `performance` | it works, and there is a faster way |
+| `performance` | there is a faster way, or the arithmetic is not what you meant |
 | `portability` | Node would give a different answer |
 | `deprecation` | it works today and will be removed later |
 
 Only an `error` stops the program from compiling. The other three are warnings.
 You always see performance and deprecation warnings, unless you turn the first off
-with `--no-warn-performance`. You see portability warnings only when you ask, with
-`--warn-portability`.
+with `--no-warn-performance`. You see portability warnings only with
+`--warn-portability`, or with `--emit-ts`, which turns it on.
 
 Fix errors first: warnings are printed only once a program compiles. Every rule
 has a code, such as `NL2185`, and the [diagnostics
@@ -78,8 +78,9 @@ later uses do not cascade.
 
 ## Performance warnings
 
-A performance warning says: this works, and there is a faster way to write it. The
-program still compiles, and its answers are right.
+A performance warning says one of two things: there is a faster way to write this, or
+this arithmetic does not compute what it was written to compute. The program still
+compiles.
 
 | You wrote | Why it is slow | Write instead |
 | --- | --- | --- |
@@ -236,7 +237,7 @@ the result is returned, stored, pushed or passed on; or in a loop whose pass can
 `return` what it allocated, which no bracket could release, so there is no
 rewrite to name.
 
-### A loop that never ends and keeps memory
+### A loop with no known limit that keeps memory
 
 **a pass of an unbounded loop that keeps what it allocates** (NL9018) —
 an allocation that `--emit-arena` marks `"accumulates":true`, where some
@@ -597,7 +598,7 @@ interface's, and the class says nothing about it
 ## Portability warnings
 
 You can run the same file under Node, as TypeScript. In a few places Node gives a
-different answer. `--warn-portability` finds those places:
+different answer. `--warn-portability` looks for those places:
 
 ```ts
 export const main = (): i32 => {
@@ -646,12 +647,12 @@ already notice it. The rows, one code each in band NL8xxx:
 | NL8002 | `s.slice` with a bound that may be outside the string | clamps the bound instead of stopping |
 | NL8003 | a record copied into an array, then changed | both names see the change |
 | NL8004 | an array slot replaced while a reference to it is in use | the reference keeps the old record |
-| NL8005 | `new Array<T>(n)` read before it is filled | reads `undefined`, not `0` |
+| NL8005 | `new Array<T>(n)` of numbers or booleans, unless `n` is zero | leaves holes, which read as `undefined` |
 | NL8006 | `/` on integers | keeps the fraction |
 | NL8007 | `+`, `-` or `*` on `u8`, `u16` or `u32` | keeps counting past the top |
 | NL8008 | `>>>` with an `i32` result | reads the result as unsigned |
 | NL8009 | an `i64` or `u64` | loses digits past 2^53 |
-| NL8012 | a generic nothing calls, under `--emit-ts` | throws if it is called |
+| NL8012 | a generic nothing calls, whose body needs types to translate (`--emit-ts` only) | throws if it is called |
 
 NL8010 and NL8011 are retired. The exact rule of each code follows; the numbers
 in
@@ -992,7 +993,8 @@ code. `severity` is `"error"` for every error, `"performance"` for a WP15 §8
 warning, `"portability"` for a WP33 one and `"deprecation"` for a deprecated
 call, which is the field a tool filters on; `code` is the stable identifier for
 the rule (`NL1013`, `NL2231`, ...) and is the field to key on, because the prose
-may improve between releases and the code may not.
+may improve between releases and the code may not. `doc` is the path of the
+code's entry in the diagnostics reference.
 
 A diagnostic in a dependency's source — a module resolved into a package other
 than the root and the standard library — adds `"package"`, the package's name,
@@ -1001,7 +1003,7 @@ excerpt,
 `` = note: this is in the dependency `pkg_broken` 0.3.1, not in this program's own source ``
 (WP21 S3, `tests/link/package_dependency_error`). A failure with no source
 position — an unusable C toolchain, an internal compiler error, a bad `-o`
-layout — is `{"severity","code","message"}`.
+layout — is `{"severity","code","doc","message"}`.
 
 Two optional keys follow `message`, each a list of edits
 `[{"line","column","endLine","endColumn","text"}]` placed as the diagnostic is,
@@ -1012,7 +1014,7 @@ makes the site read the same under Node and compiles to the same IR byte for
 byte, but changes what the source says, so a person or an agent decides:
 `nish --fix` never applies it.
 
-Each portability code above says whether it carries one. The bands and the
+Of the portability codes above, only NL8006 carries one. The bands and the
 registry are in [wp10-ci.md](https://github.com/amritk/nish/blob/main/docs/wp10-ci.md#code). A clean compile with no warnings
 prints nothing.
 

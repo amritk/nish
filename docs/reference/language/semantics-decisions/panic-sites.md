@@ -6,8 +6,8 @@ A **panic site** is a place where your program could stop because something went
 wrong.
 
 A running program can read past the end of an array, or
-divide by zero. Nish does not carry on with a wrong value: the program prints a
-message and stops. That is called a **panic**.
+divide by zero. Normally Nish does not carry on with a wrong value: the program
+prints a message and stops. That is called a **panic**.
 
 Here is a function that can panic:
 
@@ -68,7 +68,8 @@ The other common ones work the same way:
 | `i + 1` | `if (i < n)`, for any `i32` `n` |
 
 A loop such as `for (let i = 0; i < xs.length; i++)` already contains the test, so
-`xs[i]` inside it needs nothing more.
+`xs[i]` inside it needs nothing more, as long as the body does not change `i` or
+`xs`, or call something that may resize an array before the access.
 
 ## Listing them all
 

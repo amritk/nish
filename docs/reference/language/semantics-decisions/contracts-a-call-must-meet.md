@@ -37,7 +37,8 @@ To fix it, pass a value the function accepts. No flag turns this error off, beca
 such a call can never work.
 
 If the value is not known until the program runs, this rule says nothing. The call
-is then an ordinary [panic site](panic-sites.md), and a test before it is enough.
+is then an ordinary [panic site](panic-sites.md), and a test before it is often
+enough. The [`contract`](panic-sites.md) entry says when it is not.
 
 ## The three kinds of contract
 

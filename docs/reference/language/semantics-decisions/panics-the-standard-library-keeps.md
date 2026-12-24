@@ -2,24 +2,28 @@
 
 # Panics the standard library keeps
 
-A few functions in the standard library can still stop your program.
+Some functions in the standard library can still stop your program.
 
 The **standard library** is the code that comes with Nish: `Map`, sorting, JSON and
 so on. Your program calls it, so if it can panic, so can your program.
 
-Most of it cannot. A few functions still can, for one of two reasons:
+The main reasons are:
 
 - **The caller broke the rules.** A function that fills part of an array panics if
   you give it a position outside that array. Its documentation says what it
   accepts, and correct code never sees the panic.
 - **It has not been fixed yet.** Input from a file or the network can be wrong
-  through no fault of yours. Those functions should return a `Result`, and are
-  being changed to.
+  through no fault of yours. Those functions should return a `Result` or
+  `null` instead.
+- **The compiler cannot prove it safe.** Some other checks stay, each listed with
+  its reason.
 
-If your code calls one that can panic, the compiler tells you, as [the no-panic
-scope](the-no-panic-scope.md) describes. You do not need to look anything up.
+If code in [the no-panic scope](the-no-panic-scope.md) calls one that may panic, the
+compiler refuses the call and names the site.
 
-The rest of this page is for people who work on the library itself. It says how the
+The rest of this page, except [its last
+section](#what-this-means-for-your-program), is for people who work on the library
+itself. It says how the
 project counts these panics and keeps the count going down.
 
 ## The count only goes down

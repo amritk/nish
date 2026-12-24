@@ -182,8 +182,9 @@ parentheses or not.
 Any other left operand keeps the strict refusal in the same words whatever its
 type: a call, `f(x) ?? 1`, and a ternary, `(c ? a : b) ?? d`, are not on the
 list yet (`tests/link/compat_nullish_call_left`), nor is an element read, below.
-Node's answer is always the left operand, so the build keeps the left operand
-alone and says so: one `performance` warning, NL9021, at the `??`, naming the
+
+For a `??` it admits, Node's answer is always the left operand, so the build keeps
+the left operand alone and says so: one `performance` warning, NL9021, at the `??`, naming the
 default to drop (`tests/cases/compat_nullish_never_missing`,
 `compat_nullish_narrowed`; strict `reject_nullish`, `reject_nullish_nullable`).
 

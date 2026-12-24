@@ -17217,7 +17217,7 @@ A value lives in one of two places:
   They cost nothing to free.
 - **The arena** holds everything else. It is one large block of memory with a
   marker that says how much of it is used. Allocating moves the marker forward,
-  which takes a few instructions.
+  which takes a few instructions, inlined where the memory is asked for.
 
 ```ts
 export const main = (): i32 => {
@@ -17605,8 +17605,9 @@ values stored:
 Assigning or returning `parts`, and an array the function did not build itself,
 count the same way.
 
-**A `string` parameter pushed directly**, `parts.push(word)`, parentheses seen
-through, is not kept either. `join` reads it before the call returns, so the
+**A `string` parameter pushed directly** onto such a `parts`,
+`parts.push(word)`, parentheses seen through, is not kept either. Any use in the
+table above makes the parameter kept as well. `join` reads it before the call returns, so the
 parameter is `nocapture`, and a loop that builds the argument in the same pass
 and passes it keeps its scope.
 
@@ -17766,8 +17767,9 @@ The call is not marked when:
   memory this frame owns;
 - the callee is a method, whose receiver is a pointer the argument list does not
   show;
-- the callee reads the bump position (`Arena.mark`, `Arena.used`), which an
-  earlier release would make answer a smaller number;
+- the function has a scope to release and the callee reads the bump position
+  (`Arena.mark`, `Arena.used`), which the earlier release would make answer a
+  smaller number;
 - the call is not the whole of the `return`.
 
 This changes how much stack a recursion costs and when memory is reused, never
@@ -17864,11 +17866,11 @@ will run on newer machines, say so:
 nish app.ts -o build/app.ir/ --link build/app --cpu x86-64-v3
 ```
 
-`x86-64-v3` is the name of a level. Most Intel processors made since 2013 have it,
-and most AMD ones since 2015. It is the only level Nish accepts.
+`x86-64-v3` is the name of a level. It is the only level Nish
+accepts.
 
-**The catch:** on a processor below that level, the program stops with an
-"illegal instruction" error. Use the flag for servers you control, not for a
+**The catch:** on a processor without AVX2, which the level includes, the program
+stops with an "illegal instruction" error. Use the flag for servers you control, not for a
 download anyone may run.
 
 #### What the flag does
@@ -17991,7 +17993,8 @@ that wrong, the program would read memory that now holds something else, and
 quietly carry on with a wrong value. That kind of bug is very hard to find.
 
 With the flag it is easy to find. Memory that has been given back is locked,
-so reading it stops the program at that exact line:
+so reading it stops the program at that exact line. (A process that has reached its
+limit of memory mappings is the exception: see [the exact rule below](#never-ship-it).)
 
 ```sh
 nish run --debug-arena app.ts
@@ -18004,8 +18007,9 @@ touches released memory stops with:
 nish: --debug-arena: stale arena reference at 0x00007e9a73001010: the memory was released by the scope that allocated it
 ```
 
-You should never see that line from your own code, because the compiler does not
-let you write this mistake. It means a bug in Nish itself. The mode is here for
+A correct program never prints that line, because the compiler's memory rules never
+release memory the program can still reach. If you see it, it means a bug in Nish
+itself. The mode is here for
 testing the compiler and its runtime. To learn how memory is reused, read the
 [Memory model](#memory-model) first.
 
@@ -18075,14 +18079,14 @@ serious it is, and what is wrong. Then your own line, with the exact part marked
 | Kind | What it means |
 | --- | --- |
 | `error` | the code is not valid Nish |
-| `performance` | it works, and there is a faster way |
+| `performance` | there is a faster way, or the arithmetic is not what you meant |
 | `portability` | Node would give a different answer |
 | `deprecation` | it works today and will be removed later |
 
 Only an `error` stops the program from compiling. The other three are warnings.
 You always see performance and deprecation warnings, unless you turn the first off
-with `--no-warn-performance`. You see portability warnings only when you ask, with
-`--warn-portability`.
+with `--no-warn-performance`. You see portability warnings only with
+`--warn-portability`, or with `--emit-ts`, which turns it on.
 
 Fix errors first: warnings are printed only once a program compiles. Every rule
 has a code, such as `NL2185`, and the [diagnostics
@@ -18120,8 +18124,9 @@ later uses do not cascade.
 
 #### Performance warnings
 
-A performance warning says: this works, and there is a faster way to write it. The
-program still compiles, and its answers are right.
+A performance warning says one of two things: there is a faster way to write this, or
+this arithmetic does not compute what it was written to compute. The program still
+compiles.
 
 | You wrote | Why it is slow | Write instead |
 | --- | --- | --- |
@@ -18278,7 +18283,7 @@ the result is returned, stored, pushed or passed on; or in a loop whose pass can
 `return` what it allocated, which no bracket could release, so there is no
 rewrite to name.
 
-##### A loop that never ends and keeps memory
+##### A loop with no known limit that keeps memory
 
 **a pass of an unbounded loop that keeps what it allocates** (NL9018) —
 an allocation that `--emit-arena` marks `"accumulates":true`, where some
@@ -18638,7 +18643,7 @@ interface's, and the class says nothing about it
 #### Portability warnings
 
 You can run the same file under Node, as TypeScript. In a few places Node gives a
-different answer. `--warn-portability` finds those places:
+different answer. `--warn-portability` looks for those places:
 
 ```ts
 export const main = (): i32 => {
@@ -18687,12 +18692,12 @@ already notice it. The rows, one code each in band NL8xxx:
 | NL8002 | `s.slice` with a bound that may be outside the string | clamps the bound instead of stopping |
 | NL8003 | a record copied into an array, then changed | both names see the change |
 | NL8004 | an array slot replaced while a reference to it is in use | the reference keeps the old record |
-| NL8005 | `new Array<T>(n)` read before it is filled | reads `undefined`, not `0` |
+| NL8005 | `new Array<T>(n)` of numbers or booleans, unless `n` is zero | leaves holes, which read as `undefined` |
 | NL8006 | `/` on integers | keeps the fraction |
 | NL8007 | `+`, `-` or `*` on `u8`, `u16` or `u32` | keeps counting past the top |
 | NL8008 | `>>>` with an `i32` result | reads the result as unsigned |
 | NL8009 | an `i64` or `u64` | loses digits past 2^53 |
-| NL8012 | a generic nothing calls, under `--emit-ts` | throws if it is called |
+| NL8012 | a generic nothing calls, whose body needs types to translate (`--emit-ts` only) | throws if it is called |
 
 NL8010 and NL8011 are retired. The exact rule of each code follows; the numbers
 in
@@ -19024,7 +19029,8 @@ code. `severity` is `"error"` for every error, `"performance"` for a WP15 §8
 warning, `"portability"` for a WP33 one and `"deprecation"` for a deprecated
 call, which is the field a tool filters on; `code` is the stable identifier for
 the rule (`NL1013`, `NL2231`, ...) and is the field to key on, because the prose
-may improve between releases and the code may not.
+may improve between releases and the code may not. `doc` is the path of the
+code's entry in the diagnostics reference.
 
 A diagnostic in a dependency's source — a module resolved into a package other
 than the root and the standard library — adds `"package"`, the package's name,
@@ -19033,7 +19039,7 @@ excerpt,
 `` = note: this is in the dependency `pkg_broken` 0.3.1, not in this program's own source ``
 (WP21 S3, `tests/link/package_dependency_error`). A failure with no source
 position — an unusable C toolchain, an internal compiler error, a bad `-o`
-layout — is `{"severity","code","message"}`.
+layout — is `{"severity","code","doc","message"}`.
 
 Two optional keys follow `message`, each a list of edits
 `[{"line","column","endLine","endColumn","text"}]` placed as the diagnostic is,
@@ -19044,7 +19050,7 @@ makes the site read the same under Node and compiles to the same IR byte for
 byte, but changes what the source says, so a person or an agent decides:
 `nish --fix` never applies it.
 
-Each portability code above says whether it carries one. The bands and the
+Of the portability codes above, only NL8006 carries one. The bands and the
 registry are in [wp10-ci.md](wp10-ci.md#code). A clean compile with no warnings
 prints nothing.
 
@@ -19117,8 +19123,8 @@ binary's line table with `llvm-dwarfdump`).
 
 ### Writing the program out as TypeScript
 
-`--emit-ts` writes a copy of your program as TypeScript that gives Nish's answers
-when Node runs it. The two languages are close, but not the same: `7 / 2` is `3`
+`--emit-ts` writes a copy of your program as TypeScript that Node can run, with the
+operations that differ rewritten to follow Nish. The two languages are close, but not the same: `7 / 2` is `3`
 in Nish and `3.5` in Node.
 
 ```ts
@@ -19148,8 +19154,9 @@ export const main = (): i32 => {
 };
 ```
 
-`out/entry.ts` is the file to run: it calls `main` for you. You also get a warning
-at each place where plain TypeScript would have answered differently.
+`out/entry.ts` is the file to run: it calls `main` for you. You also get
+the [portability warnings](#portability-warnings), which name places where plain
+TypeScript would have answered differently.
 
 Use it to run your code where only JavaScript runs, or to move a project out of
 Nish. To run your files under Node as they are, read [Running under
@@ -19270,8 +19277,8 @@ A **panic site** is a place where your program could stop because something went
 wrong.
 
 A running program can read past the end of an array, or
-divide by zero. Nish does not carry on with a wrong value: the program prints a
-message and stops. That is called a **panic**.
+divide by zero. Normally Nish does not carry on with a wrong value: the program
+prints a message and stops. That is called a **panic**.
 
 Here is a function that can panic:
 
@@ -19332,7 +19339,8 @@ The other common ones work the same way:
 | `i + 1` | `if (i < n)`, for any `i32` `n` |
 
 A loop such as `for (let i = 0; i < xs.length; i++)` already contains the test, so
-`xs[i]` inside it needs nothing more.
+`xs[i]` inside it needs nothing more, as long as the body does not change `i` or
+`xs`, or call something that may resize an array before the access.
 
 #### Listing them all
 
@@ -20102,19 +20110,21 @@ only a wrong program reaches
 ### The no-panic scope
 
 The **no-panic scope** is the set of files the compiler refuses to build while they
-could still panic.
+could still panic. Running out of memory and a deliberate `misuse` call are the
+exceptions.
 
 A **panic** is a program stopping because something went wrong, such as an index
 past the end of an array. By default Nish does not compile code of yours that
 could panic. You add a check, and the compiler sees that the problem cannot
 happen. [Panic sites](#panic-sites) shows how to write those checks.
 
-At first, the scope is every file in your package.
+At first, the scope is every file of your package that the program uses.
 
 #### Turning it off, then on again
 
-While you are trying something out, `--allow-panics` lifts the rule. The program
-then compiles, and stops if something does go wrong:
+While you are trying something out, `--allow-panics` lifts the rule for
+every file `noPanic` does not list. A site the compiler cannot prove no longer stops
+the build, and the program stops if it does go wrong:
 
 ```sh
 nish run --allow-panics app.ts
@@ -20136,7 +20146,7 @@ them. When every file is listed, drop the flag.
 
 | You build with | Files held to the rule |
 | --- | --- |
-| no flag | every file in your package |
+| no flag | every file of your package that the program uses |
 | `--allow-panics` | only the files in `noPanic` |
 
 The rest of this page is the exact rule.
@@ -20323,7 +20333,8 @@ To fix it, pass a value the function accepts. No flag turns this error off, beca
 such a call can never work.
 
 If the value is not known until the program runs, this rule says nothing. The call
-is then an ordinary [panic site](#panic-sites), and a test before it is enough.
+is then an ordinary [panic site](#panic-sites), and a test before it is often
+enough. The [`contract`](#panic-sites) entry says when it is not.
 
 #### The three kinds of contract
 
@@ -20382,24 +20393,28 @@ the IR of a program that compiles.
 
 ### Panics the standard library keeps
 
-A few functions in the standard library can still stop your program.
+Some functions in the standard library can still stop your program.
 
 The **standard library** is the code that comes with Nish: `Map`, sorting, JSON and
 so on. Your program calls it, so if it can panic, so can your program.
 
-Most of it cannot. A few functions still can, for one of two reasons:
+The main reasons are:
 
 - **The caller broke the rules.** A function that fills part of an array panics if
   you give it a position outside that array. Its documentation says what it
   accepts, and correct code never sees the panic.
 - **It has not been fixed yet.** Input from a file or the network can be wrong
-  through no fault of yours. Those functions should return a `Result`, and are
-  being changed to.
+  through no fault of yours. Those functions should return a `Result` or
+  `null` instead.
+- **The compiler cannot prove it safe.** Some other checks stay, each listed with
+  its reason.
 
-If your code calls one that can panic, the compiler tells you, as [the no-panic
-scope](#the-no-panic-scope) describes. You do not need to look anything up.
+If code in [the no-panic scope](#the-no-panic-scope) calls one that may panic, the
+compiler refuses the call and names the site.
 
-The rest of this page is for people who work on the library itself. It says how the
+The rest of this page, except [its last
+section](#what-this-means-for-your-program), is for people who work on the library
+itself. It says how the
 project counts these panics and keeps the count going down.
 
 #### The count only goes down
@@ -20666,8 +20681,9 @@ parentheses or not.
 Any other left operand keeps the strict refusal in the same words whatever its
 type: a call, `f(x) ?? 1`, and a ternary, `(c ? a : b) ?? d`, are not on the
 list yet (`tests/link/compat_nullish_call_left`), nor is an element read, below.
-Node's answer is always the left operand, so the build keeps the left operand
-alone and says so: one `performance` warning, NL9021, at the `??`, naming the
+
+For a `??` it admits, Node's answer is always the left operand, so the build keeps
+the left operand alone and says so: one `performance` warning, NL9021, at the `??`, naming the
 default to drop (`tests/cases/compat_nullish_never_missing`,
 `compat_nullish_narrowed`; strict `reject_nullish`, `reject_nullish_nullable`).
 
@@ -20976,7 +20992,7 @@ given back after each `pass` of the loop. Both are good news.
 
 | If you see | It means |
 | --- | --- |
-| `stack`, `pass`, `block`, `function` | the memory is given back; nothing to do |
+| `stack`, `pass`, `block`, `function`, `caller` | the memory is given back; nothing to do unless the site also says `"accumulates":true` |
 | `returned`, `kept` | the program holds on to the value, on purpose |
 | `unscoped` | this function never gives it back |
 | `"accumulates":true` | it piles up on every pass of a loop: look here first |

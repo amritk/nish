@@ -20,7 +20,7 @@ A value lives in one of two places:
   They cost nothing to free.
 - **The arena** holds everything else. It is one large block of memory with a
   marker that says how much of it is used. Allocating moves the marker forward,
-  which takes a few instructions.
+  which takes a few instructions, inlined where the memory is asked for.
 
 ```ts
 export const main = (): i32 => {
@@ -416,8 +416,9 @@ values stored:
 Assigning or returning `parts`, and an array the function did not build itself,
 count the same way.
 
-**A `string` parameter pushed directly**, `parts.push(word)`, parentheses seen
-through, is not kept either. `join` reads it before the call returns, so the
+**A `string` parameter pushed directly** onto such a `parts`,
+`parts.push(word)`, parentheses seen through, is not kept either. Any use in the
+table above makes the parameter kept as well. `join` reads it before the call returns, so the
 parameter is `nocapture`, and a loop that builds the argument in the same pass
 and passes it keeps its scope.
 
@@ -577,8 +578,9 @@ The call is not marked when:
   memory this frame owns;
 - the callee is a method, whose receiver is a pointer the argument list does not
   show;
-- the callee reads the bump position (`Arena.mark`, `Arena.used`), which an
-  earlier release would make answer a smaller number;
+- the function has a scope to release and the callee reads the bump position
+  (`Arena.mark`, `Arena.used`), which the earlier release would make answer a
+  smaller number;
 - the call is not the whole of the `return`.
 
 This changes how much stack a recursion costs and when memory is reused, never

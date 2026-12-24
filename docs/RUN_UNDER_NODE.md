@@ -7,7 +7,7 @@ states exactly* — and **no in i32 mode, ever**.
 This page is about the **prelude**, `runtime/nish.mjs`: it supplies the
 globals Nish has and Node does not, and **rewrites nothing**. A prelude can
 only replace *globals*, never operators and never the object model, so it
-covers f64 mode minus the list below.
+covers f64 mode minus the differences below.
 
 To run a program under Node exactly, in either mode, have the compiler
 translate it: `--emit-ts <dir>` sees the type of every expression, turns
@@ -330,7 +330,7 @@ not depend on that order — a count, an integer sum.
 
 The compiler's own tests run every f64-mode program in its corpus both ways
 and compare stdout and exit status, and the only programs that differ are the
-ones written to probe a decision in the list above (`f64_libm`,
+ones written to probe a decision described above (`f64_libm`,
 `f64_i32_mixed`, `rng_entry_panic_f64` and `arr_slice_saturate`). An ordinary
 program does not look like them: `examples/nbody.ts` prints byte-identical
 output either way.

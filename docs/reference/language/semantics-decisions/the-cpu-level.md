@@ -14,11 +14,11 @@ will run on newer machines, say so:
 nish app.ts -o build/app.ir/ --link build/app --cpu x86-64-v3
 ```
 
-`x86-64-v3` is the name of a level. Most Intel processors made since 2013 have it,
-and most AMD ones since 2015. It is the only level Nish accepts.
+`x86-64-v3` is the name of a level. It is the only level Nish
+accepts.
 
-**The catch:** on a processor below that level, the program stops with an
-"illegal instruction" error. Use the flag for servers you control, not for a
+**The catch:** on a processor without AVX2, which the level includes, the program
+stops with an "illegal instruction" error. Use the flag for servers you control, not for a
 download anyone may run.
 
 ## What the flag does

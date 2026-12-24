@@ -365,7 +365,7 @@ A **diagnostic** is a message from the compiler about your code.
 
 <scalar-card title="Writing the program out as TypeScript" icon="phosphor/regular/book-open" href="semantics-decisions/writing-the-program-out-as-typescript.md">
 
-`--emit-ts` writes a copy of your program as TypeScript that gives Nish's answers when Node runs it.
+`--emit-ts` writes a copy of your program as TypeScript that Node can run, with the operations that differ rewritten to follow Nish.
 
 </scalar-card>
 
@@ -389,7 +389,7 @@ A **contract** is what a function needs from its caller, such as a number no lar
 
 <scalar-card title="Panics the standard library keeps" icon="phosphor/regular/book-open" href="semantics-decisions/panics-the-standard-library-keeps.md">
 
-A few functions in the standard library can still stop your program.
+Some functions in the standard library can still stop your program.
 
 </scalar-card>
 

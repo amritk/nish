@@ -36,7 +36,7 @@ given back after each `pass` of the loop. Both are good news.
 
 | If you see | It means |
 | --- | --- |
-| `stack`, `pass`, `block`, `function` | the memory is given back; nothing to do |
+| `stack`, `pass`, `block`, `function`, `caller` | the memory is given back; nothing to do unless the site also says `"accumulates":true` |
 | `returned`, `kept` | the program holds on to the value, on purpose |
 | `unscoped` | this function never gives it back |
 | `"accumulates":true` | it piles up on every pass of a loop: look here first |

@@ -2,8 +2,8 @@
 
 # Writing the program out as TypeScript
 
-`--emit-ts` writes a copy of your program as TypeScript that gives Nish's answers
-when Node runs it. The two languages are close, but not the same: `7 / 2` is `3`
+`--emit-ts` writes a copy of your program as TypeScript that Node can run, with the
+operations that differ rewritten to follow Nish. The two languages are close, but not the same: `7 / 2` is `3`
 in Nish and `3.5` in Node.
 
 ```ts
@@ -33,8 +33,9 @@ export const main = (): i32 => {
 };
 ```
 
-`out/entry.ts` is the file to run: it calls `main` for you. You also get a warning
-at each place where plain TypeScript would have answered differently.
+`out/entry.ts` is the file to run: it calls `main` for you. You also get
+the [portability warnings](diagnostics-and-debugging-flags.md#portability-warnings), which name places where plain
+TypeScript would have answered differently.
 
 Use it to run your code where only JavaScript runs, or to move a project out of
 Nish. To run your files under Node as they are, read [Running under

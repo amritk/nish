@@ -3,19 +3,21 @@
 # The no-panic scope
 
 The **no-panic scope** is the set of files the compiler refuses to build while they
-could still panic.
+could still panic. Running out of memory and a deliberate `misuse` call are the
+exceptions.
 
 A **panic** is a program stopping because something went wrong, such as an index
 past the end of an array. By default Nish does not compile code of yours that
 could panic. You add a check, and the compiler sees that the problem cannot
 happen. [Panic sites](panic-sites.md) shows how to write those checks.
 
-At first, the scope is every file in your package.
+At first, the scope is every file of your package that the program uses.
 
 ## Turning it off, then on again
 
-While you are trying something out, `--allow-panics` lifts the rule. The program
-then compiles, and stops if something does go wrong:
+While you are trying something out, `--allow-panics` lifts the rule for
+every file `noPanic` does not list. A site the compiler cannot prove no longer stops
+the build, and the program stops if it does go wrong:
 
 ```sh
 nish run --allow-panics app.ts
@@ -37,7 +39,7 @@ them. When every file is listed, drop the flag.
 
 | You build with | Files held to the rule |
 | --- | --- |
-| no flag | every file in your package |
+| no flag | every file of your package that the program uses |
 | `--allow-panics` | only the files in `noPanic` |
 
 The rest of this page is the exact rule.
