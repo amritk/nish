@@ -20,13 +20,22 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -121,6 +130,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function map<string, RootLoad, (root) => ...>(xs: readonly string[], f: void): RootLoad[] -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.loadAll$arrow0
+  calls: Compilation.loadAll$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: RootLoad[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (root) => ... -> @Compilation.loadAll$arrow0
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.32.Compilation.checkBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.checkBuilders$arrow0 nish_array_grow
@@ -3768,7 +3787,7 @@ function factsText(source: SourceFile, table: TypeTable, sig: FunctionSig, facts
   sharedWrite: +0:3
   calls: TypeTable.isResult TypeTable.isStruct flag nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 position sortedStrings
   pointer source: size=56 writesThrough=false captured=false passedTo=position#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0
   pointer sig: size=336 writesThrough=false captured=false
   pointer facts: size=520 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
@@ -3805,7 +3824,7 @@ function factsText(source: SourceFile, table: TypeTable, sig: FunctionSig, facts
 function signatureLine(table: TypeTable, sig: FunctionSig, before: string, after: string): string -> @signatureLine
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.typeName#0 TypeTable.typeName#0
+  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 params: string[] (const)
@@ -3815,30 +3834,29 @@ function signatureLine(table: TypeTable, sig: FunctionSig, before: string, after
 function structText(table: TypeTable, info: StructInfo, out: string[]): void -> @structText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: FieldInfo.inline StringMap.keyAt TypeTable.structOf TypeTable.typeName nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.typeName#0 TypeTable.typeName#0 TypeTable.structOf#0 TypeTable.typeName#0
+  calls: FieldInfo.inline StringMap.keyAt TypeTable.typeName nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32
+  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0 TypeTable.typeName#0
   pointer info: size=224 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=2 stackLocals=2
   local -2:9 kind: string (const)
   local -1:9 exported: string (const)
   callee +0:22 TypeTable.typeName -> @TypeTable.typeName
-  local +4:11 spelled: string[] (const)
-  local +5:16 name: string (const)
-  callee +6:20 TypeTable.typeName -> @TypeTable.typeName
-  callee +6:35 TypeTable.structOf -> @TypeTable.structOf
-  local +10:14 field: FieldInfo (const)
-  local +11:11 parts: string[] (const)
-  callee +18:9 FieldInfo.inline -> @FieldInfo.inline
-  local +24:11 extras: string (const)
-  callee +26:33 TypeTable.typeName -> @TypeTable.typeName
-  local +29:9 ctor: FunctionSig | null (const)
-  local +33:7 i: i32 (let)
-  callee +35:26 StringMap.keyAt -> @StringMap.keyAt
+  local +3:11 spelled: string[] (const)
+  local +4:16 iface: StructInfo (const)
+  callee +5:20 TypeTable.typeName -> @TypeTable.typeName
+  local +9:14 field: FieldInfo (const)
+  local +10:11 parts: string[] (const)
+  callee +17:9 FieldInfo.inline -> @FieldInfo.inline
+  local +23:11 extras: string (const)
+  callee +25:33 TypeTable.typeName -> @TypeTable.typeName
+  local +28:9 ctor: FunctionSig | null (const)
+  local +32:7 i: i32 (let)
+  callee +34:26 StringMap.keyAt -> @StringMap.keyAt
 function constantSyntax(table: TypeTable, info: ConstInfo): string -> @constantSyntax
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ConstInfo.intIsExact TypeTable.typeName jsonQuote nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_f64 nish_str_from_i64 nish_str_from_u64
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.typeName#0
+  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.typeName#0
   pointer info: size=112 writesThrough=false captured=false passedTo=ConstInfo.intIsExact#0
   stackSites=1 stackLocals=1
   callee +0:25 TypeTable.typeName -> @TypeTable.typeName
@@ -3861,7 +3879,7 @@ function bodyTables(program: CheckedProgram, source: SourceFile, table: TypeTabl
   calls: nish_panic_index walkBody
   pointer program: size=1016 writesThrough=false captured=false passedTo=walkBody#0
   pointer source: size=56 writesThrough=false captured=false passedTo=walkBody#1
-  pointer table: size=184 writesThrough=false captured=false passedTo=walkBody#2
+  pointer table: size=232 writesThrough=true captured=true passedTo=walkBody#2
   pointer sig: size=336 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=walkBody#4
   stackSites=0 stackLocals=0
@@ -3873,7 +3891,7 @@ function walkBody(program: CheckedProgram, source: SourceFile, table: TypeTable,
   calls: CheckedProgram.localText TypeTable.typeName nish_array_grow nish_panic_index nish_str_concat position walkBody
   pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.localText#0 walkBody#0
   pointer source: size=56 writesThrough=false captured=false passedTo=position#0 position#0 position#0 walkBody#1
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.typeName#0 TypeTable.typeName#0 walkBody#2
+  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0 walkBody#2
   pointer node: size=40 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=walkBody#4
   stackSites=0 stackLocals=0
@@ -3895,7 +3913,7 @@ function dumpModule(unit: ModuleUnit, table: TypeTable, facts: FactsTable, out: 
   sharedWrite: +0:3
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.definedIn SourceFile.columnOf SourceFile.lineOf TypeTable.typeName bodyTables constantSyntax factsText isUnusedArrayImport jsonQuote nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq nish_str_from_i32 signatureLine structText
   pointer unit: size=96 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.typeName#0 constantSyntax#0 structText#0 signatureLine#0 factsText#1 bodyTables#2
+  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.typeName#0 constantSyntax#0 structText#0 signatureLine#0 factsText#1 bodyTables#2
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
   pointer out: size=0 writesThrough=true captured=false passedTo=structText#2 factsText#4 bodyTables#4
   stackSites=1 stackLocals=1

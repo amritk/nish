@@ -143,7 +143,8 @@ const structDefinitions = (compilation: Compilation): string[] => {
   while (i < structs.length) {
     const info = structs[i]
     const file = files[i]
-    const ifaces = info.implementsNames.length > 0 ? ` implements ${info.implementsNames.join(", ")}` : ""
+    const names = info.implementsInfos.map((iface) => iface.name)
+    const ifaces = names.length > 0 ? ` implements ${names.join(", ")}` : ""
     const kind = info.kind === STRUCT_CLASS ? "class" : "interface"
     const cName = cStructName(info.symbol)
     lines.push("")

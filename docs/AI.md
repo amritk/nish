@@ -1026,9 +1026,10 @@ export const main = (): i32 => {
   a function, constant, alias, enum or second class of that name is refused
   whichever was written first: `` `Box` is already declared in this module ``,
   or `` Duplicate declaration of `Box` `` for a second class.
-- **Two modules may not both declare a generic class of one name** once both
-  instantiate it: `%struct.Box$i32` is program-wide, so
-  `` Generic class `Holder` is also declared in helper.ts ``.
+- **Two modules may each keep a private generic class of one name**: each has
+  its own `%struct.<module>$.Box$i32`. Two *exported* ones are refused once
+  both are instantiated:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported ``.
 - **A generic class or interface may be imported**, and the rule is a generic
   function's: `%struct.Box$i32` and every `@Box$i32.*` symbol are defined once,
   by the module that declares `Box<T>`, and `declare`d by every module that
@@ -2214,6 +2215,11 @@ export const main = (): i32 => {
   modules may each keep a *private* function or generic of one name (its
   symbol becomes `<module>$.<name>`, e.g. `helper$.add`), except under
   `--no-strict-exports`, where every function name is unique.
+- **So is an exported class or interface name**, dependencies included; a
+  *private* one may share its name with any other module's. The two are
+  different types, whatever fields they share: a value of one is refused where
+  the other is expected. Under `--no-strict-exports` every class and interface
+  name is unique.
 - An `export`ed function is an external C-ABI symbol; every other function gets
   `internal` linkage so LLVM may inline or drop it.
 - **So an exported function is not named after a C library function**

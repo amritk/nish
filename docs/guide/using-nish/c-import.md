@@ -138,8 +138,8 @@ The defaults for pointers are the safe ones:
   or `CPtr | null`, with no override needed); on an inner pointer
   (`const char * _Nonnull *`) they change nothing.
 
-A module that uses an out class or a struct declares it itself. A class name
-is unique across a program, so two generated modules that both declare
+A module that uses an out class or a struct declares and exports it itself. An
+exported class's name is unique across a program, so two generated modules that both declare
 `OutI64`, or the same struct, cannot be built together (the second is
 refused). To bind two libraries for one program, write a header that includes
 both and generate one module from it, with `allow` naming both libraries'

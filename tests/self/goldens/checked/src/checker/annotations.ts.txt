@@ -20,13 +20,22 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -3856,9 +3865,9 @@ function heldLayout(program: CheckedProgram, table: TypeTable, t: i32, seen: Str
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via heldLayout
   escaping: t
-  calls: CheckedProgram.struct StringSet.add StringSet.has TypeTable.errOf TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf heldLayout
-  pointer program: size=1016 writesThrough=false captured=false passedTo=heldLayout#0 heldLayout#0 heldLayout#0 CheckedProgram.struct#0 heldLayout#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 heldLayout#1 TypeTable.refOf#0 heldLayout#1 TypeTable.okOf#0 heldLayout#1 TypeTable.errOf#0 TypeTable.nameOf#0 heldLayout#1
+  calls: CheckedProgram.structByType StringSet.add StringSet.has TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf heldLayout
+  pointer program: size=1016 writesThrough=false captured=false passedTo=heldLayout#0 heldLayout#0 heldLayout#0 CheckedProgram.structByType#0 heldLayout#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 heldLayout#1 TypeTable.refOf#0 heldLayout#1 TypeTable.okOf#0 heldLayout#1 TypeTable.errOf#0 heldLayout#1
   pointer seen: size=8 writesThrough=false captured=false passedTo=heldLayout#3 heldLayout#3 heldLayout#3 StringSet.has#0 StringSet.add#0 heldLayout#3
   stackSites=0 stackLocals=0
   local +0:9 kind: i32 (const)
@@ -3870,15 +3879,13 @@ function heldLayout(program: CheckedProgram, table: TypeTable, t: i32, seen: Str
   callee +5:43 TypeTable.okOf -> @TypeTable.okOf
   callee +6:18 heldLayout -> @heldLayout
   callee +6:45 TypeTable.errOf -> @TypeTable.errOf
-  local +11:9 name: string (const)
-  callee +11:16 TypeTable.nameOf -> @TypeTable.nameOf
-  local +12:9 info: StructInfo | null (const)
-  callee +12:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +13:24 StringSet.has -> @StringSet.has
-  callee +19:3 StringSet.add -> @StringSet.add
-  local +20:14 field: FieldInfo (const)
-  local +21:11 held: StructInfo | null (const)
-  callee +21:18 heldLayout -> @heldLayout
+  local +11:9 info: StructInfo | null (const)
+  callee +11:16 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +12:24 StringSet.has -> @StringSet.has
+  callee +18:3 StringSet.add -> @StringSet.add
+  local +19:14 field: FieldInfo (const)
+  local +20:11 held: StructInfo | null (const)
+  callee +20:18 heldLayout -> @heldLayout
 function namesRegion(ctx: CheckContext, name: string): boolean -> @namesRegion [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -4203,7 +4210,7 @@ function resolveResult(node: Node, args: Node, argc: i32, ctx: CheckContext): i3
 function resolveUnion(node: Node, ctx: CheckContext): i32 -> @resolveUnion
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nullableOfChecked
-  calls: CheckContext.errorType CheckedProgram.struct TypeTable.baseOf TypeTable.isStruct TypeTable.isUnion TypeTable.nameOf TypeTable.nullableOf TypeTable.stripNull TypeTable.typeName TypeTable.unionOf TypeTable.variantsOf clashingTag nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nullableOfChecked reportTagClash resolveType tagsDisagree variantTagName variantTagOf
+  calls: CheckContext.errorType CheckedProgram.structByType TypeTable.baseOf TypeTable.isStruct TypeTable.isUnion TypeTable.nullableOf TypeTable.stripNull TypeTable.typeName TypeTable.unionOf TypeTable.variantsOf clashingTag nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nullableOfChecked reportTagClash resolveType tagsDisagree variantTagName variantTagOf
   pointer node: size=40 writesThrough=false captured=false passedTo=nullableOfChecked#1 CheckContext.errorType#1 tagsDisagree#1 reportTagClash#1 CheckContext.errorType#1
   pointer ctx: size=464 writesThrough=true captured=true passedTo=nullableOfChecked#0 resolveType#1 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 CheckContext.errorType#0 variantTagOf#0 tagsDisagree#0 clashingTag#0 reportTagClash#0 CheckContext.errorType#0
   stackSites=5 stackLocals=5
@@ -4232,8 +4239,7 @@ function resolveUnion(node: Node, ctx: CheckContext): i32 -> @resolveUnion
   local +39:7 i: i32 (let)
   local +41:11 variant: i32 (const)
   local +42:11 info: StructInfo | null (const)
-  callee +42:18 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +42:37 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +42:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +44:14 CheckContext.errorType -> @CheckContext.errorType
   local +49:11 tag: i32 (const)
   callee +49:17 variantTagOf -> @variantTagOf

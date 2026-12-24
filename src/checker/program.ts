@@ -841,6 +841,13 @@ export class TemplateInfo {
 export class StructTemplateInfo {
   /** The identifier as written; what every diagnostic about the template names. */
   sourceName: string
+  /**
+   * What an instantiation's symbol is built on (WP57 S3d): `sourceName`, or
+   * `a$.Box` for a private template whose name another module also declares.
+   */
+  symbol: string
+  /** Whether another module declares a class or interface of this name (WP57 S3d). */
+  clashes: boolean
   /** `STRUCT_CLASS` or `STRUCT_INTERFACE`; an instantiation inherits it. */
   kind: i32
   /** `<T, U>` in declaration order; an instantiation's tuple has the same order. */
@@ -866,6 +873,8 @@ export class StructTemplateInfo {
 
   constructor(sourceName: string, kind: i32, decl: Node, origin: SourceFile, home: CheckContext) {
     this.sourceName = sourceName
+    this.symbol = sourceName
+    this.clashes = false
     this.kind = kind
     this.typeParams = []
     this.constraints = new ConstraintList()
@@ -875,6 +884,11 @@ export class StructTemplateInfo {
     this.count = 0
     this.home = home
     this.implemented = false
+  }
+
+  /** Whether `symbol` carries the module's path (WP57 S3d). */
+  qualified(): boolean {
+    return this.symbol !== this.sourceName
   }
 }
 
@@ -1377,15 +1391,25 @@ export class OwnedField {
 
 /** A class or interface: one `%struct.<symbol>` LLVM type with fixed fields. */
 export class StructInfo {
-  /** The source name: what a module looks it up by and what a message prints. */
+  /**
+   * The source name: what a module looks a declared struct up by and what a
+   * message prints. An instantiation's is its mangled name over source names
+   * (`Box$i32`). Two structs of one program may share it, so it is never an
+   * identity: compare `symbol` or `type`.
+   */
   name: string
   /**
    * The symbol (WP57 S3a): the struct's identity across modules, the name its
-   * `TypeTable` id is interned under. Equal to `name` until S3d qualifies a
-   * private class or interface that would clash; an instantiation's is its
-   * mangled name (`Box$i32`), which `name` also holds.
+   * `TypeTable` id is interned under. Equal to `name`, except for a private
+   * class or interface whose name another module also declares (S3d,
+   * `a$.Node`) and an instantiation of or over one (`a$.Box$i32`).
    */
   symbol: string
+  /**
+   * Whether `symbol` starts with the module's package prefix and qualifier
+   * (WP57 S3d), so a member named after it takes no second prefix.
+   */
+  qualified: boolean
   kind: i32
   /** The `TypeTable` id of `%struct.<symbol>*`. */
   type: i32
@@ -1416,15 +1440,10 @@ export class StructInfo {
   /** The explicit constructor; without one, `new` stores the field initializers inline. */
   ctor: FunctionSig | null
   /**
-   * Interfaces named in `implements`. Each one's fields are the *first* fields
-   * of this struct — same order, same types, same offsets — so a
-   * `%struct.<name>*` may be `bitcast` to the interface's with no adjustment.
-   */
-  implementsNames: string[]
-  /**
-   * WP67: the interfaces `implementsNames` names, by record, for the one
-   * imported interface a class may implement, `std/failure.ts`'s `Error`
-   * (`implementsDeclaration`).
+   * Interfaces named in `implements`, by record: two modules may each declare
+   * an interface of one name. Each one's fields are the *first* fields of this
+   * struct — same order, same types, same offsets — so a `%struct.<symbol>*`
+   * may be `bitcast` to the interface's with no adjustment.
    */
   implementsInfos: StructInfo[]
   /**
@@ -1571,10 +1590,10 @@ export class StructInfo {
     this.methodTemplateList = []
     this.signatures = []
     this.ctor = null
-    this.implementsNames = []
     this.implementsInfos = []
     this.implemented = false
     this.compactImplementer = false
+    this.qualified = false
     this.decl = decl
     this.exported = false
     this.poisoned = false
@@ -1988,35 +2007,27 @@ export class UnsafeCall {
 }
 
 /**
- * Every class and interface declared anywhere in the program, by name.
+ * Every class and interface declared anywhere in the program, by type.
  *
- * A struct name is already a program-wide symbol (`%struct.<name>` and
- * `@<name>.method`), so a collision is a broken program either way and the
- * first declaration wins here, as it does in stage0's `src/compilation.ts`.
+ * Two modules may each keep a private struct of one name (WP57 S3d), so a name
+ * finds nothing here. Two structs of one type share a symbol, which is refused,
+ * and the first declaration wins.
  */
 export class StructRegistry {
-  index: StringMap
-  /** Type id (decimal) -> index into `list` (WP57 S3a), for a walk that carries types. */
+  /** Type id (decimal) -> index into `list` (WP57 S3a). */
   typeIndex: StringMap
   list: StructInfo[]
 
   constructor() {
-    this.index = new StringMap()
     this.typeIndex = new StringMap()
     this.list = []
   }
 
   add(info: StructInfo): void {
-    if (!this.index.has(info.name)) {
-      this.index.set(info.name, this.list.length)
+    if (!this.typeIndex.has(`${info.type}`)) {
       this.typeIndex.set(`${info.type}`, this.list.length)
       this.list.push(info)
     }
-  }
-
-  get(name: string): StructInfo | null {
-    const at = this.index.get(name, -1)
-    return at < 0 ? null : this.list[at]
   }
 
   /** The struct whose `TypeTable` id is `type`, or `null`. */
@@ -2923,11 +2934,38 @@ export class CheckedProgram {
 
   /** Register `info` under `name`; the caller has already checked for a clash. */
   addStruct(name: string, info: StructInfo): void {
-    if (!this.structTypes.has(`${info.type}`)) {
+    if (this.structTypes.get(`${info.type}`, -1) < 0) {
       this.structTypes.set(`${info.type}`, this.structList.length)
     }
     this.structs.set(name, this.structList.length)
     this.structList.push(info)
+  }
+
+  /**
+   * Register a struct this module reaches without naming it. It is found by
+   * type; its symbol becomes a name here only when nothing has that name, so
+   * another module's exported `Node` never replaces this module's own private
+   * one (WP57 S3d).
+   */
+  addReachedStruct(info: StructInfo): void {
+    const own = this.structs.get(info.symbol, -1)
+    this.addStruct(info.symbol, info)
+    if (own >= 0) {
+      this.structs.set(info.symbol, own)
+    }
+  }
+
+  /**
+   * Move a declared struct to the type id its qualified symbol interns (WP57
+   * S3d). Called before any annotation is resolved, so nothing holds the old id.
+   * The old id then answers for no struct here, until this module reaches
+   * another module's exported struct of the name, whose id it is.
+   */
+  requalifyStruct(info: StructInfo, type: i32): void {
+    const at = this.structTypes.get(`${info.type}`, -1)
+    this.structTypes.set(`${info.type}`, -1)
+    info.type = type
+    this.structTypes.set(`${type}`, at)
   }
 
   constant(name: string): ConstInfo | null {
@@ -3059,6 +3097,16 @@ export class CheckedProgram {
     return at < 0 ? null : this.structTemplateList[at]
   }
 
+  /** Whether the class or interface `name` this module declares, generic or not, has a module-qualified symbol. */
+  qualifiesStruct(name: string): boolean {
+    const template = this.structTemplate(name)
+    if (template !== null && template.origin === this.source) {
+      return template.qualified()
+    }
+    const info = this.struct(name)
+    return info !== null && info.origin === this.source && info.qualified
+  }
+
   addStructTemplate(info: StructTemplateInfo): void {
     this.addStructTemplateAs(info.sourceName, info)
   }
@@ -3085,7 +3133,7 @@ export class CheckedProgram {
   }
 
   /**
-   * The arguments a mangled struct name was instantiated at, wherever the
+   * The arguments the struct id `type` was instantiated at, wherever the
    * layout came from (WP18 G7).
    *
    * Answered off the *layout* rather than off this module's request log, so
@@ -3095,8 +3143,8 @@ export class CheckedProgram {
    * — while `structInstance` above must not, because "has this module already
    * registered one?" is what tells two modules declaring one template apart.
    */
-  structArguments(name: string): StructInstantiation | null {
-    const info = this.struct(name)
+  structArguments(type: i32): StructInstantiation | null {
+    const info = this.structByType(type)
     return info === null ? null : info.instance
   }
 
@@ -3268,7 +3316,7 @@ export const inlineElementStruct = (
   if (!table.isStruct(elem)) {
     return null
   }
-  const info = program.struct(table.nameOf(elem))
+  const info = program.structByType(elem)
   if (info === null || info.kind !== STRUCT_INTERFACE || info.implemented) {
     return null
   }

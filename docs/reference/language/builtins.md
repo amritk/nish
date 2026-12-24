@@ -5035,10 +5035,11 @@ and every decision below are [wp32-map.md](https://github.com/amritk/nish/blob/m
   `Map` refuses a type parameter of that name with
   `` `Map` is generic: it must be written with its type arguments ``
   (`tests/cases/reject_map_type_param_beside_global`), where `tsc` would
-  shadow it. A class name is program-wide, though, so a
-  program in which one module declares `Map` and another names the global is
-  refused at the declaration:
-  `` `Map` is declared here and main.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both ``
+  shadow it. A module may keep a private `Map` while another names the global
+  (`tests/link/map_private_beside_global`). An exported one, or any under
+  `--no-strict-exports`, would share the global's symbol and is refused at the
+  declaration:
+  `` `Map` is declared here and main.ts uses the global `Map`; only a private class or interface, under `--strict-exports`, may share a global one's name ``
   (`tests/link/map_clash`, NL3030).
 - **Interop**: `--emit-header` declares an instance as an opaque struct,
   `typedef struct nish_gen_Map_str_i32 nish_gen_Map_str_i32;`, so a C host can

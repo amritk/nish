@@ -62,18 +62,8 @@ export class FixOutcome {
  * it; and it reports from a plain load, so what it prints is what `nish` alone
  * would print about the files it leaves behind.
  */
-export const loadRoots = (compilation: Compilation, roots: string[], keepGoing: boolean): boolean => {
-  let loaded = true
-  for (const root of roots) {
-    if (!compilation.load(root, root, "")) {
-      loaded = false
-      if (!keepGoing) {
-        return false
-      }
-    }
-  }
-  return loaded
-}
+export const loadRoots = (compilation: Compilation, roots: string[], keepGoing: boolean): boolean =>
+  compilation.loadAll(roots, keepGoing)
 
 /** Load the roots, as `loadRoots` does, and check the program if they all loaded. */
 const compileRoots = (opts: Options, roots: string[], keepGoing: boolean): FixOutcome => {

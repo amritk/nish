@@ -71921,4 +71921,99 @@ if (selects("gfx-page-scope")) {
   }
 }
 
+// --- private classes and interfaces of one name, WP57 S3d ---
+if (selects("class-private")) {
+  const outDir = path.join(buildDir, "class_private")
+  fs.mkdirSync(outDir, { recursive: true })
+
+  // The C header and the `.d.ts` of a program whose modules each keep a private
+  // class of one name: a struct apiece for a C compiler, and no qualifier for a
+  // TypeScript reader, who has no name to write one with.
+  for (const name of ["class_private_pair", "class_private_c_names"]) {
+    const header = path.join(outDir, `${name}.h`)
+    const dts = path.join(outDir, `${name}.d.ts`)
+    const program = path.join(root, "tests", "link", name, "main.ts")
+    const args = ["--allow-panics", "--emit-header", header, "--emit-dts", dts, "-o", path.join(outDir, `${name}/`)]
+    const res = spawnNish([program, ...args], { cwd: root, encoding: "utf8" })
+    check(`class-private: private pair header: ${name} compiles`, res.status === 0, shown(res))
+    if (res.status !== 0) {
+      continue
+    }
+    const structs = [...fs.readFileSync(header, "utf8").matchAll(/^struct (\w+) \{/gm)].map((m) => m[1])
+    check(
+      `class-private: private pair header: ${name}'s structs each have a C name of their own`,
+      structs.length > 1 && new Set(structs).size === structs.length,
+      structs.join(" ")
+    )
+    const cc = spawnSync(
+      "clang",
+      ["-std=c11", "-Wall", "-Wextra", "-Werror", "-I", path.join(root, "runtime"), "-fsyntax-only", "-x", "c", header],
+      { encoding: "utf8" }
+    )
+    check(`class-private: private pair header: a C compiler accepts ${name}'s`, cc.status === 0, shown(cc))
+    const types = fs.readFileSync(dts, "utf8")
+    check(`class-private: ${name}'s .d.ts names no qualifier`, !types.includes("$."), types)
+  }
+
+  // Which class is qualified, and every module's IR, are the same whichever root
+  // is named first and whichever import is written first.
+  const orders = path.join(outDir, "orders")
+  fs.rmSync(orders, { recursive: true, force: true })
+  fs.mkdirSync(orders, { recursive: true })
+  const pair = path.join(root, "tests", "link", "class_private_pair")
+  for (const file of ["a.ts", "b.ts", "main.ts"]) {
+    fs.copyFileSync(path.join(pair, file), path.join(orders, file))
+  }
+  const lines = fs.readFileSync(path.join(orders, "main.ts"), "utf8").split("\n")
+  const first = lines.findIndex((l) => l.startsWith("import "))
+  ;[lines[first], lines[first + 1]] = [lines[first + 1], lines[first]]
+  fs.writeFileSync(path.join(orders, "swapped.ts"), lines.join("\n"))
+  const irOf = (label, roots) => {
+    const out = path.join(orders, label)
+    const res = spawnNish([...roots.map((r) => path.join(orders, r)), "--allow-panics", "-o", `${out}/`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    return res.status === 0
+      ? ["a.ll", "b.ll"].map((f) => fs.readFileSync(path.join(out, f), "utf8")).join("\n")
+      : `${label} failed: ${res.stderr}`
+  }
+  const base = irOf("ab", ["a.ts", "b.ts"])
+  check(
+    "class-private: each root's private Node is qualified",
+    base.includes("%struct.a$.Node = type") && base.includes("%struct.b$.Node = type"),
+    base.slice(0, 2000)
+  )
+  check("class-private: the order of the roots changes no IR", irOf("ba", ["b.ts", "a.ts"]) === base)
+  check(
+    "class-private: the order of the imports changes no IR",
+    irOf("imports", ["main.ts"]) === irOf("imports-swapped", ["swapped.ts"])
+  )
+
+  // A struct is looked up by its type. Its name finds the module's own class
+  // where the type is another module's, which is a wrong layout and no error.
+  const byName = /\.struct\(\s*[\w.]*(?:nameOf|sourceNameOf|symbolOf|typeName)\(|\bstructArguments\(\s*[\w.]*nameOf\(/
+  const local = /const (\w+) = [\w.]*(?:nameOf|sourceNameOf|symbolOf)\([^\n]*\n(?:[^\n]*\n){0,3}?[^\n]*\.struct\(\1\)/
+  const offenders = []
+  const visit = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        visit(file)
+      } else if (entry.name.endsWith(".ts")) {
+        const text = fs.readFileSync(file, "utf8")
+        if (byName.test(text) || local.test(text)) {
+          offenders.push(path.relative(root, file))
+        }
+      }
+    }
+  }
+  visit(path.join(root, "src"))
+  check(
+    "class-private: src/ finds a struct by its type, never by its type's name",
+    offenders.length === 0,
+    `use structByType in ${offenders.join(", ")}`
+  )
+}
+
 summarise()

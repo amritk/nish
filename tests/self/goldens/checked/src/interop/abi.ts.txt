@@ -29,13 +29,22 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -130,6 +139,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function map<string, RootLoad, (root) => ...>(xs: readonly string[], f: void): RootLoad[] -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.loadAll$arrow0
+  calls: Compilation.loadAll$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: RootLoad[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (root) => ... -> @Compilation.loadAll$arrow0
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.32.Compilation.checkBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.checkBuilders$arrow0 nish_array_grow
@@ -3776,6 +3795,7 @@ const CHAR_DOT: i32 = 46
 const CHAR_DOLLAR: i32 = 36
 const CHAR_UNDERSCORE: i32 = 95
 const CHAR_ZERO: i32 = 48
+const CHAR_ONE: i32 = 49
 const CHAR_NINE: i32 = 57
 const CHAR_UPPER_A: i32 = 65
 const CHAR_UPPER_Z: i32 = 90
@@ -3874,7 +3894,7 @@ function holdsRange(table: TypeTable, t: i32, ranged: StringSet): boolean -> @ho
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: StringSet.has TypeTable.errOf TypeTable.isRanged TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.symbolOf holdsRange
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.okOf#0 holdsRange#0 TypeTable.errOf#0 TypeTable.symbolOf#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.okOf#0 holdsRange#0 TypeTable.errOf#0 TypeTable.symbolOf#0
   pointer ranged: size=8 writesThrough=false captured=false passedTo=holdsRange#2 holdsRange#2 holdsRange#2 holdsRange#2 StringSet.has#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
@@ -3892,7 +3912,7 @@ function holdsRange(table: TypeTable, t: i32, ranged: StringSet): boolean -> @ho
 function signatureHidesRange(table: TypeTable, sig: FunctionSig, ranged: StringSet): boolean -> @signatureHidesRange
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isRanged holdsRange
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 holdsRange#0 TypeTable.isRanged#0 holdsRange#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 holdsRange#0 TypeTable.isRanged#0 holdsRange#0
   pointer sig: size=336 writesThrough=false captured=false
   pointer ranged: size=8 writesThrough=false captured=false passedTo=holdsRange#2 holdsRange#2
   stackSites=0 stackLocals=0
@@ -3904,7 +3924,7 @@ function signatureHidesRange(table: TypeTable, sig: FunctionSig, ranged: StringS
 function signatureHidesVector(table: TypeTable, sig: FunctionSig, vectored: StringSet): boolean -> @signatureHidesVector
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hidesVector
-  pointer table: size=184 writesThrough=false captured=false passedTo=hidesVector#0 hidesVector#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=hidesVector#0 hidesVector#0
   pointer sig: size=336 writesThrough=false captured=false
   pointer vectored: size=8 writesThrough=false captured=false passedTo=hidesVector#2 hidesVector#2
   stackSites=0 stackLocals=0
@@ -3915,7 +3935,7 @@ function hidesVector(table: TypeTable, t: i32, vectored: StringSet): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.kindOf TypeTable.refOf holdsVector
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 TypeTable.kindOf#0 holdsVector#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.refOf#0 TypeTable.kindOf#0 holdsVector#0
   pointer vectored: size=8 writesThrough=false captured=false passedTo=holdsVector#2
   stackSites=0 stackLocals=0
   local +0:7 at: i32 (let)
@@ -3926,7 +3946,7 @@ function hidesVector(table: TypeTable, t: i32, vectored: StringSet): boolean -> 
 function writtenArrayParams(table: TypeTable, sig: FunctionSig, facts: FunctionFacts | null): StringSet -> @writtenArrayParams
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   calls: FunctionFacts.pointerParam StringSet.add StringSet.constructor TypeTable.isArray TypeTable.isReadonlyArray nish_alloc_struct nish_panic_index
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isArray#0 TypeTable.isReadonlyArray#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isArray#0 TypeTable.isReadonlyArray#0
   pointer sig: size=336 writesThrough=false captured=false
   pointer facts: size=520 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
   stackSites=0 stackLocals=0
@@ -3947,7 +3967,7 @@ function typedView(table: TypeTable, t: i32): TypedView | null -> @typedView [ex
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.kindOf TypeTable.refOf TypedView.constructor nish_alloc_struct
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.kindOf#0 TypeTable.refOf#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.kindOf#0 TypeTable.refOf#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
   callee +3:11 TypeTable.kindOf -> @TypeTable.kindOf
@@ -3997,7 +4017,7 @@ function holdsRecordIn(table: TypeTable, t: i32, held: StringSet): boolean -> @h
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: StringSet.has TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.symbolOf holdsRecordIn
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.okOf#0 holdsRecordIn#0 TypeTable.errOf#0 TypeTable.symbolOf#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.okOf#0 holdsRecordIn#0 TypeTable.errOf#0 TypeTable.symbolOf#0
   pointer held: size=8 writesThrough=false captured=false passedTo=holdsRecordIn#2 holdsRecordIn#2 holdsRecordIn#2 holdsRecordIn#2 StringSet.has#0
   stackSites=0 stackLocals=0
   callee +0:11 TypeTable.kindOf -> @TypeTable.kindOf
@@ -4015,7 +4035,7 @@ function holdsVector(table: TypeTable, t: i32, held: StringSet): boolean -> @hol
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: StringSet.has TypeTable.errOf TypeTable.isVector TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.symbolOf holdsVector
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isVector#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.okOf#0 holdsVector#0 TypeTable.errOf#0 TypeTable.symbolOf#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isVector#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.okOf#0 holdsVector#0 TypeTable.errOf#0 TypeTable.symbolOf#0
   pointer held: size=8 writesThrough=false captured=false passedTo=holdsVector#2 holdsVector#2 holdsVector#2 holdsVector#2 StringSet.has#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isVector -> @TypeTable.isVector
@@ -4034,7 +4054,7 @@ function cType(table: TypeTable, t: i32, position: i32, written: boolean): strin
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: position t
   calls: StringSet.constructor TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.kindOf TypeTable.refOf TypeTable.resultByValue TypeTable.symbolOf cResultName cResultWord cStructName cType holdsVector nish_str_concat
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.isReadonlyArray#0 TypeTable.symbolOf#0 cType#0 TypeTable.refOf#0 holdsVector#0 TypeTable.resultByValue#0 cResultWord#0 cResultName#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.isReadonlyArray#0 TypeTable.symbolOf#0 cType#0 TypeTable.refOf#0 holdsVector#0 TypeTable.resultByValue#0 cResultWord#0 cResultName#0
   stackSites=2 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
   callee +3:11 TypeTable.kindOf -> @TypeTable.kindOf
@@ -4051,28 +4071,31 @@ function cType(table: TypeTable, t: i32, position: i32, written: boolean): strin
   callee +64:39 cResultWord -> @cResultWord
   callee +64:73 cResultName -> @cResultName
 function cResultName(table: TypeTable, t: i32): string -> @cResultName
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: TypeTable.resultStructName collapseSeparators
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.resultStructName#0
+  calls: TypeTable.resultStructName cStructName collapseSeparators nish_str_index_of nish_str_index_of_from
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.resultStructName#0
   stackSites=0 stackLocals=0
-  callee +0:59 collapseSeparators -> @collapseSeparators
-  callee +0:78 TypeTable.resultStructName -> @TypeTable.resultStructName
+  local +0:9 name: string (const)
+  callee +0:16 TypeTable.resultStructName -> @TypeTable.resultStructName
+  callee +3:36 cStructName -> @cStructName
+  callee +3:56 collapseSeparators -> @collapseSeparators
 function collapseSeparators(name: string, escapeUnderscore: boolean): string -> @collapseSeparators
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_panic_overflow
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
   local +1:7 i: i32 (let)
   local +3:11 c: i32 (const)
   callee +5:7 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +7:7 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +8:7 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +10:7 StringBuilder.addChar -> @StringBuilder.addChar
-  callee +14:10 StringBuilder.toText -> @StringBuilder.toText
+  callee +12:9 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +16:7 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +17:7 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +19:7 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +23:10 StringBuilder.toText -> @StringBuilder.toText
 function cStructName(name: string): string -> @cStructName [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: collapseSeparators nish_str_concat nish_str_index_of nish_str_index_of_from
   stackSites=0 stackLocals=0
@@ -4081,14 +4104,14 @@ function cResultWord(table: TypeTable, t: i32): string -> @cResultWord [exported
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: cResultName nish_str_concat
-  pointer table: size=184 writesThrough=false captured=false passedTo=cResultName#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=cResultName#0
   stackSites=0 stackLocals=0
   callee +0:69 cResultName -> @cResultName
 function cFieldType(table: TypeTable, t: i32): string -> @cFieldType [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.fnRefWidth TypeTable.isFnRef TypeTable.kindOf TypeTable.stripNull cResultName cType nish_str_concat nish_str_from_i32
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.kindOf#0 cResultName#0 TypeTable.isFnRef#0 TypeTable.stripNull#0 TypeTable.fnRefWidth#0 cType#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 TypeTable.kindOf#0 cResultName#0 TypeTable.isFnRef#0 TypeTable.stripNull#0 TypeTable.fnRefWidth#0 cType#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.kindOf -> @TypeTable.kindOf
   callee +4:7 TypeTable.kindOf -> @TypeTable.kindOf
@@ -4104,7 +4127,7 @@ function resultTypesIn(table: TypeTable, t: i32, out: i32[]): void -> @resultTyp
   sharedWrite: +0:5
   escaping: t
   calls: StringSet.constructor TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf holdsVector nish_array_grow resultTypesIn
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 resultTypesIn#0 TypeTable.refOf#0 holdsVector#0 resultTypesIn#0 TypeTable.okOf#0 resultTypesIn#0 TypeTable.errOf#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 resultTypesIn#0 TypeTable.refOf#0 holdsVector#0 resultTypesIn#0 TypeTable.okOf#0 resultTypesIn#0 TypeTable.errOf#0
   pointer out: size=0 writesThrough=true captured=false passedTo=resultTypesIn#2 resultTypesIn#2 resultTypesIn#2
   stackSites=1 stackLocals=0
   local -6:9 kind: i32 (const)
@@ -4126,7 +4149,7 @@ function resultTypesUsed(table: TypeTable, fns: ExternalFunction[], fields: i32[
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteResultTypes
   calls: StringMap.constructor TypeTable.resultByValue nish_str_eq noteResultTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=noteResultTypes#0 TypeTable.resultByValue#0 noteResultTypes#0 TypeTable.resultByValue#0 noteResultTypes#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=noteResultTypes#0 TypeTable.resultByValue#0 noteResultTypes#0 TypeTable.resultByValue#0 noteResultTypes#0
   pointer fns: size=0 writesThrough=false captured=false
   pointer fields: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -4147,7 +4170,7 @@ function noteResultTypes(table: TypeTable, uses: ResultUse[], index: StringMap, 
   sharedWrite: +0:7
   escaping: t
   calls: ResultUse.constructor StringMap.get StringMap.set cResultName nish_alloc_struct nish_array_grow nish_panic_index resultTypesIn
-  pointer table: size=184 writesThrough=false captured=false passedTo=resultTypesIn#0 cResultName#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=resultTypesIn#0 cResultName#0
   pointer uses: size=0 writesThrough=true captured=false
   pointer index: size=40 writesThrough=true captured=false passedTo=StringMap.get#0 StringMap.set#0
   stackSites=1 stackLocals=1
@@ -4164,7 +4187,7 @@ function noteResultTypes(table: TypeTable, uses: ResultUse[], index: StringMap, 
 function tsSignatureLine(table: TypeTable, sig: FunctionSig, before: string, after: string): string -> @tsSignatureLine [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat tsKeyword
-  pointer table: size=184 writesThrough=false captured=false passedTo=tsKeyword#0 tsKeyword#0
+  pointer table: size=232 writesThrough=true captured=true passedTo=tsKeyword#0 tsKeyword#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 params: string[] (const)
@@ -4174,8 +4197,8 @@ function tsSignatureLine(table: TypeTable, sig: FunctionSig, before: string, aft
 function tsKeyword(table: TypeTable, t: i32): string -> @tsKeyword [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: TypeTable.errOf TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.isRegion TypeTable.isUnion TypeTable.isVector TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.scalarName TypeTable.typeName nish_str_concat tsKeyword
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.typeName#0 TypeTable.isEnumMemberType#0 TypeTable.typeName#0 TypeTable.isUnion#0 TypeTable.isVector#0 TypeTable.isRegion#0 TypeTable.isHostHandle#0 TypeTable.isFnRef#0 TypeTable.typeName#0 TypeTable.kindOf#0 TypeTable.nameOf#0 TypeTable.nameOf#0 TypeTable.isReadonlyArray#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 TypeTable.isFnRef#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.okOf#0 tsKeyword#0 TypeTable.errOf#0 TypeTable.scalarName#0
+  calls: TypeTable.errOf TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.isRegion TypeTable.isUnion TypeTable.isVector TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.scalarName TypeTable.sourceNameOf TypeTable.typeName nish_str_concat tsKeyword
+  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.isRanged#0 TypeTable.typeName#0 TypeTable.isEnumMemberType#0 TypeTable.typeName#0 TypeTable.isUnion#0 TypeTable.isVector#0 TypeTable.isRegion#0 TypeTable.isHostHandle#0 TypeTable.isFnRef#0 TypeTable.typeName#0 TypeTable.kindOf#0 TypeTable.sourceNameOf#0 TypeTable.sourceNameOf#0 TypeTable.isReadonlyArray#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 TypeTable.isFnRef#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.okOf#0 tsKeyword#0 TypeTable.errOf#0 TypeTable.scalarName#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
   callee +1:12 TypeTable.typeName -> @TypeTable.typeName
@@ -4188,8 +4211,8 @@ function tsKeyword(table: TypeTable, t: i32): string -> @tsKeyword [exported]
   callee +18:5 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +20:12 TypeTable.typeName -> @TypeTable.typeName
   callee +22:11 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +30:14 TypeTable.nameOf -> @TypeTable.nameOf
-  callee +35:14 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +30:14 TypeTable.sourceNameOf -> @TypeTable.sourceNameOf
+  callee +35:14 TypeTable.sourceNameOf -> @TypeTable.sourceNameOf
   callee +40:14 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
   callee +41:23 tsKeyword -> @tsKeyword
   callee +41:40 TypeTable.refOf -> @TypeTable.refOf
@@ -4222,7 +4245,7 @@ function CName.constructor(this: CName, ident: string, label: string): void -> @
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function cFunctionName(symbol: string): CName -> @cFunctionName [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: symbol
   calls: CName.constructor cStructName collapseSeparators isCReserved nish_alloc_struct nish_str_concat nish_str_index_of nish_str_index_of_from
   stackSites=0 stackLocals=0
@@ -4234,7 +4257,7 @@ function cFunctionName(symbol: string): CName -> @cFunctionName [exported]
   callee +6:12 new CName -> @CName.constructor
   callee +8:10 new CName -> @CName.constructor
 function jsExportName(sig: FunctionSig): string -> @jsExportName [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: cStructName
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4251,7 +4274,7 @@ function cAliasReason(sig: FunctionSig): string -> @cAliasReason [exported]
 function cNameClashes(table: TypeTable, declared: ExternalFunction[]): ExternalFunction[] -> @cNameClashes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.constructor StringMap.get StringMap.set cFunctionName cPrototype nish_array_grow nish_str_eq
-  pointer table: size=184 writesThrough=false captured=false passedTo=cPrototype#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=cPrototype#0
   pointer declared: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 seen: StringMap (const)
@@ -4383,7 +4406,7 @@ function holdsStringEnum(table: TypeTable, type: i32): boolean -> @holdsStringEn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.enumStrings TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf holdsStringEnum
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.enumStrings#0 TypeTable.kindOf#0 holdsStringEnum#0 TypeTable.okOf#0 holdsStringEnum#0 TypeTable.errOf#0 holdsStringEnum#0 TypeTable.refOf#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.enumStrings#0 TypeTable.kindOf#0 holdsStringEnum#0 TypeTable.okOf#0 holdsStringEnum#0 TypeTable.errOf#0 holdsStringEnum#0 TypeTable.refOf#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.enumStrings -> @TypeTable.enumStrings
   local +3:9 kind: i32 (const)
@@ -4397,7 +4420,7 @@ function holdsStringEnum(table: TypeTable, type: i32): boolean -> @holdsStringEn
 function unionStruct(table: TypeTable, unit: ModuleUnit): StructInfo | null -> @unionStruct
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: unionField
-  pointer table: size=184 writesThrough=false captured=false passedTo=unionField#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=unionField#0
   pointer unit: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 info: StructInfo (const)
@@ -4405,7 +4428,7 @@ function unionStruct(table: TypeTable, unit: ModuleUnit): StructInfo | null -> @
 function unionSlot(table: TypeTable, sig: FunctionSig): i32 -> @unionSlot
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.holdsUnion
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.holdsUnion#0 TypeTable.holdsUnion#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.holdsUnion#0 TypeTable.holdsUnion#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.holdsUnion -> @TypeTable.holdsUnion
@@ -4414,7 +4437,7 @@ function unionSlot(table: TypeTable, sig: FunctionSig): i32 -> @unionSlot
 function unionField(table: TypeTable, info: StructInfo): FieldInfo | null -> @unionField
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.holdsUnion
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.holdsUnion#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.holdsUnion#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 f: FieldInfo (const)
@@ -4465,9 +4488,9 @@ function refuseCompactSidecars(compilation: Compilation, fns: ExternalFunction[]
   callee +27:7 DiagnosticSink.report -> @DiagnosticSink.report
   callee +35:10 StringSet.size -> @StringSet.size
 function compactHeld(unit: ModuleUnit, type: i32): StructInfo | null -> @compactHeld
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: CheckedProgram.struct TypeTable.isArray TypeTable.isNullable TypeTable.isStruct TypeTable.nameOf TypeTable.refOf
+  calls: CheckedProgram.structByType TypeTable.isArray TypeTable.isNullable TypeTable.isStruct TypeTable.refOf
   pointer unit: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
@@ -4477,8 +4500,7 @@ function compactHeld(unit: ModuleUnit, type: i32): StructInfo | null -> @compact
   callee +3:13 TypeTable.refOf -> @TypeTable.refOf
   callee +5:21 TypeTable.isStruct -> @TypeTable.isStruct
   local +8:9 info: StructInfo | null (const)
-  callee +8:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +8:44 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +8:16 CheckedProgram.structByType -> @CheckedProgram.structByType
 function sigNameNode(sig: FunctionSig): Node -> @sigNameNode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index
@@ -4487,7 +4509,7 @@ function sigNameNode(sig: FunctionSig): Node -> @sigNameNode
 function cPrototype(table: TypeTable, fn: ExternalFunction): string -> @cPrototype [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringSet.has cFunctionName cParamName cType nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat spaceAfter
-  pointer table: size=184 writesThrough=false captured=false passedTo=cType#0 cType#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=cType#0 cType#0
   pointer fn: size=32 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 sig: FunctionSig (const)
@@ -4558,7 +4580,7 @@ function resultDefinitions(table: TypeTable, fns: ExternalFunction[], fields: i3
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via resultTypesUsed
   calls: nish_array_grow pushAll resultDefinition resultTypesUsed
-  pointer table: size=184 writesThrough=false captured=false passedTo=resultTypesUsed#0 resultDefinition#0
+  pointer table: size=232 writesThrough=true captured=true passedTo=resultTypesUsed#0 resultDefinition#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=resultTypesUsed#1
   pointer fields: size=0 writesThrough=false captured=false passedTo=resultTypesUsed#2
   stackSites=0 stackLocals=0
@@ -4571,7 +4593,7 @@ function resultDefinitions(table: TypeTable, fns: ExternalFunction[], fields: i3
 function resultDefinition(table: TypeTable, use: ResultUse): string[] -> @resultDefinition
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.errOf TypeTable.okOf cResultName cResultWord nish_alloc_struct nish_array_grow nish_str_concat resultField tsKeyword
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.okOf#0 TypeTable.errOf#0 tsKeyword#0 cResultName#0 resultField#0 resultField#0 resultField#0 resultField#0 cResultWord#0 tsKeyword#0
+  pointer table: size=232 writesThrough=true captured=true passedTo=TypeTable.okOf#0 TypeTable.errOf#0 tsKeyword#0 cResultName#0 resultField#0 resultField#0 resultField#0 resultField#0 cResultWord#0 tsKeyword#0
   pointer use: size=8 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 ok: i32 (const)
@@ -4594,7 +4616,7 @@ function resultField(table: TypeTable, t: i32, name: string): string -> @resultF
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.kindOf cFieldType nish_str_concat spaceAfter tsKeyword
-  pointer table: size=184 writesThrough=false captured=false passedTo=cFieldType#0 TypeTable.kindOf#0 tsKeyword#0
+  pointer table: size=232 writesThrough=true captured=true passedTo=cFieldType#0 TypeTable.kindOf#0 tsKeyword#0
   stackSites=0 stackLocals=0
   local +0:9 c: string (const)
   callee +0:13 cFieldType -> @cFieldType

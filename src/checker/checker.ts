@@ -192,6 +192,7 @@ import {
   declaresCompact,
   declaresWide,
   declareStruct,
+  isOpaqueLayout,
   markTemplateImplements,
   noteStructTypes,
   referencedStructTypes,
@@ -303,6 +304,88 @@ export class Checker {
   }
 
   /**
+   * WP57 S3d: add one to `parties` for each class and interface name this
+   * module declares, generic or not, exported or not.
+   */
+  countStructNames(parties: StringMap): void {
+    for (const info of this.declared) {
+      parties.set(info.name, parties.get(info.name, 0) + 1)
+    }
+    for (const template of this.program.structTemplateList) {
+      parties.set(template.sourceName, parties.get(template.sourceName, 0) + 1)
+    }
+  }
+
+  /**
+   * WP57 S3d (`docs/wp57-module-scoped-names.md` §4): give each private class
+   * and interface whose name another module of the program also declares its
+   * own symbol, `<package prefix><module qualifier>$.<name>`, and with it its
+   * own type id. `parties` counts every module (`countStructNames`); every
+   * package counts, because a struct's name carries no package prefix.
+   *
+   * It runs before any annotation is resolved, so no other id is built on the
+   * bare one. The bare id keeps no mark of the struct that leaves it:
+   * `markClashingStructs` sets every mark again once each struct has its id,
+   * so neither depends on the order the modules were loaded in.
+   */
+  qualifyClashingStructs(parties: StringMap, entryPath: string): void {
+    if (!this.ctx.strictExports) {
+      return
+    }
+    let stem = ""
+    for (const info of this.declared) {
+      if (parties.get(info.name, 0) < 2) {
+        continue
+      }
+      this.ctx.table.setHandle(info.type, false)
+      this.ctx.table.setOpaque(info.type, false)
+      if (info.exported) {
+        continue
+      }
+      if (stem.length === 0) {
+        stem = this.structSymbolStem(entryPath)
+      }
+      info.symbol = `${stem}${info.name}`
+      info.qualified = true
+      this.program.requalifyStruct(info, this.ctx.table.declaredStructOf(info.symbol, info.name))
+    }
+    for (const template of this.program.structTemplateList) {
+      if (parties.get(template.sourceName, 0) < 2) {
+        continue
+      }
+      template.clashes = true
+      if (template.exported) {
+        continue
+      }
+      if (stem.length === 0) {
+        stem = this.structSymbolStem(entryPath)
+      }
+      template.symbol = `${stem}${template.sourceName}`
+    }
+  }
+
+  /** What a private struct's qualified symbol starts with: `dep.lib_util$.`. */
+  structSymbolStem(entryPath: string): string {
+    return `${this.program.symbolPrefix}${moduleSymbolQualifier(this.program.source.path, entryPath)}$.`
+  }
+
+  /** Mark each clashing struct's final id (`qualifyClashingStructs`) as its declaration says, and with its module. */
+  markClashingStructs(parties: StringMap): void {
+    for (const info of this.declared) {
+      if (parties.get(info.name, 0) < 2) {
+        continue
+      }
+      this.ctx.table.setHome(info.type, this.program.source.path)
+      if (info.handle) {
+        this.ctx.table.setHandle(info.type, true)
+      }
+      if (isOpaqueLayout(info)) {
+        this.ctx.table.setOpaque(info.type, true)
+      }
+    }
+  }
+
+  /**
    * WP48: marks this module's compact classes. The compilation runs it for
    * every module before any module's pass 1, since a class declared above `R`,
    * or in a module that imports `R`, may hold an `R` link and lays it out then.
@@ -312,7 +395,7 @@ export class Checker {
       info.compact = info.compact || declaresCompact(this.ctx, info.decl)
       info.wide = info.wide || declaresWide(this.ctx, info.decl)
       if (info.compact) {
-        this.ctx.compactNames.add(info.name)
+        this.ctx.compactNames.add(info.symbol)
       }
     }
   }
@@ -819,7 +902,15 @@ export class Checker {
       // signature annotation that names `Box<i32>` runs before it, and a
       // `new Box<i32>(v)` in a body runs long after. Qualifying it again would
       // spell the package twice.
-      if (sig.instance === null && !sig.foreign() && sig.definedIn(this.program.source)) {
+      // A member of a struct whose symbol is qualified (WP57 S3d) is spelled
+      // from that symbol, which starts with the prefix already.
+      const owner = sig.owner
+      if (
+        sig.instance === null &&
+        !sig.foreign() &&
+        sig.definedIn(this.program.source) &&
+        (owner === null || !owner.qualified)
+      ) {
         sig.name = `${prefix}${sig.name}`
       }
     }
@@ -1644,7 +1735,7 @@ export class Checker {
     }
     if (this.program.structByType(type) === null) {
       this.program.reachableStructs.push(this.program.structList.length)
-      this.program.addStruct(info.symbol, info)
+      this.program.addReachedStruct(info)
     }
     pending.push(info)
   }
@@ -3716,7 +3807,7 @@ const checkLoopCollection = (walk: PerfWalk, decl: Node): void => {
   }
   const type = ctx.program.nodeTypes[init.id]
   const info: StructInfo | null =
-    type >= 0 && ctx.table.isStruct(type) ? ctx.program.struct(ctx.table.nameOf(type)) : null
+    type >= 0 && ctx.table.isStruct(type) ? ctx.program.structByType(type) : null
   if (info === null || !isCollectionStruct(info)) {
     return
   }

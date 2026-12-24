@@ -20,13 +20,22 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -3864,14 +3873,14 @@ function allocRefusedBytes(): i64 -> @allocRefusedBytes
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function inlineStruct(emitter: Emitter, elem: i32): StructInfo | null -> @inlineStruct
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: inlineElementStruct
   pointer emitter: size=480 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 inlineElementStruct -> @inlineElementStruct
 function elementSize(emitter: Emitter, elem: i32): i32 -> @elementSize
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: elem
   calls: elementStride
   pointer emitter: size=480 writesThrough=false captured=false
@@ -3982,7 +3991,7 @@ function NO_PATH(): ArrayPath -> @NO_PATH
   callee +0:34 new ArrayPath -> @ArrayPath.constructor
 function pathOf(emitter: Emitter, expr: Node): ArrayPath -> @pathOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: ArrayPath.constructor CheckedProgram.struct NO_PATH StructInfo.field TypeTable.isStruct TypeTable.nameOf nish_alloc_struct nish_panic_index nish_str_concat pathOf unwrapParens
+  calls: ArrayPath.constructor CheckedProgram.structByType NO_PATH StructInfo.field TypeTable.isStruct nish_alloc_struct nish_panic_index nish_str_concat pathOf unwrapParens
   pointer emitter: size=480 writesThrough=false captured=false passedTo=pathOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
@@ -3997,8 +4006,7 @@ function pathOf(emitter: Emitter, expr: Node): ArrayPath -> @pathOf
   callee +18:31 TypeTable.isStruct -> @TypeTable.isStruct
   callee +19:12 NO_PATH -> @NO_PATH
   local +21:9 info: StructInfo | null (const)
-  callee +21:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +21:39 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +21:16 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +23:12 NO_PATH -> @NO_PATH
   local +25:9 field: FieldInfo | null (const)
   callee +25:17 StructInfo.field -> @StructInfo.field
@@ -4031,8 +4039,8 @@ function emitArrayBase(emitter: Emitter, expr: Node): ArrayBase -> @emitArrayBas
   callee +8:10 new ArrayBase -> @ArrayBase.constructor
   callee +8:24 Emitter.emitExpression -> @Emitter.emitExpression
 function inlineField(emitter: Emitter, expr: Node): FieldInfo | null -> @inlineField
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.struct FieldInfo.inline StructInfo.field TypeTable.isStruct TypeTable.nameOf TypeTable.stripNull nish_panic_index unwrapParens
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.structByType FieldInfo.inline StructInfo.field TypeTable.isStruct TypeTable.stripNull nish_panic_index unwrapParens
   pointer emitter: size=480 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
@@ -4043,23 +4051,21 @@ function inlineField(emitter: Emitter, expr: Node): FieldInfo | null -> @inlineF
   callee +10:20 TypeTable.stripNull -> @TypeTable.stripNull
   callee +11:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +14:9 info: StructInfo | null (const)
-  callee +14:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +14:39 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +14:16 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +18:9 field: FieldInfo | null (const)
   callee +18:17 StructInfo.field -> @StructInfo.field
   callee +19:29 FieldInfo.inline -> @FieldInfo.inline
 function inlineOwnerOf(emitter: Emitter, expr: Node): StructInfo -> @inlineOwnerOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=224
   sharedWrite: via Emitter.typeOf
-  calls: CheckedProgram.struct Emitter.typeOf TypeTable.nameOf TypeTable.stripNull internalErrorFor nish_exit
+  calls: CheckedProgram.structByType Emitter.typeOf TypeTable.stripNull internalErrorFor nish_exit
   pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.typeOf#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
-  callee +0:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +0:39 TypeTable.nameOf -> @TypeTable.nameOf
-  callee +0:60 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +0:84 Emitter.typeOf -> @Emitter.typeOf
+  callee +0:16 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +0:45 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +0:69 Emitter.typeOf -> @Emitter.typeOf
   callee +2:18 internalErrorFor -> @internalErrorFor
 function inlineHeaderPointer(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string -> @inlineHeaderPointer [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4961,7 +4967,7 @@ function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | nu
   calls: TypeTable.isRanged TypeTable.rangeLo intBits isFloat isInteger numericLiteralValue unwrapParens
   pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer constant: size=112 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.rangeLo#0
+  pointer table: size=232 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.rangeLo#0
   stackSites=0 stackLocals=0
   local +0:9 literal: Node (const)
   callee +0:19 unwrapParens -> @unwrapParens
@@ -5080,7 +5086,7 @@ function emitNewArray(emitter: Emitter, expr: Node): string -> @emitNewArray [ex
 function cArrayElementPointer(emitter: Emitter, site: Node): string | null -> @cArrayElementPointer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf
-  calls: CheckedProgram.struct Emitter.emitExpression Emitter.typeOf IRFunction.emitValue TypeTable.nameOf TypeTable.stripNull cArrayField emitIndex emitRangeCheck internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32 unwrapParens
+  calls: CheckedProgram.structByType Emitter.emitExpression Emitter.typeOf IRFunction.emitValue TypeTable.stripNull cArrayField emitIndex emitRangeCheck internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32 unwrapParens
   pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.typeOf#0 Emitter.emitExpression#0 emitIndex#0 emitRangeCheck#0
   pointer site: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5093,8 +5099,7 @@ function cArrayElementPointer(emitter: Emitter, site: Node): string | null -> @c
   callee +6:18 TypeTable.stripNull -> @TypeTable.stripNull
   callee +6:42 Emitter.typeOf -> @Emitter.typeOf
   local +7:9 info: StructInfo | null (const)
-  callee +7:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +7:39 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +7:16 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +9:18 internalErrorFor -> @internalErrorFor
   local +11:9 object: string (const)
   callee +11:18 Emitter.emitExpression -> @Emitter.emitExpression

@@ -20,13 +20,22 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -3826,8 +3835,8 @@ function Side.constructor(this: Side, local: Local | null, root: string, elem: s
   pointer spelled: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Side.names(this: Side, index: RecordIndex, node: Node): boolean -> @Side.names [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: inlineArrayElement namesLocal nish_arena_mark nish_arena_release nish_str_eq referenceRoot
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: inlineArrayElement namesLocal nish_str_eq referenceRoot
   pointer this: size=40 writesThrough=false captured=false
   pointer index: size=80 writesThrough=false captured=false passedTo=namesLocal#0
   pointer node: size=40 writesThrough=true captured=true passedTo=namesLocal#1 inlineArrayElement#2 referenceRoot#0
@@ -4345,14 +4354,14 @@ function callArguments(call: Node): Node[] -> @callArguments
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function isRecordValue(walk: PortabilityWalk, expr: Node): boolean -> @isRecordValue
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: inlineElementStruct nish_panic_index
   pointer walk: size=56 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 inlineElementStruct -> @inlineElementStruct
 function writesThroughArgument(walk: PortabilityWalk, arg: Node, effect: i32): boolean -> @writesThroughArgument
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index storesInlineElements
   pointer walk: size=56 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=false captured=false passedTo=storesInlineElements#2
@@ -4360,7 +4369,7 @@ function writesThroughArgument(walk: PortabilityWalk, arg: Node, effect: i32): b
   callee +0:45 storesInlineElements -> @storesInlineElements
   callee +2:10 storesInlineElements -> @storesInlineElements
 function arrayOfArgument(walk: PortabilityWalk, arg: Node): Node -> @arrayOfArgument
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: arg
   calls: nish_panic_index storesInlineElements unwrapParens
   pointer walk: size=56 writesThrough=false captured=false
@@ -4369,7 +4378,7 @@ function arrayOfArgument(walk: PortabilityWalk, arg: Node): Node -> @arrayOfArgu
   callee +0:34 storesInlineElements -> @storesInlineElements
   callee +1:7 unwrapParens -> @unwrapParens
 function copiesInto(walk: PortabilityWalk, record: Node, array: Node): boolean -> @copiesInto
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.refOf nish_panic_index storesInlineElements
   pointer walk: size=56 writesThrough=false captured=false
   pointer record: size=40 writesThrough=false captured=false
@@ -4408,14 +4417,14 @@ function CalleeEffects.constructor(this: CalleeEffects, program: CheckedProgram,
   calls: StringMap.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   pointer program: size=1016 writesThrough=true captured=true
-  pointer table: size=184 writesThrough=true captured=true
+  pointer table: size=232 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:18 new StringMap -> @StringMap.constructor
 function CalleeEffects.argument(this: CalleeEffects, callees: FunctionSig | null[], types: i32[], coercions: i32[], call: Node, j: i32): i32 -> @CalleeEffects.argument [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CalleeEffects.parameter
   escaping: j
-  calls: CalleeEffects.parameter CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf builtinEffect nish_panic_index
+  calls: CalleeEffects.parameter CheckedProgram.structByType TypeTable.isStruct builtinEffect nish_panic_index
   pointer this: size=40 writesThrough=true captured=false passedTo=CalleeEffects.parameter#0
   pointer callees: size=0 writesThrough=false captured=false
   pointer types: size=0 writesThrough=false captured=false
@@ -4428,8 +4437,7 @@ function CalleeEffects.argument(this: CalleeEffects, callees: FunctionSig | null
   local +9:13 type: i32 (const)
   callee +10:24 TypeTable.isStruct -> @TypeTable.isStruct
   local +11:15 info: StructInfo | null (const)
-  callee +11:22 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +11:42 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +11:22 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +20:12 CalleeEffects.parameter -> @CalleeEffects.parameter
 function CalleeEffects.parameter(this: CalleeEffects, sig: FunctionSig, k: i32): i32 -> @CalleeEffects.parameter [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

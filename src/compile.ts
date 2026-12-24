@@ -1709,10 +1709,10 @@ const commandMain = (): number => {
   // stage0 answers it from. The tree is this compiler's own, not a mirror of
   // stage0's (`ast-text.ts` says why), so the two goldens differ by design.
   //
-  // *Validated*, though, is the half that used to be missing: `load` reported
+  // *Validated*, though, is the half that used to be missing: loading reported
   // a Phase 0 refusal into the sink and answered true anyway, so a program
   // with `any` in it dumped a tree and exited 0 here while stage0 printed the
-  // refusal, dumped nothing and exited 1. `load` answers false for that now,
+  // refusal, dumped nothing and exited 1. `loadAll` answers false for that now,
   // so the failure is reported above and this is only ever reached with a
   // validated program — a dump flag does not turn a refused program into a
   // compiling one (WP19 §A3, `tests/cases/dump_ast_reject`).

@@ -369,8 +369,7 @@ const refuseSecretMember = (ctx: CheckContext, receiver: i32, member: Node): boo
 }
 
 /** The `StructInfo` behind a struct-typed value; the emitter relies on the same lookup. */
-export const structOf = (ctx: CheckContext, type: i32): StructInfo | null =>
-  ctx.program.struct(ctx.table.nameOf(type))
+export const structOf = (ctx: CheckContext, type: i32): StructInfo | null => ctx.program.structByType(type)
 
 /** Whether `type` (a `-1` for no type at all) is an instantiation of the global `Map`, not a class of that name. */
 export const isGlobalMapType = (ctx: CheckContext, type: i32): boolean => {
@@ -962,7 +961,7 @@ const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string =>
   const name = ctx.table.typeName(info.type)
   let found = -1
   for (const cls of ctx.program.structList) {
-    if (cls.kind === STRUCT_CLASS && cls.implementsNames.indexOf(info.name) >= 0) {
+    if (cls.kind === STRUCT_CLASS && cls.implementsInfos.indexOf(info) >= 0) {
       found = cls.type
       break
     }

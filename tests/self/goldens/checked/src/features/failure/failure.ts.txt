@@ -12,13 +12,22 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -3797,7 +3806,7 @@ function errorLiteralMessage(name: string): string -> @errorLiteralMessage [expo
   calls: nish_str_concat
   stackSites=0 stackLocals=0
 function errorKind(ctx: CheckContext, type: i32): i32 -> @errorKind [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.enumStrings TypeTable.isNullable TypeTable.isStruct coercesTo failureError
   pointer ctx: size=464 writesThrough=false captured=false passedTo=failureError#0 coercesTo#0
@@ -3951,17 +3960,16 @@ function checkFailureStatic(ctx: CheckContext, expr: Node, scope: Scope): i32 ->
   callee +24:12 wrapCall -> @wrapCall
   callee +26:10 CheckContext.errorType -> @CheckContext.errorType
 function isWrapCall(ctx: CheckContext, expr: Node, receiver: i32): boolean -> @isWrapCall [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver
-  calls: CheckedProgram.struct StructInfo.method StructInfo.methodTemplate TypeTable.isStruct TypeTable.nameOf errorKind nish_panic_index nish_str_eq
+  calls: CheckedProgram.structByType StructInfo.method StructInfo.methodTemplate TypeTable.isStruct errorKind nish_panic_index nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 access: Node (const)
   callee +4:7 TypeTable.isStruct -> @TypeTable.isStruct
   local +5:11 info: StructInfo | null (const)
-  callee +5:18 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +5:37 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +5:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +6:27 StructInfo.method -> @StructInfo.method
   callee +6:64 StructInfo.methodTemplate -> @StructInfo.methodTemplate
   callee +10:10 errorKind -> @errorKind
@@ -3999,7 +4007,7 @@ function wrapCall(ctx: CheckContext, expr: Node, access: Node, cause: Node, code
   callee +8:8 checkCode -> @checkCode
   callee +11:10 rewrite -> @rewrite
 function causeLocal(ctx: CheckContext, type: i32, error: boolean): string -> @causeLocal
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: errorKind
   pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
@@ -4073,7 +4081,7 @@ function checkResultContext(ctx: CheckContext, call: Node, receiver: i32, scope:
   local -4:9 message: Node (const)
   callee +1:10 rewrite -> @rewrite
 function contextLocal(ctx: CheckContext, receiver: i32): string -> @contextLocal
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver
   calls: TypeTable.errOf TypeTable.okOf errorKind
   pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
@@ -4144,21 +4152,20 @@ function retargetFailure(ctx: CheckContext, call: Node, scope: Scope): boolean -
   callee +49:10 isErrorLocal -> @isErrorLocal
   callee +49:33 checkCode -> @checkCode
 function failureInstanceOf(ctx: CheckContext, type: i32): StructInfo | null -> @failureInstanceOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: CheckedProgram.struct TypeTable.isNullable TypeTable.isStruct TypeTable.nameOf isFailureInstance
+  calls: CheckedProgram.structByType TypeTable.isNullable TypeTable.isStruct isFailureInstance
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   callee +0:36 TypeTable.isNullable -> @TypeTable.isNullable
   local +3:9 info: StructInfo | null (const)
-  callee +3:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +3:35 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +3:16 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +4:27 isFailureInstance -> @isFailureInstance
 function isFailureQuery(ctx: CheckContext, expr: Node, receiver: i32): boolean -> @isFailureQuery [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver
-  calls: CheckedProgram.struct StructInfo.method StructInfo.methodTemplate TypeTable.isStruct TypeTable.nameOf errorKind failureInstanceOf isRenderMethod nish_panic_index nish_str_eq
+  calls: CheckedProgram.structByType StructInfo.method StructInfo.methodTemplate TypeTable.isStruct errorKind failureInstanceOf isRenderMethod nish_panic_index nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false passedTo=failureInstanceOf#0 errorKind#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4167,8 +4174,7 @@ function isFailureQuery(ctx: CheckContext, expr: Node, receiver: i32): boolean -
   callee +2:12 failureInstanceOf -> @failureInstanceOf
   callee +7:7 TypeTable.isStruct -> @TypeTable.isStruct
   local +8:11 info: StructInfo | null (const)
-  callee +8:18 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +8:37 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +8:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +9:27 StructInfo.method -> @StructInfo.method
   callee +9:57 StructInfo.methodTemplate -> @StructInfo.methodTemplate
   callee +13:10 errorKind -> @errorKind
@@ -4239,7 +4245,7 @@ function checkFindCause(ctx: CheckContext, expr: Node, scope: Scope, want: i32):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: want
-  calls: CheckContext.errorType CheckContext.template CheckedProgram.grewNodes CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf TypeTable.stripNull TypeTable.typeName checkExpression checkGenericCallBound errorKind madeNode nish_panic_index nish_str_concat nish_str_eq notErrorMessage
+  calls: CheckContext.errorType CheckContext.template CheckedProgram.grewNodes CheckedProgram.structByType TypeTable.isStruct TypeTable.stripNull TypeTable.typeName checkExpression checkGenericCallBound errorKind madeNode nish_panic_index nish_str_concat nish_str_eq notErrorMessage
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 CheckContext.template#0 CheckContext.errorType#0 checkGenericCallBound#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 madeNode#1 CheckContext.errorType#1 checkGenericCallBound#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkGenericCallBound#3
@@ -4253,8 +4259,7 @@ function checkFindCause(ctx: CheckContext, expr: Node, scope: Scope, want: i32):
   callee -19:15 TypeTable.stripNull -> @TypeTable.stripNull
   local -18:9 info: StructInfo | null (const)
   callee -18:35 TypeTable.isStruct -> @TypeTable.isStruct
-  callee -18:61 CheckedProgram.struct -> @CheckedProgram.struct
-  callee -18:80 TypeTable.nameOf -> @TypeTable.nameOf
+  callee -18:61 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee -17:54 errorKind -> @errorKind
   callee -16:12 CheckContext.errorType -> @CheckContext.errorType
   callee -14:12 TypeTable.typeName -> @TypeTable.typeName

@@ -12,13 +12,22 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -4033,8 +4042,8 @@ function flowMemberBit(ctx: CheckContext, f: LoopFlow, k: i32, type: i32): i32 -
   callee +3:10 flowDomainBit -> @flowDomainBit
   callee +3:30 TypeTable.memberValue -> @TypeTable.memberValue
 function flowStructOf(ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): StructInfo | null -> @flowStructOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.struct Scope.lookup StructInfo.field TypeTable.isStruct TypeTable.nameOf TypeTable.stripNull flowStructOf isOptionalChain nish_panic_index nish_str_eq unwrapParens
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.structByType Scope.lookup StructInfo.field TypeTable.isStruct TypeTable.stripNull flowStructOf isOptionalChain nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false passedTo=flowStructOf#0
   pointer f: size=192 writesThrough=false captured=false passedTo=flowStructOf#1
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
@@ -4052,8 +4061,7 @@ function flowStructOf(ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): S
   callee +9:21 StructInfo.field -> @StructInfo.field
   callee +14:28 TypeTable.stripNull -> @TypeTable.stripNull
   callee +15:20 TypeTable.isStruct -> @TypeTable.isStruct
-  callee +18:10 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +18:29 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +18:10 CheckedProgram.structByType -> @CheckedProgram.structByType
 function flowKnown(ctx: CheckContext, f: LoopFlow, k: i32, node: Node, s: i32[], depth: i32): i32 -> @flowKnown
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via flowKnown

@@ -35,6 +35,11 @@
 // dropped (`moduleSymbolQualifier`). A program with no clash keeps every
 // symbol it had, which is why that stage moved no IR either.
 //
+// **S3d spells a private class or interface the same way**, with one
+// difference in who counts: a struct type is one name across the program, so
+// the qualifier is needed when *any* other module declares the name, in this
+// package or another (`Compilation.qualifyClashingStructs`).
+//
 // **How a module says which package it is in.** It does not: the path says it.
 // A module under `<...>/node_modules/<name>/` (or `.../@scope/<name>/`) is in
 // that package; everything sharing the entry's own package directory is the
@@ -162,8 +167,9 @@ export const packageSymbolPrefix = (packageName: string): string => {
  * The qualifier a module's clashing private symbols carry (WP57 S1): its path
  * from its package root without `.ts`, spelled by `packageSymbolPrefix`'s
  * rules, so `lib/util.ts` gives `lib_util` and a private `helper` there is
- * `@lib_util$.helper` (`Compilation.qualifyClashingSymbols`). The root
- * package's root is the entry's directory; a dependency's is the package
+ * `@lib_util$.helper` (`Compilation.qualifyClashingSymbols`) and a private
+ * `class Node` there is `%struct.lib_util$.Node`
+ * (`Compilation.qualifyClashingStructs`). The root package's root is the entry's directory; a dependency's is the package
  * directory its path names, or the entry's directory when it names none, as
  * for a package reached through a linked copy.
  *
@@ -174,7 +180,7 @@ export const packageSymbolPrefix = (packageName: string): string => {
  * machine's directory reaches the symbol.
  *
  * Not injective either (`lib/util.ts` and `lib_util.ts` give one qualifier),
- * for the same reason `packageSymbolPrefix` need not be: the clash check runs
+ * for the same reason `packageSymbolPrefix` need not be: the clash checks run
  * over the qualified symbols, so two modules that reduce to one qualifier are
  * refused by name.
  */

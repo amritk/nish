@@ -1,8 +1,7 @@
 // #174: two modules each declare a class `Base` with a constructor. A
-// constructor is the symbol `Base.constructor`, named after its class, so the
-// two collide. Since #193 the two classes are refused first, by name (NL3028),
-// before their members are compared, and the shared constructor is not
-// reported as a second mistake: the program gets one diagnostic, not two.
+// constructor is a symbol named after its class's, so the two collided until
+// WP57 S3d qualified the private one: `%struct.main$.Base` here, while
+// `./lib`'s exported `Base` keeps the bare name.
 import { one } from "./lib";
 
 class Base {
