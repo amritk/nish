@@ -416,6 +416,9 @@ const blockName = (ts, statement) => {
   )
 }
 
+/** Add `name` to the set `sets` has under `key`. */
+const addTo = (sets, key, name) => sets.set(key, (sets.get(key) ?? new Set()).add(name))
+
 const isDeclaration = (ts, statement) =>
   ts.isVariableStatement(statement) || ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)
 
@@ -531,10 +534,10 @@ const readItems = (ts, text) => {
           : checker.getSymbolAtLocation(node)
         const owner = owners.get(symbol)
         if (owner !== undefined && owner !== item) {
-          item.uses.set(owner, (item.uses.get(owner) ?? new Set()).add(node.text))
-        }
-        if (owner !== undefined && owner !== item && isWritten(ts, node)) {
-          item.writes.add(owner)
+          addTo(item.uses, owner, node.text)
+          if (isWritten(ts, node)) {
+            item.writes.add(owner)
+          }
         }
       }
       ts.forEachChild(node, visit)
@@ -661,20 +664,20 @@ const camel = (name) => {
 }
 
 /** The runs of neighbouring blocks in one area, each a function named after its first block. */
-const groupBlocks = (items, users, names) => {
+const groupBlocks = (ts, items, users, names) => {
   const groups = []
   let open
   for (const item of items.filter(({ kind, area }) => kind === "block" && area !== HARNESS)) {
     if (item.area === RUN) {
       open = undefined
-    } else if (open?.area === item.area) {
-      item.group = open
-      open.blocks.push(item)
-    } else {
-      open = { area: item.area, blocks: [item] }
-      item.group = open
+      continue
+    }
+    if (open?.area !== item.area) {
+      open = { area: item.area, blocks: [] }
       groups.push(open)
     }
+    item.group = open
+    open.blocks.push(item)
   }
   const taken = new Set(names)
   for (const group of groups) {
@@ -703,6 +706,7 @@ const groupBlocks = (items, users, names) => {
   }
   for (const group of groups) {
     group.items = items.filter((item) => item.group === group)
+    group.isAsync = group.items.some(({ node }) => awaits(ts, node))
   }
   return groups
 }
@@ -715,7 +719,7 @@ const groupBlocks = (items, users, names) => {
 const movedText = (ts, text, item) => {
   const edits = []
   const relative = (literal) => {
-    if (literal && ts.isStringLiteralLike(literal) && /^\.\.?\//.test(literal.text)) {
+    if (literal && ts.isStringLiteralLike(literal) && isRelative(literal.text)) {
       const at = literal.getStart() + 1
       edits.push([at, literal.end - 1, deeper(literal.text)])
     }
@@ -761,6 +765,8 @@ const movedText = (ts, text, item) => {
   }
   return out + text.slice(at, item.end)
 }
+
+const isRelative = (specifier) => /^\.\.?\//.test(specifier)
 const deeper = (specifier) => `../${specifier.replace(/^\.\//, "")}`
 
 /** The import `node` with only the names of `wanted`, or nothing when it has none of them. */
@@ -778,7 +784,7 @@ const importText = (ts, node, wanted, moved) => {
     parts.push(`{ ${elements.map((element) => element.getText()).join(", ")} }`)
   }
   const from = node.moduleSpecifier.text
-  return `import ${parts.join(", ")} from ${JSON.stringify(moved && /^\.\.?\//.test(from) ? deeper(from) : from)}`
+  return `import ${parts.join(", ")} from ${JSON.stringify(moved && isRelative(from) ? deeper(from) : from)}`
 }
 
 const comment = (about) => `/**\n * ${about}\n */\n`
@@ -802,7 +808,7 @@ export const split = async ({ text, areas = AREAS, isAdopting = false, format = 
   const notes = nameAreas(ts, items, areas, isAdopting)
   const users = usersOf(items)
   placeDeclarations(items, users)
-  const groups = groupBlocks(items, users, declared)
+  const groups = groupBlocks(ts, items, users, declared)
 
   /** The names of `owner` that a statement outside `area` uses. */
   const usedOutside = (owner) => users.get(owner).some(({ area }) => area !== owner.area)
@@ -829,14 +835,14 @@ export const split = async ({ text, areas = AREAS, isAdopting = false, format = 
     for (const member of members) {
       for (const [owner, names] of member.uses) {
         for (const name of names) {
-          wanted.set(owner, (wanted.get(owner) ?? new Set()).add(name))
+          addTo(wanted, owner, name)
         }
       }
     }
     // `movedText` spells the suite's own path with `path`, which the statement may not have used.
     const pathImport = items.find(({ node }) => node.importClause?.name?.text === "path")
     if (area !== RUN && pathImport && members.some(({ node }) => readsOwnPath(ts, node))) {
-      wanted.set(pathImport, (wanted.get(pathImport) ?? new Set()).add("path"))
+      addTo(wanted, pathImport, "path")
     }
     const lines = []
     for (const item of items.filter(({ kind }) => kind === "import")) {
@@ -865,10 +871,8 @@ export const split = async ({ text, areas = AREAS, isAdopting = false, format = 
       .filter((item) => item.kind !== "import" && item.area === area && item.group === undefined)
       .map((item) => body(item, area !== RUN))
   const groupText = (group) => {
-    const isAsync = group.items.some(({ node }) => awaits(ts, node))
-    group.isAsync = isAsync
     const inner = group.items.map((item) => body(item, true)).join("")
-    return `\n\nexport const ${group.name} = ${isAsync ? "async " : ""}() => {${inner}\n}`
+    return `\n\nexport const ${group.name} = ${group.isAsync ? "async " : ""}() => {${inner}\n}`
   }
 
   fileFor(HARNESS, comment(areas[HARNESS].about), plain(HARNESS))
