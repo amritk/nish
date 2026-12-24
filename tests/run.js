@@ -12458,17 +12458,19 @@ if (dealtHere("selfHosting")) {
   // and the two numbers are written apart. A list shorter than `n` is a green
   // run in which the missing shard's programs ran nowhere; a longer one is a
   // shard the suite refuses. So the list's length is held to `n`, for the
-  // suite's own job, the Nish runner's and the macOS `net_` job's.
+  // suite's own job, the Nish runner's and the macOS `net_` job's. The suite's
+  // is the one `scope` writes, so it is the script's list that is held to `n`.
   for (const job of ["test", "runner", "runtime-net"]) {
     const text = ciJob(ciYmlText, job)
-    const list = /^\s+shard: \[([\d, ]+)\]$/m.exec(text)
+    const emitted = /^\s+shard: \$\{\{ fromJSON\(needs\.scope\.outputs\.shards\) \}\}$/m.test(text)
+    const list = emitted ? ["", ciScope.shardsFor(true).join(", ")] : /^\s+shard: \[([\d, ]+)\]$/m.exec(text)
     const flag = /^\s+SHARD: \$\{\{ matrix\.shard \}\}$/m.test(text)
       ? /--shard "\$SHARD\/(\d+)"/.exec(text)
       : null
     const shards = list ? list[1].split(",").map((n) => Number(n.trim())) : []
     check(
       `ci.yml: the \`${job}\` job's shard list is 1..n for the n its --shard names`,
-      flag !== null && shards.length === Number(flag[1]) && shards.every((n, i) => n === i + 1),
+      flag !== null && emitted === (job === "test") && shards.length === Number(flag[1]) && shards.every((n, i) => n === i + 1),
       `shard list: ${list ? list[1] : "(none)"}, --shard .../${flag ? flag[1] : "(none)"}`
     )
   }
@@ -12482,7 +12484,7 @@ if (dealtHere("selfHosting")) {
     .split(/\n(?= {6}- name: )/)
     .filter((step) => /build\/test\/simd\/|(aes|sha256|chacha20|crc32|adler32) kernel: /.test(step))
   const strayed = simdSteps.filter(
-    (step) => !step.includes(`if: matrix.shard == ${simdShard} && steps.suite.outputs.suite != 'false'\n`)
+    (step) => !step.includes(`if: matrix.shard == ${simdShard}\n`)
   )
   check(
     `ci.yml: the \`test\` job's ${simdSteps.length} steps that read the simd group run in its shard, ${simdShard}`,
@@ -12502,9 +12504,7 @@ if (dealtHere("selfHosting")) {
       `ci.yml: the \`test\` job installs Wine in one step, in the windows section's shard, ${windowsShard}`,
       windowsShard !== undefined &&
         wineSteps.length === 1 &&
-        wineSteps[0].includes(
-          `if: runner.os == 'Linux' && matrix.shard == ${windowsShard} && steps.suite.outputs.suite != 'false'\n`
-        ),
+        wineSteps[0].includes(`if: runner.os == 'Linux' && matrix.shard == ${windowsShard}\n`),
       wineSteps.map((step) => step.split("\n")[0]).join("\n") || "no step installs wine64"
     )
     // The step that uploads build/windows-exe/ for the windows-native job runs
@@ -12517,9 +12517,7 @@ if (dealtHere("selfHosting")) {
       `ci.yml: the \`test\` job uploads build/windows-exe/ in one step, in the windows section's shard, ${windowsShard}`,
       windowsShard !== undefined &&
         uploadSteps.length === 1 &&
-        uploadSteps[0].includes(
-          `if: \${{ !cancelled() && matrix.shard == ${windowsShard} && steps.suite.outputs.suite != 'false' }}\n`
-        ) &&
+        uploadSteps[0].includes(`if: \${{ !cancelled() && matrix.shard == ${windowsShard} }}\n`) &&
         uploadSteps[0].includes("name: windows-exe\n") &&
         ciJob(ciYmlText, "windows-native").includes("name: windows-exe\n"),
       uploadSteps.map((step) => step.split("\n")[0]).join("\n") || "no step uploads build/windows-exe/"
@@ -21747,6 +21745,11 @@ if (dealtHere("cryptoChecks")) {
       [1n << 63n, 2n],
       [MASK, 2n],
       [MASK, MASK],
+      [(1n << 32n) - 1n, MASK],
+      [MASK, (1n << 32n) - 1n],
+      [(1n << 33n) - 1n, MASK],
+      [MASK, (1n << 33n) - 1n],
+      [(1n << 33n) - 1n, (1n << 33n) - 1n],
     ]
     let x = (20529n << 42n) | 1234567n
     const step = () => {
@@ -56527,41 +56530,79 @@ if (selects("ci-scope", "ci.yml")) {
       `of ${codeFiles.length} code files and ${notes.length} notes`,
     ].join("\n")
   )
-  // ci.yml: `test` and `examples` wait on no job: each decides `suite` in
-  // the step after its checkout, and every later step is gated on it, so a
-  // plans-only pull request runs none of them and any other runs all of
-  // them. A `needs: scope` here put scope's own queue time in front of every
-  // pull request's shards (run 46097423926: 12 minutes).
-  const gateOn = "steps.suite.outputs.suite != 'false'"
-  // A focused run has no built suite behind it: the steps that need one ask.
-  const wholeSuite = `${gateOn} && steps.suite.outputs.focus == ''`
-  const suiteWiring = (job) => {
+  // ci.yml: a job this run does not need is never created, so each job's own
+  // `if:` and `unselected`, which the gate reads, must say the same thing.
+  // Every `if:` is evaluated with everything on, with each output off alone,
+  // with all of them off and with none written; a job a skipped `needs` takes
+  // with it counts, as on GitHub, unless its `if:` has a status function.
+  const allJobIds = [...ciYmlText.slice(ciYmlText.search(/^jobs:$/m)).matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((m) => m[1])
+  const jobHead = (job) => {
     const text = ciJob(ciYmlText, job)
-    const jobSteps = text.split(/\n {6}- /).slice(1)
-    const decideAt = jobSteps.findIndex((st) => /^ {8}id: suite$/m.test(st))
-    const ungated = jobSteps
-      .slice(decideAt + 1)
-      .filter((st) => {
-        const cond = /^ {8}if: (.*)$/m.exec(st)?.[1] ?? ""
-        const rest = cond.replace(/ && steps\.suite\.outputs\.focus [!=]= ''( \}\})?$/, "$1")
-        return !(rest === gateOn || rest.endsWith(` && ${gateOn}`) || rest.endsWith(` && ${gateOn} }}`))
-      })
-      .map((st) => st.split("\n")[0])
-    return {
-      jobLevel: [...text.matchAll(/^ {4}(needs|if): (.*)$/gm)].map((m) => m[0].trim()),
-      decide: decideAt === 1 && /^ {8}run: node scripts\/ci-scope\.mjs --suite$/m.test(jobSteps[1] ?? ""),
-      first: /^uses: actions\/checkout@/.test(jobSteps[0] ?? ""),
-      ungated,
-      shard: job !== "test" || /^ {10}SHARD: \$\{\{ matrix\.shard \}\}$/m.test(jobSteps[1] ?? ""),
-    }
+    const cond = /^ {4}if: (.*)$/m.exec(text)?.[1].replace(/^\$\{\{ (.*) \}\}$/, "$1") ?? "true"
+    const needsText = /^ {4}needs: (.*)$/m.exec(text)?.[1] ?? ""
+    return { cond, needs: needsText.match(/[a-z0-9-]+/g) ?? [] }
   }
-  const wiring = Object.fromEntries(["test", "examples"].map((job) => [job, suiteWiring(job)]))
+  // The jobs that do not wait for `scope`, and `scope` itself.
+  const unscoped = ["scope", "lint", "runner", "runtime-net", "ci-gate"]
+  const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
+  const skippedBy = (outputs) => {
+    const off = []
+    for (const job of scopedJobs) {
+      const { cond, needs } = jobHead(job)
+      const js = cond
+        .replace(/!cancelled\(\)/g, "true")
+        .replace(/needs\.scope\.outputs\.([a-z0-9_]+)/g, (_, name) => JSON.stringify(outputs[name] ?? ""))
+        .replace(/needs\.seeds\.outputs\.[a-z_]+/g, '"[1]"')
+      const runs = new Function(`return ${js}`)()
+      if (!runs || (!cond.includes("!cancelled()") && needs.some((n) => off.includes(n)))) {
+        off.push(job)
+      }
+    }
+    return off.sort().join(" ")
+  }
+  const everyOutput = Object.fromEntries([...lanes, "examples"].map((l) => [l, "true"]))
+  everyOutput.shards = JSON.stringify(ciScope.shardsFor(true))
+  const offValue = (name) => (name === "shards" ? "[]" : "false")
+  const outputSets = {
+    "everything on": everyOutput,
+    "no output": {},
+    "everything off": Object.fromEntries(Object.keys(everyOutput).map((k) => [k, offValue(k)])),
+    "the seed lanes off": { ...everyOutput, bootstrap: "false", nish_cmp: "false", elision: "false" },
+    ...Object.fromEntries(Object.keys(everyOutput).map((k) => [`${k} off`, { ...everyOutput, [k]: offValue(k) }])),
+  }
+  const ifMisses = Object.entries(outputSets)
+    .map(([name, out]) => [name, skippedBy(out), [...new Set(ciScope.unselected(out))].sort().join(" ")])
+    .filter(([, got, want]) => got !== want)
   check(
-    "ci.yml: `test` and `examples` need no job, decide suite in the step after their checkout, and gate every later step on it",
-    Object.values(wiring).every((w) => w.jobLevel.length === 0 && w.decide && w.first && w.shard && w.ungated.length === 0) &&
-      !ciJob(ciYmlText, "ci-gate").includes("outputs.suite"),
-    JSON.stringify(wiring, null, 2)
+    "ci.yml: every job but lint, runner, runtime-net and the gate skips by its own if: exactly when scope did not select it, and a missing output runs it",
+    ifMisses.length === 0 &&
+      skippedBy(outputSets["everything off"]) === [...scopedJobs].sort().join(" ") &&
+      scopedJobs.every((j) => jobHead(j).needs.includes("scope")) &&
+      ["lint", "runner", "runtime-net"].every((j) => !ciJob(ciYmlText, j).includes("needs.scope")),
+    ifMisses.map(([name, got, want]) => `${name}: ci.yml skips ${got || "none"}; unselected says ${want || "none"}`).join("\n") ||
+      "a job does not need scope, or one that must not does"
   )
+  // ...so nothing inside a job asks again: no runner choice and no step reads
+  // a selection, only the rows of a matrix and shard 1's focus.
+  const insideReads = scopedJobs.flatMap((job) =>
+    ciJob(ciYmlText, job)
+      .split("\n")
+      .filter((l) => !/^ {4}if: /.test(l) && !l.trimStart().startsWith("#"))
+      .flatMap((l) => {
+        const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l) ? ["rows", "shards"] : ["focus"]
+        return [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)]
+          .map((m) => m[1] ?? m[0])
+          .filter((name) => !allowed.includes(name))
+      })
+      .map((name) => `${job}: ${name}`)
+  )
+  check(
+    "ci.yml: no step, runner or service of a job reads whether scope selected it",
+    insideReads.length === 0,
+    insideReads.join("\n")
+  )
+  // A focused run has no built suite behind it: the steps that need one ask.
+  const wholeSuite = "needs.scope.outputs.focus == ''"
   // The focused step: shard 1 runs each of FOCUS in turn, and a filter that
   // selected no check, or failed one, fails the shard.
   const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
@@ -56591,53 +56632,65 @@ if (selects("ci-scope", "ci.yml")) {
     focusRuns[0] === "green a b.yml c" &&
       focusRuns[1] === "red a bad" &&
       focusRuns[2] === "red a none" &&
-      focusStep.includes(`\n        if: ${gateOn} && steps.suite.outputs.focus != ''\n`) &&
+      focusStep.includes("\n        if: needs.scope.outputs.focus != ''\n") &&
       /^ {8}if: (.*)$/m.exec(stepNamed("Test\n"))?.[1] === wholeSuite &&
-      testSteps.filter((st) => /if: matrix\.shard == 1 /.test(st)).every((st) => st.includes(`if: matrix.shard == 1 && ${wholeSuite}\n`)),
+      testSteps.filter((st) => /if: matrix\.shard == 1\b/.test(st)).every((st) => st.includes(`if: matrix.shard == 1 && ${wholeSuite}\n`)),
     JSON.stringify(focusRuns)
   )
-  // `--suite` writes `suite=` and `focus=`: a plans-only list runs nothing,
-  // another runs the suite, CI's own files run FOCUS on the first shard alone,
-  // and a push runs it whatever it changes.
-  const suiteDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-suite-"))
-  const suiteOf = (files, event, shard = "1") => {
-    const list = path.join(suiteDir, "files.txt")
-    const output = path.join(suiteDir, "output.txt")
+  // What `scope` writes for the shards and `examples`: a plans-only list runs
+  // nothing, another runs the suite and CI's own files run FOCUS on shard 1.
+  // release.yml calls ci.yml under its own events and release-lock.mjs
+  // dispatches it, and each of those runs everything whatever changed.
+  const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
+  const runScope = (files, env) => {
+    const list = path.join(scopeDir, "files.txt")
+    const output = path.join(scopeDir, "output.txt")
     fs.writeFileSync(list, files.join("\n"))
     fs.writeFileSync(output, "")
-    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--suite", "--files", list], {
+    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
       encoding: "utf8",
-      env: {
-        ...process.env,
-        GITHUB_EVENT_NAME: event,
-        GITHUB_HEAD_REF: "",
-        NISH_CI_SCOPE: "",
-        GITHUB_STEP_SUMMARY: "",
-        PR_LABELS: "[]",
-        SHARD: shard,
-        GITHUB_OUTPUT: output,
-      },
+      timeout: 60000,
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
     })
-    return `${ran.status} ${fs.readFileSync(output, "utf8").trim().split("\n").join(" ")}`
+    return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
   }
-  const suiteRuns2 = {
-    plans: suiteOf([".claude/plans/a.plan.md"], "pull_request"),
-    src: suiteOf(["src/compile.ts"], "pull_request"),
-    push: suiteOf([".claude/plans/a.plan.md"], "push"),
-    ci: suiteOf(["package.json"], "pull_request"),
-    ciShard2: suiteOf(["package.json"], "pull_request", "2"),
-    ciExamples: suiteOf(["package.json"], "pull_request", ""),
+  const suiteOf = (files, event) => {
+    const { ran, lines } = runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
+    const outputs = Object.fromEntries(lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))
+    const { shards, focus, examples } = outputs
+    return { said: `${ran.status} ${shards} ${focus} ${examples}`, off: ciScope.unselected(outputs), rows: outputs.rows }
   }
-  fs.rmSync(suiteDir, { recursive: true, force: true })
+  const releaseYml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
+  const releaseOn = /^on:\n((?: .*\n|\n)+)/m.exec(releaseYml)?.[1] ?? ""
+  const releaseEvents = [...new Set([...[...releaseOn.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), "workflow_dispatch"])]
+  const plan = [".claude/plans/a.plan.md"]
+  const nine = "[1,2,3,4,5,6,7,8,9]"
+  const written = {
+    plans: suiteOf(plan, "pull_request").said,
+    src: suiteOf(["src/compile.ts"], "pull_request").said,
+    ci: suiteOf(["package.json"], "pull_request").said,
+  }
+  const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
   check(
-    "ci-scope: --suite writes suite=false for a plans-only pull request, suite=true for another change or a push, and for CI's own files the FOCUS filters on the first shard alone",
-    suiteRuns2.plans === "0 suite=false focus=" &&
-      suiteRuns2.src === "0 suite=true focus=" &&
-      suiteRuns2.push === "0 suite=true focus=" &&
-      suiteRuns2.ci === `0 suite=true focus=${ciScope.FOCUS.join(" ")}` &&
-      suiteRuns2.ciShard2 === "0 suite=false focus=" &&
-      suiteRuns2.ciExamples === "0 suite=false focus=",
-    JSON.stringify(suiteRuns2)
+    "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for another change, and shard 1 with the FOCUS filters for CI's own files",
+    written.plans === "0 []  false" &&
+      written.src === `0 ${nine}  true` &&
+      written.ci === `0 [1] ${ciScope.FOCUS.join(" ")} false`,
+    JSON.stringify(written)
+  )
+  // `--files` names no ci.yml job, so every lane is selected and the suite is
+  // still the FOCUS filters: no shard builds what windows-native runs.
+  const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
+  check(
+    "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native",
+    ciYmlRun === "examples windows-native",
+    ciYmlRun
+  )
+  check(
+    "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row",
+    releaseEvents.includes("push") &&
+      Object.values(releaseRuns).every((r) => r.said === `0 ${nine}  true` && r.off.length === 0 && r.rows === "all"),
+    JSON.stringify(releaseRuns)
   )
 
   const unknownPath = on(["somewhere/new.txt"])
@@ -56649,16 +56702,48 @@ if (selects("ci-scope", "ci.yml")) {
 
   const ok = { result: "success" }
   const skipped = { result: "skipped" }
+  const scoped = (outputs) => ({ result: "success", outputs })
   check(
     "ci-scope: the gate passes only when every job succeeded or was skipped by its own if:",
-    ciScope.gate({ a: ok, b: skipped }, ["b"]).length === 0 &&
-      ciScope.gate({ a: ok, b: skipped }, []).length === 1 &&
-      ciScope.gate({ a: { result: "failure" } }, []).length === 1 &&
-      ciScope.gate({ a: { result: "cancelled" } }, ["a"]).length === 1 &&
-      ciScope.gate({ a: {} }, []).length === 1 &&
+    ciScope.gate({ scope: ok, a: ok, b: skipped }, ["b"]).length === 0 &&
+      ciScope.gate({ scope: ok, a: ok, b: skipped }, []).length === 1 &&
+      ciScope.gate({ scope: ok, a: { result: "failure" } }, []).length === 1 &&
+      ciScope.gate({ scope: ok, a: { result: "cancelled" } }, ["a"]).length === 1 &&
+      ciScope.gate({ scope: ok, a: {} }, []).length === 1 &&
       ciScope.gate({}, []).length === 1 &&
       ciScope.gate(null, []).length === 1,
     "a gate verdict differs"
+  )
+  const gateCases = {
+    "an unselected job skipped": [{ scope: scoped({ gfx: "false" }), gfx: skipped }, ""],
+    "a selected job skipped": [
+      { scope: scoped({ gfx: "true" }), gfx: skipped },
+      "gfx: skipped, but this run selected it",
+    ],
+    "an unselected job that ran": [
+      { scope: scoped({ gfx: "false" }), gfx: ok },
+      "gfx: success, but this run did not select it",
+    ],
+    "no shard selected": [{ scope: scoped({ shards: "[]" }), test: skipped }, ""],
+    "one shard selected and none created": [
+      { scope: scoped({ shards: "[1]" }), test: skipped },
+      "test: skipped, but this run selected it",
+    ],
+    "outputs missing": [{ scope: ok, test: skipped }, "test: skipped, but this run selected it"],
+    "scope failed": [
+      { scope: { result: "failure" }, test: skipped, gfx: skipped },
+      "scope: failure, so what this run needed is unknown",
+    ],
+    "scope skipped": [{ scope: skipped, test: skipped }, "scope: skipped, so what this run needed is unknown"],
+    "scope missing": [{ test: ok }, "scope: no result, so what this run needed is unknown"],
+  }
+  const gateMisses = Object.entries(gateCases)
+    .map(([name, [needs, want]]) => [name, ciScope.gate(needs, []).join("; "), want])
+    .filter(([, got, want]) => got !== want)
+  check(
+    "ci-scope: the gate fails when a job scope selected was skipped, when one it did not select ran, and when scope did not succeed",
+    gateMisses.length === 0,
+    gateMisses.map(([name, got, want]) => `${name}: ${got || "passed"}, want ${want || "a pass"}`).join("\n")
   )
 
   // ci.yml and the module name the same lanes, and the gate waits for every
@@ -56667,16 +56752,14 @@ if (selects("ci-scope", "ci.yml")) {
   const gateJob = ciJob(ciYmlText, "ci-gate")
   const outputs = [...scopeJob.matchAll(/^ {6}([a-z0-9_]+): \$\{\{ steps\.scope\.outputs\.\1 \}\}$/gm)].map((m) => m[1])
   const read = [...new Set([...ciYmlText.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)/g)].map((m) => m[1]))]
-  const jobIds = [...ciYmlText.slice(ciYmlText.search(/^jobs:$/m)).matchAll(/^ {2}([a-z0-9-]+):$/gm)]
-    .map((m) => m[1])
-    .filter((j) => j !== "ci-gate")
+  const jobIds = allJobIds.filter((j) => j !== "ci-gate")
   const gateNeeds = [...(/^ {4}needs:\n((?: {6}- [a-z0-9-]+\n)+)/m.exec(gateJob)?.[1] ?? "").matchAll(/- ([a-z0-9-]+)/g)]
     .map((m) => m[1])
   const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
   check(
-    "ci-scope: the scope job outputs every lane, rows, suite and why, ci.yml reads no other, and ci-gate needs every job",
-    [...lanes, "rows", "suite", "why"].every((l) => outputs.includes(l)) &&
-      outputs.length === lanes.length + 3 &&
+    "ci-scope: the scope job outputs every lane, rows, shards, focus and examples, ci.yml reads no other, and ci-gate needs every job",
+    [...lanes, "rows", "shards", "focus", "examples"].every((l) => outputs.includes(l)) &&
+      outputs.length === lanes.length + 4 &&
       read.every((u) => outputs.includes(u)) &&
       jobIds.length > 0 &&
       ungated.length === 0 &&
@@ -56742,23 +56825,11 @@ if (selects("ci-scope", "ci.yml")) {
 
   // The command line: labels it cannot parse count as `ci:full`, and the
   // reason written to GITHUB_OUTPUT stays on one line whatever a path holds.
-  const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
-  const runScope = (files, env) => {
-    const list = path.join(scopeDir, "files.txt")
-    const output = path.join(scopeDir, "output.txt")
-    fs.writeFileSync(list, files.join("\n"))
-    fs.writeFileSync(output, "")
-    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
-      encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
-    })
-    return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
-  }
   const badLabels = runScope(["docs/x.md"], { PR_LABELS: "[not json" })
   const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
   const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
   const laneLines = (lines) =>
-    lines.filter((l) => !l.startsWith("why=") && !l.startsWith("rows=") && !l.startsWith("suite="))
+    lines.filter((l) => !/^(why|rows|shards|focus|examples)=/.test(l))
   const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
   check(
     "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -56770,10 +56841,10 @@ if (selects("ci-scope", "ci.yml")) {
       laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
       rowsOf(goodLabels) === "rows=native" &&
       carriage.ran.status === 0 &&
-      carriage.lines.length === lanes.length + 3 &&
+      carriage.lines.length === lanes.length + 5 &&
       carriage.lines.every((l) => !l.includes("\r")) &&
       carriage.lines.every(
-        (l) => l.startsWith("why=") || /^(rows=(all|native)|suite=(true|false)|[a-z0-9_]+=(true|false))$/.test(l)
+        (l) => l.startsWith("why=") || /^(rows=(all|native)|shards=\[[\d,]*\]|focus=[a-z0-9. -]*|[a-z0-9_]+=(true|false))$/.test(l)
       ),
     JSON.stringify({ badLabels: badLabels.lines, goodLabels: goodLabels.lines, carriage: carriage.lines, err: carriage.ran.stderr })
   )
@@ -57279,13 +57350,13 @@ if (selects("link-results", "ci.yml")) {
     "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}"
   check(
     "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file, and saves it under the same key on a pull request alone",
-    /^ {8}if: github\.event_name == 'pull_request' && steps\.suite\.outputs\.suite != 'false' && steps\.suite\.outputs\.focus == ''$/m.test(restore) &&
+    /^ {8}if: github\.event_name == 'pull_request' && needs\.scope\.outputs\.focus == ''$/m.test(restore) &&
       cacheKey(restore) === shardKey &&
       cacheKey(save) === shardKey &&
       prefix === "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-" &&
       /--link-results "build\/cache\/link-results\/shard-\$SHARD\.json"/.test(suite) &&
       save.includes(
-        "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}"
+        "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' }}"
       ) &&
       testJobSteps.indexOf(restore) < testJobSteps.indexOf(suite) &&
       testJobSteps.indexOf(suite) < testJobSteps.indexOf(save),
@@ -57406,14 +57477,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   )
   // Each delegation is honest only while the job it names makes the check on
   // every run that could change its answer. Those jobs are scoped lanes
-  // (scripts/ci-scope.mjs), whose steps skip when their lane is `false`, so
-  // each claim is held to two things:
+  // (scripts/ci-scope.mjs), which are not created when their lane is `false`,
+  // so each claim is held to two things:
   //
   //   - the step that makes the check runs whenever its lane does, and must
-  //     pass: no `continue-on-error`, no job-level `if:` beyond the one named
-  //     here, and a step `if:` that is exactly the lane's gate (with
-  //     `!cancelled()` first on runtime_sanitize, which runs after a failed
-  //     smoke);
+  //     pass: no `continue-on-error`, a job-level `if:` that is exactly the
+  //     one named here, and no step `if:` (but `!cancelled()` on
+  //     runtime_sanitize, which runs after a failed smoke);
   //   - the lane runs for a change to any file the check reads: `decide`
   //     turns it on for every file under the trees named below and for
   //     tests/run.js and everything it imports. A lane whose read set loses
@@ -57422,14 +57492,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   const testJob = ciJob(ciYmlText, "test")
   const gateOf = (lane) => `needs.scope.outputs.${lane} != 'false'`
   const stepsOf = (job) => job.split(/\n {6}- /).slice(1)
-  const binding = (job, pattern, ifs) => {
+  const binding = (job, pattern, stepIf = "") => {
     const step = stepsOf(job).find((s) => pattern.test(s))
     const stepIfs = [...(step ?? "").matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1])
     return (
       step !== undefined &&
       !/^ {8}continue-on-error:/m.test(step) &&
-      stepIfs.length === 1 &&
-      ifs.includes(stepIfs[0])
+      stepIfs.join() === stepIf
     )
   }
   const filesUnder = (...dirs) =>
@@ -57460,7 +57529,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     job !== "" &&
     /^ {4}needs: (scope|\[[^\]]*\bscope\b[^\]]*\])$/m.test(job) &&
     !/^ {4}continue-on-error:/m.test(job) &&
-    [...job.matchAll(/^ {4}if: (.*)$/gm)].every((m) => m[1] === jobIf)
+    [...job.matchAll(/^ {4}if: (.*)$/gm)].map((m) => m[1]).join() === jobIf
 
   // Every command each lane's job runs, with files it opens: its entry
   // script, what that imports, and the fixtures it compiles (the composite
@@ -57820,9 +57889,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     "ci.yml: the `test` job delegates the fixed point only while the `bootstrap` job runs scripts/bootstrap.sh --verify",
     testJob !== "" &&
       (!testJob.includes("--delegate-fixed-point") ||
-        (laneJob(bootstrapJob, "needs.seeds.outputs.rows != '[]'") &&
+        (laneJob(bootstrapJob, `${gateOf("bootstrap")} && needs.seeds.outputs.rows != '[]'`) &&
           /^ {4}needs: \[seeds, scope\]$/m.test(bootstrapJob) &&
-          binding(bootstrapJob, /bash scripts\/bootstrap\.sh --verify$/m, [gateOf("bootstrap")]) &&
+          binding(bootstrapJob, /bash scripts\/bootstrap\.sh --verify$/m) &&
           fixedPointMisses.length === 0)),
     `files the bootstrap lane would skip on: ${fixedPointMisses.slice(0, 20).join(", ") || "none"}\n\n` +
       `bootstrap job:\n${bootstrapJob || "(not found)"}`
@@ -57843,12 +57912,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     "ci.yml: the `test` job delegates the sanitizers only while `fuzz-smoke` runs scripts/fuzz.sh --smoke and node tests/run.js runtime_sanitize",
     testJob !== "" &&
       (!testJob.includes("--delegate-sanitizers") ||
-        (laneJob(fuzzSmoke, "") &&
-          !/^ {4}if:/m.test(fuzzSmoke) &&
-          binding(fuzzSmoke, /^ {8}run: bash scripts\/fuzz\.sh --smoke$/m, [gateOf("fuzz")]) &&
-          binding(fuzzSmoke, /^\s+node tests\/run\.js runtime_sanitize /m, [
-            `\${{ (!cancelled()) && ${gateOf("fuzz")} }}`,
-          ]) &&
+        (laneJob(fuzzSmoke, gateOf("fuzz")) &&
+          binding(fuzzSmoke, /^ {8}run: bash scripts\/fuzz\.sh --smoke$/m) &&
+          binding(fuzzSmoke, /^\s+node tests\/run\.js runtime_sanitize /m, "${{ !cancelled() }}") &&
           sanitizerMisses.length === 0)),
     `files the fuzz lane would skip on: ${sanitizerMisses.slice(0, 20).join(", ") || "none"}\n\n` +
       `fuzz-smoke job:\n${fuzzSmoke || "(not found)"}`
@@ -57857,9 +57923,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // `--delegate-bench-timing` (DELEGATE_BENCH_TIMING): the crypto twins'
   // timed portable proofs run in the Release PR's dispatched run of this same
   // job. That holds while ci.yml can be dispatched and release-lock.mjs does
-  // dispatch it, the `test` job has no job-level `if:`, its Test step's one
-  // `if:` is the `suite` and `focus` gate (which a dispatched run never turns
-  // off), and the flag is honoured on a `pull_request` event alone.
+  // dispatch it, the `test` job's `if:` is that `scope` gave it a shard and its
+  // Test step's one `if:` is the `focus` gate (a dispatched run has every
+  // shard and no focus), and the flag is honoured on a `pull_request` event alone.
   {
     const runSrc = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
     const honoured = /^const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
@@ -57872,13 +57938,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
             /^ {2}for \(const workflow of \[[^\]]*"ci\.yml"[^\]]*\]\) \{$/m.test(
               fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
             ) &&
-            !/^ {4}if:/m.test(testJob) &&
+            laneJob(testJob, "needs.scope.outputs.shards != '[]'") &&
             ciScope.decide({ event: "workflow_dispatch", files: [{ path: ciScope.SUITE_UNREAD[0].replace("**", "x.md"), status: "modified" }] })
               .suite === true &&
             testStep !== "" &&
             !/^ {8}continue-on-error:/m.test(testStep) &&
             [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() ===
-              "steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''" &&
+              "needs.scope.outputs.focus == ''" &&
             honoured.test(runSrc))),
       `Test step:\n${testStep || "(not found)"}`
     )
@@ -58464,11 +58530,11 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     // dispatched run builds every program, as the tag's would.
     (l) =>
       l ===
-      "if: github.event_name == 'pull_request' && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''",
+      "if: github.event_name == 'pull_request' && needs.scope.outputs.focus == ''",
     // ...and saved there alone.
     (l) =>
       l ===
-      "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}",
+      "if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' }}",
     // The lint job's instruction-count step picks its base by event: a pull
     // request's merge-base, any other run's parent commit. A dispatched
     // `release/next` run and the tag's run both take the parent, and the
@@ -58727,7 +58793,7 @@ if (selects("ci.yml", "ci-test-summary")) {
     "ci.yml: the Test summary step follows the Test step and the focused one in every shard, after a failure too",
     steps[steps.indexOf(testStep) + 1]?.startsWith("name: Test the sections that read the CI files\n") &&
       steps.indexOf(summaryStep) === steps.indexOf(testStep) + 2 &&
-      /^ {8}if: \$\{\{ !cancelled\(\) && steps\.suite\.outputs\.suite != 'false' \}\}$/m.test(summaryStep) &&
+      /^ {8}if: \$\{\{ !cancelled\(\) \}\}$/m.test(summaryStep) &&
       (summaryStep.match(/^ {8}if:/gm) ?? []).length === 1 &&
       /^ {8}run: node scripts\/ci-test-summary\.mjs "\$RUNNER_TEMP\/test\.log" "\$RUNNER_TEMP\/test\.status"$/m.test(
         summaryStep
@@ -71680,8 +71746,8 @@ int main(int argc, char **argv) {
 // process's sends and its changes to an epoll registration. A round is 16
 // requests on one connection, so the limits sit between one send a round and
 // one an answer, with room for a burst the kernel hands over in two pieces.
-// Nothing here fills a socket, so an HTTP connection never changes what it
-// waits for; the WebSocket carrier pauses its reads and resumes them.
+// Nothing here fills a socket and every message is answered in its turn, so no
+// connection ever changes what it waits for.
 // LD_PRELOAD and epoll are Linux's; what the peer sees is checked everywhere,
 // by `link/net_http_server_flush` and `link/net_websocket_batch`.
 if (!only || "net_http_server_flush_count".includes(only)) {
@@ -71712,7 +71778,7 @@ if (!only || "net_http_server_flush_count".includes(only)) {
         ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
         ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
         ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
-        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 0],
         ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
       ]) {
         if (profile === "list") {
@@ -72261,6 +72327,84 @@ if (selects("gfx-page-scope")) {
   fs.rmSync(tree, { recursive: true, force: true })
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
+  }
+}
+
+// -- net_http2_tls_clock: the clock reads of an `HttpServer` turn ----------------
+//
+// WP109 S4: a turn reads the clock once before its wait and once after it, and
+// its HTTP/2 connections over TLS take their stamps from those. `count.ts`
+// plays the clients and the server in one process, and `count.c`, preloaded,
+// counts the process's reads. An idle wait is two; reading the clock again
+// after the sends of a turn that sent nothing makes it three. A round of
+// `records` costs two reads a connection in `Http2TlsServer`'s `TlsTcpServer`
+// and one for the answer the program sends between turns, which is stamped by
+// the clock and not by the turn before: `records` falls a thousand short of
+// `least` when it is not. The request read inside the turn takes the turn's
+// instant: a read of its own puts `records` a thousand up, past `most`.
+// A turn that sends what the last one left measures its wait after that send,
+// so the wait still ends at the nearest deadline. `h1` has each send take
+// 400 ms by the clock the server reads, with the next sweep at most a second
+// from the turn before: 601 ms is the longest right wait, and one measured
+// before the send is about 1000.
+// LD_PRELOAD is Linux's; that the deadlines hold is checked everywhere, by
+// `link/net_http2_tls`.
+if (selects("net_http2_tls_clock")) {
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("net_http2_tls_clock: clock reads per turn (needs Linux and clang)")
+  } else {
+    const dir = path.join(buildDir, "net_http2_tls_clock")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const source = path.join(linkDir, "net_http2_tls")
+    const exe = path.join(dir, "count")
+    const shim = path.join(dir, "count.so")
+    const cc = spawnSync(
+      "clang",
+      ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, path.join(source, "count.c"), "-ldl"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const built = spawnNish([path.join(source, "count.ts"), "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    if (cc.status !== 0 || built.status !== 0) {
+      check("net_http2_tls_clock: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
+    } else {
+      const counted = (profile, extra) =>
+        spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim, ...extra },
+        })
+      // `least` fails a counter that has stopped seeing the server's reads.
+      for (const [profile, what, least, most] of [
+        ["waits", "1000 idle waits", 2000, 2100],
+        ["records", "64 rounds of a request on each of 16 connections", 4200, 5000],
+      ]) {
+        const ran = counted(profile, {})
+        const counts = /reads=(\d+)/.exec(ran.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} in ${least} to ${most} clock reads, with every answer in`,
+          ran.status === 0 && counts !== null && Number(counts[1]) >= least && Number(counts[1]) <= most,
+          shown(ran)
+        )
+      }
+      for (const [profile, what] of [
+        ["h1", "a turn that sends before it waits"],
+        ["starved", "a turn that answers a connection which waited for a request"],
+      ]) {
+        const slow = counted(profile, { SEND_MS: "400" })
+        const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} still wakes by the next sweep`,
+          slow.status === 0 && waited !== null && Number(waited[1]) > 0 && Number(waited[1]) <= 601,
+          shown(slow)
+        )
+      }
+    }
   }
 }
 
