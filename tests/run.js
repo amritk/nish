@@ -107,6 +107,7 @@ import {
   selfCheckVersions,
   withoutOwnRoot,
 } from "./nish-cmp.js"
+import { adopt as adoptSplit, differences as splitDifferences, split as splitSuite } from "../scripts/split-suite.mjs"
 import { rewrite as arrowify } from "../scripts/arrowify.mjs"
 import {
   copyInto,
@@ -1755,7 +1756,7 @@ if (SHARD === 1) {
   })
   // runCase's output and perf_clamp_quiet's own compile: each names exactly
   // one site.
-  const allowed = ["const outLl = ", "clampQuietCompile.status"]
+  const allowed = ["const outLl = ", "const clampQuietLl = "]
   const stray = byHand.filter(({ text }) => !allowed.some((start) => text.startsWith(start)))
   const counts = allowed.map((start) => byHand.filter(({ text }) => text.startsWith(start)).length)
   check(
@@ -8386,8 +8387,8 @@ if (dealtHere("performance")) {
   // keep all six of theirs. Compiled here rather than read off the goldens
   // section, so that `node tests/run.js performance` stands on its own.
   const clampQuietCompile = compile("perf_clamp_quiet", "perf_clamp_quiet.ll")
-  const clampQuietIr =
-    clampQuietCompile.status === 0 ? fs.readFileSync(path.join(buildDir, "perf_clamp_quiet.ll"), "utf8") : ""
+  const clampQuietLl = path.join(buildDir, "perf_clamp_quiet.ll")
+  const clampQuietIr = clampQuietCompile.status === 0 ? fs.readFileSync(clampQuietLl, "utf8") : ""
   const clampCalls = (clampQuietIr.match(/call i64 @llvm\.(smin|smax)\.i64/g) ?? []).length
   check(
     "performance: a proven substring bound emits no clamp at all (8 of 24 intrinsic calls left out)",
@@ -57028,6 +57029,45 @@ if (selects("ci-scope", "ci.yml")) {
   )
 }
 
+// A memo opened per program answers rightly and saves nothing, so only the
+// text shows it: the run opens one, at the top level, under a name nothing
+// else takes. The `verify-memo` section opens its own and is left out.
+const memoProblems = (statements) => {
+  const ts = require("typescript")
+  const isMemo = (node) =>
+    ts.isVariableDeclaration(node) &&
+    node.name.getText() === "linkVerifier" &&
+    (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
+    statements.includes(node.parent.parent) &&
+    node.initializer !== undefined &&
+    ts.isCallExpression(node.initializer) &&
+    node.initializer.expression.getText() === "openVerifier"
+  const problems = []
+  let memos = 0
+  const visit = (node) => {
+    if (isMemo(node)) {
+      memos++
+      return
+    }
+    if (ts.isIdentifier(node) && node.text === "openVerifier") {
+      problems.push(`${placeOf(node)}: a second use of openVerifier`)
+    }
+    const isUse = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && node.parent.name.text === "verify"
+    if (ts.isIdentifier(node) && node.text === "linkVerifier" && !isUse) {
+      problems.push(`${placeOf(node)}: linkVerifier is more than asked to verify, so it may be another memo`)
+    }
+    ts.forEachChild(node, visit)
+  }
+  for (const statement of statements) {
+    const isThisSection = ts.isIfStatement(statement) && statement.expression.getText() === 'selects("verify-memo")'
+    const isImport = ts.isImportDeclaration(statement) && !statement.getText().includes(" as ")
+    if (!isThisSection && !isImport) {
+      visit(statement)
+    }
+  }
+  return memos === 1 ? problems : [...problems, `${memos} top-level const linkVerifier = openVerifier(...), not one`]
+}
+
 // tests/verify-memo.js: the link programs' modules go through `llvm-as` and
 // `opt` once per distinct content. A shared answer that should have been a run
 // is a check that did not run, so what makes two modules one is pinned here
@@ -57132,44 +57172,6 @@ if (selects("verify-memo")) {
     direct.join(", ")
   )
 
-  // A memo opened per program answers rightly and saves nothing, so only the
-  // text shows it: the run opens one, at the top level, under a name nothing
-  // else takes. This section opens its own and is left out.
-  const ts = require("typescript")
-  const memoProblems = (statements) => {
-    const isMemo = (node) =>
-      ts.isVariableDeclaration(node) &&
-      node.name.getText() === "linkVerifier" &&
-      (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
-      statements.includes(node.parent.parent) &&
-      node.initializer !== undefined &&
-      ts.isCallExpression(node.initializer) &&
-      node.initializer.expression.getText() === "openVerifier"
-    const problems = []
-    let memos = 0
-    const visit = (node) => {
-      if (isMemo(node)) {
-        memos++
-        return
-      }
-      if (ts.isIdentifier(node) && node.text === "openVerifier") {
-        problems.push(`${placeOf(node)}: a second use of openVerifier`)
-      }
-      const isUse = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && node.parent.name.text === "verify"
-      if (ts.isIdentifier(node) && node.text === "linkVerifier" && !isUse) {
-        problems.push(`${placeOf(node)}: linkVerifier is more than asked to verify, so it may be another memo`)
-      }
-      ts.forEachChild(node, visit)
-    }
-    for (const statement of statements) {
-      const isThisSection = ts.isIfStatement(statement) && statement.expression.getText() === 'selects("verify-memo")'
-      const isImport = ts.isImportDeclaration(statement) && !statement.getText().includes(" as ")
-      if (!isThisSection && !isImport) {
-        visit(statement)
-      }
-    }
-    return memos === 1 ? problems : [...problems, `${memos} top-level const linkVerifier = openVerifier(...), not one`]
-  }
   const wiring = memoProblems(SUITE.statements)
   check("verify-memo: the link programs of a run share one memo, opened once for all of them", wiring.length === 0, wiring.join("\n"))
   const memo = "const linkVerifier = openVerifier({ run })\n"
@@ -57196,6 +57198,444 @@ if (selects("verify-memo")) {
     wrongly.length === 0 && unseen.length === 0,
     [...wrongly, ...unseen].join("\n")
   )
+}
+
+// scripts/split-suite.mjs: `tests/run.js` is split into `tests/suite/` by a
+// script, so a section it drops, repeats or moves is a check that does not
+// run while the suite stays green. A small suite of its own pins each rule,
+// and while this file is not split yet, the split of this file is held to it.
+if (selects("split-suite")) {
+  const fixtureAreas = {
+    harness: { about: "What the areas share.", blocks: ["fs.mkdirSync(root)", "process.env.TZ"] },
+    run: { about: "", blocks: ["SHARD > 1", "console.log"] },
+    alpha: { about: "The alphas.", blocks: ["one", "again", "three"] },
+    beta: { about: "The betas.", blocks: ["two", "twice(ran)", "bare", "stem ", "four"] },
+  }
+  const fixture = `#!/usr/bin/env node
+// The suite, in one file.
+import fs from "node:fs"
+import { createRequire } from "node:module"
+import * as os from "node:os"
+import path, { join } from "node:path"
+import { twice } from "./twice.js"
+
+const require = createRequire(import.meta.url)
+const root = path.resolve(import.meta.dirname, "..")
+const SHARD = 1
+const selects = (name) => process.argv.includes(name)
+let ran = 0
+const check = (name, ok) => {
+  console.log(name, ok)
+  ran++
+}
+fs.mkdirSync(root)
+process.env.TZ = "UTC"
+// Alpha alone calls it, and it assigns what the harness holds.
+const forget = () => {
+  ran = 0
+}
+const here = import.meta.filename
+const beside = import.meta.dirname // Beta alone reads it.
+const oneSections = require("./one.json")
+
+// One's comment.
+if (selects("one")) {
+  check("one", fs.existsSync(join(here, "./one.json")) && oneSections)
+}
+for (const again of ["again", { here: 1 }.here]) {
+  forget(again)
+}
+
+if (selects("two")) {
+  const { two } = await import("../lib/two.js")
+  check("two", two({ root }, new URL("./two.txt", import.meta.url), os.EOL).here === beside)
+}
+twice(ran)
+{
+  const here = 1
+  check("bare", here)
+}
+{
+  check(\`stem \${ran}\`, true)
+}
+if (SHARD > 1) {
+  process.exit(0)
+}
+const idle = 1
+if (selects("four")) {
+  check("four", import.meta.resolve("./four.js"))
+}
+
+/* Three, in alpha again. */
+if (selects("three")) {
+  check("three", here)
+}
+const unused = 1
+
+// The summary.
+console.log(\`\${ran} ran\`, twice(import.meta.filename))
+`
+  const expected = {
+    "tests/suite/harness.js": `/**
+ * What the areas share.
+ */
+import fs from "node:fs"
+import path from "node:path"
+export const root = path.resolve(import.meta.dirname, "..", "..")
+export const selects = (name) => process.argv.includes(name)
+export let ran = 0
+export const check = (name, ok) => {
+  console.log(name, ok)
+  ran++
+}
+fs.mkdirSync(root)
+process.env.TZ = "UTC"
+// Alpha alone calls it, and it assigns what the harness holds.
+export const forget = () => {
+  ran = 0
+}
+`,
+    "tests/suite/alpha.js": `/**
+ * The alphas.
+ */
+import fs from "node:fs"
+import { createRequire } from "node:module"
+import path, { join } from "node:path"
+import { check, forget, selects } from "./harness.js"
+const here = path.join(import.meta.dirname, "..", "run.js")
+const unused = 1
+export const one2Sections = () => {
+const require = createRequire(import.meta.url)
+const oneSections = require("../one.json")
+// One's comment.
+if (selects("one")) {
+  check("one", fs.existsSync(join(here, "./one.json")) && oneSections)
+}
+for (const again of ["again", { here: 1 }.here]) {
+  forget(again)
+}
+}
+export const threeSections = () => {
+/* Three, in alpha again. */
+if (selects("three")) {
+  check("three", here)
+}
+}
+`,
+    "tests/suite/beta.js": `/**
+ * The betas.
+ */
+import * as os from "node:os"
+import path from "node:path"
+import { twice } from "../twice.js"
+import { check, ran, root, selects } from "./harness.js"
+const idle = 1
+export const twoSections = async () => {
+const beside = path.dirname(import.meta.dirname) // Beta alone reads it.
+if (selects("two")) {
+  const { two } = await import("../../lib/two.js")
+  check("two", two({ root }, new URL("../two.txt", import.meta.url), os.EOL).here === beside)
+}
+twice(ran)
+{
+  const here = 1
+  check("bare", here)
+}
+{
+  check(\`stem \${ran}\`, true)
+}
+}
+export const fourSections = () => {
+if (selects("four")) {
+  check("four", import.meta.resolve("../four.js"))
+}
+}
+`,
+    "tests/run.js": `#!/usr/bin/env node
+// The suite, in one file.
+import { twice } from "./twice.js"
+import { ran } from "./suite/harness.js"
+import { one2Sections, threeSections } from "./suite/alpha.js"
+import { twoSections, fourSections } from "./suite/beta.js"
+const SHARD = 1
+one2Sections()
+await twoSections()
+if (SHARD > 1) {
+  process.exit(0)
+}
+fourSections()
+threeSections()
+// The summary.
+console.log(\`\${ran} ran\`, twice(import.meta.filename))
+`,
+  }
+  // Without Biome the text keeps the blank lines and the indentation it had, which no rule here is about.
+  const linesOf = (text) =>
+    text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "")
+      .join("\n")
+  const firstDifference = (wanted, got) => {
+    const [a, b] = [wanted.split("\n"), got.split("\n")]
+    const line = a.findIndex((text, index) => text !== b[index])
+    return line < 0 && a.length === b.length ? "" : `line ${line < 0 ? a.length + 1 : line + 1}: ${a[line]}\nis:     ${b[line < 0 ? a.length : line]}`
+  }
+  const whole = await splitSuite({ text: fixture, areas: fixtureAreas })
+  check("split-suite: a small suite splits into one file per area that has a block, and says nothing", [...whole.files.keys()].join() === Object.keys(expected).join() && whole.notes.length === 0, [...whole.files.keys(), ...whole.notes].join("\n"))
+  for (const [name, text] of Object.entries(expected)) {
+    const got = linesOf(whole.files.get(name) ?? "")
+    check(`split-suite: ${name} of the small suite is as written here`, got === linesOf(text), firstDifference(linesOf(text), got))
+  }
+
+  const refusalOf = async (promise) => {
+    try {
+      await promise
+      return ""
+    } catch (error) {
+      return error.message
+    }
+  }
+  /** Two blocks in two areas that both read `ran`, so the harness holds it, with `first` in the first one. */
+  const twoAreas = { harness: { about: "H", blocks: [] }, run: { about: "", blocks: [] }, alpha: { about: "A", blocks: ["one"] }, beta: { about: "B", blocks: ["two"] } }
+  const pair = (first, areas = twoAreas) => ({
+    text: `let ran = 0\nif (selects("one")) {\n  ${first}\n  f(ran)\n}\nif (selects("two")) {\n  f(ran)\n}\n`,
+    areas,
+  })
+  const adding = (more) => ({ ...pair(""), text: pair("").text + more })
+  const assigned = "tests/run.js:2: the block \"one\" is in alpha and assigns ran, which is in harness: assign it in a function declared beside it"
+  const refusals = [
+    ["a file that does not parse", adding("const = 1\n"), "tests/run.js:9: Variable declaration expected"],
+    ["a comment no statement follows", adding("// The end.\n"), "tests/run.js ends in a comment that no statement follows"],
+    ["a block the table does not name", adding('if (selects("four")) {\n}\n'), 'tests/run.js:9: the table names no area for the block "four"'],
+    ["a name of the table with no block", pair("", { ...twoAreas, gone: { about: "G", blocks: ["left"] } }), 'the table names "left" under gone, and tests/run.js has no such block'],
+    ["a name under two areas", pair("", { ...twoAreas, gone: { about: "G", blocks: ["one"] } }), 'the table names "one" under alpha and under gone'],
+    ["import.meta.url in a call of its own", pair("f(import.meta.url)"), "tests/run.js:2: this statement uses import.meta.url in a way the script cannot move"],
+    ["an import after the first statement", adding('import fs from "node:fs"\n'), "tests/run.js: every import must stand before the first other statement"],
+    ["a suite that is split already", { ...pair(""), text: `import { x } from "./suite/x.js"\n${pair("").text}` }, "tests/run.js:1: tests/run.js is split already"],
+    ...["ran++", "--ran", "ran += 1", ";(ran) = 1", ";[ran] = [1]", ";[...ran] = [1]", ";({ ran } = { ran: 1 })", ";({ a: ran } = { a: 1 })", ";({ ...ran } = {})", "for (ran of [1]) {}", "for (ran in { a: 1 }) {}"].map((write) => [`a block that assigns the harness's variable by \`${write}\``, pair(write), assigned]),
+  ]
+  const accepted = []
+  for (const [what, options, message] of refusals) {
+    const said = await refusalOf(splitSuite(options))
+    if (!said.includes(message)) {
+      accepted.push(`${what}: ${said || "split"}`)
+    }
+  }
+  check(`split-suite: each of ${refusals.length} suites it cannot split is refused, with the place and the reason`, accepted.length === 0, accepted.join("\n"))
+  const reading = []
+  for (const read of ["f(-ran)", "f(ran + 1)", "f(ran in {})", "f({ ran })", "f.x = ran", "f({ ran: 1 }.ran)"]) {
+    const said = await refusalOf(splitSuite(pair(read)))
+    if (said !== "") {
+      reading.push(`${read}: ${said}`)
+    }
+  }
+  check("split-suite: a block may read what the harness holds", reading.length === 0, reading.join("\n"))
+
+  // Two blocks a branch added, one at the very start and one after a block of
+  // tests/run.js itself, and one it does not have yet.
+  const lacking = { ...fixtureAreas, gone: { about: "Gone.", blocks: ["left"] } }
+  const branch = fixture
+    .replace("fs.mkdirSync(root)\n", 'if (selects("early")) {\n}\nfs.mkdirSync(root)\n')
+    .replace("const idle", 'if (selects("late")) {\n  check("late", true)\n}\nconst idle')
+  const adopted = await splitSuite({ text: branch, areas: lacking, isAdopting: true })
+  const notes = [
+    'tests/run.js:18: the table names no area for the block "early"; it goes to harness, where the block before it is',
+    'tests/run.js:53: the table names no area for the block "late"; it goes to beta, where the block before it is',
+    'the table names "left" under gone, and tests/run.js has no such block',
+  ]
+  check("split-suite: adopting, a block the table does not name goes to the area before it, and is printed", adopted.notes.join("\n") === notes.join("\n") && adopted.files.get("tests/suite/harness.js").includes('selects("early")') && adopted.files.get("tests/suite/beta.js").includes('check("late", true)'), adopted.notes.join("\n"))
+
+  // Each name a section may have, and what its function is called; each body, and whether that function is async.
+  const functionOf = async (name, body) => {
+    const areas = { ...twoAreas, alpha: { about: "A", blocks: [name] }, beta: { about: "B", blocks: [] } }
+    const { files } = await splitSuite({ text: `if (selects(${JSON.stringify(name)})) {\n  ${body}\n}\n`, areas })
+    return `${/export const .*=>/.exec(files.get("tests/suite/alpha.js"))?.[0]} ${linesOf(files.get("tests/run.js")).split("\n").at(-1)}`
+  }
+  const functions = [
+    ["ci.yml", "f()", "export const ciYmlSections = () => ciYmlSections()"],
+    ["NL9018: a b c d", "f()", "export const nl9018ABCSections = () => nl9018ABCSections()"],
+    ["2 of 3", "f()", "export const n2Of3Sections = () => n2Of3Sections()"],
+    ["_", "f()", "export const blockSections = () => blockSections()"],
+    ["one", "await f()", "export const oneSections = async () => await oneSections()"],
+    ["one", "for await (const x of y) {}", "export const oneSections = async () => await oneSections()"],
+    ["one", "f(async () => await g())", "export const oneSections = () => oneSections()"],
+  ]
+  const misnamed = []
+  for (const [name, body, wanted] of functions) {
+    const got = await functionOf(name, body)
+    if (got !== wanted) {
+      misnamed.push(`${name}, ${body}: ${got}`)
+    }
+  }
+  check("split-suite: a function is named after its first section, and is async only when it awaits", misnamed.length === 0, misnamed.join("\n"))
+
+  // `--adopt` and `--check`, over a repository of the small suite.
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nish-split-suite-"))
+  const repoAt = (name) => {
+    const dir = path.join(scratch, name)
+    fs.mkdirSync(path.join(dir, "tests"), { recursive: true })
+    const git = (...args) => {
+      const ran = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" })
+      if (ran.status !== 0) {
+        throw new Error(`git ${args.join(" ")}: ${ran.stderr}${ran.stdout}`)
+      }
+      return ran.stdout.trim()
+    }
+    const write = (file, text) => fs.writeFileSync(path.join(dir, file), text)
+    const commit = (message) => {
+      git("add", "-A")
+      git("commit", "-q", "-m", message)
+      return git("rev-parse", "HEAD")
+    }
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "T")
+    git("config", "user.email", "t@example.com")
+    return { dir, git, write, commit }
+  }
+  try {
+    const { dir, git, write, commit } = repoAt("small")
+    const options = { root: dir, areas: fixtureAreas, format: (_, text) => text }
+    const writeSplit = ({ files }) => {
+      fs.mkdirSync(path.join(dir, "tests/suite"), { recursive: true })
+      for (const [name, text] of files) {
+        write(name, text)
+      }
+    }
+    write("tests/run.js", fixture)
+    write("notes.txt", "one\n")
+    const opened = commit("the suite")
+    write("notes.txt", "two\n")
+    const before = commit("more on main")
+    writeSplit(whole)
+    const unmoved = await splitDifferences({ ...options, commit: before })
+    write("tests/suite/alpha.js", "")
+    write("tests/suite/stray.js", "")
+    fs.rmSync(path.join(dir, "tests/suite/beta.js"))
+    const moved = await splitDifferences({ ...options, commit: before })
+    check("split-suite: a checkout differs from the split by the file edited, the one missing and the one too many", unmoved.length === 0 && moved.sort().join() === "tests/suite/alpha.js,tests/suite/beta.js,tests/suite/stray.js", `${unmoved}\n${moved}`)
+    fs.rmSync(path.join(dir, "tests/suite/stray.js"))
+    writeSplit(whole)
+    const splitCommit = commit("the split")
+    write("notes.txt", "three\n")
+    writeSplit({ files: [["tests/run.js", "// Later.\n"]] })
+    const mixed = commit("the split's file and another")
+
+    const refusedAdoption = async (commitish) => await refusalOf(adoptSplit({ ...options, splitCommit: commitish }))
+    const has = await refusedAdoption(splitCommit)
+    git("checkout", "-q", "-b", "topic", opened)
+    write("tests/run.js", branch)
+    const dirty = await refusedAdoption(splitCommit)
+    const topic = commit("a block of the branch's own")
+    const more = await refusedAdoption(mixed)
+    write("notes.txt", "mine\n")
+    commit("a line main changed too")
+    const conflict = await refusedAdoption(splitCommit)
+    git("merge", "--abort")
+    const isUntouched = git("status", "--porcelain") === "" && !fs.existsSync(path.join(dir, "tests/suite"))
+    check("split-suite: adopting is refused over uncommitted work", dirty.startsWith("the working tree is not clean, so nothing was changed:\n M tests/run.js"), dirty)
+    check("split-suite: adopting a commit that changes any other file is refused", more === `${mixed} is not a split alone, and adopting it would drop its changes to notes.txt`, more)
+    check("split-suite: adopting a split the branch has is refused", has === `this branch has ${splitCommit} already`, has)
+    check("split-suite: adopting stops at a merge conflict with nothing split", conflict.startsWith(`merging ${before}, the commit before the split, stopped:\n`) && conflict.includes("notes.txt") && isUntouched, conflict)
+
+    git("reset", "-q", "--hard", topic)
+    fs.mkdirSync(path.join(dir, "tests/suite"))
+    write("tests/suite/stray.js", "")
+    commit("a file the split does not write")
+    const said = await adoptSplit({ ...options, splitCommit })
+    const merged = git("merge-base", splitCommit, "HEAD")
+    const beta = fs.readFileSync(path.join(dir, "tests/suite/beta.js"), "utf8")
+    check(
+      "split-suite: an adopting branch has main's commits, its own block in its area's file, and nothing left to commit",
+      merged === splitCommit &&
+        beta.includes('check("late", true)') &&
+        fs.readFileSync(path.join(dir, "notes.txt"), "utf8") === "two\n" &&
+        !fs.existsSync(path.join(dir, "tests/suite/stray.js")) &&
+        git("status", "--porcelain") === "" &&
+        said.length === 2,
+      `${merged}\n${said.join("\n")}`
+    )
+
+    // This file itself, until it is split.
+    if (!fs.existsSync(path.join(root, "tests", "suite"))) {
+      const real = repoAt("real")
+      const script = (...args) => spawnSync(process.execPath, [path.join(root, "scripts/split-suite.mjs"), ...args], { cwd: real.dir, encoding: "utf8" })
+      for (const name of ["package.json", "biome.json", "biome-plugins", "tests/run.js"]) {
+        fs.cpSync(path.join(root, name), path.join(real.dir, name), { recursive: true })
+      }
+      fs.symlinkSync(path.join(root, "node_modules"), path.join(real.dir, "node_modules"))
+      real.write(".gitignore", "node_modules\n")
+      const unsplit = real.commit("the suite")
+      real.git("update-ref", "refs/remotes/origin/main", unsplit)
+      const usage = script("--chekc")
+      check("split-suite: a flag it does not have is an error", usage.status === 1 && usage.stderr.startsWith("split-suite: usage: "), usage.stderr)
+      const early = script("--check")
+      check("split-suite: --check fails over a checkout that is not split", early.status === 1 && early.stderr.includes("not what the split of tests/run.js at"), early.stderr)
+      const written = script()
+      check("split-suite: this file splits, with every block in the table and no name in it stale", written.status === 0, written.stderr)
+      const same = script("--check")
+      check("split-suite: --check passes over what the script wrote", same.status === 0, same.stderr)
+
+      const parts = suiteStatements(
+        [...written.stdout.matchAll(/^(\S+): \d+ lines$/gm)]
+          .map(([, name]) => ({ name, text: fs.readFileSync(path.join(real.dir, name), "utf8") }))
+          .sort((a, b) => Number(b.name === "tests/run.js") - Number(a.name === "tests/run.js"))
+      )
+      const { early: beforeStop, late } = dealProblems(parts)
+      const problems = [...beforeStop, ...late, ...memoProblems(parts)]
+      check("split-suite: the split suite is dealt and opens its memo as this file does", problems.length === 0, problems.join("\n"))
+
+      const ts = require("typescript")
+      // Biome respells the quotes, the parentheses, the commas and a `.length` it reads as a condition.
+      const spelled = (text) => text.replace(/[\s()'"`,;\\]/g, "").replace(/\.length>0/g, ".length")
+      const isDeclared = (node) => ts.isVariableStatement(node) || ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)
+      const blocksOf = (statements) =>
+        statements
+          .filter((node) => !isDeclared(node) && !ts.isImportDeclaration(node))
+          .map((node) => {
+            const names = []
+            const visit = (child) => {
+              if (ts.isCallExpression(child) && ["check", "skip"].includes(child.expression.getText())) {
+                names.push(spelled(child.arguments[0]?.getText() ?? ""))
+              }
+              ts.forEachChild(child, visit)
+            }
+            visit(node)
+            return [spelled((node.expression ?? node.getFirstToken()).getText()), ...names].join("\n")
+          })
+      const declaredIn = (statements) =>
+        statements
+          .filter(isDeclared)
+          .flatMap((node) => (node.declarationList?.declarations ?? [node]).map(({ name }) => spelled(name.getText())))
+          .sort()
+      const [was, is] = [blocksOf(SUITE.statements), blocksOf(parts)]
+      const at = was.findIndex((block, index) => block !== is[index])
+      check("split-suite: the split suite has this file's blocks in its order, with the same checks in each", was.length === is.length && at < 0, `${was.length} and ${is.length} blocks; block ${at}:\n${firstDifference(was[at] ?? "", is[at] ?? "")}`)
+      const [had, holds] = [declaredIn(SUITE.statements), declaredIn(parts)]
+      check("split-suite: the split suite declares each of this file's names once", had.join() === holds.join(), firstDifference(had.join("\n"), holds.join("\n")))
+
+      const biome = (...args) => spawnSync(path.join(root, "node_modules/.bin/biome"), [...args, "tests"], { cwd: real.dir, encoding: "utf8" })
+      const linted = biome("check")
+      check("split-suite: npm run lint has nothing to say about the split files", linted.status === 0, linted.stderr)
+      const undeclared = biome("lint", "--only=correctness/noUndeclaredVariables")
+      check("split-suite: no split file reads a name it neither declares nor imports", undeclared.status === 0, undeclared.stderr)
+
+      real.commit("the split")
+      real.git("checkout", "-q", "-b", "topic", unsplit)
+      const summary = "\nif (SHARD > 1) {"
+      const own = SUITE.text.replace(summary, () => `\nif (selects("adopted-probe")) {\n  check("adopted-probe", true)\n}\n${summary}`)
+      real.write("tests/run.js", own)
+      real.commit("a section of the branch's own")
+      const brought = script("--adopt", "main")
+      check(
+        "split-suite: --adopt brings a branch of this file up to the split, and prints where its new section went",
+        brought.status === 0 && brought.stdout.includes('the table names no area for the block "adopted-probe"; it goes to ') && brought.stdout.endsWith("tests/run.js is split, and main is merged\n"),
+        brought.stdout + brought.stderr
+      )
+    }
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true })
+  }
 }
 
 // tests/link-results.js: a pull request's `test` shard replays a link
@@ -58021,7 +58461,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // Test step's one `if:` is the `focus` gate (a dispatched run has every
   // shard and no focus), and the flag is honoured on a `pull_request` event alone.
   {
-    const honoured = /^(?:export )?const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
+    const honoured = /^ *(?:export )?const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
     const testStep = stepsOf(testJob).find((st) => /npm test -- /.test(st)) ?? ""
     check(
       "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them in the Release PR's dispatched run",
