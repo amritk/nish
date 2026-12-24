@@ -333,7 +333,9 @@ SEC 1 §3.3.1 over a validated peer point: the key must be in [1, n − 1] and
 **X25519** (`x25519`, `x25519Base`; `tests/link/crypto_x25519/main.ts` and
 `wycheproof.ts`, with the Wycheproof run repeated in `f64` mode by
 `crypto_x25519_f64`. On x86-64 and AArch64 those run the five-limb ladder,
-ECC-15; `crypto_x25519_ten_limbs` runs the ten-limb one there):
+ECC-15; `crypto_x25519_ten_limbs` runs the ten-limb one there. The five-limb
+encoder's inputs at and above p, which no vector reaches, are the edge cases
+of `tests/cases/ct_asm_x25519.ts`):
 
 - The scalar is clamped as RFC 7748 §5 says, on a copy: "the scalar is clamped
   on a copy, not in place", and every Wycheproof case, whose private keys are

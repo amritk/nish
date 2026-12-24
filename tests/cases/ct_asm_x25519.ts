@@ -934,6 +934,54 @@ const iterate = (times: i32, five: boolean): string => {
   return toHex(k)
 }
 
+/** What `fieldEncode51` writes for the element of these five limbs, in hex. */
+const encodeLimbs = (f0: u64, f1: u64, f2: u64, f3: u64, f4: u64): string => {
+  const f: u64[] = [f0, f1, f2, f3, f4]
+  const out: u8[] = new Array<u8>(32)
+  fieldEncode51(out, f)
+  return toHex(out)
+}
+
+/**
+ * The canonical form at the edges a ladder's answer all but never meets: the
+ * values at and around p, each limb one short of the carry that makes a value
+ * reach p, and limb 1 at exactly 2^51, the one limb the fold can leave there.
+ */
+const checkEncode51 = (): i32 => {
+  const top: u64 = F25519_MASK51
+  const less: u64 = 0x7fffffffffffe
+  const over: u64 = 0x8000000000000
+  let failed: i32 = 0
+  failed =
+    failed +
+    check("five limbs: p - 1 is itself", encodeLimbs(0x7ffffffffffec, top, top, top, top), "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f")
+  failed =
+    failed +
+    check("five limbs: p is 0", encodeLimbs(0x7ffffffffffed, top, top, top, top), "0000000000000000000000000000000000000000000000000000000000000000")
+  failed =
+    failed +
+    check("five limbs: 2^255 - 1 is 18", encodeLimbs(top, top, top, top, top), "1200000000000000000000000000000000000000000000000000000000000000")
+  failed =
+    failed +
+    check("five limbs: limb 1 below the carry", encodeLimbs(top, less, top, top, top), "fffffffffffff7ffffffffffffffffffffffffffffffffffffffffffffffff7f")
+  failed =
+    failed +
+    check("five limbs: limb 2 below the carry", encodeLimbs(top, top, less, top, top), "ffffffffffffffffffffffffbfffffffffffffffffffffffffffffffffffff7f")
+  failed =
+    failed +
+    check("five limbs: limb 3 below the carry", encodeLimbs(top, top, top, less, top), "fffffffffffffffffffffffffffffffffffffffdffffffffffffffffffffff7f")
+  failed =
+    failed +
+    check("five limbs: limb 4 below the carry", encodeLimbs(top, top, top, top, less), "ffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffff7f")
+  failed =
+    failed +
+    check("five limbs: limb 1 at 2^51 carries to limb 4", encodeLimbs(0, over, top, top, 0), "0000000000000000000000000000000000000000000000000010000000000000")
+  failed =
+    failed +
+    check("five limbs: 2^255 + 5 is 24", encodeLimbs(5, over, top, top, top), "1800000000000000000000000000000000000000000000000000000000000000")
+  return failed
+}
+
 export const main = (): i32 => {
   let failed: i32 = 0
   failed =
@@ -1022,5 +1070,5 @@ export const main = (): i32 => {
       iterate(1000, true),
       "684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51"
     )
-  return failed
+  return failed + checkEncode51()
 }

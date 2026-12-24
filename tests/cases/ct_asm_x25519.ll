@@ -7,24 +7,42 @@
 @.str.3 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"ok    \00" }, align 8
 @.str.4 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"FAIL  \00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
-@.str.6 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"RFC 7748 \C2\A75.2 first vector\00" }, align 8
-@.str.7 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4\00" }, align 8
-@.str.8 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c\00" }, align 8
-@.str.9 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552\00" }, align 8
-@.str.10 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"RFC 7748 \C2\A75.2 second vector\00" }, align 8
-@.str.11 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"4b66e9d4d1b4673c5ad22691957d6af5c11b6421e0ea01d42ca4169e7918ba0d\00" }, align 8
-@.str.12 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"e5210f12786811d3f4b7959d0538ae2c31dbe7106fc03c3efc4cd549c715a493\00" }, align 8
-@.str.13 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"95cbde9476e8907d7aade45cb4b873f88b595a68799fa152e6f8f7647aac7957\00" }, align 8
-@.str.14 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"RFC 7748 \C2\A76.1 Alice's public key\00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a\00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"0900000000000000000000000000000000000000000000000000000000000000\00" }, align 8
-@.str.17 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a\00" }, align 8
-@.str.18 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"RFC 7748 \C2\A75.2 iterated 1,000 times\00" }, align 8
-@.str.19 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51\00" }, align 8
-@.str.20 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"five limbs: RFC 7748 \C2\A75.2 first vector\00" }, align 8
-@.str.21 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"five limbs: RFC 7748 \C2\A75.2 second vector\00" }, align 8
-@.str.22 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"five limbs: RFC 7748 \C2\A76.1 Alice's public key\00" }, align 8
-@.str.23 = private unnamed_addr constant { i64, [48 x i8] } { i64 47, [48 x i8] c"five limbs: RFC 7748 \C2\A75.2 iterated 1,000 times\00" }, align 8
+@.str.6 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"five limbs: p - 1 is itself\00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f\00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"five limbs: p is 0\00" }, align 8
+@.str.9 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"0000000000000000000000000000000000000000000000000000000000000000\00" }, align 8
+@.str.10 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"five limbs: 2^255 - 1 is 18\00" }, align 8
+@.str.11 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"1200000000000000000000000000000000000000000000000000000000000000\00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"five limbs: limb 1 below the carry\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"fffffffffffff7ffffffffffffffffffffffffffffffffffffffffffffffff7f\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"five limbs: limb 2 below the carry\00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"ffffffffffffffffffffffffbfffffffffffffffffffffffffffffffffffff7f\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"five limbs: limb 3 below the carry\00" }, align 8
+@.str.17 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"fffffffffffffffffffffffffffffffffffffffdffffffffffffffffffffff7f\00" }, align 8
+@.str.18 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"five limbs: limb 4 below the carry\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"ffffffffffffffffffffffffffffffffffffffffffffffffffefffffffffff7f\00" }, align 8
+@.str.20 = private unnamed_addr constant { i64, [45 x i8] } { i64 44, [45 x i8] c"five limbs: limb 1 at 2^51 carries to limb 4\00" }, align 8
+@.str.21 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"0000000000000000000000000000000000000000000000000010000000000000\00" }, align 8
+@.str.22 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"five limbs: 2^255 + 5 is 24\00" }, align 8
+@.str.23 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"1800000000000000000000000000000000000000000000000000000000000000\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [28 x i8] } { i64 27, [28 x i8] c"RFC 7748 \C2\A75.2 first vector\00" }, align 8
+@.str.25 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4\00" }, align 8
+@.str.26 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c\00" }, align 8
+@.str.27 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"RFC 7748 \C2\A75.2 second vector\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"4b66e9d4d1b4673c5ad22691957d6af5c11b6421e0ea01d42ca4169e7918ba0d\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"e5210f12786811d3f4b7959d0538ae2c31dbe7106fc03c3efc4cd549c715a493\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"95cbde9476e8907d7aade45cb4b873f88b595a68799fa152e6f8f7647aac7957\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"RFC 7748 \C2\A76.1 Alice's public key\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"0900000000000000000000000000000000000000000000000000000000000000\00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a\00" }, align 8
+@.str.36 = private unnamed_addr constant { i64, [36 x i8] } { i64 35, [36 x i8] c"RFC 7748 \C2\A75.2 iterated 1,000 times\00" }, align 8
+@.str.37 = private unnamed_addr constant { i64, [65 x i8] } { i64 64, [65 x i8] c"684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51\00" }, align 8
+@.str.38 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"five limbs: RFC 7748 \C2\A75.2 first vector\00" }, align 8
+@.str.39 = private unnamed_addr constant { i64, [41 x i8] } { i64 40, [41 x i8] c"five limbs: RFC 7748 \C2\A75.2 second vector\00" }, align 8
+@.str.40 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"five limbs: RFC 7748 \C2\A76.1 Alice's public key\00" }, align 8
+@.str.41 = private unnamed_addr constant { i64, [48 x i8] } { i64 47, [48 x i8] c"five limbs: RFC 7748 \C2\A75.2 iterated 1,000 times\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
@@ -5155,29 +5173,238 @@ for.end:
   ret i8* %40
 }
 
+define internal noundef nonnull align 8 i8* @encodeLimbs(i64 noundef %f0, i64 noundef %f1, i64 noundef %f2, i64 noundef %f3, i64 noundef %f4) #1 {
+entry:
+  %f.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %arr.data = alloca [5 x i64], align 8
+  %out.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr.1 = alloca %struct.nish_array, align 8
+  %arr.data.1 = alloca [32 x i8], align 8
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 5, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 5, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %2 = bitcast [5 x i64]* %arr.data to i8*
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %2, i8** %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %4 = bitcast i8* %2 to i64*
+  %5 = getelementptr inbounds i64, i64* %4, i64 0
+  store i64 %f0, i64* %5, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %6 = getelementptr inbounds i64, i64* %4, i64 1
+  store i64 %f1, i64* %6, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %7 = getelementptr inbounds i64, i64* %4, i64 2
+  store i64 %f2, i64* %7, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %8 = getelementptr inbounds i64, i64* %4, i64 3
+  store i64 %f3, i64* %8, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %9 = getelementptr inbounds i64, i64* %4, i64 4
+  store i64 %f4, i64* %9, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %f.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
+  store i64 32, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
+  store i64 32, i64* %11, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %12 = bitcast [32 x i8]* %arr.data.1 to i8*
+  call void @llvm.memset.p0i8.i64(i8* align 8 %12, i8 0, i64 32, i1 false), !alias.scope !4, !noalias !3
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
+  store i8* %12, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  store %struct.nish_array* %arr.hdr.1, %struct.nish_array** %out.addr, align 8
+  %14 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  %15 = load %struct.nish_array*, %struct.nish_array** %f.addr, align 8
+  call void @fieldEncode51(%struct.nish_array* %14, %struct.nish_array* %15)
+  %16 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  %17 = call i64 @nish_arena_mark()
+  %18 = call i8* @toHex(%struct.nish_array* %16)
+  %19 = call i8* @nish_arena_keep(i64 %17, i8* %18)
+  ret i8* %19
+}
+
+define internal noundef i32 @checkEncode51() #2 {
+entry:
+  %top.addr = alloca i64, align 8
+  %less.addr = alloca i64, align 8
+  %over.addr = alloca i64, align 8
+  %failed.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
+  store i64 2251799813685247, i64* %top.addr, align 8
+  store i64 2251799813685246, i64* %less.addr, align 8
+  store i64 2251799813685248, i64* %over.addr, align 8
+  store i32 0, i32* %failed.addr, align 4
+  %0 = load i32, i32* %failed.addr, align 4
+  %1 = load i64, i64* %top.addr, align 8
+  %2 = load i64, i64* %top.addr, align 8
+  %3 = load i64, i64* %top.addr, align 8
+  %4 = load i64, i64* %top.addr, align 8
+  %5 = call i64 @nish_arena_mark()
+  %6 = call i8* @encodeLimbs(i64 2251799813685228, i64 %1, i64 %2, i64 %3, i64 %4)
+  %7 = call i8* @nish_arena_keep(i64 %5, i8* %6)
+  %8 = call i32 @check(i8* bitcast ({ i64, [28 x i8] }* @.str.6 to i8*), i8* %7, i8* bitcast ({ i64, [65 x i8] }* @.str.7 to i8*))
+  %9 = add nsw i32 %0, %8
+  store i32 %9, i32* %failed.addr, align 4
+  %10 = load i32, i32* %failed.addr, align 4
+  %11 = load i64, i64* %top.addr, align 8
+  %12 = load i64, i64* %top.addr, align 8
+  %13 = load i64, i64* %top.addr, align 8
+  %14 = load i64, i64* %top.addr, align 8
+  %15 = call i64 @nish_arena_mark()
+  %16 = call i8* @encodeLimbs(i64 2251799813685229, i64 %11, i64 %12, i64 %13, i64 %14)
+  %17 = call i8* @nish_arena_keep(i64 %15, i8* %16)
+  %18 = call i32 @check(i8* bitcast ({ i64, [19 x i8] }* @.str.8 to i8*), i8* %17, i8* bitcast ({ i64, [65 x i8] }* @.str.9 to i8*))
+  %19 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %10, i32 %18)
+  %20 = extractvalue { i32, i1 } %19, 0
+  %21 = extractvalue { i32, i1 } %19, 1
+  br i1 %21, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  store i32 %20, i32* %failed.addr, align 4
+  %22 = load i32, i32* %failed.addr, align 4
+  %23 = load i64, i64* %top.addr, align 8
+  %24 = load i64, i64* %top.addr, align 8
+  %25 = load i64, i64* %top.addr, align 8
+  %26 = load i64, i64* %top.addr, align 8
+  %27 = load i64, i64* %top.addr, align 8
+  %28 = call i64 @nish_arena_mark()
+  %29 = call i8* @encodeLimbs(i64 %23, i64 %24, i64 %25, i64 %26, i64 %27)
+  %30 = call i8* @nish_arena_keep(i64 %28, i8* %29)
+  %31 = call i32 @check(i8* bitcast ({ i64, [28 x i8] }* @.str.10 to i8*), i8* %30, i8* bitcast ({ i64, [65 x i8] }* @.str.11 to i8*))
+  %32 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %22, i32 %31)
+  %33 = extractvalue { i32, i1 } %32, 0
+  %34 = extractvalue { i32, i1 } %32, 1
+  br i1 %34, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  store i32 %33, i32* %failed.addr, align 4
+  %35 = load i32, i32* %failed.addr, align 4
+  %36 = load i64, i64* %top.addr, align 8
+  %37 = load i64, i64* %less.addr, align 8
+  %38 = load i64, i64* %top.addr, align 8
+  %39 = load i64, i64* %top.addr, align 8
+  %40 = load i64, i64* %top.addr, align 8
+  %41 = call i64 @nish_arena_mark()
+  %42 = call i8* @encodeLimbs(i64 %36, i64 %37, i64 %38, i64 %39, i64 %40)
+  %43 = call i8* @nish_arena_keep(i64 %41, i8* %42)
+  %44 = call i32 @check(i8* bitcast ({ i64, [35 x i8] }* @.str.12 to i8*), i8* %43, i8* bitcast ({ i64, [65 x i8] }* @.str.13 to i8*))
+  %45 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %35, i32 %44)
+  %46 = extractvalue { i32, i1 } %45, 0
+  %47 = extractvalue { i32, i1 } %45, 1
+  br i1 %47, label %ovf.fail, label %ovf.ok.2
+
+ovf.ok.2:
+  store i32 %46, i32* %failed.addr, align 4
+  %48 = load i32, i32* %failed.addr, align 4
+  %49 = load i64, i64* %top.addr, align 8
+  %50 = load i64, i64* %top.addr, align 8
+  %51 = load i64, i64* %less.addr, align 8
+  %52 = load i64, i64* %top.addr, align 8
+  %53 = load i64, i64* %top.addr, align 8
+  %54 = call i64 @nish_arena_mark()
+  %55 = call i8* @encodeLimbs(i64 %49, i64 %50, i64 %51, i64 %52, i64 %53)
+  %56 = call i8* @nish_arena_keep(i64 %54, i8* %55)
+  %57 = call i32 @check(i8* bitcast ({ i64, [35 x i8] }* @.str.14 to i8*), i8* %56, i8* bitcast ({ i64, [65 x i8] }* @.str.15 to i8*))
+  %58 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %48, i32 %57)
+  %59 = extractvalue { i32, i1 } %58, 0
+  %60 = extractvalue { i32, i1 } %58, 1
+  br i1 %60, label %ovf.fail, label %ovf.ok.3
+
+ovf.ok.3:
+  store i32 %59, i32* %failed.addr, align 4
+  %61 = load i32, i32* %failed.addr, align 4
+  %62 = load i64, i64* %top.addr, align 8
+  %63 = load i64, i64* %top.addr, align 8
+  %64 = load i64, i64* %top.addr, align 8
+  %65 = load i64, i64* %less.addr, align 8
+  %66 = load i64, i64* %top.addr, align 8
+  %67 = call i64 @nish_arena_mark()
+  %68 = call i8* @encodeLimbs(i64 %62, i64 %63, i64 %64, i64 %65, i64 %66)
+  %69 = call i8* @nish_arena_keep(i64 %67, i8* %68)
+  %70 = call i32 @check(i8* bitcast ({ i64, [35 x i8] }* @.str.16 to i8*), i8* %69, i8* bitcast ({ i64, [65 x i8] }* @.str.17 to i8*))
+  %71 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %61, i32 %70)
+  %72 = extractvalue { i32, i1 } %71, 0
+  %73 = extractvalue { i32, i1 } %71, 1
+  br i1 %73, label %ovf.fail, label %ovf.ok.4
+
+ovf.ok.4:
+  store i32 %72, i32* %failed.addr, align 4
+  %74 = load i32, i32* %failed.addr, align 4
+  %75 = load i64, i64* %top.addr, align 8
+  %76 = load i64, i64* %top.addr, align 8
+  %77 = load i64, i64* %top.addr, align 8
+  %78 = load i64, i64* %top.addr, align 8
+  %79 = load i64, i64* %less.addr, align 8
+  %80 = call i64 @nish_arena_mark()
+  %81 = call i8* @encodeLimbs(i64 %75, i64 %76, i64 %77, i64 %78, i64 %79)
+  %82 = call i8* @nish_arena_keep(i64 %80, i8* %81)
+  %83 = call i32 @check(i8* bitcast ({ i64, [35 x i8] }* @.str.18 to i8*), i8* %82, i8* bitcast ({ i64, [65 x i8] }* @.str.19 to i8*))
+  %84 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %74, i32 %83)
+  %85 = extractvalue { i32, i1 } %84, 0
+  %86 = extractvalue { i32, i1 } %84, 1
+  br i1 %86, label %ovf.fail, label %ovf.ok.5
+
+ovf.ok.5:
+  store i32 %85, i32* %failed.addr, align 4
+  %87 = load i32, i32* %failed.addr, align 4
+  %88 = load i64, i64* %over.addr, align 8
+  %89 = load i64, i64* %top.addr, align 8
+  %90 = load i64, i64* %top.addr, align 8
+  %91 = call i64 @nish_arena_mark()
+  %92 = call i8* @encodeLimbs(i64 0, i64 %88, i64 %89, i64 %90, i64 0)
+  %93 = call i8* @nish_arena_keep(i64 %91, i8* %92)
+  %94 = call i32 @check(i8* bitcast ({ i64, [45 x i8] }* @.str.20 to i8*), i8* %93, i8* bitcast ({ i64, [65 x i8] }* @.str.21 to i8*))
+  %95 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %87, i32 %94)
+  %96 = extractvalue { i32, i1 } %95, 0
+  %97 = extractvalue { i32, i1 } %95, 1
+  br i1 %97, label %ovf.fail, label %ovf.ok.6
+
+ovf.ok.6:
+  store i32 %96, i32* %failed.addr, align 4
+  %98 = load i32, i32* %failed.addr, align 4
+  %99 = load i64, i64* %over.addr, align 8
+  %100 = load i64, i64* %top.addr, align 8
+  %101 = load i64, i64* %top.addr, align 8
+  %102 = load i64, i64* %top.addr, align 8
+  %103 = call i64 @nish_arena_mark()
+  %104 = call i8* @encodeLimbs(i64 5, i64 %99, i64 %100, i64 %101, i64 %102)
+  %105 = call i8* @nish_arena_keep(i64 %103, i8* %104)
+  %106 = call i32 @check(i8* bitcast ({ i64, [28 x i8] }* @.str.22 to i8*), i8* %105, i8* bitcast ({ i64, [65 x i8] }* @.str.23 to i8*))
+  %107 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %98, i32 %106)
+  %108 = extractvalue { i32, i1 } %107, 0
+  %109 = extractvalue { i32, i1 } %107, 1
+  br i1 %109, label %ovf.fail, label %ovf.ok.7
+
+ovf.ok.7:
+  store i32 %108, i32* %failed.addr, align 4
+  %110 = load i32, i32* %failed.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %110
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
 define noundef i32 @nish_main() #2 {
 entry:
   %failed.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %failed.addr, align 4
   %0 = load i32, i32* %failed.addr, align 4
-  %1 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.7 to i8*))
-  %2 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.8 to i8*))
+  %1 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.25 to i8*))
+  %2 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.26 to i8*))
   %3 = call %struct.nish_array* @ladder(%struct.nish_array* %1, %struct.nish_array* %2)
   %4 = call i64 @nish_arena_mark()
   %5 = call i8* @toHex(%struct.nish_array* %3)
   %6 = call i8* @nish_arena_keep(i64 %4, i8* %5)
-  %7 = call i32 @check(i8* bitcast ({ i64, [28 x i8] }* @.str.6 to i8*), i8* %6, i8* bitcast ({ i64, [65 x i8] }* @.str.9 to i8*))
+  %7 = call i32 @check(i8* bitcast ({ i64, [28 x i8] }* @.str.24 to i8*), i8* %6, i8* bitcast ({ i64, [65 x i8] }* @.str.27 to i8*))
   %8 = add nsw i32 %0, %7
   store i32 %8, i32* %failed.addr, align 4
   %9 = load i32, i32* %failed.addr, align 4
-  %10 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.11 to i8*))
-  %11 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.12 to i8*))
+  %10 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.29 to i8*))
+  %11 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.30 to i8*))
   %12 = call %struct.nish_array* @ladder(%struct.nish_array* %10, %struct.nish_array* %11)
   %13 = call i64 @nish_arena_mark()
   %14 = call i8* @toHex(%struct.nish_array* %12)
   %15 = call i8* @nish_arena_keep(i64 %13, i8* %14)
-  %16 = call i32 @check(i8* bitcast ({ i64, [29 x i8] }* @.str.10 to i8*), i8* %15, i8* bitcast ({ i64, [65 x i8] }* @.str.13 to i8*))
+  %16 = call i32 @check(i8* bitcast ({ i64, [29 x i8] }* @.str.28 to i8*), i8* %15, i8* bitcast ({ i64, [65 x i8] }* @.str.31 to i8*))
   %17 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %9, i32 %16)
   %18 = extractvalue { i32, i1 } %17, 0
   %19 = extractvalue { i32, i1 } %17, 1
@@ -5186,13 +5413,13 @@ entry:
 ovf.ok:
   store i32 %18, i32* %failed.addr, align 4
   %20 = load i32, i32* %failed.addr, align 4
-  %21 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.15 to i8*))
-  %22 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.16 to i8*))
+  %21 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.33 to i8*))
+  %22 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.34 to i8*))
   %23 = call %struct.nish_array* @ladder(%struct.nish_array* %21, %struct.nish_array* %22)
   %24 = call i64 @nish_arena_mark()
   %25 = call i8* @toHex(%struct.nish_array* %23)
   %26 = call i8* @nish_arena_keep(i64 %24, i8* %25)
-  %27 = call i32 @check(i8* bitcast ({ i64, [34 x i8] }* @.str.14 to i8*), i8* %26, i8* bitcast ({ i64, [65 x i8] }* @.str.17 to i8*))
+  %27 = call i32 @check(i8* bitcast ({ i64, [34 x i8] }* @.str.32 to i8*), i8* %26, i8* bitcast ({ i64, [65 x i8] }* @.str.35 to i8*))
   %28 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %20, i32 %27)
   %29 = extractvalue { i32, i1 } %28, 0
   %30 = extractvalue { i32, i1 } %28, 1
@@ -5204,7 +5431,7 @@ ovf.ok.1:
   %32 = call i64 @nish_arena_mark()
   %33 = call i8* @iterate(i32 1000, i1 false)
   %34 = call i8* @nish_arena_keep(i64 %32, i8* %33)
-  %35 = call i32 @check(i8* bitcast ({ i64, [36 x i8] }* @.str.18 to i8*), i8* %34, i8* bitcast ({ i64, [65 x i8] }* @.str.19 to i8*))
+  %35 = call i32 @check(i8* bitcast ({ i64, [36 x i8] }* @.str.36 to i8*), i8* %34, i8* bitcast ({ i64, [65 x i8] }* @.str.37 to i8*))
   %36 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %31, i32 %35)
   %37 = extractvalue { i32, i1 } %36, 0
   %38 = extractvalue { i32, i1 } %36, 1
@@ -5213,13 +5440,13 @@ ovf.ok.1:
 ovf.ok.2:
   store i32 %37, i32* %failed.addr, align 4
   %39 = load i32, i32* %failed.addr, align 4
-  %40 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.7 to i8*))
-  %41 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.8 to i8*))
+  %40 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.25 to i8*))
+  %41 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.26 to i8*))
   %42 = call %struct.nish_array* @ladder51(%struct.nish_array* %40, %struct.nish_array* %41)
   %43 = call i64 @nish_arena_mark()
   %44 = call i8* @toHex(%struct.nish_array* %42)
   %45 = call i8* @nish_arena_keep(i64 %43, i8* %44)
-  %46 = call i32 @check(i8* bitcast ({ i64, [40 x i8] }* @.str.20 to i8*), i8* %45, i8* bitcast ({ i64, [65 x i8] }* @.str.9 to i8*))
+  %46 = call i32 @check(i8* bitcast ({ i64, [40 x i8] }* @.str.38 to i8*), i8* %45, i8* bitcast ({ i64, [65 x i8] }* @.str.27 to i8*))
   %47 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %39, i32 %46)
   %48 = extractvalue { i32, i1 } %47, 0
   %49 = extractvalue { i32, i1 } %47, 1
@@ -5228,13 +5455,13 @@ ovf.ok.2:
 ovf.ok.3:
   store i32 %48, i32* %failed.addr, align 4
   %50 = load i32, i32* %failed.addr, align 4
-  %51 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.11 to i8*))
-  %52 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.12 to i8*))
+  %51 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.29 to i8*))
+  %52 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.30 to i8*))
   %53 = call %struct.nish_array* @ladder51(%struct.nish_array* %51, %struct.nish_array* %52)
   %54 = call i64 @nish_arena_mark()
   %55 = call i8* @toHex(%struct.nish_array* %53)
   %56 = call i8* @nish_arena_keep(i64 %54, i8* %55)
-  %57 = call i32 @check(i8* bitcast ({ i64, [41 x i8] }* @.str.21 to i8*), i8* %56, i8* bitcast ({ i64, [65 x i8] }* @.str.13 to i8*))
+  %57 = call i32 @check(i8* bitcast ({ i64, [41 x i8] }* @.str.39 to i8*), i8* %56, i8* bitcast ({ i64, [65 x i8] }* @.str.31 to i8*))
   %58 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %50, i32 %57)
   %59 = extractvalue { i32, i1 } %58, 0
   %60 = extractvalue { i32, i1 } %58, 1
@@ -5243,13 +5470,13 @@ ovf.ok.3:
 ovf.ok.4:
   store i32 %59, i32* %failed.addr, align 4
   %61 = load i32, i32* %failed.addr, align 4
-  %62 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.15 to i8*))
-  %63 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.16 to i8*))
+  %62 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.33 to i8*))
+  %63 = call %struct.nish_array* @fromHex(i8* bitcast ({ i64, [65 x i8] }* @.str.34 to i8*))
   %64 = call %struct.nish_array* @ladder51(%struct.nish_array* %62, %struct.nish_array* %63)
   %65 = call i64 @nish_arena_mark()
   %66 = call i8* @toHex(%struct.nish_array* %64)
   %67 = call i8* @nish_arena_keep(i64 %65, i8* %66)
-  %68 = call i32 @check(i8* bitcast ({ i64, [46 x i8] }* @.str.22 to i8*), i8* %67, i8* bitcast ({ i64, [65 x i8] }* @.str.17 to i8*))
+  %68 = call i32 @check(i8* bitcast ({ i64, [46 x i8] }* @.str.40 to i8*), i8* %67, i8* bitcast ({ i64, [65 x i8] }* @.str.35 to i8*))
   %69 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %61, i32 %68)
   %70 = extractvalue { i32, i1 } %69, 0
   %71 = extractvalue { i32, i1 } %69, 1
@@ -5261,7 +5488,7 @@ ovf.ok.5:
   %73 = call i64 @nish_arena_mark()
   %74 = call i8* @iterate(i32 1000, i1 true)
   %75 = call i8* @nish_arena_keep(i64 %73, i8* %74)
-  %76 = call i32 @check(i8* bitcast ({ i64, [48 x i8] }* @.str.23 to i8*), i8* %75, i8* bitcast ({ i64, [65 x i8] }* @.str.19 to i8*))
+  %76 = call i32 @check(i8* bitcast ({ i64, [48 x i8] }* @.str.41 to i8*), i8* %75, i8* bitcast ({ i64, [65 x i8] }* @.str.37 to i8*))
   %77 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %72, i32 %76)
   %78 = extractvalue { i32, i1 } %77, 0
   %79 = extractvalue { i32, i1 } %77, 1
@@ -5270,8 +5497,15 @@ ovf.ok.5:
 ovf.ok.6:
   store i32 %78, i32* %failed.addr, align 4
   %80 = load i32, i32* %failed.addr, align 4
+  %81 = call i32 @checkEncode51()
+  %82 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %80, i32 %81)
+  %83 = extractvalue { i32, i1 } %82, 0
+  %84 = extractvalue { i32, i1 } %82, 1
+  br i1 %84, label %ovf.fail, label %ovf.ok.7
+
+ovf.ok.7:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %80
+  ret i32 %83
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)

@@ -3256,6 +3256,7 @@ const EQLINES_TESTING = [
   "tests/link/crypto_pki_public_suffix/main.ts",
   "tests/link/crypto_sha3/main.ts",
   "tests/link/crypto_sha3_f64/main.ts",
+  "tests/link/crypto_x25519_ten_limbs/main.ts",
   "tests/link/json_coerce/main.ts",
   "tests/link/json_coerce_differential/main.ts",
   "tests/link/json_coerce_stops/main.ts",

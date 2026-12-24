@@ -6,3 +6,12 @@ ok    five limbs: RFC 7748 §5.2 first vector
 ok    five limbs: RFC 7748 §5.2 second vector
 ok    five limbs: RFC 7748 §6.1 Alice's public key
 ok    five limbs: RFC 7748 §5.2 iterated 1,000 times
+ok    five limbs: p - 1 is itself
+ok    five limbs: p is 0
+ok    five limbs: 2^255 - 1 is 18
+ok    five limbs: limb 1 below the carry
+ok    five limbs: limb 2 below the carry
+ok    five limbs: limb 3 below the carry
+ok    five limbs: limb 4 below the carry
+ok    five limbs: limb 1 at 2^51 carries to limb 4
+ok    five limbs: 2^255 + 5 is 24

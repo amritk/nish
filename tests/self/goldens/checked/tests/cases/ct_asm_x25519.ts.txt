@@ -1034,10 +1034,46 @@ function iterate(times: i32, five: boolean): string -> @iterate
   callee +4:31 ladder51 -> @ladder51
   callee +4:48 ladder -> @ladder
   callee +8:10 toHex -> @toHex
+function encodeLimbs(f0: u64, f1: u64, f2: u64, f3: u64, f4: u64): string -> @encodeLimbs
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: f0 f1 f2 f3 f4
+  calls: fieldEncode51 toHex
+  stackSites=2 stackLocals=2
+  local +0:9 f: u64[] (const)
+  local +1:9 out: u8[] (const)
+  callee +2:3 fieldEncode51 -> @fieldEncode51
+  callee +3:10 toHex -> @toHex
+function checkEncode51(): i32 -> @checkEncode51
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via check
+  calls: check encodeLimbs nish_arena_mark nish_arena_release nish_panic_overflow
+  stackSites=0 stackLocals=0
+  local +0:9 top: u64 (const)
+  local +1:9 less: u64 (const)
+  local +2:9 over: u64 (const)
+  local +3:7 failed: i32 (let)
+  callee +6:5 check -> @check
+  callee +6:42 encodeLimbs -> @encodeLimbs
+  callee +9:5 check -> @check
+  callee +9:33 encodeLimbs -> @encodeLimbs
+  callee +12:5 check -> @check
+  callee +12:42 encodeLimbs -> @encodeLimbs
+  callee +15:5 check -> @check
+  callee +15:49 encodeLimbs -> @encodeLimbs
+  callee +18:5 check -> @check
+  callee +18:49 encodeLimbs -> @encodeLimbs
+  callee +21:5 check -> @check
+  callee +21:49 encodeLimbs -> @encodeLimbs
+  callee +24:5 check -> @check
+  callee +24:49 encodeLimbs -> @encodeLimbs
+  callee +27:5 check -> @check
+  callee +27:59 encodeLimbs -> @encodeLimbs
+  callee +30:5 check -> @check
+  callee +30:42 encodeLimbs -> @encodeLimbs
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via check
-  calls: check fromHex iterate ladder ladder51 nish_arena_mark nish_arena_release nish_panic_overflow toHex
+  calls: check checkEncode51 fromHex iterate ladder ladder51 nish_arena_mark nish_arena_release nish_panic_overflow toHex
   stackSites=0 stackLocals=0
   local +0:7 failed: i32 (let)
   callee +3:5 check -> @check
@@ -1074,3 +1110,4 @@ function main(): i32 -> @nish_main [exported entry]
   callee +75:11 fromHex -> @fromHex
   callee +82:5 check -> @check
   callee +84:7 iterate -> @iterate
+  callee +87:19 checkEncode51 -> @checkEncode51
