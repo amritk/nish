@@ -197,8 +197,9 @@ const INPUTS = {
 /**
  * The inputs a fixture's functions are ever given, where that is narrower than
  * their types, keyed by fixture and then by every function it times. `limbs`
- * narrows each secret `i64[]` to signed limbs of magnitude below 2^limbs and `words` each
- * secret `u64[]` to unsigned limbs below 2^words, and `scalar` masks each secret scalar other than a `boolean`. Out of its domain a
+ * narrows each secret `i64[]` to signed limbs of magnitude below 2^limbs,
+ * `words` narrows each secret `u64[]` to unsigned limbs below 2^words, and
+ * `scalar` masks each secret scalar other than a `boolean`. Out of its domain a
  * function runs on values its module never makes, and a difference there says
  * nothing about the module: CT-13 in docs/security/ct-verification.md is the
  * reading that taught this.
@@ -249,9 +250,9 @@ const DOMAINS = {
  * The `prepare` lines that fill an array's buffer for class `cls`, class 0
  * with the word `fixed`, and narrow it as `narrow` says: `{ limbs }` to signed
  * limbs below 2^limbs, `{ words }` to unsigned ones below 2^words, and nothing
- * for `undefined`. A fixture's function and a domain's control both build their lines
- * here, from one buffer name, so the narrowing a control is timed through is
- * the one the fixture gets.
+ * for `undefined`. A fixture's function and a domain's control both build their
+ * lines here, from one buffer name, so the narrowing a control is timed through
+ * is the one the fixture gets.
  */
 const fillArray = (buffer, bytes, cls, fixed, narrow) => [
   `  ct_fill(${buffer}, ${bytes}, ${cls}, ${fixed});`,
