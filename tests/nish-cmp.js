@@ -35624,28 +35624,6 @@ const DECLARED = [
     changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
     why: "a case new in this change: `JwtVerifier` gains the private method `clearClaims`, which jwt.ll defines and main.ll declares, so the lines after it move",
   })),
-  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
-    "a case new in this change that imports std/crypto: the reference ships the older one, whose secret-handling functions do not run between `ditEnter` and `ditLeave`, so these modules define or declare the body functions between them and their attribute groups renumber (tls.ll also has the bound on the identities `selectTicket` reads)",
-    {
-      "tests/link/crypto_jwt_reuse/main.ts": ["ct.ll", "hmac.ll", "p384.ll"],
-      "tests/link/crypto_pki_dns_constraint/main.ts": ["ct.ll", "hmac.ll", "p384.ll", "rsa-sign.ll"],
-      "tests/link/net_tls_psk_many/main.ts": [
-        "bytes.ll",
-        "ct.ll",
-        "hkdf.ll",
-        "hmac.ll",
-        "main.ll",
-        "mlkem.ll",
-        "net_tls_common_client.ll",
-        "net_tls_record_common_client.ll",
-        "net_tls_resume_client.ll",
-        "record.ll",
-        "rsa-sign.ll",
-        "server.ll",
-        "tls.ll",
-      ],
-    }
-  ),
   // WP70 S2 (#2041): nish/json-recover is a module the seed's standard library lacks.
   ...["bench/std-json-recover.ts", "tests/link/std_json_recover/main.ts"].map((program) => ({
     program,
