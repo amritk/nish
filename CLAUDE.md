@@ -120,10 +120,10 @@ runs `node tests/run.js c-symbols`, which fails on a new libc call until
 ["Changing the runtime"](.claude/selfhost.md#changing-the-runtime)). Each
 unit's `.text` has a ceiling. When an addition does not fit, split the unit
 when the addition is a separate area; otherwise raise its ceiling with a
-measurement. An addition that grows a unit's `.text` moves its ceiling in
-`tests/runtime-budgets.js` (`node tests/run.js budget`) and its row in
-`docs/wp7-runtime.md` in the same PR, with the measurement, so a plan stage
-that edits a runtime file owns both.
+measurement. An addition that grows a unit's `.text` records the measurement
+in its `docs/wp7-runtime.md` row in the same PR, and moves the ceiling in
+`tests/runtime-budgets.js` (`node tests/run.js budget`) only when the growth
+no longer fits, so a plan stage that edits a runtime file owns both files.
 
 A change to `runtime/sqlite/nish-sqlite.c` also runs the `tests/run.js` check
 "sqlite/nish-sqlite.c less sqlite3.c: .text* at -Oz fits the … byte budget"

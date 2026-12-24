@@ -8752,3 +8752,213 @@ and `slice` can only be used when `data` holds a byte past the window, as this
 bench's did. It copies one byte past the caller's window before writing the
 content type over it. The `withCapacity` side would leave plaintext, not
 zeroes, in the output if the cipher ever returned without writing.
+
+## The C runtime as native objects in a speed link (#915)
+
+A `speed` link compiles the C runtime to LLVM bitcode, so full LTO optimises
+the runtime and the program together on every link.
+[#907](https://github.com/amritk/nish/pull/907) timed a link with the runtime
+as native objects instead, but recorded no gate for it. This section runs the
+gates for that option alone, with thin LTO, and with `--lto-partitions`.
+**None of the three replaces what `main` ships.** Each has a faster median
+link, and each makes at least 62 of the 102 counted programs execute more
+instructions.
+
+`main` is `efa6a132`. The other sides are that commit with the patch at the end
+of this section, which is not in the tree. `NISH_LTO_EXP` picks the side: unset
+or `main`, `native`, `native-thin` or `native-parts`. The runtime cache's key
+does not include it, so each side ran with its own `XDG_CACHE_HOME`:
+
+| side | runtime | program | partitions |
+| --- | --- | --- | --- |
+| `main` | bitcode, `-flto` | `-flto` | 1 |
+| native | native objects | `-flto` | 1 |
+| native + thin | native objects | `-flto=thin` | none |
+| native + partitions | native objects | `-flto` | 4 |
+
+`main` links with one partition here because the machine is x86-64.
+`scripts/build.sh` passes `--lto-partitions` only on a target without
+control-flow landing pads, so neither x86-64 nor arm64 gets it. The last side
+forces it on.
+
+### Link time
+
+Seconds for `nish --link --profile speed` of `tests/link/net_relay_f64`, 5
+interleaved rounds with the order changed each round, median (min to max). Cold
+starts with an empty runtime cache; warm has the runtime's objects cached.
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs in a shared container, not pinned
+because a link uses all four; clang and lld 18.1.3. Every binary gave the
+expected output and exit code:
+
+| side | cold s | warm s | binary, bytes |
+| --- | ---: | ---: | ---: |
+| `main` | 16.65 (15.03 to 19.00) | 15.98 (14.75 to 18.34) | 1,146,192 |
+| `main` again | 16.00 (15.23 to 19.80) | 15.16 (14.26 to 18.42) | 1,146,192 |
+| native | 13.81 (13.38 to 16.07) | 12.84 (12.57 to 16.10) | 1,000,824 |
+| native + thin | 7.37 (7.22 to 8.39) | 6.42 (6.30 to 6.57) | 997,240 |
+| native + partitions | 10.80 (10.59 to 13.26) | 10.02 (9.73 to 10.27) | 1,003,048 |
+
+The A-vs-A band, the largest gap in one round between `main` and `main` again,
+was 27.2% cold and 12.1% warm. By medians, native is 1.21x cold, inside that
+band, and 1.24x warm, past it, though its slowest warm link overlaps `main`'s
+range. Native + thin is 2.26x cold and 2.49x warm, and native + partitions
+1.54x and 1.59x, all past the band.
+
+#907's own cold medians, from an older commit in another container and so not
+comparable with this table, were 11.47 s for its base, 9.77 s native, 5.10 s
+native + thin and 7.47 s native + partitions.
+
+### The gates
+
+One pass of each gate for each side, on the same machine as the link table. The
+counts are therefore one round, with no spread:
+
+| gate | `main` | native | native + thin | native + partitions |
+| --- | ---: | ---: | ---: | ---: |
+| `npm run size-report`, `speed` row, bytes | 5,312 | 5,312 | 5,312 | 5,312 |
+| `npm run size-report`, `size` row, bytes | 5,296 | 5,296 | 5,296 | 5,296 |
+| `node bench/run.mjs --instructions --check`, rows over their pin | 20 | 52 | 71 | 68 |
+| programs more than 0.1% above `main` | | 62 | 82 | 84 |
+| programs more than 0.1% below `main` | | 10 | 8 | 6 |
+| programs within 0.1% of `main` | | 30 | 12 | 12 |
+| programs more than 5% above `main` | | 17 | 40 | 19 |
+| median change against `main` | | +0.45% | +3.36% | +1.04% |
+| `node tests/run.js performance` | 542 passed | 542 passed | 542 passed | 542 passed |
+
+- **size-report** does not tell the options apart. Its program, `add`, calls
+  nothing in the runtime, and every row it printed was the same on all four
+  sides. The link table's last column is the only size evidence here.
+- **instructions** exits 1 on every side, `main` included, because the pins
+  were counted on another machine. So compare each side with `main`, counted in
+  the same container: the rows "above", "below" and "within" do. They
+  cover 102 programs. The 103rd row, `self-compile`, runs the same compiler
+  binary on every side. 21 of the programs, counted a second time on each side in
+  unstripped builds, gave the same counts exactly.
+- **performance** passes on every side but does not test the option. The seed
+  links the compiler under test with its own packaged `build.sh`, and the
+  suite links its programs with `clang -O2`, so no link in it reads the patch.
+
+### Where the instructions go
+
+Cachegrind instructions for the whole program, then for one function that carries
+a large part of the change, on unstripped builds. 0 means the function was
+inlined away. These are `node bench/run.mjs --instructions --only <programs>`,
+with `strip_flag` in the patched `scripts/build.sh` emptied for this run only:
+
+| program | side | whole program, `main` | whole program, side | function | `main` | side |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| `builder-loop` | native | 62,358,936 | 98,385,308 (+57.8%) | `nish_str_from_i32` | 0 | 16,286,151 |
+| `std-date` | native | 141,710,238 | 197,522,021 (+39.4%) | `nish_str_from_i32` | 0 | 31,744,000 |
+| `std-failure` | native | 269,911,493 | 362,011,942 (+34.1%) | `nish_arena_release` | 0 | 76,677,117 |
+| `std-gfx-scale` | native | 152,491,729 | 190,030,083 (+24.6%) | `nish_floor` | 0 | 24,906,948 |
+| `await-all-nowait` | native | 46,415,449 | 16,419,763 (-64.6%) | `main` | 46,014,428 | 16,000,521 |
+| `Permute` | native + thin | 222,349,761 | 276,505,536 (+24.4%) | `Permute.permute` | 222,166,000 | 276,326,000 |
+| `crypto-sha512` | native + thin | 87,403,462 | 107,562,494 (+23.1%) | `Sha512Engine.compress` | 74,834,862 | 87,140,748 |
+| `fib` | native + partitions | 339,194,306 | 354,124,802 (+4.4%) | `fib` | 339,041,470 | 353,971,822 |
+
+With native objects, a runtime function the program calls in a loop stays a
+call: LTO can no longer inline it. Thin LTO and partitions then add a cost in
+the program's own code, on programs native alone leaves within 0.1% of `main`,
+such as `Permute` and `fib`. `await-all-nowait` goes the other way, and why its
+loop is shorter without the runtime's bitcode was not looked into.
+
+### What this run does not show
+
+- macOS with ld64, which has no `--lto-partitions`.
+- The GNU ld fallback, for a machine without lld.
+- Any core count other than 4.
+- The `getconf` and `sysctl` fallbacks for the core count. `nproc` answered
+  here.
+- arm64, or a target without landing pads, where `main` does pass
+  `--lto-partitions`. Thin LTO or partitions with the runtime left as bitcode
+  were not run again either; #907 has those.
+- Run time. The gates count instructions, and no program was timed.
+- Any link but `net_relay_f64`'s.
+
+<details><summary>The patch, against <code>scripts/build.sh</code> at <code>efa6a132</code></summary>
+
+```diff
+diff --git a/scripts/build.sh b/scripts/build.sh
+index 098e8dac..90289780 100755
+--- a/scripts/build.sh
++++ b/scripts/build.sh
+@@ -847,6 +847,11 @@ fi
+ # scripts/bootstrap.sh needs. ld64 and GNU ld have no such flag and link as
+ # before, and so does every other profile. The count comes from nproc (Linux),
+ # else getconf (both), else sysctl (macOS).
++exp="${NISH_LTO_EXP:-main}"
++case "$profile" in speed|size) ;; *) exp=main ;; esac
++if [ "$exp" = native-thin ]; then
++  for k in "${!optimise[@]}"; do [ "${optimise[$k]}" != -flto ] || optimise[$k]=-flto=thin; done
++fi
+ lto_parts=()
+ # The speed profile's SLP choice (`slp` above), handed to the LTO code
+ # generator, which clang's driver does not forward -mllvm to. lld and ld64
+@@ -856,7 +861,7 @@ if [ "$profile" = speed ] && { [ "$lld" = 1 ] || [ "$(uname -s)" = Darwin ]; };
+   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+   lto_opts=(-Wl,-mllvm,-slp-vectorize-hor=false)
+ fi
+-if [ "$profile" = speed ] && [ "$lld" = 1 ] && [ "$landing" = 0 ]; then
++if [ "$profile" = speed ] && [ "$lld" = 1 ] && { [ "$landing" = 0 ] || [ "$exp" = native-parts ]; }; then
+   cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
+     sysctl -n hw.ncpu 2>/dev/null || echo 1)
+   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+@@ -880,6 +885,10 @@ compile+=(${optimise[@]+"${optimise[@]}"})
+ # `slp`: they keep LLVM's default, which no bench of theirs was measured off.
+ native_compile=("${compile[@]}")
+ compile+=(${slp[@]+"${slp[@]}"})
++runtime_compile=()
++for flag in "${compile[@]}"; do
++  case "$exp:$flag" in main:*) runtime_compile+=("$flag") ;; *:-flto|*:-flto=thin) ;; *) runtime_compile+=("$flag") ;; esac
++done
+ # A program's modules are .ll alone, and clang warns that a -U it cannot
+ # apply to one went unused, so their compile leaves the FORTIFY pair out.
+ module_compile=()
+@@ -1057,7 +1066,7 @@ sqlite_units() {
+   while IFS= read -r unit; do
+     flags=()
+     for flag in "$@"; do
+-      case "$flag" in -flto) ;; *) flags+=("$flag") ;; esac
++      case "$flag" in -flto|-flto=thin) ;; *) flags+=("$flag") ;; esac
+     done
+     (cd -- "$sqlite_dir" && exec "$CC" "${flags[@]}" "${sqlite_defs[@]}" -I. -c "$unit" -o "$to/${unit%.c}.o") &
+     pids+=("$!")
+@@ -1110,7 +1119,7 @@ gfx_objects() {
+   mkdir -p -- "$work/gfx"
+   flags=()
+   for flag in "$@"; do
+-    case "$flag" in -flto) ;; *) flags+=("$flag") ;; esac
++    case "$flag" in -flto|-flto=thin) ;; *) flags+=("$flag") ;; esac
+   done
+   while IFS= read -r unit; do
+     (cd -- "$gfx_dir" && exec "$CC" "${flags[@]}" -I. -I"$gfx_prefix/include" -c "$unit" -o "$work/gfx/${unit%.c}.o") ||
+@@ -1163,7 +1172,7 @@ if [ -n "$objects_to" ]; then
+   # the first link that compiled it was run in.
+   runtime_dir=$(dirname -- "$runtime")
+   for unit in runtime.c $halves runtime-async.c; do
+-    (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
++    (cd -- "$runtime_dir" && exec "$CC" "${runtime_compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
+     pids+=("$!")
+   done
+   join_jobs || { echo "error: the runtime did not compile" >&2; exit 1; }
+@@ -1233,6 +1242,17 @@ case "$profile" in
+   speed|size)
+     # A link of --runtime-from objects compiles nothing, so it takes no `slp`.
+     if [ -n "$objects_from" ]; then slp=(); fi
++    if [ "$exp" != main ] && [ -z "$objects_from" ]; then
++      make_work
++      for k in "${!inputs[@]}"; do
++        case "${inputs[$k]##*/}" in
++          runtime.c|runtime-*.c)
++            "$CC" "${runtime_compile[@]}" -c "${inputs[$k]}" -o "$work/exp-$k.o" &
++            pids+=("$!"); inputs[$k]="$work/exp-$k.o" ;;
++        esac
++      done
++      join_jobs || { echo "error: the runtime did not compile" >&2; exit 1; }
++    fi
+     "$CC" "${common[@]}" "${optimise[@]}" ${slp[@]+"${slp[@]}"} ${lto_parts[@]+"${lto_parts[@]}"} ${lto_opts[@]+"${lto_opts[@]}"} \
+       "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
+   wasm|wasm-host)
+```
+
+</details>
