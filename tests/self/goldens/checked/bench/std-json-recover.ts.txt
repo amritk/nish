@@ -146,14 +146,18 @@ function jsonRecoverErrorName(code: i32): string -> @nish.jsonRecoverErrorName [
 function inNoCharacter(b: i32): boolean -> @nish.inNoCharacter
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function follower(b: i32): i32 -> @nish.follower
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function JsonRecoverReader.constructor(this: JsonRecoverReader): void -> @nish.JsonRecoverReader.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
-  calls: nish.inNoCharacter nish_array_grow nish_panic_slice nish_str_new
+  calls: nish.follower nish.inNoCharacter nish_array_grow nish_panic_slice nish_str_new
   pointer this: size=280 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +0:11 all: u8[] (const)
   local +1:14 b: i32 (let)
   callee +6:11 inNoCharacter -> @nish.inNoCharacter
+  callee +11:23 follower -> @nish.follower
   local +21:14 b: i32 (let)
   callee +22:11 inNoCharacter -> @nish.inNoCharacter
 function JsonRecoverReader.read(this: JsonRecoverReader, text: string, doc: JsonDocument): i32 -> @nish.JsonRecoverReader.read [exported method]
