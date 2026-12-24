@@ -6,8 +6,9 @@ portable runs more than 1.5x behind the fastest portable twin. This page is that
 analysis, read against the table recorded with it (Intel Xeon @ 2.30GHz, 4 CPUs,
 Nish 0.42.0, OpenSSL 3.0.13, Go 1.26.0, rustc 1.97.0). Its figures are that
 table's; a figure computed from it is marked *derived*. A cause named here is
-what the code does, read from `std/crypto/`; none of the fixes suggested was
-built or timed.
+what the code did, read from `std/crypto/` at the time; none of the fixes
+suggested had been built or timed then. X25519's has been since, and
+[its section](#x25519) says what it gave.
 
 **Which twin is portable.** The verdict column divides by the fastest of
 OpenSSL portable, Go purego and Rust soft. The OpenSSL column masks the vector
@@ -84,25 +85,30 @@ column is against OpenSSL's scalar assembly. Two things in
 
 ## X25519
 
-`std/crypto/x25519.ts` keeps a field element as ten signed limbs of 26 and 25
-bits in `i64`: a multiply is a hundred `i64` products, "no wide arithmetic". A
-five-limb, 51-bit representation (OpenSSL's fe51, named in the table's notes)
-needs twenty-five products, but each is 64 × 64 → 128: the `mulHigh` builtin
-(WP41) gives the high half, and this module does not use it yet. `f25519Mul` also allocates a ten-limb `doubled` array on
-every call, and a ladder makes about fourteen temporaries. `x25519Base` is the
-same 255-step ladder from u = 9, with no precomputed table, which is why it
-runs at the same rate as `x25519` (12,486 and 12,506 op/s) while Rust's table
-base multiply runs at 84,357.
+**Built since, in WP41 S2.** When the table above was recorded,
+`std/crypto/x25519.ts` kept a field element as ten signed limbs of 26 and 25
+bits in `i64`, a hundred `i64` products to a multiply, and allocated on every
+one. Where the target has a wide multiply (x86-64 and AArch64) the ladder now
+runs on five 51-bit limbs, twenty-five products of 64 × 64 → 128 through the
+`mulHigh` builtin, and allocates its field elements once. That is 2.35x to
+2.36x the op/s at the minimum over two runs, and level with OpenSSL's portable
+build inside the noise band
+([the measurement](BENCHMARKS.md#x25519-on-five-51-bit-limbs-wp41-s2)). wasm32
+and Node keep the ten limbs, where a wide product would be four narrow ones, so
+nothing changed there.
 
-*Not built:* take the per-call allocations out of the field code, and move it
-to five 51-bit limbs on `mulHigh`, the larger lever; the builtin exists, and
-the port is not written.
+`x25519Base` is still the same 255-step ladder from u = 9, with no precomputed
+table, so it runs at about the rate of `x25519` while Rust's table base multiply
+is 3.547x ahead of it.
+
+*Not built:* a precomputed table for `x25519Base`, and taking the per-call
+allocations out of the ten-limb field.
 
 ## Ed25519
 
 Ed25519 is the furthest behind, and the cause is in the shape of the
-algorithms in `std/crypto/ed25519.ts`, not only in the field code it shares
-with X25519:
+algorithms in `std/crypto/ed25519.ts`, not only in the ten-limb field code it
+takes from `std/crypto/x25519.ts` (the five-limb field is X25519's alone):
 
 - **Sign** multiplies the base point with `ed25519BaseMult`, which is
   `ed25519ScalarMult` of `ed25519Base()`: a fixed 4-bit signed window that
