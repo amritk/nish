@@ -62499,6 +62499,45 @@ if (!only || "std_random_reversed".includes(only)) {
   }
 }
 
+// `Suite.eqLines` numbers the line that differs: under the prelude an `i64` is
+// a BigInt and an `i32` a number, so arithmetic that mixes the two throws there
+// and nowhere natively. The program fails on purpose, and both runs must report
+// the same line and exit 1. It is written out rather than read from
+// `tests/link/std_testing_fail`, whose import has no extension, which Node does
+// not resolve.
+if (!only || "std_testing_node".includes(only)) {
+  const dir = path.join(buildDir, "std_testing_node") + path.sep
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(dir, "lines.ts")
+  fs.writeFileSync(
+    entry,
+    'import { Suite } from "nish/testing";\n\n' +
+      "export const main = (): number => {\n" +
+      '  const t = new Suite("lines");\n' +
+      '  t.eqLines("differs", ["a", "b"], ["a", "c"]);\n' +
+      "  return t.done();\n};\n"
+  )
+  const reported = (r) => r.status === 1 && r.stdout.includes('line 2: expected "c", got "b"')
+  const run = runUnderPrelude(entry, [], "main", NATIVE_RUN_LIMIT)
+  check("std_testing_node: eqLines reports the differing line under the Node prelude", reported(run), shown(run))
+  if (HAS_CLANG) {
+    const exe = path.join(dir, "app")
+    const built = spawnNish([entry, "-o", dir, "--link", exe, ...linkProfile("std_testing_node")], {
+      cwd: root,
+      encoding: "utf8",
+      ...NATIVE_RUN_LIMIT,
+    })
+    const native = built.status === 0 ? spawnSync(exe, [], { cwd: root, encoding: "utf8", ...NATIVE_RUN_LIMIT }) : built
+    check(
+      "std_testing_node: the native build prints what the Node prelude prints",
+      reported(native) && native.stdout === run.stdout && native.stderr === run.stderr,
+      `--- native\n${shown(native)}\n--- node\n${shown(run)}`
+    )
+  } else {
+    skip("skipped: std_testing_node: no clang, so the eqLines program is not built natively")
+  }
+}
+
 // `nish/term` does no I/O, so a frame and a key decode are pure functions of
 // what was drawn or fed, and a program that prints them prints the same bytes
 // under runtime/nish.mjs as compiled. The comparison is of bytes, not decoded
