@@ -48,6 +48,9 @@
 # ref32-macos: a compact class's based ref32 link (any target but
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
+# cross-macos: `nish --link --target` for the other macOS architecture, on a
+#       macOS runner, checked with lipo. It runs for the Release PR and the
+#       release, not for what an ordinary pull request changes in the code.
 # lint: the typecheck (`npm run check`, once per push rather than once per
 #       shard), package-lock.json against package.json with no registry
 #       involved, `npm run lint` when package.json defines it (no-op
@@ -60,14 +63,15 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       macos-keychain, ref32-macos, fuzz-smoke, postgres-live and
+#       macos-keychain, ref32-macos, cross-macos, fuzz-smoke, postgres-live and
 #       windows-native are then skipped by their own `if:`, before they take a
 #       machine.
 #       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
-#       ref32-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
+#       ref32-macos, cross-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
 #       windows-native and postgres-live, unless it changes the code only that
-#       job runs, and the aarch64 rows of bootstrap and nish-cmp-elision, to
-#       the Release PR and the release, which run every lane and row
+#       job runs (cross-macos has no such exception), and the aarch64 rows of
+#       bootstrap and nish-cmp-elision, to the Release PR and the release, which
+#       run every lane and row
 #       (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples are skipped too, but
 #       only for a pull request every changed path of which the suite never
@@ -198,6 +202,7 @@ jobs:
       sha256_macos: ${{ steps.scope.outputs.sha256_macos }}
       macos_keychain: ${{ steps.scope.outputs.macos_keychain }}
       ref32_macos: ${{ steps.scope.outputs.ref32_macos }}
+      cross_macos: ${{ steps.scope.outputs.cross_macos }}
       fuzz: ${{ steps.scope.outputs.fuzz }}
       postgres: ${{ steps.scope.outputs.postgres }}
       gfx: ${{ steps.scope.outputs.gfx }}
@@ -2212,6 +2217,66 @@ jobs:
           grep -E '^PASS  compact: the -g debug build of compact_list links$' "$log"
           grep -E '^FAIL  compact: lldb with tools/lldb/ref32\.py follows a link chain to null$' "$log"
 
+  # WP78 S2: `nish --link --target` for the other macOS architecture, against
+  # the SDK xcrun names. The `test` job reads the compiler's arguments through
+  # stand-ins on Linux; this job links the Mach-O and asks lipo what it holds.
+  # It is a release check: its lane has no `pullRequestPaths`, so a pull request
+  # runs it only with `ci:full` or by editing this job.
+  cross-macos:
+    name: cross link (macos-latest)
+    needs: scope
+    if: needs.scope.outputs.cross_macos != 'false'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      # The `test` job's macOS install step, word for word.
+      - name: Install LLVM 18 + lld (macOS)
+        timeout-minutes: 10
+        uses: ./.github/actions/brew-install
+        with:
+          formulae: llvm@18
+
+      - name: Put LLVM 18 on PATH (macOS)
+        run: |
+          prefix="$(brew --prefix llvm@18)"
+          # Homebrew's llvm@18 bundles lld (ld.lld, wasm-ld). If a build ever
+          # drops it, fall back to the standalone formula.
+          if [ ! -x "$prefix/bin/wasm-ld" ]; then brew install lld; fi
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      # tests/run.js links its stage1 with the seed before any section runs.
+      - name: Fetch the seed
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      - name: The compiler under test
+        uses: ./.github/actions/compiler-cache
+
+      # Without clang, xcrun or lipo the Mach-O case is skipped, so a SKIP is a
+      # failure here.
+      - name: Link for the other macOS architecture
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/cross-link.log"
+          node tests/run.js cross_link | tee "$log"
+          grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?\.$' "$log"
+          grep -E '^PASS  cross_link: --link --target (x86_64|aarch64)-apple-darwin links a Mach-O for (x86_64|arm64) alone$' "$log"
+          if grep -E '^SKIP  ' "$log"; then exit 1; fi
+
   # WP89 S3: runtime/gfx/ against the SDL3 and wgpu-native that
   # scripts/fetch-gfx.sh pins, built here from their checked downloads (no
   # cache: a restored build/gfx/ would skip the sha256 check). The triangle
@@ -2820,6 +2885,7 @@ jobs:
       - sha256-macos
       - macos-keychain
       - ref32-macos
+      - cross-macos
       - gfx
       - gfx-macos
       - gfx-windows-link
