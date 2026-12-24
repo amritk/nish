@@ -112,15 +112,15 @@ stages:
     title: CI S8 — re-measure the nish/sqlite link cost after the adapter change
     goal: docs/sqlite-cursor.md has a row measured at a commit main can reach that contains 9996c9b1, for both profiles, cold and cached, with 5 or more interleaved rounds, each side's median and spread, the A-vs-A band and the CPU model string.
     verification: node scripts/gen-reference.mjs --check && node docs/check-links.mjs
-    status: pending
+    status: done
     issue: 1822
     todos:
       - id: s8-measure
         content: Repeat the design note's link-cost measurement of the same program on current main for debug and speed, cold and cached, in 5 or more interleaved rounds — see CI S8 — re-measure the nish/sqlite link cost
-        status: pending
+        status: done
       - id: s8-row
         content: Add the row naming the commit and CPU model to "The build decision" in docs/sqlite-cursor.md with the medians, spreads and A-vs-A band, and say if the cold link left the recorded spread — see CI S8 — re-measure the nish/sqlite link cost
-        status: pending
+        status: done
   - id: s9-link-lto-record
     title: CI S9 — decide what the speed-link-lto record still owes
     goal: The native-runtime-objects option has performance, size-report and instruction figures (alone, +thin, +partitions) in docs/BENCHMARKS.md, both READMEs name lld's --lto-partitions, and the record lists what is untested.
@@ -129,21 +129,21 @@ stages:
     issue: 915
     todos:
       - id: s9-native-objects
-        content: "Option 1: measure the native-runtime-objects option, alone and with lld partitions, on the performance section, the instruction counts and the size report, and add the figures to docs/BENCHMARKS.md with the untested list (macOS ld64, the GNU ld fallback, core counts other than 4, the getconf and sysctl fallbacks), and name --lto-partitions in README.md and std/README.md — see CI S9 — decide what the speed-link-lto record still owes"
+        content: "Option 1: measure the native-runtime-objects option, alone and with lld partitions, on the performance section, the instruction counts and the size report, and add the figures to docs/BENCHMARKS.md with the untested list (macOS ld64, the GNU ld fallback, core counts other than 4, the getconf and sysctl fallbacks), and name --lto-partitions in README.md (the clang and lld line) and std/README.md (the speed and size link flags; only speed under lld gets partitions) — see CI S9 — decide what the speed-link-lto record still owes"
         status: pending
   - id: s10-bench-reporting
     title: CI S10 — close the stdlib-microbench reporting gaps
     goal: sha256-block has an instruction-count mode like the other benches, and the jwt-verify and sha256-block READMEs each keep a ranked list of next candidates.
     verification: node bench/sha256-block/run.mjs --instructions --rounds 1 && npm run lint
-    status: pending
+    status: done
     issue: 1195
     todos:
       - id: s10-sha-instructions
         content: Add a cachegrind --instructions mode to bench/sha256-block/run.mjs matching bench/http1-request/run.mjs; the verification command fails today with "unknown option --instructions" and must pass after — see CI S10 — close the stdlib-microbench reporting gaps
-        status: pending
+        status: done
       - id: s10-ranked-lists
         content: Add a ranked next-candidates section to bench/jwt-verify/README.md and bench/sha256-block/README.md — see CI S10 — close the stdlib-microbench reporting gaps
-        status: pending
+        status: done
   - id: s11-console-log-write
     title: CI S11 — stop console.log interleaving between prefork workers
     goal: Two workers printing one line each on a shared pipe never interleave, because console.log emits its text and newline in one write(2) or writev(2).
@@ -230,7 +230,7 @@ Make expensive checks cheaper without weakening one: no check is dropped, skippe
 
 **Owns:** `tests/shard-costs.json`, `tests/runner-costs.json`, `scripts/shard-costs.mjs`, `tests/nish/run.ts`, `docs/wp10-ci.md`
 
-**Held** until #3846's s5-corpus-guide (#3891) and s6-emit-schema merge: they own both cost files. `docs/wp10-ci.md` is also in #3621's s20.
+**Held** until #3964 is closed (the owner's decision on #1466, 2026-12-24). The stage is then planned again, for the pull request target only; nothing here is built before that.
 
 The PR says `Part of #1466` and `Part of #3684`: it cannot claim the `main` target.
 
@@ -279,7 +279,7 @@ Method: link `tests/link/sqlite_link/main.ts` with `--link`, debug and speed, on
 
 ## CI S9 — decide what the speed-link-lto record still owes
 #915. Criterion 1: ThinLTO and native runtime objects lack performance and size-report figures. In #907's body (there is no design note in the repo), native runtime objects linked in 9.61 s cold and gave a 738400 B executable, against 8.16 s and 931576 B for the partitions option that was taken.
-Criterion 4 is settled on main. `README.md` no longer has the old line about link flags. `std/README.md` (now line 422) says "link with `-flto -Wl,--gc-sections`", which is still true. `docs/ARCHITECTURE.md` names `-Wl,--lto-partitions=<cores>` in the speed profile row.
+Criterion 4 is settled on main. `README.md` no longer has the old line about link flags. `std/README.md` (now line 434) says "link with `-flto -Wl,--gc-sections`", which is still true. `docs/ARCHITECTURE.md` names `-Wl,--lto-partitions=<cores>` in the speed profile row.
 Criterion 6 asks for a merged `Measured:` trailer. That cannot be edited in history, as #1195 item 2, so it is dropped. Also unexercised: macOS ld64, the GNU ld fallback, core counts other than 4.
 
 **Owns:** `docs/BENCHMARKS.md`, `README.md`, `std/README.md`
@@ -290,13 +290,15 @@ The owner's answer on #915. Run the performance, size-report and instruction gat
 
 "Once" means one pass of each gate per option. Each table still has 5 or more interleaved rounds, each side's median and spread, the A-vs-A band and the CPU model. `scripts/build.sh` has no switch for native runtime objects (only SQLite and gfx use `native_compile`), so the worker measures with an uncommitted edit of it and records that patch in the section. PRs #3544 and #3527 also edit `docs/BENCHMARKS.md`.
 
-**Held** while other runs hold its files: `docs/BENCHMARKS.md` (#3621's s17; PRs #3527, #3544, #3836, #3857) and `std/README.md` (#3908's s1 to s5; PRs #3670, #3758, #3763).
+**Not held.** The owner decided on #915 on 2026-12-24 that this stage runs in the next run, without waiting for #3621, #3908 or #1466. The run adds its own section to each document. Conflicts with the open PRs on these files (#3527, #3544, #3836, #3857, #3670, #3758, #3763), and retaking the figures if other work changes the link options, are accepted. So the new `docs/BENCHMARKS.md` section goes at the end of the file and edits no other section, and each README edit is as small as the sentence it changes.
+
+The three gates are `node tests/run.js performance`, `bench --instructions` and `npm run size-report`. Any figure copied from #907 is marked as from #907 and is not mixed into the new table. A gate that the experimental build cannot run is recorded as not run, with the reason, and never filled in from another option.
 
 ## CI S10 — close the stdlib-microbench reporting gaps
 #1195 items 1 and 3. `bench/jwt-verify/run.mjs` now prints max and spread, so that part is done. Still open: `bench/sha256-block/run.mjs` has no instruction-count mode (it answers "unknown option" to anything but `--rounds`, `--binary`, `--cpu`, `--avx2`, `--validate` and `--variant`). The jwt-verify README has "Not pursued" and "Built and dropped" sections but no ranked list, and the sha256-block README has none. Item 2 (band figures in past `Measured:` trailers) cannot be edited in history and is dropped. Items 4 and 6 were done per the triage comment (std_cli_args timing, closed PR).
 `bench/README.md` is not owned: PRs #3670, #3836 and #3857 edit it, and its entries for both benches stay true.
 
-**Held** while #3621's pending s17-cross-lto owns `bench/**`. That row waits on WP94, which has no run yet.
+Merged in run 2 (#3921 and #3959 carry CI S8 and CI S10).
 
 **Owns:** `bench/sha256-block/**`, `bench/jwt-verify/README.md`
 
