@@ -283,7 +283,6 @@ cases/ctor_empty_init_basic added after R6: no rewriter to freeze it with
 cases/ctor_empty_init_param added after R6: no rewriter to freeze it with
 cases/ctor_empty_init_reads added after R6: no rewriter to freeze it with
 cases/ctor_empty_init_tag added after R6: no rewriter to freeze it with
-cases/dbg_dyn added after R6: no rewriter to freeze it with
 cases/dbg_fnarg_arrow added after R6: no rewriter to freeze it with
 cases/dbg_map_get added after R6: no rewriter to freeze it with
 cases/dbg_map_iter added after R6: no rewriter to freeze it with
@@ -322,6 +321,7 @@ cases/deterministic_bits added after R6: no rewriter to freeze it with
 cases/deterministic_parse added after R6: no rewriter to freeze it with
 cases/dyn_argument_kept added after R6: no rewriter to freeze it with
 cases/dyn_async added after R6: no rewriter to freeze it with
+cases/dyn_debug_info added after R6: no rewriter to freeze it with
 cases/dyn_eq added after R6: no rewriter to freeze it with
 cases/dyn_eq_one added after R6: no rewriter to freeze it with
 cases/dyn_member_direct added after R6: no rewriter to freeze it with

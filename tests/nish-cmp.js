@@ -35686,11 +35686,11 @@ const DECLARED = [
   // WP60 S2: every program that imports `Dyn`, from `nish:dyn`, a module new in this change.
   ...[
     "docs/cookbook/dyn-dispatch.ts",
-    "tests/cases/dbg_dyn.ts",
     "tests/cases/dyn_argument_kept.ts",
     "tests/cases/dyn_async.ts",
     "tests/cases/dyn_builder_header.ts",
     "tests/cases/dyn_call.ts",
+    "tests/cases/dyn_debug_info.ts",
     "tests/cases/dyn_eq.ts",
     "tests/cases/dyn_eq_one.ts",
     "tests/cases/dyn_escape_a.ts",

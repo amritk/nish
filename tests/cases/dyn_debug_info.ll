@@ -142,7 +142,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 !llvm.dbg.cu = !{!0}
 !llvm.module.flags = !{!2, !3, !86, !87, !88, !89, !90}
 !0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, producer: "nish <version>", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug)
-!1 = !DIFile(filename: "<root>/tests/cases/dbg_dyn.ts", directory: ".")
+!1 = !DIFile(filename: "<root>/tests/cases/dyn_debug_info.ts", directory: ".")
 !2 = !{i32 7, !"Dwarf Version", i32 5}
 !3 = !{i32 2, !"Debug Info Version", i32 3}
 !4 = distinct !DICompositeType(tag: DW_TAG_structure_type, name: "Square", file: !1, line: 10, size: 32, align: 32, elements: !8)
