@@ -1290,9 +1290,9 @@ class ServeConns {
     const n: i32 = pollWait(this.loop, this.readyFds, 0)
     const now: i64 = monotonicNanos()
     this.turnAt = now
-    // One reading of each clock stamps the reads below, where the carrier
-    // would take both for every connection. No handler runs before the tick
-    // is let go at the end of the turn, so a stamp is late by the reads alone.
+    // One reading of each clock stamps the reads and sends below, where the
+    // carrier would take both for every connection. No handler runs before the
+    // tick is let go at the end of the turn, so a stamp is early by them alone.
     this.server.tick(now)
     this.pinDate()
     let woken: boolean = false
@@ -1535,7 +1535,7 @@ class ServeConns {
         return
       }
     }
-    // A send of its own, stamped from the clock like any outside `flush`.
+    // A send of its own, stamped from the clock, or in `turn` from its reading.
     const sends: boolean = conn.wantsWrite()
     this.settle(s, conn)
     if (sends) {

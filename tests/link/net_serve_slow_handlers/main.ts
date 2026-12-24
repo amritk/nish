@@ -124,10 +124,10 @@ async function linger(port: i32): Promise<void> {
 }
 
 /**
- * `headTimeout` of a head pipelined behind a large answer counts from that
- * answer's send. `/big` fills over half the output buffer, so it is sent
- * before the next head is begun; behind a small answer nothing is sent by then, and
- * the head still counts from before the handler ran (SERVE-22, open).
+ * `headTimeout` of a head pipelined behind a held write counts from that
+ * write's send. `/big` does not fit the output buffer, so it is sent before
+ * the next head is begun; behind an answer that fits, even one over half the
+ * buffer, the head still counts from before the handler ran (SERVE-22, open).
  */
 async function head(port: i32): Promise<void> {
   const c: Conn = new Conn(131072)
