@@ -35279,6 +35279,50 @@ const DECLARED = [
     changelog: "gzip header and text replacement cost",
     why: "a case new in this change: it sets `decodeContent` on `HttpOptions`, which the reference's nish/net/fetch does not have, so only the candidate compiles it",
   },
+  // std/regex.ts: `Regex.vm` takes the end the search found as its last parameter, where the reference's takes a boolean,
+  // and `Regex` counts its visits, so the class has one more field and `addThread` writes it.
+  {
+    changelog: "end a regex search's group pass where the match ends",
+    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, and `Regex` has a visit counter that `addThread` writes, so a module that imports nish/regex declares the three so, and a C header that prints the class prints its fields so; those lines are the only ones this excuses",
+    undo: (text) =>
+      text
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.vm\([^\n]*, i32 noundef), i32 noundef\)( #\d+)?$/gm,
+          "$1, i1 noundef zeroext)$2",
+        )
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.addThread\(%struct\.Regex\* noundef nonnull) align/gm,
+          "$1 readonly align",
+        )
+        .replace(
+          /^(%struct\.Regex = type \{[^\n]*?), double, double, i32, i32, i32,/gm,
+          "$1, i32, double, double, i32,",
+        )
+        .replace(
+          /^( {2}double innerWaste;\n {2}double innerGain;\n)( {2}int32_t dPrefOff;\n)( {2}int32_t \w+;\n) {2}uint32_t visits;\n/gm,
+          "$2$1$3",
+        ),
+  },
+  ...[
+    "src/analysis/fill-dead.ts",
+    "src/features/builder/check.ts",
+    "src/features/builder/emit.ts",
+    "src/features/builder/report.ts",
+    "src/tools/schema/constraints.ts",
+    "src/tools/schema/emit.ts",
+    "docs/cookbook/json-constraints.ts",
+    "bench/std-json-constraints.ts",
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    "tests/link/json_check_threads/main.ts",
+    "tests/link/json_constraints/main.ts",
+    "tests/link/schema_refs/main.ts",
+  ].map((program) => ({
+    program,
+    file: "regex.ll",
+    changelog: "end a regex search's group pass where the match ends",
+    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+  })),
 ]
 
 /**

@@ -321,3 +321,17 @@ PASS  1025 groups
 PASS  500 groups compile
 PASS  a backtrack stack past the slot table
 regex: 322 passed, 0 failed, 0 skipped
+PASS  exec from inside a word character
+PASS  exec from inside a word character: end
+PASS  exec from inside a line separator
+PASS  exec from inside a line separator: group
+regex, from inside a character: 4 passed, 0 failed, 0 skipped
+PASS  counted repeat: test visits an instruction at most twice a character
+PASS  nested counted repeats: test visits an instruction at most twice a character
+PASS  counted repeat: exec visits an instruction at most 16 times a character
+PASS  three marked levels: exec visits an instruction at most 16 times a character
+PASS  a group costs what the match is long, not what the search read
+regex, steps: 5 passed, 0 failed, 0 skipped
+PASS  nested counted repeats: test costs in proportion to the text
+PASS  nested counted repeats: exec costs in proportion to the text
+PASS  nested counted repeats: exec costs in proportion to the copies
