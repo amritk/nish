@@ -5,7 +5,8 @@
  * and `nish/net/webtransport`, with the same caps, timeouts, close codes and
  * reasons.
  *
- *     const relay = new Relay(config, quicConfig, fd, verifier, entropy);
+ *     const opened = openRelay(config, quicConfig, fd, verifier, entropy);
+ *     // an `Err` names the cap out of range; `opened.value` is the relay
  *     // each time round the loop, `now` monotonic and `wall` Unix, both milliseconds:
  *     const signalled: boolean = relay.step(now, wall, key, grantKey, relay.timeout(now));
  *
@@ -87,7 +88,7 @@ import { write } from "nish:io"
 import { Secret } from "nish:secret"
 import { H3_ALPN, H3_ERROR, H3_NEED_MORE, H3_REQUEST, Http3Config } from "nish/net/http3"
 import { h3Count } from "nish/net/http3-frame"
-import { Http3Server, Http3Wheel, H3_SERVER_WHEEL } from "nish/net/http3-server"
+import { Http3Server, Http3Wheel, H3_SERVER_WHEEL, openHttp3Server } from "nish/net/http3-server"
 import { QuicServerConfig } from "nish/net/quic"
 import { quicPacketCopy } from "nish/net/quic-packet"
 import { QUIC_RECOVERY_DEFAULT } from "nish/net/quic-recovery"
@@ -99,6 +100,7 @@ import {
   WT_STREAM,
   WebTransport,
   WebTransportConfig,
+  openWebTransport,
 } from "nish/net/webtransport"
 import {
   CLOSE_IDLE,
@@ -122,7 +124,7 @@ import {
   relayEncodeStats,
 } from "./frame"
 import { GRANT_OK, GrantVerifier, RelayGrant } from "./grant"
-import { RELAY_PEER_KEY, RelayPeers } from "./peers"
+import { RELAY_PEER_KEY, RelayPeers, openRelayPeers } from "./peers"
 
 /** QUIC's idle timeout, main.rs's `max_idle_timeout`. */
 export const RELAY_QUIC_IDLE: i64 = 30000
@@ -176,11 +178,79 @@ export class RelayConfig {
   verbose: boolean = true
 }
 
-/** Panics unless `value` lies in `[low, high]`: a cap out of range is the program's mistake. */
-const relayCheck = (what: string, value: i64, low: i64, high: i64): void => {
-  if (value < low || value > high) {
-    panic(`Relay: ${what} of ${value}, outside ${low} to ${high}`)
+/** Why `value` is outside `[low, high]`, or "" when it lies inside. */
+const relayCheck = (what: string, value: i64, low: i64, high: i64): string =>
+  value < low || value > high ? `Relay: ${what} of ${value}, outside ${low} to ${high}` : ""
+
+/** The first cap of `config` out of range, or a path that does not start with /, as a message; "" when none is. */
+const relayConfigFault = (config: RelayConfig): string => {
+  const faults: string[] = [
+    relayCheck("maxSessions", toI64(config.maxSessions), 1, 65536),
+    relayCheck("spareSlots", toI64(config.spareSlots), 0, 4096),
+    relayCheck("maxSessions + spareSlots", toI64(config.maxSessions) + toI64(config.spareSlots), 1, 65536),
+    relayCheck("maxPerPeer", toI64(config.maxPerPeer), 1, toI64(config.maxSessions)),
+    relayCheck("maxDatagramsPerSecond", toI64(config.maxDatagramsPerSecond), 1, 1000000),
+    relayCheck("helloTimeout", config.helloTimeout, 1, RELAY_QUIC_IDLE),
+    relayCheck("idleTimeout", config.idleTimeout, 1, RELAY_QUIC_IDLE),
+    relayCheck("statsInterval", config.statsInterval, 1, RELAY_KEEP_ALIVE),
+  ]
+  for (const fault of faults) {
+    if (fault.length > 0) {
+      return fault
+    }
   }
+  const path: string = config.path
+  // biome-ignore lint/style/useExplicitLengthCheck: `< 1` is the form that proves `charCodeAt(0)` below; the prover does not read `=== 0`
+  if (path.length < 1 || path.charCodeAt(0) !== 0x2f) {
+    return `Relay: the path "${path}" does not start with /`
+  }
+  return ""
+}
+
+/**
+ * The relay on the UDP socket `fd`, already bound, serving under
+ * `quicConfig` (`relayQuicConfig`) and checking grants with `verifier`.
+ * `entropy` is the listener's `QUIC_LISTENER_ENTROPY_SIZE` random bytes;
+ * its first eight also key the per-peer table, and the listener zeroes them.
+ * @param config The caps, timeouts and path, kept.
+ * @param quicConfig The QUIC configuration the listener serves under.
+ * @param fd The bound UDP socket; the relay does not close it.
+ * @param verifier What checks each HELLO's grant.
+ * @param entropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes.
+ * @returns `Ok` with the relay, or `Err` naming the cap out of range, the
+ *   path that does not start with /, or the readiness loop the system refused.
+ */
+export const openRelay = (
+  config: RelayConfig,
+  quicConfig: QuicServerConfig,
+  fd: i32,
+  verifier: GrantVerifier,
+  entropy: u8[]
+): Result<Relay, string> => {
+  const fault: string = relayConfigFault(config)
+  if (fault.length > 0) {
+    return Err(fault)
+  }
+  // `relayConfigFault` has checked both; read into locals, the test is what proves the sum.
+  const { maxSessions: sessions, spareSlots: spare } = config
+  if (sessions < 1 || sessions > 65536 || spare < 0 || spare > 4096) {
+    return Err(`Relay: maxSessions + spareSlots of ${sessions} + ${spare}, outside 1 to 65536`)
+  }
+  const slots: i32 = sessions + spare
+  // The listener's entropy is wiped by its server, so the peer table is keyed first.
+  const peers = openRelayPeers(slots * 2, entropy)
+  if (!peers.ok) {
+    return Err(peers.error)
+  }
+  const server = openHttp3Server(quicConfig, relayH3Config(), fd, slots, entropy)
+  if (!server.ok) {
+    return Err(server.error)
+  }
+  const loop: i32 = pollCreate()
+  if (loop < 0) {
+    return Err(`Relay: pollCreate answered ${loop}`)
+  }
+  return Ok(new Relay(config, server.value, peers.value, loop, fd, slots, verifier))
 }
 
 /**
@@ -225,7 +295,78 @@ export const relayH3Config = (): Http3Config => {
 }
 
 /** `n` plus one, stopping at a u32's top: a STATS counter, which the frame writes in 32 bits. */
-const relayCount32 = (n: i64): i64 => (n < RELAY_U32 ? n + 1 : RELAY_U32)
+const relayCount32 = (n: i64): i64 => {
+  if (n < 0 || n >= RELAY_U32) {
+    return RELAY_U32
+  }
+  // Put back together from 16-bit halves, whose ranges show the sum fits:
+  // the checker carries no bound past an i32's.
+  const high: i64 = n / 65536
+  const low: i64 = n % 65536
+  if (high >= 65536) {
+    // Never taken: `n` is below 2^32.
+    return RELAY_U32
+  }
+  return high * 65536 + low + 1
+}
+
+/**
+ * The deadline that never comes, 2^50 milliseconds: a monotonic millisecond
+ * clock reaches it after 35,000 years.
+ */
+const RELAY_NEVER: i64 = 1125899906842624
+
+/** The longest delay `relayAfter` adds, 2^20 ms: every timeout `relayConfigFault` lets through is below it. */
+const RELAY_DELAY_MAX: i64 = 1048576
+
+/** The most slots a relay has: `relayConfigFault` holds `maxSessions + spareSlots` to it. */
+const RELAY_SLOT_MAX: i32 = 65536
+
+/**
+ * The one-character string for byte `b`, from the verifier's table of all 256;
+ * a byte past a shorter table, which `GrantVerifier` never builds, reads as "".
+ */
+const relayChar = (chars: string[], b: u8): string => {
+  const at: i32 = toI32(b)
+  return at < toI32(chars.length) ? chars[at] : ""
+}
+
+/** `MAX_PAYLOAD_BYTES` as a literal, which the checker reads as a bound. */
+const RELAY_PAYLOAD_MAX: i32 = 1200
+
+/** Above any datagram's offset, and below an i32's top by more than any payload. */
+const RELAY_WINDOW_MAX: i32 = 0x3fff0000
+
+/**
+ * The deadline `ms` after `now`, put back together from the millisecond's
+ * high and low parts, whose ranges show the sum fits, as `Http3Server.tick`
+ * does. A negative `now` or a delay past `RELAY_DELAY_MAX`, which no clock or
+ * checked timeout gives, schedules at `RELAY_NEVER`.
+ */
+const relayAfter = (now: i64, ms: i64): i64 => {
+  if (now < 0 || ms < 0 || ms >= RELAY_DELAY_MAX) {
+    return RELAY_NEVER
+  }
+  const high: i64 = now / 1048576
+  const low: i64 = now % 1048576
+  if (high >= 1073741824) {
+    // Never taken: a millisecond of `monotonicNanos() / 1000000` is under 2^44.
+    return RELAY_NEVER
+  }
+  return high * 1048576 + (low + ms)
+}
+
+/**
+ * The time from `then` to `now`, two readings of the same clock and so both
+ * non-negative, where the difference fits; a negative one, which no clock
+ * gives, answers 0.
+ */
+const relaySince = (now: i64, then: i64): i64 => {
+  if (now >= 0 && then >= 0) {
+    return now - then
+  }
+  return 0
+}
 
 /** Typed constants, since a bare literal handed to a method is an `f64` under `--number-mode f64`. */
 const RELAY_ZERO: i32 = 0
@@ -239,11 +380,61 @@ const RELAY_ADDRESS: i32 = 18
 const RELAY_RECHECK: i64 = 1000
 /** The most datagrams one GSO send carries, and the most one upstream readiness reads. */
 const RELAY_BATCH: i32 = 64
+
+/** `step`'s poll buffer: a token and its events for each of `RELAY_BATCH` descriptors. */
+const RELAY_READY: i32 = 128
+
+/** The batch buffer: `RELAY_BATCH` datagrams of `MAX_PAYLOAD_BYTES` (1200). */
+const RELAY_BATCH_BYTES: i32 = 76800
+
+/** The frame buffer: a payload of `MAX_PAYLOAD_BYTES` (1200) and 64 bytes of header room. */
+const RELAY_OUT_BYTES: i32 = 1264
 /** What a read without GRO is handed, as main.rs's 2 kB; with GRO, the kernel's ceiling. */
 const RELAY_READ_PLAIN: i32 = 2048
 const RELAY_READ_COALESCED: i32 = 65536
 /** What `udpSendTo` answers where the platform has no segmentation offload. */
 const RELAY_NO_GSO: i32 = -95
+
+/** One QUIC slot's relay state: what `Relay` keeps per slot, in one row so a method finds it with one bounds check. */
+export class RelaySlot {
+  /** The slot's own copy of the address it holds a place in `peers` under. */
+  peerAddress: u8[]
+  /** The address the grant named. */
+  upstreamAddress: u8[]
+  /** The relay's id for the session, for its log and HELLO_OK, and its CONNECT stream, or -1. */
+  id: i64 = 0
+  session: i64 = -1
+  /** When a connection with no session yet is closed: its first Initial plus `helloTimeout`. */
+  connectBy: i64 = 0
+  /** When its client was last heard, and its rate window's start. */
+  lastHeard: i64 = 0
+  windowStart: i64 = 0
+  /** The datagrams each way since the last STATS, for STATS. */
+  fromClient: i64 = 0
+  fromUpstream: i64 = 0
+  /** The QUIC application code the slot closes with once its CLOSE is out. */
+  closeCode: i64 = 0
+  state: i32 = 0
+  /** The `Http3Connection.generation` the slot's state belongs to. */
+  generation: i32 = 0
+  /** Datagrams in the rate window. */
+  windowCount: i32 = 0
+  /** The next downstream DATA's sequence number. */
+  seq: i32 = 0
+  /** The upstream socket, or -1. */
+  upstream: i32 = -1
+  /** Whether the slot holds a place in `maxSessions`, and one in `peers` under `peerAddress`. */
+  counted: boolean = false
+  peerHeld: boolean = false
+  /** Whether the slot holds neither place, and counts against `spareSlots` while it waits to be told why. */
+  unplaced: boolean = false
+
+  /** A free slot's row. */
+  constructor() {
+    this.peerAddress = new Array<u8>(RELAY_PEER_KEY)
+    this.upstreamAddress = new Array<u8>(RELAY_ADDRESS)
+  }
+}
 
 /** The relay's sessions, their caps and timers, over one `Http3Server`. */
 export class Relay {
@@ -257,35 +448,8 @@ export class Relay {
   wheel: Http3Wheel
   /** What the readiness loop answers. */
   ready: i32[]
-  // Per slot.
-  states: i32[]
-  /** The `Http3Connection.generation` the slot's state belongs to. */
-  generations: i32[]
-  /** Whether the slot holds a place in `maxSessions`, and one in `peers` under the address kept in `peerAddresses`. */
-  counted: boolean[]
-  peerHeld: boolean[]
-  peerAddresses: u8[][]
-  /** Whether the slot holds neither place, and counts against `spareSlots` while it waits to be told why. */
-  unplaced: boolean[]
-  /** The relay's id for the session, for its log and HELLO_OK, and its CONNECT stream. */
-  ids: i64[]
-  sessions: i64[]
-  /** When a connection with no session yet is closed: its first Initial plus `helloTimeout`. */
-  connectBy: i64[]
-  /** When its client was last heard, and its rate window's start and count. */
-  lastHeard: i64[]
-  windowStart: i64[]
-  windowCount: i32[]
-  /** The datagrams each way since the last STATS, for STATS. */
-  fromClient: i64[]
-  fromUpstream: i64[]
-  /** The next downstream DATA's sequence number. */
-  seqs: i32[]
-  /** The upstream socket, or -1, and the address the grant named. */
-  upstreams: i32[]
-  upstreamAddresses: u8[][]
-  /** The QUIC application code a slot closes with once its CLOSE is out. */
-  closeCodes: i64[]
+  /** Each slot's relay state, one row per QUIC slot. */
+  rows: RelaySlot[]
   /** Slots whose QUIC close waits for the next flush. */
   pending: i32[]
   /** Slots this step served, looked at again after its flush: a slot freed by that flush gives its places back at once. */
@@ -341,78 +505,46 @@ export class Relay {
   groReads: i32 = 0
 
   /**
-   * The relay on the UDP socket `fd`, already bound, serving under
-   * `quicConfig` (`relayQuicConfig`) and checking grants with `verifier`.
-   * `entropy` is the listener's `QUIC_LISTENER_ENTROPY_SIZE` random bytes;
-   * its first eight also key the per-peer table. A cap out of range panics.
+   * The relay on the UDP socket `fd`, already bound, over `server` and
+   * `peers`, waiting in the readiness loop `loop`, and checking grants with
+   * `verifier`. Made by `openRelay`, which checks `config` and builds the
+   * parts first.
    */
   constructor(
     config: RelayConfig,
-    quicConfig: QuicServerConfig,
+    server: Http3Server,
+    peers: RelayPeers,
+    loop: i32,
     fd: i32,
-    verifier: GrantVerifier,
-    entropy: u8[]
+    slots: i32,
+    verifier: GrantVerifier
   ) {
-    relayCheck("maxSessions", toI64(config.maxSessions), 1, 65536)
-    relayCheck("spareSlots", toI64(config.spareSlots), 0, 4096)
-    relayCheck("maxSessions + spareSlots", toI64(config.maxSessions) + toI64(config.spareSlots), 1, 65536)
-    relayCheck("maxPerPeer", toI64(config.maxPerPeer), 1, toI64(config.maxSessions))
-    relayCheck("maxDatagramsPerSecond", toI64(config.maxDatagramsPerSecond), 1, 1000000)
-    relayCheck("helloTimeout", config.helloTimeout, 1, RELAY_QUIC_IDLE)
-    relayCheck("idleTimeout", config.idleTimeout, 1, RELAY_QUIC_IDLE)
-    relayCheck("statsInterval", config.statsInterval, 1, RELAY_KEEP_ALIVE)
-    if (toI32(config.path.length) < 1 || toI32(config.path.charCodeAt(0)) !== 0x2f) {
-      panic(`Relay: the path "${config.path}" does not start with /`)
-    }
     this.config = config
-    const slots: i32 = config.maxSessions + config.spareSlots
-    // The listener's entropy is wiped by its constructor, so the peer table is keyed first.
-    this.peers = new RelayPeers(slots * 2, entropy)
-    this.server = new Http3Server(quicConfig, relayH3Config(), fd, slots, entropy)
+    this.peers = peers
+    this.server = server
     this.verifier = verifier
     this.wheel = new Http3Wheel(slots)
     this.wtConfig = new WebTransportConfig()
     this.wtConfig.maxStreams = 1
     this.wtConfig.maxPending = 0
     this.wts = []
-    this.upstreamAddresses = []
-    this.peerAddresses = []
+    this.rows = []
+    this.pending = []
+    this.served = []
     for (let k: i32 = 0; k < slots; k++) {
-      this.upstreamAddresses.push(new Array<u8>(RELAY_ADDRESS))
-      this.peerAddresses.push(new Array<u8>(RELAY_PEER_KEY))
+      this.rows.push(new RelaySlot())
+      this.pending.push(RELAY_ZERO)
+      this.served.push(RELAY_ZERO)
     }
-    this.states = new Array<i32>(slots)
-    this.generations = new Array<i32>(slots)
-    this.counted = new Array<boolean>(slots)
-    this.peerHeld = new Array<boolean>(slots)
-    this.unplaced = new Array<boolean>(slots)
-    this.ids = new Array<i64>(slots)
-    this.sessions = new Array<i64>(slots)
-    this.sessions.fill(RELAY_NONE64)
-    this.connectBy = new Array<i64>(slots)
-    this.lastHeard = new Array<i64>(slots)
-    this.windowStart = new Array<i64>(slots)
-    this.windowCount = new Array<i32>(slots)
-    this.fromClient = new Array<i64>(slots)
-    this.fromUpstream = new Array<i64>(slots)
-    this.seqs = new Array<i32>(slots)
-    this.upstreams = new Array<i32>(slots)
-    this.upstreams.fill(RELAY_NONE)
-    this.closeCodes = new Array<i64>(slots)
-    this.pending = new Array<i32>(slots)
-    this.served = new Array<i32>(slots)
     this.frame = new RelayFrame()
     this.grant = new RelayGrant()
-    this.out = new Array<u8>(MAX_PAYLOAD_BYTES + 64)
+    this.out = new Array<u8>(RELAY_OUT_BYTES)
     this.rx = new Array<u8>(RELAY_READ_COALESCED)
     this.from = new Array<u8>(RELAY_ADDRESS)
     this.meta = [RELAY_ZERO, RELAY_ZERO]
-    this.batch = new Array<u8>(RELAY_BATCH * MAX_PAYLOAD_BYTES)
-    this.loop = pollCreate()
-    if (this.loop < 0) {
-      panic(`Relay: pollCreate answered ${this.loop}`)
-    }
-    this.ready = new Array<i32>(2 * RELAY_BATCH)
+    this.batch = new Array<u8>(RELAY_BATCH_BYTES)
+    this.loop = loop
+    this.ready = new Array<i32>(RELAY_READY)
     pollAdd(this.loop, fd, 1, RELAY_TOKEN_CLIENT)
   }
 
@@ -423,7 +555,19 @@ export class Relay {
 
   /** How many QUIC slots the relay has. */
   size(): i32 {
-    return toI32(this.states.length)
+    return toI32(this.rows.length)
+  }
+
+  /** `slot`'s row, or null for a slot the relay does not have. */
+  row(slot: i32): RelaySlot | null {
+    const rows: RelaySlot[] = this.rows
+    return slot >= 0 && slot < toI32(rows.length) ? rows[slot] : null
+  }
+
+  /** `slot`'s state, `RELAY_FREE` for a slot the relay does not have. */
+  state(slot: i32): i32 {
+    const row: RelaySlot | null = this.row(slot)
+    return row === null ? RELAY_FREE : row.state
   }
 
   /** A line of the relay's log, when it is verbose. */
@@ -447,8 +591,10 @@ export class Relay {
     this.stepMicros = monotonicNanos() / 1000
     const n: i32 = pollWait(this.loop, this.ready, waitMs)
     let signalled: boolean = false
-    for (let k: i32 = 0; k < n && 2 * k < toI32(this.ready.length); k++) {
-      const token: i32 = this.ready[2 * k]
+    const ready: i32[] = this.ready
+    for (let k: i32 = 0; k < n && k < RELAY_BATCH; k++) {
+      const at: i32 = 2 * k
+      const token: i32 = at < toI32(ready.length) ? ready[at] : RELAY_NONE
       if (token === RELAY_TOKEN_SIGNAL) {
         signalled = true
       } else if (token >= RELAY_TOKEN_UPSTREAM) {
@@ -481,11 +627,15 @@ export class Relay {
   flush(now: i64): void {
     this.server.flush(now)
     if (this.pendingCount > 0) {
-      while (this.pendingCount > 0) {
-        this.pendingCount = this.pendingCount - 1
-        const slot: i32 = this.pending[this.pendingCount]
-        if (this.server.holds(slot)) {
-          this.server.quic(slot).close(this.closeCodes[slot])
+      const pending: i32[] = this.pending
+      let at: i32 = this.pendingCount
+      while (at > 0) {
+        at = at - 1
+        this.pendingCount = at
+        const slot: i32 = at >= 0 && at < toI32(pending.length) ? pending[at] : RELAY_NONE
+        const row: RelaySlot | null = this.row(slot)
+        if (row !== null && this.server.holds(slot)) {
+          this.server.quic(slot).close(row.closeCode)
           this.server.touch(slot)
         }
       }
@@ -495,16 +645,21 @@ export class Relay {
     // freed was one this step touched, so looking at those is enough, and
     // costs what the step's own work did. A connection that times out on its
     // own is noticed by the slot's next relay timer instead.
-    while (this.servedCount > 0) {
-      this.servedCount = this.servedCount - 1
-      this.reconcile(this.served[this.servedCount], now)
+    const served: i32[] = this.served
+    let at: i32 = this.servedCount
+    while (at > 0) {
+      at = at - 1
+      this.servedCount = at
+      if (at >= 0 && at < toI32(served.length)) {
+        this.reconcile(served[at], now)
+      }
     }
   }
 
   /** Closes every session with CLOSE SHUTDOWN, as a clean stop on a signal does, and sends it all. */
   shutdown(now: i64): void {
     for (let slot: i32 = 0; slot < this.size(); slot++) {
-      const state: i32 = this.states[slot]
+      const state: i32 = this.state(slot)
       if (state === RELAY_HELLO_WAIT || state === RELAY_PUMPING) {
         this.close(slot, CLOSE_SHUTDOWN, "the relay is shutting down", RELAY_QUIC_NO_ERROR, now)
       } else if (state === RELAY_CONNECTING) {
@@ -524,26 +679,35 @@ export class Relay {
    * the carrier freed is noticed within `RELAY_RECHECK`.
    */
   reconcile(slot: i32, now: i64): void {
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
+    }
     const generation: i32 = this.server.connection(slot).generation
     const holds: boolean = this.server.holds(slot)
-    if (generation === this.generations[slot] && (holds || this.states[slot] === RELAY_FREE)) {
+    if (generation === row.generation && (holds || row.state === RELAY_FREE)) {
       this.place(slot, now)
       return
     }
-    if (this.states[slot] !== RELAY_FREE) {
+    if (row.state !== RELAY_FREE) {
       this.release(slot)
-      this.states[slot] = RELAY_FREE
+      row.state = RELAY_FREE
     }
-    this.generations[slot] = generation
+    row.generation = generation
     if (!holds) {
       return
     }
-    this.states[slot] = RELAY_CONNECTING
-    this.nextId = this.nextId < RELAY_U32 ? this.nextId + 1 : 1
-    this.ids[slot] = this.nextId
-    this.sessions[slot] = RELAY_NONE64
+    row.state = RELAY_CONNECTING
+    const last: i64 = this.nextId
+    let id: i64 = 1
+    if (last >= 0 && last < RELAY_U32) {
+      id = relayCount32(last)
+    }
+    this.nextId = id
+    row.id = id
+    row.session = RELAY_NONE64
     // A connection that never opens a session goes at the hello deadline, counted from here.
-    this.connectBy[slot] = now + this.config.helloTimeout
+    row.connectBy = relayAfter(now, this.config.helloTimeout)
     this.wheel.file(slot, this.recheck(slot, now), now)
     this.place(slot, now)
   }
@@ -561,63 +725,90 @@ export class Relay {
    * which `release` gives back by.
    */
   place(slot: i32, now: i64): void {
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
+    }
     if (
-      this.states[slot] !== RELAY_CONNECTING ||
-      this.peerHeld[slot] ||
-      this.unplaced[slot] ||
+      row.state !== RELAY_CONNECTING ||
+      row.peerHeld ||
+      row.unplaced ||
       !this.server.quic(slot).addressValidated
     ) {
       return
     }
-    const peer: u8[] = this.peerAddresses[slot]
-    const from: u8[] = this.server.addresses[slot]
+    const peer: u8[] = row.peerAddress
+    const addresses: u8[][] = this.server.addresses
+    if (slot < 0 || slot >= toI32(addresses.length)) {
+      return
+    }
+    const from: u8[] = addresses[slot]
     for (let k: i32 = 0; k < RELAY_PEER_KEY && k < toI32(from.length) && k < toI32(peer.length); k++) {
       peer[k] = from[k]
     }
-    this.peerHeld[slot] = this.peers.claim(peer, this.config.maxPerPeer)
-    this.counted[slot] = this.peerHeld[slot] && this.live < this.config.maxSessions
-    if (this.counted[slot]) {
-      this.live = this.live + 1
+    row.peerHeld = this.peers.claim(peer, this.config.maxPerPeer)
+    const live: i32 = this.live
+    const sessions: i32 = this.config.maxSessions
+    // `relayConfigFault` holds `maxSessions` to `RELAY_SLOT_MAX`, so the count stays below it.
+    row.counted = false
+    if (row.peerHeld && live >= 0 && live < sessions && live < RELAY_SLOT_MAX) {
+      row.counted = true
+      this.live = live + 1
     }
-    if (!this.peerHeld[slot]) {
+    if (!row.peerHeld) {
       // Over its address's cap: it may wait in a spare slot to be told why, but no more of them wait than
       // there are spare slots, so one address holds at most `maxPerPeer + spareSlots` validated slots.
-      if (this.unplacedCount >= this.config.spareSlots) {
+      const unplaced: i32 = this.unplacedCount
+      if (unplaced < 0 || unplaced >= this.config.spareSlots) {
         this.shed = h3Count(this.shed)
         this.close(slot, RELAY_NONE, "", RELAY_QUIC_REFUSED, now)
         return
       }
-      this.unplaced[slot] = true
-      this.unplacedCount = this.unplacedCount + 1
+      row.unplaced = true
+      this.unplacedCount = unplaced + 1
     }
   }
 
   /** When a connecting slot is looked at next: in `RELAY_RECHECK`, or at its deadline if that is sooner. */
   recheck(slot: i32, now: i64): i64 {
-    const next: i64 = now + RELAY_RECHECK
-    return this.connectBy[slot] < next ? this.connectBy[slot] : next
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return relayAfter(now, RELAY_RECHECK)
+    }
+    const next: i64 = relayAfter(now, RELAY_RECHECK)
+    return row.connectBy < next ? row.connectBy : next
   }
 
   /** Gives back what `slot` holds: its place in both caps, its upstream socket and its timer. */
   release(slot: i32): void {
-    if (this.counted[slot]) {
-      this.counted[slot] = false
-      this.live = this.live - 1
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
     }
-    if (this.unplaced[slot]) {
-      this.unplaced[slot] = false
-      this.unplacedCount = this.unplacedCount - 1
+    if (row.counted) {
+      row.counted = false
+      const live: i32 = this.live
+      if (live > 0) {
+        this.live = live - 1
+      }
     }
-    if (this.peerHeld[slot]) {
+    if (row.unplaced) {
+      row.unplaced = false
+      const unplaced: i32 = this.unplacedCount
+      if (unplaced > 0) {
+        this.unplacedCount = unplaced - 1
+      }
+    }
+    if (row.peerHeld) {
       // The slot's own copy of its address: by now the carrier may have handed the slot to another client.
-      this.peers.release(this.peerAddresses[slot])
-      this.peerHeld[slot] = false
+      this.peers.release(row.peerAddress)
+      row.peerHeld = false
     }
-    const fd: i32 = this.upstreams[slot]
+    const fd: i32 = row.upstream
     if (fd >= 0) {
       pollRemove(this.loop, fd)
       netClose(fd)
-      this.upstreams[slot] = RELAY_NONE
+      row.upstream = RELAY_NONE
     }
     if (this.batchSlot === slot) {
       this.batchSlot = RELAY_NONE
@@ -633,32 +824,38 @@ export class Relay {
    * the QUIC connection closed with application code `quicCode`.
    */
   close(slot: i32, code: i32, reason: string, quicCode: i64, now: i64): void {
-    const state: i32 = this.states[slot]
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
+    }
+    const state: i32 = row.state
     if (state === RELAY_FREE || state === RELAY_CLOSING) {
       return
     }
     this.flushBatch()
-    const session: i64 = this.sessions[slot]
+    const session: i64 = row.session
     if (code >= 0 && session >= 0) {
       const n: i32 = relayEncodeClose(this.out, RELAY_ZERO, code, reason)
-      if (n > 0) {
-        this.wt(slot).sendDatagram(session, this.out, RELAY_ZERO, n)
+      const wt: WebTransport | null = this.wt(slot)
+      if (n > 0 && wt !== null) {
+        wt.sendDatagram(session, this.out, RELAY_ZERO, n)
       }
     }
     this.release(slot)
-    this.states[slot] = RELAY_CLOSING
-    this.closeCodes[slot] = quicCode
-    if (this.pendingCount < toI32(this.pending.length)) {
-      this.pending[this.pendingCount] = slot
-      this.pendingCount = this.pendingCount + 1
+    row.state = RELAY_CLOSING
+    row.closeCode = quicCode
+    const { pending, pendingCount: at } = this
+    if (at >= 0 && at < toI32(pending.length)) {
+      pending[at] = slot
+      this.pendingCount = at + 1
     }
     this.server.touch(slot)
     // Looked at again until the carrier has freed the slot.
-    this.wheel.file(slot, now + RELAY_RECHECK, now)
+    this.wheel.file(slot, relayAfter(now, RELAY_RECHECK), now)
     if (this.config.verbose) {
       // The line dies here: a session's end allocates nothing that outlives it.
       using a = arena()
-      this.log(`session ${this.ids[slot]} closed (${code}${reason.length > 0 ? `, ${reason}` : ""})`)
+      this.log(`session ${row.id} closed (${code}${reason.length > 0 ? `, ${reason}` : ""})`)
     }
   }
 
@@ -667,27 +864,43 @@ export class Relay {
    * every slot's before it: `Http3Server` builds a slot's connection on the
    * first Initial accepted into it, slots 0 up, and `connection` would build
    * one asked for before then, so binding them all at start-up would build
-   * every slot before the relay listens.
+   * every slot before the relay listens. Null only if `openWebTransport`
+   * refused the relay's own caps or an HTTP/3 connection with WebTransport
+   * off, neither of which `relayH3Config` and the constructor's `wtConfig`
+   * make: a slot it answers null for is served nothing.
    */
-  wt(slot: i32): WebTransport {
-    while (toI32(this.wts.length) <= slot) {
-      this.wts.push(new WebTransport(this.wtConfig, this.server.connection(toI32(this.wts.length))))
+  wt(slot: i32): WebTransport | null {
+    const wts: WebTransport[] = this.wts
+    while (toI32(wts.length) <= slot) {
+      const opened = openWebTransport(this.wtConfig, this.server.connection(toI32(wts.length)))
+      if (!opened.ok) {
+        return null
+      }
+      wts.push(opened.value)
     }
-    return this.wts[slot]
+    return slot >= 0 && slot < toI32(wts.length) ? wts[slot] : null
   }
 
   /** Every event `slot`'s connection has, handled. */
   serveSlot(slot: i32, now: i64, wall: i64, grantKey: Secret<u8[]>): void {
-    this.reconcile(slot, now)
-    if (this.servedCount < toI32(this.served.length)) {
-      this.served[this.servedCount] = slot
-      this.servedCount = this.servedCount + 1
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
     }
-    const wt: WebTransport = this.wt(slot)
+    this.reconcile(slot, now)
+    const { served, servedCount: at } = this
+    if (at >= 0 && at < toI32(served.length)) {
+      served[at] = slot
+      this.servedCount = at + 1
+    }
+    const wt: WebTransport | null = this.wt(slot)
+    if (wt === null) {
+      return
+    }
     let event: i32 = wt.next()
     for (let guard: i32 = 0; guard < 100000 && event !== H3_NEED_MORE && event !== H3_ERROR; guard++) {
       if (event === WT_DATAGRAM) {
-        const state: i32 = this.states[slot]
+        const state: i32 = row.state
         if (state === RELAY_PUMPING) {
           this.pump(slot, wt, now)
         } else if (state === RELAY_HELLO_WAIT) {
@@ -696,7 +909,7 @@ export class Relay {
       } else if (event === WT_SESSION) {
         this.session(slot, wt, now)
       } else if (event === WT_CLOSED) {
-        if (wt.sessionId === this.sessions[slot]) {
+        if (wt.sessionId === row.session) {
           this.disconnected = h3Count(this.disconnected)
           this.close(slot, RELAY_NONE, "", RELAY_QUIC_NO_ERROR, now)
         }
@@ -716,24 +929,28 @@ export class Relay {
 
   /** WT_SESSION: the path, then both caps (claimed once the address was validated), before the hello rather than after the grant. */
   session(slot: i32, wt: WebTransport, now: i64): void {
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
+    }
     const id: i64 = wt.sessionId
-    if (this.states[slot] !== RELAY_CONNECTING || !this.isPath(wt.fields.path)) {
+    if (row.state !== RELAY_CONNECTING || !this.isPath(wt.fields.path)) {
       // Refused rather than accepted then closed, so a misdirected client gets a status it can read.
       wt.refuse(id, RELAY_NOT_FOUND)
       this.refusedPath = h3Count(this.refusedPath)
       return
     }
     wt.accept(id)
-    this.sessions[slot] = id
+    row.session = id
     // The address's cap first: a connection over it was given no global place either. One whose address
     // is not validated holds neither place and is refused here too, though 1-RTT data, a session's only
     // carrier, cannot arrive before the Handshake packet that validates it.
-    if (!this.peerHeld[slot]) {
+    if (!row.peerHeld) {
       this.refusedPeer = h3Count(this.refusedPeer)
       this.close(slot, CLOSE_RATE_LIMITED, "too many sessions from this address", RELAY_QUIC_REFUSED, now)
       return
     }
-    if (!this.counted[slot]) {
+    if (!row.counted) {
       this.refusedFull = h3Count(this.refusedFull)
       this.close(
         slot,
@@ -745,8 +962,8 @@ export class Relay {
       return
     }
     this.accepted = h3Count(this.accepted)
-    this.states[slot] = RELAY_HELLO_WAIT
-    this.wheel.file(slot, now + this.config.helloTimeout, now)
+    row.state = RELAY_HELLO_WAIT
+    this.wheel.file(slot, relayAfter(now, this.config.helloTimeout), now)
   }
 
   /** Whether `path` is the configured path, byte for byte. */
@@ -766,6 +983,10 @@ export class Relay {
 
   /** The first datagram of an accepted session: a HELLO of this version with a grant, or a refusal. */
   hello(slot: i32, wt: WebTransport, now: i64, wall: i64, grantKey: Secret<u8[]>): void {
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
+    }
     const f: RelayFrame = this.frame
     const type: i32 = relayDecode(f, wt.data, wt.dataStart, wt.dataLength)
     if (type !== RELAY_HELLO || f.fromRelay) {
@@ -791,26 +1012,30 @@ export class Relay {
       this.close(slot, CLOSE_UPSTREAM_UNREACHABLE, "cannot resolve the game server", RELAY_QUIC_REFUSED, now)
       return
     }
-    this.upstreams[slot] = fd
-    pollAdd(this.loop, fd, 1, slot + RELAY_TOKEN_UPSTREAM)
-    const n: i32 = relayEncodeHelloOk(this.out, RELAY_ZERO, this.ids[slot], MAX_PAYLOAD_BYTES)
-    wt.sendDatagram(this.sessions[slot], this.out, RELAY_ZERO, n)
-    this.states[slot] = RELAY_PUMPING
-    this.lastHeard[slot] = now
-    this.windowStart[slot] = now
-    this.windowCount[slot] = 0
-    this.fromClient[slot] = 0
-    this.fromUpstream[slot] = 0
-    this.seqs[slot] = 0
-    this.wheel.file(slot, now + this.config.statsInterval, now)
+    row.upstream = fd
+    // Below `RELAY_SLOT_MAX`, as every slot is, so the token fits.
+    if (slot >= 0 && slot < RELAY_SLOT_MAX) {
+      pollAdd(this.loop, fd, 1, slot + RELAY_TOKEN_UPSTREAM)
+    }
+    const n: i32 = relayEncodeHelloOk(this.out, RELAY_ZERO, row.id, MAX_PAYLOAD_BYTES)
+    wt.sendDatagram(row.session, this.out, RELAY_ZERO, n)
+    row.state = RELAY_PUMPING
+    row.lastHeard = now
+    row.windowStart = now
+    row.windowCount = 0
+    row.fromClient = 0
+    row.fromUpstream = 0
+    row.seq = 0
+    this.wheel.file(slot, relayAfter(now, this.config.statsInterval), now)
     if (this.config.verbose) {
       using a = arena()
       const host: string[] = []
+      const chars: string[] = this.verifier.chars
       for (let k: i32 = 0; k < g.hostLength && k < toI32(g.host.length); k++) {
-        host.push(this.verifier.chars[toI32(g.host[k])])
+        host.push(relayChar(chars, g.host[k]))
       }
       this.log(
-        `session ${this.ids[slot]} -> ${host.join("")}:${g.port}${this.config.offload ? " (offload asked)" : ""}`
+        `session ${row.id} -> ${host.join("")}:${g.port}${this.config.offload ? " (offload asked)" : ""}`
       )
     }
   }
@@ -823,13 +1048,18 @@ export class Relay {
    * main.rs.
    */
   openUpstream(slot: i32, g: RelayGrant): i32 {
-    const to: u8[] = this.upstreamAddresses[slot]
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return RELAY_NONE
+    }
+    const to: u8[] = row.upstreamAddress
     if (!this.address(g, to)) {
       return RELAY_NONE
     }
-    let v4: boolean = to[10] === 255 && to[11] === 255
-    for (let k: i32 = 0; k < 10; k++) {
-      v4 = v4 && to[k] === 0
+    // A v4-mapped address: ten zero bytes, then two of 255.
+    let v4: boolean = toI32(to.length) >= 12
+    for (let k: i32 = 0; k < 12 && k < toI32(to.length); k++) {
+      v4 = v4 && to[k] === (k < 10 ? 0 : 255)
     }
     const bind: string = v4 ? "0.0.0.0" : "::"
     let fd: i32 = udpBind(bind, RELAY_ZERO, this.config.offload ? 2 : 0)
@@ -848,8 +1078,9 @@ export class Relay {
   address(g: RelayGrant, to: u8[]): boolean {
     using a = arena()
     const parts: string[] = []
+    const chars: string[] = this.verifier.chars
     for (let k: i32 = 0; k < g.hostLength && k < toI32(g.host.length); k++) {
-      parts.push(this.verifier.chars[toI32(g.host[k])])
+      parts.push(relayChar(chars, g.host[k]))
     }
     const host: string = parts.join("")
     return netAddress(to, host === "localhost" ? "127.0.0.1" : host, g.port) === 0
@@ -857,14 +1088,18 @@ export class Relay {
 
   /** A datagram of a forwarding session: the rate window, then the frame. */
   pump(slot: i32, wt: WebTransport, now: i64): void {
-    this.lastHeard[slot] = now
-    // A fixed window rather than a token bucket: the client sends at a constant tick rate.
-    if (now - this.windowStart[slot] >= 1000) {
-      this.windowStart[slot] = now
-      this.windowCount[slot] = 0
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
     }
-    this.windowCount[slot] = h3Count(this.windowCount[slot])
-    if (this.windowCount[slot] > this.config.maxDatagramsPerSecond) {
+    row.lastHeard = now
+    // A fixed window rather than a token bucket: the client sends at a constant tick rate.
+    if (relaySince(now, row.windowStart) >= 1000) {
+      row.windowStart = now
+      row.windowCount = 0
+    }
+    row.windowCount = h3Count(row.windowCount)
+    if (row.windowCount > this.config.maxDatagramsPerSecond) {
       this.rateLimited = h3Count(this.rateLimited)
       this.close(slot, CLOSE_RATE_LIMITED, "sending far faster than the tick rate", RELAY_QUIC_NO_ERROR, now)
       return
@@ -876,13 +1111,13 @@ export class Relay {
         this.oversized = h3Count(this.oversized)
         return
       }
-      this.fromClient[slot] = relayCount32(this.fromClient[slot])
+      row.fromClient = relayCount32(row.fromClient)
       this.sendUp(slot, wt.data, f.payloadStart, f.payloadLength)
     } else if (type === RELAY_PING) {
       // Dwell is how long the PING spent inside the relay, which the client subtracts from its round trip.
-      const dwell: i64 = monotonicNanos() / 1000 - this.stepMicros
+      const dwell: i64 = relaySince(monotonicNanos() / 1000, this.stepMicros)
       const n: i32 = relayEncodePong(this.out, RELAY_ZERO, f.id, f.sentAtMicros, dwell > 0 ? dwell : 0)
-      wt.sendDatagram(this.sessions[slot], this.out, RELAY_ZERO, n)
+      wt.sendDatagram(row.session, this.out, RELAY_ZERO, n)
     } else if (type === RELAY_CLOSE) {
       this.clientClosed = h3Count(this.clientClosed)
       this.close(slot, RELAY_NONE, "", RELAY_QUIC_NO_ERROR, now)
@@ -898,7 +1133,11 @@ export class Relay {
    * shorter one ending it, so one GSO send carries them.
    */
   sendUp(slot: i32, buf: u8[], off: i32, len: i32): void {
-    const fd: i32 = this.upstreams[slot]
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
+    }
+    const fd: i32 = row.upstream
     if (fd < 0) {
       return
     }
@@ -906,7 +1145,12 @@ export class Relay {
     if (!this.config.offload || len === 0) {
       this.flushBatch()
       // A failed send is dropped rather than fatal: the path is unreliable by construction.
-      udpSendTo(fd, buf, off, len, this.upstreamAddresses[slot], RELAY_ZERO, RELAY_ZERO)
+      if (off >= 0 && off < RELAY_WINDOW_MAX && len >= 0 && len <= RELAY_PAYLOAD_MAX) {
+        const end: i32 = off + len
+        if (off <= end && end <= toI32(buf.length)) {
+          udpSendTo(fd, buf, off, end - off, row.upstreamAddress, RELAY_ZERO, RELAY_ZERO)
+        }
+      }
       return
     }
     if (this.batchSlot !== slot || len > this.batchSegment || this.batchCount >= RELAY_BATCH) {
@@ -914,9 +1158,21 @@ export class Relay {
       this.batchSlot = slot
       this.batchSegment = len
     }
-    quicPacketCopy(this.batch, this.batchLength, buf, off, len)
-    this.batchLength = this.batchLength + len
-    this.batchCount = this.batchCount + 1
+    const { batchLength: length, batchCount: count } = this
+    // `pump` drops a payload past `MAX_PAYLOAD_BYTES` and a batch holds fewer than `RELAY_BATCH`, so both sums fit.
+    if (
+      length < 0 ||
+      length > RELAY_BATCH_BYTES ||
+      count < 0 ||
+      count >= RELAY_BATCH ||
+      len < 0 ||
+      len > RELAY_PAYLOAD_MAX
+    ) {
+      return
+    }
+    quicPacketCopy(this.batch, length, buf, off, len)
+    this.batchLength = length + len
+    this.batchCount = count + 1
     if (len < this.batchSegment) {
       this.flushBatch()
     }
@@ -924,22 +1180,27 @@ export class Relay {
 
   /** Sends the batch: one GSO send when it holds more than one, one datagram at a time where there is no GSO. */
   flushBatch(): void {
-    const slot: i32 = this.batchSlot
-    const count: i32 = this.batchCount
-    const length: i32 = this.batchLength
+    const { batchSlot: slot, batchCount: count, batchLength: length } = this
     this.batchSlot = RELAY_NONE
     this.batchCount = 0
     this.batchLength = 0
-    if (slot < 0 || count === 0 || slot >= toI32(this.upstreams.length)) {
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null || count === 0) {
       return
     }
-    const fd: i32 = this.upstreams[slot]
-    const to: u8[] = this.upstreamAddresses[slot]
-    if (count === 1) {
-      udpSendTo(fd, this.batch, RELAY_ZERO, length, to, RELAY_ZERO, RELAY_ZERO)
+    const { upstream: fd, upstreamAddress: to } = row
+    const { batch, batchSegment: segment } = this
+    if (length < 0 || length > toI32(batch.length) || segment <= 0 || segment > RELAY_PAYLOAD_MAX) {
       return
     }
-    const sent: i32 = udpSendTo(fd, this.batch, RELAY_ZERO, length, to, this.batchSegment, RELAY_ZERO)
+    let sent: i32 = -1
+    if (length >= 0 && length <= toI32(batch.length)) {
+      if (count === 1) {
+        udpSendTo(fd, batch, 0, length, to, RELAY_ZERO, RELAY_ZERO)
+        return
+      }
+      sent = udpSendTo(fd, batch, 0, length, to, segment, RELAY_ZERO)
+    }
     if (sent >= 0) {
       this.gsoSends = h3Count(this.gsoSends)
       return
@@ -947,9 +1208,16 @@ export class Relay {
     if (sent !== RELAY_NO_GSO) {
       return
     }
-    for (let at: i32 = 0; at < length; at = at + this.batchSegment) {
-      const n: i32 = length - at < this.batchSegment ? length - at : this.batchSegment
-      udpSendTo(fd, this.batch, at, n, to, RELAY_ZERO, RELAY_ZERO)
+    let at: i32 = 0
+    while (at >= 0 && at < length && at < RELAY_BATCH_BYTES) {
+      let end: i32 = at + segment
+      if (end > length) {
+        end = length
+      }
+      if (at <= end && end <= toI32(batch.length)) {
+        udpSendTo(fd, batch, at, end - at, to, RELAY_ZERO, RELAY_ZERO)
+      }
+      at = end
     }
   }
 
@@ -961,33 +1229,60 @@ export class Relay {
    * worth nothing late.
    */
   upstreamReady(slot: i32): void {
-    if (slot < 0 || slot >= this.size() || this.states[slot] !== RELAY_PUMPING || !this.server.holds(slot)) {
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
       return
     }
-    const fd: i32 = this.upstreams[slot]
-    const to: u8[] = this.upstreamAddresses[slot]
-    const wt: WebTransport = this.wt(slot)
-    const session: i64 = this.sessions[slot]
-    const cap: i32 = this.config.offload ? RELAY_READ_COALESCED : RELAY_READ_PLAIN
+    if (row.state !== RELAY_PUMPING || !this.server.holds(slot)) {
+      return
+    }
+    const { upstream: fd, upstreamAddress: to } = row
+    const wt: WebTransport | null = this.wt(slot)
+    if (wt === null) {
+      return
+    }
+    const session: i64 = row.session
+    let cap: i32 = RELAY_READ_PLAIN
+    if (this.config.offload) {
+      cap = RELAY_READ_COALESCED
+    }
+    const { rx, meta } = this
+    if (cap < 0 || cap > toI32(rx.length)) {
+      return
+    }
     for (let reads: i32 = 0; reads < RELAY_BATCH; reads++) {
-      const n: i32 = udpRecvFrom(fd, this.rx, RELAY_ZERO, cap, this.from, this.meta)
-      if (n < 0) {
+      let n: i32 = -1
+      if (cap >= 0 && cap <= toI32(rx.length)) {
+        n = udpRecvFrom(fd, rx, 0, cap, this.from, meta)
+      }
+      // A read answers at most `cap`, which is at most `RELAY_READ_COALESCED`.
+      if (n < 0 || n > RELAY_READ_COALESCED) {
         break
       }
       if (!this.cameFrom(to)) {
         this.foreign = h3Count(this.foreign)
         continue
       }
-      const segment: i32 = this.meta[0] > 0 ? this.meta[0] : n
-      if (this.meta[0] > 0) {
+      let segment: i32 = n
+      const gro: i32 = toI32(meta.length) > 0 ? meta[0] : 0
+      if (gro > 0 && gro <= RELAY_READ_COALESCED) {
+        segment = gro
         this.groReads = h3Count(this.groReads)
       }
       // An empty read carries no datagram, as offload.rs's `segments` yields none for one.
-      for (let at: i32 = 0; at < n && segment > 0; at = at + segment) {
-        const len: i32 = n - at < segment ? n - at : segment
-        this.fromUpstream[slot] = relayCount32(this.fromUpstream[slot])
-        this.seqs[slot] = (this.seqs[slot] + 1) & 0xffff
-        const framed: i32 = relayEncodeData(this.out, RELAY_ZERO, this.seqs[slot], this.rx, at, len)
+      for (let at: i32 = 0; at >= 0 && at < n && segment > 0; at = at + segment) {
+        let len: i32 = n - at
+        if (len > segment) {
+          len = segment
+        }
+        row.fromUpstream = relayCount32(row.fromUpstream)
+        const seq: i32 = row.seq
+        let next: i32 = 0
+        if (seq >= 0 && seq < 0xffff) {
+          next = seq + 1
+        }
+        row.seq = next
+        const framed: i32 = relayEncodeData(this.out, RELAY_ZERO, next, rx, at, len)
         if (framed < 0 || wt.sendDatagram(session, this.out, RELAY_ZERO, framed) !== 0) {
           this.droppedDown = h3Count(this.droppedDown)
         } else {
@@ -1013,61 +1308,78 @@ export class Relay {
   /** Runs the relay timers due by `now`, as `Http3Server.tick` runs the connections'. */
   timers(now: i64): void {
     const wheel: Http3Wheel = this.wheel
-    if (wheel.cursor < 0) {
-      wheel.cursor = now
+    // Every `now` is a reading of the monotonic clock, and so non-negative,
+    // and the cursor is one too, or -1 before the first call.
+    if (now < 0) {
+      return
     }
-    if (now - wheel.cursor >= toI64(H3_SERVER_WHEEL)) {
-      wheel.cursor = now - toI64(H3_SERVER_WHEEL - 1)
+    const span: i32 = H3_SERVER_WHEEL
+    let cursor: i64 = wheel.cursor
+    if (cursor < 0) {
+      cursor = now
+    }
+    if (span <= 0 || span > 1048576) {
+      return
+    }
+    if (now - cursor >= toI64(span)) {
+      cursor = now - toI64(span - 1)
     }
     let steps: i32 = 0
-    while (wheel.cursor <= now && steps < H3_SERVER_WHEEL) {
-      let slot: i32 = wheel.take(wheel.cursor)
+    while (cursor >= 0 && cursor <= now && steps < span) {
+      wheel.cursor = cursor
+      let slot: i32 = wheel.take(cursor)
       while (slot >= 0) {
-        if (wheel.dueAt[slot] > now) {
+        const dueAt: i64[] = wheel.dueAt
+        const due: i64 = slot < toI32(dueAt.length) ? dueAt[slot] : now
+        if (due > now) {
           // Filed at the horizon: not due yet, so filed again.
-          wheel.file(slot, wheel.dueAt[slot], now)
+          wheel.file(slot, due, now)
         } else {
           this.timer(slot, now)
         }
-        slot = wheel.take(wheel.cursor)
+        slot = wheel.take(cursor)
       }
-      wheel.cursor = wheel.cursor + 1
+      cursor = relayAfter(cursor, 1)
       steps++
     }
-    if (wheel.cursor <= now) {
-      wheel.cursor = now + 1
+    wheel.cursor = cursor
+    if (cursor <= now) {
+      wheel.cursor = relayAfter(now, 1)
     }
   }
 
   /** `slot`'s timer: the connect and hello deadlines, the stats tick and idle check, or a look at a slot on its way out. */
   timer(slot: i32, now: i64): void {
+    const row: RelaySlot | null = this.row(slot)
+    if (row === null) {
+      return
+    }
     this.reconcile(slot, now)
-    const state: i32 = this.states[slot]
+    const state: i32 = row.state
     if (state === RELAY_HELLO_WAIT) {
       // main.rs closes a silent session without a CLOSE frame: there is nobody to read one.
       this.helloTimeouts = h3Count(this.helloTimeouts)
       this.close(slot, RELAY_NONE, "", RELAY_QUIC_REFUSED, now)
     } else if (state === RELAY_PUMPING) {
-      if (now - this.lastHeard[slot] > this.config.idleTimeout) {
+      if (relaySince(now, row.lastHeard) > this.config.idleTimeout) {
         this.idleClosed = h3Count(this.idleClosed)
         this.close(slot, CLOSE_IDLE, "idle", RELAY_QUIC_NO_ERROR, now)
         return
       }
-      const rtt: i64 = this.server.quic(slot).recovery.smoothedRtt * 1000
-      const n: i32 = relayEncodeStats(
-        this.out,
-        RELAY_ZERO,
-        rtt,
-        this.fromClient[slot],
-        this.fromUpstream[slot]
-      )
-      this.wt(slot).sendDatagram(this.sessions[slot], this.out, RELAY_ZERO, n)
-      this.fromClient[slot] = 0
-      this.fromUpstream[slot] = 0
+      // STATS carries the round trip in 32 bits of microseconds, so one past 71 minutes reads as the top.
+      const smoothed: i64 = this.server.quic(slot).recovery.smoothedRtt
+      const rtt: i64 = smoothed >= 0 && smoothed < 4294967 ? smoothed * 1000 : RELAY_U32
+      const n: i32 = relayEncodeStats(this.out, RELAY_ZERO, rtt, row.fromClient, row.fromUpstream)
+      const wt: WebTransport | null = this.wt(slot)
+      if (wt !== null) {
+        wt.sendDatagram(row.session, this.out, RELAY_ZERO, n)
+      }
+      row.fromClient = 0
+      row.fromUpstream = 0
       this.server.touch(slot)
-      this.wheel.file(slot, now + this.config.statsInterval, now)
+      this.wheel.file(slot, relayAfter(now, this.config.statsInterval), now)
     } else if (state === RELAY_CONNECTING) {
-      if (now >= this.connectBy[slot]) {
+      if (now >= row.connectBy) {
         // A handshake, or a connection that pings on, with no session by the hello deadline: closed as a silent session is.
         this.connectTimeouts = h3Count(this.connectTimeouts)
         this.close(slot, RELAY_NONE, "", RELAY_QUIC_REFUSED, now)
@@ -1075,7 +1387,7 @@ export class Relay {
         this.wheel.file(slot, this.recheck(slot, now), now)
       }
     } else if (state !== RELAY_FREE) {
-      this.wheel.file(slot, now + RELAY_RECHECK, now)
+      this.wheel.file(slot, relayAfter(now, RELAY_RECHECK), now)
     }
   }
 }

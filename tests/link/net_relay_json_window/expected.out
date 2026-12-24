@@ -1,4 +1,4 @@
 a document read from a window past its buffer
-before the start: false
-past the end: false
-an end past i32: false
+before the start: false 0
+past the end: false 0
+an end past i32: false 0

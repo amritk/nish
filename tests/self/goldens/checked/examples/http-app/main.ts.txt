@@ -27075,6 +27075,7 @@ struct TlsRecordServer (class) size=200 align=8 exported
   method borrowFrom -> @nish.TlsRecordServer.borrowFrom
   method release -> @nish.TlsRecordServer.release
   method giveBackIdle -> @nish.TlsRecordServer.giveBackIdle
+  method checkGive -> @nish.TlsRecordServer.checkGive
   method dropPlain -> @nish.TlsRecordServer.dropPlain
   method wipeKeys -> @nish.TlsRecordServer.wipeKeys
   method wipe -> @nish.TlsRecordServer.wipe
@@ -27187,78 +27188,90 @@ function tlsAdvanceHeld(protection: TlsRecordProtection, held: Secret<u8[]>): bo
   callee -1:3 exposeWith<u8[], u8[], i32, tlsHeldCopyIn> -> @nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn
 function TlsRecordServer.constructor(this: TlsRecordServer, tls: TlsServer): void -> @nish.TlsRecordServer.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.TlsRecordReader.borrowFrom
+  sharedWrite: via nish.TlsRecordServer.start
   escaping: tls
-  calls: nish.TlsRecordPools.constructor nish.TlsRecordProtection.constructor nish.TlsRecordReader.borrowFrom nish.TlsRecordReader.constructor nish.TlsRecordServer.start nish.secret$arr.u8 nish_alloc_struct
-  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.start#0
+  calls: nish.TlsRecordPools.constructor nish.TlsRecordProtection.constructor nish.TlsRecordReader.borrowFrom nish.TlsRecordReader.constructor nish.TlsRecordServer.checkGive nish.TlsRecordServer.start nish.secret$arr.u8 nish_alloc_struct
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.start#0 nish.TlsRecordServer.checkGive#0
   pointer tls: size=320 writesThrough=true captured=true passedTo=nish.TlsRecordServer.start#1
   stackSites=0 stackLocals=0
   callee +0:19 new TlsRecordReader -> @nish.TlsRecordReader.constructor
   callee +1:27 new TlsRecordProtection -> @nish.TlsRecordProtection.constructor
   callee +2:28 new TlsRecordProtection -> @nish.TlsRecordProtection.constructor
   callee +8:18 new TlsRecordPools -> @nish.TlsRecordPools.constructor
-  callee +9:5 TlsRecordReader.borrowFrom -> @nish.TlsRecordReader.borrowFrom
+  callee +9:27 secret<u8[]> -> @nish.secret$arr.u8
   callee +10:27 secret<u8[]> -> @nish.secret$arr.u8
-  callee +11:27 secret<u8[]> -> @nish.secret$arr.u8
+  callee +11:28 secret<u8[]> -> @nish.secret$arr.u8
   callee +12:28 secret<u8[]> -> @nish.secret$arr.u8
-  callee +13:28 secret<u8[]> -> @nish.secret$arr.u8
-  callee +15:5 TlsRecordServer.start -> @nish.TlsRecordServer.start
+  callee +14:5 TlsRecordServer.start -> @nish.TlsRecordServer.start
+  callee +16:5 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
+  callee +16:20 TlsRecordReader.borrowFrom -> @nish.TlsRecordReader.borrowFrom
 function TlsRecordServer.start(this: TlsRecordServer, tls: TlsServer): void -> @nish.TlsRecordServer.start [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: tls
-  calls: nish.TlsRecordReader.reset nish.TlsRecordServer.dropOutput nish.TlsRecordServer.dropPlain nish.TlsRecordServer.fail nish.TlsRecordServer.giveBackIdle nish.TlsRecordServer.wipeTraffic
-  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.wipeTraffic#0 nish.TlsRecordServer.dropOutput#0 nish.TlsRecordServer.dropPlain#0 nish.TlsRecordServer.giveBackIdle#0 nish.TlsRecordServer.fail#0
+  calls: nish.TlsRecordReader.reset nish.TlsRecordServer.checkGive nish.TlsRecordServer.dropOutput nish.TlsRecordServer.dropPlain nish.TlsRecordServer.fail nish.TlsRecordServer.giveBackIdle nish.TlsRecordServer.wipeTraffic
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.wipeTraffic#0 nish.TlsRecordServer.checkGive#0 nish.TlsRecordServer.dropOutput#0 nish.TlsRecordServer.dropPlain#0 nish.TlsRecordServer.giveBackIdle#0 nish.TlsRecordServer.fail#0
   pointer tls: size=320 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 TlsRecordServer.wipeTraffic -> @nish.TlsRecordServer.wipeTraffic
-  callee +6:5 TlsRecordReader.reset -> @nish.TlsRecordReader.reset
+  callee +6:5 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
+  callee +6:20 TlsRecordReader.reset -> @nish.TlsRecordReader.reset
   callee +9:5 TlsRecordServer.dropOutput -> @nish.TlsRecordServer.dropOutput
   callee +10:5 TlsRecordServer.dropPlain -> @nish.TlsRecordServer.dropPlain
   callee +11:5 TlsRecordServer.giveBackIdle -> @nish.TlsRecordServer.giveBackIdle
   callee +18:7 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
 function TlsRecordServer.borrowFrom(this: TlsRecordServer, pools: TlsRecordPools): void -> @nish.TlsRecordServer.borrowFrom [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: pools
-  calls: nish.TlsRecordReader.borrowFrom nish.TlsRecordServer.release
-  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.release#0
+  calls: nish.TlsRecordReader.borrowFrom nish.TlsRecordServer.checkGive nish.TlsRecordServer.release
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.release#0 nish.TlsRecordServer.checkGive#0
   pointer pools: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 TlsRecordServer.release -> @nish.TlsRecordServer.release
-  callee +1:5 TlsRecordReader.borrowFrom -> @nish.TlsRecordReader.borrowFrom
+  callee +1:5 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
+  callee +1:20 TlsRecordReader.borrowFrom -> @nish.TlsRecordReader.borrowFrom
 function TlsRecordServer.release(this: TlsRecordServer): void -> @nish.TlsRecordServer.release [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TlsRecordReader.reset nish.TlsRecordServer.dropPlain nish.TlsRecordServer.giveBackIdle
-  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.dropPlain#0 nish.TlsRecordServer.giveBackIdle#0
+  calls: nish.TlsRecordReader.reset nish.TlsRecordServer.checkGive nish.TlsRecordServer.dropPlain nish.TlsRecordServer.giveBackIdle
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.dropPlain#0 nish.TlsRecordServer.checkGive#0 nish.TlsRecordServer.giveBackIdle#0
   stackSites=0 stackLocals=0
   callee +2:5 TlsRecordServer.dropPlain -> @nish.TlsRecordServer.dropPlain
-  callee +3:5 TlsRecordReader.reset -> @nish.TlsRecordReader.reset
+  callee +3:5 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
+  callee +3:20 TlsRecordReader.reset -> @nish.TlsRecordReader.reset
   callee +4:5 TlsRecordServer.giveBackIdle -> @nish.TlsRecordServer.giveBackIdle
 function TlsRecordServer.giveBackIdle(this: TlsRecordServer): void -> @nish.TlsRecordServer.giveBackIdle [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.BufferPool.giveSecret
+  calls: nish.BufferPool.giveSecret nish.TlsRecordServer.checkGive
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.checkGive#0 nish.TlsRecordServer.checkGive#0 nish.TlsRecordServer.checkGive#0
+  stackSites=0 stackLocals=0
+  callee -1:7 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
+  callee -1:22 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
+  callee +4:7 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
+  callee +4:22 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
+  callee +10:7 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
+  callee +10:22 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
+function TlsRecordServer.checkGive(this: TlsRecordServer, taken: boolean): void -> @nish.TlsRecordServer.checkGive [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
   pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -1:7 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
-  callee +4:7 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
-  callee +10:7 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
 function TlsRecordServer.dropPlain(this: TlsRecordServer): void -> @nish.TlsRecordServer.dropPlain [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   pointer this: size=200 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function TlsRecordServer.wipeKeys(this: TlsRecordServer): void -> @nish.TlsRecordServer.wipeKeys [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.wipe
   calls: nish.TlsRecordServer.wipe
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.wipe#0
   stackSites=0 stackLocals=0
   callee +0:5 TlsRecordServer.wipe -> @nish.TlsRecordServer.wipe
 function TlsRecordServer.wipe(this: TlsRecordServer): void -> @nish.TlsRecordServer.wipe [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsRecordProtection.clear nish.TlsRecordServer.giveBackIdle nish.TlsServer.wipe nish.wipe$$Secret$arr.u8
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.giveBackIdle#0
@@ -27371,7 +27384,7 @@ function TlsRecordServer.end(this: TlsRecordServer): void -> @nish.TlsRecordServ
   stackSites=0 stackLocals=0
   callee +1:5 TlsRecordServer.process -> @nish.TlsRecordServer.process
 function TlsRecordServer.checkTruncation(this: TlsRecordServer): void -> @nish.TlsRecordServer.checkTruncation [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TlsRecordReader.next nish.TlsRecordServer.dropPending nish.TlsRecordServer.wipeKeys
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.dropPending#0 nish.TlsRecordServer.wipeKeys#0
@@ -27380,7 +27393,7 @@ function TlsRecordServer.checkTruncation(this: TlsRecordServer): void -> @nish.T
   callee +1:7 TlsRecordServer.dropPending -> @nish.TlsRecordServer.dropPending
   callee +2:7 TlsRecordServer.wipeKeys -> @nish.TlsRecordServer.wipeKeys
 function TlsRecordServer.abort(this: TlsRecordServer): void -> @nish.TlsRecordServer.abort [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsRecordServer.dropOutput nish.TlsRecordServer.wipeKeys
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.dropOutput#0 nish.TlsRecordServer.wipeKeys#0
@@ -27478,7 +27491,7 @@ function TlsRecordServer.handleHandshake(this: TlsRecordServer, length: i32): i3
   callee +2:24 TlsServer.receive -> @nish.TlsServer.receive
   callee +6:5 TlsRecordServer.advance -> @nish.TlsRecordServer.advance
 function TlsRecordServer.handleApplicationRecord(this: TlsRecordServer, length: i32): i32 -> @nish.TlsRecordServer.handleApplicationRecord [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:13
   escaping: length
   calls: nish.TlsRecordServer.handleAlert nish.TlsRecordServer.handlePostHandshake nish.TlsRecordServer.idle
@@ -27495,7 +27508,7 @@ function TlsRecordServer.handleApplicationRecord(this: TlsRecordServer, length: 
   callee +12:16 TlsRecordServer.handleAlert -> @nish.TlsRecordServer.handleAlert
   callee +14:62 TlsRecordServer.handlePostHandshake -> @nish.TlsRecordServer.handlePostHandshake
 function TlsRecordServer.handleAlert(this: TlsRecordServer, length: i32): i32 -> @nish.TlsRecordServer.handleAlert [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TlsRecordServer.dropOutput nish.TlsRecordServer.idle nish.TlsRecordServer.wipeKeys nish.TlsRecordServer.wipeRead
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.wipeRead#0 nish.TlsRecordServer.idle#0 nish.TlsRecordServer.dropOutput#0 nish.TlsRecordServer.wipeKeys#0
@@ -27955,29 +27968,31 @@ function TlsRecordReader.constructor(this: TlsRecordReader): void -> @nish.TlsRe
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:17 new BufferPool -> @nish.BufferPool.constructor
-function TlsRecordReader.borrowFrom(this: TlsRecordReader, pool: BufferPool): void -> @nish.TlsRecordReader.borrowFrom [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function TlsRecordReader.borrowFrom(this: TlsRecordReader, pool: BufferPool): boolean -> @nish.TlsRecordReader.borrowFrom [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: pool
   calls: nish.TlsRecordReader.reset
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.TlsRecordReader.reset#0
   pointer pool: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  callee -1:5 TlsRecordReader.reset -> @nish.TlsRecordReader.reset
-function TlsRecordReader.reset(this: TlsRecordReader): void -> @nish.TlsRecordReader.reset [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  local -1:11 taken: boolean (const)
+  callee -1:28 TlsRecordReader.reset -> @nish.TlsRecordReader.reset
+function TlsRecordReader.reset(this: TlsRecordReader): boolean -> @nish.TlsRecordReader.reset [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsRecordReader.giveBack
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.TlsRecordReader.giveBack#0
   stackSites=0 stackLocals=0
-  callee +2:5 TlsRecordReader.giveBack -> @nish.TlsRecordReader.giveBack
-function TlsRecordReader.giveBack(this: TlsRecordReader): void -> @nish.TlsRecordReader.giveBack [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  callee +2:12 TlsRecordReader.giveBack -> @nish.TlsRecordReader.giveBack
+function TlsRecordReader.giveBack(this: TlsRecordReader): boolean -> @nish.TlsRecordReader.giveBack [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.BufferPool.giveSecret
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -1:7 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
+  local -1:11 taken: boolean (const)
+  callee -1:56 BufferPool.giveSecret -> @nish.BufferPool.giveSecret
 function TlsRecordReader.space(this: TlsRecordReader): i32 -> @nish.TlsRecordReader.space [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=32 writesThrough=false captured=false
@@ -28268,36 +28283,35 @@ function BufferPool.tryTake(this: BufferPool): u8[] | null -> @nish.BufferPool.t
   local +5:11 made: i32 (const)
   local +6:11 ceiling: i32 (const)
   local +7:11 size: i32 (const)
-function BufferPool.give(this: BufferPool, buf: u8[], used: i32): void -> @nish.BufferPool.give [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function BufferPool.give(this: BufferPool, buf: u8[], used: i32): boolean -> @nish.BufferPool.give [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: buf used
-  calls: nish.bufferPoolCheckGive nish_array_grow
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.bufferPoolCheckGive#0
-  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.bufferPoolCheckGive#1
+  calls: nish.bufferPoolTakesBack nish_array_grow
+  pointer this: size=32 writesThrough=false captured=false passedTo=nish.bufferPoolTakesBack#0
+  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.bufferPoolTakesBack#1
   stackSites=0 stackLocals=0
-  callee -1:5 bufferPoolCheckGive -> @nish.bufferPoolCheckGive
-function BufferPool.giveSecret(this: BufferPool, buf: u8[], used: i32): void -> @nish.BufferPool.giveSecret [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  callee -3:10 bufferPoolTakesBack -> @nish.bufferPoolTakesBack
+function BufferPool.giveSecret(this: BufferPool, buf: u8[], used: i32): boolean -> @nish.BufferPool.giveSecret [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: buf used
-  calls: nish.bufferPoolCheckGive nish_array_grow nish_wipe
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.bufferPoolCheckGive#0
-  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.bufferPoolCheckGive#1
+  calls: nish.bufferPoolTakesBack nish_array_grow nish_wipe
+  pointer this: size=32 writesThrough=false captured=false passedTo=nish.bufferPoolTakesBack#0
+  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.bufferPoolTakesBack#1
   stackSites=0 stackLocals=0
-  callee -2:5 bufferPoolCheckGive -> @nish.bufferPoolCheckGive
+  callee +2:10 bufferPoolTakesBack -> @nish.bufferPoolTakesBack
 function BufferPool.lent(this: BufferPool): i32 -> @nish.BufferPool.lent [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function bufferPoolCheckGive(pool: BufferPool, buf: u8[], used: i32): void -> @nish.bufferPoolCheckGive
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.BufferPool.lent nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+function bufferPoolTakesBack(pool: BufferPool, buf: u8[], used: i32): boolean -> @nish.bufferPoolTakesBack
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.BufferPool.lent
   pointer pool: size=32 writesThrough=false captured=false passedTo=nish.BufferPool.lent#0
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 length: i32 (const)
-  callee +9:7 BufferPool.lent -> @nish.BufferPool.lent
+  callee +0:72 BufferPool.lent -> @nish.BufferPool.lent
 module std/crypto/aes.ts [package nish]
 import wipe from "nish:secret" -> generic function wipe
 import ditEnter from "nish/crypto/ct" -> function @nish.ditEnter
@@ -46778,7 +46792,7 @@ function HttpServer.requestAt(this: HttpServer, at: i32): HttpServerRequest | nu
   stackSites=0 stackLocals=0
   local +0:11 requests: HttpServerRequest[] (const)
 function HttpServer.live(this: HttpServer, r: HttpServerRequest): boolean -> @nish.HttpServer.live [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http3Server.connection
   calls: nish.Http3Server.connection nish.Http3Server.holds nish.HttpServer.h1Holds nish.HttpServer.h1Slot nish.HttpServer.h2Holds nish.httpServerAt
   pointer this: size=640 writesThrough=false captured=false passedTo=nish.HttpServer.h1Slot#0 nish.HttpServer.h1Holds#0 nish.HttpServer.h2Holds#0
@@ -48217,6 +48231,7 @@ import H2_FRAME_RST_STREAM from "nish/net/http2-frame" -> const H2_FRAME_RST_STR
 import H2_FRAME_SETTINGS from "nish/net/http2-frame" -> const H2_FRAME_SETTINGS
 import H2_FRAME_SIZE_ERROR from "nish/net/http2-frame" -> const H2_FRAME_SIZE_ERROR
 import H2_FRAME_WINDOW_UPDATE from "nish/net/http2-frame" -> const H2_FRAME_WINDOW_UPDATE
+import H2_INTERNAL_ERROR from "nish/net/http2-frame" -> const H2_INTERNAL_ERROR
 import H2_MAX_FRAME_LIMIT from "nish/net/http2-frame" -> const H2_MAX_FRAME_LIMIT
 import H2_MAX_WINDOW from "nish/net/http2-frame" -> const H2_MAX_WINDOW
 import H2_NO_ERROR from "nish/net/http2-frame" -> const H2_NO_ERROR
@@ -48385,6 +48400,7 @@ struct Http2Connection (class) size=368 align=8 exported
   method giveInput -> @nish.Http2Connection.giveInput
   method giveOutput -> @nish.Http2Connection.giveOutput
   method giveBlock -> @nish.Http2Connection.giveBlock
+  method giveAll -> @nish.Http2Connection.giveAll
   method rest -> @nish.Http2Connection.rest
   method drop -> @nish.Http2Connection.drop
   method inputRoom -> @nish.Http2Connection.inputRoom
@@ -48588,10 +48604,12 @@ function Http2Connection.constructor(this: Http2Connection, config: Http2Config)
 function Http2Connection.restart(this: Http2Connection): void -> @nish.Http2Connection.restart [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HpackTable.resize nish.Http2Connection.drop
-  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.drop#0
+  calls: nish.HpackTable.resize nish.Http2Connection.drop nish.Http2Connection.fail nish.Http2Connection.giveAll
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveAll#0 nish.Http2Connection.drop#0 nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
-  local -3:11 config: Http2Config (const)
+  local -4:11 config: Http2Config (const)
+  local -2:11 taken: boolean (const)
+  callee -2:28 Http2Connection.giveAll -> @nish.Http2Connection.giveAll
   callee -1:5 Http2Connection.drop -> @nish.Http2Connection.drop
   local +3:16 s: Http2Stream (const)
   callee +10:5 HpackTable.resize -> @nish.HpackTable.resize
@@ -48599,6 +48617,7 @@ function Http2Connection.restart(this: Http2Connection): void -> @nish.Http2Conn
   callee +15:5 HpackTable.resize -> @nish.HpackTable.resize
   callee +16:5 HpackTable.resize -> @nish.HpackTable.resize
   local +40:11 big: i64 (const)
+  callee +45:7 Http2Connection.fail -> @nish.Http2Connection.fail
 function Http2Connection.begin(this: Http2Connection, now: i64): void -> @nish.Http2Connection.begin [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -48678,50 +48697,66 @@ function Http2Connection.holdBlock(this: Http2Connection): void -> @nish.Http2Co
   stackSites=0 stackLocals=0
   callee +0:20 BufferPool.take -> @nish.BufferPool.take
   callee +0:20 Http2Connection.lender -> @nish.Http2Connection.lender
-function Http2Connection.giveInput(this: Http2Connection): void -> @nish.Http2Connection.giveInput [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+function Http2Connection.giveInput(this: Http2Connection): boolean -> @nish.Http2Connection.giveInput [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.BufferPool.give nish.Http2Connection.lender
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
-  callee -1:7 BufferPool.give -> @nish.BufferPool.give
-  callee -1:7 Http2Connection.lender -> @nish.Http2Connection.lender
-function Http2Connection.giveOutput(this: Http2Connection): void -> @nish.Http2Connection.giveOutput [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  local -1:11 taken: boolean (const)
+  callee -1:55 BufferPool.give -> @nish.BufferPool.give
+  callee -1:55 Http2Connection.lender -> @nish.Http2Connection.lender
+function Http2Connection.giveOutput(this: Http2Connection): boolean -> @nish.Http2Connection.giveOutput [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.BufferPool.give nish.Http2Connection.lender
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
-  callee -1:7 BufferPool.give -> @nish.BufferPool.give
-  callee -1:7 Http2Connection.lender -> @nish.Http2Connection.lender
-function Http2Connection.giveBlock(this: Http2Connection): void -> @nish.Http2Connection.giveBlock [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  local -1:11 taken: boolean (const)
+  callee -1:56 BufferPool.give -> @nish.BufferPool.give
+  callee -1:56 Http2Connection.lender -> @nish.Http2Connection.lender
+function Http2Connection.giveBlock(this: Http2Connection): boolean -> @nish.Http2Connection.giveBlock [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.BufferPool.give nish.Http2Connection.lender
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
-  callee -1:7 BufferPool.give -> @nish.BufferPool.give
-  callee -1:7 Http2Connection.lender -> @nish.Http2Connection.lender
-function Http2Connection.rest(this: Http2Connection): void -> @nish.Http2Connection.rest [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  local -1:11 taken: boolean (const)
+  callee -1:55 BufferPool.give -> @nish.BufferPool.give
+  callee -1:55 Http2Connection.lender -> @nish.Http2Connection.lender
+function Http2Connection.giveAll(this: Http2Connection): boolean -> @nish.Http2Connection.giveAll [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.giveInput
   calls: nish.Http2Connection.giveBlock nish.Http2Connection.giveInput nish.Http2Connection.giveOutput
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveInput#0 nish.Http2Connection.giveOutput#0 nish.Http2Connection.giveBlock#0
   stackSites=0 stackLocals=0
-  callee +0:7 Http2Connection.giveInput -> @nish.Http2Connection.giveInput
-  callee +3:7 Http2Connection.giveOutput -> @nish.Http2Connection.giveOutput
-  callee +6:7 Http2Connection.giveBlock -> @nish.Http2Connection.giveBlock
-function Http2Connection.drop(this: Http2Connection): void -> @nish.Http2Connection.drop [exported method]
+  local +0:11 input: boolean (const)
+  callee +0:28 Http2Connection.giveInput -> @nish.Http2Connection.giveInput
+  local +1:11 output: boolean (const)
+  callee +1:29 Http2Connection.giveOutput -> @nish.Http2Connection.giveOutput
+  callee +2:12 Http2Connection.giveBlock -> @nish.Http2Connection.giveBlock
+function Http2Connection.rest(this: Http2Connection): void -> @nish.Http2Connection.rest [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  calls: nish.HpackRepeat.cut nish.Http2Connection.giveBlock nish.Http2Connection.giveInput nish.Http2Connection.giveOutput
-  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveInput#0 nish.Http2Connection.giveOutput#0 nish.Http2Connection.giveBlock#0
+  sharedWrite: via nish.Http2Connection.giveInput
+  calls: nish.Http2Connection.fail nish.Http2Connection.giveBlock nish.Http2Connection.giveInput nish.Http2Connection.giveOutput
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveInput#0 nish.Http2Connection.giveOutput#0 nish.Http2Connection.giveBlock#0 nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
-  callee -2:5 Http2Connection.giveInput -> @nish.Http2Connection.giveInput
-  callee -1:5 Http2Connection.giveOutput -> @nish.Http2Connection.giveOutput
-  callee +1:5 Http2Connection.giveBlock -> @nish.Http2Connection.giveBlock
-  callee +2:5 HpackRepeat.cut -> @nish.HpackRepeat.cut
+  local +0:11 input: boolean (const)
+  callee +0:65 Http2Connection.giveInput -> @nish.Http2Connection.giveInput
+  local +1:11 output: boolean (const)
+  callee +1:68 Http2Connection.giveOutput -> @nish.Http2Connection.giveOutput
+  local +2:11 block: boolean (const)
+  callee +2:54 Http2Connection.giveBlock -> @nish.Http2Connection.giveBlock
+  callee +4:7 Http2Connection.fail -> @nish.Http2Connection.fail
+function Http2Connection.drop(this: Http2Connection): void -> @nish.Http2Connection.drop [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.HpackRepeat.cut nish.Http2Connection.giveAll
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveAll#0
+  stackSites=0 stackLocals=0
+  callee -1:10 Http2Connection.giveAll -> @nish.Http2Connection.giveAll
   callee +3:5 HpackRepeat.cut -> @nish.HpackRepeat.cut
+  callee +4:5 HpackRepeat.cut -> @nish.HpackRepeat.cut
 function Http2Connection.inputRoom(this: Http2Connection): i32 -> @nish.Http2Connection.inputRoom [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.http2Minus
@@ -48765,13 +48800,14 @@ function Http2Connection.received(this: Http2Connection, n: i32): void -> @nish.
 function Http2Connection.consume(this: Http2Connection, n: i32): void -> @nish.Http2Connection.consume [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Http2Connection.giveOutput
-  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveOutput#0
+  calls: nish.Http2Connection.fail nish.Http2Connection.giveOutput
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveOutput#0 nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
   local -4:11 start: i32 (const)
   local -3:11 end: i32 (const)
   local -1:11 pending: i32 (const)
-  callee +2:7 Http2Connection.giveOutput -> @nish.Http2Connection.giveOutput
+  callee +1:49 Http2Connection.giveOutput -> @nish.Http2Connection.giveOutput
+  callee +2:7 Http2Connection.fail -> @nish.Http2Connection.fail
 function Http2Connection.wantsWrite(this: Http2Connection): boolean -> @nish.Http2Connection.wantsWrite [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.holdOutput
@@ -49084,33 +49120,34 @@ function Http2Connection.endBlock(this: Http2Connection): i32 -> @nish.Http2Conn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HpackDecoder.decode nish.Http2Connection.chargeReset nish.Http2Connection.discarded nish.Http2Connection.fail nish.Http2Connection.find nish.Http2Connection.giveBlock nish.Http2Connection.isIdle nish.Http2Connection.open nish.Http2Connection.recentlyClosed nish.Http2Connection.refuseStream nish.Http2Connection.remoteEnd nish.Http2Connection.tooLarge nish.Http2Connection.trailers nish.HttpFields.clear nish.HttpFields.readRequest
-  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveBlock#0 nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.trailers#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.discarded#0 nish.Http2Connection.fail#0 nish.Http2Connection.recentlyClosed#0 nish.Http2Connection.fail#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.tooLarge#0 nish.Http2Connection.chargeReset#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.open#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.remoteEnd#0
+  pointer this: size=368 writesThrough=true captured=false passedTo=nish.Http2Connection.giveBlock#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.trailers#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.discarded#0 nish.Http2Connection.fail#0 nish.Http2Connection.recentlyClosed#0 nish.Http2Connection.fail#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.tooLarge#0 nish.Http2Connection.chargeReset#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.open#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.remoteEnd#0
   stackSites=0 stackLocals=0
   local -1:11 id: i32 (const)
   callee +3:5 HttpFields.clear -> @nish.HttpFields.clear
   local +4:11 decoded: i32 (const)
   callee +4:26 HpackDecoder.decode -> @nish.HpackDecoder.decode
-  callee +6:5 Http2Connection.giveBlock -> @nish.Http2Connection.giveBlock
-  callee +9:14 Http2Connection.fail -> @nish.Http2Connection.fail
-  local +11:11 s: Http2Stream | null (const)
-  callee +11:35 Http2Connection.find -> @nish.Http2Connection.find
-  callee +13:14 Http2Connection.trailers -> @nish.Http2Connection.trailers
-  callee +15:10 Http2Connection.isIdle -> @nish.Http2Connection.isIdle
-  callee +16:11 Http2Connection.discarded -> @nish.Http2Connection.discarded
-  callee +19:14 Http2Connection.fail -> @nish.Http2Connection.fail
-  callee +19:24 Http2Connection.recentlyClosed -> @nish.Http2Connection.recentlyClosed
-  callee +22:14 Http2Connection.fail -> @nish.Http2Connection.fail
-  callee +29:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
-  callee +32:7 Http2Connection.tooLarge -> @nish.Http2Connection.tooLarge
-  callee +33:14 Http2Connection.chargeReset -> @nish.Http2Connection.chargeReset
-  callee +36:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
-  local +38:11 shape: i32 (const)
-  callee +38:24 HttpFields.readRequest -> @nish.HttpFields.readRequest
-  callee +44:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
-  local +46:11 opened: Http2Stream | null (const)
-  callee +46:40 Http2Connection.open -> @nish.Http2Connection.open
-  callee +48:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
-  callee +54:7 Http2Connection.remoteEnd -> @nish.Http2Connection.remoteEnd
+  callee +6:10 Http2Connection.giveBlock -> @nish.Http2Connection.giveBlock
+  callee +7:14 Http2Connection.fail -> @nish.Http2Connection.fail
+  callee +11:14 Http2Connection.fail -> @nish.Http2Connection.fail
+  local +13:11 s: Http2Stream | null (const)
+  callee +13:35 Http2Connection.find -> @nish.Http2Connection.find
+  callee +15:14 Http2Connection.trailers -> @nish.Http2Connection.trailers
+  callee +17:10 Http2Connection.isIdle -> @nish.Http2Connection.isIdle
+  callee +18:11 Http2Connection.discarded -> @nish.Http2Connection.discarded
+  callee +21:14 Http2Connection.fail -> @nish.Http2Connection.fail
+  callee +21:24 Http2Connection.recentlyClosed -> @nish.Http2Connection.recentlyClosed
+  callee +24:14 Http2Connection.fail -> @nish.Http2Connection.fail
+  callee +31:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
+  callee +34:7 Http2Connection.tooLarge -> @nish.Http2Connection.tooLarge
+  callee +35:14 Http2Connection.chargeReset -> @nish.Http2Connection.chargeReset
+  callee +38:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
+  local +40:11 shape: i32 (const)
+  callee +40:24 HttpFields.readRequest -> @nish.HttpFields.readRequest
+  callee +46:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
+  local +48:11 opened: Http2Stream | null (const)
+  callee +48:40 Http2Connection.open -> @nish.Http2Connection.open
+  callee +50:14 Http2Connection.refuseStream -> @nish.Http2Connection.refuseStream
+  callee +56:7 Http2Connection.remoteEnd -> @nish.Http2Connection.remoteEnd
 function Http2Connection.trailers(this: Http2Connection, s: Http2Stream, decoded: i32): i32 -> @nish.Http2Connection.trailers [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -51010,7 +51047,7 @@ function Http2CleartextServer.flush(this: Http2CleartextServer, slot: i32): i32 
   local +29:11 read: i32 (const)
   callee +30:12 Http2Connection.wantsWrite -> @nish.Http2Connection.wantsWrite
 function Http2CleartextServer.expire(this: Http2CleartextServer, now: i64): i32 -> @nish.Http2CleartextServer.expire [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2CleartextServer.close
   calls: nish.Http2CleartextServer.close
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.Http2CleartextServer.close#0
@@ -51019,7 +51056,7 @@ function Http2CleartextServer.expire(this: Http2CleartextServer, now: i64): i32 
   local +1:16 s: H2cSlot (const)
   callee +9:9 Http2CleartextServer.close -> @nish.Http2CleartextServer.close
 function Http2CleartextServer.close(this: Http2CleartextServer, slot: i32): void -> @nish.Http2CleartextServer.close [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: slot
   calls: nish.Http2CleartextServer.open nish.Http2Connection.drop nish_array_grow nish_net_close
@@ -51678,7 +51715,7 @@ function http3Min(a: i64, b: i64): i64 -> @nish.http3Min
   escaping: a b
   stackSites=0 stackLocals=0
 function Http3Connection.constructor(this: Http3Connection, config: Http3Config, quic: QuicConnection): void -> @nish.Http3Connection.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.quicStreamGrowFree
   escaping: config quic
   calls: nish.BufferPool.constructor nish.Http3Connection.restart nish.Http3Settings.constructor nish.HttpFields.constructor nish.QpackDecoder.constructor nish.QpackEncoder.constructor nish.http3ConnectionFault nish.httpFieldBytes nish.quicStreamGrowFree nish_alloc_struct nish_array_grow
@@ -51707,12 +51744,13 @@ function Http3Connection.constructor(this: Http3Connection, config: Http3Config,
   local +62:11 bytes: u16 (const)
   callee +78:5 Http3Connection.restart -> @nish.Http3Connection.restart
 function Http3Connection.restart(this: Http3Connection): void -> @nish.Http3Connection.restart [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http3Connection.fail nish.Http3Connection.giveBack nish.Http3Settings.reset nish.HttpFields.clear nish.QpackEncoder.reset
   pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.giveBack#0 nish.Http3Connection.fail#0
   stackSites=0 stackLocals=0
-  callee -1:5 Http3Connection.giveBack -> @nish.Http3Connection.giveBack
+  local -1:11 taken: boolean (const)
+  callee -1:28 Http3Connection.giveBack -> @nish.Http3Connection.giveBack
   callee +9:5 QpackEncoder.reset -> @nish.QpackEncoder.reset
   callee +10:5 HttpFields.clear -> @nish.HttpFields.clear
   callee +11:5 Http3Settings.reset -> @nish.Http3Settings.reset
@@ -51795,38 +51833,43 @@ function Http3Connection.start(this: Http3Connection): void -> @nish.Http3Connec
 function Http3Connection.next(this: Http3Connection): i32 -> @nish.Http3Connection.next [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http3Connection.nextEvent
-  calls: nish.Http3Connection.giveData nish.Http3Connection.nextEvent
-  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.nextEvent#0 nish.Http3Connection.giveData#0
+  calls: nish.Http3Connection.fail nish.Http3Connection.giveData nish.Http3Connection.nextEvent
+  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.nextEvent#0 nish.Http3Connection.giveData#0 nish.Http3Connection.fail#0
   stackSites=0 stackLocals=0
   local +0:11 event: i32 (const)
   callee +0:24 Http3Connection.nextEvent -> @nish.Http3Connection.nextEvent
-  callee +2:7 Http3Connection.giveData -> @nish.Http3Connection.giveData
+  callee +1:31 Http3Connection.giveData -> @nish.Http3Connection.giveData
+  callee +2:14 Http3Connection.fail -> @nish.Http3Connection.fail
 function Http3Connection.share(this: Http3Connection, data: BufferPool, section: BufferPool): void -> @nish.Http3Connection.share [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: data section
-  calls: nish.Http3Connection.giveBack
-  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.giveBack#0
+  calls: nish.Http3Connection.fail nish.Http3Connection.giveBack
+  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.giveBack#0 nish.Http3Connection.fail#0
   pointer data: size=32 writesThrough=true captured=true
   pointer section: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  callee -1:5 Http3Connection.giveBack -> @nish.Http3Connection.giveBack
+  local -1:11 taken: boolean (const)
+  callee -1:28 Http3Connection.giveBack -> @nish.Http3Connection.giveBack
+  callee +3:7 Http3Connection.fail -> @nish.Http3Connection.fail
 function Http3Connection.release(this: Http3Connection): void -> @nish.Http3Connection.release [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.QuicConnection.release
-  calls: nish.Http3Connection.giveBack nish.QuicConnection.release
-  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.giveBack#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Http3Connection.giveBack
+  calls: nish.Http3Connection.fail nish.Http3Connection.giveBack nish.QuicConnection.release
+  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.giveBack#0 nish.Http3Connection.fail#0
   stackSites=0 stackLocals=0
-  callee +0:5 QuicConnection.release -> @nish.QuicConnection.release
-  callee +1:5 Http3Connection.giveBack -> @nish.Http3Connection.giveBack
-function Http3Connection.giveBack(this: Http3Connection): void -> @nish.Http3Connection.giveBack [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  callee +0:10 Http3Connection.giveBack -> @nish.Http3Connection.giveBack
+  callee +1:7 Http3Connection.fail -> @nish.Http3Connection.fail
+  callee +3:5 QuicConnection.release -> @nish.QuicConnection.release
+function Http3Connection.giveBack(this: Http3Connection): boolean -> @nish.Http3Connection.giveBack [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http3Connection.giveData
   calls: nish.Http3Connection.giveData nish.Http3Connection.giveSection
   pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.giveData#0 nish.Http3Connection.giveSection#0
   stackSites=0 stackLocals=0
-  callee +0:5 Http3Connection.giveData -> @nish.Http3Connection.giveData
-  callee +1:5 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
+  local +0:11 data: boolean (const)
+  callee +0:27 Http3Connection.giveData -> @nish.Http3Connection.giveData
+  callee +1:12 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
 function Http3Connection.borrowData(this: Http3Connection): u8[] -> @nish.Http3Connection.borrowData [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -51834,13 +51877,14 @@ function Http3Connection.borrowData(this: Http3Connection): u8[] -> @nish.Http3C
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:19 BufferPool.take -> @nish.BufferPool.take
-function Http3Connection.giveData(this: Http3Connection): void -> @nish.Http3Connection.giveData [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+function Http3Connection.giveData(this: Http3Connection): boolean -> @nish.Http3Connection.giveData [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.BufferPool.give
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -1:7 BufferPool.give -> @nish.BufferPool.give
+  local -1:11 taken: boolean (const)
+  callee -1:54 BufferPool.give -> @nish.BufferPool.give
 function Http3Connection.readData(this: Http3Connection, id: i64, want: i32): i32 -> @nish.Http3Connection.readData [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -51858,14 +51902,15 @@ function Http3Connection.borrowSection(this: Http3Connection): u8[] -> @nish.Htt
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:22 BufferPool.take -> @nish.BufferPool.take
-function Http3Connection.giveSection(this: Http3Connection, used: i32): void -> @nish.Http3Connection.giveSection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+function Http3Connection.giveSection(this: Http3Connection, used: i32): boolean -> @nish.Http3Connection.giveSection [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   escaping: used
   calls: nish.BufferPool.give
   pointer this: size=544 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -1:7 BufferPool.give -> @nish.BufferPool.give
+  local -1:11 taken: boolean (const)
+  callee -1:57 BufferPool.give -> @nish.BufferPool.give
 function Http3Connection.nextEvent(this: Http3Connection): i32 -> @nish.Http3Connection.nextEvent [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -51972,7 +52017,7 @@ function Http3Connection.mark(this: Http3Connection, k: i32, bits: i32): void ->
   stackSites=0 stackLocals=0
   callee +1:5 Http3Connection.settle -> @nish.Http3Connection.settle
 function Http3Connection.readHeader(this: Http3Connection, k: i32, id: i64): i32 -> @nish.Http3Connection.readHeader [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: id k
   calls: nish.Http3Connection.fail nish.QuicConnection.streamRead nish.h3ReadFrameHeader nish.h3VarintLength
@@ -52255,7 +52300,7 @@ function Http3Connection.requestStep(this: Http3Connection, k: i32, id: i64): i3
   sharedWrite: +0:13
   escaping: id k
   calls: nish.Http3Connection.answerTooLarge nish.Http3Connection.borrowSection nish.Http3Connection.chargeReset nish.Http3Connection.discard nish.Http3Connection.ended nish.Http3Connection.fail nish.Http3Connection.fieldSection nish.Http3Connection.giveSection nish.Http3Connection.mark nish.Http3Connection.readData nish.Http3Connection.requestFrame nish.Http3Connection.resetEvent nish.Http3Connection.streamError nish.Http3Connection.writable nish.QuicConnection.streamRead nish.QuicStream.readable nish.http3Min
-  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.fail#0 nish.Http3Connection.fail#0 nish.Http3Connection.mark#0 nish.Http3Connection.chargeReset#0 nish.Http3Connection.resetEvent#0 nish.Http3Connection.writable#0 nish.Http3Connection.discard#0 nish.Http3Connection.fail#0 nish.Http3Connection.requestFrame#0 nish.Http3Connection.writable#0 nish.Http3Connection.fail#0 nish.Http3Connection.writable#0 nish.Http3Connection.borrowSection#0 nish.Http3Connection.giveSection#0 nish.Http3Connection.ended#0 nish.Http3Connection.giveSection#0 nish.Http3Connection.writable#0 nish.Http3Connection.fieldSection#0 nish.Http3Connection.giveSection#0 nish.Http3Connection.readData#0 nish.Http3Connection.writable#0 nish.Http3Connection.fail#0 nish.Http3Connection.ended#0 nish.Http3Connection.fail#0 nish.Http3Connection.streamError#0 nish.Http3Connection.answerTooLarge#0
+  pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.fail#0 nish.Http3Connection.fail#0 nish.Http3Connection.mark#0 nish.Http3Connection.chargeReset#0 nish.Http3Connection.resetEvent#0 nish.Http3Connection.writable#0 nish.Http3Connection.discard#0 nish.Http3Connection.fail#0 nish.Http3Connection.requestFrame#0 nish.Http3Connection.writable#0 nish.Http3Connection.fail#0 nish.Http3Connection.writable#0 nish.Http3Connection.borrowSection#0 nish.Http3Connection.giveSection#0 nish.Http3Connection.ended#0 nish.Http3Connection.fail#0 nish.Http3Connection.giveSection#0 nish.Http3Connection.writable#0 nish.Http3Connection.fail#0 nish.Http3Connection.fieldSection#0 nish.Http3Connection.giveSection#0 nish.Http3Connection.fail#0 nish.Http3Connection.readData#0 nish.Http3Connection.writable#0 nish.Http3Connection.fail#0 nish.Http3Connection.ended#0 nish.Http3Connection.fail#0 nish.Http3Connection.streamError#0 nish.Http3Connection.answerTooLarge#0
   stackSites=0 stackLocals=0
   local -21:11 slots: QuicStream[] (const)
   callee -19:14 Http3Connection.fail -> @nish.Http3Connection.fail
@@ -52285,26 +52330,29 @@ function Http3Connection.requestStep(this: Http3Connection, k: i32, id: i64): i3
   local +57:15 n: i32 (const)
   callee +57:24 QuicConnection.streamRead -> @nish.QuicConnection.streamRead
   callee +57:49 Http3Connection.borrowSection -> @nish.Http3Connection.borrowSection
-  callee +59:11 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
-  callee +60:18 Http3Connection.ended -> @nish.Http3Connection.ended
-  callee +63:11 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
-  callee +64:18 Http3Connection.writable -> @nish.Http3Connection.writable
+  callee +59:18 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
+  callee +60:15 Http3Connection.ended -> @nish.Http3Connection.ended
+  callee +61:15 Http3Connection.fail -> @nish.Http3Connection.fail
+  callee +64:18 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
+  callee +64:40 Http3Connection.writable -> @nish.Http3Connection.writable
+  callee +64:63 Http3Connection.fail -> @nish.Http3Connection.fail
   local +70:15 event: i32 (const)
   callee +70:28 Http3Connection.fieldSection -> @nish.Http3Connection.fieldSection
-  callee +71:9 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
-  local +78:13 want: i32 (const)
-  callee +78:31 http3Min -> @nish.http3Min
-  local +79:13 resetCode: i64 (const)
-  local +80:13 n: i32 (const)
-  callee +80:22 Http3Connection.readData -> @nish.Http3Connection.readData
-  callee +82:16 Http3Connection.writable -> @nish.Http3Connection.writable
-  callee +85:40 Http3Connection.fail -> @nish.Http3Connection.fail
-  callee +85:68 Http3Connection.ended -> @nish.Http3Connection.ended
-  callee +93:16 Http3Connection.fail -> @nish.Http3Connection.fail
-  local +95:13 rest: i64 (const)
-  local +101:15 owed: i64 (const)
-  callee +105:20 Http3Connection.streamError -> @nish.Http3Connection.streamError
-  callee +117:18 Http3Connection.answerTooLarge -> @nish.Http3Connection.answerTooLarge
+  callee +71:14 Http3Connection.giveSection -> @nish.Http3Connection.giveSection
+  callee +72:18 Http3Connection.fail -> @nish.Http3Connection.fail
+  local +80:13 want: i32 (const)
+  callee +80:31 http3Min -> @nish.http3Min
+  local +81:13 resetCode: i64 (const)
+  local +82:13 n: i32 (const)
+  callee +82:22 Http3Connection.readData -> @nish.Http3Connection.readData
+  callee +84:16 Http3Connection.writable -> @nish.Http3Connection.writable
+  callee +87:40 Http3Connection.fail -> @nish.Http3Connection.fail
+  callee +87:68 Http3Connection.ended -> @nish.Http3Connection.ended
+  callee +95:16 Http3Connection.fail -> @nish.Http3Connection.fail
+  local +97:13 rest: i64 (const)
+  local +103:15 owed: i64 (const)
+  callee +107:20 Http3Connection.streamError -> @nish.Http3Connection.streamError
+  callee +119:18 Http3Connection.answerTooLarge -> @nish.Http3Connection.answerTooLarge
 function Http3Connection.requestFrame(this: Http3Connection, k: i32, id: i64): i32 -> @nish.Http3Connection.requestFrame [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -55607,7 +55655,7 @@ function quicConnConfigFits(config: QuicServerConfig): boolean -> @nish.quicConn
   local +3:9 local: i64 (const)
   local +18:9 buffers: u64 (const)
 function QuicConnection.constructor(this: QuicConnection, config: QuicServerConfig, entropy: u8[]): void -> @nish.QuicConnection.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.QuicConnSpace.constructor
   escaping: config
   calls: nish.HkdfScratch.constructor nish.QuicCidTable.constructor nish.QuicConnReassembly.constructor nish.QuicConnSpace.constructor nish.QuicConnection.begin nish.QuicDatagramQueue.constructor nish.QuicFrame.constructor nish.QuicHeader.constructor nish.QuicPacket.constructor nish.QuicRecovery.constructor nish.QuicStreams.constructor nish.QuicTransportParameters.constructor nish.quicConnConfigFits nish.quicConnForgetSkips nish.secret$arr.u8 nish_alloc_struct
@@ -55649,7 +55697,7 @@ function QuicConnection.constructor(this: QuicConnection, config: QuicServerConf
   callee +72:5 quicConnForgetSkips -> @nish.quicConnForgetSkips
   callee +73:5 QuicConnection.begin -> @nish.QuicConnection.begin
 function QuicConnection.reset(this: QuicConnection, entropy: u8[]): void -> @nish.QuicConnection.reset [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.QuicCidTable.reset nish.QuicConnReassembly.reset nish.QuicConnSpace.reset nish.QuicConnection.begin nish.QuicConnection.forgetPath nish.QuicConnection.pmtuReset nish.QuicConnection.wipeAll nish.QuicDatagramQueue.reset nish.QuicRecovery.reset nish.QuicStreams.reset nish.quicConnForgetSkips nish.quicConnRefill
   pointer this: size=768 writesThrough=true captured=false passedTo=nish.QuicConnection.wipeAll#0 nish.QuicConnection.forgetPath#0 nish.QuicConnection.pmtuReset#0 nish.QuicConnection.begin#0
@@ -56894,7 +56942,7 @@ function QuicConnection.streamWrite(this: QuicConnection, id: i64, buf: u8[], fr
   stackSites=0 stackLocals=0
   callee +0:12 QuicStreams.write -> @nish.QuicStreams.write
 function QuicConnection.streamRead(this: QuicConnection, id: i64, buf: u8[], at: i32, length: i32): i32 -> @nish.QuicConnection.streamRead [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStreams.read
   escaping: at id length
   calls: nish.QuicStreams.read
@@ -56919,7 +56967,7 @@ function QuicConnection.streamStopSending(this: QuicConnection, id: i64, code: i
   stackSites=0 stackLocals=0
   callee +0:12 QuicStreams.stopSending -> @nish.QuicStreams.stopSending
 function QuicConnection.readStream(this: QuicConnection): QuicStreamData | null -> @nish.QuicConnection.readStream [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStreams.nextEvent
   calls: nish.QuicStream.readable nish.QuicStreamData.constructor nish.QuicStreams.find nish.QuicStreams.nextEvent nish.QuicStreams.read nish.quicConnBytes nish_alloc_struct
   pointer this: size=768 writesThrough=false captured=false
@@ -57325,7 +57373,7 @@ function QuicConnection.takeCloseInto(this: QuicConnection, out: u8[], at: i32):
   callee +49:22 quicConnSum -> @nish.quicConnSum
   callee +50:5 QuicConnection.notePathSent -> @nish.QuicConnection.notePathSent
 function QuicConnection.release(this: QuicConnection): void -> @nish.QuicConnection.release [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.QuicConnection.closed nish.QuicConnection.wipeAll nish.QuicStreams.giveBack
   pointer this: size=768 writesThrough=true captured=false passedTo=nish.QuicConnection.wipeAll#0 nish.QuicConnection.closed#0
@@ -60035,58 +60083,60 @@ struct QuicStreams (class) size=360 align=8 exported
   field lost: QuicSlotRing index=5 offset=40
   field pools: QuicStreamPools | null index=6 offset=48 initialized
   field none: u8[] index=7 offset=56
-  field recvLent: i32 index=8 offset=64 initialized
-  field maxBidi: i64 index=9 offset=72 initialized
-  field maxUni: i64 index=10 offset=80 initialized
-  field localStreams: i64 index=11 offset=88 initialized
-  field peerBidiOpened: i64 index=12 offset=96 initialized
-  field peerUniOpened: i64 index=13 offset=104 initialized
-  field peerBidiLimit: i64 index=14 offset=112 initialized
-  field peerUniLimit: i64 index=15 offset=120 initialized
-  field peerBidiClosed: i64 index=16 offset=128 initialized
-  field peerUniClosed: i64 index=17 offset=136 initialized
-  field localBidiOpened: i64 index=18 offset=144 initialized
-  field localUniOpened: i64 index=19 offset=152 initialized
-  field localBidiLimit: i64 index=20 offset=160 initialized
-  field localUniLimit: i64 index=21 offset=168 initialized
-  field localOpen: i64 index=22 offset=176 initialized
-  field peerBidiLocalCredit: i64 index=23 offset=184 initialized
-  field peerBidiRemoteCredit: i64 index=24 offset=192 initialized
-  field peerUniCredit: i64 index=25 offset=200 initialized
-  field recvMaxData: i64 index=26 offset=208 initialized
-  field windowData: i64 index=27 offset=216 initialized
-  field recvTotal: i64 index=28 offset=224 initialized
-  field recvConsumed: i64 index=29 offset=232 initialized
-  field sendMaxData: i64 index=30 offset=240 initialized
-  field sendTotal: i64 index=31 offset=248 initialized
-  field writtenTotal: i64 index=32 offset=256 initialized
-  field locateError: i64 index=33 offset=264 initialized
-  field dataBlockedAt: i64 index=34 offset=272 initialized
-  field streamsBlockedBidiAt: i64 index=35 offset=280 initialized
-  field streamsBlockedUniAt: i64 index=36 offset=288 initialized
-  field lastId: i64 index=37 offset=296 initialized
-  field lastOffset: i64 index=38 offset=304 initialized
-  field lastValue: i64 index=39 offset=312 initialized
-  field bufferSize: i32 index=40 offset=320 initialized
-  field lastLength: i32 index=41 offset=324 initialized
-  field lastKind: i32 index=42 offset=328 initialized
-  field eventHead: i32 index=43 offset=332 initialized
-  field eventCount: i32 index=44 offset=336 initialized
-  field freeCount: i32 index=45 offset=340 initialized
-  field readyLeft: i32 index=46 offset=344 initialized
-  field readyTurn: i32 index=47 offset=348 initialized
-  field lastFin: boolean index=48 offset=352 initialized
-  field streamOwes: boolean index=49 offset=353 initialized
-  field maxDataOwed: boolean index=50 offset=354 initialized
-  field dataBlockedOwed: boolean index=51 offset=355 initialized
-  field maxStreamsBidiOwed: boolean index=52 offset=356 initialized
-  field maxStreamsUniOwed: boolean index=53 offset=357 initialized
-  field streamsBlockedBidiOwed: boolean index=54 offset=358 initialized
-  field streamsBlockedUniOwed: boolean index=55 offset=359 initialized
+  field maxBidi: i64 index=8 offset=64 initialized
+  field maxUni: i64 index=9 offset=72 initialized
+  field localStreams: i64 index=10 offset=80 initialized
+  field peerBidiOpened: i64 index=11 offset=88 initialized
+  field peerUniOpened: i64 index=12 offset=96 initialized
+  field peerBidiLimit: i64 index=13 offset=104 initialized
+  field peerUniLimit: i64 index=14 offset=112 initialized
+  field peerBidiClosed: i64 index=15 offset=120 initialized
+  field peerUniClosed: i64 index=16 offset=128 initialized
+  field localBidiOpened: i64 index=17 offset=136 initialized
+  field localUniOpened: i64 index=18 offset=144 initialized
+  field localBidiLimit: i64 index=19 offset=152 initialized
+  field localUniLimit: i64 index=20 offset=160 initialized
+  field localOpen: i64 index=21 offset=168 initialized
+  field peerBidiLocalCredit: i64 index=22 offset=176 initialized
+  field peerBidiRemoteCredit: i64 index=23 offset=184 initialized
+  field peerUniCredit: i64 index=24 offset=192 initialized
+  field recvMaxData: i64 index=25 offset=200 initialized
+  field windowData: i64 index=26 offset=208 initialized
+  field recvTotal: i64 index=27 offset=216 initialized
+  field recvConsumed: i64 index=28 offset=224 initialized
+  field sendMaxData: i64 index=29 offset=232 initialized
+  field sendTotal: i64 index=30 offset=240 initialized
+  field writtenTotal: i64 index=31 offset=248 initialized
+  field locateError: i64 index=32 offset=256 initialized
+  field dataBlockedAt: i64 index=33 offset=264 initialized
+  field streamsBlockedBidiAt: i64 index=34 offset=272 initialized
+  field streamsBlockedUniAt: i64 index=35 offset=280 initialized
+  field lastId: i64 index=36 offset=288 initialized
+  field lastOffset: i64 index=37 offset=296 initialized
+  field lastValue: i64 index=38 offset=304 initialized
+  field bufferSize: i32 index=39 offset=312 initialized
+  field lastLength: i32 index=40 offset=316 initialized
+  field lastKind: i32 index=41 offset=320 initialized
+  field eventHead: i32 index=42 offset=324 initialized
+  field eventCount: i32 index=43 offset=328 initialized
+  field freeCount: i32 index=44 offset=332 initialized
+  field readyLeft: i32 index=45 offset=336 initialized
+  field readyTurn: i32 index=46 offset=340 initialized
+  field recvLent: i32 index=47 offset=344 initialized
+  field lastFin: boolean index=48 offset=348 initialized
+  field streamOwes: boolean index=49 offset=349 initialized
+  field misgiven: boolean index=50 offset=350 initialized
+  field maxDataOwed: boolean index=51 offset=351 initialized
+  field dataBlockedOwed: boolean index=52 offset=352 initialized
+  field maxStreamsBidiOwed: boolean index=53 offset=353 initialized
+  field maxStreamsUniOwed: boolean index=54 offset=354 initialized
+  field streamsBlockedBidiOwed: boolean index=55 offset=355 initialized
+  field streamsBlockedUniOwed: boolean index=56 offset=356 initialized
   constructor -> @nish.QuicStreams.constructor
   method share -> @nish.QuicStreams.share
   method ownPools -> @nish.QuicStreams.ownPools
   method prime -> @nish.QuicStreams.prime
+  method noteGive -> @nish.QuicStreams.noteGive
   method giveBack -> @nish.QuicStreams.giveBack
   method borrowRecv -> @nish.QuicStreams.borrowRecv
   method giveRecv -> @nish.QuicStreams.giveRecv
@@ -60302,13 +60352,14 @@ function QuicStreamPools.constructor(this: QuicStreamPools, bufferSize: i32, str
   callee +4:7 quicStreamCeiling -> @nish.quicStreamCeiling
   callee +10:5 quicStreamFillReserve -> @nish.quicStreamFillReserve
   callee +11:5 quicStreamFillReserve -> @nish.quicStreamFillReserve
-function QuicStreamPools.prime(this: QuicStreamPools, need: i32): void -> @nish.QuicStreamPools.prime [exported method]
+function QuicStreamPools.prime(this: QuicStreamPools, need: i32): boolean -> @nish.QuicStreamPools.prime [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.BufferPool.give nish.BufferPool.take nish.QuicStreamPools.drain nish.QuicStreamPools.fit
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.QuicStreamPools.drain#0 nish.QuicStreamPools.fit#0
   stackSites=0 stackLocals=0
-  callee -15:5 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
+  local -15:9 taken: boolean (let)
+  callee -15:26 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
   local -14:11 data: u8[][] (const)
   local -13:11 bits: u8[][] (const)
   local -10:9 ready: i32 (let)
@@ -60316,23 +60367,24 @@ function QuicStreamPools.prime(this: QuicStreamPools, need: i32): void -> @nish.
   callee -7:25 BufferPool.take -> @nish.BufferPool.take
   local -6:13 have: u8[] (const)
   callee -6:26 BufferPool.take -> @nish.BufferPool.take
-  callee -4:9 BufferPool.give -> @nish.BufferPool.give
-  callee -3:9 BufferPool.give -> @nish.BufferPool.give
+  callee -4:17 BufferPool.give -> @nish.BufferPool.give
+  callee -3:17 BufferPool.give -> @nish.BufferPool.give
   callee +5:5 QuicStreamPools.fit -> @nish.QuicStreamPools.fit
-function QuicStreamPools.drain(this: QuicStreamPools, most: i32): void -> @nish.QuicStreamPools.drain [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function QuicStreamPools.drain(this: QuicStreamPools, most: i32): boolean -> @nish.QuicStreamPools.drain [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.BufferPool.give
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  local -10:9 taken: boolean (let)
   local -9:11 data: u8[][] (const)
   local -8:11 bits: u8[][] (const)
   local -5:9 ready: i32 (let)
   local -3:13 at: i32 (const)
   local -2:13 buf: u8[] (const)
   local -1:13 have: u8[] (const)
-  callee +2:7 BufferPool.give -> @nish.BufferPool.give
-  callee +3:7 BufferPool.give -> @nish.BufferPool.give
+  callee +2:15 BufferPool.give -> @nish.BufferPool.give
+  callee +3:15 BufferPool.give -> @nish.BufferPool.give
 function QuicStreamPools.fit(this: QuicStreamPools): void -> @nish.QuicStreamPools.fit [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -60514,7 +60566,7 @@ function QuicSlotRing.pop(this: QuicSlotRing): void -> @nish.QuicSlotRing.pop [m
   local -6:19 count: i32 (const)
   local -1:11 next: i32 (const)
 function QuicStreams.constructor(this: QuicStreams, maxBidi: i64, maxUni: i64, localStreams: i64, bufferSize: i32, windowData: i64): void -> @nish.QuicStreams.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.QuicStreams.reset
   escaping: bufferSize localStreams maxBidi maxUni windowData
   calls: nish.QuicSlotRing.constructor nish.QuicStream.constructor nish.QuicStreams.reset nish.quicStreamSum nish.quicStreamZeros nish_alloc_struct nish_array_grow
@@ -60533,7 +60585,7 @@ function QuicStreams.constructor(this: QuicStreams, maxBidi: i64, maxUni: i64, l
   callee +16:17 new QuicSlotRing -> @nish.QuicSlotRing.constructor
   callee +23:5 QuicStreams.reset -> @nish.QuicStreams.reset
 function QuicStreams.share(this: QuicStreams, pools: QuicStreamPools): boolean -> @nish.QuicStreams.share [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: pools
   calls: nish.QuicStreams.giveBack
@@ -60544,39 +60596,49 @@ function QuicStreams.share(this: QuicStreams, pools: QuicStreamPools): boolean -
 function QuicStreams.ownPools(this: QuicStreams): QuicStreamPools | null -> @nish.QuicStreams.ownPools [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.QuicStreamPools.constructor nish.QuicStreamPools.drain nish.QuicStreamPools.prime nish_alloc_struct
-  pointer this: size=360 writesThrough=true captured=false
+  calls: nish.QuicStreamPools.constructor nish.QuicStreamPools.drain nish.QuicStreamPools.prime nish.QuicStreams.noteGive nish_alloc_struct
+  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.noteGive#0 nish.QuicStreams.noteGive#0
   stackSites=0 stackLocals=0
   local -11:11 pools: QuicStreamPools | null (const)
   local -7:11 count: i32 (const)
   local -3:11 made: QuicStreamPools (const)
   callee -3:35 new QuicStreamPools -> @nish.QuicStreamPools.constructor
-  callee -2:5 QuicStreamPools.prime -> @nish.QuicStreamPools.prime
-  callee -1:5 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
+  callee -2:5 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
+  callee -2:19 QuicStreamPools.prime -> @nish.QuicStreamPools.prime
+  callee -1:5 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
+  callee -1:19 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
 function QuicStreams.prime(this: QuicStreams, bytes: i32): void -> @nish.QuicStreams.prime [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStreams.ownPools
-  calls: nish.QuicStreamPools.prime nish.QuicStreams.ownPools nish.quicStreamSub
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.ownPools#0
+  calls: nish.QuicStreamPools.prime nish.QuicStreams.noteGive nish.QuicStreams.ownPools nish.quicStreamSub
+  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.ownPools#0 nish.QuicStreams.noteGive#0
   stackSites=0 stackLocals=0
   local +0:11 pools: QuicStreamPools | null (const)
   callee +0:43 QuicStreams.ownPools -> @nish.QuicStreams.ownPools
   local +3:13 idle: i32 (const)
   callee +3:25 quicStreamSub -> @nish.quicStreamSub
   local +4:13 most: i32 (const)
-  callee +5:7 QuicStreamPools.prime -> @nish.QuicStreamPools.prime
+  callee +5:7 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
+  callee +5:21 QuicStreamPools.prime -> @nish.QuicStreamPools.prime
+function QuicStreams.noteGive(this: QuicStreams, taken: boolean): void -> @nish.QuicStreams.noteGive [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=360 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function QuicStreams.giveBack(this: QuicStreams): void -> @nish.QuicStreams.giveBack [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.QuicStreamPools.drain
-  calls: nish.QuicStreamPools.drain nish.QuicStreams.giveRecv nish.QuicStreams.giveSend
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.giveRecv#0 nish.QuicStreams.giveSend#0
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.QuicStreams.noteGive
+  calls: nish.QuicStreamPools.drain nish.QuicStreams.giveRecv nish.QuicStreams.giveSend nish.QuicStreams.noteGive
+  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.noteGive#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.noteGive#0
   stackSites=0 stackLocals=0
   local +0:11 pools: QuicStreamPools | null (const)
-  callee +2:7 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
+  callee +2:7 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
+  callee +2:21 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
   local +4:16 stream: QuicStream (const)
   callee +5:7 QuicStreams.giveRecv -> @nish.QuicStreams.giveRecv
   callee +6:7 QuicStreams.giveSend -> @nish.QuicStreams.giveSend
-  callee +9:7 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
+  callee +9:7 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
+  callee +9:21 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
 function QuicStreams.borrowRecv(this: QuicStreams, stream: QuicStream): boolean -> @nish.QuicStreams.borrowRecv [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -60621,18 +60683,18 @@ function QuicStreams.giveSend(this: QuicStreams, stream: QuicStream): void -> @n
   callee -4:31 quicStreamMin -> @nish.quicStreamMin
   callee -3:12 QuicStreamPools.keep -> @nish.QuicStreamPools.keep
 function QuicStreams.reset(this: QuicStreams): void -> @nish.QuicStreams.reset [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
   calls: nish.QuicSlotRing.clear nish.QuicStreams.giveBack nish.QuicStreams.pushFree
   pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.giveBack#0 nish.QuicStreams.pushFree#0
   stackSites=0 stackLocals=0
-  callee -2:5 QuicStreams.giveBack -> @nish.QuicStreams.giveBack
-  local -1:16 stream: QuicStream (const)
-  local +6:11 count: i32 (const)
-  local +8:14 k: i32 (let)
-  callee +9:7 QuicStreams.pushFree -> @nish.QuicStreams.pushFree
-  callee +37:5 QuicSlotRing.clear -> @nish.QuicSlotRing.clear
-  callee +38:5 QuicSlotRing.clear -> @nish.QuicSlotRing.clear
+  callee +1:5 QuicStreams.giveBack -> @nish.QuicStreams.giveBack
+  local +2:16 stream: QuicStream (const)
+  local +9:11 count: i32 (const)
+  local +11:14 k: i32 (let)
+  callee +12:7 QuicStreams.pushFree -> @nish.QuicStreams.pushFree
+  callee +40:5 QuicSlotRing.clear -> @nish.QuicSlotRing.clear
+  callee +41:5 QuicSlotRing.clear -> @nish.QuicSlotRing.clear
 function QuicStreams.bufferBlocked(this: QuicStreams): boolean -> @nish.QuicStreams.bufferBlocked [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.QuicStream.room nish.QuicStream.wantsToSend
@@ -60807,23 +60869,23 @@ function QuicStreams.locate(this: QuicStreams, id: i64, receiving: boolean): i32
   calls: nish.QuicStreams.openSlot nish.QuicStreams.queue nish.QuicStreams.slotOf nish.quicStreamIsLocal nish.quicStreamIsUni nish.quicStreamSum
   pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.slotOf#0 nish.QuicStreams.openSlot#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
-  callee -1:9 quicStreamIsUni -> @nish.quicStreamIsUni
-  callee -1:32 quicStreamIsLocal -> @nish.quicStreamIsLocal
-  local +3:11 sequence: i64 (const)
-  local +4:11 uni: boolean (const)
-  callee +4:26 quicStreamIsUni -> @nish.quicStreamIsUni
-  callee +5:9 quicStreamIsLocal -> @nish.quicStreamIsLocal
-  local +6:13 opened: i64 (const)
-  callee +11:14 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
-  local +13:11 limit: i64 (const)
-  local +18:9 opened: i64 (let)
-  callee +20:14 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
-  local +23:9 found: i32 (let)
-  local +25:13 next: i64 (const)
-  local +26:13 k: i32 (const)
-  callee +26:22 QuicStreams.openSlot -> @nish.QuicStreams.openSlot
-  callee +27:16 quicStreamSum -> @nish.quicStreamSum
-  callee +29:9 QuicStreams.queue -> @nish.QuicStreams.queue
+  callee +3:9 quicStreamIsUni -> @nish.quicStreamIsUni
+  callee +3:32 quicStreamIsLocal -> @nish.quicStreamIsLocal
+  local +7:11 sequence: i64 (const)
+  local +8:11 uni: boolean (const)
+  callee +8:26 quicStreamIsUni -> @nish.quicStreamIsUni
+  callee +9:9 quicStreamIsLocal -> @nish.quicStreamIsLocal
+  local +10:13 opened: i64 (const)
+  callee +15:14 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
+  local +17:11 limit: i64 (const)
+  local +22:9 opened: i64 (let)
+  callee +24:14 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
+  local +27:9 found: i32 (let)
+  local +29:13 next: i64 (const)
+  local +30:13 k: i32 (const)
+  callee +30:22 QuicStreams.openSlot -> @nish.QuicStreams.openSlot
+  callee +31:16 quicStreamSum -> @nish.quicStreamSum
+  callee +33:9 QuicStreams.queue -> @nish.QuicStreams.queue
 function QuicStreams.creditReceived(this: QuicStreams, stream: QuicStream, end: i64): i64 -> @nish.QuicStreams.creditReceived [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -60976,11 +61038,11 @@ function QuicStreams.write(this: QuicStreams, id: i64, buf: u8[], from: i32, len
   callee +1:25 quicStreamSum -> @nish.quicStreamSum
   callee +8:7 QuicStreams.queueSend -> @nish.QuicStreams.queueSend
 function QuicStreams.read(this: QuicStreams, id: i64, buf: u8[], at: i32, length: i32): i32 -> @nish.QuicStreams.read [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at id length
-  calls: nish.QuicStream.at nish.QuicStream.readable nish.QuicStreamPools.drain nish.QuicStreams.consume nish.QuicStreams.giveRecv nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamLess nish.quicStreamMarkRing nish.quicStreamRingOut nish.quicStreamSum
-  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.release#0 nish.QuicStreams.consume#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.release#0
+  calls: nish.QuicStream.at nish.QuicStream.readable nish.QuicStreamPools.drain nish.QuicStreams.consume nish.QuicStreams.giveRecv nish.QuicStreams.noteGive nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamLess nish.quicStreamMarkRing nish.quicStreamRingOut nish.quicStreamSum
+  pointer this: size=360 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.release#0 nish.QuicStreams.consume#0 nish.QuicStreams.noteGive#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.release#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicStreamRingOut#0
   stackSites=0 stackLocals=0
   local -9:11 k: i32 (const)
@@ -61002,7 +61064,8 @@ function QuicStreams.read(this: QuicStreams, id: i64, buf: u8[], at: i32, length
   callee +28:22 quicStreamSum -> @nish.quicStreamSum
   callee +30:26 quicStreamSum -> @nish.quicStreamSum
   local +41:13 pools: QuicStreamPools | null (const)
-  callee +43:9 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
+  callee +43:9 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
+  callee +43:23 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
   callee +45:7 QuicStreams.giveRecv -> @nish.QuicStreams.giveRecv
   callee +46:7 QuicStreams.release -> @nish.QuicStreams.release
 function QuicStreams.resetSlot(this: QuicStreams, k: i32, code: i64): void -> @nish.QuicStreams.resetSlot [exported method]
@@ -61826,7 +61889,7 @@ function Http3Server.constructor(this: Http3Server, quicConfig: QuicServerConfig
   callee +67:17 http3ServerFilled -> @nish.http3ServerFilled
   callee +68:19 http3ServerFilled -> @nish.http3ServerFilled
 function Http3Server.build(this: Http3Server): void -> @nish.Http3Server.build [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http3Connection.constructor nish.Http3Connection.release nish.Http3Connection.share nish.HttpDate.current nish.QuicConnection.constructor nish.QuicStreams.share nish_alloc_struct nish_array_grow
   pointer this: size=352 writesThrough=false captured=false
@@ -61841,7 +61904,7 @@ function Http3Server.build(this: Http3Server): void -> @nish.Http3Server.build [
   callee +7:17 HttpDate.current -> @nish.HttpDate.current
   callee +11:7 Http3Connection.release -> @nish.Http3Connection.release
 function Http3Server.slotAt(this: Http3Server, slot: i32): i32 -> @nish.Http3Server.slotAt [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http3Server.build
   escaping: slot
   calls: nish.Http3Server.build
@@ -61869,7 +61932,7 @@ function Http3Server.holds(this: Http3Server, slot: i32): boolean -> @nish.Http3
   pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http3Server.connection(this: Http3Server, slot: i32): Http3Connection -> @nish.Http3Server.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=544
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=544
   sharedWrite: via nish.HttpDate.current
   escaping: slot
   calls: nish.Http3Server.build nish.HttpDate.current
@@ -61880,7 +61943,7 @@ function Http3Server.connection(this: Http3Server, slot: i32): Http3Connection -
   local +2:11 conns: Http3Connection[] (const)
   callee +8:7 Http3Server.build -> @nish.Http3Server.build
 function Http3Server.quic(this: Http3Server, slot: i32): QuicConnection -> @nish.Http3Server.quic [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=768
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=768
   sharedWrite: via nish.Http3Server.build
   escaping: slot
   calls: nish.Http3Server.build
@@ -62212,7 +62275,7 @@ function Http3Server.unindex(this: Http3Server, slot: i32): void -> @nish.Http3S
   local +2:14 j: i32 (let)
   callee +3:7 Http3CidIndex.remove -> @nish.Http3CidIndex.remove
 function Http3Server.release(this: Http3Server, slot: i32): void -> @nish.Http3Server.release [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: slot
   calls: nish.Http3Connection.release nish.Http3Server.unindex nish.Http3Wheel.unfile
@@ -62226,7 +62289,7 @@ function Http3Server.release(this: Http3Server, slot: i32): void -> @nish.Http3S
   local +2:11 free: i32[] (const)
   local +3:11 count: i32 (const)
 function Http3Server.stop(this: Http3Server): void -> @nish.Http3Server.stop [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http3Connection.release nish.Http3Server.holds nish.Http3Server.release nish.QuicListener.release nish.QuicListenerAnswer.wipe nish_wipe
   pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.release#0

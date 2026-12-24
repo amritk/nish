@@ -27,7 +27,6 @@ consecutive-loads examples/gfx/demos/raytrace-kernel.ts 1
 consecutive-loads examples/gfx/demos/trails-draw.ts 2
 consecutive-loads examples/http-app/app.ts 1
 consecutive-loads examples/relay/grant.ts 1
-consecutive-loads examples/relay/relay.ts 1
 consecutive-loads src/analysis/arena-report.ts 2
 consecutive-loads src/analysis/attributes.ts 5
 consecutive-loads src/analysis/bounds.ts 12

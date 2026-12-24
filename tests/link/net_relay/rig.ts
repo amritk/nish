@@ -30,7 +30,7 @@ import { QPACK_OK, QpackDecoder, QpackEncoder } from "nish/net/qpack";
 import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER, Http3FrameHeader, h3ReadFrameHeader } from "nish/net/http3-frame";
 import { H3_ALPN } from "nish/net/http3";
 import { GrantVerifier } from "../../../examples/relay/grant";
-import { Relay, RelayConfig, relayQuicConfig } from "../../../examples/relay/relay";
+import { Relay, RelayConfig, openRelay, relayQuicConfig } from "../../../examples/relay/relay";
 import { RELAY_HELLO, RELAY_PROTOCOL_VERSION } from "../../../examples/relay/frame";
 import { bytesOf, fromHex, textOf } from "../crypto_x509/hex";
 import { n32, n64 } from "../net_quic_frame/typed";
@@ -73,10 +73,19 @@ export const rigHello = (token: string, version: i32): u8[] => {
  * with the grant secret `turn` hands each step, grant.rs's SECRET; `retry`
  * turns the listener's Retry on.
  */
-export const rigRelayRetry = (config: RelayConfig, fd: i32, entropy: u8[], retry: boolean): Relay => {
+export const rigOpen = (config: RelayConfig, fd: i32, entropy: u8[], retry: boolean): Result<Relay, string> => {
   const quic = relayQuicConfig([leafCertificate()], new Array<u8>(32), new Array<u8>(32));
   quic.retry = retry;
-  return new Relay(config, quic, fd, new GrantVerifier(), entropy);
+  return openRelay(config, quic, fd, new GrantVerifier(), entropy);
+};
+
+/** `rigOpen`'s relay, for a test whose `config` is in range: a refusal is the test's own mistake. */
+export const rigRelayRetry = (config: RelayConfig, fd: i32, entropy: u8[], retry: boolean): Relay => {
+  const opened = rigOpen(config, fd, entropy, retry);
+  if (!opened.ok) {
+    panic(`rig: ${opened.error}`);
+  }
+  return opened.value;
 };
 
 /** `rigRelayRetry` with `retry` off, as the relay ships. */

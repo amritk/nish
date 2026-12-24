@@ -172,9 +172,9 @@ function GrantVerifier.verify(this: GrantVerifier, buf: u8[], off: i32, len: i32
   pointer secret: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$bool$fn.13.grantTagHolds#0
   pointer out: size=40 writesThrough=true captured=false passedTo=grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0
   stackSites=3 stackLocals=3
-  callee -107:14 grantReject -> @grantReject
-  local -104:11 a: i64 (const)
-  local -102:11 wide: i64 (const)
+  local -108:11 wide: i64 (const)
+  callee -106:14 grantReject -> @grantReject
+  local -103:11 a: i64 (const)
   local -101:11 end: i32 (const)
   local -100:9 first: i32 (let)
   local -99:9 second: i32 (let)

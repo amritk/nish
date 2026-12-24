@@ -88,8 +88,9 @@ const optionChecks = (t: Suite): void => {
   t.eqStr("an option main.rs does not have", parsed(["--verbose", "1"]), "error: unknown option --verbose");
   t.eqStr("a path that does not start with /", parsed(["--path", "cs"]), "error: bad path cs: a path starts with /");
   const sans: string[] = [];
-  relaySplitSans(" 192.168.1.20, cs.local,,  ", sans);
+  t.ok("a CS_RELAY_SAN list is taken", relaySplitSans(" 192.168.1.20, cs.local,,  ", sans));
   t.eqStr("CS_RELAY_SAN is split on commas and trimmed", sans.join("|"), "192.168.1.20|cs.local");
+  t.ok("a CS_RELAY_SAN past 65535 bytes is refused, not dropped", !relaySplitSans("a".repeat(65536), sans) && toI32(sans.length) === 2);
   // main.rs's san_tests: a LAN address is development, and a host name is not.
   t.ok("no SAN, address literals and localhost are development", !relayNamed(none) && !relayNamed(["192.168.1.20"]) && !relayNamed(["10.0.0.4", "172.17.0.1"]) && !relayNamed(["localhost"]) && !relayNamed(["fe80::1"]) && !relayNamed(["203.0.113.9"]));
   t.ok("a host name is a deployment", relayNamed(["cs-staging.example.com"]) && relayNamed(["192.168.1.20", "cs-staging.example.com"]));

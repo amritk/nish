@@ -1,3 +1,6 @@
-a frame decoded from a window past its buffer
 past the end: -4
+at the end: -4
 before the start: -4
+too long: -4
+an empty window: -1
+a PING cut short: -1
