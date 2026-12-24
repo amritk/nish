@@ -9,7 +9,7 @@ export const rows = [
     stage: "S5",
     timing: "navigation to the first presented frame, cold cache, loopback",
     metrics: {
-      "first frame": { unit: "ms", budget: 620 },
+      "first frame": { unit: "ms", budget: 615 },
     },
     candidates: commits,
     measure: async ({ openPage, candidate }) => {

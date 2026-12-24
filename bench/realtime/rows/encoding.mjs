@@ -9,7 +9,7 @@ export const rows = [
     group: "frame",
     stage: "S5",
     timing: "the part of the loop-thread time spent replaying the recorded frame",
-    metrics: { frame: { unit: "µs", budget: 335 } },
+    metrics: { frame: { unit: "µs", budget: 305 } },
     candidates: commits,
     measure: async ({ openPage, candidate, quick }) => {
       const { nextFrames, notMeasured } = await openScene(openPage, candidate, true)

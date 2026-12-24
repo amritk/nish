@@ -32,6 +32,9 @@ const BUILDS = {
   "speed-simd128": ["--opt", "speed", "--cpu", "simd128"],
 }
 
+/** The build that won, which is the one the guide recommends and every other row runs. */
+const BUILT = "speed-simd128"
+
 const raced = base === undefined ? undefined : ["here", "base"]
 /** What a row that opens the scene lists as its `candidates`: the builds, or two checkouts, or nothing to race. */
 export const commits = process.env.NISH_BENCH_BUILDS ? Object.keys(BUILDS) : raced
@@ -122,11 +125,11 @@ const built = new Set()
 export const buildScene = (candidate) => {
   const root = candidate === "base" ? path.resolve(base) : repository
   const nish = candidate === "base" ? path.join(root, "build", "nish") : compiler
-  const flags = BUILDS[candidate]
+  const flags = BUILDS[candidate] ?? BUILDS[BUILT]
   const folder = path.join(
     root,
     "build",
-    flags === undefined ? "realtime-scene" : `realtime-scene-${candidate}`
+    BUILDS[candidate] === undefined ? "realtime-scene" : `realtime-scene-${candidate}`
   )
   if (!existsSync(nish)) {
     return { notMeasured: `${path.relative(repository, nish)} is not built` }
@@ -147,7 +150,7 @@ export const buildScene = (candidate) => {
     path.join(folder, "main.wasm"),
     "--profile",
     "wasm-host",
-    ...(flags ?? []),
+    ...flags,
   ])
   writeFileSync(path.join(folder, "index.html"), HTML)
   built.add(folder)

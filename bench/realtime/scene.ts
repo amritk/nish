@@ -41,6 +41,7 @@ import {
   gfxTargetWith,
   gfxUniform,
 } from "nish/gfx/pass"
+import { abs, add, and, bitmask, f32x4, ge, le, mul, splatF32x4, sub } from "nish:simd"
 
 const WIDTH: i32 = 1920
 const HEIGHT: i32 = 1080
@@ -169,7 +170,13 @@ const BOX_Z = new Float64Array(450)
 const BOX_SCALE = new Float64Array(450)
 const BOX_SIN = new Float64Array(450)
 const BOX_COS = new Float64Array(450)
-const BOX_RADIUS = new Float64Array(450)
+
+// What the cull reads of them, four boxes at a time: 32 bits, and three places
+// past the last box, so the block that starts at it is whole.
+const CULL_X = new Float32Array(453)
+const CULL_Y = new Float32Array(453)
+const CULL_Z = new Float32Array(453)
+const CULL_RADIUS = new Float32Array(453)
 
 // What each figure walks: a circle round a place, from its own start.
 const WALK_X = new Float64Array(100)
@@ -242,7 +249,12 @@ const scatter = (): void => {
         BOX_SCALE[i] = scale
         BOX_SIN[i] = Math.sin(yaw)
         BOX_COS[i] = Math.cos(yaw)
-        BOX_RADIUS[i] = Math.sqrt(hx * hx + hy * hy + hz * hz) * scale
+        CULL_X[i] = toF32(BOX_X[i])
+        CULL_Y[i] = toF32(BOX_Y[i])
+        CULL_Z[i] = toF32(BOX_Z[i])
+        // A millimetre more than it is, which is more than 32 bits round off a
+        // place in this field: no box in view is ever taken for one that is not.
+        CULL_RADIUS[i] = toF32(Math.sqrt(hx * hx + hy * hy + hz * hz) * scale + 0.001)
       }
     }
   }
@@ -356,6 +368,47 @@ const inView = (x: f64, y: f64, z: f64, radius: f64): boolean => {
   return up <= depth * TAN_Y + radius * 1.1547005383792515
 }
 
+/**
+ * Which of the four boxes from `at` on touch the camera's view, asked as
+ * `inView` asks it: bit k is box `at + k`.
+ */
+const boxesInView = (at: i32): i32 => {
+  if (at < 0 || at >= BOXES) {
+    return 0
+  }
+  const dx = sub(
+    f32x4(CULL_X[at], CULL_X[at + 1], CULL_X[at + 2], CULL_X[at + 3]),
+    splatF32x4(toF32(CAMERA[0]))
+  )
+  const dy = sub(
+    f32x4(CULL_Y[at], CULL_Y[at + 1], CULL_Y[at + 2], CULL_Y[at + 3]),
+    splatF32x4(toF32(CAMERA[1]))
+  )
+  const dz = sub(
+    f32x4(CULL_Z[at], CULL_Z[at + 1], CULL_Z[at + 2], CULL_Z[at + 3]),
+    splatF32x4(toF32(CAMERA[2]))
+  )
+  const radius = f32x4(CULL_RADIUS[at], CULL_RADIUS[at + 1], CULL_RADIUS[at + 2], CULL_RADIUS[at + 3])
+  const depth = add(
+    add(mul(dx, splatF32x4(toF32(CAMERA[9]))), mul(dy, splatF32x4(toF32(CAMERA[10])))),
+    mul(dz, splatF32x4(toF32(CAMERA[11])))
+  )
+  const right = abs(add(mul(dx, splatF32x4(toF32(CAMERA[3]))), mul(dz, splatF32x4(toF32(CAMERA[5])))))
+  const up = abs(
+    add(
+      add(mul(dx, splatF32x4(toF32(CAMERA[6]))), mul(dy, splatF32x4(toF32(CAMERA[7])))),
+      mul(dz, splatF32x4(toF32(CAMERA[8])))
+    )
+  )
+  const deep = and(
+    ge(add(depth, radius), splatF32x4(toF32(NEAR))),
+    le(sub(depth, radius), splatF32x4(toF32(FAR)))
+  )
+  const across = add(mul(depth, splatF32x4(toF32(TAN_X))), mul(radius, splatF32x4(toF32(1.4330127018922194))))
+  const along = add(mul(depth, splatF32x4(toF32(TAN_Y))), mul(radius, splatF32x4(toF32(1.1547005383792515))))
+  return bitmask(and(deep, and(le(right, across), le(up, along))))
+}
+
 /** Keeps the instances from `first` up to `end` as draw `slot`'s. */
 const keepDraw = (slot: i32, first: i32, end: i32): void => {
   if (slot < 0 || slot >= DRAWS || first < 0 || end < first) {
@@ -376,14 +429,19 @@ const writeBoxes = (): i32 => {
     const first = GROUP_FIRST[group]
     const end = GROUP_FIRST[group + 1]
     const opens: i32 = count
+    let seen: i32 = 0
+    let lane: i32 = 0
     for (let i: i32 = first; i < end; i++) {
       if (i < 0 || i >= BOXES || count < 0 || count > LAST_INSTANCE) {
         break
       }
+      if (lane === 0) {
+        seen = boxesInView(i)
+      }
       const x: f64 = BOX_X[i]
       const y: f64 = BOX_Y[i]
       const z: f64 = BOX_Z[i]
-      if (inView(x, y, z, BOX_RADIUS[i])) {
+      if ((seen & 1) !== 0) {
         const scale: f64 = BOX_SCALE[i]
         const at: i32 = count * INSTANCE_FLOATS
         GFX_MESH_INSTANCES[at] = toF32(x)
@@ -400,6 +458,8 @@ const writeBoxes = (): i32 => {
         GFX_MESH_INSTANCES[at + 11] = toF32(1.0)
         count = count + 1
       }
+      seen = seen >> 1
+      lane = (lane + 1) & 3
     }
     keepDraw(group, opens, count)
   }
@@ -490,7 +550,7 @@ export const drawData = (frames: i32): i32 => {
 }
 
 /** Row `row` of the matrix from world to clip space, from the camera's `axis` times `scale`. */
-const clipRow = (row: i32, axis: i32, scale: f64, add: f64): void => {
+const clipRow = (row: i32, axis: i32, scale: f64, plus: f64): void => {
   if (axis < 0 || axis > 9) {
     return
   }
@@ -501,7 +561,7 @@ const clipRow = (row: i32, axis: i32, scale: f64, add: f64): void => {
   gfxFrameUniform(row, x * scale)
   gfxFrameUniform(row + 4, y * scale)
   gfxFrameUniform(row + 8, z * scale)
-  gfxFrameUniform(row + 12, add - away * scale)
+  gfxFrameUniform(row + 12, plus - away * scale)
 }
 
 /** Counts the frame, and the last one when its passes were not ready. */

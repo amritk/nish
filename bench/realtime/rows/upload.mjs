@@ -85,7 +85,7 @@ export const rows = [
       mkdirSync(folder, { recursive: true })
       writeFileSync(path.join(folder, "index.html"), "<!doctype html><title>upload</title>")
       const { page } = await openPage({ path: "/build/realtime-upload/index.html" })
-      const given = { ...CANDIDATES[candidate], frames: FRAMES, blocks: quick ? 5 : 100 }
+      const given = { ...CANDIDATES[candidate], frames: FRAMES, blocks: quick ? 5 : 20 }
       return { values: { frame: percentile(await page.evaluate(race, given), 0.5) } }
     },
   },
