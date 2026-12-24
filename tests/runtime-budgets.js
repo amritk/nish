@@ -1985,7 +1985,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [10995, 5355, 4956],
     loader: [10767, 3522, 3090],
     inline: [33183, 6686, 5868],
-    two: { wasm: [13122, 6386, 5825], loader: [11148, 3606, 3156], inline: [40744, 8037, 7033] },
+    two: { wasm: [12543, 6130, 5562], loader: [11148, 3606, 3156], inline: [37739, 7625, 6684] },
   },
 ]
 
@@ -1999,7 +1999,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * exchange allocator, nish_alloc_array_from, nish_export_out, nish_string_out,
  * nish_mirror_in and the host-import text path. Measured at this commit's
  * two-memory link, raw `.wasm` bytes over the `--memories 1` build: add +309,
- * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +2127.
+ * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +1548.
  * The owner accepted this ceiling for a module that crosses values (#1953,
  * 2026-12-22): shrink the crossing to fit it, and raise it only on a new decision
  * there.

@@ -8393,19 +8393,18 @@ Module size, bytes of `.wasm`:
 A module that crosses no value (graph.ts exports no storage to the page
 and takes and returns numbers) links only the page helpers and memory 1's
 declaration, +545 bytes, inside the +1 KiB budget. The `wasm-size` rows of
-`tests/run.js` measure +309 for each of the two others of that kind, add and
-results. A module that crosses values links the exchange area, the lend
-records, the mirror copies and the host-import wrappers: the sweep, which
-wraps one host import, is +1,402, and the `wasm-size` rows measure +1,145
-(label), +1,492 (arrays) and +2,127 (the wasm-arena client, which crosses
-arrays and strings and wraps host imports). Those are over +1 KiB, and the
-owner accepted up to 2,200 bytes for them on #1953 (2026-12-22). Two
-constants in `tests/runtime-budgets.js` hold the line:
-`WASM_TWO_MEMORY_PAGE_OVERHEAD`, 1,024 bytes, for a module that crosses no
-value, and `WASM_TWO_MEMORY_OVERHEAD`, 2,200, for one that does. The
-`wasm-size` section fails past either. For each row it also pads the
-one-memory module by exactly its ceiling, which must pass, and by one byte
-more, which must fail.
+`tests/run.js` measure +309 for add and for results, and +462 for encoded. A
+module that crosses values links the exchange area, the lend records, the
+mirror copies and the host-import wrappers: the sweep, which wraps one host
+import, is +1,402, and the `wasm-size` rows measure +1,145 (label), +1,492
+(arrays) and +1,548 (the wasm-arena client, which crosses arrays and strings
+and wraps host imports). Those are over +1 KiB, and the owner accepted up to
+2,200 bytes for them on #1953 (2026-12-22). Two constants in
+`tests/runtime-budgets.js` hold the line: `WASM_TWO_MEMORY_PAGE_OVERHEAD`,
+1,024 bytes, for a module that crosses no value, and
+`WASM_TWO_MEMORY_OVERHEAD`, 2,200, for one that does. The `wasm-size` section
+fails past either. For each row it also pads the one-memory module by exactly
+its ceiling, which must pass, and by one byte more, which must fail.
 
 The sweep, µs per export call. `touch` adds one to the storage's first word;
 `chatter` calls a host import 1,000 times and touches no storage itself.

@@ -546,18 +546,18 @@ declaration, +545 bytes, inside the +1 KiB budget. The `wasm-size` rows of
 whose number export calls `nish/base64`. A standard module's own string and
 array functions link none of the crossing runtime: the compiler marks its
 helpers only for the exports the loader carries to the page (before that rule,
-encoded was +1,456). A module that crosses values links the exchange area, the lend
-records, the mirror copies and the host-import wrappers: the sweep, which
-wraps one host import, is +1,402, and the `wasm-size` rows measure +1,145
-(label), +1,492 (arrays) and +2,127 (the wasm-arena client, which crosses
-arrays and strings and wraps host imports). Those are over +1 KiB, and the
-owner accepted up to 2,200 bytes for them on #1953 (2026-12-22). Two
-constants in `tests/runtime-budgets.js` hold the line:
+encoded was +1,456 and the wasm-arena client +2,127). A module that crosses
+values links the exchange area, the lend records, the mirror copies and the
+host-import wrappers: the sweep, which wraps one host import, is +1,402, and
+the `wasm-size` rows measure +1,145 (label), +1,492 (arrays) and +1,548 (the
+wasm-arena client, which crosses arrays and strings and wraps host imports).
+Those are over +1 KiB, and the owner accepted up to 2,200 bytes for them on
+#1953 (2026-12-22). Two constants in `tests/runtime-budgets.js` hold the line:
 `WASM_TWO_MEMORY_PAGE_OVERHEAD`, 1,024 bytes, for a module that crosses no
 value, and `WASM_TWO_MEMORY_OVERHEAD`, 2,200, for one that does. The
-`wasm-size` section fails past either. For each row it also pads the
-one-memory module by exactly its ceiling, which must pass, and by one byte
-more, which must fail.
+`wasm-size` section fails past either. For each row it also pads the one-memory
+module by exactly its ceiling, which must pass, and by one byte more, which
+must fail.
 
 The sweep, µs per export call. `touch` adds one to the storage's first word;
 `chatter` calls a host import 1,000 times and touches no storage itself.
@@ -940,7 +940,7 @@ What S3 measured (§5.8): the graph drive runs at 1.026×, inside its
 0.880–1.128× A-vs-A band, so that budget is met, though a band that wide does
 not rule out a few percent. A module that crosses no
 value grows by +545 bytes, inside the +1 KiB budget; one that crosses values
-grows by up to +2,127 (the wasm-arena client), inside the 2,200 bytes the
+grows by up to +1,548 (the wasm-arena client), inside the 2,200 bytes the
 owner accepted for those (#1953, 2026-12-22). With two memories the default, the
 `wasm-memories` and `wasm-arena` sections of `tests/run.js` run their drivers
 over two memories. The `wasm-host` section pins `--memories 1` for the checks
