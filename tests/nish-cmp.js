@@ -35233,6 +35233,7 @@ const DECLARED = [
     {
       "bench/std-net-qpack.ts": ["std-net-qpack.h"],
       "tests/link/net_http_server_flush/main.ts": ["peer.ll"],
+      "tests/link/net_http_server_h2_stall/main.ts": ["net_http2_peer.ll"],
       "tests/link/net_websocket_batch/main.ts": ["peer.ll"],
     }
   ),
