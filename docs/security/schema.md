@@ -85,8 +85,9 @@ Not counted in the index row.
 - **A byte that is not valid UTF-8 is kept** when the schema's file name or a
   flag value holds one. The schema itself cannot: it is refused as not JSON.
 - **U+2028 and U+2029 stay as they are in a string literal**, where TypeScript
-  allows them. A comment is split at them, and a message escapes them. The `line-separator` golden pins
-  both.
+  allows them. A comment is split at them, and a message escapes them.
+  The `line-separator` golden pins the literal and the comment;
+  `control-characters.warn` and the refused-pointer check pin the message.
 - **Other characters that do not show, such as U+200B, are kept**, in comments
   and literals alike: they neither reorder text nor reach the terminal as a
   command.
