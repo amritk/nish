@@ -48,7 +48,7 @@ the record that found it. The notes below the table name each such finding.
 | HTTP/3 | [http3.md](http3.md) | `std/net/http3.ts`, `std/net/http3-server.ts` | 0 / 0 / 0 / 10 | 0 / 0 / 0 / 1 ⁷ |
 | QUIC on every core | [quic-multicore.md](quic-multicore.md) | the UDP path of `nish/net/prefork`; the worker byte in `std/net/quic.ts`, `std/net/quic-listener.ts` and `std/net/quic-conn-cid.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ²⁷ |
 | WebTransport | [webtransport.md](webtransport.md) | `std/net/webtransport.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 ⁷ |
-| JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` | 0 / 0 / 2 / 7 | 0 / 0 / 0 / 2 ¹⁰ |
+| JSON | [json.md](json.md) | `std/json-tokenizer.ts`, `std/json-lines.ts`; the typed layer: `std/json-typed.ts`, `std/json-constraints.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts`, its `constraints` checks included; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`, `jsonEqual` and its key sort in `std/json-equal.ts`; the recovering reader: `std/json-recover.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/features/collections/emit.ts` | 0 / 0 / 2 / 9 | 0 / 0 / 0 / 2 ¹⁰ |
 | Percent-decoding and encoding, query strings, form bodies and URL parsing | [url.md](url.md) | `std/net/url.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check, and the cost of key, anchor and tag lookups) | 0 / 0 / 7 / 2 | 0 / 0 / 0 / 0 |
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
@@ -96,6 +96,7 @@ the record that found it. The notes below the table name each such finding.
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
+| `nish schema`: the text of the module and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
 | **Total** ⁸ | | | **3 / 21 / 120 / 266** | **0 / 1 / 5 / 93** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
@@ -296,6 +297,10 @@ the record that found it. The notes below the table name each such finding.
     (Low), the `multipleOf` steps one body can ask for, were closed by #3558
     and are counted as fixed Lows; the accepted half of JSON-25, a body's
     pattern compiled for `format: "regex"`, is not counted again.
+    JSON-29 (Low), keys with no value that `nish/json-recover` held to no limit
+    but the text's, and JSON-31 (Low), memory each of its reads left behind,
+    are counted as fixed Lows; JSON-30 (Low), strings that reader leaves as
+    invalid UTF-8, is accepted and not counted.
 
     JSON-3, duplicate keys
     reported as tokens, was left open by the tokenizer stage and is fixed for
@@ -740,7 +745,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 
 | Record | Targets |
 | --- | --- |
-| [json.md](json.md) | `json-tokenizer`, `json-typed`, `json-value` |
+| [json.md](json.md) | `json-tokenizer`, `json-typed`, `json-value`, `json-recover` |
 | [url.md](url.md) | `url` |
 | [regex.md](regex.md) | `regex` |
 | [tls.md](tls.md) | `tls-client-hello`, `tls-record`, `tls-server-flight` |
@@ -838,6 +843,7 @@ only.
 | HD-3 | Low | `runtime/page-datagram.mjs` (`opened`) | Only Chromium was run against a real server; the `createWritable()` branch is pinned by a stand-in | — |
 | HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | A 307 or 308 sends a `POST`'s body on to another origin, and the program learns of it only afterwards | — |
 | HF-3 | Low | `runtime/page-fetch.mjs` (`run`) | What a browser does with cookies, CORS and redirects was run by hand in Chromium alone, not in CI | — |
+| SCHEMA-2 | Low | `src/tools/schema/cli.ts` (`schemaCommand`, `schemaUsage`) | A message names the schema's path, the `-o` path or a refused argument as the command line gave it, control characters included; the module is not affected. Untested | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in

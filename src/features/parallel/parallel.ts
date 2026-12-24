@@ -1002,12 +1002,12 @@ const reachingPath = (
   if (kind !== K_STRUCT) {
     return ""
   }
-  const name = table.nameOf(type)
-  if (seen.has(name)) {
+  const symbol = table.symbolOf(type)
+  if (seen.has(symbol)) {
     return ""
   }
-  seen.add(name)
-  const info = program.struct(name)
+  seen.add(symbol)
+  const info = program.structByType(type)
   if (info === null) {
     // Every layout a module can hold a value of is in its table
     // (`closeReachableStructs`), so this is not expected; a layout the rule
@@ -1638,12 +1638,12 @@ const captureObstacle = (
   if (kind !== K_STRUCT) {
     return ""
   }
-  const name = table.nameOf(type)
-  if (seen.has(name)) {
+  const symbol = table.symbolOf(type)
+  if (seen.has(symbol)) {
     return ""
   }
-  seen.add(name)
-  const info = program.struct(name)
+  seen.add(symbol)
+  const info = program.structByType(type)
   if (info === null) {
     return "its layout is not known here"
   }
@@ -2997,7 +2997,7 @@ const closurePath = (
   }
   const info = classLayoutOf(program, table, type)
   // A `Channel`'s element type is NL2475's to refuse: its queue is not walked, so one mistake gets one error.
-  if (info === null || isChannelClass(info) || !seen.add(info.name)) {
+  if (info === null || isChannelClass(info) || !seen.add(info.symbol)) {
     return ""
   }
   for (const field of info.fields) {
@@ -4434,7 +4434,7 @@ const heldReaches = (
   if (isThreadsClass(info, MUTEX) && locks) {
     out.push(new SiblingReach(false, null, type, root))
   }
-  if (!seen.add(info.name)) {
+  if (!seen.add(info.symbol)) {
     return
   }
   for (const field of info.fields) {
@@ -4555,7 +4555,7 @@ const isThreadsClass = (info: StructInfo | null, name: string): boolean => {
 
 /** The layout of `type` when it is a class, `null` otherwise. */
 const classLayoutOf = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null =>
-  type >= 0 && table.isStruct(type) ? program.struct(table.nameOf(type)) : null
+  type >= 0 && table.isStruct(type) ? program.structByType(type) : null
 
 /** Whether `type` is a `Mutex<T>` from `nish/threads`. */
 const isMutexType = (program: CheckedProgram, table: TypeTable, type: i32): boolean =>
@@ -5211,7 +5211,7 @@ const heldPath = (
   if (held && (want < 0 || type === want)) {
     return root
   }
-  if (!seen.add(info.name)) {
+  if (!seen.add(info.symbol)) {
     return ""
   }
   for (const field of info.fields) {
