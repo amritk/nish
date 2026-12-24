@@ -141,6 +141,7 @@ const AREAS = {
       "std_temporal_now",
       "std_temporal_tzif",
       "std_json_conformance",
+      "yaml-json-options-node",
       "std_json_recover",
       "link/root_named_twice: `main.ts` and `types.ts` named as ",
       "pinsModuleId",
