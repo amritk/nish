@@ -337,7 +337,7 @@ try a `vite build` too.
 A page cannot tell when a call changed the state a module keeps. The plugin's
 `store` option makes an entry a store the page subscribes to, with bindings
 for React, Vue and Solid and Svelte's own store contract:
-[Sharing a module's state with a page](store.md).
+[The Nish store: sharing state with a page](store.md).
 
 #### Putting a framebuffer on a canvas: `nish/page/frame`
 
