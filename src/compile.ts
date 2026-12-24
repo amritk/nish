@@ -3260,11 +3260,11 @@ const nativeLink = (): CrossLink => new CrossLink("", "", "")
 /**
  * The cross link `--link` with `--target` asks for. A link for this machine,
  * for wasm32, or under `--profile wasi` is native: none of them takes a
- * sysroot. A macOS binary is linked on macOS against its SDK, for either
- * architecture (WP78 S2), never from Linux; a Linux one is not yet linked from
- * macOS; Linux to the other Linux architecture needs `NISH_SYSROOT` and `ld.lld`, and is refused without
- * either rather than left to fail in build.sh after the IR is written. A
- * Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
+ * sysroot. A macOS binary, for either architecture (WP78 S2), is linked on
+ * macOS against its SDK, never from Linux; a Linux one is not yet linked from
+ * macOS. Linux to the other Linux architecture needs `NISH_SYSROOT` and
+ * `ld.lld`, and is refused without either rather than left to fail in build.sh.
+ * A Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
  * names another root (WP79 S2).
  */
 const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {

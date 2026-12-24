@@ -108,9 +108,9 @@ and needs neither a sysroot nor lld. A cross link takes the `debug`,
 `--pgo-use`) is not cross-linked.
 
 A program that imports `nish/gpu` or `nish:gfx` cross-links only for
-[Windows](#a-program-that-draws) and [macOS](#macos). For another Linux architecture its link reads
-the host's SDL3 and wgpu libraries, which are the wrong architecture, so it
-fails at the link with the linker's error.
+[Windows](#a-program-that-draws) and [macOS](#macos). For another Linux
+architecture its link reads the host's SDL3 and wgpu libraries, which are the
+wrong architecture, so it fails at the link with the linker's error.
 
 ## macOS
 
@@ -277,6 +277,6 @@ names the `fetch-gfx.sh` command to run. Run the program on Windows.
 
 A cross link keeps its compiled runtime and SQLite in the
 [build cache](cli.md#running-a-program-nish-run) beside the native ones, keyed by the
-target and, for Linux and Windows, the sysroot (a Windows link keeps only the runtime units Windows
-has), so a second cross link compiles only your program,
+target and, for Linux and Windows, the sysroot (a Windows link keeps only the
+runtime units Windows has), so a second cross link compiles only your program,
 and switching between the native and the cross build rebuilds neither.

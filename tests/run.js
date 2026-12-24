@@ -18097,6 +18097,7 @@ export const main = (): i32 => {
       process.arch === "arm64"
         ? ["aarch64-apple-darwin", "x86_64-apple-darwin", "arm64", "x86_64"]
         : ["x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64", "arm64"]
+    // Named, not spelled at the spawn: knip reports a literal there as an unlisted binary.
     const lipo = "lipo"
     const absent = ["clang", "xcrun", lipo].filter((tool) => !has(tool))
     if (absent.length > 0) {

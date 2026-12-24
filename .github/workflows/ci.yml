@@ -59,11 +59,11 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       ref32-macos, cross-macos, fuzz-smoke, postgres-live and windows-native then skip
-#       their steps and still report.
-#       A pull request also defers simd-arm64, sha256-macos, ref32-macos, cross-macos,
-#       gfx-macos, gfx-windows-link, gfx-windows and postgres-live, unless it changes
-#       the code only that job runs, and the aarch64 rows of bootstrap and
+#       ref32-macos, cross-macos, fuzz-smoke, postgres-live and windows-native
+#       then skip their steps and still report.
+#       A pull request also defers simd-arm64, sha256-macos, ref32-macos,
+#       cross-macos, gfx-macos, gfx-windows-link, gfx-windows and postgres-live,
+#       unless it changes the code only that job runs, and the aarch64 rows of bootstrap and
 #       nish-cmp-elision, to the push to main,
 #       the merge queue, the Release PR and the release, which run every lane
 #       and row (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).

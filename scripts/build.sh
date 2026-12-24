@@ -255,7 +255,7 @@ cross_target=""                        # --target <triple>: another machine to b
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
 windows=0                              # 1 for --target x86_64-w64-windows-gnu (WP79 S2)
 darwin=0                               # 1 for --target <arch>-apple-darwin (WP78 S2)
-darwin_sdk=""                          # the SDK a darwin --target compiles and links against
+cross_flags=()                         # what --target adds to every compile and the link
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
@@ -335,13 +335,13 @@ if [ -n "$opt" ]; then
 fi
 if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
   [ -n "$cross_target" ] || { echo "error: --sysroot takes --target" >&2; exit 2; }
+  cross_host=Linux; cross_host_name=Linux
   case "$cross_target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) ;;
     x86_64-w64-windows-gnu) windows=1 ;;
-    x86_64-apple-darwin|aarch64-apple-darwin) darwin=1 ;;
+    x86_64-apple-darwin|aarch64-apple-darwin) darwin=1; cross_host=Darwin; cross_host_name=macOS ;;
     *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-w64-windows-gnu, x86_64-apple-darwin or aarch64-apple-darwin, not '$cross_target'" >&2; exit 2 ;;
   esac
-  if [ "$darwin" = 1 ]; then cross_host=Darwin; cross_host_name=macOS; else cross_host=Linux; cross_host_name=Linux; fi
   [ "$(uname -s)" = "$cross_host" ] || { echo "error: --target $cross_target links on a $cross_host_name host, not $(uname -s)" >&2; exit 2; }
   case "$profile" in
     debug|speed|size) ;;
@@ -364,6 +364,7 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
     [ -z "$cross_sysroot" ] || { echo "error: --target $cross_target takes no --sysroot: its SDK is the one xcrun --show-sdk-path names" >&2; exit 2; }
     darwin_sdk="$(xcrun --show-sdk-path 2>/dev/null)" || darwin_sdk=""
     [ -d "$darwin_sdk" ] || { echo "error: --target $cross_target needs the macOS SDK, and xcrun --show-sdk-path names none; run xcode-select --install" >&2; exit 2; }
+    cross_flags=("--target=$cross_target" -isysroot "$darwin_sdk")
   else
     [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
     [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
@@ -371,6 +372,7 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
     # is made absolute here, before any cd.
     cross_sysroot="$(cd "$cross_sysroot" && pwd)"
     command -v ld.lld >/dev/null 2>&1 || { echo "error: --target $cross_target links with lld, and ld.lld is not on PATH; install lld" >&2; exit 2; }
+    cross_flags=("--target=$cross_target" "--sysroot=$cross_sysroot")
   fi
 fi
 if [ "$debug_arena" = 1 ]; then
@@ -683,11 +685,7 @@ esac
 # --target: every compile and the link are the other triple's, against its
 # sysroot; ld.lld was required above, so the link is lld's. A macOS triple's
 # are against the SDK, and the link stays ld64's.
-if [ "$darwin" = 1 ]; then
-  common+=("--target=$cross_target" -isysroot "$darwin_sdk")
-elif [ -n "$cross_target" ]; then
-  common+=("--target=$cross_target" "--sysroot=$cross_sysroot")
-fi
+common+=(${cross_flags[@]+"${cross_flags[@]}"})
 # Windows links a PE through lld's mingw driver: --gc-sections and -s are all
 # it shares with the ELF line above (no --as-needed, -O2, -fno-plt or build-id
 # note, which are ELF's). The runtime's entropy comes from bcrypt.dll and the
