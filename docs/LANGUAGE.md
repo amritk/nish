@@ -14948,10 +14948,9 @@ its parameter a second name as it is, alone or as one of two arms
 (`const ys = xs`, `const ys = up ? xs.sort(cmp) : xs`), nor one that assigns
 such a choice back to the array's own variable (`xs = up ? xs.sort(cmp) : xs`).
 What keeps a pass's memory without a sort keeps it with one: an element the pass
-allocated (an object, a nested array, a built string), or a `push` onto a `let`
-that is reassigned or was declared outside the pass. `e.wrap(code, message)`
-keeps `e` as the new error's `cause`, so a loop that wraps an error gives
-neither back, even when it drops the answer. The scratch is
+allocated (an object, a nested array, a built string), or a `push` onto a `let`.
+`e.wrap(code, message)` keeps `e` as the new error's `cause`, so a loop that
+wraps an error gives neither back, even when it drops the answer. The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts
 runs of 32 from the scratch into the array, then bottom-up passes merge pairs
 of runs back and forth between the two. A pair already in order (the last of
