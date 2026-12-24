@@ -34550,6 +34550,8 @@ const DECLARED = [
     "tests/link/json_coerce_differential/main.ts",
     "tests/link/json_coerce_stops/main.ts",
     "tests/link/json_constraint_number_no_panic/main.ts",
+    // Compared only under `--no-sidecars`: with the sidecars on, both compilers refuse it.
+    "tests/link/schema_coerce/main.ts",
     "tests/link/schema_presence/main.ts",
   ].map((program) => ({
     program,
