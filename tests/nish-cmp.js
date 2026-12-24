@@ -16774,6 +16774,18 @@ const DECLARED = [
     changelog: "ML-KEM-768 (FIPS 203) in std/crypto/mlkem",
     why: "the program imports nish/crypto/mlkem, which is new in this release, so the seed's standard library has no such module and refuses it",
   })),
+  // PQ signatures M1: nish/crypto/mldsa is new, so the seed refuses the programs that use it.
+  ...[
+    "tests/link/crypto_mldsa/main.ts",
+    "tests/link/crypto_mldsa_f64/main.ts",
+    "tests/link/crypto_mldsa_proven/main.ts",
+    "bench/crypto/mldsa/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "ML-DSA-65 verify in std/crypto/mldsa",
+    why: "the program imports nish/crypto/mldsa, which is new in this release, so the seed's standard library has no such module and refuses it",
+  })),
   // PQ S3: the SHA-3 sponge is wiped with volatile stores (nish:secret's wipe),
   // so every program that links std/crypto/sha3 has a new sha3.ll.
   ...[
