@@ -1808,7 +1808,7 @@ function assignedBackInner(passes: i32): i32 -> @assignedBackInner
 function exchanged(passes: i32): i32 -> @exchanged
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.16.exchanged$arrow0
-  calls: nish.sortWith$i32$fn.16.exchanged$arrow0 nish.sortWith$i32$fn.16.exchanged$arrow1 nish_arena_release nish_panic_index
+  calls: nish.sortWith$i32$fn.16.exchanged$arrow0 nish.sortWith$i32$fn.16.exchanged$arrow1 nish_panic_index
   stackSites=0 stackLocals=0
   local +0:7 last: i32 (let)
   local +1:12 i: i32 (let)
@@ -2204,9 +2204,9 @@ function flat<assignedBackInner>(run: void, name: string): void -> @flat$fn.17.a
   callee +4:15 assignedBackInner -> @assignedBackInner
   local +5:9 grew: i64 (const)
 function flat<exchanged>(run: void, name: string): void -> @flat$fn.9.exchanged [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via exchanged
-  calls: exchanged nish_arena_mark nish_arena_release nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32
+  calls: exchanged nish_arena_used nish_panic_overflow nish_print nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 first: i32 (const)
   callee +0:17 exchanged -> @exchanged

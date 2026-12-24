@@ -4352,7 +4352,7 @@ function EscapeAnalysis.useOutcome(this: EscapeAnalysis, expr: Node, visiting: L
   callee +36:58 TypeTable.stripNull -> @TypeTable.stripNull
   local +37:13 followed: Outcome (const)
   callee +37:24 new Outcome -> @Outcome.constructor
-  callee +41:12 new Outcome -> @Outcome.constructor
+  callee +44:12 new Outcome -> @Outcome.constructor
 function EscapeAnalysis.answeredOutcome(this: EscapeAnalysis, expr: Node, found: ParamUse, visiting: Local[]): Outcome | null -> @EscapeAnalysis.answeredOutcome [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via EscapeAnalysis.valueOutcome
