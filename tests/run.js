@@ -56374,6 +56374,7 @@ if (selects("ci-scope", "ci.yml")) {
   const ownPath = {
     simd: on(["runtime/runtime-simd.c"]),
     sha256_macos: on(["runtime/runtime-sha256.c"]),
+    macos_keychain: on(["std/credential.ts"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx: on(["tests/gfx/sprite-pixels.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
@@ -56402,7 +56403,7 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,ref32_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
@@ -56868,6 +56869,7 @@ if (selects("ci-scope", "ci.yml")) {
     ["nish-cmp (aarch64-linux)", "nish_cmp"],
     ["the NEON path agrees (aarch64-linux)", "simd"],
     ["SHA-256 on Apple silicon (macos-latest)", "sha256_macos"],
+    ["credentials in the macOS Keychain (macos-latest)", "macos_keychain"],
     ["test (ubuntu-latest, shard 1/9)", null],
     ["lint", null],
     ["the golden cases, in Nish (shard 1/3)", null],
@@ -56954,6 +56956,22 @@ if (selects("ci-scope", "ci.yml")) {
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
   )
+  // WP77 S2: the one job that runs nish/credential's Keychain backend.
+  const keychainOwn = [
+    "std/credential.ts",
+    "std/crypto/base64url.ts",
+    "runtime/runtime-os.c",
+    "tests/link/std_credential_keychain/main.ts",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.macos_keychain !== true || r.deferred.includes("macos_keychain")
+  })
+  const keychainOther = on(["std/json.ts"])
+  check(
+    "ci-scope: macos_keychain runs on a pull request that changes the credential store, its encoder, the process spawn or its program, and is deferred otherwise",
+    keychainOwn.length === 0 && keychainOther.lanes.macos_keychain === false && keychainOther.deferred.includes("macos_keychain"),
+    `own paths that do not run it: ${keychainOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(keychainOther.lanes)} deferred ${keychainOther.deferred.join()}`
+  )
   // simd-arm64 is the one aarch64 run of std/crypto under Valgrind, so a pull request
   // that changes any std/crypto module or the check itself runs it.
   const memcheckOwn = [
@@ -56981,12 +56999,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -57904,6 +57922,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ],
       "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
     },
+    macos_keychain: {
+      "compiler-cache": compilerCache,
+      "node tests/run.js credential-keychain": [
+        ...importsOf("tests/run.js"),
+        "tests/link/std_credential_keychain/main.ts",
+        "std/credential.ts",
+      ],
+    },
     ref32_macos: {
       "compiler-cache": compilerCache,
       // The section links tests/cases/compact_list.ts with -g and imports
@@ -57932,7 +57958,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   ])
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (33) of all eleven lanes",
+    "ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (35) of all twelve lanes",
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )
@@ -72328,6 +72354,136 @@ if (selects("gfx-page-scope")) {
   fs.rmSync(tree, { recursive: true, force: true })
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
+  }
+}
+
+// --- the credential store on a macOS Keychain (WP77 S2) ---
+// CI's `macos-keychain` job runs this section and fails on any SKIP. The
+// keychain is a file of the check's own, named by path in every command, so
+// the user's login keychain is never opened, locked or searched.
+if (selects("credential-keychain")) {
+  if (process.platform !== "darwin") {
+    skip(`credential-keychain: nish/credential on a throwaway Keychain (needs macOS and /usr/bin/security; this is ${process.platform})`)
+  } else {
+    const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-keychain-")))
+    fs.mkdirSync(path.join(home, "Library"))
+    // The space holds the store to quoting the path too.
+    const keychain = path.join(home, "throw away.keychain-db")
+    const exe = path.join(home, "store")
+    const options = { cwd: home, env: { ...process.env, HOME: home }, encoding: "utf8", timeout: 180000 }
+    const security = (...args) => spawnSync("/usr/bin/security", args, options)
+    const store = (role) => spawnSync(exe, [role, keychain], options)
+    try {
+      const made = [
+        security("create-keychain", "-p", "throwaway", keychain),
+        // No flag is no timeout and no lock on sleep.
+        security("set-keychain-settings", keychain),
+        security("unlock-keychain", "-p", "throwaway", keychain),
+      ]
+      check("credential-keychain: a throwaway keychain is made and unlocked", made.every((r) => r.status === 0), made.map(shown).join("\n"))
+      const built = spawnNish([path.join(linkDir, "std_credential_keychain", "main.ts"), "-o", home + path.sep, "--link", exe], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check("credential-keychain: the program builds", built.status === 0, shown(built))
+
+      // What the store relies on from the tool itself, asked without the store.
+      const added = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `add-generic-password -U -s "probe" -a "a \\"b\\" \\\\" -w probe-secret "${keychain}"\n`,
+      })
+      check(
+        "credential-keychain: security -i adds an item and prints no secret",
+        added.status === 0 && !`${added.stdout}${added.stderr}`.includes("probe-secret"),
+        shown(added)
+      )
+      const probe = security("find-generic-password", "-s", "probe", "-a", 'a "b" \\', "-w", keychain)
+      check("credential-keychain: its line parser takes the store's quoting", probe.status === 0 && probe.stdout === "probe-secret\n", shown(probe))
+      const absent = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `find-generic-password -s "probe" -a "nobody" -w "${keychain}"\n`,
+      })
+      check("credential-keychain: security -i ends with 44 for a missing item", absent.status === 44 && absent.stdout === "", shown(absent))
+
+      const suite = store("suite")
+      check("credential-keychain: the store's round trips, quoting, limits and index", suite.status === 0, shown(suite))
+      const service = 'nish "credential" \\ test'
+      const item = security("find-generic-password", "-s", service, "-a", "alice", "-w", keychain)
+      const kept = `nish-credential:${Buffer.from("second").toString("base64")}\n`
+      check("credential-keychain: the item holds the prefix and the secret's base64", item.status === 0 && item.stdout === kept, shown(item))
+
+      // Every process of the machine, sampled for as long as the store runs.
+      // `security` is short-lived, and ps on macOS lists the processes first
+      // and reads their arguments afterwards, so a child is often gone by then.
+      // Each sample therefore holds the store's child still (SIGSTOP), and the
+      // store runs until 20 samples had a live one, or for 60 s, which fails
+      // below when none did.
+      const samples = path.join(home, "ps.txt")
+      const watch = [
+        '"$1" churn "$2" & pid=$!',
+        'echo "$pid"',
+        "live=0",
+        'while kill -0 "$pid" 2>/dev/null; do',
+        '  pkill -STOP -P "$pid"',
+        '  ps -axww -o ppid=,stat=,args= >"$3.now"',
+        '  pkill -CONT -P "$pid"',
+        '  cat "$3.now" >>"$3"',
+        '  if grep -Eq "^ *$pid +[^ ]+ +/usr/bin/security -i *$" "$3.now"; then live=$((live + 1)); fi',
+        '  if [ "$live" -ge 20 ] || [ "$SECONDS" -ge 60 ]; then : >"$2.seen"; fi',
+        "done",
+        'wait "$pid"',
+      ].join("\n")
+      const watched = spawnSync("bash", ["-c", watch, "watch", exe, keychain, samples], options)
+      const rows = fs.existsSync(samples) ? fs.readFileSync(samples, "utf8").split("\n") : []
+      const pid = watched.stdout.split("\n")[0]
+      const children = rows
+        .map((row) => /^\s*(\d+)\s+(\S+)\s*(.*?)\s*$/.exec(row))
+        .filter((m) => m && m[1] === pid)
+        .map((m) => ({ stat: m[2], args: m[3] }))
+      const started = children.filter(({ args }) => args === "/usr/bin/security -i")
+      // A child sampled between the fork and the exec still shows the store's own arguments.
+      const strange = children.filter(({ args }) => args !== "/usr/bin/security -i" && args !== `${exe} churn ${keychain}`)
+      // One that has ended and is not reaped has no arguments left to read, and
+      // ps on macOS prints one of these in their place: `<defunct>` for a zombie,
+      // or the name alone in parentheses. Any other text is reported.
+      const unread = ["(security)", "(store)", "<defunct>"]
+      const ended = ({ args }) => unread.includes(args)
+      const others = strange.filter((child) => !ended(child))
+      const spelled = (list) => [...new Set(list.map(({ stat, args }) => `${stat} ${args}`))].join(" | ")
+      console.log(`      ${started.length} samples of security -i; left out as ended: ${spelled(strange.filter(ended)) || "none"}`)
+      check(
+        "credential-keychain: the only argument list the store starts is /usr/bin/security -i",
+        watched.status === 0 && started.length > 0 && others.length === 0,
+        `${shown(watched)}\n${started.length} seen; others: ${spelled(others)}`
+      )
+      const leaked = rows.filter((row) => row.includes("hunter2") || row.includes(Buffer.from("hunter2").toString("base64")))
+      check("credential-keychain: no process's arguments hold the secret", rows.length > 0 && leaked.length === 0, leaked.join("\n"))
+
+      // Over ssh the tool answers 36 at once; in a session with a window server
+      // it may wait on a dialog until the store's deadline. Neither is "not found".
+      const locked = security("lock-keychain", keychain)
+      const refused = store("get")
+      console.log(`      locked, the store answers: ${refused.stdout.trim()}`)
+      check(
+        "credential-keychain: a locked keychain is an error and not a missing secret",
+        locked.status === 0 && /^get STORE: (the Keychain is locked|\/usr\/bin\/security did not finish: status -3)\n$/.test(refused.stdout),
+        `${shown(locked)}\n${shown(refused)}`
+      )
+      const unlocked = security("unlock-keychain", "-p", "throwaway", keychain)
+      const again = store("get")
+      check("credential-keychain: unlocked, the secret is there again", unlocked.status === 0 && again.stdout.startsWith("get second: "), shown(again))
+      const dropped = security("delete-generic-password", "-s", service, "-a", "alice", keychain)
+      const gone = store("get")
+      check(
+        "credential-keychain: an item deleted behind the store's back is not found",
+        dropped.status === 0 && gone.stdout.startsWith("get NOT_FOUND: "),
+        `${shown(dropped)}\n${shown(gone)}`
+      )
+    } finally {
+      security("delete-keychain", keychain)
+      fs.rmSync(home, { recursive: true, force: true })
+    }
   }
 }
 
