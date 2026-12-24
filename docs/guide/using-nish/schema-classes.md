@@ -204,9 +204,10 @@ last body has no `tags`, which the schema requires: -24 is
   delete it when no branch has a type that carries it.
 - **Beside `allOf`**, the same keywords are refused, except `items`, which checks
   no object. Write `type` and `properties` in an inline branch with
-  `type: "object"`, and list each `required` name in the branch whose
-  `properties` declare it. Delete a rule: the merged class carries none. Delete
-  `additionalProperties` too, or write the branches as one schema.
+  `type: "object"`, and list each `required` name beside the `properties`
+  that declare it, in the branch or in the schema its `$ref` names. Delete a
+  rule: the merged class carries none. Delete `additionalProperties` too, or
+  write the branches as one schema.
 - **Beside a `$ref`**, in an `allOf` branch too, a keyword that says more about
   the value is refused. Write it in the schema the `$ref` names, or delete it.
 - **`discriminator` beside `allOf`**, or in one of its branches, is not used, and
