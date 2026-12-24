@@ -35160,7 +35160,7 @@ const DECLARED = [
   // and `Regex` counts its visits, so the class has one more field and `addThread` writes it.
   {
     changelog: "end a regex search's group pass where the match ends",
-    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, and `Regex` has a visit counter that `addThread` writes, so a module that imports nish/regex declares the three so; those lines are the only ones this excuses",
+    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, and `Regex` has a visit counter that `addThread` writes, so a module that imports nish/regex declares the three so, and a C header that prints the class prints its fields so; those lines are the only ones this excuses",
     undo: (text) =>
       text
         .replace(
@@ -35174,6 +35174,10 @@ const DECLARED = [
         .replace(
           /^(%struct\.Regex = type \{[^\n]*?), double, double, i32, i32, i32,/gm,
           "$1, i32, double, double, i32,",
+        )
+        .replace(
+          /^( {2}double innerWaste;\n {2}double innerGain;\n)( {2}int32_t dPrefOff;\n)( {2}int32_t \w+;\n) {2}uint32_t visits;\n/gm,
+          "$2$1$3",
         ),
   },
   ...[
