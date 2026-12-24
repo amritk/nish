@@ -1,1 +1,2 @@
 %struct.shapes$.Map = type { i32 }
+%struct.Map$str$i32 = type

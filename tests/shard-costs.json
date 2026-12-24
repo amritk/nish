@@ -293,6 +293,7 @@
     "class_private_builder_reject": 0,
     "class_private_c_names": 0.2,
     "class_private_json": 0.2,
+    "class_private_json_reject": 0,
     "class_private_mutex_reject": 0,
     "class_private_new_unimported": 0,
     "class_private_package": 0.2,
