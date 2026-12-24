@@ -53,7 +53,7 @@
  *    `notProcessed` unless the server had answered it),
  *  - and `H2_CLIENT_ERROR`, final: the connection broke a rule, a GOAWAY with
  *    `errorCode` is queued, every stream still open is lost, and every later
- *    call answers it again.
+ *    `next` answers it again.
  *
  *  `H2_CLIENT_NEED_MORE` asks for more input, or for the output to drain: a
  *  frame is read only while the output has room for whatever it makes the

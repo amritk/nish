@@ -4523,7 +4523,7 @@ bytes. `start` queues its preface, `request` opens a stream and answers its
 id, and `writeData` sends a body as far as the server's windows and the output
 buffer let it. Hand `feed` what the server sent and call `next` until it
 answers `H2_CLIENT_NEED_MORE`, or `H2_CLIENT_ERROR`, which is final and is
-what every later call answers. Before that it answers response heads, data,
+what every later `next` answers. Before that it answers response heads, data,
 trailers and resets as they come, and `notProcessed` on a reset says the server
 promised it never acted on that request, so it is safe to send again. The
 connection has no clock of its own: pass `begin(now)` the time you started, set

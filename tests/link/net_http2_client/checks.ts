@@ -360,6 +360,12 @@ const windowChecks = (t: Suite): void => {
   }
   e.takeEvents();
   t.ok("so is half the connection's", e.takeFrames().indexOf("WINDOW_UPDATE 0 ") >= 0);
+  // 68,000 bytes by the end of these: more than the connection's window held to begin with.
+  for (let i: i32 = ZERO; i < 70; i++) {
+    e.wire.dataN(toI32(1), toI32(500), ZERO);
+    e.send();
+  }
+  t.ok("and what is given back may be sent again", e.takeEvents().indexOf("error") < 0);
 };
 
 const limitChecks = (t: Suite): void => {

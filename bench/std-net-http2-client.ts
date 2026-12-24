@@ -6,9 +6,10 @@
 // response head whose fields the dynamic table comes to hold, two DATA frames
 // and, for a POST, trailers, with a PING before them and a GOAWAY after. So
 // what a round costs is the client's own: its checks and encoding of a request
-// head, the cutting of a body into frames, the reading and decoding of what
+// head, the writing of a body as a DATA frame, the reading and decoding of what
 // comes back, and the WINDOW_UPDATEs it owes for it. It prints a sum over what
-// it was answered and what it sent.
+// it was answered and what it sent, and answers 1 when that is not the sum
+// `ROUND_SUM` gives.
 import { HPACK_INDEX_INCREMENTAL, HpackEncoder } from "nish/net/hpack"
 import { httpFieldBytes } from "nish/net/http-fields"
 import {
@@ -36,6 +37,9 @@ import {
 
 /** The exchanges of one connection. */
 const EXCHANGES: i32 = 32
+
+/** What one round adds to `Tally.sum`: 23,363 bytes sent, 6,400 of statuses, and 2,080 bytes of field values. */
+const ROUND_SUM: i32 = 31843
 
 /** What the client answered over every round. */
 class Tally {
@@ -214,9 +218,12 @@ export const main = (): i32 => {
     tally.responses !== n * EXCHANGES ||
     tally.trailers !== (n * EXCHANGES) / 2 ||
     tally.goaways !== n ||
-    tally.bodyBytes !== toI64(n) * toI64(EXCHANGES) * toI64(size) * toI64(2)
+    tally.bodyBytes !== toI64(n) * toI64(EXCHANGES) * toI64(size) * toI64(2) ||
+    tally.sum !== toI64(n) * toI64(ROUND_SUM)
   ) {
-    console.log(`${tally.responses} responses, ${tally.trailers} trailers, ${tally.failures} failures`)
+    console.log(
+      `${tally.responses} responses, ${tally.trailers} trailers, ${tally.failures} failures, a sum of ${tally.sum}`
+    )
     return 1
   }
   console.log(`${tally.sum + tally.bodyBytes}`)

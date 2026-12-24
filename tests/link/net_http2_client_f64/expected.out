@@ -85,6 +85,7 @@ PASS  for exactly the difference
 PASS  under half a window is not given back yet
 PASS  half a window is
 PASS  so is half the connection's
+PASS  and what is given back may be sent again
 PASS  the configured stream limit
 PASS  a finished stream makes room
 PASS  the server's stream limit
@@ -159,4 +160,4 @@ PASS  names the last stream it took
 PASS  and the connection is done
 PASS  two hundred rounds of events
 PASS  allocate nothing
-http2 client: 161 passed, 0 failed, 0 skipped
+http2 client: 162 passed, 0 failed, 0 skipped
