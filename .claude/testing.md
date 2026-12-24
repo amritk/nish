@@ -161,15 +161,14 @@ test is **data, not code**: a source file next to the output it must produce.
   `runtime_sanitize` rows and the fuzz replays to `fuzz-smoke`. A third,
   `--delegate-bench-timing`, is honoured on a `pull_request` event only: it
   keeps crypto-bench's builds and checksum asserts and leaves its timed
-  portability proofs to the push-to-main run of the same job, a later run
-  rather than the same one (the next push to `main` whose run is not
-  cancelled by a newer one), which a check holds to `ci.yml`'s `push:
-  branches: [main]`. The flags are honoured only inside GitHub
+  portability proofs to the Release PR's dispatched run of the same job, a
+  later run rather than the same one, which a check holds to
+  `release-lock.yml` dispatching `ci.yml`. The flags are honoured only inside GitHub
   Actions, so a local `npm test` still runs it, and a check reads `ci.yml` so
   each delegation cannot outlive the job it names. Do not delegate anything
   that is not already proved elsewhere in the same workflow run; the one
   named exception is `--delegate-bench-timing`, whose timed proofs only
-  measure and assert no output, and whose lane is the push-to-main run.
+  measure and assert no output, and whose lane is the Release PR's run.
 - **A delegated-to job is a scoped lane, so its read set is part of the
   claim.** `bootstrap` and `fuzz-smoke` skip their steps on a pull request
   that changes nothing `scripts/ci-scope.mjs` says they read

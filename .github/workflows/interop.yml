@@ -64,7 +64,7 @@
 # `ci:full` label, and adding either starts it (`labeled`): its fourteen jobs
 # took 16 to 20 minutes, longer than ci.yml, on every pull request that touched
 # one of the paths below, and the live peers rarely disagree where the replayed
-# exchanges in tests/link agree. Every push to main runs it unfiltered, the
+# exchanges in tests/link agree. Nothing runs it after a merge to main: the
 # Release PR's run is dispatched at `release/next` (release-lock.yml), and the
 # release's tag runs it with the compiler just published. The paths still
 # scope a labelled pull request's run.
@@ -130,8 +130,6 @@ on:
       # How tshark is installed: the action and the mirror list it reads.
       - ".github/actions/apt-install/**"
       - ".github/apt-mirror.sh"
-  push:
-    branches: [main]
   # release-lock.yml dispatches it at `release/next`, beside ci.yml.
   workflow_dispatch:
   # release.yml, once the release it builds is published (see the top).
@@ -151,15 +149,13 @@ permissions:
   # gh attestation verify, for the seed scripts/fetch-seed.sh checks.
   attestations: read
 
-# ci.yml's rule: a newer push to a pull request, or a newer ordinary merge to
-# main, cancels the run it replaces. The Release PR's merge and re-runs on main
-# get a group of their own and are never cancelled; release.yml's call runs at
-# the tag's ref and is untouched. ci.yml's `concurrency` comment says why.
+# ci.yml's rule: a newer push to a pull request cancels the run it replaces, and
+# so does a newer dispatch at `release/next`; release.yml's call runs at the
+# tag's ref and is untouched.
 concurrency:
   group: >-
-    interop-${{ (github.event.action == 'labeled' && github.event.label.name != 'ci:interop' && github.event.label.name != 'ci:full') && format('label-{0}', github.run_id) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.run_attempt != '1' || startsWith(github.event.head_commit.message, 'chore(release)') || contains(join(github.event.head_commit.added, ' '), 'changelog/'))) && format('pinned-{0}', github.run_id) || github.ref }}
-  cancel-in-progress: >-
-    ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && !startsWith(github.event.head_commit.message, 'chore(release)') && !contains(join(github.event.head_commit.added, ' '), 'changelog/')) }}
+    interop-${{ (github.event.action == 'labeled' && github.event.label.name != 'ci:interop' && github.event.label.name != 'ci:full') && format('label-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}
 
 #
 # Every Ubuntu install goes through .github/actions/apt-install, which points
@@ -217,19 +213,14 @@ env:
 jobs:
   build:
     name: build the server image
-    # The Release PR's merge changes only the release notes and the version,
-    # and release.yml calls this workflow on its tag once the release is
-    # published, so its push to main runs nothing here. Every job needs this
-    # one, so every job skips with it. Under that call `github.event` is the
-    # tag push's, whose head commit is the same `chore(release)` squash, so
-    # the skip names the ref as well: only a push to main skips. A pull
-    # request runs only with the `ci:interop` or `ci:full` label (the top of
-    # this file says why); GitHub compares the names without regard to case.
+    # A pull request runs only with the `ci:interop` or `ci:full` label (the
+    # top of this file says why); GitHub compares the names without regard to
+    # case. Every job needs this one, so every job skips with it.
     # A `labeled` event for any other label runs nothing, and its concurrency
     # group is its own, so it cannot cancel a labelled run in flight. A re-run
     # reads the labels the event carried, so after adding a label, let the
     # run the label starts do the work rather than re-running an older one.
-    if: ${{ (github.event_name != 'push' || github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'chore(release)')) && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:interop') || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'labeled' || github.event.label.name == 'ci:interop' || github.event.label.name == 'ci:full') }}
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:interop') || contains(github.event.pull_request.labels.*.name, 'ci:full')) && (github.event.action != 'labeled' || github.event.label.name == 'ci:interop' || github.event.label.name == 'ci:full') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -277,7 +268,7 @@ jobs:
         client: [quic-go, ngtcp2]
         # A row's cases are RUNNER_CASES's below. crosstraffic's row, the
         # long pole, runs only when release.yml calls this workflow on a
-        # release's tag: a pull request's or main's run ends near 10 minutes
+        # release's tag: a labelled pull request's run ends near 10 minutes
         # with goodput's, which needs every transfer to complete as well.
         group: ${{ fromJSON(inputs.crosstraffic && '["tests","rebind","goodput","crosstraffic"]' || '["tests","rebind","goodput"]') }}
     steps:

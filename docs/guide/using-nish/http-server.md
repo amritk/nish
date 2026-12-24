@@ -412,7 +412,10 @@ by default (`Http2Config.initialWindowSize`), however long the body; a
 client that sends past it has its stream reset. `maxBody` and
 `bodyTimeout` do not apply to it. If the client resets the stream or the
 connection is lost, the request comes back once more with
-`server.hungUp(r)` true. If you answer before the body ends, the server
+`server.hungUp(r)` true. The same happens while you are still writing your
+answer, if the client takes nothing of it for `idleTimeout` and the server
+resets the stream: finish that request with `end`, since its answer has
+started. If you answer before the body ends, the server
 resets the stream with `NO_ERROR` after your answer, so the client stops
 sending. Since `bodyTimeout` does not apply, keep a deadline of your own
 for each streamed request: a client that sends its head and then nothing
@@ -578,7 +581,7 @@ that would let in more:
 | `maxFields` | 100 | the request is answered 431 |
 | `maxResponseFields` | 32 | the response is not sent; the request answers `HANDLER_DROPPED` |
 | `bodyTimeout` | 30 000 ms | a body still arriving that long after its head ends its request |
-| `idleTimeout` | 60 000 ms | an HTTP/2 connection, over TLS or h2c, with no open stream closes |
+| `idleTimeout` | 60 000 ms | an HTTP/2 connection, over TLS or h2c, with no open stream closes, and an HTTP/2 response whose client takes nothing of it that long has its stream reset |
 | `prefaceTimeout` | 10 000 ms | an h2c connection that has not sent its preface closes |
 | `jsonBytes` | 64 KiB | `sendJson` answers 500 |
 | `minEvents` | 1 | a ring server's `wait` gathers this many events before it serves them, with `maxWaitUs` |
@@ -597,6 +600,10 @@ the first time it is used, and holds its body whole. A body grows in steps:
 up to `T`, the smaller of 64 KiB and `maxBody`, it doubles; past `T` it moves
 once into an array of exactly `maxBody`. So the bodies a server holds stay
 below `requests` times `maxBody + 3T`, beside the heads.
+
+An answer waits in memory until its client has taken it. For the files
+[`nish/net/static`](static-files.md#files-waiting-for-their-clients) sends,
+`StaticLimits.maxWaitingBytes` bounds how much of that a server holds at once.
 
 `minEvents` and `maxWaitUs` trade latency for CPU on a server whose
 listener takes io_uring slots (`tcpListenFlags` flag 8). With both set,
