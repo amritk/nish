@@ -115,7 +115,7 @@ The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on 
 - `(a+)+$`, `(a|a)*c` and `(\b\w+\b\s*)+$` on 4 MB run in about 15 ms.
 - When the DFA gives up (`[ab]*a[ab]{20}` on random text), the VM fallback is linear: 634 ms at 1.6 MB, with memory flat.
 - `dfaInner` abandons an inner literal whose waste passes twice its gain plus `DFA_INNER_SLACK`, so the inner-literal search stays linear.
-- Pinned by: the suite's linear-time rows in `tests/link/std_regex`, bounded only by the test's timeout, and the rows of its `cost.ts`, which compare the time of two searches of equal work: "nested counted repeats: test costs in proportion to the text", "nested counted repeats: exec costs in proportion to the text" and "nested counted repeats: exec costs in proportion to the copies". The two `exec` rows run the VM.
+- Pinned by: the suite's linear-time rows in `tests/link/std_regex`, bounded only by the test's timeout, and the rows of its `cost.ts`, which compare the time of two searches of equal work: "nested counted repeats: test costs in proportion to the text", "nested counted repeats: exec costs in proportion to the text" and "nested counted repeats: exec costs in proportion to the copies". All three run the VM.
 
 **The DFA's memory is bounded.** It holds at most 2,048 states and 262,144 transitions, and its pool is at most max(2 × total, 16,384). On a flush or a give-up it falls back to the VM. Pinned by: none. What would: a row counting matches of a state-explosive pattern over 1 MB.
 
