@@ -20202,12 +20202,12 @@ import ditLeave from "nish/crypto/ct" -> function @nish.ditLeave
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import wrappingMul from "nish:unsafe" -> builtin wrappingMul
 import wrappingSub from "nish:unsafe" -> builtin wrappingSub
-unsafe import 113:10 wrappingAdd from "nish:unsafe"
-unsafe import 113:23 wrappingMul from "nish:unsafe"
-unsafe import 113:36 wrappingSub from "nish:unsafe"
-unsafe call 135:53 wrappingAdd (node 54)
-unsafe call 145:53 wrappingSub (node 74)
-unsafe call 155:53 wrappingMul (node 94)
+unsafe import 115:10 wrappingAdd from "nish:unsafe"
+unsafe import 115:23 wrappingMul from "nish:unsafe"
+unsafe import 115:36 wrappingSub from "nish:unsafe"
+unsafe call 137:53 wrappingAdd (node 54)
+unsafe call 147:53 wrappingSub (node 74)
+unsafe call 157:53 wrappingMul (node 94)
 const X25519_SIZE: i32 = 32 [exported]
 const X25519_A24: i64 = 121665
 const F25519_MASK51: u64 = 2251799813685247

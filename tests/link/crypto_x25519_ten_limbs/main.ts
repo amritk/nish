@@ -47,7 +47,8 @@ const tenLimbs = (scalar: u8[], point: u8[]): u8[] => {
   const t: i64[] = f25519Zero();
   let swap: i64 = 0;
   for (let i: i32 = 254; i >= 0; i--) {
-    const bit: i64 = toI64(k[i >> 3] >> toU8(i & 7)) & toI64(1);
+    const byte: i32 = i >> 3;
+    const bit: i64 = toI64(k[byte] >> toU8(i & 7)) & toI64(1);
     f25519Swap(x2, x3, swap ^ bit);
     f25519Swap(z2, z3, swap ^ bit);
     swap = bit;
