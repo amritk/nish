@@ -35936,74 +35936,25 @@ const DECLARED = [
     changelog: "BufferPool.give and giveSecret answer false for a misused give",
     why: "the relay drops its --allow-panics opt-out, and the reference's `openHttp3Server`, `Http3Server.receive` and `Http3Server.flush` can panic, so its strict build refuses the program",
   },
-  // #3951's own difference, in the programs its list does not name.
-  ...eqLinesF64(
-    "`Suite.eqLines` counts the differing line's number as an `f64`, so testing.ll converts, adds and prints it as a double (#3747)",
-    Object.fromEntries(
-      [
-        "tests/link/crypto_base64url_range/main.ts",
-        "tests/link/crypto_base64url_range_long_f64/main.ts",
-        "tests/link/crypto_pki_public_suffix/main.ts",
-        "tests/link/json_coerce/main.ts",
-        "tests/link/json_coerce_differential/main.ts",
-        "tests/link/json_coerce_stops/main.ts",
-        "tests/link/net_fetch_gzip_split_header/main.ts",
-        "tests/link/net_hpack_repeat/main.ts",
-        "tests/link/net_hpack_repeat_f64/main.ts",
-        "tests/link/net_http2_client/main.ts",
-        "tests/link/net_http2_client_errors/main.ts",
-        "tests/link/net_http2_client_errors_f64/main.ts",
-        "tests/link/net_http2_client_f64/main.ts",
-        "tests/link/net_http3_file_date/main.ts",
-        "tests/link/net_http3_file_date_f64/main.ts",
-        "tests/link/net_multipart/main.ts",
-        "tests/link/net_multipart_random/main.ts",
-        "tests/link/net_relay_no_poll/main.ts",
-        "tests/link/net_sse/main.ts",
-        "tests/link/net_url_encode/main.ts",
-        "tests/link/std_credential/main.ts",
-        "tests/link/std_credential_keychain/main.ts",
-        "tests/link/std_gzip_small/main.ts",
-        "tests/link/std_host_datagram/main.ts",
-        "tests/link/std_host_datagram_wasm32/main.ts",
-        "tests/link/std_host_fetch/main.ts",
-        "tests/link/std_host_fetch_wasm32/main.ts",
-      ].map((program) => [program, ["testing.ll"]])
-    )
-  ),
-  // Compared only under `--no-sidecars`: the default run reports these programs
-  // as refused by both for their sidecars.
-  ...eqLinesF64(
-    "`Suite.eqLines` counts the differing line's number as an `f64`, so testing.ll converts, adds and prints it as a double (#3747)",
-    Object.fromEntries(
-      [
-        "tests/cases/signals_api/main.ts",
-        "tests/cases/signals_depth/main.ts",
-        "tests/cases/signals_effects/main.ts",
-        "tests/cases/signals_graph/main.ts",
-        "tests/cases/signals_guards/main.ts",
-        "tests/cases/signals_misuse/main.ts",
-        "tests/cases/signals_regress/main.ts",
-        "tests/cases/signals_scopes/main.ts",
-        "tests/cases/signals_strings/main.ts",
-        "tests/cases/signals_text/main.ts",
-        "tests/cases/signals_upstream/main.ts",
-        "tests/cases/ui_app_events/main.ts",
-        "tests/cases/ui_app_frame/main.ts",
-        "tests/link/net_static_slow_reader/main.ts",
-        "tests/link/schema_coerce/main.ts",
-      ].map((program) => [program, ["testing.ll"]])
-    )
-  ),
-  // #3957's own difference, compared only under `--no-sidecars` as above.
-  ...["bench/std-ui-app.ts", "tests/cases/ui_app_events/main.ts", "tests/cases/ui_app_frame/main.ts"].map(
-    (program) => ({
-      program,
-      file: "clock.ll",
-      changelog: GFX_WINDOW_PASS,
-      why: "nish/gfx/clock's GFX_APP grows from 16 slots to 19 for the window's samples, depth and sRGB, and the module gains the check of those options, so its IR changes",
-    })
-  ),
+  // The case's own copy of nish/testing, and `selectTicket`'s second condition (#3963).
+  {
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file: "testing.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a case new in this change that imports nish/testing, whose `Suite.eqLines` counts the differing line's number as an `f64` (#3747)",
+  },
+  {
+    program: "tests/link/net_relay_no_poll/main.ts",
+    file: "tls.ll",
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "a case new in this change that links nish/net/tls, whose `selectTicket` reads at most `TLS_SERVER_MAX_IDENTITIES` identities (#3963), so its loop has a second condition and the labels and values after it renumber",
+  },
+  ...["buffer-pool.ll", "bytes.ll", "main.ll", "net_tls_resume_client.ll", "record.ll"].map((file) => ({
+    program: "tests/link/net_tls_psk_many/main.ts",
+    file,
+    changelog: "BufferPool.give and giveSecret answer false for a misused give",
+    why: "`give` and `giveSecret` return a boolean and lose their panics, and the TLS record methods that give a buffer back return one too, so the pool, the record layer and the modules that declare their methods move and renumber",
+  })),
 ]
 
 /**
