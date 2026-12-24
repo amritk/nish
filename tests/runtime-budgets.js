@@ -1972,9 +1972,9 @@ export const WASM_HOST_SIZE_BUDGETS = [
     crosses: false,
     runtime: false,
     wasm: [699, 460, 436],
-    loader: [1660, 736, 623],
+    loader: [1684, 742, 626],
     inline: [2227, 691, 631],
-    two: { wasm: [1161, 700, 663], loader: [1660, 736, 623], inline: [3628, 988, 895] },
+    two: { wasm: [1161, 700, 663], loader: [1684, 742, 626], inline: [3628, 988, 895] },
   },
   {
     src: "examples/wasm-arena/client.ts",

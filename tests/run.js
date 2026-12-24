@@ -49281,7 +49281,8 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
     fs.mkdirSync(path.join(bareDir, "host"), { recursive: true })
     fs.writeFileSync(
       path.join(bareDir, "host", "ticker.ts"),
-      "export const tick = (n: i32): i32 => n + 1\n"
+      // nish-function: a host module's exports are read as function declarations
+      "export function tick(n: i32): i32 {\n  return n + 1\n}\n"
     )
     fs.writeFileSync(
       path.join(bareDir, "drive.mjs"),
