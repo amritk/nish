@@ -52,7 +52,7 @@ function $dyn.0.Shape.scaled.0($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: Line.scaled Square.scaled
-  pointer $d: size=0 writesThrough=true captured=true passedTo=Square.scaled#1 Line.scaled#1
+  pointer $d: size=0 writesThrough=false captured=false passedTo=Square.scaled#0 Line.scaled#0
   stackSites=0 stackLocals=0
   callee +0:1 Square.scaled -> @Square.scaled
   callee +0:1 Line.scaled -> @Line.scaled

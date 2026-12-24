@@ -134,7 +134,8 @@ function make(s: string, counting: boolean): Dyn<Sink> -> @make
   stackSites=0 stackLocals=0
   callee +0:10 new Text -> @Text.constructor
 function run(s: string): i32 -> @run [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via $dyn.0.Sink.add.0
   escaping: s
   calls: $dyn.0.Sink.add.0 make nish_arena_mark nish_arena_release nish_builders_release
   stackSites=0 stackLocals=0
@@ -144,15 +145,17 @@ function run(s: string): i32 -> @run [exported]
   local +2:12 i: i32 (let)
   callee +3:13 $dyn.0.Sink.add.0 -> @$dyn.0.Sink.add.0
 function test(): i32 -> @test [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via run
   calls: run
   stackSites=0 stackLocals=0
   callee +0:32 run -> @run
 function $dyn.0.Sink.add.0($d: Dyn<Sink>, $a0: string): i32 -> @$dyn.0.Sink.add.0
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Count.add
   escaping: $a0
   calls: Count.add Text.add
-  pointer $d: size=0 writesThrough=true captured=true passedTo=Count.add#1 Text.add#1
+  pointer $d: size=0 writesThrough=true captured=false passedTo=Count.add#0 Text.add#0
   stackSites=0 stackLocals=0
   callee +0:1 Count.add -> @Count.add
   callee +0:1 Text.add -> @Text.add

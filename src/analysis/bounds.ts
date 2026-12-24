@@ -155,7 +155,13 @@ import {
   isCallerContract,
 } from "../contracts/caller"
 import { CheckContext } from "../checker/context"
-import { builtinNameOf, cArrayField, isOptionalChain, unwrapParens } from "../codegen/util"
+import {
+  builtinNameOf,
+  cArrayField,
+  firstArgumentParam,
+  isOptionalChain,
+  unwrapParens,
+} from "../codegen/util"
 import { DiagnosticSink } from "../diagnostics/diagnostics"
 import { FLAG_CONST, FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { StringMap } from "../support/map"
@@ -5236,7 +5242,7 @@ const walkExpression = (walk: BoundsWalk, state: State, expr: Node): void => {
 }
 
 /**
- * Argument `index` of a call to `callee` (`null` when the checker recorded
+ * Argument `index` of `call`, a call to `callee` (`null` when the checker recorded
  * none). When the callee checks that ranged parameter in its own prologue
  * (WP31 §9: it is outside the linkage condition `privateAbi` states, read here
  * from the context), the emitter writes no check at the call, so a warning
@@ -5245,6 +5251,7 @@ const walkExpression = (walk: BoundsWalk, state: State, expr: Node): void => {
 const walkArgument = (
   walk: BoundsWalk,
   state: State,
+  call: Node,
   arg: Node,
   callee: FunctionSig | null,
   index: i32
@@ -5255,8 +5262,7 @@ const walkArgument = (
     return
   }
   // Only the argument's own entry goes; one inside it (a nested call's) stands.
-  // A method's or a constructor's `this` is parameter 0 and no argument.
-  const param = callee.role === ROLE_FUNCTION ? index : index + 1
+  const param = index + firstArgumentParam(call, callee)
   const ctx = walk.ctx
   const inPrologue =
     param < callee.paramTypes.length &&
@@ -5334,7 +5340,7 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
     const atomic = isAtomicElementCall(ctx, e)
     let at = 0
     for (const arg of e.children[1].children) {
-      walkArgument(walk, state, arg, target, at)
+      walkArgument(walk, state, e, arg, target, at)
       if (atomic && at === 0) {
         judge(walk, state, e, callee.children[0], arg, false)
       }
@@ -5401,7 +5407,7 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
     const target = ctx.program.nodeCallees[e.id]
     let at = 0
     for (const arg of e.children[2].children) {
-      walkArgument(walk, state, arg, target, at)
+      walkArgument(walk, state, e, arg, target, at)
       at = at + 1
     }
     judgeArrayLength(walk, state, e)

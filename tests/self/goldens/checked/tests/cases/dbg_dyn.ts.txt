@@ -36,7 +36,7 @@ function Fixed.now(this: Fixed): i32 -> @Fixed.now [method]
 function areaOf(s: Dyn<Shape>): i32 -> @areaOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: $dyn.0.Shape.area.0
-  pointer s: size=0 writesThrough=true captured=true passedTo=$dyn.0.Shape.area.0#0
+  pointer s: size=0 writesThrough=false captured=false passedTo=$dyn.0.Shape.area.0#0
   stackSites=0 stackLocals=0
   callee +0:40 $dyn.0.Shape.area.0 -> @$dyn.0.Shape.area.0
 function read(c: Dyn<Clock>): i32 -> @read$
@@ -46,10 +46,10 @@ function read(c: Dyn<Clock>): i32 -> @read$
   stackSites=0 stackLocals=0
   callee +0:38 Fixed.now -> @Fixed.now
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Square.constructor areaOf nish_alloc_struct nish_print nish_str_concat nish_str_from_i32 read$
-  stackSites=1 stackLocals=1
+  calls: Square.constructor areaOf nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 read$
+  stackSites=3 stackLocals=2
   local +0:9 square: Dyn<Shape> (const)
   callee +0:30 new Square -> @Square.constructor
   local +1:9 clock: Dyn<Clock> (const)
@@ -59,7 +59,7 @@ function main(): i32 -> @nish_main [exported entry]
 function $dyn.0.Shape.area.0($d: Dyn<Shape>): i32 -> @$dyn.0.Shape.area.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Line.area Square.area
-  pointer $d: size=0 writesThrough=true captured=true passedTo=Square.area#1 Line.area#1
+  pointer $d: size=0 writesThrough=false captured=false passedTo=Square.area#0 Line.area#0
   stackSites=0 stackLocals=0
   callee +0:1 Square.area -> @Square.area
   callee +0:1 Line.area -> @Line.area

@@ -78,8 +78,8 @@ function $dyn.0.Base.step.0($d: Dyn<Base>, $a0: Obj, $a1: i32): i32 -> @$dyn.0.B
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a1
   calls: Add.step Mul.step
-  pointer $d: size=0 writesThrough=false captured=false passedTo=Add.step#1 Mul.step#1
-  pointer $a0: size=8 writesThrough=true captured=true passedTo=Add.step#2 Mul.step#2
+  pointer $d: size=0 writesThrough=false captured=false passedTo=Add.step#0 Mul.step#0
+  pointer $a0: size=8 writesThrough=false captured=false passedTo=Add.step#1 Mul.step#1
   stackSites=0 stackLocals=0
   callee +0:1 Add.step -> @Add.step
   callee +0:1 Mul.step -> @Mul.step

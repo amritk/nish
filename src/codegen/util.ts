@@ -12,7 +12,7 @@
 // definition of "is this a `push`" is the cheapest way to keep them agreeing.
 
 import { bufferSignature, isNetWrittenLetter } from "../checker/nish-modules"
-import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "../checker/program"
+import { CheckedProgram, FieldInfo, FunctionSig, inlineElementStruct, StructInfo } from "../checker/program"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../syntax/nodes"
 import { Local } from "../checker/symbols"
 import { T_STRING, TypeTable } from "../checker/types"
@@ -198,6 +198,19 @@ export const methodReceiver = (call: Node): Node | null => {
     return null
   }
   return call.children[0].children[0]
+}
+
+/**
+ * The parameter of `callee` that the first argument `call` spells binds. A
+ * method's and a constructor's `this` is parameter 0 and is not spelled,
+ * except by a `Dyn<I>` dispatcher's arm: `$m0($d, $a0)` calls the method by a
+ * plain name and passes its receiver first (docs/wp60-dyn-dispatch.md §2.3).
+ */
+export const firstArgumentParam = (call: Node, callee: FunctionSig): i32 => {
+  if (callee.owner === null) {
+    return 0
+  }
+  return call.kind === NodeKind.Call && unwrapParens(call.children[0]).kind === NodeKind.Ident ? 0 : 1
 }
 
 /**

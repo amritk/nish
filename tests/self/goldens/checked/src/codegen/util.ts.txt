@@ -3744,6 +3744,7 @@ import bufferSignature from "../checker/nish-modules" -> function @bufferSignatu
 import isNetWrittenLetter from "../checker/nish-modules" -> function @isNetWrittenLetter
 import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import FieldInfo from "../checker/program" -> struct FieldInfo
+import FunctionSig from "../checker/program" -> struct FunctionSig
 import inlineElementStruct from "../checker/program" -> function @inlineElementStruct
 import StructInfo from "../checker/program" -> struct StructInfo
 import FLAG_OPTIONAL from "../syntax/nodes" -> const FLAG_OPTIONAL
@@ -3855,6 +3856,13 @@ function methodReceiver(call: Node): Node | null -> @methodReceiver [exported]
   calls: nish_panic_index
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function firstArgumentParam(call: Node, callee: FunctionSig): i32 -> @firstArgumentParam [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index unwrapParens
+  pointer call: size=40 writesThrough=false captured=false
+  pointer callee: size=352 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:41 unwrapParens -> @unwrapParens
 function arrayMethodName(program: CheckedProgram, table: TypeTable, call: Node): string -> @arrayMethodName [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray methodReceiver nish_panic_index

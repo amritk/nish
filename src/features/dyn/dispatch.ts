@@ -206,10 +206,7 @@ const recordDynSite = (
   const site = new Node(NodeKind.Call, call.start, call.end)
   site.children = [callee, list]
   const classes = table.dynMembersOf(iface)
-  const via: string[] = []
-  for (const tag of dispatcher.dynTags) {
-    via.push(viaText(modules, iface, classes[tag - 1], place))
-  }
+  const via = dispatcher.dynTags.map((tag: i32): string => viaText(modules, iface, classes[tag - 1], place))
   program.refSites.push(site)
   program.refSiteCallees.push(callee)
   program.refSiteDispatchers.push(dispatcher)

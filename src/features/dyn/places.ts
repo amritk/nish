@@ -272,7 +272,10 @@ export class DynPlaces {
   flow(node: Node, place: DynPlace): void {
     const from = this.coercions[node.id]
     if (from >= 0) {
-      if (this.ifaceOf(this.types[node.id]) === place.iface && this.table.dynMembersOf(place.iface).indexOf(from) >= 0) {
+      if (
+        this.ifaceOf(this.types[node.id]) === place.iface &&
+        this.table.dynMembersOf(place.iface).indexOf(from) >= 0
+      ) {
         place.add(from, node, this.module)
       } else {
         place.wide = true
@@ -488,7 +491,11 @@ export class DynPlaces {
       const owner = this.functions[f]
       const sig = owner.sig
       const known =
-        owner.recorded > 0 && owner.recorded === owner.walked && !sig.lifted && !copiedBody(sig) && sig.name !== ""
+        owner.recorded > 0 &&
+        owner.recorded === owner.walked &&
+        !sig.lifted &&
+        !copiedBody(sig) &&
+        sig.name !== ""
       // Two signatures of one symbol are one body, called through both.
       const alone = this.sameName[f] < 0 && this.byName.get(sig.name, -1) === f
       for (const place of owner.places) {

@@ -61,7 +61,7 @@ function test(): i32 -> @test [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via $dyn.0.Base.step.1
   calls: $dyn.0.Base.step.1 Keep.constructor Obj.constructor nish_alloc_struct run
-  stackSites=3 stackLocals=3
+  stackSites=5 stackLocals=4
   local +0:9 add: Dyn<Base> (const)
   local +1:9 mul: Dyn<Base> (const)
   local +2:7 acc: i32 (let)
@@ -80,8 +80,8 @@ function $dyn.0.Base.step.0($d: Dyn<Base>, $a0: Obj, $a1: i32): i32 -> @$dyn.0.B
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a1
   calls: Add.step Mul.step
-  pointer $d: size=0 writesThrough=false captured=false passedTo=Add.step#1 Mul.step#1
-  pointer $a0: size=8 writesThrough=true captured=true passedTo=Add.step#2 Mul.step#2
+  pointer $d: size=0 writesThrough=false captured=false passedTo=Add.step#0 Mul.step#0
+  pointer $a0: size=8 writesThrough=false captured=false passedTo=Add.step#1 Mul.step#1
   stackSites=0 stackLocals=0
   callee +0:1 Add.step -> @Add.step
   callee +0:1 Mul.step -> @Mul.step
@@ -90,7 +90,7 @@ function $dyn.0.Base.step.1($d: Dyn<Base>, $a0: Obj, $a1: i32): i32 -> @$dyn.0.B
   sharedWrite: via Keep.step
   escaping: $a1
   calls: Keep.step
-  pointer $d: size=0 writesThrough=true captured=true passedTo=Keep.step#1
-  pointer $a0: size=8 writesThrough=true captured=true passedTo=Keep.step#2
+  pointer $d: size=0 writesThrough=true captured=false passedTo=Keep.step#0
+  pointer $a0: size=8 writesThrough=true captured=true passedTo=Keep.step#1
   stackSites=0 stackLocals=0
   callee +0:1 Keep.step -> @Keep.step

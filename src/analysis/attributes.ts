@@ -99,6 +99,7 @@ import {
   builtinNameOf,
   isArrayWriteMethod,
   dottedName,
+  firstArgumentParam,
   intrinsicType,
   isAssignmentOperator,
   isAssignmentTarget,
@@ -1477,7 +1478,7 @@ const boundParamIndex = (call: Node, callee: FunctionSig, arg: Node): i32 => {
   let i = 0
   while (i < list.length) {
     if (unwrapParens(list[i]) === arg) {
-      return callee.owner !== null ? i + 1 : i
+      return i + firstArgumentParam(call, callee)
     }
     i = i + 1
   }
@@ -1817,7 +1818,7 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
       // WP49 stage 5: a spawned task holds an object or array it is handed
       // in place for as long as it runs, past the spawner's return, so the
       // spawner's region must too. A string is copied into the task's region.
-      const at = index + (callee.owner !== null ? 1 : 0)
+      const at = index + firstArgumentParam(owner, callee)
       if (
         at < callee.paramTypes.length &&
         table.sharedWithTask(callee.paramTypes[at]) &&
@@ -3859,7 +3860,7 @@ class FactCollector {
       }
       return
     }
-    this.noteArgumentList(callee, call.children[1].children, callee.owner !== null ? 1 : 0)
+    this.noteArgumentList(callee, call.children[1].children, firstArgumentParam(call, callee))
   }
 
   /** The key of the object of this call's own a `new` initialises, when it is a `const`'s initialiser (`ArgEdge.heldBy`), or "". */
