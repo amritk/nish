@@ -34584,7 +34584,7 @@ const DECLARED = [
   ].map((program) => ({
     program,
     file: "json-typed.ll",
-    changelog: "decode a JsonNumber field without --allow-panics",
+    changelog: "WP62 S5 — the schema corpus and the guide page",
     why: "std/json-typed.ts's JsonNumber.text() answers the empty string for a `count` outside its bytes instead of slicing there, so its slice check and the module's `nish_panic_slice` declaration go, and the lines and values after them renumber",
   })),
   // WP62 S5: schema_presence is new in this change and compiles nish/testing, which #3951 moved.
