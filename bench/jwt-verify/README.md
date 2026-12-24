@@ -279,6 +279,40 @@ What it rules out:
   under soft SHA-256 (below). The profile was taken after the cut was
   dropped, so it did not inform the choice.
 
+## What is left, ranked
+
+Ranked by what each candidate's code costs a `verify` today, in callgrind's self
+`Ir`. A cut saves part of that cost, not all of it. None of these was built, and
+none has a timing of its own. Each cell is the share of the kernel's
+instructions, then the instructions a token:
+
+| # | Candidate | Where the fix lives | 148 B | 507 B |
+| --- | --- | --- | --- | --- |
+| 1 | `jwtDecode` taking four characters to three bytes a step, with one bounds test a group, instead of a sextet at a time with a test a byte | `std/crypto/jwt.ts` | 19.7% · 3,692 | 22.5% · 12,549 |
+| 2 | `JwtJson.scanString` stepping over a run of plain ASCII several bytes at a time; it tests each byte for a control byte, a quote, a backslash and UTF-8 | `std/crypto/jwt.ts` | 6.8% · 1,280 | 15.3% · 8,536 |
+| 3 | `JwtJson.keyEquals` asked once a key. The header and claim readers try the names they know one after another, some of them twice, and each try whose length matches compares a byte at a time | `std/crypto/jwt.ts` | 8.8% · 1,646 | 9.7% · 5,406 |
+| 4 | The rest of the JSON walk: `next`, `readValue` and `readKey` | `std/crypto/jwt.ts` | 11.1% · 2,078 | 7.0% · 3,886 |
+| 5 | `sha256Absorb`, the copy into the block buffer and the loop over whole blocks | `std/crypto/sha256.ts` | 4.0% · 745 | 1.1% · 635 |
+
+Row 1 is not the `base64urlDecodeInto` of "Not pursued": the group loop would be
+`jwtDecode`'s own. The std decoder already has one, and the table under "Last
+measured" is what suggests it pays: `decode-std` runs 13,595 instructions at
+507 B where `decode-server`, one character at a time, runs 17,971. Those are
+other programs than `jwtDecode`, so that is a hint and not an estimate.
+
+Nothing here needs constant time: a token's text is public, and
+[JWT-2](../../docs/security/crypto-jwt.md) records that it is decoded and
+parsed in variable time.
+
+The hash itself, 33.7% and 33.9% of a verify on the AVX2 body, is ranked in
+[`bench/sha256-block`](../sha256-block/README.md#what-is-left-ranked).
+
+The figures are one callgrind run a shape, 5,000 iterations, at d920e4c6b on an
+Intel Xeon @ 2.60GHz with valgrind 3.22.0: a `-g` build of `main.ts` at
+`--cpu x86-64-v3`, under `NISH_SHA256=avx2` and `NISH_SIMD=base`. They split
+the `jwtDecode` and `JwtJson.*` row of the table above, which is from an older
+tree.
+
 ## Not pursued
 
 Ideas weighed and left unbuilt, so they carry no measurement:

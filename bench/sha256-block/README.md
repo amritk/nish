@@ -586,6 +586,41 @@ where the AVX2 kernel takes 3. That is before the collecting and laying out that
 this figure leaves out, and only when the 3 messages are equal in length and
 hashed together. A wake with 2 loses on the median. It is not built.
 
+## What is left, ranked
+
+Ranked by what the code costs its caller today, as a share of that case. A cut
+saves part of that cost, not all of it. None of these was built. Rows 1, 2, 4
+and 5 are single instruction counts, not timings, and an instruction saved is
+not time saved ("The AVX2 body" above ran 37% fewer in 17% less time).
+
+| # | Candidate | Where the fix lives | Cost today | Who gains |
+| --- | --- | --- | --- | --- |
+| 1 | `base64urlEncode` writing a `u8[]` and ending in one `String.fromBytes`, instead of a `string` a character and a `join`. Candidate 1 of [`bench/runtime-copies`](../runtime-copies/README.md#what-is-left-ranked). The character byte must stay stored, never used as an address | `std/crypto/base64url.ts` | 24.4% of `hs256`, 11,460 instructions an iteration with what it calls (profile below) | whoever signs a JWT or encodes base64url; a verify does not call it |
+| 2 | The AVX2 body scheduling two blocks at once in ymm registers, as OpenSSL's does | `runtime/runtime-sha256.c`, inside its `.text` budget | 346 of 2,137 instructions a block, 16%, are over OpenSSL's 1,791 (counts below); in time it is 14% behind ("The AVX2 body") | messages of two blocks or more on a CPU with AVX2 and no SHA-NI |
+| 3 | The SHA-NI kernel's distance from OpenSSL's | `runtime/runtime-sha256.c` | 36.1 against 31.9 ns a block at the minimum, 12% of the kernel's time ("The AVX2 body"). What the 4 ns are is not measured, and `--instructions` cannot count this body | every hash on a CPU with SHA-NI |
+| 4 | The work around the compressions of a short message: the constructor, padding, `sha256Absorb` and the digest | `std/crypto/sha256.ts` | about 450 of 4,726 instructions, 10% of a 64 B `sha256` on the AVX2 body: an iteration less two of the 16 KiB row's blocks (counts below) | short hashes, and more so under SHA-NI, where the blocks are cheaper |
+| 5 | `nish_array_grow` outside `base64urlEncode`: the JWT code inlined into the bench's `main` grows arrays 23 times an iteration. Part of candidate 3 of `bench/runtime-copies` | `std/crypto/jwt.ts` | 2.5% of `hs256`, 1,177 instructions an iteration (profile below); one allocation an array stays | JWT signing |
+
+The 8-lane body is not in the list: "Multibuffer" above says when it would pay
+and that it is not built.
+
+The counts behind rows 2 and 4, from `--avx2 --instructions` with `build/nish`
+at d920e4c6b (Intel Xeon @ 2.60GHz, valgrind 3.22.0, OpenSSL 3.0.13, default
+`--cpu`, one run). The unit is a block for the first row and an iteration for
+the rest:
+
+| Case | nish-soft | nish (avx2) | openssl scalar | openssl avx2 |
+| --- | ---: | ---: | ---: | ---: |
+| block 16 KiB, a block | 3,080.8 | 2,136.8 | 2,799.9 | 1,790.7 |
+| block 64 B | 6,613.6 | 4,725.6 | 6,090.0 | 4,472.0 |
+| hmac-sha256 64 B | 16,745.4 | 12,025.5 | 27,701.1 | 23,656.0 |
+| hs256 sign+verify | 52,572.9 | 46,908.9 | — | — |
+| pbkdf2 1000 | 6,889,811.6 | 4,999,923.6 | — | — |
+
+Rows 1 and 5 are callgrind's inclusive `Ir` of `main hs256 0 5000` on the same
+tree and CPU: a `-g` build at `--cpu x86-64-v3`, under `NISH_SHA256=avx2` and
+`NISH_SIMD=base`, one run of 235.3M instructions. The AVX2 body is 26.7% of it.
+
 ## Rerunning on target B (Cascade Lake)
 
 Prerequisites: clang, GNU binutils' `objdump` (2.32 or later, for
