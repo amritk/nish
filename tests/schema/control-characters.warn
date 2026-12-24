@@ -1,0 +1,1 @@
+schema: control-characters.json: warning: #/properties/short/default: a `string` field cannot hold "long\u202e\u009b\n\u001b" (maxLength 1); it starts at ""
