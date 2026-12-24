@@ -884,8 +884,8 @@ export class Http3Server {
    * `quicConfig`'s `statelessResetKey` and `retryTokenKey` are the server's:
    * `stop` wipes them, so the configuration is this server's alone.
    * @param quicConfig The QUIC configuration, kept by reference and shared by the listener and every slot.
-   *   A worker pair outside 0 <= `workerIndex` < `workerCount` <= 255 panics (`quicWorkerCheck`);
-   *   `openHttp3Server` answers it as an `Err` instead.
+   *   A worker pair outside 0 <= `workerIndex` < `workerCount` <= 255, other than the default (-1, 0) of
+   *   a server that is no worker, panics (`quicWorkerCheck`); `openHttp3Server` answers it as an `Err` instead.
    * @param config The HTTP/3 configuration, kept by reference; its `bodyChunk` and `maxFieldSectionSize`
    *   size the shared buffer pools.
    *   One that every slot's `Http3Connection` would refuse (`http3ConfigFault`, an `idleTimeout` or
@@ -999,7 +999,12 @@ export class Http3Server {
     }
   }
 
-  /** `slot` when it is one of the pool's, built with every slot before it if it was not; 0 when it is out of range. */
+  /**
+   * `slot` when it is one of the pool's, built with every slot before it if
+   * it was not; 0 when it is out of range. A server of no slots builds slot 0
+   * too, since `connection` and `quic` must answer a connection; none is ever
+   * accepted into it.
+   */
   private slotAt(slot: i32): i32 {
     const at: i32 = slot >= 0 && slot < this.slots ? slot : H3_SERVER_ZERO
     while (toI32(this.quics.length) <= at) {
@@ -2006,7 +2011,8 @@ const http3ServerSizeFault = (size: i32): string => {
  * repeats that check only so `QuicListener`'s own is discharged (the fault
  * contract, `src/contracts/fault.ts`): its fault arm never runs, and asking
  * again is the one ending that is neither a second panic site nor a listener
- * on a pair the caller did not give.
+ * on a pair the caller did not give. The recursion has no bound because it
+ * never starts: a caller that skipped `quicWorkerCheck` would not return.
  */
 const http3ServerListener = (quicConfig: QuicServerConfig, entropy: u8[]): QuicListener => {
   const fault: string = quicWorkerFault(quicConfig)

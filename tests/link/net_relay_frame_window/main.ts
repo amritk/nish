@@ -1,7 +1,7 @@
 // A frame's window outside its buffer is the program's mistake, not the
 // peer's, and `relayDecode` answers it with `FRAME_WINDOW` (-4) instead of
-// reading: past the end, before the start, and longer than the largest window
-// a frame call takes. A window inside the buffer that holds too little is the
+// reading: past the end, before the start, of negative length, and starting
+// past or longer than the largest window a frame call takes. A window inside the buffer that holds too little is the
 // peer's, `FRAME_TRUNCATED` (-1). Each guard in `relayDecode` that refuses a
 // window is reached by one line here, and removing it changes that line.
 import { RelayFrame, relayDecode } from "../../../examples/relay/frame";
@@ -14,6 +14,8 @@ export const main = (): i32 => {
   console.log(`at the end: ${relayDecode(new RelayFrame(), buf, n32(8), n32(1))}`);
   console.log(`before the start: ${relayDecode(new RelayFrame(), buf, n32(-1), n32(2))}`);
   console.log(`too long: ${relayDecode(new RelayFrame(), buf, n32(0), n32(0x7fffffff))}`);
+  console.log(`starting too far: ${relayDecode(new RelayFrame(), buf, n32(0x7fffffff), n32(1))}`);
+  console.log(`a negative length: ${relayDecode(new RelayFrame(), buf, n32(4), n32(-1))}`);
   console.log(`an empty window: ${relayDecode(new RelayFrame(), buf, n32(8), n32(0))}`);
   console.log(`a PING cut short: ${relayDecode(new RelayFrame(), buf, n32(4), n32(4))}`);
   const long: u8[] = new Array<u8>(32);

@@ -53,7 +53,9 @@ slot close, in steps after a clean `close`. At every failure (after its alert
 is sealed, or on the client's error alert) and at the carrier's slot close
 everything is wiped: both directions' keys, IVs and AES schedules, both
 traffic secrets the slot keeps for KeyUpdate, and everything `TlsServer`
-holds, the resumption master secret and the exchange's words included.
+holds, the resumption master secret and the exchange's words included. The one
+failure that waits for the slot close is a buffer the slot's own pool
+refuses.
 
 After a clean `close` the resumption master secret is wiped at once and the
 write direction once the server's `close_notify` is sealed; the read direction
@@ -476,11 +478,13 @@ KeyUpdate's next secret over both hashes match Python's `cryptography` and
   the same push is taken (`tests/link/net_tls_record_pool_spent`, "exits with
   0 and stdout matches expected.out"; without the test in `push` the pool
   panics and the program exits 1). A `TlsRecordServer` that finds a shared pool
-  spent fails its connection with `internal_error` the same way
-  (`tests/link/net_buffer_pool_spent`). A give the pool refuses is reported too:
-  the reader's `borrowFrom` and `reset` answer `false`, and a
+  spent, its reader's included, fails its connection with `internal_error` the
+  same way (`tests/link/net_buffer_pool_spent`). A give the pool refuses is
+  reported too: the reader's `borrowFrom` and `reset` answer `false`, and a
   `TlsRecordServer` fails its connection with `internal_error`
-  (`tests/link/net_buffer_pool_misgiven`). The schedule's held forms
+  (`tests/link/net_buffer_pool_misgiven`). Unlike every other failure, that
+  one wipes no key itself: the keys stay until `wipeKeys`, which
+  `TlsTcpServer` calls when it closes the slot. The schedule's held forms
   (`tlsDeriveSecretHeld`, `tlsHandshakeSecretHeld`, `tlsMasterSecretHeld`,
   `tlsFinishedVerifyDataHeld`) answer `false` or `null` for an argument out of
   range instead of panicking, and `TlsClient` turns that into

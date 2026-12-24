@@ -6,17 +6,17 @@
 import { Secret, secret, wipe } from "nish:secret";
 import { Suite } from "nish/testing";
 import { BufferPool } from "nish/net/buffer-pool";
-import { TLS_ALERT_INTERNAL_ERROR } from "nish/net/tls/codec";
+import { TLS_ALERT_INTERNAL_ERROR, TLS_ALERT_UNEXPECTED_MESSAGE } from "nish/net/tls/codec";
 import { TlsServer, tlsSignEcdsaP256 } from "nish/net/tls";
 import { TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule";
 import { TLS_CONTENT_APPLICATION_DATA, TLS_CONTENT_HANDSHAKE, TLS_MAX_RECORD, TlsRecordProtection, TlsRecordReader } from "nish/net/tls/record";
 import { TLS_RECORD_STATE_FAILED, TLS_RECORD_STATE_HANDSHAKE, TLS_RECORD_STATE_OPEN, TlsRecordPools, TlsRecordServer } from "nish/net/tls/record-server";
 import { H2_ERROR, Http2Config, Http2Pools } from "nish/net/http2";
-import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM, H2_INTERNAL_ERROR } from "nish/net/http2-frame";
+import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM, H2_INTERNAL_ERROR, H2_PROTOCOL_ERROR } from "nish/net/http2-frame";
 import { H3_DATA, H3_ERROR, H3_REQUEST } from "nish/net/http3";
 import { H3_FRAME_DATA, H3_INTERNAL_ERROR, H3_REQUEST_CANCELLED } from "nish/net/http3-frame";
 import { QUIC_ERROR_INTERNAL, quicPushStream } from "nish/net/quic-frame";
-import { QuicStreamPools, QuicStreams } from "nish/net/quic-stream";
+import { QUIC_STREAM_END, QuicStreamPools, QuicStreams } from "nish/net/quic-stream";
 import { leafPrivate, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { Opened, drain, feed, join, openOne, protectionFor, range, sealOne } from "../net_tls_record_common/bytes";
 import { ClientKeys, clearRecord, clientKeysFor, recordHello, splitRecords } from "../net_tls_record_common/client";
@@ -156,6 +156,12 @@ const recordServer = (t: Suite): void => {
   conn = unread();
   conn.release();
   t.ok("tls: release with all three taken back leaves the connection open", conn.state === TLS_RECORD_STATE_OPEN && conn.pools.lent() === 0);
+  conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
+  feed(conn, [toU8(99), toU8(3), toU8(3), toU8(0), toU8(1), toU8(0)]);
+  t.ok("tls: a record of no known type fails with its alert queued", conn.alert === TLS_ALERT_UNEXPECTED_MESSAGE && conn.pools.output.lent() === 1);
+  forget(conn.pools.output);
+  conn.release();
+  t.eqI32("tls: release with that buffer refused keeps the alert it failed with", conn.alert, TLS_ALERT_UNEXPECTED_MESSAGE);
   conn = waiting();
   conn.abort();
   t.ok("tls: abort with the buffers taken back is no internal_error", conn.alert !== TLS_ALERT_INTERNAL_ERROR);
@@ -224,9 +230,18 @@ const http2 = (t: Suite): void => {
   c.conn.drop();
   t.ok("http2: drop with the input taken back is not", !h2Failed(c));
   c = halfFrame();
+  // The rest of a PING, on stream 1, where no PING may be (RFC 9113 §6.7).
+  c.wire.hex("0600000000010102030405060708");
+  c.send();
+  t.ok("http2: a connection that failed on a frame still holds its input", c.conn.errorCode === toI64(H2_PROTOCOL_ERROR) && poolsOf(c).input.lent() === 1);
+  forget(poolsOf(c).input);
+  c.conn.drop();
+  t.ok("http2: drop with that input refused keeps the error it failed with", c.conn.errorCode === toI64(H2_PROTOCOL_ERROR));
+  c = halfFrame();
   forget(poolsOf(c).input);
   c.conn.restart();
   t.ok("http2: restart with the input refused fails the next connection", c.conn.next() === H2_ERROR && h2Failed(c));
+  t.ok("http2: which owes no SETTINGS", !c.conn.wantsWrite());
   c = halfFrame();
   c.conn.restart();
   t.ok("http2: restart with the input taken back does not", c.conn.next() !== H2_ERROR);
@@ -400,6 +415,31 @@ export const gap = (s: QuicStreams, id: i32): i64 => {
   return s.onStream(toI64(id), n64(1), [toU8(7)], ZERO, n32(1), false);
 };
 
+/** `table()` with a byte of stream 0 kept and one more buffer in reserve than a rest keeps, which the next give-back sheds. */
+const overfull = (): QuicStreams => {
+  const s: QuicStreams = table();
+  gap(s, ZERO);
+  streamPools(s).prime(n32(5));
+  return s;
+};
+
+/** Reads stream 4 to its end over a reserve as `overfull()`'s, its data pool refusing the shed buffer when `refuse`: both reads, then the next frame's answer. */
+const readToEnd = (refuse: boolean): string => {
+  const s: QuicStreams = table();
+  gap(s, ZERO);
+  s.onStream(n64(4), n64(0), [toU8(7)], ZERO, n32(1), true);
+  streamPools(s).prime(n32(5));
+  if (refuse) {
+    forget(streamPools(s).data);
+  }
+  const buf: u8[] = new Array<u8>(8);
+  const first: i32 = s.read(n64(4), buf, ZERO, n32(8));
+  const last: i32 = s.read(n64(4), buf, ZERO, n32(8));
+  // No `prime` first: its own drain would report the refusal.
+  const next: i64 = s.onStream(n64(8), n64(1), [toU8(7)], ZERO, n32(1), false);
+  return `${first} ${last === QUIC_STREAM_END ? "end" : "more"} ${next}`;
+};
+
 /** `QuicStreams`: a refused stream buffer is INTERNAL_ERROR on the next stream frame. */
 const quicStreams = (t: Suite): void => {
   let s: QuicStreams = table();
@@ -423,6 +463,13 @@ const quicStreams = (t: Suite): void => {
   t.eqStr("quic: a refusal in reset fails the next connection", `${gap(s, ZERO)}`, `${QUIC_ERROR_INTERNAL}`);
   s.reset();
   t.eqStr("quic: and a clean reset clears it", `${gap(s, ZERO)}`, "0");
+  s = overfull();
+  t.eqStr("quic: a reserve past its size sheds a buffer the pool takes back", `${gap(s, n32(4))}`, "0");
+  s = overfull();
+  forget(streamPools(s).data);
+  t.eqStr("quic: with that buffer refused the stream frame is INTERNAL_ERROR", `${gap(s, n32(4))}`, `${QUIC_ERROR_INTERNAL}`);
+  t.eqStr("quic: a stream read to its end sheds one the pool takes back", readToEnd(false), "1 end 0");
+  t.eqStr("quic: with that one refused the next stream frame is INTERNAL_ERROR", readToEnd(true), `1 end ${QUIC_ERROR_INTERNAL}`);
 };
 
 export const misgivenChecks = (): i32 => {

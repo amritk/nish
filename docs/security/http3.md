@@ -486,7 +486,7 @@ without the sites the prover discharges:
 | `std/net/http3-server.ts` | 153 | 1 | the constructor's one fault contract, `quicWorkerCheck` (a fault contract since examples-strict S8c, `quicWorkerFault` its test), passed on to the constructor's caller. A slot count out of range makes a server of no slots and a bad timeout fails each connection, both without a panic (examples-strict S9). `openHttp3Server` runs `http3ConfigFault`, `http3ServerSizeFault` and `quicWorkerFault` first and answers an `Err` for any of them, so it cannot panic. `http3ServerListener`'s fault arm repeats the worker check for the prover, never runs, and has no test. The two runtime exits when `crypto.getRandomValues` failed are gone (H3-10) |
 
 Every `panic` left checks an argument the program passes: a stream ID, or a
-server's slot size. None is reached by a byte a peer sends. The server's
+server's worker pair. None is reached by a byte a peer sends. The server's
 own guards prove every range it hands `udpRecvFrom` and `udpSendTo` inside its
 buffer, as told below. Its two `io-exit` sites, the runtime's exit when the
 system could not supply random bytes, are gone: the accept draws with

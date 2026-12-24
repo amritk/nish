@@ -840,7 +840,8 @@ export class Http2Connection {
     const big: i64 = toI64(H2_DEFAULT_WINDOW)
     this.localInitialWindow = toI64(config.initialWindowSize) > big ? toI64(config.initialWindowSize) : big
     this.recvWindow = toI64(config.connectionWindowSize)
-    this.prefaceOwed = true
+    // A refused buffer ends this connection before its preface: it owes no SETTINGS.
+    this.prefaceOwed = taken
     if (!taken) {
       this.fail(H2_INTERNAL_ERROR)
     }

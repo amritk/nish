@@ -55,7 +55,7 @@
  * a monotonic millisecond the timers run on, and `wall`, the Unix millisecond
  * a grant's expiry is compared with.
  *
- * **Memory.** Every table is sized by the constructor from the caps: each
+ * **Memory.** Every table is sized once, by `openRelay`, from the caps: each
  * slot's session state in arrays, the per-peer table (`peers.ts`), the timer
  * wheel, and one receive buffer, one frame buffer and one GSO batch shared by
  * every session, which the single loop makes safe. A slot's connections are

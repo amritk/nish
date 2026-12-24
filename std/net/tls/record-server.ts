@@ -546,7 +546,8 @@ export class TlsRecordServer {
    * Fails the connection with `internal_error` when a pool refused a buffer
    * (`taken` is `false`). Set here rather than through `fail`, which seals an
    * alert into a borrowed buffer and gives the buffers back again. An alert
-   * the connection had already failed with stays.
+   * the connection had already failed with stays. The keys are left for
+   * `wipeKeys`, which the carrier calls when it closes the slot.
    */
   private checkGive(taken: boolean): void {
     if (!taken && this.state !== TLS_RECORD_STATE_FAILED) {
@@ -686,7 +687,8 @@ export class TlsRecordServer {
    * `len` only when its buffers are full (read `interest` before reading the
    * socket again), or `TLS_RECORD_INVALID` for a window outside `data`. Once
    * the connection has failed, or the client has sent `close_notify`, bytes
-   * are taken and dropped (§6.1).
+   * are taken and dropped (§6.1). A record buffer it cannot borrow, its pool
+   * spent, fails the connection with `internal_error`.
    *
    * @param data The array that holds the bytes read from the socket.
    * @param off Where in `data` the bytes start.
@@ -702,6 +704,10 @@ export class TlsRecordServer {
       return len
     }
     const taken: i32 = this.reader.push(data, off, len)
+    if (taken < 0) {
+      this.fail(tlsAlertOf(taken))
+      return len
+    }
     this.process()
     return taken
   }

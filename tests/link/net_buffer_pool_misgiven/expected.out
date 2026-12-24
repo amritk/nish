@@ -13,10 +13,15 @@ PASS  tls: unread application data holds a plain and a scratch buffer
 PASS  tls: release with the plain buffer refused fails with internal_error
 PASS  tls: release with the scratch buffer refused fails with internal_error
 PASS  tls: release with all three taken back leaves the connection open
+PASS  tls: a record of no known type fails with its alert queued
+PASS  tls: release with that buffer refused keeps the alert it failed with
 PASS  tls: abort with the buffers taken back is no internal_error
 PASS  http2: drop with the input refused is INTERNAL_ERROR
 PASS  http2: drop with the input taken back is not
+PASS  http2: a connection that failed on a frame still holds its input
+PASS  http2: drop with that input refused keeps the error it failed with
 PASS  http2: restart with the input refused fails the next connection
+PASS  http2: which owes no SETTINGS
 PASS  http2: restart with the input taken back does not
 PASS  http2: a connection between frames holds its input
 PASS  http2: rest with the input refused is INTERNAL_ERROR
@@ -50,4 +55,8 @@ PASS  quic: with a data buffer refused the next is INTERNAL_ERROR
 PASS  quic: with a bitmap refused too
 PASS  quic: a refusal in reset fails the next connection
 PASS  quic: and a clean reset clears it
-misgiven: 52 passed, 0 failed, 0 skipped
+PASS  quic: a reserve past its size sheds a buffer the pool takes back
+PASS  quic: with that buffer refused the stream frame is INTERNAL_ERROR
+PASS  quic: a stream read to its end sheds one the pool takes back
+PASS  quic: with that one refused the next stream frame is INTERNAL_ERROR
+misgiven: 61 passed, 0 failed, 0 skipped

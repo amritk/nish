@@ -1,3 +1,5 @@
+PASS  tls: receive with no reader buffer takes every byte
+PASS  tls: and is internal_error
 PASS  tls: no output buffer is internal_error
 PASS  tls: no plain buffer is internal_error
 PASS  tls: no scratch buffer is internal_error
@@ -51,4 +53,4 @@ PASS  quic: no bitmap is too, and the buffer goes back
 PASS  quic: a packet that could not be primed for fails the next stream frame
 PASS  quic: a write with no send buffer takes no byte
 PASS  quic: nor with no bitmap
-spent: 53 passed, 0 failed, 0 skipped
+spent: 55 passed, 0 failed, 0 skipped

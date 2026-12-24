@@ -32918,14 +32918,16 @@ function TlsRecordServer.receive(this: TlsRecordServer, data: u8[], off: i32, le
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordReader.push
   escaping: len off
-  calls: nish.TlsRecordReader.push nish.TlsRecordServer.process nish.tlsRecordWindowFits
-  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.process#0
+  calls: nish.TlsRecordReader.push nish.TlsRecordServer.fail nish.TlsRecordServer.process nish.tlsAlertOf nish.tlsRecordWindowFits
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.process#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.TlsRecordReader.push#1
   stackSites=0 stackLocals=0
   callee +0:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
   local +6:11 taken: i32 (const)
   callee +6:24 TlsRecordReader.push -> @nish.TlsRecordReader.push
-  callee +7:5 TlsRecordServer.process -> @nish.TlsRecordServer.process
+  callee +8:7 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
+  callee +8:17 tlsAlertOf -> @nish.tlsAlertOf
+  callee +11:5 TlsRecordServer.process -> @nish.TlsRecordServer.process
 function TlsRecordServer.end(this: TlsRecordServer): void -> @nish.TlsRecordServer.end [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -51951,7 +51953,7 @@ function Http2Connection.restart(this: Http2Connection): void -> @nish.Http2Conn
   callee +15:5 HpackTable.resize -> @nish.HpackTable.resize
   callee +16:5 HpackTable.resize -> @nish.HpackTable.resize
   local +40:11 big: i64 (const)
-  callee +45:7 Http2Connection.fail -> @nish.Http2Connection.fail
+  callee +46:7 Http2Connection.fail -> @nish.Http2Connection.fail
 function Http2Connection.begin(this: Http2Connection, now: i64): void -> @nish.Http2Connection.begin [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

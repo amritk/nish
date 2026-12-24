@@ -2,6 +2,8 @@ past the end: -4
 at the end: -4
 before the start: -4
 too long: -4
+starting too far: -4
+a negative length: -4
 an empty window: -1
 a PING cut short: -1
 a PING cut short of its buffer: -1

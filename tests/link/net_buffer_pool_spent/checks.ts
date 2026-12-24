@@ -37,6 +37,11 @@ const spend = (pool: BufferPool): void => {
 /** `TlsRecordServer`: with no buffer to borrow, the connection fails with internal_error. */
 const recordServer = (t: Suite): void => {
   let conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
+  spend(conn.pools.reader);
+  const hello: u8[] = clearRecord(recordHello([SUITE], false, false));
+  t.eqI32("tls: receive with no reader buffer takes every byte", feed(conn, hello), toI32(hello.length));
+  t.ok("tls: and is internal_error", failedInternal(conn));
+  conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()));
   spend(conn.pools.output);
   feed(conn, clearRecord(recordHello([SUITE], false, false)));
   t.ok("tls: no output buffer is internal_error", failedInternal(conn));
