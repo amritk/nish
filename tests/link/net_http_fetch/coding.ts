@@ -144,16 +144,6 @@ const both = (t: Checks, client: FetchSyncClient, path: string, want: string, wh
   t.check(a === want && b === want, what);
 };
 
-/** More than every fetch of `codingClient` allocates between them. */
-const ARENA_ROOM: i32 = 67108864;
-
-/**
- * Leaves an empty arena with one chunk of `ARENA_ROOM` bytes, so that no fetch
- * after it starts another. `Arena.used()` counts within the current chunk alone,
- * so across the usual 64 KiB chunks it can stand still while the arena grows.
- */
-const reserveArena = (): i32 => toI32(new Array<u8>(ARENA_ROOM).length);
-
 /**
  * The bytes one lookup of the server's address adds to the arena. `fetch` does
  * the same lookup for each connection, and it reads the host's own DNS settings
@@ -166,6 +156,19 @@ const lookupGrowth = (): i64 => {
   resolveHost("127.0.0.1", toI32(1000), toI32(80), addresses, ttls);
   return Arena.used() - before;
 };
+
+/** More than the refusals of all the `bombChecks` allocate between them, their lookups aside. */
+const ARENA_ROOM: i32 = 67108864;
+
+/** The refusals of the three `bombChecks`, each of which looks the server up once. */
+const REFUSALS: i64 = 12;
+
+/**
+ * Leaves an empty arena with one chunk of `bytes`, so that nothing that fits in
+ * it starts another. `Arena.used()` counts within the current chunk alone, so
+ * across the usual 64 KiB chunks it can stand still while the arena grows.
+ */
+const reserveArena = (bytes: i32): i32 => toI32(new Array<u8>(bytes).length);
 
 /**
  * The bytes the arena gained while `path` was fetched and read to its refusal,
@@ -217,10 +220,42 @@ const bombChecks = (t: Checks, client: FetchSyncClient, path: string, readKeeps:
   t.check(within, `${what}: a refusal grows the arena by no more than was measured`);
 };
 
-export const codingClient = (port: string): i32 => {
+/**
+ * Runs `codingClient` in a process of its own, with a chunk every one of the
+ * `bombChecks` fits in however long the hosts file is; its exit status. The
+ * process that measures a lookup cannot be the one that uses the room: its arena
+ * keeps the chunk the lookup was measured in, and drops a larger one.
+ */
+export const codingMeasure = (port: string): i32 => {
+  reserveArena(ARENA_ROOM);
+  const room: i64 = toI64(ARENA_ROOM) + lookupGrowth() * REFUSALS;
+  const pid: i32 = spawn([selfPath(), "coding-client", port, `${room}`]);
+  if (pid <= 0) {
+    console.log("FAIL  the coding client could not be started");
+    return 1;
+  }
+  return waitPid(pid, 0)[1];
+};
+
+/** `room` is what `codingMeasure` found the arena needs. */
+export const codingClient = (port: string, room: string): i32 => {
   // First, while the arena is empty: only then does the chunk stay.
-  reserveArena();
+  reserveArena(parseInt(room));
   const t: Checks = new Checks(port);
+
+  // --- what a refused bomb leaves, before the other fetches use up the chunk
+  const small: HttpOptions = decoding();
+  small.maxBodyBytes = 8 * MIB;
+  const policy: OutboundPolicy = new OutboundPolicy();
+  policy.maxBodyBytes = MIB;
+  policy.permit("127.0.0.1");
+  small.outbound = policy;
+  bombChecks(t, new FetchSyncClient(small), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
+  const capped: HttpOptions = decoding();
+  capped.maxBodyBytes = MIB;
+  bombChecks(t, new FetchSyncClient(capped), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
+  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", 76560, 1076008, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
+
   const client: FetchSyncClient = new FetchSyncClient(decoding());
 
   // --- what is asked for
@@ -371,17 +406,6 @@ export const codingClient = (port: string): i32 => {
   // Chunked: a declared length is refused at the head, with no response to read.
   t.check(pieces(t, none, "GET", "/chunked-gzip", toI32(7)) === tooLarge, "a negative maxBodyBytes refuses a chunked gzip body read in pieces");
   t.check(pieces(t, none, "GET", "/chunked-zlib", toI32(7)) === tooLarge, "and a chunked deflate one");
-  const small: HttpOptions = decoding();
-  small.maxBodyBytes = 8 * MIB;
-  const policy: OutboundPolicy = new OutboundPolicy();
-  policy.maxBodyBytes = MIB;
-  policy.permit("127.0.0.1");
-  small.outbound = policy;
-  bombChecks(t, new FetchSyncClient(small), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
-  const capped: HttpOptions = decoding();
-  capped.maxBodyBytes = MIB;
-  bombChecks(t, new FetchSyncClient(capped), "/bomb", 84704, 1084152, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
-  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", 76560, 1076008, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
 
   console.log(`content coding: ${t.tally.passed} passed, ${t.tally.failed} failed`);
   return t.tally.failed;
@@ -394,7 +418,7 @@ export const codingChecks = (): i32 => {
     console.log("FAIL  the coding server could not listen");
     return 1;
   }
-  const pid: i32 = spawn([selfPath(), "coding-client", `${netLocalPort(listen)}`]);
+  const pid: i32 = spawn([selfPath(), "coding-measure", `${netLocalPort(listen)}`]);
   if (pid <= 0) {
     console.log("FAIL  the coding client could not be started");
     return 1;
