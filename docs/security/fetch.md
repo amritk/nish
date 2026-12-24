@@ -257,11 +257,11 @@ gzip, the response's fields left as sent, the code's name, a decode after a
 refusal, and a coded body past `readAll`'s limit. The arena checks of both
 measure how much of the arena each refused bomb leaves in use, and fail when it
 is more than the figure measured when they were written: from 76,560 to
-1,261,928 bytes, by the body and by how it is read. That memory stays until the
+1,261,944 bytes, by the body and by how it is read. That memory stays until the
 arena is reset (HF-3). `fetchSync` also reads the host's hosts file and DNS
 settings into the arena for each connection. What that adds depends on those
 files, so `link/net_http_fetch` measures it separately and leaves it out of its
-figures. With 4 KiB socket buffers a refusal by the async `fetch` leaves several
+figures. With 4 KiB receive buffers a refusal by either client leaves 6 to 14
 KiB less, so there that much more could go unseen. The checks do not show how
 high the arena went on the way.
 

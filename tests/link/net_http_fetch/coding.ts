@@ -202,7 +202,8 @@ const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: bo
 /**
  * `readKeeps` and `allKeeps` are what one refusal added on Linux x64 with its
  * lookup taken off, whatever the hosts file and resolv.conf held, so one that
- * keeps even 8 bytes more goes over them.
+ * keeps even 8 bytes more goes over them. With 4 KiB receive buffers a refusal
+ * adds 6 to 14 KiB less, and that much more can go unseen.
  */
 const bombChecks = (t: Checks, client: FetchSyncClient, path: string, readKeeps: i64, allKeeps: i64, what: string): void => {
   // The first refusals pay for the client's decoder and buffers.

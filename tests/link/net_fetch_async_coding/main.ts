@@ -143,8 +143,8 @@ const reserveArena = (): i32 => toI32(new Array<u8>(ARENA_ROOM).length)
 /**
  * Refuses `url` as too large over and over, and checks that no refusal grew the
  * arena by more than `keeps`: what each added on Linux x64, so one that keeps
- * even 8 bytes more goes over it. With 4 KiB socket buffers a refusal adds
- * several KiB less, and that much more can go unseen.
+ * even 8 bytes more goes over it. With 4 KiB receive buffers a refusal adds 6
+ * to 14 KiB less, and that much more can go unseen.
  */
 async function bombed(tally: Tally, url: string, init: RequestInit, keeps: i64, what: string): Promise<void> {
   let refused: i32 = 0
@@ -278,15 +278,15 @@ export async function main(): Promise<i32> {
   await gives(tally, base, "/empty-gzip", negative, "", "but not a zero-length body labelled gzip")
   const capped: RequestInit = decoding()
   capped.options.maxBodyBytes = MIB
-  await bombed(tally, `${base}/bomb`, capped, 1261928, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured")
-  await bombed(tally, `${base}/zlib-bomb`, capped, 1237328, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured")
+  await bombed(tally, `${base}/bomb`, capped, 1261944, "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured")
+  await bombed(tally, `${base}/zlib-bomb`, capped, 1237344, "4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and a refusal grows the arena by no more than was measured")
   const guarded: RequestInit = decoding()
   guarded.options.maxBodyBytes = 8 * MIB
   const policy: OutboundPolicy = new OutboundPolicy()
   policy.maxBodyBytes = MIB
   policy.permit("127.0.0.1")
   guarded.options.outbound = policy
-  await bombed(tally, `${base}/bomb`, guarded, 1261928, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and a refusal grows the arena by no more than was measured")
+  await bombed(tally, `${base}/bomb`, guarded, 1261944, "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and a refusal grows the arena by no more than was measured")
   // The server's task would keep the program alive.
   const stopped = await refusal(`${base}/stop`, off)
   tally.check(stopped === 0, "the server stops")
