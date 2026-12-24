@@ -2785,6 +2785,21 @@
                           ]
                         }
                       },
+                      "/http2-client": {
+                        "type": "page",
+                        "title": "http2-client",
+                        "filepath": "docs/reference/net/http2-client.md",
+                        "head": {
+                          "title": "http2-client · Nish",
+                          "meta": [{ "property": "og:title", "content": "http2-client" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/http2-client"
+                            }
+                          ]
+                        }
+                      },
                       "/http2-frame": {
                         "type": "page",
                         "title": "http2-frame",
@@ -4542,6 +4557,16 @@
                       "links": [
                         { "rel": "canonical", "href": "https://nishlang.com/security/http2-cleartext" }
                       ]
+                    }
+                  },
+                  "/http2-client": {
+                    "type": "page",
+                    "title": "HTTP/2 client connection",
+                    "filepath": "docs/security/http2-client.md",
+                    "head": {
+                      "title": "HTTP/2 client connection · Nish",
+                      "meta": [{ "property": "og:title", "content": "HTTP/2 client connection" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/http2-client" }]
                     }
                   },
                   "/http3": {
