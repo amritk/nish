@@ -551,7 +551,10 @@ const nativeChecks = (helpers) => {
 }
 
 /** The passes of one window frame at `size`, as window-run.mjs prints them. */
-const MAP = "depth texture depth32float x1 64x64 clear store, 3 drawn"
+const MAP = [
+  "depth texture depth32float x1 64x64 clear store, 2 drawn",
+  "depth texture depth32float x1 64x64 load store, 1 drawn",
+]
 const ownTargets = (size) => [
   `texture rgba8unorm x1 ${size} clear store, 1 drawn`,
   `texture rgba8unorm x4 ${size} clear store, to texture rgba8unorm x1 ${size}, depth texture depth24plus x4 ${size} clear store, 3 drawn`,
@@ -581,7 +584,7 @@ const fourSampleFrame = (size) => [
 ]
 
 /** Four frames: the first bakes the map, and the canvas halves before the last. */
-const fourFrames = (frame) => [[MAP, ...frame("128x72")], frame("128x72"), frame("128x72"), frame("64x72")]
+const fourFrames = (frame) => [[...MAP, ...frame("128x72")], frame("128x72"), frame("128x72"), frame("64x72")]
 
 /** Once at the start and once when the canvas changes size. */
 const CONFIGURED = Array(2).fill({ format: "rgba8unorm", viewFormats: ["rgba8unorm-srgb"] })
@@ -878,6 +881,13 @@ const WINDOW_MUTANTS = [
     field: "reused",
   },
   {
+    guard: "the one empty list of a pass with no colour",
+    was: "passDescriptor.colorAttachments = view === null ? noAttachments : colorAttachments;",
+    to: "passDescriptor.colorAttachments = view === null ? [] : colorAttachments;",
+    page: "window",
+    field: "reused",
+  },
+  {
     guard: "the one colour attachment",
     was: "return encoder.beginRenderPass(passDescriptor);",
     to: "if (view !== null) colorAttachments[0] = { ...colorAttachment }; return encoder.beginRenderPass(passDescriptor);",
@@ -950,7 +960,16 @@ const wantedOf = (recorded) => ({
   // Nineteen draws in the frame that draws the shadow map, then sixteen, each
   // with its own 256 bytes of uniforms.
   slots: [19, 16, 16, 16].map((draws) => Array.from({ length: draws }, (_, slot) => slot * 256)),
-  reused: { descriptors: 1, colorLists: 1, colors: 1, clearColors: 1, depths: 1, offsets: 1, submits: 1 },
+  reused: {
+    descriptors: 1,
+    colorLists: 1,
+    noColorLists: 1,
+    colors: 1,
+    clearColors: 1,
+    depths: 1,
+    offsets: 1,
+    submits: 1,
+  },
   textures: recorded.textures,
   sides: [
     [128, 72],
@@ -1031,8 +1050,8 @@ const windowChecks = (helpers) => {
     const recorded = recordedOf(got)[field]
     check(
       `gfx shadow: a page mutant that drops ${guard} changes the recorded ${field} of ${programOf(RECORDED[page])}`,
-      recorded !== undefined && !same(recorded, wantedOf(RECORDED[page])[field]),
-      `${why}\n${JSON.stringify(recorded)}`
+      got?.threw === null && recorded !== undefined && !same(recorded, wantedOf(RECORDED[page])[field]),
+      `${why}\n${got?.threw}\n${JSON.stringify(recorded)}`
     )
   })
   ;["r", "g", "b", "a"].forEach((channel, i) => {

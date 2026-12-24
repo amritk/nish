@@ -85,6 +85,7 @@ let slots = []
 const handed = {
   descriptors: new Set(),
   colorLists: new Set(),
+  noColorLists: new Set(),
   colors: new Set(),
   clearColors: new Set(),
   depths: new Set(),
@@ -111,6 +112,8 @@ device.createCommandEncoder = () => ({
       handed.colorLists.add(desc.colorAttachments)
       handed.colors.add(color)
       handed.clearColors.add(color.clearValue)
+    } else {
+      handed.noColorLists.add(desc.colorAttachments)
     }
     if (depth) {
       handed.depths.add(depth)

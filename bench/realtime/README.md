@@ -423,14 +423,22 @@ third between runs, so compare "here" only with the "base" of its own run:
   its band of 7.78, so the gain is small, about 1 to 3 percent, and single rounds
   of the two overlap widely.
 - **The budgets** of these two rows are S6's first readings, 302.5 µs and
-  614.2 ms, rounded up to the next 5. They were taken before `main` was merged
-  into the branch, and were not raised when the machine slowed.
+  614.2 ms, rounded up to the next 5, and were not raised when the machine
+  slowed. The table under this list has the two readings.
 - **The download is worse than S5, not level with it**: 2.33 kB more, or 1.35 kB
   without comments. 0.6 kB of it is the bench scene's plain cull and the export
   that compares the two culls: with neither, "here" read 87.28 kB, or 64.7 kB
   stripped.
 - **Draw data** ran three times: 8.55 µs here against 9.1, 8.7 against 9.225, and
   14.9 against 15.93 while the machine was slow.
+
+The readings that set the two budgets, on the same machine, of S6 before `main`
+was merged into it. That commit is not on `main`, so they cannot be taken again:
+
+| Row | Rounds | Median | A | A′ | Band | Budget set |
+| --- | --- | --- | --- | --- | --- | --- |
+| Encoding a frame | 5 | 302.5 µs | 305 (295 to 320) | 300 (280 to 315) | 5 | 305 µs |
+| Time to first frame | 21 | 614.2 ms | 612.3 (565.6 to 722.8) | 616 (562.4 to 738.7) | 3.69 | 615 ms |
 
 `gpu-time` is not measured: the machine has no GPU. With `--gpu` its Chromium
 finds a software adapter that loses the device at the first frame, so the row
@@ -535,12 +543,13 @@ the bands in brackets:
 | speed | 10.7 µs (0) | 11.23 µs (0.15) | 10.95 µs (0) | 11.07 µs (0.15) |
 | speed, `simd128` | 10.45 µs (0.05) | 10.05 µs (5.4) | 10.55 µs (0.1) | 8.625 µs (0.1) |
 
-- **The vector cull with `--opt speed --cpu simd128` is the fastest**, so the scene
-  keeps both. The band of 5.4 is a slow spell in one side's rounds; the other side
-  of that run read 8.75 µs.
+- **The vector cull with `--opt speed --cpu simd128` read the lowest both times**, so
+  the scene keeps both. Only the second pair of runs shows it: in the first it is
+  0.07 µs under the size build with `simd128`, inside both bands. The band of 5.4
+  is a slow spell in one side's rounds; the other side of that run read 8.75 µs.
 - **Without `--cpu simd128` the vector cull does not pay.** Each vector runs a
-  lane at a time, and the speed build read 0.53 and 0.12 µs slower than with the plain
-  loop.
+  lane at a time. The speed build read 0.53 µs slower than with the plain loop in
+  the first pair, and 0.12 µs slower in the second, inside its band of 0.15.
 - **With the plain loop, `--cpu simd128` is worth little**: 0.25 and 0.4 µs of the
   speed build.
 
