@@ -447,11 +447,6 @@ class EscapeAnalysis {
   outcomeLocals: Local[]
   outcomeValues: Outcome[]
   /**
-   * The lowest place in the walk's `visiting` that came back as a placeholder
-   * since the local being decided was entered (`localOutcome`).
-   */
-  reliedOn: i32
-  /**
    * The locals being decided that plain assignments alone lead through, since
    * the last call whose result was followed (`answeredOutcome`).
    */
@@ -465,6 +460,11 @@ class EscapeAnalysis {
    */
   captured: Local[]
   captureTargets: (CaptureTarget | null)[]
+  /**
+   * The lowest place in the walk's `visiting` that came back as a placeholder
+   * since the local being decided was entered (`localOutcome`).
+   */
+  reliedOn: i32
 
   constructor(
     unit: AnalysisUnit,
@@ -3070,7 +3070,38 @@ const decideArenaBlock = (
     }
   }
   walk.refuseCarriedStores(f, start, block.end)
+  const stored = storedArgument(walk, f, scope)
+  if (stored !== null) {
+    scope.why = LOOP_STORED
+    scope.at = stored
+    scope.name = ""
+  }
   return scope
+}
+
+/**
+ * The argument to name in place of the call that `scope`'s refusal is about,
+ * when that call allocates nothing itself and only answers what it was handed:
+ * `last = keep(\`item ${i}\`)` is refused for the string, not for `keep`.
+ */
+const storedArgument = (walk: PassWalk, f: FunctionFacts, scope: LoopScope): Node | null => {
+  const at = scope.at
+  if (at === null || (at.kind !== NodeKind.Binary && at.kind !== NodeKind.Return)) {
+    return null
+  }
+  const value = unwrapParens(at.kind === NodeKind.Return ? at.children[0] : at.children[1])
+  const callee: FunctionSig | null =
+    value.kind === NodeKind.Call ? walk.unit.program.nodeCallees[value.id] : null
+  const g: FunctionFacts | null = callee === null ? null : walk.facts.get(callee.name)
+  if (g === null || g.allocates || walk.answersInRegister(value)) {
+    return null
+  }
+  for (const node of f.escapingNodes) {
+    if (node !== value && within(value, node)) {
+      return node
+    }
+  }
+  return null
 }
 
 /**
