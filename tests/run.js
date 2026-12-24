@@ -56583,8 +56583,12 @@ if (selects("ci-scope", "ci.yml")) {
     ciJob(ciYmlText, job)
       .split("\n")
       .filter((l) => !/^ {4}if: /.test(l) && !l.trimStart().startsWith("#"))
-      .flatMap((l) => [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)].map((m) => m[1] ?? m[0]))
-      .filter((name) => !["rows", "shards", "focus"].includes(name))
+      .flatMap((l) => {
+        const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l) ? ["rows", "shards"] : ["focus"]
+        return [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)]
+          .map((m) => m[1] ?? m[0])
+          .filter((name) => !allowed.includes(name))
+      })
       .map((name) => `${job}: ${name}`)
   )
   check(
