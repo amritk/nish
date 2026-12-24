@@ -4183,25 +4183,19 @@ function emitMulHigh(emitter: Emitter, expr: Node): string -> @emitMulHigh
   callee +18:15 IRFunction.emitValue -> @IRFunction.emitValue
   local +19:9 carry00: string (const)
   callee +19:19 IRFunction.emitValue -> @IRFunction.emitValue
-  local +20:9 low01: string (const)
+  local +20:9 low10: string (const)
   callee +20:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +21:9 low10: string (const)
-  callee +21:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +22:9 midPart: string (const)
-  callee +22:19 IRFunction.emitValue -> @IRFunction.emitValue
-  local +23:9 mid: string (const)
-  callee +23:15 IRFunction.emitValue -> @IRFunction.emitValue
-  local +24:9 high01: string (const)
-  callee +24:18 IRFunction.emitValue -> @IRFunction.emitValue
-  local +25:9 high10: string (const)
-  callee +25:18 IRFunction.emitValue -> @IRFunction.emitValue
-  local +26:9 midCarry: string (const)
-  callee +26:20 IRFunction.emitValue -> @IRFunction.emitValue
-  local +27:9 sum1: string (const)
-  callee +27:16 IRFunction.emitValue -> @IRFunction.emitValue
-  local +28:9 sum2: string (const)
-  callee +28:16 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +29:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +21:9 midPart: string (const)
+  callee +21:19 IRFunction.emitValue -> @IRFunction.emitValue
+  local +22:9 mid: string (const)
+  callee +22:15 IRFunction.emitValue -> @IRFunction.emitValue
+  local +23:9 high10: string (const)
+  callee +23:18 IRFunction.emitValue -> @IRFunction.emitValue
+  local +24:9 midCarry: string (const)
+  callee +24:20 IRFunction.emitValue -> @IRFunction.emitValue
+  local +25:9 upper: string (const)
+  callee +25:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +26:10 IRFunction.emitValue -> @IRFunction.emitValue
 function stringArgs(emitter: Emitter, expr: Node): string -> @stringArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
