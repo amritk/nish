@@ -3750,7 +3750,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 import FunctionSig from "../../checker/program" -> struct FunctionSig
-import ROLE_FUNCTION from "../../checker/program" -> const ROLE_FUNCTION
+import ROLE_METHOD from "../../checker/program" -> const ROLE_METHOD
 import StructInfo from "../../checker/program" -> struct StructInfo
 import Local from "../../checker/symbols" -> struct Local
 import Scope from "../../checker/symbols" -> struct Scope
@@ -3771,6 +3771,7 @@ struct DynBuilder (class) size=8 align=8
   method node -> @DynBuilder.node
   method empty -> @DynBuilder.empty
   method ident -> @DynBuilder.ident
+  method receiver -> @DynBuilder.receiver
   method arm -> @DynBuilder.arm
 function DynBuilder.constructor(this: DynBuilder, module: RefModule): void -> @DynBuilder.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
@@ -3805,26 +3806,35 @@ function DynBuilder.ident(this: DynBuilder, name: string): Node -> @DynBuilder.i
   stackSites=0 stackLocals=0
   local +0:11 none: Node[] (const)
   callee +1:12 DynBuilder.node -> @DynBuilder.node
+function DynBuilder.receiver(this: DynBuilder): Node -> @DynBuilder.receiver [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: via DynBuilder.node
+  calls: DynBuilder.node
+  pointer this: size=8 writesThrough=false captured=false passedTo=DynBuilder.node#0
+  stackSites=0 stackLocals=0
+  local +0:11 none: Node[] (const)
+  callee +1:12 DynBuilder.node -> @DynBuilder.node
 function DynBuilder.arm(this: DynBuilder, k: i32, arity: i32, returnType: i32): Node -> @DynBuilder.arm [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
-  calls: DynBuilder.empty DynBuilder.ident DynBuilder.node nish_array_grow nish_str_concat nish_str_from_i32
-  pointer this: size=8 writesThrough=false captured=false passedTo=DynBuilder.ident#0 DynBuilder.ident#0 DynBuilder.node#0 DynBuilder.ident#0 DynBuilder.node#0 DynBuilder.node#0 DynBuilder.node#0 DynBuilder.node#0 DynBuilder.empty#0 DynBuilder.node#0 DynBuilder.node#0
+  calls: DynBuilder.empty DynBuilder.ident DynBuilder.node DynBuilder.receiver nish_array_grow nish_str_concat nish_str_from_i32
+  pointer this: size=8 writesThrough=false captured=false passedTo=DynBuilder.ident#0 DynBuilder.node#0 DynBuilder.receiver#0 DynBuilder.node#0 DynBuilder.node#0 DynBuilder.node#0 DynBuilder.node#0 DynBuilder.node#0 DynBuilder.empty#0 DynBuilder.node#0 DynBuilder.node#0
   stackSites=0 stackLocals=0
   local -3:11 args: Node[] (const)
-  callee -3:27 DynBuilder.ident -> @DynBuilder.ident
   local -2:9 i: i32 (let)
   callee +0:17 DynBuilder.ident -> @DynBuilder.ident
-  local +3:11 call: Node (const)
-  callee +3:18 DynBuilder.node -> @DynBuilder.node
-  callee +3:48 DynBuilder.ident -> @DynBuilder.ident
-  callee +3:70 DynBuilder.node -> @DynBuilder.node
-  callee +5:14 DynBuilder.node -> @DynBuilder.node
-  callee +6:9 DynBuilder.node -> @DynBuilder.node
+  local +3:11 callee: Node (const)
+  callee +3:20 DynBuilder.node -> @DynBuilder.node
+  callee +3:58 DynBuilder.receiver -> @DynBuilder.receiver
+  local +4:11 call: Node (const)
+  callee +4:18 DynBuilder.node -> @DynBuilder.node
+  callee +4:56 DynBuilder.node -> @DynBuilder.node
+  callee +6:14 DynBuilder.node -> @DynBuilder.node
   callee +7:9 DynBuilder.node -> @DynBuilder.node
-  callee +7:41 DynBuilder.empty -> @DynBuilder.empty
-  callee +10:12 DynBuilder.node -> @DynBuilder.node
-  callee +10:43 DynBuilder.node -> @DynBuilder.node
+  callee +8:9 DynBuilder.node -> @DynBuilder.node
+  callee +8:41 DynBuilder.empty -> @DynBuilder.empty
+  callee +11:12 DynBuilder.node -> @DynBuilder.node
+  callee +11:43 DynBuilder.node -> @DynBuilder.node
 function structAnywhere(modules: RefModule[], first: RefModule, type: i32): StructInfo | null -> @structAnywhere
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -3848,12 +3858,13 @@ function exposeMember(module: RefModule, sig: FunctionSig): void -> @src_feature
   callee -4:7 FunctionSig.definedIn -> @FunctionSig.definedIn
   callee -1:25 FunctionSig.foreign -> @FunctionSig.foreign
   callee +2:7 StringSet.add -> @StringSet.add
-function makeDynDispatcher(module: RefModule, name: string, dynType: i32, method: FunctionSig, members: FunctionSig[], tags: i32[]): FunctionSig -> @makeDynDispatcher
+function makeDynDispatcher(module: RefModule, name: string, dynType: i32, owner: StructInfo, method: FunctionSig, members: FunctionSig[], tags: i32[]): FunctionSig -> @makeDynDispatcher
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=352
   sharedWrite: +0:5
-  escaping: dynType members name tags
-  calls: DynBuilder.arm DynBuilder.constructor DynBuilder.empty DynBuilder.ident DynBuilder.node FunctionSig.constructor Local.constructor RefModule.growTables Scope.constructor Scope.declare checkSyntheticBody nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
+  escaping: dynType members name owner tags
+  calls: DynBuilder.arm DynBuilder.constructor DynBuilder.empty DynBuilder.ident DynBuilder.node DynBuilder.receiver FunctionSig.constructor Local.constructor RefModule.growTables Scope.constructor Scope.declare checkSyntheticBody nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
   pointer module: size=40 writesThrough=true captured=true passedTo=DynBuilder.constructor#1 RefModule.growTables#0 checkSyntheticBody#0
+  pointer owner: size=224 writesThrough=true captured=true
   pointer method: size=352 writesThrough=false captured=false
   pointer members: size=0 writesThrough=true captured=true passedTo=checkSyntheticBody#2
   pointer tags: size=0 writesThrough=true captured=true
@@ -3863,9 +3874,6 @@ function makeDynDispatcher(module: RefModule, name: string, dynType: i32, method
   local -26:9 arity: i32 (const)
   local -25:9 returnType: i32 (const)
   local -24:9 paramNodes: Node[] (const)
-  callee -24:31 DynBuilder.node -> @DynBuilder.node
-  callee -24:63 DynBuilder.ident -> @DynBuilder.ident
-  callee -24:82 DynBuilder.empty -> @DynBuilder.empty
   local -23:7 i: i32 (let)
   callee -21:21 DynBuilder.node -> @DynBuilder.node
   callee -21:53 DynBuilder.ident -> @DynBuilder.ident
@@ -3883,7 +3891,7 @@ function makeDynDispatcher(module: RefModule, name: string, dynType: i32, method
   callee -5:22 DynBuilder.node -> @DynBuilder.node
   local -1:11 tag: Node (const)
   callee -1:17 DynBuilder.node -> @DynBuilder.node
-  callee -1:54 DynBuilder.ident -> @DynBuilder.ident
+  callee -1:54 DynBuilder.receiver -> @DynBuilder.receiver
   callee +0:21 DynBuilder.node -> @DynBuilder.node
   callee +0:59 DynBuilder.node -> @DynBuilder.node
   local +2:9 typeParams: Node[] (const)
@@ -3897,15 +3905,15 @@ function makeDynDispatcher(module: RefModule, name: string, dynType: i32, method
   local +10:9 ctx: CheckContext (const)
   local +11:9 fn: FunctionSig (const)
   callee +11:14 new FunctionSig -> @FunctionSig.constructor
-  local +20:9 scope: Scope (const)
-  callee +20:17 new Scope -> @Scope.constructor
-  callee +21:3 Scope.declare -> @Scope.declare
-  callee +21:17 new Local -> @Local.constructor
-  local +26:11 param: i32 (const)
-  callee +27:5 Scope.declare -> @Scope.declare
-  callee +27:19 new Local -> @Local.constructor
-  callee +32:3 RefModule.growTables -> @RefModule.growTables
-  callee +33:3 checkSyntheticBody -> @checkSyntheticBody
+  local +23:9 scope: Scope (const)
+  callee +23:17 new Scope -> @Scope.constructor
+  callee +24:3 Scope.declare -> @Scope.declare
+  callee +24:17 new Local -> @Local.constructor
+  local +29:11 param: i32 (const)
+  callee +30:5 Scope.declare -> @Scope.declare
+  callee +30:19 new Local -> @Local.constructor
+  callee +35:3 RefModule.growTables -> @RefModule.growTables
+  callee +36:3 checkSyntheticBody -> @checkSyntheticBody
 function recordDynSite(table: TypeTable, modules: RefModule[], module: RefModule, call: Node, dispatcher: FunctionSig, iface: i32, place: DynPlace | null): void -> @recordDynSite
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -3977,57 +3985,57 @@ function resolveDynCalls(table: TypeTable, modules: RefModule[]): boolean -> @re
   pointer table: size=200 writesThrough=true captured=true passedTo=walkDynPlaces#0 TypeTable.dynMembersOf#0 TypeTable.dynInterface#0 TypeTable.dynInterface#0 TypeTable.dynMembersOf#0 TypeTable.typeName#0 recordDynSite#0
   pointer modules: size=0 writesThrough=true captured=false passedTo=walkDynPlaces#1 dynMethodOf#0 dynMethodOf#0 structAnywhere#0 recordDynSite#1
   stackSites=2 stackLocals=2
-  local -85:7 calls: boolean (let)
-  local -84:14 module: RefModule (const)
-  local -78:9 places: DynPlaces (const)
-  callee -78:18 walkDynPlaces -> @walkDynPlaces
-  local -77:14 module: RefModule (const)
-  local -76:11 program: CheckedProgram (const)
-  local -75:9 c: i32 (let)
-  local -72:18 cls: i32 (const)
-  callee -72:25 TypeTable.dynMembersOf -> @TypeTable.dynMembersOf
-  callee -72:44 TypeTable.dynInterface -> @TypeTable.dynInterface
-  local -71:15 member: FunctionSig | null (const)
-  callee -71:24 dynMethodOf -> @dynMethodOf
-  callee -69:11 DynPlaces.widenParams -> @DynPlaces.widenParams
-  callee -63:3 DynPlaces.settleParams -> @DynPlaces.settleParams
-  callee -62:3 DynPlaces.solve -> @DynPlaces.solve
-  local -61:9 keys: StringMap (const)
-  callee -61:16 new StringMap -> @StringMap.constructor
-  local -60:9 made: FunctionSig[] (const)
-  local -59:7 any: boolean (let)
-  local -58:7 m: i32 (let)
-  local -56:11 module: RefModule (const)
-  local -55:11 program: CheckedProgram (const)
-  local -54:9 c: i32 (let)
-  local -52:13 call: Node (const)
-  local -51:13 dynType: i32 (const)
-  local -50:13 iface: i32 (const)
-  callee -50:21 TypeTable.dynInterface -> @TypeTable.dynInterface
-  local -49:13 name: string (const)
-  local -48:13 place: DynPlace | null (const)
-  callee -48:21 DynPlaces.receiver -> @DynPlaces.receiver
-  local -47:13 classes: i32[] (const)
-  callee -47:23 TypeTable.dynMembersOf -> @TypeTable.dynMembersOf
-  local -46:13 members: FunctionSig[] (const)
-  local -45:13 tags: i32[] (const)
-  local -44:11 set: string (let)
-  local -43:11 k: i32 (let)
-  local -41:15 reaches: boolean (const)
-  local -40:15 member: FunctionSig | null (const)
-  callee -40:24 dynMethodOf -> @dynMethodOf
-  local -32:13 info: StructInfo | null (const)
-  callee -32:20 structAnywhere -> @structAnywhere
-  local -31:13 method: FunctionSig | null (const)
-  callee -31:22 StructInfo.signature -> @StructInfo.signature
-  local -24:13 key: string (const)
-  local -23:11 at: i32 (let)
-  callee -23:16 StringMap.get -> @StringMap.get
-  local -21:20 member: FunctionSig (const)
-  callee -20:11 exposeMember -> @src_features_dyn_dispatch$.exposeMember
-  local -16:15 dispatcher: FunctionSig (const)
-  callee -13:15 makeDynDispatcher -> @makeDynDispatcher
-  callee -11:30 TypeTable.typeName -> @TypeTable.typeName
+  local -86:7 calls: boolean (let)
+  local -85:14 module: RefModule (const)
+  local -79:9 places: DynPlaces (const)
+  callee -79:18 walkDynPlaces -> @walkDynPlaces
+  local -78:14 module: RefModule (const)
+  local -77:11 program: CheckedProgram (const)
+  local -76:9 c: i32 (let)
+  local -73:18 cls: i32 (const)
+  callee -73:25 TypeTable.dynMembersOf -> @TypeTable.dynMembersOf
+  callee -73:44 TypeTable.dynInterface -> @TypeTable.dynInterface
+  local -72:15 member: FunctionSig | null (const)
+  callee -72:24 dynMethodOf -> @dynMethodOf
+  callee -70:11 DynPlaces.widenParams -> @DynPlaces.widenParams
+  callee -64:3 DynPlaces.settleParams -> @DynPlaces.settleParams
+  callee -63:3 DynPlaces.solve -> @DynPlaces.solve
+  local -62:9 keys: StringMap (const)
+  callee -62:16 new StringMap -> @StringMap.constructor
+  local -61:9 made: FunctionSig[] (const)
+  local -60:7 any: boolean (let)
+  local -59:7 m: i32 (let)
+  local -57:11 module: RefModule (const)
+  local -56:11 program: CheckedProgram (const)
+  local -55:9 c: i32 (let)
+  local -53:13 call: Node (const)
+  local -52:13 dynType: i32 (const)
+  local -51:13 iface: i32 (const)
+  callee -51:21 TypeTable.dynInterface -> @TypeTable.dynInterface
+  local -50:13 name: string (const)
+  local -49:13 place: DynPlace | null (const)
+  callee -49:21 DynPlaces.receiver -> @DynPlaces.receiver
+  local -48:13 classes: i32[] (const)
+  callee -48:23 TypeTable.dynMembersOf -> @TypeTable.dynMembersOf
+  local -47:13 members: FunctionSig[] (const)
+  local -46:13 tags: i32[] (const)
+  local -45:11 set: string (let)
+  local -44:11 k: i32 (let)
+  local -42:15 reaches: boolean (const)
+  local -41:15 member: FunctionSig | null (const)
+  callee -41:24 dynMethodOf -> @dynMethodOf
+  local -33:13 info: StructInfo | null (const)
+  callee -33:20 structAnywhere -> @structAnywhere
+  local -32:13 method: FunctionSig | null (const)
+  callee -32:22 StructInfo.signature -> @StructInfo.signature
+  local -25:13 key: string (const)
+  local -24:11 at: i32 (let)
+  callee -24:16 StringMap.get -> @StringMap.get
+  local -22:20 member: FunctionSig (const)
+  callee -21:11 exposeMember -> @src_features_dyn_dispatch$.exposeMember
+  local -17:15 dispatcher: FunctionSig (const)
+  callee -14:15 makeDynDispatcher -> @makeDynDispatcher
+  callee -12:30 TypeTable.typeName -> @TypeTable.typeName
   callee -4:9 StringMap.set -> @StringMap.set
   callee -1:7 RefModule.growTables -> @RefModule.growTables
   callee +2:9 recordDynSite -> @recordDynSite

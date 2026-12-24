@@ -78,13 +78,13 @@ ovf.fail:
   unreachable
 }
 
-define internal void @viaDyn({ i32, %struct.Shape* } noundef %s, %struct.Holder* noundef nonnull align 8 dereferenceable(24) %h) #1 {
+define internal void @viaDyn({ i32, %struct.Shape* } noundef %s, %struct.Holder* noundef nonnull align 8 dereferenceable(24) nocapture %h) #1 {
 entry:
   call void @$dyn.0.Shape.hold.0({ i32, %struct.Shape* } %s, %struct.Holder* %h)
   ret void
 }
 
-define internal void @fill(%struct.Holder* noundef nonnull align 8 dereferenceable(24) %h, i32 noundef %n) #1 {
+define internal void @fill(%struct.Holder* noundef nonnull align 8 dereferenceable(24) nocapture %h, i32 noundef %n) #1 {
 entry:
   %0 = call i8* @nish_alloc_struct(i64 4)
   %1 = bitcast i8* %0 to %struct.A*
@@ -159,76 +159,75 @@ for.end:
 define noundef i32 @nish_main() #1 {
 entry:
   %h.addr = alloca %struct.Holder*, align 8
+  %Holder.obj = alloca %struct.Holder, align 8
   %c.addr = alloca i32, align 4
   %it.addr = alloca %struct.A*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call i8* @nish_alloc_struct(i64 24)
-  %1 = bitcast i8* %0 to %struct.Holder*
-  %2 = getelementptr inbounds %struct.Holder, %struct.Holder* %1, i32 0, i32 0
-  store %struct.A* null, %struct.A** %2, align 8, !tbaa !5
-  %3 = getelementptr inbounds %struct.Holder, %struct.Holder* %1, i32 0, i32 1
-  store %struct.B* null, %struct.B** %3, align 8, !tbaa !7
-  %4 = getelementptr inbounds %struct.Holder, %struct.Holder* %1, i32 0, i32 2
-  store i32 0, i32* %4, align 4, !tbaa !6
-  store %struct.Holder* %1, %struct.Holder** %h.addr, align 8
-  %5 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
-  call void @fill(%struct.Holder* %5, i32 42)
-  %6 = call i32 @churn(i32 100)
-  store i32 %6, i32* %c.addr, align 4
-  %7 = call i8* @nish_alloc_struct(i64 0)
-  %8 = bitcast i8* %7 to %struct.B*
-  %9 = bitcast %struct.B* %8 to %struct.Shape*
-  %10 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
-  %11 = insertvalue { i32, %struct.Shape* } %10, %struct.Shape* %9, 1
-  %12 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
-  call void @viaDyn({ i32, %struct.Shape* } %11, %struct.Holder* %12)
-  %13 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
-  %14 = getelementptr inbounds %struct.Holder, %struct.Holder* %13, i32 0, i32 0
-  %15 = load %struct.A*, %struct.A** %14, align 8, !tbaa !5
-  store %struct.A* %15, %struct.A** %it.addr, align 8
-  %16 = load %struct.A*, %struct.A** %it.addr, align 8
-  %17 = icmp eq %struct.A* %16, null
-  br i1 %17, label %if.then, label %if.end
+  %0 = getelementptr inbounds %struct.Holder, %struct.Holder* %Holder.obj, i32 0, i32 0
+  store %struct.A* null, %struct.A** %0, align 8, !tbaa !5
+  %1 = getelementptr inbounds %struct.Holder, %struct.Holder* %Holder.obj, i32 0, i32 1
+  store %struct.B* null, %struct.B** %1, align 8, !tbaa !7
+  %2 = getelementptr inbounds %struct.Holder, %struct.Holder* %Holder.obj, i32 0, i32 2
+  store i32 0, i32* %2, align 4, !tbaa !6
+  store %struct.Holder* %Holder.obj, %struct.Holder** %h.addr, align 8
+  %3 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
+  call void @fill(%struct.Holder* %3, i32 42)
+  %4 = call i32 @churn(i32 100)
+  store i32 %4, i32* %c.addr, align 4
+  %5 = call i8* @nish_alloc_struct(i64 0)
+  %6 = bitcast i8* %5 to %struct.B*
+  %7 = bitcast %struct.B* %6 to %struct.Shape*
+  %8 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %9 = insertvalue { i32, %struct.Shape* } %8, %struct.Shape* %7, 1
+  %10 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
+  call void @viaDyn({ i32, %struct.Shape* } %9, %struct.Holder* %10)
+  %11 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
+  %12 = getelementptr inbounds %struct.Holder, %struct.Holder* %11, i32 0, i32 0
+  %13 = load %struct.A*, %struct.A** %12, align 8, !tbaa !5
+  store %struct.A* %13, %struct.A** %it.addr, align 8
+  %14 = load %struct.A*, %struct.A** %it.addr, align 8
+  %15 = icmp eq %struct.A* %14, null
+  br i1 %15, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
-  %18 = load %struct.A*, %struct.A** %it.addr, align 8
-  %19 = getelementptr inbounds %struct.A, %struct.A* %18, i32 0, i32 0
-  %20 = load i32, i32* %19, align 4
-  %21 = call i8* @nish_str_from_i32(i32 %20)
-  %22 = call i8* @nish_str_concat(i8* %21, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %23 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
-  %24 = getelementptr inbounds %struct.Holder, %struct.Holder* %23, i32 0, i32 2
-  %25 = load i32, i32* %24, align 4, !tbaa !6
-  %26 = call i8* @nish_str_from_i32(i32 %25)
-  %27 = call i8* @nish_str_concat(i8* %22, i8* %26)
-  %28 = call i8* @nish_str_concat(i8* %27, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %29 = load i32, i32* %c.addr, align 4
-  %30 = call i8* @nish_str_from_i32(i32 %29)
-  %31 = call i8* @nish_str_concat(i8* %28, i8* %30)
-  call void @nish_print(i8* %31)
+  %16 = load %struct.A*, %struct.A** %it.addr, align 8
+  %17 = getelementptr inbounds %struct.A, %struct.A* %16, i32 0, i32 0
+  %18 = load i32, i32* %17, align 4
+  %19 = call i8* @nish_str_from_i32(i32 %18)
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %21 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
+  %22 = getelementptr inbounds %struct.Holder, %struct.Holder* %21, i32 0, i32 2
+  %23 = load i32, i32* %22, align 4, !tbaa !6
+  %24 = call i8* @nish_str_from_i32(i32 %23)
+  %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
+  %26 = call i8* @nish_str_concat(i8* %25, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %27 = load i32, i32* %c.addr, align 4
+  %28 = call i8* @nish_str_from_i32(i32 %27)
+  %29 = call i8* @nish_str_concat(i8* %26, i8* %28)
+  call void @nish_print(i8* %29)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 
-define internal void @$dyn.0.Shape.hold.0({ i32, %struct.Shape* } noundef %$d, %struct.Holder* noundef nonnull align 8 dereferenceable(24) nocapture %$a0) #1 {
+define internal void @$dyn.0.Shape.hold.0({ i32, %struct.Shape* } noundef %this, %struct.Holder* noundef nonnull align 8 dereferenceable(24) nocapture %$a0) #1 {
 entry:
-  %0 = extractvalue { i32, %struct.Shape* } %$d, 0
+  %0 = extractvalue { i32, %struct.Shape* } %this, 0
   switch i32 %0, label %sw.default [
     i32 1, label %sw.case
   ]
 
 sw.case:
-  %1 = extractvalue { i32, %struct.Shape* } %$d, 1
+  %1 = extractvalue { i32, %struct.Shape* } %this, 1
   %2 = bitcast %struct.Shape* %1 to %struct.A*
   call void @A.hold(%struct.A* %2, %struct.Holder* %$a0)
   ret void
 
 sw.default:
-  %3 = extractvalue { i32, %struct.Shape* } %$d, 1
+  %3 = extractvalue { i32, %struct.Shape* } %this, 1
   %4 = bitcast %struct.Shape* %3 to %struct.B*
   call void @B.hold(%struct.B* %4, %struct.Holder* %$a0)
   ret void

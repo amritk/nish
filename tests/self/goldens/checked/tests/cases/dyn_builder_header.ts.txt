@@ -150,12 +150,12 @@ function test(): i32 -> @test [exported]
   calls: run
   stackSites=0 stackLocals=0
   callee +0:32 run -> @run
-function $dyn.0.Sink.add.0($d: Dyn<Sink>, $a0: string): i32 -> @$dyn.0.Sink.add.0
+function $dyn.0.Sink.add.0(this: Dyn<Sink>, $a0: string): i32 -> @$dyn.0.Sink.add.0 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Count.add
   escaping: $a0
   calls: Count.add Text.add
-  pointer $d: size=0 writesThrough=true captured=false passedTo=Count.add#0 Text.add#0
+  pointer this: size=0 writesThrough=true captured=false passedTo=Count.add#0 Text.add#0
   stackSites=0 stackLocals=0
   callee +0:1 Count.add -> @Count.add
   callee +0:1 Text.add -> @Text.add

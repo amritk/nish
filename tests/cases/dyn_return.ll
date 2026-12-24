@@ -182,21 +182,21 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef i32 @$dyn.0.Shape.scaled.0({ i32, %struct.Shape* } noundef %$d, i32 noundef %$a0) #1 {
+define internal noundef i32 @$dyn.0.Shape.scaled.0({ i32, %struct.Shape* } noundef %this, i32 noundef %$a0) #1 {
 entry:
-  %0 = extractvalue { i32, %struct.Shape* } %$d, 0
+  %0 = extractvalue { i32, %struct.Shape* } %this, 0
   switch i32 %0, label %sw.default [
     i32 1, label %sw.case
   ]
 
 sw.case:
-  %1 = extractvalue { i32, %struct.Shape* } %$d, 1
+  %1 = extractvalue { i32, %struct.Shape* } %this, 1
   %2 = bitcast %struct.Shape* %1 to %struct.Square*
   %3 = call i32 @Square.scaled(%struct.Square* %2, i32 %$a0)
   ret i32 %3
 
 sw.default:
-  %4 = extractvalue { i32, %struct.Shape* } %$d, 1
+  %4 = extractvalue { i32, %struct.Shape* } %this, 1
   %5 = bitcast %struct.Shape* %4 to %struct.Line*
   %6 = call i32 @Line.scaled(%struct.Line* %5, i32 %$a0)
   ret i32 %6

@@ -161,21 +161,21 @@ builders.freed:
   ret i32 %1
 }
 
-define internal noundef i32 @$dyn.0.Sink.add.0({ i32, %struct.Sink* } noundef %$d, i8* noundef nonnull noalias readonly align 8 %$a0) #0 {
+define internal noundef i32 @$dyn.0.Sink.add.0({ i32, %struct.Sink* } noundef %this, i8* noundef nonnull noalias readonly align 8 %$a0) #0 {
 entry:
-  %0 = extractvalue { i32, %struct.Sink* } %$d, 0
+  %0 = extractvalue { i32, %struct.Sink* } %this, 0
   switch i32 %0, label %sw.default [
     i32 1, label %sw.case
   ]
 
 sw.case:
-  %1 = extractvalue { i32, %struct.Sink* } %$d, 1
+  %1 = extractvalue { i32, %struct.Sink* } %this, 1
   %2 = bitcast %struct.Sink* %1 to %struct.Count*
   %3 = call i32 @Count.add(%struct.Count* %2, i8* %$a0)
   ret i32 %3
 
 sw.default:
-  %4 = extractvalue { i32, %struct.Sink* } %$d, 1
+  %4 = extractvalue { i32, %struct.Sink* } %this, 1
   %5 = bitcast %struct.Sink* %4 to %struct.Text*
   %6 = call i32 @Text.add(%struct.Text* %5, i8* %$a0)
   ret i32 %6

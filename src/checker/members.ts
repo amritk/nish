@@ -53,7 +53,7 @@ import {
   isCollectionTemplate,
   refuseParameterMember,
 } from "./generics"
-import { assignInto, checkExpression, linkedParent, templateFix } from "./expressions"
+import { assignInto, checkExpression, linkedParent, recordCoercion, templateFix } from "./expressions"
 import {
   checkNewError,
   checkWrapCall,
@@ -479,7 +479,10 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     return ctx.errorType(expr, opaqueReferenceMessage(ctx.textOf(receiverExpr)))
   }
   if (ctx.table.isDyn(receiver)) {
-    return checkDynCall(ctx, expr, access, args, receiver, scope)
+    const arm = ctx.current?.dynDispatcher ?? false
+    return arm
+      ? checkDynArm(ctx, expr, access, args, receiver, scope)
+      : checkDynCall(ctx, expr, access, args, receiver, scope)
   }
   if (!ctx.table.isStruct(receiver)) {
     // Against the method name, as `errorAtProperty` reports it, so that the
@@ -718,6 +721,34 @@ const checkDynCall = (
   tables.push(ctx.program.nodeCallees)
   ctx.program.dynCallTypes.push(receiver)
   return sig.returnType
+}
+
+/**
+ * WP60: `this.$m<k>(args)` in a `$dyn.` dispatcher's arm, a direct call of the
+ * member `dynMembers[k]`. The tag the switch read says which class the value
+ * holds, so the receiver narrows to it. It is a method call, so every analysis
+ * numbers its receiver and its arguments as it does any other method's.
+ */
+const checkDynArm = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  const members = ctx.current?.dynMembers ?? []
+  let k = 0
+  for (const member of members) {
+    if (access.text === `$m${k}`) {
+      recordCoercion(ctx, access.children[0], receiver, member.paramTypes[0])
+      checkMethodArguments(ctx, expr, member, args, member.name, scope)
+      ctx.program.nodeCallees[expr.id] = member
+      return member.returnType
+    }
+    k = k + 1
+  }
+  process.exit(internalErrorFor(`checker: no member \`${access.text}\` in a dispatcher`, ctx.table.json))
 }
 
 /**

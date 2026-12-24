@@ -129,6 +129,7 @@ entry:
   %o.addr = alloca %struct.Obj*, align 8
   %Obj.obj = alloca %struct.Obj, align 8
   %k.addr = alloca { i32, %struct.Base* }, align 8
+  %Keep.obj = alloca %struct.Keep, align 8
   %j.addr = alloca i32, align 4
   %0 = bitcast %struct.Add* %Add.obj to %struct.Base*
   %1 = insertvalue { i32, %struct.Base* } undef, i32 1, 0
@@ -186,67 +187,65 @@ for.inc:
 
 for.end:
   %26 = call i8* @nish_alloc_struct(i64 8)
-  %27 = bitcast i8* %26 to %struct.Keep*
-  %28 = call i8* @nish_alloc_struct(i64 8)
-  %29 = bitcast i8* %28 to %struct.Obj*
-  call void @Obj.constructor(%struct.Obj* %29, i32 0, i32 0)
-  call void @Keep.constructor(%struct.Keep* %27, %struct.Obj* %29)
-  %30 = bitcast %struct.Keep* %27 to %struct.Base*
-  %31 = insertvalue { i32, %struct.Base* } undef, i32 3, 0
-  %32 = insertvalue { i32, %struct.Base* } %31, %struct.Base* %30, 1
-  store { i32, %struct.Base* } %32, { i32, %struct.Base* }* %k.addr, align 8
+  %27 = bitcast i8* %26 to %struct.Obj*
+  call void @Obj.constructor(%struct.Obj* %27, i32 0, i32 0)
+  call void @Keep.constructor(%struct.Keep* %Keep.obj, %struct.Obj* %27)
+  %28 = bitcast %struct.Keep* %Keep.obj to %struct.Base*
+  %29 = insertvalue { i32, %struct.Base* } undef, i32 3, 0
+  %30 = insertvalue { i32, %struct.Base* } %29, %struct.Base* %28, 1
+  store { i32, %struct.Base* } %30, { i32, %struct.Base* }* %k.addr, align 8
   store i32 0, i32* %j.addr, align 4
   br label %for.cond.1
 
 for.cond.1:
-  %33 = load i32, i32* %j.addr, align 4
-  %34 = icmp slt i32 %33, 10
-  br i1 %34, label %for.body.1, label %for.end.1
+  %31 = load i32, i32* %j.addr, align 4
+  %32 = icmp slt i32 %31, 10
+  br i1 %32, label %for.body.1, label %for.end.1
 
 for.body.1:
-  %35 = load { i32, %struct.Base* }, { i32, %struct.Base* }* %k.addr, align 8
-  %36 = call i8* @nish_alloc_struct(i64 8)
-  %37 = bitcast i8* %36 to %struct.Obj*
-  call void @Obj.constructor(%struct.Obj* %37, i32 3, i32 9)
-  %38 = load i32, i32* %acc.addr, align 4
-  %39 = call i32 @$dyn.0.Base.step.1({ i32, %struct.Base* } %35, %struct.Obj* %37, i32 %38)
-  store i32 %39, i32* %acc.addr, align 4
+  %33 = load { i32, %struct.Base* }, { i32, %struct.Base* }* %k.addr, align 8
+  %34 = call i8* @nish_alloc_struct(i64 8)
+  %35 = bitcast i8* %34 to %struct.Obj*
+  call void @Obj.constructor(%struct.Obj* %35, i32 3, i32 9)
+  %36 = load i32, i32* %acc.addr, align 4
+  %37 = call i32 @$dyn.0.Base.step.1({ i32, %struct.Base* } %33, %struct.Obj* %35, i32 %36)
+  store i32 %37, i32* %acc.addr, align 4
   br label %for.inc.1
 
 for.inc.1:
-  %40 = load i32, i32* %j.addr, align 4
-  %41 = add nsw i32 %40, 1
-  store i32 %41, i32* %j.addr, align 4
+  %38 = load i32, i32* %j.addr, align 4
+  %39 = add nsw i32 %38, 1
+  store i32 %39, i32* %j.addr, align 4
   br label %for.cond.1
 
 for.end.1:
-  %42 = load i32, i32* %acc.addr, align 4
-  ret i32 %42
+  %40 = load i32, i32* %acc.addr, align 4
+  ret i32 %40
 }
 
-define internal noundef i32 @$dyn.0.Base.step.0({ i32, %struct.Base* } noundef %$d, %struct.Obj* noundef nonnull align 8 dereferenceable(8) %$a0, i32 noundef %$a1) #1 {
+define internal noundef i32 @$dyn.0.Base.step.0({ i32, %struct.Base* } noundef %this, %struct.Obj* noundef nonnull readonly align 8 dereferenceable(8) nocapture %$a0, i32 noundef %$a1) #1 {
 entry:
-  %0 = extractvalue { i32, %struct.Base* } %$d, 0
+  %0 = extractvalue { i32, %struct.Base* } %this, 0
   switch i32 %0, label %sw.default [
     i32 1, label %sw.case
   ]
 
 sw.case:
-  %1 = extractvalue { i32, %struct.Base* } %$d, 1
+  %1 = extractvalue { i32, %struct.Base* } %this, 1
   %2 = bitcast %struct.Base* %1 to %struct.Add*
   %3 = call i32 @Add.step(%struct.Add* %2, %struct.Obj* %$a0, i32 %$a1)
   ret i32 %3
 
 sw.default:
-  %4 = extractvalue { i32, %struct.Base* } %$d, 1
+  %4 = extractvalue { i32, %struct.Base* } %this, 1
   %5 = bitcast %struct.Base* %4 to %struct.Mul*
   %6 = call i32 @Mul.step(%struct.Mul* %5, %struct.Obj* %$a0, i32 %$a1)
   ret i32 %6
 }
 
-define internal noundef i32 @$dyn.0.Base.step.1({ i32, %struct.Base* } noundef %$d, %struct.Obj* noundef nonnull align 8 dereferenceable(8) %$a0, i32 noundef %$a1) #1 {
+define internal noundef i32 @$dyn.0.Base.step.1({ i32, %struct.Base* } noundef %this, %struct.Obj* noundef nonnull align 8 dereferenceable(8) %$a0, i32 noundef %$a1) #1 {
 entry:
-  %0 = extractvalue { i32, %struct.Base* } %$d, 1
+  %0 = extractvalue { i32, %struct.Base* } %this, 1
   %1 = bitcast %struct.Base* %0 to %struct.Keep*
   %2 = call i32 @Keep.step(%struct.Keep* %1, %struct.Obj* %$a0, i32 %$a1)
   ret i32 %2

@@ -7,6 +7,7 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare void @nish_arena_release(i64 noundef) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #4
@@ -139,100 +140,121 @@ for.cond:
   br i1 %1, label %for.body, label %for.end
 
 for.body:
-  %2 = call i8* @nish_alloc_struct(i64 4)
-  %3 = bitcast i8* %2 to %struct.Square*
-  %4 = load i32, i32* %i.addr, align 4
-  call void @Square.constructor(%struct.Square* %3, i32 %4)
-  %5 = bitcast %struct.Square* %3 to %struct.Shape*
-  %6 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
-  %7 = insertvalue { i32, %struct.Shape* } %6, %struct.Shape* %5, 1
-  store { i32, %struct.Shape* } %7, { i32, %struct.Shape* }* %s.addr, align 8
+  %2 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %3 = load i8*, i8** %2, align 8
+  %4 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %5 = load i64, i64* %4, align 8
+  %6 = call i8* @nish_alloc_struct(i64 4)
+  %7 = bitcast i8* %6 to %struct.Square*
   %8 = load i32, i32* %i.addr, align 4
-  %9 = srem i32 %8, 3
-  %10 = icmp eq i32 %9, 1
-  br i1 %10, label %if.then, label %if.else
+  call void @Square.constructor(%struct.Square* %7, i32 %8)
+  %9 = bitcast %struct.Square* %7 to %struct.Shape*
+  %10 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %11 = insertvalue { i32, %struct.Shape* } %10, %struct.Shape* %9, 1
+  store { i32, %struct.Shape* } %11, { i32, %struct.Shape* }* %s.addr, align 8
+  %12 = load i32, i32* %i.addr, align 4
+  %13 = srem i32 %12, 3
+  %14 = icmp eq i32 %13, 1
+  br i1 %14, label %if.then, label %if.else
 
 if.then:
-  %11 = call i8* @nish_alloc_struct(i64 8)
-  %12 = bitcast i8* %11 to %struct.Rect*
-  %13 = load i32, i32* %i.addr, align 4
-  call void @Rect.constructor(%struct.Rect* %12, i32 %13, i32 2)
-  %14 = bitcast %struct.Rect* %12 to %struct.Shape*
-  %15 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
-  %16 = insertvalue { i32, %struct.Shape* } %15, %struct.Shape* %14, 1
-  store { i32, %struct.Shape* } %16, { i32, %struct.Shape* }* %s.addr, align 8
+  %15 = call i8* @nish_alloc_struct(i64 8)
+  %16 = bitcast i8* %15 to %struct.Rect*
+  %17 = load i32, i32* %i.addr, align 4
+  call void @Rect.constructor(%struct.Rect* %16, i32 %17, i32 2)
+  %18 = bitcast %struct.Rect* %16 to %struct.Shape*
+  %19 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %20 = insertvalue { i32, %struct.Shape* } %19, %struct.Shape* %18, 1
+  store { i32, %struct.Shape* } %20, { i32, %struct.Shape* }* %s.addr, align 8
   br label %if.end
 
 if.else:
-  %17 = load i32, i32* %i.addr, align 4
-  %18 = srem i32 %17, 3
-  %19 = icmp eq i32 %18, 2
-  br i1 %19, label %if.then.1, label %if.end.1
+  %21 = load i32, i32* %i.addr, align 4
+  %22 = srem i32 %21, 3
+  %23 = icmp eq i32 %22, 2
+  br i1 %23, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %20 = call i8* @nish_alloc_struct(i64 8)
-  %21 = bitcast i8* %20 to %struct.Tri*
-  %22 = load i32, i32* %i.addr, align 4
-  call void @Tri.constructor(%struct.Tri* %21, i32 %22, i32 4)
-  %23 = bitcast %struct.Tri* %21 to %struct.Shape*
-  %24 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
-  %25 = insertvalue { i32, %struct.Shape* } %24, %struct.Shape* %23, 1
-  store { i32, %struct.Shape* } %25, { i32, %struct.Shape* }* %s.addr, align 8
+  %24 = call i8* @nish_alloc_struct(i64 8)
+  %25 = bitcast i8* %24 to %struct.Tri*
+  %26 = load i32, i32* %i.addr, align 4
+  call void @Tri.constructor(%struct.Tri* %25, i32 %26, i32 4)
+  %27 = bitcast %struct.Tri* %25 to %struct.Shape*
+  %28 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %29 = insertvalue { i32, %struct.Shape* } %28, %struct.Shape* %27, 1
+  store { i32, %struct.Shape* } %29, { i32, %struct.Shape* }* %s.addr, align 8
   br label %if.end.1
 
 if.end.1:
   br label %if.end
 
 if.end:
-  %26 = load i32, i32* %total.addr, align 4
-  %27 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %s.addr, align 8
-  %28 = call i32 @areaOf({ i32, %struct.Shape* } %27)
-  %29 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %26, i32 %28)
-  %30 = extractvalue { i32, i1 } %29, 0
-  %31 = extractvalue { i32, i1 } %29, 1
-  br i1 %31, label %ovf.fail, label %ovf.ok
+  %30 = load i32, i32* %total.addr, align 4
+  %31 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %s.addr, align 8
+  %32 = call i32 @areaOf({ i32, %struct.Shape* } %31)
+  %33 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %30, i32 %32)
+  %34 = extractvalue { i32, i1 } %33, 0
+  %35 = extractvalue { i32, i1 } %33, 1
+  br i1 %35, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %30, i32* %total.addr, align 4
+  store i32 %34, i32* %total.addr, align 4
+  %36 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %37 = load i8*, i8** %36, align 8
+  %38 = icmp eq i8* %37, %3
+  br i1 %38, label %pass.rewind, label %pass.free
+
+pass.rewind:
+  %39 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %5, i64* %39, align 8
+  br label %pass.done
+
+pass.free:
+  %40 = ptrtoint i8* %3 to i64
+  %41 = add i64 %40, %5
+  call void @nish_arena_release(i64 %41)
+  br label %pass.done
+
+pass.done:
   br label %for.inc
 
 for.inc:
-  %32 = load i32, i32* %i.addr, align 4
-  %33 = add nsw i32 %32, 1
-  store i32 %33, i32* %i.addr, align 4
+  %42 = load i32, i32* %i.addr, align 4
+  %43 = add nsw i32 %42, 1
+  store i32 %43, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %34 = load i32, i32* %total.addr, align 4
-  ret i32 %34
+  %44 = load i32, i32* %total.addr, align 4
+  ret i32 %44
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)
   unreachable
 }
 
-define internal noundef i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } noundef %$d) #1 {
+define internal noundef i32 @$dyn.0.Shape.area.0({ i32, %struct.Shape* } noundef %this) #1 {
 entry:
-  %0 = extractvalue { i32, %struct.Shape* } %$d, 0
+  %0 = extractvalue { i32, %struct.Shape* } %this, 0
   switch i32 %0, label %sw.default [
     i32 1, label %sw.case
     i32 2, label %sw.case.1
   ]
 
 sw.case:
-  %1 = extractvalue { i32, %struct.Shape* } %$d, 1
+  %1 = extractvalue { i32, %struct.Shape* } %this, 1
   %2 = bitcast %struct.Shape* %1 to %struct.Square*
   %3 = call i32 @Square.area(%struct.Square* %2)
   ret i32 %3
 
 sw.case.1:
-  %4 = extractvalue { i32, %struct.Shape* } %$d, 1
+  %4 = extractvalue { i32, %struct.Shape* } %this, 1
   %5 = bitcast %struct.Shape* %4 to %struct.Rect*
   %6 = call i32 @Rect.area(%struct.Rect* %5)
   ret i32 %6
 
 sw.default:
-  %7 = extractvalue { i32, %struct.Shape* } %$d, 1
+  %7 = extractvalue { i32, %struct.Shape* } %this, 1
   %8 = bitcast %struct.Shape* %7 to %struct.Tri*
   %9 = call i32 @Tri.area(%struct.Tri* %8)
   ret i32 %9

@@ -3801,7 +3801,6 @@ import arrayMethodName from "../codegen/util" -> function @arrayMethodName
 import builtinNameOf from "../codegen/util" -> function @builtinNameOf
 import isArrayWriteMethod from "../codegen/util" -> function @isArrayWriteMethod
 import dottedName from "../codegen/util" -> function @dottedName
-import firstArgumentParam from "../codegen/util" -> function @firstArgumentParam
 import intrinsicType from "../codegen/util" -> function @intrinsicType
 import isAssignmentOperator from "../codegen/util" -> function @isAssignmentOperator
 import isAssignmentTarget from "../codegen/util" -> function @isAssignmentTarget
@@ -4569,9 +4568,9 @@ function argumentUse(callee: FunctionSig, index: i32): ParamUse -> @argumentUse
   callee +0:18 new ParamUse -> @ParamUse.constructor
 function boundParamIndex(call: Node, callee: FunctionSig, arg: Node): i32 -> @boundParamIndex
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: firstArgumentParam methodReceiver nish_panic_index unwrapParens
-  pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0 firstArgumentParam#0
-  pointer callee: size=352 writesThrough=false captured=false passedTo=firstArgumentParam#1
+  calls: methodReceiver nish_panic_index unwrapParens
+  pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0
+  pointer callee: size=352 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 receiver: Node | null (const)
@@ -4580,7 +4579,6 @@ function boundParamIndex(call: Node, callee: FunctionSig, arg: Node): i32 -> @bo
   local +4:9 list: Node[] (const)
   local +5:7 i: i32 (let)
   callee +7:9 unwrapParens -> @unwrapParens
-  callee +8:18 firstArgumentParam -> @firstArgumentParam
 function indexInList(list: Node, node: Node): i32 -> @indexInList
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer list: size=40 writesThrough=false captured=false
@@ -4754,7 +4752,7 @@ function isSpawnedTask(unit: AnalysisUnit, call: Node): boolean -> @isSpawnedTas
   callee +9:17 ParentTable.parentOf -> @ParentTable.parentOf
 function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, node: Node): ParamUse -> @classifyArgumentUse
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: ParentTable.parentOf TypeTable.sharedWithTask argumentUse arrayMethodName builtinArgumentLetters builtinNameOf constructorOf firstArgumentParam indexInList intrinsicType isAppendOfText isPushCall isResultConstructorCall isSimdLoad isSpawnCall isSpawnedTask isWrittenArgument keepsWrittenArgument methodReceiver nish_panic_index nish_panic_overflow nish_str_eq resultMethodName storesInlineElements use
+  calls: ParentTable.parentOf TypeTable.sharedWithTask argumentUse arrayMethodName builtinArgumentLetters builtinNameOf constructorOf indexInList intrinsicType isAppendOfText isPushCall isResultConstructorCall isSimdLoad isSpawnCall isSpawnedTask isWrittenArgument keepsWrittenArgument methodReceiver nish_panic_index nish_panic_overflow nish_str_eq resultMethodName storesInlineElements use
   pointer unit: size=16 writesThrough=false captured=false passedTo=isSpawnedTask#0 keepsWrittenArgument#0
   pointer table: size=200 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 isPushCall#1 storesInlineElements#1 isResultConstructorCall#1 keepsWrittenArgument#1 arrayMethodName#1 resultMethodName#1 constructorOf#1
   pointer list: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 indexInList#0 indexInList#0
@@ -4769,7 +4767,6 @@ function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, n
   callee +8:14 use -> @use
   local +10:11 callee: FunctionSig | null (const)
   local +15:13 at: i32 (const)
-  callee +15:26 firstArgumentParam -> @firstArgumentParam
   callee +18:9 TypeTable.sharedWithTask -> @TypeTable.sharedWithTask
   callee +19:9 isSpawnedTask -> @isSpawnedTask
   callee +21:16 use -> @use
@@ -5973,10 +5970,10 @@ function FactCollector.holdArray(this: FactCollector, key: string, holder: strin
 function FactCollector.noteArguments(this: FactCollector, call: Node, callee: FunctionSig): void -> @FactCollector.noteArguments [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: FactCollector.heldByOf FactCollector.noteArgument FactCollector.noteArgumentList FactCollector.noteTableStores FactCollector.noteWholeReach FactCollector.valueOf firstArgumentParam isCollectionStruct methodReceiver nish_array_grow nish_panic_index
+  calls: FactCollector.heldByOf FactCollector.noteArgument FactCollector.noteArgumentList FactCollector.noteTableStores FactCollector.noteWholeReach FactCollector.valueOf isCollectionStruct methodReceiver nish_array_grow nish_panic_index
   pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.noteArgumentList#0 FactCollector.heldByOf#0 FactCollector.noteWholeReach#0 FactCollector.noteTableStores#0 FactCollector.noteArgument#0 FactCollector.valueOf#0 FactCollector.noteArgumentList#0 FactCollector.noteArgumentList#0
-  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.heldByOf#1 methodReceiver#0 FactCollector.noteTableStores#1 firstArgumentParam#0
-  pointer callee: size=352 writesThrough=false captured=false passedTo=FactCollector.noteArgumentList#1 FactCollector.noteArgument#1 FactCollector.noteArgumentList#1 FactCollector.noteArgumentList#1 firstArgumentParam#1
+  pointer call: size=40 writesThrough=true captured=true passedTo=FactCollector.heldByOf#1 methodReceiver#0 FactCollector.noteTableStores#1
+  pointer callee: size=352 writesThrough=false captured=false passedTo=FactCollector.noteArgumentList#1 FactCollector.noteArgument#1 FactCollector.noteArgumentList#1 FactCollector.noteArgumentList#1
   stackSites=0 stackLocals=0
   local -5:13 first: i32 (const)
   callee -4:7 FactCollector.noteArgumentList -> @FactCollector.noteArgumentList
@@ -6001,7 +5998,6 @@ function FactCollector.noteArguments(this: FactCollector, call: Node, callee: Fu
   callee +33:7 FactCollector.noteArgumentList -> @FactCollector.noteArgumentList
   local +34:11 i: i32 (let)
   callee +41:5 FactCollector.noteArgumentList -> @FactCollector.noteArgumentList
-  callee +41:62 firstArgumentParam -> @firstArgumentParam
 function FactCollector.heldByOf(this: FactCollector, call: Node): string -> @FactCollector.heldByOf [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.ownKeyOf

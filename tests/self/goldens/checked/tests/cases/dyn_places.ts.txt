@@ -217,66 +217,66 @@ function apply<(s) => ...>(f: void): i32 -> @apply$fn.16.nish_main$arrow0 [insta
   calls: nish_main$arrow0
   stackSites=1 stackLocals=0
   callee +0:51 (s) => ... -> @nish_main$arrow0
-function $dyn.0.Shape.id.0($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.0
+function $dyn.0.Shape.id.0(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.0 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: A.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=A.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=A.id#0
   stackSites=0 stackLocals=0
   callee +0:1 A.id -> @A.id
-function $dyn.0.Shape.id.1($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.1
+function $dyn.0.Shape.id.1(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.1 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: A.id B.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=A.id#0 B.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=A.id#0 B.id#0
   stackSites=0 stackLocals=0
   callee +0:1 A.id -> @A.id
   callee +0:1 B.id -> @B.id
-function $dyn.0.Shape.id.2($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.2
+function $dyn.0.Shape.id.2(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.2 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: A.id B.id C.id D.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=A.id#0 B.id#0 C.id#0 D.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=A.id#0 B.id#0 C.id#0 D.id#0
   stackSites=0 stackLocals=0
   callee +0:1 A.id -> @A.id
   callee +0:1 B.id -> @B.id
   callee +0:1 C.id -> @C.id
   callee +0:1 D.id -> @D.id
-function $dyn.0.Shape.id.3($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.3
+function $dyn.0.Shape.id.3(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.3 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: C.id D.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=C.id#0 D.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=C.id#0 D.id#0
   stackSites=0 stackLocals=0
   callee +0:1 C.id -> @C.id
   callee +0:1 D.id -> @D.id
-function $dyn.0.Shape.id.4($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.4
+function $dyn.0.Shape.id.4(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.4 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: B.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=B.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=B.id#0
   stackSites=0 stackLocals=0
   callee +0:1 B.id -> @B.id
-function $dyn.0.Shape.id.5($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.5
+function $dyn.0.Shape.id.5(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.5 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: A.id D.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=A.id#0 D.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=A.id#0 D.id#0
   stackSites=0 stackLocals=0
   callee +0:1 A.id -> @A.id
   callee +0:1 D.id -> @D.id
-function $dyn.0.Shape.id.6($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.6
+function $dyn.0.Shape.id.6(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.6 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: D.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=D.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=D.id#0
   stackSites=0 stackLocals=0
   callee +0:1 D.id -> @D.id
-function $dyn.0.Shape.id.7($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.7
+function $dyn.0.Shape.id.7(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.7 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: B.id D.id
-  pointer $d: size=0 writesThrough=false captured=false passedTo=B.id#0 D.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=B.id#0 D.id#0
   stackSites=0 stackLocals=0
   callee +0:1 B.id -> @B.id
   callee +0:1 D.id -> @D.id

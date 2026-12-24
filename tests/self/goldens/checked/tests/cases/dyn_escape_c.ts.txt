@@ -54,7 +54,7 @@ function run(d: Dyn<Base>, o: Obj, acc: i32): i32 -> @run
   escaping: acc
   calls: $dyn.0.Base.step.0
   pointer d: size=0 writesThrough=false captured=false passedTo=$dyn.0.Base.step.0#0
-  pointer o: size=8 writesThrough=false captured=false passedTo=$dyn.0.Base.step.0#0
+  pointer o: size=8 writesThrough=false captured=false passedTo=$dyn.0.Base.step.0#1
   stackSites=0 stackLocals=0
   callee +0:54 $dyn.0.Base.step.0 -> @$dyn.0.Base.step.0
 function test(): i32 -> @test [exported]
@@ -74,11 +74,11 @@ function test(): i32 -> @test [exported]
   callee +7:22 new Obj -> @Obj.constructor
   callee +8:9 Keep.step -> @Keep.step
   callee +8:16 new Obj -> @Obj.constructor
-function $dyn.0.Base.step.0($d: Dyn<Base>, $a0: Obj, $a1: i32): i32 -> @$dyn.0.Base.step.0
+function $dyn.0.Base.step.0(this: Dyn<Base>, $a0: Obj, $a1: i32): i32 -> @$dyn.0.Base.step.0 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a1
   calls: Add.step Mul.step
-  pointer $d: size=0 writesThrough=false captured=false passedTo=Add.step#0 Mul.step#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=Add.step#0 Mul.step#0
   pointer $a0: size=8 writesThrough=false captured=false passedTo=Add.step#1 Mul.step#1
   stackSites=0 stackLocals=0
   callee +0:1 Add.step -> @Add.step

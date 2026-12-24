@@ -48,11 +48,11 @@ function test(): i32 -> @test [exported]
   local +1:12 i: i32 (let)
   callee +2:21 $dyn.0.Shape.scaled.0 -> @$dyn.0.Shape.scaled.0
   callee +2:21 pick -> @pick
-function $dyn.0.Shape.scaled.0($d: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.scaled.0
+function $dyn.0.Shape.scaled.0(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.scaled.0 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: Line.scaled Square.scaled
-  pointer $d: size=0 writesThrough=false captured=false passedTo=Square.scaled#0 Line.scaled#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=Square.scaled#0 Line.scaled#0
   stackSites=0 stackLocals=0
   callee +0:1 Square.scaled -> @Square.scaled
   callee +0:1 Line.scaled -> @Line.scaled

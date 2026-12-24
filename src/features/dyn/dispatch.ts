@@ -12,7 +12,7 @@
 // wherever it flows, and copying it between places converts nothing. A program
 // that converts one class to an interface has no tag at all, and calls it directly.
 
-import { FunctionSig, ROLE_FUNCTION, StructInfo } from "../../checker/program"
+import { FunctionSig, ROLE_METHOD, StructInfo } from "../../checker/program"
 import { Local, Scope, STORAGE_PARAM } from "../../checker/symbols"
 import { T_VOID, TypeTable } from "../../checker/types"
 import { checkSyntheticBody, RefModule } from "../fnrefs/places"
@@ -48,15 +48,22 @@ class DynBuilder {
     return this.node(NodeKind.Ident, name, none)
   }
 
-  /** `return $mk($d, $a0, ...)`, or the call and a bare `return` when the result is `void`. */
+  /** The dispatcher's receiver. */
+  receiver(): Node {
+    const none: Node[] = []
+    return this.node(NodeKind.This, "", none)
+  }
+
+  /** `return this.$mk($a0, ...)`, or the call and a bare `return` when the result is `void`. */
   arm(k: i32, arity: i32, returnType: i32): Node {
-    const args: Node[] = [this.ident("$d")]
+    const args: Node[] = []
     let i = 0
     while (i < arity) {
       args.push(this.ident(`$a${i}`))
       i = i + 1
     }
-    const call = this.node(NodeKind.Call, "", [this.ident(`$m${k}`), this.node(NodeKind.List, "", args)])
+    const callee = this.node(NodeKind.Member, `$m${k}`, [this.receiver()])
+    const call = this.node(NodeKind.Call, "", [callee, this.node(NodeKind.List, "", args)])
     if (returnType === T_VOID) {
       return this.node(NodeKind.Block, "", [
         this.node(NodeKind.ExprStmt, "", [call]),
@@ -101,12 +108,13 @@ const exposeMember = (module: RefModule, sig: FunctionSig): void => {
 
 /**
  * The dispatcher of `method` (`I`'s signature) on `dynType`, defined in
- * `module` as `name`: `$d` is the receiver and `$a0...` the arguments.
+ * `module` as `name`: `this` is the receiver and `$a0...` the arguments.
  */
 const makeDynDispatcher = (
   module: RefModule,
   name: string,
   dynType: i32,
+  owner: StructInfo,
   method: FunctionSig,
   members: FunctionSig[],
   tags: i32[]
@@ -114,7 +122,7 @@ const makeDynDispatcher = (
   const build = new DynBuilder(module)
   const arity = method.paramTypes.length - 1
   const returnType = method.returnType
-  const paramNodes: Node[] = [build.node(NodeKind.Param, "", [build.ident("$d"), build.empty()])]
+  const paramNodes: Node[] = []
   let i = 0
   while (i < arity) {
     paramNodes.push(build.node(NodeKind.Param, "", [build.ident(`$a${i}`), build.empty()]))
@@ -137,7 +145,7 @@ const makeDynDispatcher = (
       }
       k = k + 1
     }
-    const tag = build.node(NodeKind.Member, "$tag", [build.ident("$d")])
+    const tag = build.node(NodeKind.Member, "$tag", [build.receiver()])
     statements.push(build.node(NodeKind.Switch, "", [tag, build.node(NodeKind.List, "", clauses)]))
   }
   const typeParams: Node[] = []
@@ -151,7 +159,10 @@ const makeDynDispatcher = (
   const ctx = module.ctx
   const fn = new FunctionSig(name, name, arrow)
   fn.origin = ctx.source
-  fn.role = ROLE_FUNCTION
+  // A method of `I`: every analysis then counts the receiver of a call of it as
+  // parameter 0 and the first written argument as parameter 1.
+  fn.role = ROLE_METHOD
+  fn.owner = owner
   fn.returnType = returnType
   fn.dynDispatcher = true
   fn.dynMembers = members
@@ -159,8 +170,8 @@ const makeDynDispatcher = (
   // WP51's escape-join check judges the call through the members it reaches (§2.5).
   fn.refMembers = members
   const scope = new Scope(null)
-  scope.declare(new Local("$d", dynType, false, STORAGE_PARAM))
-  fn.paramNames.push("$d")
+  scope.declare(new Local("this", dynType, false, STORAGE_PARAM))
+  fn.paramNames.push("this")
   fn.paramTypes.push(dynType)
   i = 0
   while (i < arity) {
@@ -334,7 +345,7 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
       }
       const info = structAnywhere(modules, module, iface)
       const method = info?.signature(name) ?? null
-      if (method === null || members.length === 0) {
+      if (info === null || method === null || members.length === 0) {
         // No class was ever converted to this `Dyn<I>`, so no value of it
         // exists to call: the call stays unresolved and the emitter traps.
         c = c + 1
@@ -355,6 +366,7 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
                 module,
                 `$dyn.${m}.${table.typeName(iface)}.${name}.${made.length}`,
                 dynType,
+                info,
                 method,
                 members,
                 tags

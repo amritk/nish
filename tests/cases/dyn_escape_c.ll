@@ -216,21 +216,21 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef i32 @$dyn.0.Base.step.0({ i32, %struct.Base* } noundef %$d, %struct.Obj* noundef nonnull align 8 dereferenceable(8) %$a0, i32 noundef %$a1) #1 {
+define internal noundef i32 @$dyn.0.Base.step.0({ i32, %struct.Base* } noundef %this, %struct.Obj* noundef nonnull readonly align 8 dereferenceable(8) nocapture %$a0, i32 noundef %$a1) #1 {
 entry:
-  %0 = extractvalue { i32, %struct.Base* } %$d, 0
+  %0 = extractvalue { i32, %struct.Base* } %this, 0
   switch i32 %0, label %sw.default [
     i32 1, label %sw.case
   ]
 
 sw.case:
-  %1 = extractvalue { i32, %struct.Base* } %$d, 1
+  %1 = extractvalue { i32, %struct.Base* } %this, 1
   %2 = bitcast %struct.Base* %1 to %struct.Add*
   %3 = call i32 @Add.step(%struct.Add* %2, %struct.Obj* %$a0, i32 %$a1)
   ret i32 %3
 
 sw.default:
-  %4 = extractvalue { i32, %struct.Base* } %$d, 1
+  %4 = extractvalue { i32, %struct.Base* } %this, 1
   %5 = bitcast %struct.Base* %4 to %struct.Mul*
   %6 = call i32 @Mul.step(%struct.Mul* %5, %struct.Obj* %$a0, i32 %$a1)
   ret i32 %6
