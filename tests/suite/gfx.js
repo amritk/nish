@@ -1,0 +1,263 @@
+/**
+ * The graphics modules, their demos and the UI built on them.
+ */
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { runGfxChecks } from "../gfx.js"
+import { runGfxWindowsChecks } from "../gfx/windows.js"
+import {
+  HAS_LLVM_AS,
+  NISH,
+  buildDir,
+  casesDir,
+  check,
+  dealtHere,
+  has,
+  normaliseProducer,
+  only,
+  root,
+  selects,
+  shown,
+  skip,
+  spawnNish,
+  stripHeader,
+} from "./harness.js"
+
+export const gfxDemosSections = () => {
+  // ---- gfx-demos: the gfx demos gallery (docs/wp89-gfx.md §20, §23) ----------------
+  // examples/gfx/demos/build.mjs builds demos/, which is committed and which
+  // the Cloudflare Worker in wrangler.jsonc serves at demos.nishlang.com.
+  // tests/gfx-demos/check.mjs runs its --check and a tampered twin, checks that
+  // the manifest and each card state the size the build printed, runs each
+  // demo's module 120 frames in headless Chromium through nish/page/gfx and
+  // reads a frame that must not be blank, runs each threaded demo (§21) on a
+  // worker pool on an isolated page and on one thread on a page that is not,
+  // starts a demo from the page's own card, plays the arena's card with a
+  // stubbed gamepad (its rumble too) and two touches, loads the page with no WebGPU,
+  // checks that demos/_headers isolates the page on its first load (and a page
+  // served bare is not), and runs the page's service worker, printing a line
+  // per check and one
+  // `skip` line for each part a missing Chromium or adapter leaves unrun.
+  if (dealtHere("gfxDemos")) {
+    const res = spawnSync(process.execPath, [path.join(root, "tests", "gfx-demos", "check.mjs"), NISH], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    // The count is pinned, as break-web's is: a check that goes missing is
+    // caught. A skip leaves the browser's checks unrun; the thirteen before them,
+    // each demo's own page and its twin, and the worker-stack pin, the two
+    // left-out links (a lock's wait, a channel), the _headers rules and their
+    // two twins, the service worker's and the
+    // reload guard's after them, never need one.
+    const GFX_DEMOS_CHECKS = 59
+    const GFX_DEMOS_CHECKS_NO_BROWSER = 27
+    const lines = res.stdout.split("\n")
+    const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
+    const skips = lines.filter((line) => line.startsWith("skip "))
+    const counted = lines.find((line) => line.startsWith("checks: "))
+    for (const line of skips) {
+      skip(line.slice("skip ".length))
+    }
+    check(
+      "gfx-demos: the checks ran to the end",
+      res.status === 0 &&
+        counted === `checks: ${results.length}` &&
+        (skips.length === 0
+          ? results.length === GFX_DEMOS_CHECKS
+          : results.length >= GFX_DEMOS_CHECKS_NO_BROWSER && results.length < GFX_DEMOS_CHECKS),
+      shown(res)
+    )
+    for (const line of results) {
+      const ok = line.startsWith("ok ")
+      const rest = ok ? line.slice(3) : line.slice(7)
+      const tab = rest.indexOf("\t")
+      check(
+        `gfx-demos: ${(tab < 0 ? rest : rest.slice(0, tab)).replace(/^gfx-demos: /, "")}`,
+        ok,
+        tab < 0 ? "" : rest.slice(tab + 1)
+      )
+    }
+  }
+}
+
+export const gfxSections = () => {
+  if (dealtHere("gfx")) {
+    runGfxChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
+    runGfxWindowsChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
+  }
+}
+
+export const gfxMat4AllocSections = () => {
+  // --- nish/gfx/mat4: no function allocates ---
+  // std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
+  // reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
+  // must be an LLVM intrinsic or a function the module itself defines, so a call
+  // into the runtime (an allocation is one) fails it, by name.
+  if (!only || "gfx_mat4_alloc".includes(only)) {
+    const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "gfx_mat4", "main.ts"), "--deny-panics", "-o", dir],
+      {
+        cwd: root,
+        encoding: "utf8",
+      }
+    )
+    const ll = path.join(dir, "mat4.ll")
+    const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+    const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
+    const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
+    const outside = called.filter((name) => !name.startsWith("llvm.") && !defined.has(name))
+    const exported = ["Identity", "Perspective", "LookAt", "Multiply", "Translate", "Scale", "RotateY"]
+    const missing = exported.filter((name) => !defined.has(`nish.mat4${name}`))
+    check(
+      "nish/gfx/mat4: no function allocates",
+      ir !== "" && missing.length === 0 && called.length > 0 && outside.length === 0,
+      ir === ""
+        ? shown(built)
+        : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+    )
+  }
+}
+
+export const uiThereAreBindingsSections = () => {
+  // --- WP92 S3: std/ui/node and std/ui/dirty ---
+  // Each `tests/cases/ui_app_*/`, `ui_bind_*/` and `ui_scenario_*/` is one program, a directory
+  // because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
+  // every module it brings in is given to llvm-as, and it prints the same in both
+  // number modes, because a setter takes i32 pixels whatever a bare literal is.
+  {
+    const programs = fs
+      .readdirSync(casesDir)
+      .filter(
+        (name) => /^ui_(app|bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts"))
+      )
+      .filter((name) => !only || name.includes(only))
+    if (!only || "ui_app_ ui_bind_ ui_scenario_".includes(only)) {
+      check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
+    }
+    for (const name of programs) {
+      const at = path.join(casesDir, name)
+      const out = path.join(buildDir, "ui", name)
+      fs.rmSync(out, { recursive: true, force: true })
+      fs.mkdirSync(out, { recursive: true })
+      const run = (mode) => {
+        const exe = path.join(out, `run-${mode}`)
+        const ll = path.join(out, mode)
+        const built = spawnNish(
+          [path.join(at, "main.ts"), "-o", `${ll}/`, "--link", exe, "--number-mode", mode],
+          {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 300000,
+          }
+        )
+        check(`${name}: compiles and links in ${mode} mode`, built.status === 0, shown(built))
+        check(
+          `${name}: no performance warning in ${mode} mode`,
+          built.status === 0 && !`${built.stdout}${built.stderr}`.includes("performance:"),
+          shown(built)
+        )
+        if (built.status !== 0) {
+          return null
+        }
+        if (HAS_LLVM_AS) {
+          const refused = fs
+            .readdirSync(ll, { recursive: true })
+            .filter((file) => file.endsWith(".ll"))
+            .map((file) => ({
+              file,
+              run: spawnSync("llvm-as", [path.join(ll, file), "-o", "/dev/null"], {
+                encoding: "utf8",
+                timeout: 60000,
+              }),
+            }))
+            .filter((one) => one.run.status !== 0)
+          check(
+            `${name}: llvm-as accepts every module in ${mode} mode`,
+            refused.length === 0,
+            refused.map((one) => `${one.file}: ${shown(one.run)}`).join("\n")
+          )
+        } else {
+          skip(`${name}: llvm-as is not installed`)
+        }
+        return spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+      }
+      const ran = run("i32")
+      if (ran === null) {
+        continue
+      }
+      const golden = path.join(at, "expected.ll")
+      const ir = normaliseProducer(stripHeader(fs.readFileSync(path.join(out, "i32", "main.ll"), "utf8")))
+      const wanted = path.join(at, "expected.out")
+      if (process.env.UPDATE_GOLDENS) {
+        fs.writeFileSync(golden, `${ir}\n`)
+        if (ran.status === 0) {
+          fs.writeFileSync(wanted, ran.stdout)
+        }
+      }
+      check(
+        `${name}: main.ll matches expected.ll (run with UPDATE_GOLDENS=1 to rewrite)`,
+        fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+        `${golden} differs from ${path.join(out, "i32", "main.ll")}`
+      )
+      check(
+        `${name}: exits 0 and prints expected.out`,
+        ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+        shown(ran)
+      )
+      const wide = run("f64")
+      if (wide !== null) {
+        check(
+          `${name}: prints the same in f64 mode`,
+          wide.status === 0 && wide.stdout === ran.stdout,
+          shown(wide)
+        )
+      }
+    }
+  }
+}
+
+export const gfxPageScopeSections = () => {
+  // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
+  if (selects("gfx-page-scope")) {
+    const files = [
+      "runtime/page-gfx.mjs",
+      "runtime/page-gfx-advice.mjs",
+      "runtime/page-gfx-audio.mjs",
+      "runtime/page-gfx-input.mjs",
+      "runtime/page-gfx-mesh.mjs",
+      "runtime/page-gfx-sprite.mjs",
+      "runtime/page-parts.mjs",
+    ]
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) {
+      put(file, "")
+    }
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto", "std/host"]) {
+      fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    }
+    put(
+      "docs/security/README.md",
+      "## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n"
+    )
+    const res = spawnSync("node", [path.join(root, "scripts", "security-scope.mjs"), "--root", tree], {
+      encoding: "utf8",
+    })
+    fs.rmSync(tree, { recursive: true, force: true })
+    for (const file of files) {
+      check(
+        `gfx-page-scope: security-scope refuses ${file} when no record's scope names it`,
+        res.status === 1 && res.stderr.includes(`${file}: in no record's scope`),
+        shown(res)
+      )
+    }
+  }
+}
