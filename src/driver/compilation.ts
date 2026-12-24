@@ -1432,7 +1432,7 @@ export class Compilation {
     // anything pass 1 recorded.
     unit.signaturesFailed = this.sink.count() > beforeNames
     const signaturesFailed = unit.signaturesFailed && !this.dumpOnly
-    const dir = isEntry || this.isLibraryFile(identity) ? dirname(path) : this.importDir(path)
+    const dir = isEntry ? dirname(path) : this.importDir(path)
     let ok = true
     // There is one binding per imported name, and `unit.resolved` only learns a
     // specifier that resolved, so `import { x, y } from "dep"` used to report a

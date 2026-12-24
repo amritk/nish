@@ -35365,7 +35365,11 @@ export const main = (): i32 => {
     /** A program's `text` with its first two import lines, one after the other, swapped. */
     const swapFirstImports = (text) => {
       const [first, second] = text.match(/^import .*$/gm)
-      return text.replace(`${first}\n${second}`, `${second}\n${first}`)
+      const swapped = text.replace(`${first}\n${second}`, `${second}\n${first}`)
+      if (swapped === text) {
+        throw new Error("the first two imports are not on adjacent lines, or are the same")
+      }
+      return swapped
     }
     const besidePackages = (name, layout, swapped, { edits = [], flags = [] } = {}) => {
       const dir = path.join(elsewhere, "beside")
@@ -35495,7 +35499,11 @@ export const main = (): i32 => {
         "the root gives it to a function of the standard library",
         true,
         [
-          ["app/main.ts", '/shared/src/index";', '/shared/src/index";\nimport { map } from "nish/array";'],
+          [
+            "app/main.ts",
+            '{ pick } from "../packages/shared/src/index";',
+            '{ measure, pick } from "../packages/shared/src/index";\nimport { map } from "nish/array";',
+          ],
           ["app/main.ts", useIt, "return map([path], f)[0];"],
         ],
       ],
