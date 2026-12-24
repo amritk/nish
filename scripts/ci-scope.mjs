@@ -378,6 +378,29 @@ export const LANES = [
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },
   {
+    name: "macos_keychain",
+    jobs: ["macos-keychain"],
+    names: ["credentials in the macOS Keychain (macos-latest)"],
+    // An estimate until a run records the job: a seed fetch, one link and
+    // up to a minute of a locked keychain's dialog.
+    minutes: 3,
+    // The one job that runs nish/credential's Keychain backend, so a pull
+    // request that changes the store, the encoder its command line is built
+    // with, the runtime's process spawn or the program it drives still runs it.
+    pullRequests: false,
+    pullRequestPaths: [
+      "std/credential.ts",
+      "std/crypto/base64url.ts",
+      "runtime/runtime-os.c",
+      "tests/link/std_credential_keychain/**",
+    ],
+    // tests/run.js "credential-keychain" (tests/link/std_credential_keychain/main.ts);
+    // tests/run.js imports bench/*.mjs before any section runs.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
+  {
     name: "ref32_macos",
     jobs: ["ref32-macos"],
     names: ["compact links in lldb (macos-latest)"],
