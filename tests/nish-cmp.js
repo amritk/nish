@@ -3251,6 +3251,8 @@ const EQLINES_TESTING = [
   "tests/link/crypto_aes_short/main.ts",
   "tests/link/crypto_base64url_range/main.ts",
   "tests/link/crypto_base64url_range_long_f64/main.ts",
+  "tests/link/crypto_jwt_wycheproof/main.ts",
+  "tests/link/crypto_jwt_wycheproof_f64/main.ts",
   "tests/link/crypto_mlkem/main.ts",
   "tests/link/crypto_mlkem_f64/main.ts",
   "tests/link/crypto_pki_public_suffix/main.ts",
@@ -14790,6 +14792,18 @@ const EXIT_FACTS_DECLARED = Object.entries({
 )
 /** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
 const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
+
+/** The changelog words of the fix that makes `oidcParseJwks` honour a JWK's `key_ops`. */
+const JWK_KEY_OPS = "no longer verifies with a JWK whose key_ops leaves out verify"
+const jwkKeyOps = () =>
+  ["tests/link/crypto_jwt_wycheproof/main.ts", "tests/link/crypto_jwt_wycheproof_f64/main.ts"].flatMap((program) =>
+    ["main.h", "oidc.ll"].map((file) => ({
+      program,
+      file,
+      changelog: JWK_KEY_OPS,
+      why: "a test program new in this change, running the Wycheproof JWT and JWK vectors; the reference builds it against its own std/, whose oidc.ts reads no key_ops and declares other classes, so the module and the header's structs differ",
+    }))
+  )
 
 /** Why the seed refuses a program that declares an optional field with a default. */
 const OPTIONAL_DEFAULT_REFUSED =
@@ -30430,6 +30444,7 @@ const DECLARED = [
     "std/testing's `Suite` stops its tallies at the largest `i32` through `testingCount`, so testing.ll moves (WP87 S2)",
     Object.fromEntries(S2_REST_TESTING.map((program) => [program, ["testing.ll"]]))
   ),
+  ...jwkKeyOps(),
   ...eqLinesF64(
     "`Suite.eqLines` counts the differing line's number as an `f64`, so testing.ll converts, adds and prints it as a double (#3747)",
     Object.fromEntries(EQLINES_TESTING.map((program) => [program, ["testing.ll"]]))
