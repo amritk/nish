@@ -71747,8 +71747,8 @@ int main(int argc, char **argv) {
 // process's sends and its changes to an epoll registration. A round is 16
 // requests on one connection, so the limits sit between one send a round and
 // one an answer, with room for a burst the kernel hands over in two pieces.
-// Nothing here fills a socket, so an HTTP connection never changes what it
-// waits for; the WebSocket carrier pauses its reads and resumes them.
+// Nothing here fills a socket and every message is answered in its turn, so no
+// connection ever changes what it waits for.
 // LD_PRELOAD and epoll are Linux's; what the peer sees is checked everywhere,
 // by `link/net_http_server_flush` and `link/net_websocket_batch`.
 if (!only || "net_http_server_flush_count".includes(only)) {
@@ -71779,7 +71779,7 @@ if (!only || "net_http_server_flush_count".includes(only)) {
         ["h1", "8 bursts of 16 pipelined HTTP/1.1 requests", 8, 24, 0],
         ["h2c", "8 bursts of 16 h2c requests on one connection", 8, 24, 0],
         ["upload", "8 bursts of 16 h2c uploads on a streamed route", 8, 24, 0],
-        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 24],
+        ["ws", "8 batches of 16 WebSocket messages", 8, 24, 0],
         ["list", "a frame to each of 1025 WebSockets", 1025, 2058, 0],
       ]) {
         if (profile === "list") {
@@ -72328,6 +72328,84 @@ if (selects("gfx-page-scope")) {
   fs.rmSync(tree, { recursive: true, force: true })
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
+  }
+}
+
+// -- net_http2_tls_clock: the clock reads of an `HttpServer` turn ----------------
+//
+// WP109 S4: a turn reads the clock once before its wait and once after it, and
+// its HTTP/2 connections over TLS take their stamps from those. `count.ts`
+// plays the clients and the server in one process, and `count.c`, preloaded,
+// counts the process's reads. An idle wait is two; reading the clock again
+// after the sends of a turn that sent nothing makes it three. A round of
+// `records` costs two reads a connection in `Http2TlsServer`'s `TlsTcpServer`
+// and one for the answer the program sends between turns, which is stamped by
+// the clock and not by the turn before: `records` falls a thousand short of
+// `least` when it is not. The request read inside the turn takes the turn's
+// instant: a read of its own puts `records` a thousand up, past `most`.
+// A turn that sends what the last one left measures its wait after that send,
+// so the wait still ends at the nearest deadline. `h1` has each send take
+// 400 ms by the clock the server reads, with the next sweep at most a second
+// from the turn before: 601 ms is the longest right wait, and one measured
+// before the send is about 1000.
+// LD_PRELOAD is Linux's; that the deadlines hold is checked everywhere, by
+// `link/net_http2_tls`.
+if (selects("net_http2_tls_clock")) {
+  if (process.platform !== "linux" || !HAS_CLANG) {
+    skip("net_http2_tls_clock: clock reads per turn (needs Linux and clang)")
+  } else {
+    const dir = path.join(buildDir, "net_http2_tls_clock")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const source = path.join(linkDir, "net_http2_tls")
+    const exe = path.join(dir, "count")
+    const shim = path.join(dir, "count.so")
+    const cc = spawnSync(
+      "clang",
+      ["-O1", "-shared", "-fPIC", "-Wall", "-Werror", "-o", shim, path.join(source, "count.c"), "-ldl"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const built = spawnNish([path.join(source, "count.ts"), "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    if (cc.status !== 0 || built.status !== 0) {
+      check("net_http2_tls_clock: the counter and its program build", false, `${shown(cc)}\n${shown(built)}`)
+    } else {
+      const counted = (profile, extra) =>
+        spawnSync(exe, [profile], {
+          cwd: dir,
+          encoding: "utf8",
+          timeout: 60000,
+          env: { ...process.env, LD_PRELOAD: shim, ...extra },
+        })
+      // `least` fails a counter that has stopped seeing the server's reads.
+      for (const [profile, what, least, most] of [
+        ["waits", "1000 idle waits", 2000, 2100],
+        ["records", "64 rounds of a request on each of 16 connections", 4200, 5000],
+      ]) {
+        const ran = counted(profile, {})
+        const counts = /reads=(\d+)/.exec(ran.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} in ${least} to ${most} clock reads, with every answer in`,
+          ran.status === 0 && counts !== null && Number(counts[1]) >= least && Number(counts[1]) <= most,
+          shown(ran)
+        )
+      }
+      for (const [profile, what] of [
+        ["h1", "a turn that sends before it waits"],
+        ["starved", "a turn that answers a connection which waited for a request"],
+      ]) {
+        const slow = counted(profile, { SEND_MS: "400" })
+        const waited = /wait=(-?\d+)/.exec(slow.stderr ?? "")
+        check(
+          `net_http2_tls_clock: ${what} still wakes by the next sweep`,
+          slow.status === 0 && waited !== null && Number(waited[1]) > 0 && Number(waited[1]) <= 601,
+          shown(slow)
+        )
+      }
+    }
   }
 }
 
