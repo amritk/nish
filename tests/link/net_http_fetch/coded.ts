@@ -7,7 +7,12 @@ import { DEFLATE_DEFAULT, DEFLATE_FAST, compressBound, deflateCompress } from "n
 import { GzipWriter, gzipCompress } from "nish/compress/gzip";
 import { zlibCompress } from "nish/compress/zlib";
 
-/** The decoded size of `/bomb`: 256 MiB. */
+/**
+ * The decoded size of `/bomb`: 256 MiB. A larger one would test no more: the
+ * client stops at its 1 MiB cap, so the rest is never decoded. At 1 GiB the
+ * bomb is 1,284,115 bytes as sent, over that cap, so its Content-Length would
+ * be refused and the decoder never run.
+ */
 const BOMB_BYTES: i64 = 268435456;
 
 const MIB: i32 = 1048576;
@@ -274,8 +279,10 @@ export const codedAnswer = (request: string, bomb: u8[]): u8[] => {
   if (path === "/cut-name") {
     return answer("gzip", named(plain, 0).slice(0, 18), head);
   }
-  if (path === "/long-name") {
-    const name = new Array<u8>(20000);
+  if (path === "/full-name" || path === "/long-name") {
+    // Ten fixed bytes, the name and its zero: a header of 16,384 bytes, the
+    // decoder's whole input, or of one more.
+    const name = new Array<u8>(path === "/full-name" ? 16373 : 16374);
     name.fill(97);
     return answer("gzip", headed(8, joined(name, [0]), plain), head);
   }
