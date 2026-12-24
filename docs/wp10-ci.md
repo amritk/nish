@@ -160,21 +160,23 @@ is, which is the better trade.
 | `gfx_macos` | `gfx-macos` | the same as `gfx`; 4.5 runner-minutes on that run |
 | `gfx_windows` | `gfx-windows-link`, `gfx-windows` | the same as `gfx` (the first job cross-links on ubuntu, the second reads the frames back on `windows-latest`); `minutes: 8` is an estimate until a run records the pair |
 | `windows` | `windows-native` | the same as `sha256_macos`: the `test` shard that runs the `tests/run.js windows` section uploads the `.exe` files it links and a manifest of them, and this job runs each on `windows-latest` by its exit status, building nothing and checking nothing out there, since Git for Windows refuses the tree's reserved name `tests/link/ffi_nul_guarded/nul.ts`: the artifact carries `tests/cases` and the fixtures the programs read (`tests/windows/run-manifest.mjs`); its 4 runner-minutes is an estimate, not a measured run |
+| `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`); its 3 runner-minutes is an estimate, not a measured run |
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
 
-**Deferred lanes.** Eight of those lanes run code no other job runs:
+**Deferred lanes.** Nine of those lanes run code no other job runs:
 `simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
 and of `std/crypto` under Valgrind on aarch64 (`tests/ct-memcheck.js`),
 `sha256_macos` of runtime-sha256.c's Apple detection, `gfx` of the native
 graphics runtime on Linux, `gfx_macos` of the Cocoa and Metal link,
 `gfx_windows` of the mingw-w64 link and DX12, `windows` of the linked `.exe`
 files on Windows itself (the `test` shards still link them and run them under
-Wine),
+Wine), `macos_keychain` of `nish/credential`'s Keychain backend,
 `ref32_macos` of the based ref32 decode in a debugger, and `postgres` of a live server, which a recorded
 exchange can disagree with. Each is `pullRequests: false` in
 `scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
 their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
-debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
+credential store with its base64 and `runtime-os.c`, which starts its process,
+the debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
 It also defers the other platforms' rows of `bootstrap` and
 `nish-cmp-elision`: `scope` writes `rows=native`, and those two jobs take
@@ -203,9 +205,9 @@ lane's allowlist of paths it does not read (`docs/`, `web/`, `skills/`,
 `.claude/`, the top-level prose files and the other lanes' test trees), and
 the read set wins over the allowlist. A path on neither list turns every lane
 on. Each list was read from the code of every command the lane runs, composite
-actions included (`node tests/run.js ci-scope` pins a file per command, 33
-commands across the eleven lanes, the compiler-cache action counted once for
-each of the eight lanes that run it). That check proves only that a change to a
+actions included (`node tests/run.js ci-scope` pins a file per command, 35
+commands across the twelve lanes, the compiler-cache action counted once for
+each of the nine lanes that run it). That check proves only that a change to a
 listed file turns its lane on: it cannot find a read nobody listed. Some were also traced with `strace -f` on
 x86_64 Linux: the compiler-cache key, the `nish-cli` build and run,
 `soundness.js`, the `simd`, `float-corpus`, `sha256_hw` and five kernel
