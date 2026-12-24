@@ -35240,6 +35240,45 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // std/compress/gzip.ts and std/net/fetch.ts keep the header scan position between calls; the programs
+  // are from nish-cmp runs against 0.74.0 with and without --no-sidecars.
+  ...[
+    ["bench/http1-conn/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_cost/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_cost/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_mixed/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_mixed/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "http-compress.ll"],
+    ["tests/link/net_serve_idle_record/main.ts", "gzip.ll"],
+    ["tests/link/net_serve_many_bursts/main.ts", "gzip.ll"],
+    ["tests/link/net_serve_many_bursts/main.ts", "http-compress.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "gzip.ll"],
+    ["tests/link/std_gzip_into/main.ts", "main.h"],
+    ["tests/link/std_gzip_split_header/main.ts", "gzip.ll"],
+    ["tests/link/std_gzip_split_header/main.ts", "main.h"],
+    ["tests/link/std_gzip_split_header/main.ts", "main.ll"],
+    ["tests/link/std_http_compress_window/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "gzip header and text replacement cost",
+    why: "nish/compress/gzip gains `GzipHeaderScan`, which its two readers hold, so the struct lines, the header reader and the numbering after them move wherever the module is reached",
+  })),
+  {
+    program: "tests/link/std_gzip_split_header/main.ts",
+    file: "bytes.ll",
+    changelog: "gzip header and text replacement cost",
+    why: "a case new in this change: it links nish/bytes, which has moved since the reference's release",
+  },
+  {
+    program: "tests/link/net_fetch_gzip_split_header/main.ts",
+    file: "exit",
+    changelog: "gzip header and text replacement cost",
+    why: "a case new in this change: it sets `decodeContent` on `HttpOptions`, which the reference's nish/net/fetch does not have, so only the candidate compiles it",
+  },
 ]
 
 /**

@@ -1915,12 +1915,35 @@ const httpClientAdler = (sum: u32, buf: u8[], off: i32, end: i32): u32 => {
 }
 
 /**
+ * How far `httpClientGzipHeader` got through the file name and comment of a
+ * header that ran past its input, so that reading it again with more input
+ * looks at each of their bytes once.
+ */
+class HttpClientGzipScan {
+  /** The flag of the last of the two fields to have ended: 0, 8 or 16. */
+  field: i32 = 0
+  /**
+   * The first byte not yet looked at, counted from the header's first byte so
+   * that it holds when the input is moved in its buffer; 0 before the fields.
+   */
+  at: i32 = 0
+
+  /** Forgets the header read, for the next member's. */
+  reset(): void {
+    this.field = 0
+    this.at = 0
+  }
+}
+
+/**
  * The index just past the gzip member header (RFC 1952, section 2.3) at
  * `buf[from .. end]`, `DEFLATE_ERR_TRUNCATED` when it runs past `end`, or
  * `GZIP_ERR_HEADER`. The optional extra field, file name and comment are
- * skipped, and a header checksum is checked.
+ * skipped, and a header checksum is checked. After `DEFLATE_ERR_TRUNCATED` the
+ * same header may be read again with more input and the same `scan`, which
+ * starts fresh for each member.
  */
-const httpClientGzipHeader = (crc: Crc32, buf: u8[], from: i32, end: i32): i32 => {
+const httpClientGzipHeader = (crc: Crc32, buf: u8[], from: i32, end: i32, scan: HttpClientGzipScan): i32 => {
   const have: i64 = toI64(end) - toI64(from)
   // The magic number is judged as soon as it is there, so a body that is not
   // gzip is called corrupt rather than cut short.
@@ -1942,12 +1965,25 @@ const httpClientGzipHeader = (crc: Crc32, buf: u8[], from: i32, end: i32): i32 =
     at = toI32(toI64(at) + 2 + toI64(httpClientShort(buf, at)))
   }
   // The file name (8), then the comment (16), each ended by a zero byte.
+  if (scan.at > 0) {
+    at = toI32(toI64(from) + toI64(scan.at))
+  }
   for (let field: i32 = 8; field <= 16; field += 8) {
-    if ((flags & field) !== 0) {
+    if ((flags & field) !== 0 && field > scan.field) {
+      if (at > end) {
+        // The extra field runs past the input: neither has begun.
+        return DEFLATE_ERR_TRUNCATED
+      }
       while (at < end && httpClientByteAt(buf, toI64(at)) > 0) {
         at += 1
       }
+      if (at >= end) {
+        scan.at = toI32(toI64(at) - toI64(from))
+        return DEFLATE_ERR_TRUNCATED
+      }
       at = toI32(toI64(at) + 1)
+      scan.field = field
+      scan.at = toI32(toI64(at) - toI64(from))
     }
   }
   if ((flags & 2) !== 0) {
@@ -1978,6 +2014,8 @@ const httpClientGzipHeader = (crc: Crc32, buf: u8[], from: i32, end: i32): i32 =
 class HttpClientInflater {
   // Declared widest first, so no byte of it is padding.
   private readonly inflater: Inflater
+  /** How far the gzip member header being read has been looked at. */
+  private readonly scan: HttpClientGzipScan
   /** Input not yet decoded, from `inStart` to `inEnd`. */
   private readonly input: u8[]
   /** The decoded window: history, then unread output from `readPos` to `writePos`. */
@@ -2010,6 +2048,7 @@ class HttpClientInflater {
   /** `limit` is not negative. */
   constructor(limit: i64) {
     this.inflater = new Inflater()
+    this.scan = new HttpClientGzipScan()
     this.input = new Array<u8>(16384)
     // The 32 KB window and 64 KB of output to hand out after it.
     this.output = new Array<u8>(98304)
@@ -2023,6 +2062,7 @@ class HttpClientInflater {
       this.crc = new Crc32()
     }
     this.inflater.reset()
+    this.scan.reset()
     this.left = this.limit
     this.inStart = 0
     this.inEnd = 0
@@ -2141,7 +2181,9 @@ class HttpClientInflater {
   private gzipHeader(): i32 {
     const crc: Crc32 | null = this.crc
     const next: i32 =
-      crc === null ? GZIP_ERR_HEADER : httpClientGzipHeader(crc, this.input, this.inStart, this.inEnd)
+      crc === null
+        ? GZIP_ERR_HEADER
+        : httpClientGzipHeader(crc, this.input, this.inStart, this.inEnd, this.scan)
     if (next === DEFLATE_ERR_TRUNCATED && this.more) {
       // A header that fills the whole buffer can never be read.
       return this.inStart === 0 && toI64(this.inEnd) >= toI64(this.input.length) ? GZIP_ERR_HEADER : 0
@@ -2150,6 +2192,7 @@ class HttpClientInflater {
       return next
     }
     this.inStart = next
+    this.scan.reset()
     this.inflater.reset()
     this.histStart = this.writePos
     this.sum = 0
