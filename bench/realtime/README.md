@@ -648,8 +648,21 @@ needs a cross-origin isolated page, or `postMessage`, which does not.
 All figures are from one Intel(R) Xeon(R) Processor, 4 cores, Linux x64, Node
 v22.24.0, 5 rounds of A and A′, interleaved. Chromium drew in software, so they
 say nothing about a GPU, and a real one could change the sizes of the
-differences. The latency rows ran 40 warm-up, 200 idle and 400 worked frames a
-timing where the harness runs 100, 500 and 1,000, to fit the stage's time.
+differences. To fit the stage's time, the frame interval ran 40 warm-up and 400
+worked frames a timing, where the harness runs 100 and 1,000, with 200 idle
+frames between them that the harness does not run. Input to draw ran as the
+harness runs it: 100 warm-up frames, then 600 mouse events.
+
+**What was measured.** The page layout is the one in the repository, on
+`ba916c2e6`, `main` with S5 and S9 in it, plus S6's changes up to `7e8972bd6`, a
+commit of its pull request ([#3991](https://github.com/amritk/nish/pull/3991)).
+Its input listeners had been moved into a function the worker's page could
+share. The worker layout is not in the repository. The latency rows raced it at
+`544901b39` and the start rows at `f5d5f7799`, which adds sound. Both are commits of
+S7's pull request ([#4005](https://github.com/amritk/nish/pull/4005)) and not of
+`main`. `node bench/realtime/run.mjs --only latency`, and `--only start`, time
+the page layout on the commit that adds this section, at the harness's own frame
+counts. The same commands at those two commits time both layouts.
 
 | Metric | Layout | Median | A | A′ | Band |
 | --- | --- | --- | --- | --- | --- |
@@ -699,9 +712,10 @@ candidate.
 - The start rows were measured on a later version of the worker than the
   latency rows, with sound added.
 
-Every latency line above is over S9's budgets, the page's included, for the
-reason in "What S5's scene does to the latency rows". The page's rows here are
-the newest baseline for them, at the shorter frame counts.
+Every line above that has a latency budget is over it, the page's included. S9
+set none for the idle page's frame interval. The reason is in "What S5's scene
+does to the latency rows". The page's rows here are the newest baseline for
+them, with the frame interval at the shorter counts.
 
 **What would reopen it.** A page whose host serves these files cacheable, with a
 first-paint budget that says so before the race, or a smaller page half. Giving

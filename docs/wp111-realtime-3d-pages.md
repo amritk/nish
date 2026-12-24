@@ -497,6 +497,7 @@ S7 raced a page layout that runs the game in a worker. It lowered the p99 frame
 interval under page work, but the page downloaded 148.7 kB before its first
 frame against a budget of 100 kB, so by the stage's rule it was removed. There is
 no `startGfxWorker` (section 5) and no `page-gfx-worker.mjs` (section 6), and the
-two latency budgets in section 2 stand as S9 set them. The figures, and what
+two latency budgets in section 2 stand as S9 set them: what that table says S7
+must or may not do to them no longer applies. The figures, and what
 would reopen it, are in
 [`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s7-the-worker-layout-was-not-shipped).
