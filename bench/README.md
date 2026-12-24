@@ -442,18 +442,19 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the ninety-six programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 102 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`) and fifty-nine programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and sixty-three programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
-`std-net-dns-message`, `std-net-http2-frame`, `std-net-static`, `std-net-quic-streams`, `pg-codec` and `pg-carrier`
+`std-net-dns-message`, `std-net-http2-frame`, `std-net-http2-client`, `std-net-static`,
+`std-net-quic-streams`, `pg-codec` and `pg-carrier`
 for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
 `std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for

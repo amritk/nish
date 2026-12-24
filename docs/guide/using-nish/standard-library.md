@@ -597,6 +597,12 @@ ranges in one class, more than 100,000 instructions once its repeats are
 written out, or property escapes and case folding that add more than 100,000
 ranges to its classes.
 
+A counted repeat is written out as that many copies: `a{0,500}` is 500
+optional `a`s, and `(?:a{0,500}){0,20}` is 10,000 of them. A search can cost
+a few steps per copy for each character it reads, so a short pattern with
+large nested counts can be slow on a long text. When a pattern comes from
+someone else, limit its counts or the length of the text.
+
 Offsets are UTF-8 bytes, as `s.length` is, and `\w`,
 `\d` and `\b` are ASCII, as they are in JavaScript. The `i` flag folds every
 letter by Unicode's simple case folding, so `é` matches `É` and `σ` matches
@@ -4516,6 +4522,20 @@ connection accepted into it (an `Http2TlsServer` builds slot 0 in its
 constructor), so a pool's size is a ceiling on its connections. What start-up
 still takes grows with it: the tables sized from the cap, such as an
 `Http3Server`'s connection-ID index, timer wheel and rings.
+
+`nish/net/http2-client` is the client side of one HTTP/2 connection, sans-IO:
+`Http2ClientConnection` runs many requests at once over whatever carries its
+bytes. `start` queues its preface, `request` opens a stream and answers its
+id, and `writeData` sends a body as far as the server's windows and the output
+buffer let it. Hand `feed` what the server sent and call `next` until it
+answers `H2_CLIENT_NEED_MORE`, or `H2_CLIENT_ERROR`, which is final and is
+what every later `next` answers. Before that it answers response heads, data,
+trailers and resets as they come, and `notProcessed` on a reset says the server
+promised it never acted on that request, so it is safe to send again. The
+connection has no clock of its own: pass `begin(now)` the time you started, set
+`lastActive` to the time whenever you have read or written bytes, and ask
+`expired(now)` from your loop. Neither of its deadlines ends a response that
+keeps trickling, so keep your own for the whole request.
 
 `nish/net/tls/client` and `nish/net/tls/record-client` are the client side of
 TLS 1.3, sans-IO like the server. `nish/net/tls/verify` checks the server for
