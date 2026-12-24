@@ -20,6 +20,12 @@
 //                        needs AVX2 and a static libcrypto (libssl-dev's)
 //     --validate         builds, runs every column once on every case and
 //                        holds it to the case's checksum, and times nothing
+//     --instructions     prints instructions an iteration and a block, from
+//                        cachegrind with --cache-sim=no, NISH_SIMD=base and
+//                        glibc's string functions pinned, and times nothing.
+//                        One run a count, so --rounds does nothing. Columns
+//                        whose body Valgrind's CPU cannot run (cpuid.c), the
+//                        SHA-NI ones today, are named and not counted
 //     --binary [name=]<path>
 //                        another build of main.ts as a column (repeatable),
 //                        run under NISH_SHA256=soft: the old Nish body, such
@@ -92,6 +98,14 @@ const CASES = [
   { label: "hs256 sign+verify", kernel: "hs256", size: 0, known: "e1ecf09b", blocks: null, openssl: false },
   { label: "pbkdf2 1000", kernel: "pbkdf2", size: 1000, known: "8695dfb7", blocks: null, openssl: false },
 ]
+/** N by case label: --instructions counts a run of N iterations and one of 2N. */
+const COUNT_N = {
+  "block 16 KiB": 20,
+  "block 64 B": 500,
+  "hmac-sha256 64 B": 500,
+  "hs256 sign+verify": 200,
+  "pbkdf2 1000": 5,
+}
 /** How many messages the --multibuffer column hashes in one call. */
 const LANES = 8
 /** The nanoseconds a calibrated run of the slowest Nish column aims at. */
@@ -108,6 +122,7 @@ let rounds = 11
 let validate = false
 let avx2 = false
 let multibuffer = false
+let instructions = false
 const cpuFlags = []
 const binaries = []
 const variants = []
@@ -135,6 +150,8 @@ for (let i = 2; i < argv.length; i++) {
     avx2 = true
   } else if (argv[i] === "--multibuffer") {
     multibuffer = true
+  } else if (argv[i] === "--instructions") {
+    instructions = true
   } else if (argv[i] === "--validate") {
     validate = true
   } else if (argv[i] === "--variant") {
@@ -150,6 +167,13 @@ for (const b of binaries) {
   if (!fs.existsSync(b.bin)) {
     fail(`--binary ${b.bin}: no such file`)
   }
+}
+
+const VALGRIND = "valgrind"
+// --validate counts nothing, whichever other mode it is given with.
+const counting = instructions && !validate
+if (counting && spawnSync(VALGRIND, ["--version"]).status !== 0) {
+  fail("--instructions needs valgrind on PATH")
 }
 
 const rel = (p) => path.relative(root, p)
@@ -360,20 +384,31 @@ if (!(tscHz > 0)) {
 /**
  * The columns, each `{ id, bin, env, nish }`: the Nish body and its copy
  * first, then the AVX2 body when asked for, the SHA-NI default, the old builds, and OpenSSL's three bodies.
+ * `needs` is the body, in cpuid.c's words, a CPU must offer for the column to
+ * run what its name says.
  */
 const columns = [
   { id: "nish-soft", bin: exe, env: soft, nish: true },
   { id: "nish-soft-copy", bin: `${exe}-copy`, env: soft, nish: true },
-  ...(avx2 ? [{ id: "nish (avx2)", bin: exe, env: { NISH_SHA256: "avx2" }, nish: true }] : []),
-  { id: "nish (sha-ni)", bin: exe, env: {}, nish: true },
+  ...(avx2 ? [{ id: "nish (avx2)", bin: exe, env: { NISH_SHA256: "avx2" }, nish: true, needs: "avx2" }] : []),
+  { id: "nish (sha-ni)", bin: exe, env: {}, nish: true, needs: "sha-ni" },
   ...binaries,
   ...built.map((b) => ({ id: `variant ${b.name}`, bin: b.exe, env: soft, nish: true })),
   { id: "openssl scalar", bin: ossl, env: { [IA32CAP]: MASK.scalar }, nish: false },
-  { id: "openssl avx2", bin: ossl, env: { [IA32CAP]: MASK.avx2 }, nish: false },
-  { id: "openssl (sha-ni)", bin: ossl, env: {}, nish: false },
+  { id: "openssl avx2", bin: ossl, env: { [IA32CAP]: MASK.avx2 }, nish: false, needs: "avx2" },
+  { id: "openssl (sha-ni)", bin: ossl, env: {}, nish: false, needs: "sha-ni" },
   // `lanes`: its ns a block are ns for a block of all eight lanes.
   ...(multibuffer
-    ? [{ id: "openssl 8 lanes", bin: lanes, env: { [IA32CAP]: MASK.avx2 }, nish: false, lanes: true }]
+    ? [
+        {
+          id: "openssl 8 lanes",
+          bin: lanes,
+          env: { [IA32CAP]: MASK.avx2 },
+          nish: false,
+          needs: "avx2",
+          lanes: true,
+        },
+      ]
     : []),
 ]
 
@@ -433,7 +468,7 @@ console.log(
  * ns a block: the run's seconds over its count, over size / 64 + 1 blocks.
  * Each operation is a whole EVP digest, so short messages carry its setup.
  */
-if (!validate) {
+if (!validate && !counting) {
   console.log("\nopenssl speed -evp sha256, ns a block (one 1 s run each):")
   console.log(`${"mask".padEnd(18)} ${"64 B".padStart(10)} ${"8 KiB".padStart(10)}`)
   for (const [id, mask] of [
@@ -478,6 +513,91 @@ for (const c of CASES) {
 }
 if (validate) {
   console.log(`validated: ${CASES.length} cases, every column printed its known checksum`)
+  process.exit(0)
+}
+
+/**
+ * bench/http1-request/run.mjs's PINNED_LIBC and NISH_SIMD: glibc's baseline
+ * string functions and Nish's base vector bodies, so a count does not move
+ * with the host. Neither one picks a SHA-256 body.
+ */
+const PINNED_ENV = {
+  GLIBC_TUNABLES: [
+    "glibc.cpu.hwcaps=-AVX_Fast_Unaligned_Load,-AVX2,-AVX512F,-AVX512VL,-ERMS,-FSRM,-SSSE3",
+    "glibc.cpu.x86_non_temporal_threshold=0x0fffffffffffffff",
+    "glibc.cpu.x86_rep_movsb_threshold=0x0fffffffffffffff",
+    "glibc.cpu.x86_rep_stosb_threshold=0x0fffffffffffffff",
+  ].join(":"),
+  NISH_SIMD: "base",
+}
+
+/** One run of `bin` under cachegrind: `{ stdout, count }`. */
+const countRun = (bin, args, env, what) => {
+  const file = path.join(outDir, `cachegrind.${process.pid}`)
+  const r = spawnSync(
+    VALGRIND,
+    ["--tool=cachegrind", "--cache-sim=no", `--cachegrind-out-file=${file}`, bin, ...args],
+    { cwd: root, env: { ...PINNED_ENV, ...env }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+  )
+  if (r.error !== undefined || r.status !== 0) {
+    fail(`cachegrind of ${what}: ${r.error?.message ?? `exit ${r.status}`}\n${r.stdout}${r.stderr}`)
+  }
+  const m = /^summary: (\d+)$/m.exec(fs.readFileSync(file, "utf8"))
+  fs.rmSync(file)
+  if (m === null) {
+    fail(`cachegrind of ${what} wrote no summary line`)
+  }
+  return { stdout: r.stdout, count: Number(m[1]) }
+}
+
+if (counting) {
+  const probe = path.join(outDir, "cpuid")
+  run("clang", ["-O2", "bench/sha256-block/cpuid.c", "-o", rel(probe)], "building cpuid.c")
+  const offers = countRun(probe, [], {}, "cpuid").stdout.split("\n")
+  const runs = (col) => col.needs === undefined || offers.includes(col.needs)
+  // The copy is the timing's noise band; a count of the same bytes has none.
+  const counted = columns.filter((col) => col.id !== "nish-soft-copy" && runs(col))
+  console.log(
+    `\ninstructions: cachegrind --cache-sim=no, NISH_SIMD=${PINNED_ENV.NISH_SIMD}, glibc pinned; ` +
+      "one iteration is a run of 2N iterations less a run of N, over N"
+  )
+  console.log(`counted: ${counted.map((col) => col.id).join(", ")}`)
+  for (const col of columns.filter((x) => !runs(x))) {
+    console.log(`not counted: ${col.id}; valgrind's CPU has no ${col.needs}, so another body would run`)
+  }
+  const W = [18, 36, 14, 12, 9]
+  const row = (cells) => cells.map((c, i) => (i < 2 ? c.padEnd(W[i]) : c.padStart(W[i]))).join(" ")
+  console.log(row(["case", "column", "an iteration", "a block", "vs soft"]))
+  for (const c of CASES) {
+    const n = COUNT_N[c.label]
+    let base = 0
+    let checksum = null
+    for (const col of columnsOf(c).filter((x) => counted.includes(x))) {
+      const what = `${col.id} ${c.label}`
+      const [short, long] = [n, 2 * n].map((k) =>
+        countRun(col.bin, [c.kernel, String(c.size), String(k)], col.env, what)
+      )
+      const sum = short.stdout + long.stdout
+      if (checksum !== null && sum !== checksum) {
+        fail(`${what} printed ${sum}, not ${checksum}`)
+      }
+      checksum = sum
+      const each = (long.count - short.count) / n
+      if (col.id === "nish-soft") {
+        base = each
+      }
+      console.log(
+        row([
+          c.label,
+          col.id,
+          each.toFixed(1),
+          c.blocks === null ? "" : (each / c.blocks).toFixed(1),
+          col.id === "nish-soft" || col.lanes ? "" : pct(base, each),
+        ])
+      )
+    }
+    console.log(`${"".padEnd(W[0])} N ${n}${c.blocks === null ? "" : `, ${c.blocks} blocks an iteration`}`)
+  }
   process.exit(0)
 }
 

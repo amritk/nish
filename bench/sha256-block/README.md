@@ -19,6 +19,7 @@ node bench/sha256-block/run.mjs --binary old=<path to an older build of main.ts>
 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --variant oldmaj+oldsigma --variant v3
 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --cpu x86-64-v3  # main.ts and variants at v3
 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --validate       # checksums only, no timing
+node bench/sha256-block/run.mjs --compiler build/nish --avx2 --instructions     # counts, no timing
 ```
 
 `--avx2` adds a `nish (avx2)` column, the AVX2 body forced with
@@ -27,6 +28,19 @@ BMI2. `--multibuffer` adds OpenSSL's 8-lane body and the number of ready
 messages at which it beats each one-message column ("Multibuffer" below). It
 needs AVX2 and a static `libcrypto.a`, because the shared library does not
 export that function.
+
+`--instructions` counts instead of timing: cachegrind's instructions for a run
+of 2N iterations less a run of N, over N, so the start of the program is out of
+the figure. It needs `valgrind` on `PATH`. Glibc's string functions are pinned
+and `NISH_SIMD=base`, as `bench/http1-request/run.mjs --instructions` pins them.
+Each count is one run, so `--rounds` does nothing; the other options add their
+columns as they do to a timed run, and `--validate` wins over it.
+
+**It counts only a body that ran.** Valgrind's CPU has AVX2 and BMI2 but no
+SHA-NI, and there `NISH_SHA256` unset falls back to the AVX2 body. So the mode
+asks that CPU what it offers (`cpuid.c`, run under cachegrind), prints the
+columns it counted, and names `nish (sha-ni)` and `openssl (sha-ni)` as not
+counted. "The AVX2 body" below has SHA-NI counts a call, taken with `ptrace`.
 
 The `old=` comparator is `main.ts` built the way `run.mjs` builds it, by a
 compiler whose `std/` has the old body (a release from before the change):
@@ -42,6 +56,7 @@ tree's. They are the same file until a release changes it.
 | `openssl.c` | `block` and `hmac` against libcrypto, built with `clang -O2`. Its `hmac` is the one-shot `HMAC(EVP_sha256(), …)`, which fetches the digest and keys a context on every call. |
 | `variants.mjs` | The rewrites of `sha256Compress` that "Trying to close the gap" times, and the parts of the old body (`oldmaj`, `oldsigma`), as edits to `sha256.ts` that refuse a file of another shape. |
 | `multibuffer.c` | One call of OpenSSL's `sha256_multi_block` with 8 lanes of `size` bytes each, checked against `SHA256()` before it is timed. |
+| `cpuid.c` | Which of the SHA-NI and AVX2 bodies the CPU it runs on can take, for `--instructions`. |
 | `tsc.c` | The TSC's rate: rdtsc around a 500 ms `CLOCK_MONOTONIC` wait, best of five. |
 
 ## The OpenSSL masks
