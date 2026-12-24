@@ -15,6 +15,7 @@
   "http2": 3,
   "tlsRsa": 49,
   "tlsClient": 20,
+  "netWindowS4": 17,
   "diagnostics": 21,
   "performance": 40,
   "stdPanics": 221,
