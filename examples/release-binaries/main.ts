@@ -4,6 +4,6 @@
  * `node tests/run.js cross_link` builds it with that page's own commands.
  */
 export const main = (): i32 => {
-  console.log(`hello from ${process.platform} ${process.arch}`);
-  return 0;
-};
+  console.log(`hello from ${process.platform} ${process.arch}`)
+  return 0
+}
