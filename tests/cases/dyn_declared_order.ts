@@ -7,7 +7,7 @@ interface Shape {
   area(): i32
 }
 
-function pick(k: i32): Dyn<Shape> {
+const pick = (k: i32): Dyn<Shape> => {
   if (k === 0) {
     return new Box<i64>(4)
   }
@@ -18,7 +18,7 @@ function pick(k: i32): Dyn<Shape> {
     return new B(2)
   }
   return new A(1)
-}
+};
 
 class Box<T> implements Shape {
   side: i32
@@ -60,9 +60,9 @@ class C implements Shape {
   }
 }
 
-export function main(): number {
+export const main = (): number => {
   for (let k: i32 = 0; k < 4; k++) {
     console.log(pick(k).area())
   }
   return 0
-}
+};
