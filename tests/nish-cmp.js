@@ -35261,6 +35261,12 @@ const DECLARED = [
     changelog: "bound the work a body chooses per constrained value",
     why: "a case new in this change: it compiles nish/json-number and nish/json-tokenizer whole, where JsonLimits gains a multipleOf step budget, JsonTokenizer holds the state a constraint check needs and a number's digits are read through a source type, so their struct lines and the numbering after them move",
   })),
+  ...["tests/link/json_constraint_number_no_panic/main.ts", "tests/link/schema_presence/main.ts"].map((program) => ({
+    program,
+    file: "regex.ll",
+    changelog: "end a regex search's group pass where the match ends",
+    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+  })),
   // std/yaml.ts finds a repeated key in a `Set`, and an anchor or a tag handle in a `Map`, and bounds the text its aliases spell out.
   ...["main.h", "main.ll"].map((file) => ({
     program: "tests/link/std_yaml_deep_indent/main.ts",
@@ -35370,12 +35376,15 @@ const DECLARED = [
     changelog: "end a regex search's group pass where the match ends",
     why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
   })),
-  // WP62 S5 (#3610, #1971): the two new cases that decode a class compile nish/regex whole as well.
-  ...["tests/link/json_constraint_number_no_panic/main.ts", "tests/link/schema_presence/main.ts"].map((program) => ({
+  // WP41 S4 (#2061): the two programs that compile `mulHigh` for wasm32.
+  ...[
+    ["tests/cases/mul_high_wasm32.ts", "mul_high_wasm32.ll"],
+    ["docs/cookbook/builtin-mul-high-wasm32.ts", "builtin-mul-high-wasm32.ll"],
+  ].map(([program, file]) => ({
     program,
-    file: "regex.ll",
-    changelog: "end a regex search's group pass where the match ends",
-    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+    file,
+    changelog: "a cheaper wasm32 lowering for mulHigh",
+    why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
 ]
 
