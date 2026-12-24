@@ -420,9 +420,8 @@ included, for `-- --continue` once it is resolved, and never commits, so read
 the staged diff before `git commit --no-edit`. When another `src/` or `std/`
 pull request lands first, sync even if git reports no conflict, and merge only
 once CI is green on that head: the goldens and the `.ll` the two changes share
-move without a textual conflict. Where the merge queue is on for `main`, CI's
-`merge_group` run catches that pair by testing each pull request on top of the
-ones queued ahead of it. A new positive `tests/cases/*` is registered with
+move without a textual conflict, and no run on `main` catches that pair
+afterwards: the next pull request does, or the Release PR. A new positive `tests/cases/*` is registered with
 `node tests/differential/goldens.js --update` in the same commit, or
 `differential: the frozen rewrites` fails.
 
