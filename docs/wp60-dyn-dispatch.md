@@ -1384,7 +1384,7 @@ standing steps for it: `node tests/self/goldens.js --update` and
 `node tests/differential/goldens.js --update` for its new positive cases,
 `tests/differential/emit-ts-known.txt` regenerated under CI's Node if a
 verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
-`node tests/run.js performance` before it is pushed.
+`node tests/run.js selfhost` before it is pushed.
 
 **Stage 1: interface method signatures and `<T extends I>`.** No IR moves.
 

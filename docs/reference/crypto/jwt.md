@@ -598,7 +598,7 @@ class JwtVerifier
 | `readonly claims: u8[]` | The decoded payload of the last token, `claimsLen` bytes of it valid after `JWT_OK`. |
 | `claimsLen: i32` | How many bytes of `claims` are the payload: its length after `JWT_OK`, 0 after any refusal. |
 | `exp: i64` | The last token's `exp`, in seconds since 1970; meaningful only when `hasExp`. |
-| `hasExp: boolean` | Whether the last token's payload carried `exp`. Cleared at the start of each `verify` and set as the claims are read, so a token refused for its claims may leave it set. |
+| `hasExp: boolean` | Whether the last token's payload carried `exp`; false after any refusal, which also leaves `exp`, `nbf` and `iat` at 0. |
 | `hasIat: boolean` | Whether the last token's payload carried `iat`, as `hasExp`. |
 | `hasNbf: boolean` | Whether the last token's payload carried `nbf`, as `hasExp`. |
 | `iat: i64` | The last token's `iat`, in seconds since 1970; meaningful only when `hasIat`. |
