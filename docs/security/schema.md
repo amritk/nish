@@ -11,7 +11,7 @@ record's.
 **Result.** The module is plain text whatever the schema holds: a control or
 bidirectional formatting character is written as its `\uXXXX` escape, which a
 comment shows and a string literal reads back as the same character. The
-messages about a schema are plain text on one line. One finding was fixed
+text a message takes from a schema is plain text on one line. One finding was fixed
 (SCHEMA-1, Low) and one is open (SCHEMA-2, Low).
 
 ## Scope
@@ -52,11 +52,13 @@ Tests:
 
 ### The module and the messages are plain text
 
-`plainText` escapes C0, DEL, C1, U+061C, U+200E, U+200F, U+202A to U+202E and
-U+2066 to U+2069. `emitSchema` passes the whole module through it, keeping the
-module's own line breaks and tabs, so no path into the module needs a call of
-its own. `refuse` passes each refusal through it, and so does the one warning
-that quotes the schema; there a line break and a tab are escaped too.
+`plainText` escapes C0, DEL, C1, U+061C, U+200E, U+200F, U+2028 to U+202E and
+U+2066 to U+2069. `emitSchema` passes the whole module through it, so no path
+into the module needs a call of its own. A line break, a tab (the module's own,
+or one in a schema's text), U+2028 and U+2029 are kept there. `refuse` passes
+each refusal through it, and so does the one warning that quotes the schema;
+there all of those are escaped too. The path that `schemaCommand` prints before
+a message does not pass through it (SCHEMA-2).
 
 Tests:
 
@@ -77,9 +79,13 @@ Tests:
 Not counted in the index row.
 
 - **An escape in a comment looks like the same six characters typed there.** A
-  comment is for reading, and nothing reads one back.
+  comment is for reading, and `nish schema` reads none back. The `Flags:` line
+  is written to be pasted into a command line, but a flag value with an escaped
+  character in it does not paste back as the same value.
+- **A byte that is not valid UTF-8 is kept** when the schema's file name or a
+  flag value holds one. The schema itself cannot: it is refused as not JSON.
 - **U+2028 and U+2029 stay as they are in a string literal**, where TypeScript
-  allows them. A comment is split at them. The `line-separator` golden pins
+  allows them. A comment is split at them, and a message escapes them. The `line-separator` golden pins
   both.
 - **Other characters that do not show, such as U+200B, are kept**, in comments
   and literals alike: they neither reorder text nor reach the terminal as a

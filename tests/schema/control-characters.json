@@ -34,7 +34,7 @@
     "short": {
       "type": "string",
       "maxLength": 1,
-      "default": "long\u202e\u009b\n\u001b"
+      "default": "long\u202e\u009b\n\u001b\u2028\u2029"
     },
     "na\u200fme": {
       "type": "string",

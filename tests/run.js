@@ -67257,12 +67257,12 @@ if (!only || "schema".includes(only)) {
       plainText.includes(`\n// Flags: --allow-unknown 'x${escaped}'\n`),
     shown(plain)
   )
-  fs.writeFileSync(input, JSON.stringify({ type: "object", properties: { [`a${raw}\n\tb`]: { type: "string", minimum: 1 } } }))
+  fs.writeFileSync(input, JSON.stringify({ type: "object", properties: { [`a${raw}\n\t\u2028\u2029b`]: { type: "string", minimum: 1 } } }))
   const plainRefusal = schema(["in.json", "-o", "new.ts"])
   check(
     "schema: a control character, line break or tab in a refused pointer is printed as its escape",
     plainRefusal.status === 1 &&
-      plainRefusal.stderr.startsWith(`schema: in.json: #/properties/a${escaped}\\u000a\\u0009b/minimum: `) &&
+      plainRefusal.stderr.startsWith(`schema: in.json: #/properties/a${escaped}\\u000a\\u0009\\u2028\\u2029b/minimum: `) &&
       plainRefusal.stderr.trimEnd().split("\n").length === 1,
     shown(plainRefusal)
   )

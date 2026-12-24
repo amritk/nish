@@ -607,9 +607,9 @@ const isBlankSchemaText = (text: string): boolean => {
 const schemaDocText = (text: string): string => docLines(text).join(" ")
 
 /**
- * The code point of the control or bidi formatting character at byte `i` of
- * the UTF-8 `text`, or -1 when another character is there: C0, DEL, C1,
- * U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069.
+ * The code point of the control, line-separating or bidi formatting character
+ * at byte `i` of the UTF-8 `text`, or -1 when another character is there: C0,
+ * DEL, C1, U+061C, U+200E, U+200F, U+2028 to U+202E and U+2066 to U+2069.
  */
 const controlAt = (text: string, i: i32): i32 => {
   const c = text.charCodeAt(i)
@@ -627,7 +627,7 @@ const controlAt = (text: string, i: i32): i32 => {
     return -1
   }
   const last = text.charCodeAt(i + 2)
-  if (next === 0x80 && (last === 0x8e || last === 0x8f || (last >= 0xaa && last <= 0xae))) {
+  if (next === 0x80 && (last === 0x8e || last === 0x8f || (last >= 0xa8 && last <= 0xae))) {
     return 0x2000 + (last & 63)
   }
   return next === 0x81 && last >= 0xa6 && last <= 0xa9 ? 0x2040 + (last & 63) : -1
@@ -636,15 +636,16 @@ const controlAt = (text: string, i: i32): i32 => {
 /**
  * `text` with each character `controlAt` finds written as its `\uXXXX`
  * escape, which a comment shows and a string literal reads back as the same
- * character. A `module` keeps its own line breaks and tabs; a message is one
- * line and keeps neither.
+ * character. A `module` keeps line breaks and tabs, U+2028 and U+2029 among
+ * them, which only a string literal still holds; a message is one line and
+ * keeps none of them.
  */
 const plainText = (text: string, module: boolean): string => {
   const out = new StringBuilder()
   let i = 0
   while (i < text.length) {
     const code = controlAt(text, i)
-    if (code < 0 || (module && (code === 9 || code === 10))) {
+    if (code < 0 || (module && (code === 9 || code === 10 || code === 0x2028 || code === 0x2029))) {
       out.addChar(text.charCodeAt(i))
       i++
       continue
