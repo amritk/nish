@@ -1,0 +1,10 @@
+--root Config
+--omit #/properties/access
+--omit #/properties/format
+--omit #/properties/fixed
+--omit #/properties/linked
+--omit #/properties/updateInternalDependencies
+--omit #/properties/privatePackages
+--omit #/properties/changelog
+--omit #/properties/commit
+--omit #/properties/___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH/properties/updateInternalDependents

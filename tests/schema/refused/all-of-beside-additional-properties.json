@@ -1,0 +1,35 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/A"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "b": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

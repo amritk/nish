@@ -34794,6 +34794,29 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "a negative new in this change: it decodes a coerce class through the strict JsonDecoder, which the reference compiles and the candidate refuses with NL2903, because a coerced decode now goes through jsonDecodeCoerce and a JsonCoerceDecoder",
   },
+  // WP62 S5 (#3610): JsonNumber.text() has no panic path left, which moves the nish/json-typed module of these programs.
+  ...[
+    "tests/link/class_private_json/main.ts",
+    "tests/link/json_check_no_panic/main.ts",
+    "tests/link/json_check_state/main.ts",
+    "tests/link/json_coerce/main.ts",
+    "tests/link/json_coerce_differential/main.ts",
+    "tests/link/json_coerce_stops/main.ts",
+    "tests/link/json_constraint_number_no_panic/main.ts",
+    // Compared only under `--no-sidecars`: with the sidecars on, both compilers refuse it.
+    "tests/link/schema_coerce/main.ts",
+    "tests/link/schema_presence/main.ts",
+  ].map((program) => ({
+    program,
+    file: "json-typed.ll",
+    changelog: "decode a JsonNumber field without --allow-panics",
+    why: "std/json-typed.ts's JsonNumber.text() answers the empty string for a `count` outside its bytes instead of slicing there, so its slice check and the module's `nish_panic_slice` declaration go, and the lines and values after them renumber",
+  })),
+  // WP62 S5: schema_presence is new in this change and compiles nish/testing, which #3951 moved.
+  ...eqLinesF64(
+    "the program is new and compiles nish/testing whole, whose `eqLines` numbers the differing line as an `f64`",
+    { "tests/link/schema_presence/main.ts": ["testing.ll"] }
+  ),
   // WP62 S4 (#1962): src/tools/schema/constraints.ts is a program new in this change that compiles nish/bytes whole.
   {
     program: "src/tools/schema/constraints.ts",
