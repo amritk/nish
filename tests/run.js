@@ -15163,18 +15163,26 @@ if (dealtHere("bench") && (!only || "yaml-compare".includes(only) || "bench".inc
 // build/nish-test compiling src/compile.ts to IR (the `self-compile` row, the compiler's own speed), and a count above
 // bench/instructions.json by more than its tolerance fails. The counts are x86-64
 // Linux's, so anywhere else, or without valgrind, the check is a counted skip.
+// So is it in `npm run ci:local` on a host whose glibc or valgrind is not CI's,
+// which leaves the counts to CI; any other run there still compares them.
 // bench/README.md ("Instruction counts") has the determinism measurements and
 // the procedure for raising a baseline.
 if (dealtHere("bench") && (!only || "instructions".includes(only))) {
   const counts = JSON.parse(fs.readFileSync(path.join(root, "bench", "instructions.json"), "utf8"))
   const host = `${process.platform}-${process.arch}`
+  const apart = SKIP_REPORT || process.env.GITHUB_ACTIONS === "true" ? ciLocal.countsApart() : null
   if (host !== counts.platform) {
     skip(`instructions: the baseline is counted on ${counts.platform}, not ${host}`)
   } else if (!has("valgrind")) {
     skip("instructions: valgrind is not on PATH, so no benchmark's instruction count is checked")
   } else if (!HAS_CLANG) {
     skip("instructions: clang is not on PATH, so the benchmarks cannot be linked")
+  } else if (SKIP_REPORT && apart !== null) {
+    skip(`instructions: ${apart}`)
   } else {
+    if (process.env.GITHUB_ACTIONS === "true") {
+      check("instructions: this runner is the CI_HOST scripts/ci-local.mjs compares a machine with", apart === null, apart ?? "")
+    }
     const bench = path.join(root, "bench", "run.mjs")
     const counted = spawnSync(
       "node",
@@ -58456,11 +58464,19 @@ if (selects("ci-receipt", "ci.yml")) {
     GIT_COMMITTER_EMAIL: "a@example.com",
   })
   const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", env: gitEnv, stdio: ["ignore", "pipe", "pipe"] }).trim()
+  // The `instructions` section itself, on a count that never fits its baseline.
+  const counting = suite.find((f) => f.text.includes('\nif (dealtHere("bench") && (!only || "instructions"')).text
+  const countsFrom = counting.indexOf('\nif (dealtHere("bench") && (!only || "instructions"')
+  const countsSection = counting.slice(countsFrom, counting.indexOf("\n}\n", countsFrom) + 3)
+  write("bench/instructions.json", JSON.stringify({ platform: "linux-x64", programs: { fib: 1 } }))
+  write("bench/run.mjs", 'console.log("instructions: 1 of 1 above")\nprocess.exitCode = 1\n')
   const lots = Array.from({ length: ciScope.REST_LIMIT + 1 }, (_, i) => `if (selects("lot-${i}") && stub === "lots") skip("lot")`)
   write(
     "tests/run.js",
-    `import { execFileSync } from "node:child_process"
+    `import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
+import path from "node:path"
+import * as ciLocal from "../scripts/ci-local.mjs"
 const args = process.argv.slice(2)
 const only = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--seed")
 const selects = (...words) => !only || words.some((word) => word.includes(only))
@@ -58474,10 +58490,21 @@ if (selects("compact debugger")) { if (stub === "tools") debug() }
 if (selects("wine") && stub === "tools") skip("wine is not installed")
 if (stub === "nameless") skip("nobody's")
 ${lots.join("\n")}
+const root = process.cwd()
+const NISH = root
+const HAS_CLANG = true
+const has = () => true
+const dealtHere = () => stub === "counts"
+let missed = 0
+const check = (name, ok) => {
+  console.log((ok ? "PASS  " : "FAIL  ") + name)
+  if (!ok) missed++
+}
+${countsSection}
 if (stub === "moves") execFileSync("git", ["commit", "--quiet", "--allow-empty", "-m", "moved"])
 const count = skipped.length + (stub === "miscounts" ? 1 : 0)
-console.log((stub === "empty" ? 0 : 3) + " passed, " + (stub === "fails" ? 1 : 0) + " failed" + (count > 0 ? ", " + count + " skipped" : "") + ".")
-process.exitCode = stub === "fails" || stub === "crashes" ? 1 : 0
+console.log((stub === "empty" ? 0 : 3) + " passed, " + (stub === "fails" ? 1 : missed) + " failed" + (count > 0 ? ", " + count + " skipped" : "") + ".")
+process.exitCode = stub === "fails" || stub === "crashes" || missed > 0 ? 1 : 0
 `
   )
   const step = (name, shard, body) => `      - name: ${name}\n        if: matrix.shard == ${shard}\n        ${body}\n`
@@ -58568,6 +58595,37 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
       wrote.push(`stale: the message became\n${kept}`)
     }
     check("ci-receipt: ci:local runs what CI would, amends the last commit with one trailer, and names each section that skipped", wrote.length === 0, wrote.join("\n"))
+    // A `PATH` whose glibc and valgrind say these versions.
+    const hostOf = (glibc, valgrind) => {
+      const bin = fs.mkdtempSync(path.join(scratch, "host-"))
+      for (const [tool, says] of [["getconf", glibc], ["valgrind", valgrind]]) {
+        fs.writeFileSync(path.join(bin, tool), `#!/bin/sh\necho '${says}'\n`, { mode: 0o755 })
+      }
+      return { PATH: `${bin}:${process.env.PATH}` }
+    }
+    const ciHost = hostOf(ciLocal.CI_HOST.glibc, ciLocal.CI_HOST.valgrind)
+    const others = [
+      ["glibc", "glibc 2.39", ciLocal.CI_HOST.valgrind],
+      ["valgrind", ciLocal.CI_HOST.glibc, "valgrind-3.22.0"],
+      ["silent", "", ciLocal.CI_HOST.valgrind],
+    ].map(([name, ...versions]) => [name, hostOf(...versions)])
+    const risen = "FAIL  instructions: no benchmark executes more"
+    const moved = "FAIL  instructions: this runner is the CI_HOST"
+    const outright = (env) => {
+      const { GITHUB_ACTIONS: _, ...rest } = gitEnv
+      const ran = spawnSync(process.execPath, ["tests/run.js", "instructions"], { cwd: repo, encoding: "utf8", env: { ...rest, STUB: "counts", ...env } })
+      return `${ran.status} ${[risen, moved].map((said) => ran.stdout.includes(said)).join(" ")} ${ran.stdout.includes("SKIP")}`
+    }
+    const counted = [
+      ...others.flatMap(([name, env]) => [
+        ...local(`other-${name}`, { stub: "counts", env, want: 0, says: "left to CI: instructions\n  instructions: a count depends on glibc and valgrind: ", rest: ["instructions"] }),
+        ...(outright(env) === "1 true false false" ? [] : [`${name}: a run for no receipt: ${outright(env)}`]),
+        ...(outright({ ...env, GITHUB_ACTIONS: "true" }) === "1 true true false" ? [] : [`${name}: in CI: ${outright({ ...env, GITHUB_ACTIONS: "true" })}`]),
+      ]),
+      ...local("ci-host", { stub: "counts", env: ciHost, want: 1, says: risen }),
+      ...(outright({ ...ciHost, GITHUB_ACTIONS: "true" }) === "1 true false false" ? [] : [`CI's host in CI: ${outright({ ...ciHost, GITHUB_ACTIONS: "true" })}`]),
+    ]
+    check("ci-receipt: ci:local leaves the instruction counts to CI on another glibc or valgrind, and nothing else passes over them", counted.length === 0, counted.join("\n"))
     const hook = path.join(repo, ".git", "hooks", "pre-commit")
     const exclude = path.join(repo, ".git", "info", "exclude")
     // Every tool the command needs but one.

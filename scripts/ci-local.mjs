@@ -430,6 +430,32 @@ export const machineLacks = () => {
   return null
 }
 
+/** What the `test` job's runner reports as its glibc and its valgrind. */
+export const CI_HOST = { glibc: "glibc 2.43", valgrind: "valgrind-3.26.0" }
+
+/**
+ * Why an instruction count taken here is not CI's.
+ *
+ * A count includes what glibc and valgrind add to it (bench/README.md, "Which
+ * environment a count is from"), so on another host a baseline CI meets can
+ * fail and a rise CI refuses can pass. The `instructions` section skips with
+ * this reason in a receipt run, which leaves it to CI, and fails in CI when the
+ * runner itself is no longer `CI_HOST`.
+ *
+ * @returns {string | null} the reason, or null when both versions are CI's
+ */
+export const countsApart = () => {
+  const said = (command, args) =>
+    (spawnSync(command, args, { encoding: "utf8" }).stdout ?? "").trim() || "an unknown version"
+  const here = {
+    glibc: said("getconf", ["GNU_LIBC_VERSION"]),
+    valgrind: said("valgrind", ["--version"]),
+  }
+  return here.glibc === CI_HOST.glibc && here.valgrind === CI_HOST.valgrind
+    ? null
+    : `a count depends on glibc and valgrind: ${here.glibc} and ${here.valgrind} here, ${CI_HOST.glibc} and ${CI_HOST.valgrind} on CI's runner`
+}
+
 /**
  * The commit to check, once nothing about the branch rules a receipt out.
  *

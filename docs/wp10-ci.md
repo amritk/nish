@@ -414,6 +414,13 @@ last commit lacks, files that this clone's own git settings hide from
 `git status` included; what the repository's `.gitignore` files name is not
 looked at.
 
+An instruction count depends on the host's glibc and valgrind
+([`bench/README.md`](../bench/README.md#instruction-counts)). When either is not
+the version in `CI_HOST`, the command does not take the counts: it names
+`instructions` in `rest`, and CI compares them. The section fails in CI when the
+runner is no longer `CI_HOST`, so an image that moves cannot leave the constant
+behind.
+
 **What a receipt covers.** Only the `test` shards, for a change to any file the
 refusals below do not name, `src/` and `runtime/` included. Every other job
 runs as `scope` selects it. With `rest=none` no `test` job is created, unless
