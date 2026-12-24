@@ -4,10 +4,16 @@
 // prefix. The long password and the empty salt sit on no RFC vector and were
 // checked against Python's `hashlib.pbkdf2_hmac`, the four-block key also
 // against OpenSSL. The null checks pin that bad input answers an error and
-// never panics.
+// never panics. Last, every case of Wycheproof's pbkdf2_hmacsha256_test.json.
 import { Suite } from "nish/testing";
 import { pbkdf2HmacSha256 } from "nish/crypto/hmac";
 import { Secret, expose, secret, wipe } from "nish:secret";
+import { fromHex } from "../crypto_x25519/hex";
+import {
+  WYCHEPROOF_PBKDF2_SHA256_TOTAL,
+  WycheproofPbkdf2Case,
+  wycheproofPbkdf2Sha256Cases,
+} from "../crypto_wycheproof/pbkdf2";
 
 const HEX_DIGITS: string = "0123456789abcdef";
 
@@ -34,16 +40,22 @@ const bytesOf = (text: string): u8[] => {
   return out;
 };
 
-/** The derived key in hex, or "null" when there is none. */
-const derive = (password: string, salt: string, iterations: i32, length: i32): string => {
-  const held: Secret<u8[]> = secret(bytesOf(password));
-  const dk: Secret<u8[]> | null = pbkdf2HmacSha256(held, bytesOf(salt), iterations, length);
-  wipe(held);
+/** The derived key in hex, or "null" when there is none. The caller wipes `held`. */
+const deriveHeld = (held: Secret<u8[]>, salt: u8[], iterations: i32, length: i32): string => {
+  const dk: Secret<u8[]> | null = pbkdf2HmacSha256(held, salt, iterations, length);
   if (dk === null) {
     return "null";
   }
   const hex: string = expose(dk, hexOf);
   wipe(dk);
+  return hex;
+};
+
+/** `deriveHeld` of a password and a salt given as text. */
+const derive = (password: string, salt: string, iterations: i32, length: i32): string => {
+  const held: Secret<u8[]> = secret(bytesOf(password));
+  const hex: string = deriveHeld(held, bytesOf(salt), iterations, length);
+  wipe(held);
   return hex;
 };
 
@@ -62,6 +74,34 @@ const keptBy = (iterations: i32): i64 => {
     wipe(dk);
   }
   return kept;
+};
+
+/** Whether a Wycheproof case derives the key upstream lists. */
+const wycheproofHolds = (c: WycheproofPbkdf2Case): boolean => {
+  const length: i32 = toI32(c.dk.length) >> 1;
+  const held: Secret<u8[]> = secret(fromHex(c.password));
+  const holds: boolean = deriveHeld(held, fromHex(c.salt), toI32(c.iterations), length) === c.dk;
+  wipe(held);
+  return holds;
+};
+
+/** Runs every Wycheproof case into `t`: a line for each that does not hold, then one for the count. */
+const wycheproof = (t: Suite): void => {
+  let ran: i32 = 0;
+  let failed: i32 = 0;
+  for (const c of wycheproofPbkdf2Sha256Cases()) {
+    ran += 1;
+    // The file has only valid cases, so any other result is one this run does
+    // not know how to judge.
+    if (c.result !== "valid" || !wycheproofHolds(c)) {
+      failed += 1;
+      t.fail(`wycheproof pbkdf2_hmacsha256 tcId ${c.tcId} (${c.result})`, `not the derived key ${c.dk}`);
+    }
+  }
+  t.ok(
+    `Wycheproof pbkdf2_hmacsha256: ${ran} of ${WYCHEPROOF_PBKDF2_SHA256_TOTAL} cases ran (all valid), ${failed} failed, 0 skipped`,
+    ran === WYCHEPROOF_PBKDF2_SHA256_TOTAL && failed === 0
+  );
 };
 
 /** Runs every check, prints one line each, and answers the exit code. */
@@ -122,6 +162,8 @@ export const pbkdf2Checks = (): i32 => {
   // Each round's digests die in the call that made them, so a thousand
   // rounds keep no more than one does.
   t.eqI64("c=1000 keeps no more arena than c=1", keptBy(toI32(1000)), keptBy(one));
+
+  wycheproof(t);
 
   return t.done();
 };
