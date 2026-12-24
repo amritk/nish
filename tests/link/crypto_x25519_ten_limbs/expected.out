@@ -1,0 +1,7 @@
+PASS  §5.2 first vector
+PASS  §5.2 second vector
+PASS  §5.2 iterated, after 1 iteration
+PASS  §5.2 iterated, after 1,000 iterations
+PASS  x25519 answers what the ten limbs do at the field's edges
+PASS  x25519 answers what the ten limbs do over 200 derived inputs
+x25519 (ten limbs): 6 passed, 0 failed, 0 skipped

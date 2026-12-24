@@ -8700,7 +8700,7 @@ if (dealtHere("performance")) {
     ["examples/hello.ts f64", "NL2140"],
     ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
     // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
-    // x25519.ts:532, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
+    // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
     ["examples/http-get-json.ts f64", "NL2458"],
   ])
   // The walker the gate reads `std/` through reaches a module in a subdirectory,
@@ -20649,6 +20649,9 @@ if (dealtHere("cryptoChecks")) {
   // loop there at every size; the NIST, Wycheproof and library vectors of
   // tests/link/crypto_rsa_sign and tests/link/crypto_rsa_sign_interop answer
   // for it at 2048, 3072 and 4096 bits, which natively take 64-bit digits.
+  // WP41 S2: X25519 takes its ten-limb field there for the same reason, so the
+  // RFC 7748 vectors answer for that field on wasm32. The five-limb field is
+  // not linked there; `ct_asm_x25519`'s wasi build below runs a copy of it.
   for (const [program, what, area] of [
     ["crypto_bcrypt", "the bcrypt vectors", "bcrypt"],
     ["crypto_bcrypt_batch", "the bcrypt batch", "bcrypt"],
@@ -20657,6 +20660,8 @@ if (dealtHere("cryptoChecks")) {
     ["compact_json", "the compact JSON round trip", "compact"],
     ["crypto_rsa_sign", "the RSA signing vectors", "rsa"],
     ["crypto_rsa_sign_interop", "the RSA signing vectors of NIST and other libraries", "rsa"],
+    ["crypto_x25519", "the X25519 vectors", "x25519"],
+    ["crypto_x25519_ten_limbs", "the X25519 ladder on the ten-limb field", "x25519"],
   ]) {
     if (only && ![program, area, "wasi"].some((name) => name.includes(only))) {
       continue
@@ -20681,6 +20686,33 @@ if (dealtHere("cryptoChecks")) {
     } else {
       skip(
         `skipped: link/${program}: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasi build of ${what} is not run`
+      )
+    }
+  }
+
+  // `ct_asm_x25519`'s `main` runs RFC 7748's vectors over its copies of both of
+  // X25519's fields, so its wasi build says what the five-limb one answers where
+  // `mulHigh` is made of 32-bit multiplies.
+  if (!only || ["ct_asm_x25519", "wasi"].some((name) => name.includes(only))) {
+    if (WASI_SYSROOT && has("wasm-ld")) {
+      const dir = path.join(buildDir, "wasi_ct_asm_x25519")
+      const wasm = path.join(dir, "app.wasm")
+      const built = spawnNish(
+        [path.join(casesDir, "ct_asm_x25519.ts"), "-o", `${dir}${path.sep}`, "--link", wasm, "--profile", "wasi"],
+        { cwd: root, encoding: "utf8" }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", wasm], { cwd: root, encoding: "utf8" })
+          : built
+      check(
+        `x25519: the \`--profile wasi\` build of ct_asm_x25519 (sysroot ${WASI_SYSROOT}) answers RFC 7748's vectors on both fields`,
+        ran.status === 0 && ran.stdout === fs.readFileSync(path.join(casesDir, "ct_asm_x25519.out"), "utf8"),
+        shown(ran)
+      )
+    } else {
+      skip(
+        `skipped: ct_asm_x25519: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the five-limb X25519 field is not run on wasm32`
       )
     }
   }
@@ -21648,6 +21680,21 @@ if (dealtHere("cryptoChecks")) {
         "fieldEncodeInto",
         "ladderStep",
         "ladderLoop",
+        "fieldFold51",
+        "fieldMul51",
+        "fieldSquare51",
+        "fieldSquareTimes51",
+        "fieldMulSmall51",
+        "fieldAdd51",
+        "fieldSub51",
+        "fieldSwap51",
+        "fieldLoad64",
+        "fieldDecode51",
+        "fieldStore64",
+        "fieldEncode51",
+        "fieldInvert51",
+        "fieldLadderStep51",
+        "fieldLadderLoop51",
       ].filter((name) => {
         const copy = x25519Body(x25519Fixture, name)
         const want = x25519Body(x25519Module, name)
@@ -21664,6 +21711,40 @@ if (dealtHere("cryptoChecks")) {
         x25519Drifted.length === 0,
         `differs from the module: ${x25519Drifted.join(", ")}`
       )
+
+      // The five-limb field writes into arrays its caller hands it, and the
+      // ladder's are allocated once, before the loop: an allocation in any of
+      // these would run up to 2,550 times a scalar multiplication. Read from
+      // the module's own IR, before LLVM could hide one.
+      {
+        const dir = path.join(buildDir, "x25519-alloc")
+        fs.rmSync(dir, { recursive: true, force: true })
+        const built = spawnNish(
+          [path.join(linkDir, "crypto_x25519", "plain.ts"), "-o", `${dir}${path.sep}`, "--target", "x86_64-unknown-linux-gnu"],
+          { cwd: root, encoding: "utf8" }
+        )
+        const ll = path.join(dir, "x25519.ll")
+        const text = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+        const allocates = /@nish_(?:alloc|arena|array)\w*/
+        const irBody = (name) => text.match(new RegExp(`\\ndefine [^\\n]*@nish\\.${name}\\([\\s\\S]*?\\n\\}\\n`))?.[0]
+        const wrong = [
+          "f25519Fold51",
+          "f25519Mul51",
+          "f25519Square51",
+          "f25519SquareTimes51",
+          "f25519MulSmall51",
+          "f25519Add51",
+          "f25519Sub51",
+          "f25519Swap51",
+          "f25519LadderStep51",
+          "f25519LadderLoop51",
+        ].filter((name) => allocates.test(irBody(name) ?? "@nish_alloc: no such function"))
+        check(
+          "ct_asm: no function of x25519's five-limb ladder loop allocates",
+          built.status === 0 && wrong.length === 0 && allocates.test(irBody("f25519Ladder51") ?? ""),
+          built.status === 0 ? `allocates, or is not in x25519.ll: ${wrong.join(", ")}` : shown(built)
+        )
+      }
 
       // ct_asm_p256's fiat functions are the module's put through the same
       // rewrite: the length guard dropped and each `a[i]` written through
@@ -22057,15 +22138,16 @@ if (dealtHere("cryptoChecks")) {
         }`
       )
 
-      // The two std modules that take their high products from `mulHigh`, as a
+      // The std modules that take their high products from `mulHigh`, as a
       // wasm32 build of a program that imports each one writes them: no i128
-      // in either module's IR, and no `__multi3` in P-256's machine code or in
-      // the tokenizer's `jsonTokEiselLemire`, its one caller of `mulHigh`. The
+      // in a module's IR, and no `__multi3` in P-256's or X25519's machine code
+      // or in the tokenizer's `jsonTokEiselLemire`, its one caller of `mulHigh`. The
       // rest of the tokenizer is not held to it: `integerScan`'s checked i64
       // multiply is an `smul.with.overflow.i64`, which wasm32 lowers to a
       // `__multi3` call, and has nothing to do with `mulHigh`.
       for (const [program, module, symbol] of [
         ["tests/link/crypto_p256/plain.ts", "p256", ""],
+        ["tests/link/crypto_x25519/plain.ts", "x25519", ""],
         ["tests/link/json_enum_string/main.ts", "json-tokenizer", "nish.jsonTokEiselLemire"],
       ]) {
         const dir = path.join(workDir, `wasm32-${module}`)
@@ -22087,6 +22169,16 @@ if (dealtHere("cryptoChecks")) {
             calls ? "\nthe machine code calls __multi3" : ""
           }${lines.length === 0 ? `\nno ${symbol} in the machine code` : ""}`
         )
+        // X25519 keeps its ten-limb field where the wide multiply is not
+        // native, so a wasm32 module does not carry the five-limb one.
+        if (module === "x25519") {
+          const linked = [...new Set(asm.stdout.match(/^nish\.f25519\w*51:/gm) ?? [])]
+          check(
+            "mul_high: for wasm32 std's x25519 module leaves its five-limb field out of the machine code",
+            asm.status === 0 && asm.stdout.includes("nish.x25519") && linked.length === 0,
+            `${asm.stderr}\n${linked.join("\n")}`
+          )
+        }
       }
     }
 

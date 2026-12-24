@@ -6,7 +6,8 @@
 // ten rows out, so `clang -O2` unrolls each), and are read with no branch at
 // all. The `loops` checks read the rolled loops whole, back edge included: the
 // 255-step ladder (`ladderLoopScratch`), the inversion's square chains and the
-// two encodings. Each loop's condition must be public, and nothing secret may
+// two encodings, on the ten-limb field and on the five-limb one (the names
+// ending in 51) a target with a native wide multiply takes. Each loop's condition must be public, and nothing secret may
 // index a load on any pass.
 // ct-check: fieldMul secret=contents
 // ct-check: fieldSquare secret=contents
@@ -24,20 +25,34 @@
 // ct-check: ladderLoopScratch secret=contents loops
 // ct-check: ladderLoopToTopBit secret=contents loops expect=branch
 // ct-check: decodeThroughTable secret=bytes loops expect=load
+// ct-check: fieldMul51 secret=contents
+// ct-check: fieldSquare51 secret=contents
+// ct-check: fieldMulSmall51 secret=contents
+// ct-check: fieldAdd51 secret=contents
+// ct-check: fieldSub51 secret=contents
+// ct-check: fieldSwap51 secret=bit,contents
+// ct-check: fieldDecode51 secret=contents
+// ct-check: fieldEncode51 secret=contents
+// ct-check: fieldLadderStep51Scratch secret=swap,contents
+// ct-check: indexAfterMul51 secret=contents expect=load
+// ct-check: fieldSquareTimes51 secret=contents loops
+// ct-check: fieldInvert51Scratch secret=contents loops
+// ct-check: fieldLadderLoop51Scratch secret=contents loops
 // ct-check: fieldAddUnrolled secret=contents loops expect=noloop
 //
 // **These are copies, not imports.** A case compiles to one module, so the
 // functions of `std/crypto/x25519.ts` are copied here, each under the name of
 // the function it mirrors (`f25519X` as `fieldX`, `f25519Swap` as
-// `condSwap`, `x25519LadderX` as `ladderX`). tests/run.js holds every copy
-// to the module's text: it renames the module's functions so, drops the early
-// `return` on a short array (it guards a public length, but it is a branch),
-// drops comments and blank lines, writes `a[i]` as the `uncheckedGet` or
-// `uncheckedSet` of `nish:unsafe` (a bounds check is a branch too), and
-// requires the result. A module edit the copies miss fails there, not here.
+// `condSwap`, `x25519LadderX` as `ladderX`), the ten-limb field first and the
+// five-limb one after it. tests/run.js holds every copy to the module's text:
+// it renames the module's functions so, drops the early `return` on a short
+// array (it guards a public length, but it is a branch), drops comments and
+// blank lines, writes `a[i]` as the `uncheckedGet` or `uncheckedSet` of
+// `nish:unsafe` (a bounds check is a branch too), and requires the result. A
+// module edit the copies miss fails there, not here.
 //
-// `main` runs the whole of X25519 on the copies, on RFC 7748's vectors, and
-// ct_asm_x25519.out requires every answer.
+// `main` runs the whole of X25519 on the copies of each field, on RFC 7748's
+// vectors, and ct_asm_x25519.out requires every answer.
 
 import { uncheckedGet, uncheckedSet, wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe";
 
@@ -353,10 +368,318 @@ const ladderLoop = (
   condSwap(z2, z3, swap)
 }
 
+// ---- The copies on five limbs ---------------------------------------------------
+// The field `x25519` runs where `mulHigh` is one instruction, x86-64 and
+// AArch64 both, so what the check reads here is what a native build runs. Its
+// products are `mulq`, `mulx` or `umulh` on secret limbs, and it reads no carry
+// back from a comparison.
+
+const F25519_MASK51: u64 = 0x7ffffffffffff
+
+/** `f25519Fold51`. */
+const fieldFold51 = (out: u64[], r0: u64, r1: u64, r2: u64, r3: u64, r4: u64): void => {
+  const s1: u64 = r1 + (r0 >> 51)
+  const s2: u64 = r2 + (s1 >> 51)
+  const s3: u64 = r3 + (s2 >> 51)
+  const s4: u64 = r4 + (s3 >> 51)
+  const s0: u64 = (r0 & F25519_MASK51) + (s4 >> 51) * 19
+  uncheckedSet(out, 0, s0 & F25519_MASK51);
+  uncheckedSet(out, 1, (s1 & F25519_MASK51) + (s0 >> 51));
+  uncheckedSet(out, 2, s2 & F25519_MASK51);
+  uncheckedSet(out, 3, s3 & F25519_MASK51);
+  uncheckedSet(out, 4, s4 & F25519_MASK51);
+}
+
+/** `f25519Mul51`. */
+export const fieldMul51 = (out: u64[], f: u64[], g: u64[]): void => {
+  const a0: u64 = uncheckedGet(f, 0) << 7
+  const a1: u64 = uncheckedGet(f, 1) << 7
+  const a2: u64 = uncheckedGet(f, 2) << 7
+  const a3: u64 = uncheckedGet(f, 3) << 7
+  const a4: u64 = uncheckedGet(f, 4) << 7
+  const b0: u64 = uncheckedGet(g, 0) << 6
+  const b1: u64 = uncheckedGet(g, 1) << 6
+  const b2: u64 = uncheckedGet(g, 2) << 6
+  const b3: u64 = uncheckedGet(g, 3) << 6
+  const b4: u64 = uncheckedGet(g, 4) << 6
+  const w1: u64 = b1 * 19
+  const w2: u64 = b2 * 19
+  const w3: u64 = b3 * 19
+  const w4: u64 = b4 * 19
+  const h0: u64 = mulHigh(a0, b0) + mulHigh(a1, w4) + mulHigh(a2, w3) + mulHigh(a3, w2) + mulHigh(a4, w1)
+  const l0: u64 =
+    ((a0 * b0) >> 13) + ((a1 * w4) >> 13) + ((a2 * w3) >> 13) + ((a3 * w2) >> 13) + ((a4 * w1) >> 13)
+  const h1: u64 = mulHigh(a0, b1) + mulHigh(a1, b0) + mulHigh(a2, w4) + mulHigh(a3, w3) + mulHigh(a4, w2)
+  const l1: u64 =
+    ((a0 * b1) >> 13) + ((a1 * b0) >> 13) + ((a2 * w4) >> 13) + ((a3 * w3) >> 13) + ((a4 * w2) >> 13)
+  const h2: u64 = mulHigh(a0, b2) + mulHigh(a1, b1) + mulHigh(a2, b0) + mulHigh(a3, w4) + mulHigh(a4, w3)
+  const l2: u64 =
+    ((a0 * b2) >> 13) + ((a1 * b1) >> 13) + ((a2 * b0) >> 13) + ((a3 * w4) >> 13) + ((a4 * w3) >> 13)
+  const h3: u64 = mulHigh(a0, b3) + mulHigh(a1, b2) + mulHigh(a2, b1) + mulHigh(a3, b0) + mulHigh(a4, w4)
+  const l3: u64 =
+    ((a0 * b3) >> 13) + ((a1 * b2) >> 13) + ((a2 * b1) >> 13) + ((a3 * b0) >> 13) + ((a4 * w4) >> 13)
+  const h4: u64 = mulHigh(a0, b4) + mulHigh(a1, b3) + mulHigh(a2, b2) + mulHigh(a3, b1) + mulHigh(a4, b0)
+  const l4: u64 =
+    ((a0 * b4) >> 13) + ((a1 * b3) >> 13) + ((a2 * b2) >> 13) + ((a3 * b1) >> 13) + ((a4 * b0) >> 13)
+  fieldFold51(out, l0 + h4 * 19, l1 + h0, l2 + h1, l3 + h2, l4 + h3)
+}
+
+/** `f25519Square51`. */
+export const fieldSquare51 = (out: u64[], f: u64[]): void => {
+  const a0: u64 = uncheckedGet(f, 0) << 7
+  const a1: u64 = uncheckedGet(f, 1) << 7
+  const a2: u64 = uncheckedGet(f, 2) << 7
+  const a3: u64 = uncheckedGet(f, 3) << 7
+  const a4: u64 = uncheckedGet(f, 4) << 7
+  const d0: u64 = a0 << 1
+  const d1: u64 = a1 << 1
+  const d2: u64 = a2 << 1
+  const d3: u64 = a3 << 1
+  const b0: u64 = uncheckedGet(f, 0) << 6
+  const b1: u64 = uncheckedGet(f, 1) << 6
+  const b2: u64 = uncheckedGet(f, 2) << 6
+  const b3: u64 = uncheckedGet(f, 3) << 6
+  const b4: u64 = uncheckedGet(f, 4) << 6
+  const w3: u64 = b3 * 19
+  const w4: u64 = b4 * 19
+  const h0: u64 = mulHigh(a0, b0) + mulHigh(d1, w4) + mulHigh(d2, w3)
+  const l0: u64 = ((a0 * b0) >> 13) + ((d1 * w4) >> 13) + ((d2 * w3) >> 13)
+  const h1: u64 = mulHigh(d0, b1) + mulHigh(d2, w4) + mulHigh(a3, w3)
+  const l1: u64 = ((d0 * b1) >> 13) + ((d2 * w4) >> 13) + ((a3 * w3) >> 13)
+  const h2: u64 = mulHigh(d0, b2) + mulHigh(a1, b1) + mulHigh(d3, w4)
+  const l2: u64 = ((d0 * b2) >> 13) + ((a1 * b1) >> 13) + ((d3 * w4) >> 13)
+  const h3: u64 = mulHigh(d0, b3) + mulHigh(d1, b2) + mulHigh(a4, w4)
+  const l3: u64 = ((d0 * b3) >> 13) + ((d1 * b2) >> 13) + ((a4 * w4) >> 13)
+  const h4: u64 = mulHigh(d0, b4) + mulHigh(d1, b3) + mulHigh(a2, b2)
+  const l4: u64 = ((d0 * b4) >> 13) + ((d1 * b3) >> 13) + ((a2 * b2) >> 13)
+  fieldFold51(out, l0 + h4 * 19, l1 + h0, l2 + h1, l3 + h2, l4 + h3)
+}
+
+/** `f25519SquareTimes51`. */
+export const fieldSquareTimes51 = (out: u64[], f: u64[], n: i32): void => {
+  fieldSquare51(out, f)
+  for (let i: i32 = 1; i < n; i++) {
+    fieldSquare51(out, out)
+  }
+}
+
+/** `f25519MulSmall51`. */
+export const fieldMulSmall51 = (out: u64[], f: u64[]): void => {
+  const by: u64 = 486660
+  const a0: u64 = uncheckedGet(f, 0) << 11
+  const a1: u64 = uncheckedGet(f, 1) << 11
+  const a2: u64 = uncheckedGet(f, 2) << 11
+  const a3: u64 = uncheckedGet(f, 3) << 11
+  const a4: u64 = uncheckedGet(f, 4) << 11
+  const h0: u64 = mulHigh(a0, by)
+  const l0: u64 = (a0 * by) >> 13
+  const h1: u64 = mulHigh(a1, by)
+  const l1: u64 = (a1 * by) >> 13
+  const h2: u64 = mulHigh(a2, by)
+  const l2: u64 = (a2 * by) >> 13
+  const h3: u64 = mulHigh(a3, by)
+  const l3: u64 = (a3 * by) >> 13
+  const h4: u64 = mulHigh(a4, by)
+  const l4: u64 = (a4 * by) >> 13
+  fieldFold51(out, l0 + h4 * 19, l1 + h0, l2 + h1, l3 + h2, l4 + h3)
+}
+
+/** `f25519Add51`. */
+export const fieldAdd51 = (out: u64[], f: u64[], g: u64[]): void => {
+  for (let i: i32 = 0; i < 5; i++) {
+    uncheckedSet(out, i, uncheckedGet(f, i) + uncheckedGet(g, i));
+  }
+}
+
+/** `f25519Sub51`. */
+export const fieldSub51 = (out: u64[], f: u64[], g: u64[]): void => {
+  uncheckedSet(out, 0, uncheckedGet(f, 0) + 0xfffffffffffda - uncheckedGet(g, 0));
+  for (let i: i32 = 1; i < 5; i++) {
+    uncheckedSet(out, i, uncheckedGet(f, i) + 0xffffffffffffe - uncheckedGet(g, i));
+  }
+}
+
+/** `f25519Swap51`. */
+export const fieldSwap51 = (f: u64[], g: u64[], bit: u64): void => {
+  const zero: u64 = 0
+  const mask: u64 = zero - bit
+  for (let i: i32 = 0; i < 5; i++) {
+    const x: u64 = mask & (uncheckedGet(f, i) ^ uncheckedGet(g, i))
+    uncheckedSet(f, i, uncheckedGet(f, i) ^ x);
+    uncheckedSet(g, i, uncheckedGet(g, i) ^ x);
+  }
+}
+
+/** `f25519Load64`. */
+const fieldLoad64 = (bytes: u8[], at: i32): u64 => {
+  let word: u64 = 0
+  for (let i: i32 = 0; i < 8; i++) {
+    word = word | (toU64(uncheckedGet(bytes, at + i)) << toU64(8 * i))
+  }
+  return word
+}
+
+/** `f25519Decode51`. */
+export const fieldDecode51 = (f: u64[], bytes: u8[]): void => {
+  const w0: u64 = fieldLoad64(bytes, 0)
+  const w1: u64 = fieldLoad64(bytes, 8)
+  const w2: u64 = fieldLoad64(bytes, 16)
+  const w3: u64 = fieldLoad64(bytes, 24)
+  uncheckedSet(f, 0, w0 & F25519_MASK51);
+  uncheckedSet(f, 1, ((w0 >> 51) | (w1 << 13)) & F25519_MASK51);
+  uncheckedSet(f, 2, ((w1 >> 38) | (w2 << 26)) & F25519_MASK51);
+  uncheckedSet(f, 3, ((w2 >> 25) | (w3 << 39)) & F25519_MASK51);
+  uncheckedSet(f, 4, (w3 >> 12) & F25519_MASK51);
+}
+
+/** `f25519Store64`. */
+const fieldStore64 = (out: u8[], at: i32, word: u64): void => {
+  for (let i: i32 = 0; i < 8; i++) {
+    uncheckedSet(out, at + i, toU8((word >> toU64(8 * i)) & 0xff));
+  }
+}
+
+/** `f25519Encode51`. */
+export const fieldEncode51 = (out: u8[], f: u64[]): void => {
+  let q: u64 = (uncheckedGet(f, 0) + 19) >> 51
+  q = (uncheckedGet(f, 1) + q) >> 51
+  q = (uncheckedGet(f, 2) + q) >> 51
+  q = (uncheckedGet(f, 3) + q) >> 51
+  q = (uncheckedGet(f, 4) + q) >> 51
+  const s0: u64 = uncheckedGet(f, 0) + q * 19
+  const s1: u64 = uncheckedGet(f, 1) + (s0 >> 51)
+  const s2: u64 = uncheckedGet(f, 2) + (s1 >> 51)
+  const s3: u64 = uncheckedGet(f, 3) + (s2 >> 51)
+  const s4: u64 = uncheckedGet(f, 4) + (s3 >> 51)
+  const h0: u64 = s0 & F25519_MASK51
+  const h1: u64 = s1 & F25519_MASK51
+  const h2: u64 = s2 & F25519_MASK51
+  const h3: u64 = s3 & F25519_MASK51
+  const h4: u64 = s4 & F25519_MASK51
+  fieldStore64(out, 0, h0 | (h1 << 51))
+  fieldStore64(out, 8, (h1 >> 13) | (h2 << 38))
+  fieldStore64(out, 16, (h2 >> 26) | (h3 << 25))
+  fieldStore64(out, 24, (h3 >> 39) | (h4 << 12))
+}
+
+/** `f25519Invert51`. */
+const fieldInvert51 = (
+  out: u64[],
+  z: u64[],
+  z11: u64[],
+  e2: u64[],
+  e5: u64[],
+  e10: u64[],
+  e50: u64[],
+  t: u64[]
+): void => {
+  fieldSquare51(out, z)
+  fieldMul51(e2, out, z)
+  fieldSquareTimes51(t, out, 2)
+  fieldMul51(z11, t, e2)
+  fieldSquareTimes51(t, e2, 2)
+  fieldMul51(t, t, e2)
+  fieldSquare51(t, t)
+  fieldMul51(e5, t, z)
+  fieldSquareTimes51(t, e5, 5)
+  fieldMul51(e10, t, e5)
+  fieldSquareTimes51(t, e10, 10)
+  fieldMul51(out, t, e10)
+  fieldSquareTimes51(t, out, 20)
+  fieldMul51(out, t, out)
+  fieldSquareTimes51(t, out, 10)
+  fieldMul51(e50, t, e10)
+  fieldSquareTimes51(t, e50, 50)
+  fieldMul51(out, t, e50)
+  fieldSquareTimes51(t, out, 100)
+  fieldMul51(out, t, out)
+  fieldSquareTimes51(t, out, 50)
+  fieldMul51(out, t, e50)
+  fieldSquareTimes51(t, out, 5)
+  fieldMul51(out, t, z11)
+}
+
+/** `f25519LadderStep51`. */
+const fieldLadderStep51 = (
+  x2: u64[],
+  z2: u64[],
+  x3: u64[],
+  z3: u64[],
+  u: u64[],
+  swap: u64,
+  a: u64[],
+  aa: u64[],
+  b: u64[],
+  bb: u64[],
+  e: u64[],
+  c: u64[],
+  d: u64[],
+  da: u64[],
+  cb: u64[],
+  t: u64[]
+): void => {
+  fieldSwap51(x2, x3, swap)
+  fieldSwap51(z2, z3, swap)
+  fieldAdd51(a, x2, z2)
+  fieldSquare51(aa, a)
+  fieldSub51(b, x2, z2)
+  fieldSquare51(bb, b)
+  fieldSub51(e, aa, bb)
+  fieldAdd51(c, x3, z3)
+  fieldSub51(d, x3, z3)
+  fieldMul51(da, d, a)
+  fieldMul51(cb, c, b)
+  fieldAdd51(t, da, cb)
+  fieldSquare51(x3, t)
+  fieldSub51(t, da, cb)
+  fieldSquare51(t, t)
+  fieldMul51(z3, u, t)
+  fieldMul51(x2, aa, bb)
+  fieldMulSmall51(t, e)
+  fieldAdd51(t, aa, t)
+  fieldMul51(z2, e, t)
+}
+
+/** `f25519LadderLoop51`. */
+const fieldLadderLoop51 = (
+  x2: u64[],
+  z2: u64[],
+  x3: u64[],
+  z3: u64[],
+  u: u64[],
+  k: u8[],
+  a: u64[],
+  aa: u64[],
+  b: u64[],
+  bb: u64[],
+  e: u64[],
+  c: u64[],
+  d: u64[],
+  da: u64[],
+  cb: u64[],
+  t: u64[]
+): void => {
+  let swap: u64 = 0
+  for (let byte: i32 = 31; byte >= 0; byte--) {
+    for (let shift: i32 = 7; shift >= 0; shift--) {
+      if (byte === 31 && shift === 7) {
+        continue
+      }
+      const bit: u64 = toU64(uncheckedGet(k, byte) >> toU8(shift)) & 1
+      swap = swap ^ bit
+      fieldLadderStep51(x2, z2, x3, z3, u, swap, a, aa, b, bb, e, c, d, da, cb, t)
+      swap = bit
+    }
+  }
+  fieldSwap51(x2, x3, swap)
+  fieldSwap51(z2, z3, swap)
+}
+
 // ---- The checked ladder ---------------------------------------------------------
-// `ladderStep` and `ladderLoop` take their scratch as ten more arrays, past the
-// six parameters the check can place in registers, so these call them on
-// scratch of their own stack, as `x25519Ladder` does. The check follows the call.
+// The ladder's step and loop, and the five-limb inversion, take their scratch as
+// more arrays, past the six parameters the check can place in registers, so
+// these call them on scratch of their own stack, as `x25519Ladder` and
+// `f25519Ladder51` do. The check follows the call.
 
 export const ladderStepScratch = (x2: i64[], z2: i64[], x3: i64[], z3: i64[], u: i64[], swap: i64): void => {
   const a: i64[] = new Array<i64>(10)
@@ -386,6 +709,58 @@ export const ladderLoopScratch = (x2: i64[], z2: i64[], x3: i64[], z3: i64[], u:
   ladderLoop(x2, z2, x3, z3, u, k, a, aa, b, bb, e, c, d, da, cb, t)
 }
 
+export const fieldLadderStep51Scratch = (
+  x2: u64[],
+  z2: u64[],
+  x3: u64[],
+  z3: u64[],
+  u: u64[],
+  swap: u64
+): void => {
+  const a: u64[] = new Array<u64>(5)
+  const aa: u64[] = new Array<u64>(5)
+  const b: u64[] = new Array<u64>(5)
+  const bb: u64[] = new Array<u64>(5)
+  const e: u64[] = new Array<u64>(5)
+  const c: u64[] = new Array<u64>(5)
+  const d: u64[] = new Array<u64>(5)
+  const da: u64[] = new Array<u64>(5)
+  const cb: u64[] = new Array<u64>(5)
+  const t: u64[] = new Array<u64>(5)
+  fieldLadderStep51(x2, z2, x3, z3, u, swap, a, aa, b, bb, e, c, d, da, cb, t)
+}
+
+export const fieldLadderLoop51Scratch = (
+  x2: u64[],
+  z2: u64[],
+  x3: u64[],
+  z3: u64[],
+  u: u64[],
+  k: u8[]
+): void => {
+  const a: u64[] = new Array<u64>(5)
+  const aa: u64[] = new Array<u64>(5)
+  const b: u64[] = new Array<u64>(5)
+  const bb: u64[] = new Array<u64>(5)
+  const e: u64[] = new Array<u64>(5)
+  const c: u64[] = new Array<u64>(5)
+  const d: u64[] = new Array<u64>(5)
+  const da: u64[] = new Array<u64>(5)
+  const cb: u64[] = new Array<u64>(5)
+  const t: u64[] = new Array<u64>(5)
+  fieldLadderLoop51(x2, z2, x3, z3, u, k, a, aa, b, bb, e, c, d, da, cb, t)
+}
+
+export const fieldInvert51Scratch = (out: u64[], z: u64[]): void => {
+  const z11: u64[] = new Array<u64>(5)
+  const e2: u64[] = new Array<u64>(5)
+  const e5: u64[] = new Array<u64>(5)
+  const e10: u64[] = new Array<u64>(5)
+  const e50: u64[] = new Array<u64>(5)
+  const t: u64[] = new Array<u64>(5)
+  fieldInvert51(out, z, z11, e2, e5, e10, e50, t)
+}
+
 // ---- Written to fail --------------------------------------------------------
 
 // A multiply into an array on this function's own stack, then a table read at
@@ -395,6 +770,14 @@ export const indexAfterMul = (f: i64[], g: i64[], table: i64[]): i64 => {
   const h: i64[] = new Array<i64>(10)
   fieldMul(h, f, g)
   return uncheckedGet(table, toI32(uncheckedGet(h, 0) & toI64(7)))
+}
+
+// The same after a five-limb multiply: the table is read at a limb that a high
+// product and a fold made.
+export const indexAfterMul51 = (f: u64[], g: u64[], table: u64[]): u64 => {
+  const h: u64[] = new Array<u64>(5)
+  fieldMul51(h, f, g)
+  return uncheckedGet(table, toI32(uncheckedGet(h, 1) & 7))
 }
 
 // A ladder whose loop stops at the scalar's highest set bit: the loop runs a
@@ -474,6 +857,32 @@ const ladder = (scalar: u8[], uBytes: u8[]): u8[] => {
   return fieldEncode(x2)
 }
 
+/** `f25519Ladder51`, on the clamped copy `x25519` makes. */
+const ladder51 = (scalar: u8[], uBytes: u8[]): u8[] => {
+  const k: u8[] = new Array<u8>(32)
+  for (let i: i32 = 0; i < 32; i++) {
+    uncheckedSet(k, i, uncheckedGet(scalar, i));
+  }
+  uncheckedSet(k, 0, uncheckedGet(k, 0) & toU8(248));
+  uncheckedSet(k, 31, (uncheckedGet(k, 31) & toU8(127)) | toU8(64));
+  const u: u64[] = new Array<u64>(5)
+  const x2: u64[] = new Array<u64>(5)
+  const z2: u64[] = new Array<u64>(5)
+  const x3: u64[] = new Array<u64>(5)
+  const z3: u64[] = new Array<u64>(5)
+  const inverse: u64[] = new Array<u64>(5)
+  fieldDecode51(u, uBytes)
+  fieldDecode51(x3, uBytes)
+  uncheckedSet(x2, 0, 1);
+  uncheckedSet(z3, 0, 1);
+  fieldLadderLoop51Scratch(x2, z2, x3, z3, u, k)
+  fieldInvert51Scratch(inverse, z2)
+  fieldMul51(x2, x2, inverse)
+  const out: u8[] = new Array<u8>(32)
+  fieldEncode51(out, x2)
+  return out
+}
+
 const HEX_DIGITS: string = "0123456789abcdef"
 
 const hexNibble = (code: i32): i32 => (code <= 57 ? code - 48 : code - 87)
@@ -512,13 +921,13 @@ const check = (label: string, got: string, want: string): i32 => {
 }
 
 /** RFC 7748 §5.2's iterated vector on the copies: k = u = 9, then (k, u) = (X25519(k, u), k). */
-const iterate = (times: i32): string => {
+const iterate = (times: i32, five: boolean): string => {
   let k: u8[] = new Array<u8>(32)
   uncheckedSet(k, 0, toU8(9));
   let u: u8[] = new Array<u8>(32)
   uncheckedSet(u, 0, toU8(9));
   for (let i: i32 = 0; i < times; i++) {
-    const next: u8[] = ladder(k, u)
+    const next: u8[] = five ? ladder51(k, u) : ladder(k, u)
     u = k
     k = next
   }
@@ -567,7 +976,50 @@ export const main = (): i32 => {
     failed +
     check(
       "RFC 7748 §5.2 iterated 1,000 times",
-      iterate(1000),
+      iterate(1000, false),
+      "684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51"
+    )
+  failed =
+    failed +
+    check(
+      "five limbs: RFC 7748 §5.2 first vector",
+      toHex(
+        ladder51(
+          fromHex("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244ba449ac4"),
+          fromHex("e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c")
+        )
+      ),
+      "c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552"
+    )
+  failed =
+    failed +
+    check(
+      "five limbs: RFC 7748 §5.2 second vector",
+      toHex(
+        ladder51(
+          fromHex("4b66e9d4d1b4673c5ad22691957d6af5c11b6421e0ea01d42ca4169e7918ba0d"),
+          fromHex("e5210f12786811d3f4b7959d0538ae2c31dbe7106fc03c3efc4cd549c715a493")
+        )
+      ),
+      "95cbde9476e8907d7aade45cb4b873f88b595a68799fa152e6f8f7647aac7957"
+    )
+  failed =
+    failed +
+    check(
+      "five limbs: RFC 7748 §6.1 Alice's public key",
+      toHex(
+        ladder51(
+          fromHex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"),
+          fromHex("0900000000000000000000000000000000000000000000000000000000000000")
+        )
+      ),
+      "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+    )
+  failed =
+    failed +
+    check(
+      "five limbs: RFC 7748 §5.2 iterated 1,000 times",
+      iterate(1000, true),
       "684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51"
     )
   return failed
