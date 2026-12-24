@@ -5446,20 +5446,21 @@ if (dealtHere("fnref")) {
       `${shown(built)}\n${text}`
     )
   }
-  // §4.4: no reference call leaks. Each program runs at 1000x and 10000x its
+  // §4.4: no reference call leaks. Each program runs at 1000x and 100000x its
   // loop length (`new P(i % 8)` keeps its sums in range) for its peak resident
   // set. `fnref_place_set` and the half of `fnref_escape_join` that calls
   // through the set that keeps nothing must peak alike; the half that calls
   // `slot.use`, whose set keeps `p`, grows the arena as a direct call of
   // `keepIt` does, so it is pinned to that direct call instead. Each check
   // bounds growth only: the second peak may not reach 128 KB over the first.
-  // Linux counts a process's resident pages in batches of 32 per CPU, so
-  // 128 KB is the step a reading moves by when a leak takes one more arena
-  // chunk (64 KB). A leak only raises the second peak, so a second peak lower
-  // than the first passes.
+  // Linux moves a process's resident-page count in steps of 32 pages, or of
+  // twice the CPU count from 17 CPUs up, so with 4 KB pages 128 KB is the
+  // least a reading moves by when a leak takes one more arena chunk (64 KB). A
+  // leak only raises the second peak, so a second peak lower than the first
+  // passes.
   //
-  // One reading can be a whole batch out either way: address randomisation
-  // moves a program across a batch's edge, and a move to another CPU leaves
+  // One reading can be a whole step out either way: address randomisation
+  // moves a program across a step's edge, and a move to another CPU leaves
   // part of the count behind. So each program is built once and run
   // `PEAK_RUNS` times, on one CPU with randomisation off where the host has
   // `setarch` and `taskset`, and the lowest reading is its peak. The lowest
@@ -5502,43 +5503,50 @@ if (dealtHere("fnref")) {
       `peak ${few.kb} KB and ${many.kb} KB\n${rssBuilt.stderr}${few.detail}\n${many.detail}`
     )
   flat(
-    "fnref_place_set: 10x the loop peaks where 1x does",
+    "fnref_place_set: 100x the loop peaks where 1x does",
     peakOf("place_set_1x", scaled("fnref_place_set", 9, 1000)),
-    peakOf("place_set_10x", scaled("fnref_place_set", 9, 10000))
+    peakOf("place_set_100x", scaled("fnref_place_set", 9, 100000))
   )
   // WP51 stage 2: the same loop through an argument, a nullable element and
   // a `Map` value.
   for (const variant of ["arg", "nullable", "map"]) {
     flat(
-      `fnref_place_set_${variant}: 10x the loop peaks where 1x does`,
+      `fnref_place_set_${variant}: 100x the loop peaks where 1x does`,
       peakOf(`place_set_${variant}_1x`, scaled(`fnref_place_set_${variant}`, 9, 1000)),
-      peakOf(`place_set_${variant}_10x`, scaled(`fnref_place_set_${variant}`, 9, 10000))
+      peakOf(`place_set_${variant}_100x`, scaled(`fnref_place_set_${variant}`, 9, 100000))
     )
   }
   const keepless = (t) => t.replace(/\n\s*sum = sum \+ slot\.use\(new P\(i\), k\)/, "")
   flat(
-    "fnref_escape_join: 10x the loop through the set that keeps nothing peaks where 1x does",
+    "fnref_escape_join: 100x the loop through the set that keeps nothing peaks where 1x does",
     peakOf("escape_join_1x", scaled("fnref_escape_join", 4, 1000, keepless)),
-    peakOf("escape_join_10x", scaled("fnref_escape_join", 4, 10000, keepless))
+    peakOf("escape_join_100x", scaled("fnref_escape_join", 4, 100000, keepless))
   )
   const direct = (t) => t.replace("slot.use(new P(i), k)", "keepIt(new P(i), k)")
   flat(
-    "fnref_escape_join: at 10x, the call through the keeping set peaks where a direct call of `keepIt` does",
-    peakOf("escape_join_direct", scaled("fnref_escape_join", 4, 10000, direct)),
-    peakOf("escape_join_10x_keep", scaled("fnref_escape_join", 4, 10000))
+    "fnref_escape_join: at 100x, the call through the keeping set peaks where a direct call of `keepIt` does",
+    peakOf("escape_join_direct", scaled("fnref_escape_join", 4, 100000, direct)),
+    peakOf("escape_join_100x_keep", scaled("fnref_escape_join", 4, 100000))
   )
-  // The controls: `fnref_place_set` made to keep an object on every pass, and
-  // on every fourth, which is two arena chunks more over the longer loop. The
-  // second needs the steady readings. One chunk more reads as 128 KB exactly,
-  // so a reading a few pages short would fail it by chance.
+  // The controls: `fnref_place_set` made to keep an object, 8 bytes, on every
+  // pass and on every fourth. A reading can hide a step at each length, so a
+  // control that grows by less than two steps over the bound proves nothing on
+  // this host and is skipped: with 4 KB pages, from about 100 CPUs up.
+  const pageKb = Number(spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8" }).stdout) / 1024
+  const stepKb = Math.max(32, 2 * os.cpus().length) * pageKb
   const leaky = (every) => (t) =>
     t.replace("    i = i + 1", `    if (i % ${every} === 0) sum = sum + keepIt(new P(i), k)\n    i = i + 1`)
-  if (!steady) skip("fnref_place_set, a leak on 1 pass in 4: `setarch -R taskset` does not run here")
-  for (const every of steady ? [1, 4] : [1]) {
+  for (const every of [1, 4]) {
+    const label = `fnref_place_set: a leak on 1 pass in ${every} is reported as growing`
+    const leakKb = (9 * (100000 - 1000) * 8) / every / 1024
+    if (!(leakKb >= 128 + 2 * stepKb)) {
+      skip(`${label}: it grows by ${Math.floor(leakKb)} KB, too little where a reading moves by ${stepKb} KB`)
+      continue
+    }
     flat(
-      `fnref_place_set: a leak on 1 pass in ${every} is reported as growing`,
+      label,
       peakOf(`place_set_leak${every}_1x`, scaled("fnref_place_set", 9, 1000, leaky(every))),
-      peakOf(`place_set_leak${every}_10x`, scaled("fnref_place_set", 9, 10000, leaky(every))),
+      peakOf(`place_set_leak${every}_100x`, scaled("fnref_place_set", 9, 100000, leaky(every))),
       true
     )
   }
