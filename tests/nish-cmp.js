@@ -35163,6 +35163,41 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // #3865: the four link cases of the TLS, certificate, JWT and Postgres checks are new, so they meet the std/crypto and std/net changes since the last release for the first time.
+  {
+    program: "tests/link/std_postgres_sslmode/main.ts",
+    file: "exit",
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: it reads `PG_TARGET_BAD_SSLMODE`, which the reference's nish/net/postgres does not export, so only the candidate compiles it",
+  },
+  ...["jwt.ll", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_jwt_reuse/main.ts",
+    file,
+    changelog: "TLS, certificate, JWT and Postgres checks follow their documented rules",
+    why: "a case new in this change: `JwtVerifier` gains the private method `clearClaims`, which jwt.ll defines and main.ll declares, so the lines after it move",
+  })),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "a case new in this change that imports std/crypto: the reference ships the older one, whose secret-handling functions do not run between `ditEnter` and `ditLeave`, so these modules define or declare the body functions between them and their attribute groups renumber",
+    {
+      "tests/link/crypto_jwt_reuse/main.ts": ["ct.ll", "hmac.ll", "p384.ll"],
+      "tests/link/crypto_pki_dns_constraint/main.ts": ["ct.ll", "hmac.ll", "p384.ll", "rsa-sign.ll"],
+      "tests/link/net_tls_psk_many/main.ts": [
+        "bytes.ll",
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "main.ll",
+        "mlkem.ll",
+        "net_tls_common_client.ll",
+        "net_tls_record_common_client.ll",
+        "net_tls_resume_client.ll",
+        "record.ll",
+        "rsa-sign.ll",
+        "server.ll",
+        "tls.ll",
+      ],
+    }
+  ),
 ]
 
 /**
