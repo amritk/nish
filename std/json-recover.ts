@@ -189,6 +189,14 @@ export const jsonRecoverErrorName = (code: i32): string => {
 /** Whether the byte `b` is in no character's UTF-8. */
 const inNoCharacter = (b: i32): boolean => b === 0xc0 || b === 0xc1 || b > 0xf4
 
+/** A byte that may follow the first byte `b` of a character. */
+const follower = (b: i32): i32 => {
+  if (b === 0xe0) {
+    return 0xa0
+  }
+  return b === 0xf0 ? 0x90 : 0x80
+}
+
 /**
  * Reads broken JSON texts, one after another. Keeps its scratch, in private
  * fields, from one read to the next; use `read`, the two settings before it
@@ -329,7 +337,7 @@ export class JsonRecoverReader {
       }
       all.push(toU8(b))
       if (b >= 0xc2) {
-        all.push(b === 0xe0 ? 0xa0 : b === 0xf0 ? 0x90 : 0x80)
+        all.push(toU8(follower(b)))
       }
       if (b >= 0xe0) {
         all.push(0x80)
