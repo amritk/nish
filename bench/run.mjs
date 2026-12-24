@@ -1190,6 +1190,10 @@ const STD_COUNTED = [
     what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
   },
   {
+    name: "std-json-recover",
+    what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
+  },
+  {
     name: "std-release",
     what: "release base and tag checks, the update cache's parse and freshness, and version compares",
   },
