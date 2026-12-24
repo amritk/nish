@@ -3082,8 +3082,8 @@ const regionFunctionRemedy = (ctx: CheckContext, name: string, fn: FunctionSig, 
   const copied = isNumeric(answer) || answer === T_BOOL || ctx.table.isEnum(answer)
   return called && copied && ctx.arrowFns.length === 1 && ctx.typeBindings.size() === 0
     ? `a call of \`${name}\` can be made outside the arrow instead, when its arguments exist there and it makes no ` +
-        "child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument, in one object with whatever " +
-        `is handed in there already; any other use of \`${name}\` has to stay outside the arrow`
+        "child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument; " +
+        `any other use of \`${name}\` has to stay outside the arrow`
     : `whatever uses \`${name}\` has to be done in the function it belongs to, outside the arrow`
 }
 
