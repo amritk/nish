@@ -299,7 +299,7 @@ The compile and link steps that client entries already use move into a shared he
 
 ## WP97 S6 — the Nish store, with React, Vue and Solid bindings
 
-**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store-react.mjs`, `runtime/store-react.d.ts`, `runtime/store-vue.mjs`, `runtime/store-vue.d.ts`, `runtime/store-solid.mjs`, `runtime/store-solid.d.ts`, `package.json`, `package-lock.json`
+**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store-react.mjs`, `runtime/store-react.d.ts`, `runtime/store-vue.mjs`, `runtime/store-vue.d.ts`, `runtime/store-solid.mjs`, `runtime/store-solid.d.ts`, `package.json`, `package-lock.json`, `biome.json`
 
 ```ts
 // the module nish/vite generates for a wasm entry gains:
