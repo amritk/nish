@@ -56,6 +56,15 @@ Each capability `main` does not reach is withheld:
 | `process.spawn` | starting a program or forking a process (threads are fine), and executing a file |
 | `net` | creating, connecting, binding and accepting sockets, and every io_uring call (reaching it lets a ring listener use the rings made for it at start; see [Ring listeners](#ring-listeners)) |
 
+<a id="when-main-calls-c"></a>
+**When `main` calls C.** The compiler cannot see what C code does. So when
+`main` calls C (`ffi`), each of these four that the program's allow list names
+counts as reached, everywhere on this page, with the directory the list gives
+it if it gives one. The list is `--allow`, or `allow` under
+`nish.capabilities` in the root `package.json`; with both, a capability counts
+only when both name it, and one that is denied never counts. When `main` does
+not call C, naming a capability in the list does not make it reached.
+
 Reaching `process.spawn` grants back executing, reading and device `ioctl`s
 on every file beneath `/`, since a child has to load its program and
 libraries. So a program that reaches `process.spawn` can read any file the
@@ -378,11 +387,10 @@ The programs yours starts are held to the same sandbox. When `main` reaches
 directory, they cannot make an io_uring ring: `io_uring_setup` and
 `io_uring_register` fail with `EPERM`. A program that falls back to ordinary
 calls when io_uring is refused goes on without it; one that does not, fails.
-To run such a program, `main` itself must reach `fs.write` for every
-directory. Adding `fs.write` to `--allow` is not enough: the list says what
-`main` may reach, and it widens the sandbox only when `main` calls C (`ffi`).
+To run such a program, `main` must reach `fs.write` for every directory.
 When `main` does not reach `net`, a program that tries io_uring is ended with
-`SIGSYS`.
+`SIGSYS`. What counts as reached, and when `--allow` adds to it, is under
+[When `main` calls C](#when-main-calls-c).
 
 ## When the sandbox cannot be applied
 
