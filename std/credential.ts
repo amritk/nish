@@ -773,9 +773,13 @@ export class CredentialStore {
     // writer that is killed, or whose second write fails, can leave a name
     // with no file, and never the reverse.
     for (const entry of entries) {
-      const name: string = nameOf(entry)
-      if (entry.startsWith(KEYCHAIN_PREFIX) || inspect(`${this.dir}/${name}`, KIND_FILE) !== PATH_MISSING) {
-        out.push(accountOf(name))
+      if (toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX)) {
+        out.push(accountOf(entry.slice(9)))
+      } else if (
+        toI32(entry.length) >= 5 &&
+        inspect(`${this.dir}/${entry.slice(5)}`, KIND_FILE) !== PATH_MISSING
+      ) {
+        out.push(accountOf(entry.slice(5)))
       }
     }
     this.finish(CRED_OK, "")
