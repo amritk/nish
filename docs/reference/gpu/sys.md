@@ -431,7 +431,7 @@ How many reports found the device's ring full.
 
 <scalar-card title="nishgfx_​event_​read" icon="phosphor/regular/function" href="#nishgfx_event_read">
 
-Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a wheel's or a motion's delta rounded, a gamepad axis's raw value), width and height.
+Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in dx for a mouse button SDL made from a finger), width and height.
 
 </scalar-card>
 
@@ -2322,8 +2322,9 @@ the count since the device was made
 
 Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
 button, modifiers, then x and y rounded to whole pixels, dx and dy (a
-wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
-height. It is nishgfx_event_next() for a caller that has no struct layout.
+mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
+whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
+dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
 
 ```ts
 const nishgfx_event_read: (
@@ -5367,7 +5368,7 @@ The window moved to another display, whose refresh rate may differ.
 
 `NISHGFX_EVENT_KEY_DOWN: i32`
 
-A key went down: `button` is 1 for SDL's key repeat, else 0.
+A key went down: `button` is 1 for SDL's key repeat, else 0, and `dx` its scancode.
 
 </scalar-card>
 
@@ -5375,7 +5376,7 @@ A key went down: `button` is 1 for SDL's key repeat, else 0.
 
 `NISHGFX_EVENT_KEY_UP: i32`
 
-A key came up.
+A key came up: `dx` is its scancode.
 
 </scalar-card>
 
@@ -5391,7 +5392,7 @@ A mouse button went down.
 
 `NISHGFX_EVENT_MOUSE_MOVE: i32`
 
-The pointer moved.
+The pointer moved: `dx` and `dy` are the motion in 1/256 of the mouse's own pixels, whatever the density.
 
 </scalar-card>
 

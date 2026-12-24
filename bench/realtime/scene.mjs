@@ -49,12 +49,9 @@ export const commits = process.env.NISH_BENCH_BUILDS ? Object.keys(BUILDS) : rac
 const HTML = `<!doctype html>
 <meta charset="utf-8">
 <title>scene</title>
-<style>html, body { margin: 0 } canvas { display: block; width: 1920px; height: 1080px }</style>
+<style>html, body { margin: 0 } canvas { display: block; width: 100vw; height: 100vh }</style>
 <canvas id="screen" width="1920" height="1080"></canvas>
 <script type="module">
-if (location.search === "?small") {
-  document.getElementById("screen").style.cssText = "width: 192px; height: 108px"
-}
 const next = globalThis.requestAnimationFrame.bind(globalThis)
 window.times = []
 window.replays = []
@@ -158,17 +155,22 @@ export const buildScene = (candidate) => {
 }
 
 /**
+ * `openScene`'s options for a row about waiting: the look at each submit, on a
+ * canvas so small that a software GPU's drawing does not hide the wait.
+ */
+export const LOOKED = { submits: "looked", viewport: { width: 640, height: 360 } }
+
+/**
  * Opens the scene of `candidate`'s checkout, waits until it draws, and answers
  * what `openPage` does with `counts` and `nextFrames`: a function that reads the
  * scene's own counts and throws unless every frame was ready and drew something,
  * and one that times the frames to come. Answers `{ notMeasured }` where
  * there is no compiler or no browser, and throws when the scene does not build.
  *
- * `small` draws a tenth of the width and height, which is for a row that times
- * the replay alone. The replay does the same work at any size, and on a software
- * adapter the threads that fill the pixels are on the cores that it is timed on.
+ * The other options go to the page as they are: `viewport` is its size, and
+ * `submits` names an export of the scene to read, with the time, at each submit.
  */
-export const openScene = async (openPage, candidate, small = false) => {
+export const openScene = async (openPage, { candidate, ...options } = {}) => {
   const { root, folder, notMeasured } = buildScene(candidate)
   if (notMeasured !== undefined) {
     return { notMeasured }
@@ -176,10 +178,7 @@ export const openScene = async (openPage, candidate, small = false) => {
   if (!hasPlaywright()) {
     return { notMeasured: "Playwright is not installed" }
   }
-  const opened = await openPage({
-    path: `/build/${path.basename(folder)}/index.html${small ? "?small" : ""}`,
-    root,
-  })
+  const opened = await openPage({ path: `/build/${path.basename(folder)}/index.html`, root, ...options })
   const { page } = opened
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
   const counts = async () => {

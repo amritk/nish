@@ -1,0 +1,4 @@
+%struct.a$.Cell = type { i32, i32 }
+%struct.a$.Held = type { i32, i32 }
+%struct.b$.Cell = type { double, i32, double }
+%struct.b$.Held = type { double, i32, double }

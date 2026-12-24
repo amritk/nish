@@ -38,14 +38,14 @@ Until then the harness lists it under "No code to run yet".
 | --- | --- | --- | --- | --- |
 | Building a frame's draw data (`draw-data`) | `frame` | Culling the scene and writing its instances, in blocks of 100 frames | 40 µs | S3 |
 | Loop-thread time a frame (`loop-thread`) | `frame` | Time inside the animation-frame callback on the thread the loop runs on, 1920x1080, 4 samples | p50 0.23 ms, p99 1.2 ms | S3 to S5 |
-| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame, on a small canvas | 305 µs, S6's reading | S6, on S5's commit |
+| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame, on a small canvas | 305 µs, S6's reading | S5 |
 | Uploading a frame's instances (`upload`) | `frame` | Writing 1,150 instances to the GPU, in blocks of 20 frames: `writeBuffer` against a ring of mapped buffers, 32 bytes an instance against 16 | recorded, no budget: it races the paths | S6 |
-| Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S6, on S5's commit |
-| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
-| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
-| First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S6, on S5's commit |
-| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 615 ms, S6's reading | S6, on S5's commit |
-| GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | not yet: it waits for a real GPU |
+| Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S5 |
+| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99, 640x360. The page stands in for the pointer lock, because headless Chromium answers a real one by moving its own cursor without end | p50 14 ms, p99 38 ms, S9's baseline; S7 may not raise it | S9 |
+| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99, 640x360 | 44 ms, S9's baseline; S7 has to lower it | S9 |
+| First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S5 |
+| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 615 ms, S6's reading | S5 |
+| GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of the time from when a tick is due to a group's first answer, for every group on the core, 128 clients, 60 seconds | 1 ms | S14 |
 | Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
 | Datagram out to answer in (`round-trip`) | `server` | At the client, from sending an input to its answer, less the same wait. It also sees what a relay adds | recorded, no budget | S14 |
@@ -255,6 +255,27 @@ was chosen, and why, is in
 | Memory, x86-64-v3 | each further 16 | 3.084 MB | 3.083 (3.073 to 3.108) | 3.085 (3.058 to 3.13) | 0.001953 | 4 MB |  |
 | Memory, profile-guided | 16 clients | 5.947 MB | 5.949 (5.938 to 5.996) | 5.934 (5.902 to 6.004) | 0.01563 | 12 MB |  |
 | Memory, profile-guided | each further 16 | 3.083 MB | 3.08 (3.062 to 3.088) | 3.086 (3.061 to 3.121) | 0.005859 | 4 MB |  |
+
+### The latency rows, S9
+
+`node bench/realtime/run.mjs --only latency`, 5 rounds of A and A′, on an
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node v22.24.0, at
+`47111bda`, a commit of S9's pull request. Chromium was headless and drew in
+software at 640x360.
+
+The budgets were set from an earlier run of the same rows on the same kind of
+machine, before the pull request's review fixes. Its medians were 42.77 ms,
+12.99 ms and 37.38 ms, so two runs differ by up to 1.6 ms, more than the band
+inside one of them on two of the three lines. The budgets stay above both.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Frame interval under page work | p99 | 41.55 ms | 41.56 (40.8 to 43.81) | 41.54 (40.55 to 43.28) | 0.02026 | 44 ms |  |
+| Input to draw | p50 | 11.85 ms | 10.7 (9.965 to 12.75) | 12.04 (10.65 to 12.86) | 1.35 | 14 ms |  |
+| Input to draw | p99 | 35.74 ms | 35.38 (34.24 to 36.69) | 36.08 (34.52 to 36.79) | 0.71 | 38 ms |  |
+
+Each timing of the first row covers 999 or 1000 intervals, and each of the
+second about 600 mouse events with a stand-in for the pointer lock.
 
 ### WP111 S6: what S5 left to beat
 
@@ -480,3 +501,29 @@ GPU a state reset at each use, so it ships only if the encoding row falls and a
 `--gpu` run on a real GPU shows no rise. No machine of this stage has a GPU, and
 SwiftShader's passes run on the CPU, so the second reading cannot be had. It was
 therefore not built, and there is no figure for it here.
+
+## Rows S6 fills in place of S5
+
+The table names S5 for `encoding`, `garbage`, `first-paint`, `first-frame` and
+`gpu-time`. S5 writes the pass those rows measure and records no figure for
+them: S6 writes their code, and measures S5's commit before its own.
+
+### What S5's scene does to the latency rows
+
+S9's budgets were set on a scene with no shadow map and one sample. S5's scene
+adds a 2048x2048 map and draws at four samples, and Chromium draws both in
+software here. `node bench/realtime/run.mjs --only latency`, 5 rounds of A and
+A′, on one Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node
+v22.24.0. Before is `af16522e1`, `main` with S9 in it, and after is that commit
+merged into S5's branch.
+
+| Row | Metric | Before | After | Budget |
+| --- | --- | --- | --- | --- |
+| Frame interval under page work | p99 | 56.99 ms | 93.88 ms | 44 ms |
+| Input to draw | p50 | 16.05 ms | 37.16 ms | 14 ms |
+| Input to draw | p99 | 36.29 ms | 84.15 ms | 38 ms |
+
+This machine was already over two of the budgets before S5, so it is slower
+than the one they were set on. S5 puts all three over, by more than that
+difference explains. The budgets are unchanged, and a later stage needs a new
+baseline before it can be held to them.

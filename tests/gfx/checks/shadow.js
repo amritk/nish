@@ -503,16 +503,27 @@ const nativeChecks = (helpers) => {
       resized.status === 0 && counted.startsWith("frames 4 unready 0 ") && lost === null,
       `${lost}\n${shown(resized)}`
     )
-    // At half size a frame through the scene would read back blurred.
+    // Each frame's draw reads the scale it runs at and its post hook sets the
+    // next one's: 0.5 is the first frame's own setting, before any window
+    // frame. A window frame that kept the setting, or took the controller's
+    // size for its camera, shows 0.5 in a later place.
     const scaled = run(String(window), "--scaled")
     const [told, ...full] = scaled.stdout.trimEnd().split("\n")
     const blurred = matchGrid(name, full.join("\n"), TOLERANCE)
     check(
       `gfx shadow: natively, ${what} is drawn at scale 1 with dynamicResolution on`,
-      scaled.status === 0 && told === `${ranAll(3)} scale 1 1` && blurred === null,
+      scaled.status === 0 && told === `${ranAll(3)} scales 1 0.5 1 1 1 1 last 1 1` && blurred === null,
       `${blurred}\n${shown(scaled)}`
     )
   })
+  const moved = nativeRun(helpers, "shadow-moved.ts", "gfx-shadow-moved")
+  if (moved !== null) {
+    check(
+      "gfx shadow: natively, a window keeps the depth it opened with when App.windowDepth changes after setup",
+      moved.status === 0 && moved.stdout.startsWith("frames 4 unready 0 "),
+      shown(moved)
+    )
+  }
   // This one opens no window: it is refused first.
   const unknown = run("0", "--unknown")
   const said = "nish/gfx: App.windowSamples is 1 or 4, and App.windowDepth 0 or a depth format\n"

@@ -1,0 +1,2 @@
+%struct.pkg_a.index$.Node = type { i32 }
+%struct.pkg_b.index$.Node = type { i32, i32 }

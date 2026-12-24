@@ -15,7 +15,7 @@ export const rows = [
     metrics: { frame: { unit: "µs", budget: 40 } },
     candidates: commits,
     measure: async ({ openPage, candidate, quick }) => {
-      const { page, notMeasured } = await openScene(openPage, candidate)
+      const { page, notMeasured } = await openScene(openPage, { candidate })
       if (notMeasured !== undefined) {
         return { notMeasured }
       }

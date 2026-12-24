@@ -32,7 +32,7 @@ export const rows = [
     },
     candidates: commits,
     measure: async ({ openPage, candidate }) => {
-      const { served, notMeasured } = await openScene(openPage, candidate)
+      const { served, notMeasured } = await openScene(openPage, { candidate })
       if (notMeasured !== undefined) {
         return { notMeasured }
       }

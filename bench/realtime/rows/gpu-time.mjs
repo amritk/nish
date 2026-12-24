@@ -14,7 +14,7 @@ export const rows = [
     metrics: { frame: { unit: "ms", budget: null, budgetFrom: "recorded, no budget" } },
     candidates: commits,
     measure: async ({ openPage, candidate }) => {
-      const { gpuTime, notMeasured } = await openScene(openPage, candidate)
+      const { gpuTime, notMeasured } = await openScene(openPage, { candidate })
       if (notMeasured !== undefined) {
         return { notMeasured }
       }

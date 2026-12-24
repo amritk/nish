@@ -2,6 +2,12 @@
 import { percentile } from "../reading.mjs"
 import { commits, openScene } from "../scene.mjs"
 
+/**
+ * The replay does the same work at any size, and on a software adapter the
+ * threads that fill the pixels are on the cores that the row is timed on.
+ */
+const SMALL = { width: 192, height: 108 }
+
 export const rows = [
   {
     id: "encoding",
@@ -12,7 +18,10 @@ export const rows = [
     metrics: { frame: { unit: "µs", budget: 305 } },
     candidates: commits,
     measure: async ({ openPage, candidate, quick }) => {
-      const { nextFrames, notMeasured } = await openScene(openPage, candidate, true)
+      const { nextFrames, notMeasured } = await openScene(openPage, {
+        candidate,
+        viewport: SMALL,
+      })
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
