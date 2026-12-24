@@ -344,11 +344,11 @@
               },
               "/store": {
                 "type": "page",
-                "title": "Sharing a module's state with a page",
+                "title": "The Nish store: sharing state with a page",
                 "filepath": "docs/guide/using-nish/store.md",
                 "head": {
-                  "title": "Sharing a module's state with a page · Nish",
-                  "meta": [{ "property": "og:title", "content": "Sharing a module's state with a page" }],
+                  "title": "The Nish store: sharing state with a page · Nish",
+                  "meta": [{ "property": "og:title", "content": "The Nish store: sharing state with a page" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/store" }]
                 }
               },
