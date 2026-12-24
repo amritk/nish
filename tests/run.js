@@ -57487,7 +57487,7 @@ if (selects("ci-scope", "ci.yml")) {
   const focusDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-focus-"))
   fs.writeFileSync(
     path.join(focusDir, "npm"),
-    '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
+    '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\necho "$*" > args\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
     { mode: 0o755 }
   )
   const focusRun = (words, rest = "[]") => {
@@ -57502,7 +57502,12 @@ if (selects("ci-scope", "ci.yml")) {
   }
   const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none")]
   // A section a receipt left to CI that skips there too passes nothing, and is no failure.
-  const restRuns = ["skips", "none", "bad"].map((word) => focusRun(`a ${word}`, '["simd"]')).concat(focusRun("a skips"))
+  const restRuns = ["skips", "none", "bad"].map((word) => focusRun(`a ${word}`, '["simd"]'))
+  // It hands other jobs the checks the Test step hands them, which a focused run keeps.
+  const delegates = (text) => (text.match(/--delegate-[\w-]+/g) ?? []).join(" ")
+  const restDelegates = delegates(fs.readFileSync(path.join(focusDir, "args"), "utf8"))
+  restRuns.push(focusRun("a skips"))
+  const focusDelegates = delegates(fs.readFileSync(path.join(focusDir, "args"), "utf8"))
   fs.rmSync(focusDir, { recursive: true, force: true })
   check(
     "ci.yml: the focused step runs every filter it is given and is red when one fails or selects no check, and the suite's own steps wait for a run that is not focused",
@@ -57524,6 +57529,18 @@ if (selects("ci-scope", "ci.yml")) {
     "ci.yml: a section a receipt left to CI may skip everything, and only then",
     restRuns.join(" | ") === "green a skips | red a none | red a bad | red a skips",
     restRuns.join(" | ")
+  )
+  const testDelegates = delegates(stepNamed("Test\n").replace(/^ *#.*$/gm, ""))
+  check(
+    "ci.yml: a section a receipt left to CI delegates what the whole suite's run does, and a focused run nothing",
+    testDelegates !== "" && restDelegates === testDelegates && focusDelegates === "",
+    `${restDelegates}\n${testDelegates}\n${focusDelegates}`
+  )
+  // Shard 1 does not run behind every receipt, so the save is the first row's.
+  check(
+    "ci.yml: the first shard that runs saves the compiler, whichever it is",
+    stepNamed("The compiler under test").includes("\n          save: ${{ matrix.shard == fromJSON(needs.scope.outputs.shards)[0] }}\n"),
+    stepNamed("The compiler under test")
   )
   // What `scope` writes for the shards and `examples`: a plans-only list runs
   // nothing, another runs the suite and CI's own files run FOCUS on shard 1.
@@ -58341,7 +58358,9 @@ if (selects("ci-receipt", "ci.yml")) {
   )
 
   // The command in a repository of its own, on a suite of a few sections that
-  // skips through this file's own `skip`.
+  // skips through this file's own `skip`. What it was asked ends in "local"
+  // only when a suite it started would inherit neither CI's variable nor the
+  // report's path.
   const here = suite.find((f) => /^const skip = /m.test(f.text)).text
   const skipSource = here.slice(here.indexOf("const SKIP_REPORT = "), here.indexOf("\n}\n", here.indexOf("const skip = ")) + 3)
   const repo = path.join(scratch, "repo")
@@ -58371,7 +58390,7 @@ const selects = (...words) => !only || words.some((word) => word.includes(only))
 const stub = process.env.STUB
 const skipped = []
 ${skipSource}
-fs.appendFileSync(${JSON.stringify(asked)}, [args.join(" "), process.env.WASI_SYSROOT, process.env.GITHUB_ACTIONS ?? "local"].join(" | ") + "\\n")
+fs.appendFileSync(${JSON.stringify(asked)}, [args.join(" "), process.env.WASI_SYSROOT, process.env.GITHUB_ACTIONS ?? process.env.NISH_SKIP_REPORT ?? "local"].join(" | ") + "\\n")
 if (selects("simd")) console.log(stub === "scalar" ? "PASS  scalar" : "PASS  avx2")
 const debug = () => skip("gdb is not installed")
 if (selects("compact debugger")) { if (stub === "tools") debug() }
