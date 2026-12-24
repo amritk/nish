@@ -42,6 +42,9 @@
 #       Disabled (`if: false`).
 # sha256-macos: runtime/runtime-sha256.c's Apple detection, on its ARMv8
 #       kernel, natively on a macOS runner, under both NISH_SHA256 pins.
+# macos-keychain: nish/credential's Keychain backend against a throwaway
+#       keychain, through /usr/bin/security: tests/run.js's
+#       `credential-keychain` section, which skips on any other platform.
 # ref32-macos: a compact class's based ref32 link (any target but
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
@@ -57,14 +60,15 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       ref32-macos, fuzz-smoke, postgres-live and windows-native are then
-#       skipped by their own `if:`, before they take a machine.
-#       A pull request also defers simd-arm64, sha256-macos, ref32-macos, gfx,
-#       gfx-macos, gfx-windows-link, gfx-windows, windows-native and
-#       postgres-live, unless it changes the code only that job runs, and the
-#       aarch64 rows of bootstrap and nish-cmp-elision, to the Release PR and
-#       the release, which run every lane and row (docs/wp10-ci.md, "Deferred
-#       lanes"; ci:full runs them).
+#       macos-keychain, ref32-macos, fuzz-smoke, postgres-live and
+#       windows-native are then skipped by their own `if:`, before they take a
+#       machine.
+#       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
+#       ref32-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
+#       windows-native and postgres-live, unless it changes the code only that
+#       job runs, and the aarch64 rows of bootstrap and nish-cmp-elision, to
+#       the Release PR and the release, which run every lane and row
+#       (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples are skipped too, but
 #       only for a pull request every changed path of which the suite never
 #       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/ and the
@@ -192,6 +196,7 @@ jobs:
       elision: ${{ steps.scope.outputs.elision }}
       simd: ${{ steps.scope.outputs.simd }}
       sha256_macos: ${{ steps.scope.outputs.sha256_macos }}
+      macos_keychain: ${{ steps.scope.outputs.macos_keychain }}
       ref32_macos: ${{ steps.scope.outputs.ref32_macos }}
       fuzz: ${{ steps.scope.outputs.fuzz }}
       postgres: ${{ steps.scope.outputs.postgres }}
@@ -2059,6 +2064,64 @@ jobs:
             $run node bench/sha256/run.mjs --compiler build/nish-test
           done
 
+  # WP77 S2: std/credential.ts's Keychain backend, which starts /usr/bin/security
+  # and so runs on macOS alone. The section makes a keychain file of its own
+  # and names it in every command; the runner's login keychain is not touched.
+  # What the job runs is the section, so a check added there needs no edit here.
+  macos-keychain:
+    name: credentials in the macOS Keychain (macos-latest)
+    needs: scope
+    if: needs.scope.outputs.macos_keychain != 'false'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      # The `test` job's macOS install step, word for word.
+      - name: Install LLVM 18 + lld (macOS)
+        timeout-minutes: 10
+        uses: ./.github/actions/brew-install
+        with:
+          formulae: llvm@18
+
+      - name: Put LLVM 18 on PATH (macOS)
+        run: |
+          prefix="$(brew --prefix llvm@18)"
+          # Homebrew's llvm@18 bundles lld (ld.lld, wasm-ld). If a build ever
+          # drops it, fall back to the standalone formula.
+          if [ ! -x "$prefix/bin/wasm-ld" ]; then brew install lld; fi
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      # tests/run.js links its stage1 with the seed before any section runs.
+      - name: Fetch the seed
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      - name: The compiler under test
+        uses: ./.github/actions/compiler-cache
+
+      # One section, and no SKIP: on any other platform it says it was skipped.
+      # The named line fails the step if the filter ever selects another section.
+      - name: nish/credential on a throwaway Keychain
+        run: |
+          set -o pipefail
+          node tests/run.js credential-keychain | tee "$RUNNER_TEMP/keychain.log"
+          grep -E "^PASS  credential-keychain: the store's round trips, quoting, limits and index$" "$RUNNER_TEMP/keychain.log"
+          grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/keychain.log"
+          if grep -E '^SKIP  ' "$RUNNER_TEMP/keychain.log"; then exit 1; fi
+
   # WP48 S4b: a compact class's link is a based ref32 everywhere but
   # *-linux-gnu (src/codegen/target.ts, zeroBasedLinks), so the `test` job's lldb and
   # gdb checks decode only the zero-based shape. This job links
@@ -2755,6 +2818,7 @@ jobs:
       - simd-arm64
       - runtime-net
       - sha256-macos
+      - macos-keychain
       - ref32-macos
       - gfx
       - gfx-macos

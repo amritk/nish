@@ -151,6 +151,7 @@ const AREAS = {
       "schema",
       "byte-ring",
       "std_json_value_ranges",
+      "credential-keychain",
     ],
   },
   cli: {
@@ -219,6 +220,7 @@ const AREAS = {
       "net_sse_alloc",
       "net_relay_f64",
       "net_http_server_flush_count",
+      "net_http2_tls_clock",
       "httparena",
       "net-server-capabilities",
     ],
