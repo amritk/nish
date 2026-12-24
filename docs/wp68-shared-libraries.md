@@ -392,6 +392,13 @@ below. `jsonWriterPutString` (`:1696`) runs a byte loop over a `string`'s
 below is its. No shipped caller runs the byte loop over a window of 16 bytes
 or more.
 
+The paragraph above describes `jsonWriterPutString` as this bench found it.
+Since WP109 S7 it tests and copies four bytes of a `string` at a time. It goes
+a byte at a time only through a group of four that holds an escape, the last
+one to three bytes of a string that has one, and the end of a buffer with less
+than four bytes of room. The sides here are copies this bench keeps, so its
+figures did not move.
+
 | Strings, escaped | twin (band) | `runs` | `builder` |
 | --- | ---: | ---: | ---: |
 | empty, a million | 0.873–0.914 | 1.187–1.244, slower | 23.21–23.35 |
