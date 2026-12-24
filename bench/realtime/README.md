@@ -592,6 +592,11 @@ profile took 286 µs a frame, with 41 µs on the gamepads and the same five call
 at the top. The profiler slows what it samples, so take shares from this table
 and not a reading of a row.
 
+The figures above were taken before S9's input part was merged into this branch.
+With it, one round of the garbage row reads 559.6 B a frame here and 2,985 B on
+`ba916c2e6`, `main` with S5 and S9 in it: both are 56 B higher, on a row whose
+band is 0. The timing rows were not raced again.
+
 ### WP111 S6: `gfxStatic` was not shipped
 
 A draw marked `gfxStatic(true)` was to go into a render bundle that is made
