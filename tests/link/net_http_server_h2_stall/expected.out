@@ -1,0 +1,29 @@
+PASS  a stream window left shut: the program holds the other request
+PASS  the waiting response's stream is reset with CANCEL
+PASS  the request the program holds is not
+PASS  and is answered on the same connection
+PASS  the reset stream's request is back in the pool
+PASS  a stream window opened a byte at a time: no reset
+PASS  the connection's window opened a byte at a time: neither stream is reset
+PASS  and it was the connection's window that held them
+PASS  a streamed response with nothing to send yet is kept
+PASS  the slow stream's whole body arrives once it opens
+PASS  the streamed response's first bytes are taken to be sent
+PASS  and with the window left shut its stream is reset
+PASS  nothing is pending on it
+PASS  the program is not handed the request again
+PASS  its next write answers HANDLER_DROPPED
+PASS  the connection's window left shut, both its streams are
+PASS  a client about to end its input: the program holds the other request
+PASS  its input ended, the waiting response is reset
+PASS  without waiting for idleTimeout
+PASS  the request the program holds is not
+PASS  and is answered
+PASS  an answer written before the body ends: the program holds the request
+PASS  and is handed it again, hung up, once the client takes nothing
+PASS  its stream reset with CANCEL
+PASS  and only once
+PASS  an answer sent whole before the body ends: the program held the request
+PASS  its stream is reset with CANCEL once the client takes nothing
+PASS  and the program is not handed the request
+http server h2 stall: 28 passed, 0 failed, 0 skipped
