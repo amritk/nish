@@ -35253,6 +35253,19 @@ const DECLARED = [
     changelog: "the macOS Keychain backend through",
     why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
   },
+  // WP76 S1 (#2086): the five programs that import nish/net/http2-client, a module new in this change.
+  ...[
+    "tests/link/net_http2_client/main.ts",
+    "tests/link/net_http2_client_errors/main.ts",
+    "tests/link/net_http2_client_errors_f64/main.ts",
+    "tests/link/net_http2_client_f64/main.ts",
+    "bench/std-net-http2-client.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/net/http2-client, a sans-IO HTTP/2 client connection",
+    why: "a program new in this change: it imports `nish/net/http2-client`, a module the reference refuses as no part of its standard library",
+  })),
   // std/compress/gzip.ts and std/net/fetch.ts keep the header scan position between calls; the programs
   // are from nish-cmp runs against 0.74.0 with and without --no-sidecars.
   ...[
@@ -35292,6 +35305,60 @@ const DECLARED = [
     changelog: "gzip header and text replacement cost",
     why: "a case new in this change: it sets `decodeContent` on `HttpOptions`, which the reference's nish/net/fetch does not have, so only the candidate compiles it",
   },
+  // std/regex.ts: `Regex.vm` takes the end the search found as its last parameter, where the reference's takes a boolean,
+  // and `Regex` counts its visits, so the class has one more field and `addThread` writes it.
+  {
+    changelog: "end a regex search's group pass where the match ends",
+    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, and `Regex` has a visit counter that `addThread` writes, so a module that imports nish/regex declares the three so, and a C header that prints the class prints its fields so; those lines are the only ones this excuses",
+    undo: (text) =>
+      text
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.vm\([^\n]*, i32 noundef), i32 noundef\)( #\d+)?$/gm,
+          "$1, i1 noundef zeroext)$2",
+        )
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.addThread\(%struct\.Regex\* noundef nonnull) align/gm,
+          "$1 readonly align",
+        )
+        .replace(
+          /^(%struct\.Regex = type \{[^\n]*?), double, double, i32, i32, i32,/gm,
+          "$1, i32, double, double, i32,",
+        )
+        .replace(
+          /^( {2}double innerWaste;\n {2}double innerGain;\n)( {2}int32_t dPrefOff;\n)( {2}int32_t \w+;\n) {2}uint32_t visits;\n/gm,
+          "$2$1$3",
+        ),
+  },
+  ...[
+    "src/analysis/fill-dead.ts",
+    "src/features/builder/check.ts",
+    "src/features/builder/emit.ts",
+    "src/features/builder/report.ts",
+    "src/tools/schema/constraints.ts",
+    "src/tools/schema/emit.ts",
+    "docs/cookbook/json-constraints.ts",
+    "bench/std-json-constraints.ts",
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    "tests/link/json_check_threads/main.ts",
+    "tests/link/json_constraints/main.ts",
+    "tests/link/schema_refs/main.ts",
+  ].map((program) => ({
+    program,
+    file: "regex.ll",
+    changelog: "end a regex search's group pass where the match ends",
+    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+  })),
+  // WP41 S4 (#2061): the two programs that compile `mulHigh` for wasm32.
+  ...[
+    ["tests/cases/mul_high_wasm32.ts", "mul_high_wasm32.ll"],
+    ["docs/cookbook/builtin-mul-high-wasm32.ts", "builtin-mul-high-wasm32.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a cheaper wasm32 lowering for mulHigh",
+    why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
+  })),
 ]
 
 /**
