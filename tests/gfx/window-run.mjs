@@ -14,13 +14,16 @@
 // It prints one JSON line: `configured`, each configuration of the canvas;
 // `pipelines`, each pipeline's sample count and formats; `frames`, each with
 // its passes as text, the sizes of the buffers it wrote, the textures it made
-// (`+`) and destroyed (`-`), and App.scale as its hook read it and after it;
-// and `unknown`, what the program's export of that name answers at the end.
+// (`+`) and destroyed (`-`), the colour each clearing pass clears to, the byte
+// offset of each draw's uniforms, and App.scale as its hook read it and after
+// it; `reused`, how many of each object `handed` names the frames handed over
+// between them; and `unknown`, what the program's
+// export of that name answers at the end.
 // The canvas is halved in width before the fourth.
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import { fakePage } from "./fake-page.mjs"
+import { fakePage, settle } from "./fake-page.mjs"
 
 const [file, dir, json] = process.argv.slice(2)
 const wanted = JSON.parse(json)
@@ -75,6 +78,25 @@ device.createShaderModule = () => shaderModule
 
 let passes = []
 let writes = []
+let clears = []
+let slots = []
+// What every pass and submit of the run was handed, by identity: the page
+// makes each once, however many frames it draws.
+const handed = {
+  descriptors: new Set(),
+  colorLists: new Set(),
+  noColorLists: new Set(),
+  colors: new Set(),
+  clearColors: new Set(),
+  depths: new Set(),
+  offsets: new Set(),
+  submits: new Set(),
+}
+const submit = device.queue.submit
+device.queue.submit = (buffers) => {
+  handed.submits.add(buffers)
+  submit(buffers)
+}
 const writeBuffer = device.queue.writeBuffer
 device.queue.writeBuffer = (buffer, offset, data, from, count) => {
   writes.push(buffer.args?.[0]?.size ?? 0)
@@ -85,6 +107,21 @@ device.createCommandEncoder = () => ({
     const color = desc.colorAttachments[0]
     const depth = desc.depthStencilAttachment
     const at = passes.length
+    handed.descriptors.add(desc)
+    if (color) {
+      handed.colorLists.add(desc.colorAttachments)
+      handed.colors.add(color)
+      handed.clearColors.add(color.clearValue)
+    } else {
+      handed.noColorLists.add(desc.colorAttachments)
+    }
+    if (depth) {
+      handed.depths.add(depth)
+    }
+    if (color?.loadOp === "clear") {
+      const { r, g, b, a } = color.clearValue
+      clears.push([r, g, b, a])
+    }
     const parts = []
     if (color) {
       parts.push(`${color.view} ${color.loadOp} ${color.storeOp}`)
@@ -106,7 +143,12 @@ device.createCommandEncoder = () => ({
       setPipeline: nothing,
       setVertexBuffer: nothing,
       setIndexBuffer: nothing,
-      setBindGroup: nothing,
+      setBindGroup: (_index, _group, offsets, first, count) => {
+        if (offsets !== undefined) {
+          handed.offsets.add(offsets)
+          slots.push(count === 1 ? offsets[first] : null)
+        }
+      },
       setViewport: nothing,
       setScissorRect: nothing,
       draw: drew,
@@ -160,11 +202,6 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 }
 
-const settle = async () => {
-  for (let i = 0; i < 20; i++) {
-    await new Promise(setImmediate)
-  }
-}
 const errors = []
 const frames = []
 let threw = null
@@ -176,9 +213,15 @@ try {
     onError: (e) => errors.push(String(e?.message ?? e)),
   })
   await settle()
+  // What starting the page handed over is not a frame's.
+  for (const seen of Object.values(handed)) {
+    seen.clear()
+  }
   for (; frame < (wanted.frames ?? 4); frame++) {
     passes = []
     writes = []
+    clears = []
+    slots = []
     textures = []
     if (frame === 3) {
       size.width = 64
@@ -186,9 +229,10 @@ try {
     }
     runFrame()
     await settle()
-    frames.push({ passes, writes, textures, scale: [hooked, scaleNow()], sides })
+    frames.push({ passes, writes, clears, slots, textures, scale: [hooked, scaleNow()], sides })
   }
 } catch (e) {
   threw = String(e?.stack ?? e)
 }
-console.log(JSON.stringify({ configured, pipelines, frames, errors, threw, counts: game.counts?.(), unknown: game.unknown?.() }))
+const reused = Object.fromEntries(Object.entries(handed).map(([name, made]) => [name, made.size]))
+console.log(JSON.stringify({ reused, configured, pipelines, frames, errors, threw, counts: game.counts?.(), unknown: game.unknown?.() }))

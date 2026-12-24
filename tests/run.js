@@ -73911,6 +73911,28 @@ if (selects("realtime-bench")) {
   const real = bench("--quick")
   check("realtime-bench: every real row is well formed and answers", real.status === 0, shown(real))
 
+  // The draw-data row races the scene's two culls. The rows above built it.
+  const sceneModule = new WebAssembly.Module(fs.readFileSync(path.join(root, "build/realtime-scene/main.wasm")))
+  const openCull = () => {
+    const panic = () => {
+      throw new Error("the scene panicked")
+    }
+    const { exports } = new WebAssembly.Instance(sceneModule, { nish: { panic } })
+    exports.setup()
+    return exports
+  }
+  const misses = openCull().cullMisses(20000)
+  check("realtime-bench: the vector cull keeps every box the plain one does over 20,000 frames", misses === 0, `${misses} blocks`)
+  const vectorCull = openCull()
+  const plainCull = openCull()
+  plainCull.plainCull()
+  const more = Array.from({ length: 2000 }, () => vectorCull.drawData(1) - plainCull.drawData(1))
+  check(
+    "realtime-bench: plainCull switches the cull, and the two never differ by more than one box in a frame",
+    more.some((extra) => extra === 1) && more.every((extra) => extra === 0 || extra === 1),
+    JSON.stringify([...new Set(more)])
+  )
+
   const { generatorTrouble, held, works } = await import(pathToFileURL(path.join(root, "bench/realtime/server/rig.mjs")).href)
   const onTime = {
     overrun: false,

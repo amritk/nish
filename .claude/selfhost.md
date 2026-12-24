@@ -299,11 +299,11 @@ Five pairings CI checks and a local run on one machine does not:
 
 Before pushing a `src/` change, run locally the sections it touches,
 `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`; read its skip line) and
-`node tests/run.js performance`, and regenerate the goldens; the whole suite
+`node tests/run.js selfhost`, and regenerate the goldens; the whole suite
 is CI's `test` shards ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)).
 
 A new index in `src/` the prover cannot discharge is an NL9007 warning, and the
-`src/` ratchet in `node tests/run.js performance` fails on it. Prove it away
+`src/` ratchet in `node tests/run.js selfhost` fails on it. Prove it away
 with a guard; never raise `tests/perf-baseline.json`, which only moves down
 (`testing.md` → ["The performance gate"](testing.md#the-performance-gate)).
 
