@@ -424,25 +424,6 @@ class EscapeAnalysis {
   pushReceivers: Node[]
   /** Calls of a function that fills one of its parameters (`fillsParam`), decided last. */
   fills: Node[]
-  logsNumbers: boolean
-  /** WP17: this function hands its `Result` back in a register, not as a pointer. */
-  returnsByValueResult: boolean
-  /**
-   * The site being decided is a listing (`isListingCall`), so an element
-   * read out of it, `xs[i]` or a `for...of` variable, flows as the site does,
-   * and a use that could hand an element on unseen is an escape
-   * (`handsOutElements`). Its outcomes are memoised apart, because the same
-   * local read without it answers differently.
-   */
-  listing: boolean
-  /**
-   * The site being decided answers a `Result` whose payload the same call
-   * may have allocated (`isPayloadCall`), so a read of that payload goes wherever the
-   * site does (`payloadRead`): the payload is the call's memory, so
-   * whoever keeps the payload keeps the allocation. Memoised apart, as a
-   * listing is.
-   */
-  carriesPayload: boolean
   /** Memoised outcomes, keyed by local identity. */
   outcomeLocals: Local[]
   outcomeValues: Outcome[]
@@ -465,6 +446,25 @@ class EscapeAnalysis {
    * since the local being decided was entered (`localOutcome`).
    */
   reliedOn: i32
+  logsNumbers: boolean
+  /** WP17: this function hands its `Result` back in a register, not as a pointer. */
+  returnsByValueResult: boolean
+  /**
+   * The site being decided is a listing (`isListingCall`), so an element
+   * read out of it, `xs[i]` or a `for...of` variable, flows as the site does,
+   * and a use that could hand an element on unseen is an escape
+   * (`handsOutElements`). Its outcomes are memoised apart, because the same
+   * local read without it answers differently.
+   */
+  listing: boolean
+  /**
+   * The site being decided answers a `Result` whose payload the same call
+   * may have allocated (`isPayloadCall`), so a read of that payload goes wherever the
+   * site does (`payloadRead`): the payload is the call's memory, so
+   * whoever keeps the payload keeps the allocation. Memoised apart, as a
+   * listing is.
+   */
+  carriesPayload: boolean
 
   constructor(
     unit: AnalysisUnit,
@@ -2319,10 +2319,10 @@ export const analyzeEscapes = (
 //    proves predates the pass: a literal, `this`, an outer local, a field or
 //    element read, the `const` variable of a nested `for...of` over an old
 //    array, a call to a function that allocates nothing and is handed nothing
-//    new that it may answer, or a choice between two of those. `s = s + x` is refused, and so is every `+=` on a
-//    pointer type. A `push` grows an array's data block in the arena, so it is
-//    allowed only onto a `const` the pass itself initialised with a fresh
-//    array.
+//    new that it may answer, or a choice between two of those. `s = s + x` is
+//    refused, and so is every `+=` on a pointer type. A `push` grows an
+//    array's data block in the arena, so it is allowed only onto a `const` the
+//    pass itself initialised with a fresh array.
 //  - **Return.** A `return` in the body that answers a pointer answers one
 //    `isOld` proves, because the release runs before the `ret`. A scalar is
 //    computed first and returned after the release; `orReturn` builds a
