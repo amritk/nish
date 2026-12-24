@@ -11,6 +11,15 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.22.makesBuildersIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: makesBuildersIn$arrow0
@@ -4771,17 +4780,19 @@ function takesTypeParamOnce(template: TemplateInfo): boolean -> @takesTypeParamO
 function inferredAs(ctx: CheckContext, arg: Node, name: string, scope: Scope): boolean -> @inferredAs
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name
-  calls: CheckContext.numberType TypeTable.typeName nish_str_eq typeUnchecked
+  calls: CheckContext.numberType CheckedProgram.struct TypeTable.typeName nish_str_eq typeUnchecked
   pointer ctx: size=464 writesThrough=false captured=false passedTo=typeUnchecked#0 CheckContext.numberType#0
   pointer arg: size=40 writesThrough=false captured=false passedTo=typeUnchecked#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=typeUnchecked#2
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
   callee +0:16 typeUnchecked -> @typeUnchecked
-  local +1:9 wanted: string (const)
-  callee +1:38 TypeTable.typeName -> @TypeTable.typeName
-  callee +1:57 CheckContext.numberType -> @CheckContext.numberType
-  callee +2:23 TypeTable.typeName -> @TypeTable.typeName
+  local +3:9 struct: StructInfo | null (const)
+  callee +3:18 CheckedProgram.struct -> @CheckedProgram.struct
+  local +7:9 wanted: string (const)
+  callee +7:38 TypeTable.typeName -> @TypeTable.typeName
+  callee +7:57 CheckContext.numberType -> @CheckContext.numberType
+  callee +8:23 TypeTable.typeName -> @TypeTable.typeName
 function typeUnchecked(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @typeUnchecked
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.numberType Scope.lookup Scope.typeOf isFractional

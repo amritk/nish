@@ -1,6 +1,6 @@
 {
-  "compiler": "nish 0.74.0",
-  "help": "2abd68216cffba4770e38efb93d752fb52065a53799eeaabc1afc378682f0555",
+  "compiler": "nish 0.75.0",
+  "help": "5a7f1b6a58743ba68b8f926cddd5af3084da07eaba0f3e62bcfd52fca45424cf",
   "memory": "32",
   "inputs": {
     "examples/break-web/break.mjs": "c3a63770d29e46022750b1686d0d735f11d93209b9f955a8dc334dbc6f999b34",
@@ -39,7 +39,7 @@
     "game.wasm": "32c1c40cfef7a054a674ab0f007831a0f2b33c1564d52a9193ddf28c2370a10f",
     "game.mjs": "04ad82dfb36f4af385e3f83d7c4c0040fa254eb72b0c09ab533fe8612fef9800",
     "break.mjs": "f50a78beda8645c0530942f6b9168edce46f499144e2925c7bd6269c54289248",
-    "shell.mjs": "d3d055556be6351e9b515d2af6063d531c02ac8875d7cc7ed70b1f5dfe8195ff",
+    "shell.mjs": "712378b8133eeb5b3cdbd2d6a2a8a0a700d381834f67746c84af378f868c2d70",
     "nish/page-game.mjs": "df7ec55c230b57c3bfc3bec2079e762df6e4e3bd32dff10032c95c588c6777bd",
     "nish/page-frame.mjs": "cb953a3a715022015671e0a1fcbf1b87eb7a34f705bf5462ab60da55de4fc174",
     "nish/page-parts.mjs": "80f8c726dbe5aa3df73933121943296690374b7fb754c44a695ee10d26cc628d",
