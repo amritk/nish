@@ -11,9 +11,10 @@
 // some programs need is a file of its own, imported when one does:
 // page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
 // a module that links nish/gfx/audio, page-gfx-mesh.mjs for one that links
-// nish/gfx/mesh, page-gfx-advice.mjs for a browser that
-// cannot run the game, and what page-parts.mjs's table lists. Plain ECMAScript
-// importing only its siblings.
+// nish/gfx/mesh, page-gfx-input.mjs for one that links nish/gfx/input (the
+// pointer lock, keys by position and the orientation), page-gfx-advice.mjs for
+// a browser that cannot run the game, and what page-parts.mjs's table lists.
+// Plain ECMAScript importing only its siblings.
 //
 // Every browser object (`requestAnimationFrame`, `navigator`, `fetch`,
 // `WebAssembly`, `ResizeObserver`, `addEventListener`) is read from
@@ -501,8 +502,9 @@ export class ScaleController {
 /**
  * The page's frame loop over a loaded module, with no GPU and no DOM of its
  * own: `render(storage, part)` draws a frame, and `poll()` runs at the top of
- * every frame callback, before the frame is due or not. Under
- * `GFX_RUN_CONTINUOUS` a frame runs every callback; under
+ * every frame callback, before the frame is due or not; `after()` runs once a
+ * frame is presented, when the module has said all it will before the next.
+ * Under `GFX_RUN_CONTINUOUS` a frame runs every callback; under
  * `GFX_RUN_WAIT_EVENTS` no callback is scheduled until `request()` (an event,
  * a resize) or a `requestRedraw()` the module made asks, any number of asks
  * before the frame are one frame, and the first frame after a wait starts the
@@ -540,6 +542,7 @@ export const createGfxLoop = ({
   render = () => {},
   ready = () => null,
   poll = () => {},
+  after = () => {},
   keepPolling = () => false,
   requestFrame = (f) => globalThis.requestAnimationFrame(f),
   cancelFrame = (h) => globalThis.cancelAnimationFrame(h),
@@ -621,6 +624,7 @@ export const createGfxLoop = ({
     } else if (controller !== null && !(fixed > 0)) {
       controller.observe(now() - startMs);
     }
+    after();
     if (takeRedraw()) {
       sched.request();
     }
@@ -2693,6 +2697,8 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
   };
   const anyPad = () => pads.some((p) => p !== null && p !== undefined);
   return {
+    push,
+    keep,
     keyDown,
     keyUp,
     flush: () => {
@@ -3161,6 +3167,20 @@ const audioFor = async (game, Context) => {
   return file.createGfxAudio({ storage: () => game.views().storage, Context });
 };
 
+/** What feeds a mouse look, for a module that links no nish/gfx/input: nothing. */
+const NO_LOOK = { listen: () => {}, gesture: () => {}, move: () => false, poll: () => {}, after: () => {}, close: () => {} };
+
+/** Makes page-gfx-input.mjs's half for `game`, or gives NO_LOOK for one that links no nish/gfx/input. */
+const lookFor = async (game) => {
+  if (game.layout?.GFX_POINTER_LOCK === undefined) {
+    return () => NO_LOOK;
+  }
+  const file = await import("./page-gfx-input.mjs").catch((cause) => {
+    throw loadError("nish/page/gfx: page-gfx-input.mjs did not load, which a game that reads input needs", cause);
+  });
+  return file.createGfxLook;
+};
+
 /**
  * Whether this page can run a nish/gfx game, asked before any module is
  * fetched: it requests an adapter and a device as startGfx does, then
@@ -3298,6 +3318,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   // A throw from here to the renderer leaves no game to stop: the device
   // it would have destroyed is destroyed before the error goes on.
   let audio;
+  let createLook;
   let renderer;
   let context;
   let format;
@@ -3308,7 +3329,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    audio = await audioFor(game, options.AudioContext);
+    [audio, createLook] = await Promise.all([audioFor(game, options.AudioContext), lookFor(game)]);
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
     format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
@@ -3356,6 +3377,15 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     rumble: fieldWords(game.memory, game.layout?.GFX_PAD_RUMBLE, PADS * 4) ?? (() => null),
     onEvent: () => loop?.request(),
   });
+  const look = createLook({
+    canvas,
+    lock: fieldWords(game.memory, game.layout?.GFX_POINTER_LOCK, 1) ?? (() => null),
+    orientation: options.orientation === true,
+    push: input.push,
+    keep: input.keep,
+    modifiers,
+    onEvent: () => loop?.request(),
+  });
   // A pad press is a gesture too: the first one seen at a poll unlocks audio.
   const padPressed = () =>
     Array.from(globalThis.navigator?.getGamepads?.() ?? []).some((pad) => pad?.buttons?.some?.((b) => b?.pressed));
@@ -3377,6 +3407,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       target.removeEventListener(type, f, opts);
     }
     listeners.length = 0;
+    look.close();
     audio.close();
     ending();
     observer?.disconnect?.();
@@ -3406,6 +3437,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     parts,
     poll: () => {
       input.flush();
+      look.poll();
       input.pollPads();
       input.playRumble();
       if (input.anyPad() && padPressed()) {
@@ -3413,6 +3445,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       }
       audio.play();
     },
+    after: look.after,
     keepPolling: input.anyPad,
     onError: fail,
     // A frame's time runs to the GPU finishing its work, the cost the
@@ -3441,6 +3474,8 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   on(canvas, "pointerdown", (e) => {
     audio.unlock();
     canvas.focus?.({ preventScroll: true });
+    // Before the fullscreen request, which uses the gesture up.
+    look.gesture(e);
     if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
       Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
     }
@@ -3448,15 +3483,17 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   });
   // A touch's end activates a phone's page where its pointerdown does not.
   on(canvas, "pointerup", (e) => {
+    look.gesture(e);
     audio.unlock();
     input.pointerUp(e);
   });
-  on(canvas, "pointermove", input.pointerMove);
+  on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));
   on(canvas, "pointercancel", input.pointerCancel);
   on(canvas, "wheel", input.wheel, { passive: false });
   on(canvas, "contextmenu", (e) => e.preventDefault?.());
   on(canvas, "blur", () => input.focus(false));
   on(canvas, "focus", () => input.focus(true));
+  look.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
   const Observer = globalThis.ResizeObserver;

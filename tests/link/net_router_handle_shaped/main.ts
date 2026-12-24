@@ -2,7 +2,7 @@
 // another name, does not stand in for it: classes are nominal, so
 // `new RouteHandle(new Seal(), ...)` is refused at build time. This fails if
 // the checker ever compares the seal by shape (`net_router_handle_lookalike`
-// takes the seal's own name, which the program-wide class names refuse).
+// takes the seal's own name, which is a different class of that name).
 import { RouteHandle, Router, RouterLimits, routerChecked } from "nish/net/router"
 
 class Seal {
