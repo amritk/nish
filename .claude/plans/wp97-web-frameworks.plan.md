@@ -94,7 +94,7 @@ stages:
         content: Answer a server entry under vite serve by building the addon on first load and rebuilding when Vite's watcher sees a source change — see WP97 S5
         status: pending
       - id: s5-refuse
-        content: Refuse a server entry loaded for the client and a client entry loaded for the server, each with a message naming the importer — see WP97 S5
+        content: Refuse a server entry loaded for the client with a message naming the importer, keep a client entry loaded server-side as the wasm module, and refuse an entry that names no file, naming the root — see WP97 S5
         status: pending
       - id: s5-tests
         content: Extend the nish/vite hook checks in tests/run.js to load server and client entries on each side, through the ssr flag and through a named environment, and assert each answer — see WP97 S5
@@ -121,10 +121,10 @@ stages:
     issue: 2723
     todos:
       - id: s7-example
-        content: Add examples/web/vite-ssr, a plain Vite SSR app (Vite's middleware mode under node, no framework) with a useNish counter and a route answered by the S5 server entry — see WP97 S7
+        content: Add examples/web/vite-ssr, a plain Vite SSR app (Vite's middleware mode under node, no framework) with a counter that calls subscribe itself and a route answered by the S5 server entry — see WP97 S7
         status: pending
       - id: s7-check
-        content: Add the web_vite_ssr check, building the example with the Vite the repo already depends on and requesting its page and route — see WP97 S7
+        content: Add the web_vite_ssr check, building the example with the Vite its own package.json and lock file pin and requesting its page and route — see WP97 S7
         status: pending
       - id: s7-guide
         content: Write docs/guide/using-nish/web-frameworks.md (what runs where, the store, server routes, a recipe per framework with the version it was run at, deploying the addon, the non-goals) with its scalar.config.json route, linked from interop.md and browser-games.md — see WP97 S7
@@ -240,10 +240,13 @@ export const dispatch = (
 ```
 
 - **One limits class.** `dispatch` takes `ServeLimits`, not a `DispatchLimits` of its own (checked at review, 2026-12-21): `ServeLimits` already names the head cap `headerBytes` and the body cap `bodyBytes`, and a second class spelling them `maxHead` and `maxBody` would be a second spelling of the same caps. `dispatch` reads `headerBytes`, `bodyBytes`, `responseBytes` and `deadline`; the connection and timeout fields have no meaning without a socket and are ignored, as its doc comment says.
-- It parses with the codec `serve` uses, so `dispatch` refuses a request with the same status and body as `serve`: 400, 413 past `bodyBytes`, 431 past `headerBytes`, 500 for a response past `responseBytes` or a handler past `deadline`, or the router's 404 or 405. `serve`'s 503 (past `inFlight`) has no `dispatch` counterpart; the host bounds its own concurrency.
+- It parses with the codec `serve` uses, so `dispatch` refuses a request with the same status and body as `serve`: 400, 413 past `bodyBytes`, 431 past `headerBytes`, 500 for a response past `responseBytes`, 414 past the parser's default `maxTarget`, 431 past its default `maxHeaders`, or the router's 404 or 405. A handler past `deadline` has its task cancelled and its own answer is sent, as `serve` does (S1's note, §4; the plan said 500 before). `serve`'s 503 (past `inFlight`) has no `dispatch` counterpart; the host bounds its own concurrency.
 - It runs `handle` on the `nish:async` executor until its task ends, with no listener. A handler awaiting I/O (`nish:net`, Postgres) still works, because the executor polls on the calling thread. Under S4 that is a libuv pool thread.
+- **`input` holds exactly one message.** Bytes after the first message, and input that ends before the message does (an empty `input` included), are each answered 400 before the handler runs. `serve` has no counterpart for either, so each is tested against its 400 alone.
+- **One copy of the request body, never two.** Feed the parser the head alone, and copy a body with a `Content-Length` from `input` straight into the request record. `HttpRequest.body` has no offset, so that one copy stays; feeding all of `input` to the parser and then filling the record would add a second (S1's note, §4).
+- **`ServeLimits.server` is ignored**, like the connection fields.
 - It writes the status line, `Content-Type`, `Content-Length` and the body, and never `Connection`.
-- **The test**, `tests/link/net_dispatch`, sends one case list both ways from a Node driver and compares the answers byte for byte except `Date`. The cases cover each refusal, an empty body, a 1 MiB body and every byte value in a body.
+- **The test**, `tests/link/net_dispatch`, sends one case list both ways from a Node driver and compares the answers byte for byte except `Date`. The three exceptions to that rule are stated in the test and in `dispatch`'s doc comment: the `server` field when the program sets one, and the two 400 cases above. The cases cover each refusal, an empty body, a 1 MiB body and every byte value in a body.
 - **The record:** [`docs/security/serve.md`](../../docs/security/serve.md), which holds `ServeLimits` and the answer rules `dispatch` shares, gains `std/net/dispatch.ts` in its scope table. Its findings are a second message after the first in `input` (refused, with the case that fails if it is accepted) and cap exhaustion.
 - **`serve.ts` changes only to share.** A helper both need is moved or exported, never copied, and `serve`'s behaviour and instruction counts stay as they are.
 
@@ -271,29 +274,32 @@ export function buildAddon(opts: { entry: string; outDir?: string }): Promise<st
 export function nishRoute(addon: { dispatchAsync(req: Uint8Array): Promise<Uint8Array> }): (req: Request) => Promise<Response>
 ```
 
-- **The `.d.ts`.** `--emit-napi` gains a sibling `.d.ts`, written from the same table as the shim. S1 fixes its name and flag.
+- **The `.d.ts`.** `--emit-napi a_napi.c` and `--emit-napi-async a_napi.c` each write `a_napi.d.ts` beside the shim, from the same table, with no new flag (S1's note, §5). `--emit-dts` cannot be reused: it describes the wasm loader.
 - **`buildAddon`.** It runs `nish <entry> --emit-napi-async <shim.c> --threads`, then `scripts/build.sh … --profile napi --threads`. The cache key is the one [`src/driver/run-cache.ts`](../../src/driver/run-cache.ts) uses. A missing clang or lld throws an error naming them and [`docs/INSTALL.md`](../../docs/INSTALL.md).
-- **`nishRoute`.** It writes the head and the whole body (`await req.arrayBuffer()`), calls `dispatchAsync`, and builds a `new Response(...)` from the answer. Streaming is out of scope.
+- **`nishRoute`.** It writes the head and the whole body (`await req.arrayBuffer()`), calls `dispatchAsync`, and builds a `new Response(...)` from the answer. Streaming is out of scope. [the design note](../../docs/wp97-web-frameworks.md) §4 and §5 list the request headers it leaves out, how `Set-Cookie` and a null-body status are read back, and what each failure gives; they are this stage's spec.
 - **The test.** `tests/link/node_route` builds the S2 program as an addon and drives `nishRoute` with Node's `Request`. Its answers must equal `serve`'s for the S2 case list.
 
 ## WP97 S5 — nish/vite server entries, for any Vite SSR build
 
 **Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `docs/wp50-wasm-host.md`
 
-`nish({ entries, server: ["server/notes.ts"] })`. A load is server-side when `options.ssr` is true or `this.environment.config.consumer` is `"server"`, whichever the running Vite provides (S1 confirms both).
+`nish({ entries, server: ["server/notes.ts"] })`. A load is server-side when `options.ssr` is true or `this.environment.config.consumer` is `"server"`, whichever the running Vite provides, or when this plugin instance's `configResolved` never ran, which is how Nitro runs it under Nuxt. The test is `=== true`, because `options.ssr` is `undefined` in Vite 5's client build. The supported range is Vite 5 to 8. [the design note](../../docs/wp97-web-frameworks.md) §2 lists what the third case means for the root, for `building` and for a rebuild under `nuxt dev`, where Rollup's `this.addWatchFile` is untried.
 
 | Load | Answer |
 | --- | --- |
 | A server entry, server-side, in a build | `buildAddon`, then a module that `createRequire`s the `.node` and re-exports its functions and `route`, a `nishRoute` over its dispatch |
 | A server entry, server-side, under `vite serve` | the same, built on first load and rebuilt when Vite's watcher sees a source change |
 | A server entry loaded for the client | refused, naming the importer |
-| A client entry loaded server-side | refused, naming the importer, until S8 gives it a server form |
+| A client entry loaded server-side | the wasm module, as today: server rendering loads the component, and so the entry (S1's note, §3) |
+| An entry, in `entries` or `server`, that names no file | refused, naming the root it was looked for in |
+
+The addon is found beside the server bundle, never by an absolute path: S5 puts it there and records how in its PR (S1's note, §2, tried neither).
 
 The compile and link steps that client entries already use move into a shared helper in `runtime/vite.mjs`, used by both paths.
 
 ## WP97 S6 — the Nish store, with React, Vue and Solid bindings
 
-**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store-react.mjs`, `runtime/store-react.d.ts`, `runtime/store-vue.mjs`, `runtime/store-vue.d.ts`, `runtime/store-solid.mjs`, `runtime/store-solid.d.ts`, `package.json`
+**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store-react.mjs`, `runtime/store-react.d.ts`, `runtime/store-vue.mjs`, `runtime/store-vue.d.ts`, `runtime/store-solid.mjs`, `runtime/store-solid.d.ts`, `package.json`, `package-lock.json`
 
 ```ts
 // the module nish/vite generates for a wasm entry gains:
@@ -307,22 +313,26 @@ export function useNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Readonly<Sh
 export function createNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Accessor<T>
 ```
 
-- **Opt-in, so existing entries pay nothing.** `nish({ entries, store: ["src/counter.ts"] })` (S1 fixes the spelling) marks the entries that are stores. Only those get the wrapper: each export call may move the version, by S1's rule, and notifies subscribers once per call. Every other entry's generated module is unchanged, byte for byte, so a hot export call through `nish/vite` gains no closure, counter or subscriber loop for apps that never subscribe. `web_store` pins that.
-- React's binding caches its snapshot per version, so `useSyncExternalStore` sees a stable value.
-- Each framework is a peer dependency of its subpath only, so `nish` itself installs no framework.
-- **Tests:** `web_store` builds a small wasm counter and checks the contract: called at once, notified after a write, silent after an unsubscribe. It then runs each binding with a Node loader hook mapping `react`, `vue` and `solid-js` to stubs that record subscriptions and reads.
+- **The contract is S1's, [the design note](../../docs/wp97-web-frameworks.md) §6.** Follow it whole. In short: the option is `store: { "src/counter.ts": { readOnly: ["count"] } }` with `readOnly` required; the version moves after every export call not marked read-only, in a `finally`; an unmarked export called while subscribers are being told throws, naming the export and `readOnly`; a binding compares `version()` before and after `read` and throws when it moved; the module's **default export is the store**, and the raw wasm exports are not exported; an entry that already exports `subscribe` or `version`, and a `readOnly` name the entry does not export, each fail the build.
+- **Opt-in, so existing entries pay nothing.** Every entry with no `store` key generates the same module as today, byte for byte. `web_store` pins that.
+- **Dev is this stage's to settle.** Under `vite serve` an entry is the TypeScript itself today, with no wrapper, so it has no default export and no `subscribe`: a component importing the store works in a build and fails in dev. S1's note does not say what a store entry does there. A store entry must give the same store contract under `vite serve` as in a build, with the same refusals. Pick the mechanism, test it in `web_store`, and say which in the PR body. An entry with no `store` key keeps today's dev behaviour.
+- **No Svelte binding.** Svelte reads the contract itself, and the guide shows `derived`, with no promise about a direct `{$store.read()}`.
+- React's binding caches its snapshot per version, `mod` and `read` together, so `useSyncExternalStore` sees a stable value and a `read` closing over a new prop runs again. It passes the same snapshot for the server render.
+- Each framework is a peer dependency of its subpath only, so `nish` itself installs no framework: `react`, `vue` and `solid-js` are optional peers in `package.json`, and `npm ci` still passes against the lock file.
+- The option is documented in `docs/guide/using-nish/interop.md`, beside `nish/vite` (a shared file: add, do not rewrite). The framework guide page is S7's.
+- **Tests:** `web_store` builds a small wasm counter and checks the contract: called at once, notified after a write, silent after an unsubscribe, and each refusal above. It then runs each binding with a Node loader hook mapping `react`, `vue` and `solid-js` to stubs that record subscriptions and reads.
 
 ## WP97 S7 — a plain Vite example in CI, and the guide page with a recipe per framework
 
-**Owns:** `examples/web/**`, `docs/guide/using-nish/web-frameworks.md`, `docs/guide/using-nish/browser-games.md`, `docs/guide/index.md`, `scalar.config.json`, `.github/workflows/ci.yml`
+**Owns:** `examples/web/**`, `docs/guide/using-nish/web-frameworks.md`, `docs/guide/using-nish/browser-games.md`, `docs/guide/index.md`, `scalar.config.json`, `.github/workflows/ci.yml`, `docs/wp97-web-frameworks.md`
 
 `examples/web/vite-ssr/`:
 
-- `index.html` and `src/counter.ts`, with a `useNish` component (vanilla, or React if the repo already has it as a dev dependency; S1 decides);
+- `index.html` and `src/counter.ts`, with a vanilla counter that calls the store's `subscribe` itself: `useNish` is a React or Vue binding, and a vanilla page has neither;
 - `server/notes.ts`, the Nish handler;
 - `server.mjs`, Vite in middleware mode under `node:http`, sending `/api/*` to the server entry's `route`.
 
-The `web_vite_ssr` check builds it and requests the page and a route. It needs Vite, which the repo's existing `nish/vite` checks run without; if no Vite is available to CI, S1 says so and the check becomes a by-hand step recorded in the README.
+The `web_vite_ssr` check builds it and requests the page and a route. The example pins Vite in a `package.json` and lock file of its own, because the repository depends on none.
 
 `docs/guide/using-nish/web-frameworks.md` covers:
 
@@ -330,20 +340,21 @@ The `web_vite_ssr` check builds it and requests the page and a route. It needs V
 - the store, and the binding per framework (Svelte needs none);
 - server routes;
 - S1's recipes, one short section per framework with the version it was run at;
+- the hazards S1's note states: a module on the server is one instance for the whole process and must never hold one user's data (§3), a slow handler holds a libuv pool thread (§4), a forgotten `readOnly` mark in a Svelte template (§6), and when a Nish route breaks even (§7);
 - deploying: the `.node` ships with the server output, and the host needs no toolchain;
 - the non-goals.
 
 ## WP97 S8 — dispatch on wasm for edge deploy targets
 
-Deferred on [WP54](../../docs/wp54-async-wasm.md): `async` is refused on wasm32 (NL2652), and `dispatch` runs an async handler. Once WP54 lands, `dispatch` builds for wasm32 behind a wasm `nishRoute`, for the edge presets Vite meta-frameworks deploy to. A client entry loaded server-side then gets this form instead of a refusal.
+Deferred on [WP54](../../docs/wp54-async-wasm.md): `async` is refused on wasm32 (NL2652), and `dispatch` runs an async handler. Once WP54 lands, `dispatch` builds for wasm32 behind a wasm `nishRoute`, for the edge presets Vite meta-frameworks deploy to.
 
 ## Acceptance criteria
 
-1. `node tests/run.js net_dispatch` passes on `main`: `dispatch` and `serve` give byte-identical answers, `Date` apart, for every case, the refusals and a 1 MiB body included.
+1. `node tests/run.js net_dispatch` passes on `main`: `dispatch` and `serve` give byte-identical answers, `Date` and a `server` field the program sets apart, for every case, the refusals and a 1 MiB body included; trailing bytes and truncated input are each answered 400.
 2. An addon export taking and returning a `u8[]` and one taking and returning a `string` answer correctly through `<name>Async` from Node, and `node tests/run.js napi` passes.
 3. A Node script that imports only `nish/node` builds a Nish handler with `buildAddon` and answers a Web `Request` with a `Response` through `nishRoute`; with clang off PATH, the error names clang and `docs/INSTALL.md`.
 4. In a plain Vite app, `nish({ entries, server })` answers a server route from Nish in `vite build` output and under `vite serve`, and an edit to the Nish source changes the next answer under `vite serve`.
-5. A client import of a server entry, and a server import of a client entry, each fail with a message naming the importer.
+5. A client import of a server entry fails with a message naming the importer, and a server import of a client entry still gives the wasm module.
 6. A React, a Vue and a Solid component reading a Nish wasm counter each update after a call that changes it, and a Svelte component does so through `$store` with no binding.
 7. For an entry not listed under `store`, the module `nish/vite` generates is byte-identical to the one it generated before this work package.
 8. `examples/web/vite-ssr` starts by its README's commands. At 1280 px and at 390 px wide, a screenshot shows the heading, the counter with its button and the data the server route returned, all legible and styled, with nothing clipped or overlapping; pressing the button changes the number shown.
