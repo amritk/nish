@@ -368,7 +368,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +2:20 parallelMap<i32, i32, (x) => ...> -> @nish.parallelMap$i32$i32$fn.16.nish_main$arrow0
   callee +2:62 tripled -> @tripled
   local +3:7 f: i32 (let)
-  local +4:12 i: i32 (let)
+  local +4:14 y: i32 (const)
 function (x) => ...(x: i32): i32 -> @nish_main$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow

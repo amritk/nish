@@ -1,7 +1,14 @@
 # WP71: An HttpArena entry, and what it asks of `std/net`
 
-**Status: proposed, design only; nothing in `bench/`, `std/` or `runtime/` is
-built for it.** The facts about HttpArena below were first read from its site and
+**Status: S1 to S3 landed. S4 (entering) has its placement measurement, and
+waits on the owner's answer to it.** On 2026-12-21 the owner chose to measure
+placement first and then be asked again; the measurement of 2026-12-22 is in
+[BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4).
+The entry is `bench/httparena/`, checked by `tests/link/httparena_entry`:
+S1 (#2020), S2a to S2d and S2f to S2h (#2021, #2022, #2024, #2025, #2312,
+#2313, #2314), and S3 (#2028, `tests/link/net_http_server_ring`) are closed; S2e (br) was
+cancelled with WP73's no-go; S4 (#2030) is the owner's D3, and S5 (#2031) is
+deferred. The facts about HttpArena below were first read from its site and
 repository on 2026-11-20, and re-read on 2026-11-25 at HttpArena
 `3388e458` (its `scripts/lib/profiles.sh`, `scripts/validate.sh`,
 `scripts/gen_leaderboard_data.py` and the site's profile and scoring pages);
@@ -27,19 +34,24 @@ and the board's own catalog (`scripts/gen_leaderboard_data.py`):
 
 - **A profile is worth up to 1,000.** An entry's average requests per second
   over the profile's connection counts, divided by the best entry's, times
-  1,000. A profile an entry does not join scores 0.
-- **Five profiles run at a fixed rate** and are scored on cost instead,
+  1,000. A profile an entry does not join scores 0. Since HttpArena commit
+  `3433ebf3` two pairs share one profile's weight, 0.5 each: `latency-1m` with
+  `latency-10k`, and `json-comp` with `json-tls`.
+- **Four profiles run at a fixed rate** and are scored on cost instead,
   scaled so the best is worth 1,000. `latency-1m`, `latency-10k` and `8gbit`
-  are scored on CPU per request, p99 and mean latency. `connections-1m` and
-  `connections-1m-tls` hold a million connections and are scored on CPU per
-  request, the container's peak memory, p50 and p99, a quarter each.
+  are scored on CPU per request, p99 and mean latency. `connections-1m`
+  ramps to a million held connections and is scored on CPU per request, the
+  container's peak memory per connection held, p50 and p99, a quarter each,
+  times the share of the million it held.
 - **`json-comp` rewards a small body.** Its rate is multiplied by
   (smallest bytes per response ÷ ours)² before it is scored.
 - **A family's score is the sum of its profiles.** The overall board is
-  HTTP/1.1 (10 profiles) + HTTP/2 (4) + HTTP/3 (2) + gRPC (2) +
-  WebSocket (3), 21 scored profiles, so at most 21,000. When this note was
-  first written it was 19: `connections-1m` and `connections-1m-tls` have
-  been scored on the HTTP/1.1 board since.
+  HTTP/1.1 (9 profiles, weighing 7) + HTTP/2 (4) + HTTP/3 (2) + gRPC (2) +
+  WebSocket (3), 20 profiles that carry weight, so at most 18,000.
+  `connections-1m` was added after this note was first written.
+  `connections-1m-tls` was added too, and HttpArena has since removed it. A
+  new `json` profile (`POST /json`) is on the HTTP/1.1 board at weight 0
+  while it is new; the entry does not join it.
 - **Two boards stand apart from the overall one.** The database board scores
   `async-db` and `fortunes`, which were reference-only when this note was
   first written. The gateway board scores `gateway-64` (Gateway (H2) on the
@@ -51,8 +63,8 @@ and the board's own catalog (`scripts/gen_leaderboard_data.py`):
 - **Memory** is an optional toggle on the site, off unless a reader turns it
   on.
 - **Reference-only profiles** are measured and shown but not scored for a
-  framework: `pipelined`, `static-tls` and `connections-5m` (the last run only
-  for the entries on HttpArena's allowlist).
+  framework: `static-tls` and `uneven-con`. `pipelined` was one until
+  HttpArena removed it.
 - **Compliance and resilience** are columns of their own and count toward no
   composite: protocol suites (Http11Probe, h2spec, h3spec, Autobahn) an entry
   opts into with `spec` in `meta.json`, which need a `/spec` route for the
@@ -64,9 +76,9 @@ profiles and HTTP/1.1 had 8, the HTTP/1.1 board's first place was
 each family's published scores by hand (the site prints no overall figure in
 the pages read), the two highest were `genhttp-ioxide` (C#) at about 14,500,
 with no gRPC, and `ntex` (Rust) at about 14,400, with no HTTP/3. An entry at
-80% of the best on all 21 profiles would sum to 16,800. **Breadth is worth
-more on this board than the last 10% on any one profile**, and that sets this
-package's order: every family first, then the gaps.
+80% of the best on every profile would sum to 14,400 of the 18,000 above.
+**Breadth is worth more on this board than the last 10% on any one profile**,
+and that sets this package's order: every family first, then the gaps.
 
 ## 2. The rules that bind the entry
 
@@ -99,7 +111,7 @@ package's order: every family first, then the gaps.
   non-AEAD suite, or that selects an ALPN the client did not offer. The TLS
   server here signs only with ECDSA P-256, so every TLS profile waits on RSA
   signing ([`tls-rsa-server`](../.claude/plans/tls-rsa-server.plan.md), #481).
-- **Held connections.** `connections-1m` and `connections-1m-tls` spread a
+- **Held connections.** `connections-1m` spreads a
   million connections over `127.0.0.1` to `127.0.0.32`, so the entry listens
   on `0.0.0.0` or `[::]`, caps no connections below the fleet and closes no
   idle keep-alive connection in under five seconds. The container gets a
@@ -126,9 +138,9 @@ and its §4 stage.
 | HTTP/1.1 | `baseline` | `GET` and `POST /baseline11?a=&b=`, a sum; a `Content-Length` or chunked body; 4,096 connections | `nish/net/http-server`'s HTTP/1.1 listener, query parameters, a body held whole | — |
 | | `limited-conn` | the same, a new connection every 10 requests | the same | — |
 | | `async` | `GET /delay/{ms}` answered after a real timer, 32,000 connections held | answers that outlive a turn ([http-one-handler.md](http-one-handler.md) §3.3); the program keeps the deadlines | — |
-| | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener; io_uring is measured under `HttpHandler` only, and S3 measures it under the façade | — |
+| | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener, on epoll: S3 measured io_uring under the façade and the rings lost (24.8% more CPU a request at 100,000 req/s) | — |
 | | `connections-1m` | `/baseline11` across a million held connections at 250,000 req/s, scored on CPU, memory, p50 and p99 | the same listener, on `0.0.0.0`, its slots sized for the fleet | — |
-| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | entered in S2h: the façade's `listenHttp1Tls`, as S2a's rows use it, on `0.0.0.0`, its slots sized for the fleet within the 1,048,576 a server holds across cleartext and TLS; a held TLS 1.3 session measured at about 168 KB of RSS ([README](../bench/httparena/README.md#memory-per-held-tls-session)), so under HttpArena's 96 GiB cap the step ramp would stop by its 601,024 step, near 578,000 held, from those figures and not a run ([README](../bench/httparena/README.md#under-httparenas-cap)); the open `std/net/tls-tcp.ts` finding is what would raise it | — |
+| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | removed upstream, so S4a took it out of `meta.json`; the route stays. It was entered in S2h: the façade's `listenHttp1Tls`, as S2a's rows use it, on `0.0.0.0`, its slots sized for the fleet within the 1,048,576 a server holds across cleartext and TLS; a held TLS 1.3 session measured at about 168 KB of RSS ([README](../bench/httparena/README.md#memory-per-held-tls-session)), so under HttpArena's 96 GiB cap the step ramp would stop by its 601,024 step, near 578,000 held, from those figures and not a run ([README](../bench/httparena/README.md#under-httparenas-cap)); the open `std/net/tls-tcp.ts` finding is what would raise it | — |
 | | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` at `DEFLATE_FAST`, the level [WP73](wp73-brotli.md#1-measured-first-s1) S1 measured best | br (#2006): WP73 S1 measured no gain over gzip (no-go) |
 | | `json-tls` | the same JSON over HTTP/1.1 on TLS, port 8081 | entered in S2a: the façade's `listenHttp1Tls`, TLS 1.3 only, RSA-PSS with the mounted RSA-2048 pair, offering only `http/1.1` | — |
 | | `8gbit` | `POST /echo`, 10 KB over HTTP/1.1 on TLS at 50,000 req/s, scored on cost | entered in S2a: the same listener; the body, `Content-Length` or chunked, held whole up to 256 KiB and sent back | — |
@@ -142,7 +154,7 @@ and its §4 stage.
 | | `unary-grpc-tls` | the same over TLS, port 8443 | entered in S2c: the same handler on the façade's `listenHttp2Tls` | — |
 | WebSocket | `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` | an upgrade on `/ws`, port 8080, text echoed | entered in S2b: the façade's `acceptWebSocket` on the HTTP/1.1 listener; each message echoed with its own opcode, in frames of at most 16 KiB, pipelined ones in order | — |
 
-So 9 of the 21 scored profiles could be entered on what was built at
+So 9 of the 21 profiles scored when S2 began could be entered on what was built at
 `c5265f9c`, `json-comp` with gzip alone, and S2a entered `json-tls` and
 `8gbit` once WP39 G7's TLS on the façade and RSA had landed, and S2b the
 WebSocket trio once the façade's `acceptWebSocket` had. The other 7 waited
@@ -161,18 +173,22 @@ The other boards:
 | | `fortunes` | 200 rows from Postgres, one added, sorted and rendered as escaped HTML by a template engine | no template engine (D4) | standard mode: a template engine |
 | Gateway | `gateway-64`, `gateway-h3` | the server behind an edge proxy over HTTP/2 and HTTP/3, a mixed workload | the server, behind a stock proxy that terminates TLS | S5 |
 | | `production-stack` | edge, Redis cache-aside, JWT auth and the server, reads and writes | `std/crypto/jwt.ts` | S5; a Redis client |
-| Reference | `pipelined` | 16 requests batched on each connection | `listenHttp1` | — |
+| Reference | `pipelined` | 16 requests batched on each connection | removed upstream, so S4a took it out of `meta.json`; the route stays, on `listenHttp1` | — |
 | | `static-tls` | the 20 files over HTTP/1.1 on TLS | `nish/net/static` | WP39 G7 (#2010); RSA |
-| | `connections-5m` | five million held connections | the same listener | HttpArena's allowlist |
 
 Every figure this repository has is from a 4-vCPU VM with the load generator
 on the same CPUs, and `nish/net/prefork` is measured at 1, 2 and 4 cores
 ([wp42](wp42-multicore-server.md)). Pinning and steering by CPU are built
 (`setCpuAffinity`, and the reuseport program behind `tcpListenFlags`'s
 flag 4 in `runtime/runtime-net.c`), and QUIC steers by connection ID
-([h3-multicore.md](h3-multicore.md)). How any of it scales to 32 cores, and
-how far each profile is from its leader, is not known until HttpArena
-measures the entry (S4).
+([h3-multicore.md](h3-multicore.md)). The entry pins and does not steer
+(WP109 S2; each worker pins itself, because the released compiler the image
+installs has no `PreforkConfig.steer` yet): steering follows the CPUs the load
+generator's packets arrive on, and on a 4-CPU host two of four workers were
+seen holding every connection. How any of it scales to 32 cores, and how far
+each profile is from its leader on HttpArena's machine, is not known until
+HttpArena measures the entry (S4). S4d's table has the distance from the board entries it
+ran against, on a 4-CPU container only.
 
 ## 4. Stages
 
@@ -180,7 +196,7 @@ measures the entry (S4).
   layout (`Dockerfile` from a released compiler, `meta.json`, the source on
   `nish/net/http-server` and `nish/net/prefork`), joining the 8 plaintext
   profiles of §3 that need only their routes, `async-db` and `pipelined`,
-  with one worker a core, pinned and steered, and passing `validate.sh` in an
+  with one worker a core, pinned (and steered by CPU until WP109 S2), and passing `validate.sh` in an
   HttpArena checkout at a named commit. A `tests/link/` case checks the
   routes' answers over loopback, as `tfb_entry` does for TechEmpower's.
 - **S2, the profiles that wait on other packages**, one stage per
@@ -197,25 +213,52 @@ measures the entry (S4).
   br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
   S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after
-  S2a (entered).
+  S2a (entered, and removed upstream since).
 - **S3, io_uring under the façade.** WP63 S4 measured 29.5% less CPU a
   request under `HttpHandler` at 96,000 connections, with the rings taken
   through the listener (`tcpListenFlags`'s flag 8, `HandlerLimits.listen`).
-  The façade also serves a listener the program makes, but no
-  `tests/link/net_http_server*` case opens its listener with flag 8, so
-  whether its carriers run on ring slots is untested; this stage checks that
-  first, then measures the CPU-scored profiles' route (`latency-1m`,
-  `latency-10k`, and `8gbit` once S2a lands) with and without the rings, on
-  the machine the [BENCHMARKS.md](BENCHMARKS.md) table names.
-- **S4, the entry** *(open question)*: the pull request to HttpArena, a
-  public number. The owner's call each time.
+  **Landed (#2330):** `tests/link/net_http_server_ring` holds the façade's
+  carriers on ring slots, and `bench/http-server-ring/run.sh` measured the
+  latency route with and without the rings
+  ([BENCHMARKS.md](BENCHMARKS.md#io_uring-under-the-http-server-façade-wp71-s3)).
+  The rings did not win: at 100,000 req/s ring spent 24.8% more server CPU a
+  request than epoll (7.86 against 6.30 µs, medians of 5, bands up to 3.3%),
+  so the entry stays off flag 8 until a run where the rings win.
+- **S4, the entry** *(open question, #2030)*: the pull request to
+  HttpArena, a public number. The owner's call each time: held off on
+  2026-11-22 until S1 landed, and on 2026-12-21 chose to measure placement
+  first (D3). S4a to S4d are that measurement. No pull request goes to HttpArena before the answer.
+- **S4a, the entry on the current board, and a placement harness.** The entry
+  drops the two profiles HttpArena removed, installs the latest release and
+  passes `validate.sh` at a recorded commit
+  ([README](../bench/httparena/README.md#validation)).
+  `bench/httparena/placement/` runs HttpArena's own `benchmark.sh` on every
+  profile the entry lists, against named entries of the board, at a size a
+  4-CPU container holds
+  ([README](../bench/httparena/README.md#placement-against-the-board)). Its
+  figures place the entry among those sides on that machine; they are not the
+  board's.
+- **S4b and S4c, the samples.** Five interleaved rounds of all 21 profiles,
+  taken on 2026-12-22 against `rama`, `libuvcpp`, `genhttp-ioxide` (not on the
+  two gRPC profiles, which it does not list) and the tuned `proa`: S4b the 11
+  HTTP/1.1, database and WebSocket profiles, S4c the 10 on TLS, HTTP/2, HTTP/3
+  and gRPC.
+- **S4d, the placement table**
+  ([BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4)).
+  At Nish 0.74.0, before the performance work that follows it: first alone on
+  `async-db`, tied for first on 4 profiles, behind at least one side but not
+  last on 7, last on 5, and 4 that the A-vs-A band cannot rank.
+  The four peers' order there matches their published order at the same load on
+  one profile, `static-h3`, so the other 20 places are weak evidence of a place
+  on the board.
 - **S5, the gateway board** *(deferred)*: `gateway-64`, `gateway-h3` and
   `production-stack` run the server behind a stock proxy that terminates
   TLS, and `production-stack` reads Redis, which `std/` has no client for.
   They are not in the overall board.
 
-No stage builds a rig of HttpArena's size or measures the leaders on one;
-HttpArena's own machine measures the entry when it is entered.
+No stage builds a rig of HttpArena's size; S4a's harness compares sides on a
+small machine, and HttpArena's own machine measures the entry when it is
+entered.
 
 ## 5. Decisions
 
@@ -223,6 +266,6 @@ HttpArena's own machine measures the entry when it is entered.
 | --- | --- | --- |
 | **D1** | The entry's type and mode | **A framework of type `emerging`, in standard mode first**: it uses the standard library's documented server as any program would. Tuned mode, with its own buffer sizes and worker counts, is a second entry once standard is measured |
 | **D2** | Where the entry lives | **`bench/httparena/` in this repository**, beside `bench/techempower/`, copied into `frameworks/nish/` when it is entered, as WP39 D2 did for TechEmpower |
-| **D3** | Whether and when to enter | **After S1**, with every §3 profile that waits on nothing joined; HttpArena's benchmark comment on the pull request is the first figure at its size. A public number is the owner's call each time |
-| **D4** | The database and reference-only profiles | **`async-db` and `pipelined`**, which need nothing new (`async-db` is one query per request on `nish/net/postgres`; it is scored on the database board, and `pipelined` is reference-only). Not `fortunes`, which standard mode wants from "a real template engine", which `std/` does not have; a tuned entry may hand-write the HTML |
+| **D3** | Whether and when to enter | **Open, on #2030.** The owner held off on 2026-11-22 until S1 landed. Asked again on 2026-12-21, the owner chose to measure placement first and then be asked again, with no pull request to HttpArena until then. The measurement is [S4d's table](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4). What is asked now: enter, with every profile `bench/httparena/meta.json` lists, or keep holding. The table does not settle it: it ranks the sides on a 4-CPU container, and only HttpArena's own run gives a figure at its size. Default if skipped: keep holding, no public number. A public number is the owner's call each time |
+| **D4** | The database and reference-only profiles | **`async-db` and `pipelined`**, which need nothing new (`async-db` is one query per request on `nish/net/postgres`; it is scored on the database board; `pipelined` was reference-only until HttpArena removed it). Not `fortunes`, which standard mode wants from "a real template engine", which `std/` does not have; a tuned entry may hand-write the HTML |
 | **D5** | The completeness axes | **Declare only what is built.** Routing, request and response are, and so is middleware since WP43 stage 5's route steps landed (#2007): ordered steps, bound to a route, that run before and after it and may refuse the request. The entry declares all four |

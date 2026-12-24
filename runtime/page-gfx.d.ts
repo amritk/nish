@@ -6,7 +6,11 @@
  * WebGPU, and key, pointer, touch and gamepad input read into the module's
  * input ring (docs/guide/using-nish/gfx-games.md).
  */
-import type { SocketOptions, SocketPump } from "./page-socket.js";
+import type { DatagramOptions } from "./page-datagram.js";
+import type { FetchOptions } from "./page-fetch.js";
+import type { GfxMeshes } from "./page-gfx-mesh.js";
+import type { PageParts } from "./page-parts.js";
+import type { SocketOptions } from "./page-socket.js";
 
 /** Draw a frame every display refresh. */
 export declare const GFX_RUN_CONTINUOUS: 0;
@@ -120,6 +124,12 @@ export interface GfxSettings {
   readonly maxScale: number;
   /** The app's `maxPixelRatio`: the most device pixels a CSS pixel of the canvas is backed at, 0 for no cap. */
   readonly maxPixelRatio: number;
+  /** The app's `windowSamples`: the samples a pass into the window draws with, any other count read as 1. */
+  readonly windowSamples: 1 | 4;
+  /** The app's `windowDepth`: the depth format a pass into the window has, 0 for none and for an unknown format. */
+  readonly windowDepth: number;
+  /** The app's `windowSrgb`: whether a pass into the window writes through an sRGB view. */
+  readonly windowSrgb: boolean;
 }
 
 /**
@@ -193,14 +203,26 @@ export interface GfxLoopOptions {
    * @param storage - the storage views after `draw`
    * @param part - which of the frames in flight this frame writes
    * @param active - the scene's sides this frame draws, under dynamic resolution
+   * @returns true when the frame drew into the window itself, so dynamic resolution does not measure it
    */
   readonly render?: (
     storage: Record<string, ArrayLike<number>>,
     part: number,
     active: { readonly width: number; readonly height: number },
-  ) => void;
+  ) => boolean | void;
+  /**
+   * Asked after `draw`, before `render`: a promise holds the frame until it
+   * settles, drawing it then, and null draws it now. Every frame is drawn at
+   * once by default.
+   *
+   * @param storage - the storage views after `draw`
+   * @returns what the frame waits for, or null
+   */
+  readonly ready?: (storage: Record<string, ArrayLike<number>>) => Promise<unknown> | null;
   /** Runs at the top of every frame callback, due or not. */
   readonly poll?: () => void;
+  /** Called once a frame is presented. */
+  readonly after?: () => void;
   /** True keeps callbacks coming while the loop waits, as a connected gamepad does. */
   readonly keepPolling?: () => boolean;
   /**
@@ -234,8 +256,8 @@ export interface GfxLoopOptions {
    * @returns a promise of the work's end
    */
   readonly workDone?: (() => PromiseLike<unknown>) | null;
-  /** The pump of the game's socket, run once around each frame's steps and update; none by default. */
-  readonly socket?: SocketPump | null;
+  /** The page parts the game needs (`loadParts` of `nish/page/parts`), run once around each frame's steps and update; none by default. */
+  readonly parts?: PageParts | null;
   /** Above 0, every frame's time in milliseconds, for tests: a number, or a function asked once a frame. */
   readonly frameMs?: number | (() => number);
   /**
@@ -343,15 +365,23 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
  * shader drawn and compute shader dispatched built, every uniform slot in
  * the block, every draw's instances 1 to 4,194,304 and its storage one the
  * page made, every storage write 4-byte aligned, inside a storage the page
- * made and inside the staged floats, and no draw sampling the target its own
- * pass draws into. A frame that cannot is marked not ready in
- * `GFX_PASS_STATE`.
+ * made and inside the staged floats, every mesh draw one `meshes` holds,
+ * every shader of its target's samples, every depth bound a target's
+ * declared `sampled`, and no draw sampling the target its own pass draws
+ * into. A frame that draws into the window clears it first, and neither
+ * draws nor samples the scene nor presents a target. A frame that cannot is
+ * marked not ready in `GFX_PASS_STATE`.
  *
- * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
+ * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS`, `GFX_PASS_TARGETS`, `GFX_PASS_COMPUTES` and `GFX_PASS_STORAGES`
  * @param storages - how many storage buffers the page made (0 by default)
+ * @param meshes - what `createGfxMeshes` made, which checks each mesh draw and says which shaders take meshes; without it no mesh can be drawn
  * @returns true when the frame's passes can be drawn
  */
-export declare function passesDrawable(storage: Record<string, ArrayLike<number>>, storages?: number): boolean;
+export declare function passesDrawable(
+  storage: Record<string, ArrayLike<number>>,
+  storages?: number,
+  meshes?: Pick<GfxMeshes, "drawable" | "strided"> | null,
+): boolean;
 
 /** What `createGfxPasses` takes. */
 export interface GfxPassesOptions {
@@ -365,6 +395,8 @@ export interface GfxPassesOptions {
   readonly height: number;
   /** The canvas's texture format, which the upscale draws in. */
   readonly canvasFormat: string;
+  /** The app's window options, as `readSettings` holds them: one sample, no depth and no sRGB view by default. */
+  readonly window?: { readonly samples: 1 | 4; readonly depth: number; readonly srgb: boolean };
 }
 
 /** The targets, pipelines and buffers a game's passes draw with, made before its first frame. */
@@ -378,7 +410,9 @@ export interface GfxPasses {
 /**
  * Makes what a game that draws its own passes needs before its first frame:
  * calls `setup`, then makes the scene, each declared target, each declared
- * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform block.
+ * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform
+ * blocks. A game that imports `nish/gfx/mesh` has its meshes uploaded too, by
+ * `page-gfx-mesh.mjs`, which is imported for it.
  *
  * @param options - the device, module, scene size and canvas format
  * @returns the resources `createGfxRenderer` takes as `passes`; a shader that does not compile is marked dead with its message, which `gfxShaderError` reads
@@ -420,6 +454,23 @@ export interface GfxOptions {
    * connection goes to, and the bound on messages waiting for the game.
    */
   readonly socket?: SocketOptions;
+  /**
+   * True to let the game read the device's angles (`GfxInput.orientation` in
+   * `nish/gfx/input`). A browser that asks the user first is asked at the
+   * next press. Without it no angle reaches the game.
+   */
+  readonly orientation?: boolean;
+  /**
+   * The datagram session of a game that imports `nish/host/datagram`: a URL
+   * and a certificate hash every session uses, and how long a server has to
+   * answer.
+   */
+  readonly datagram?: DatagramOptions;
+  /**
+   * The requests of a game that imports `nish/host/fetch`: the URL a relative
+   * one is read against, and how long an answer has to arrive.
+   */
+  readonly fetch?: FetchOptions;
   /**
    * For a module linked `--threads`: how many Web Workers run its pieces
    * beside the page's thread, at most 64. The page's `?workers=N` when absent,
@@ -520,10 +571,10 @@ export declare function adapterNameOf(info: unknown): string | null;
 /** Why a page cannot run a nish/gfx game: a page served over plain http, no WebGPU, no adapter answering it, or no device opened on the adapter. */
 export type GfxUnsupportedReason = "insecure" | "no-webgpu" | "no-adapter" | "no-device";
 
-/** The browser family `gfxUnsupportedAdvice` words its advice for. */
+/** The browser family `gfxUnsupportedAdvice` (`nish/page/gfx-advice`) words its advice for. */
 export type GfxBrowser = "firefox-linux" | "firefox-android" | "firefox" | "apple" | "chromium" | "other";
 
-/** What `gfxSupport` answers. */
+/** What `gfxSupport` answers. `advice` is "" on a refusal whose `page-gfx-advice.mjs` did not load, so a page keeps a sentence of its own to fall back on. */
 export type GfxSupport =
   | { readonly ok: true; readonly reason: ""; readonly adapter: string | null; readonly advice: "" }
   | { readonly ok: false; readonly reason: GfxUnsupportedReason; readonly adapter: null; readonly advice: string };
@@ -538,23 +589,12 @@ export type GfxSupport =
 export declare function gfxBrowserOf(userAgent: string): GfxBrowser;
 
 /**
- * What a page tells its viewer when a nish/gfx game cannot run: what is
- * missing, then what the viewer can do about it in the browser `userAgent`
- * names.
- *
- * @param reason - why the game cannot run
- * @param userAgent - the page's `navigator.userAgent`
- * @returns one or two sentences, or "" for any other reason
- */
-export declare function gfxUnsupportedAdvice(reason: GfxUnsupportedReason, userAgent: string): string;
-
-/**
  * Whether this page can run a nish/gfx game, asked before any module is
  * fetched: it requests an adapter and a device as `startGfx` does, then
  * destroys the device.
  *
  * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
- * @returns whether it can, why not, the adapter's name, and the viewer's advice
+ * @returns whether it can, why not, the adapter's name, and the viewer's advice, "" when its file did not load
  */
 export declare function gfxSupport(options?: { gpu?: unknown; userAgent?: string; secure?: boolean }): Promise<GfxSupport>;
 
@@ -597,7 +637,7 @@ export interface GfxGame {
  * @param canvas - the canvas to draw on; its backing size becomes the app's
  * @param wasmUrl - the module's URL, read against the page's base URL
  * @param options - the loader, its imports, the GPU, the workers, the error callback
- * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
+ * @returns the running game; it rejects with an error whose `code` is "no-adapter" when no WebGPU adapter or device answers (its `reason` is `gfxSupport`'s, and its `advice` what to tell the viewer, "" when that file did not load), and with a `TypeError` when the module lacks an export or storage it needs or `start` never called `runApp`
  */
 export declare function startGfx(canvas: HTMLCanvasElement, wasmUrl: string | URL, options?: GfxOptions): Promise<GfxGame>;
 
@@ -613,7 +653,7 @@ export interface GfxRendererOptions {
   readonly memory: WebAssembly.Memory;
   /** The module's storage layout by name, as its loader returns it. */
   readonly layout: Record<string, unknown>;
-  /** The frames in flight: the vertex buffer holds this many frames. */
+  /** The frames in flight: the sprites' instance buffer holds this many frames. */
   readonly framesInFlight: number;
   /** What `createGfxPasses` made, for a game that draws its own passes; null by default. */
   readonly passes?: GfxPasses | null;
@@ -627,18 +667,32 @@ export interface GfxRenderer {
    * @param storage - the storage views after `draw`
    * @param part - which of the frames in flight this frame writes
    * @param active - the scene's sides this frame draws, its whole size when absent
+   * @returns true when the frame drew into the window itself, with no scene pass and no upscale
    */
   render(
     storage: Record<string, ArrayLike<number>>,
     part: number,
     active?: { readonly width: number; readonly height: number } | null,
-  ): void;
+  ): boolean;
+  /**
+   * Imports what draws sprites once the game has made a `SpriteBatch`:
+   * `createGfxLoop`'s `ready`.
+   *
+   * @param storage - the storage views after `draw`
+   * @returns the import a frame with sprites waits for, or null for a frame that can be drawn now
+   */
+  ready(storage: Record<string, ArrayLike<number>>): Promise<unknown> | null;
   /** Destroys the buffers and textures it made. */
   destroy(): void;
 }
 
 /**
  * Makes the buffers, textures and pipeline `nish/gfx` draws with on `device`.
+ * What draws sprites is imported once a game uses them: a `render` called
+ * before it has loaded draws the frame without its sprites; once it has failed
+ * to load, a `render` of a frame with sprites throws the failure. A page that runs its own `createGfxLoop`
+ * passes the renderer's `ready` as the loop's, or a game that draws only on
+ * request shows no sprites until its next frame.
  *
  * @param options - the device, context, format, memory, layout and frames in flight
  * @returns the renderer
@@ -679,6 +733,14 @@ export interface GfxInputOptions {
 
 /** The page's input handlers, each taking the DOM event it is named for. */
 export interface GfxInput {
+  /**
+   * Pushes one record, after every record kept before it.
+   *
+   * @returns false when the ring is full, and then nothing was pushed
+   */
+  push(type: number, what: number, code: number, modifiers: number, action: number, x: number, y: number): boolean;
+  /** Pushes one record, or keeps it under `key` until the ring has room. */
+  keep(key: string, words: readonly number[]): void;
   /** A `keydown`. */
   keyDown(e: KeyboardEvent): void;
   /** A `keyup`. */

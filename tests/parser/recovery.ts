@@ -1,5 +1,5 @@
 // Error recovery, which the oracle cannot judge: the `typescript` parser
-// recovers differently by design. `src/parser.ts` has no exceptions, so a
+// recovers differently by design. `src/syntax/parser.ts` has no exceptions, so a
 // failed parse is a `NodeKind.Error` node and a diagnostic; the caller decides
 // where to resume — that is the §3a D1 tax, visible.
 function ok(a: number): number {

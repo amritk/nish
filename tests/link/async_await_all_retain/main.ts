@@ -1,7 +1,7 @@
 // WP49 stage 5 (ASYNC-15): a loop of `awaitAll` that never releases keeps what
 // its lanes answer and a small constant per round, not a chunk per lane, and
 // not what a lane made only for itself. `main` calls `Arena.mark()`, so its
-// loop takes no per-pass release (src/escape.ts, "Arena control"). Each round
+// loop takes no per-pass release (src/analysis/escape.ts, "Arena control"). Each round
 // joins a lane that answers 100 elements made after its first wait and one
 // that makes 1000 elements after its first wait and answers a number. Both
 // sleep 1 ms, so each certainly suspends and finishes in its own region.

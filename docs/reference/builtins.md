@@ -342,6 +342,12 @@ The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte, a b
 
 </scalar-card>
 
+<scalar-card title="read​CBytes" icon="phosphor/regular/function" href="#readcbytes">
+
+The `n` bytes at `p`, copied into a new `u8[]` of the program's own: undefined behaviour unless `n` readable bytes are there, since nothing proves the pointer or the count.
+
+</scalar-card>
+
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's own: undefined behaviour unless `p` is a live C string, since nothing proves the bytes end (a dangling or freed pointer, or a buffer with no `NUL`).
@@ -696,6 +702,12 @@ Wait for stdin to be readable, or `timeoutMs` milliseconds to pass: the frame cl
 
 </scalar-card>
 
+<scalar-card title="write​CBytes" icon="phosphor/regular/function" href="#writecbytes">
+
+Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless `src.length` writable bytes are there, since nothing proves the pointer or its size.
+
+</scalar-card>
+
 <scalar-card title="write​Error" icon="phosphor/regular/function" href="#writeerror">
 
 `s` to stderr, likewise: no trailing newline, no conversion, statement position, the same byte-for-byte rule for a string.
@@ -1004,6 +1016,19 @@ it allocated. It nests with `scope()` and `lock()` on the same stack,
 innermost first. A `return g(n)` whose arguments are all numbers is a tail
 call with the release moved ahead of it, unless `g` reads the arena. A panic
 ends the process. Capability: none.
+
+<scalar-code-group>
+
+```ts example.ts
+let longest = 0;
+for (const row of rows) {
+  using a = arena(); // the mark
+  const line = `${row}: ${row.length}`;
+  longest = Math.max(longest, line.length); // a number leaves the block, the string does not
+} // released here, and on every other exit
+```
+
+</scalar-code-group>
 
 ```ts
 const arena: () => Disposable
@@ -2783,6 +2808,52 @@ the file to read.
 
 </scalar-field>
 
+### readCBytes
+
+The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
+undefined behaviour unless `n` readable bytes are there, since nothing
+proves the pointer or the count. It is for the bytes C hands back as a
+pointer and a length, which no `NUL` ends; a C string is `readCString`'s.
+
+`n` is an `i32`, the type of an array's length, and is checked as `new
+Array`'s is: a negative count panics with `array-length` (`array length out
+of range`, exit 1), and a literal, or a count under a guard (`if (n >= 0)`),
+is proved and has no check. That is its only panic. A `u64` count from C is
+narrowed with `toI32` first, which keeps the low 32 bits, so compare it with
+the most the program expects before that.
+
+`p` is not tested for `NULL`, as `readCString` tests its own: C pairs a
+`NULL` with a count of 0, which copies nothing and answers an empty array. A
+`NULL` with any other count is undefined behaviour. An unnarrowed `CPtr |
+null` is refused, so `if (p !== null)` comes first.
+
+The copy is the calling function's allocation, and C's buffer is not held
+past the call, so `free(p)` straight after it is safe. It has no Node form,
+as a `CPtr` comes only from a `declare function`, which Node cannot call.
+Capability: unsafe.
+
+```ts
+const readCBytes: (p: CPtr, n: i32) => u8[]
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+the address a `declare function` handed back.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+how many bytes to copy; a negative count panics.
+
+</scalar-field>
+
+<scalar-field name="returns" type="u8[]">
+
+a new array of the `n` bytes.
+
+</scalar-field>
+
 ### readCString
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's
@@ -4054,7 +4125,8 @@ The result of a `u8`, a `u16` or a ranged integer lies in the declared range
 of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
 `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
 Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
-number (i32, i64, or f64), got string ``. Capability: none.
+number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+Capability: none.
 
 ```ts
 const toI32: (x: number | boolean) => i32
@@ -4398,8 +4470,9 @@ Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
 `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
 messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
 `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
-own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
-messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+many went.
 `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
 refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
 `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -4414,6 +4487,7 @@ const udpSendBatch: (
   addrs: readonly u8[],
   addrOffs: readonly i32[],
   segs: readonly i32[],
+  ecns: readonly i32[],
   n: i32,
 ) => Result<i32, i32>
 ```
@@ -4461,6 +4535,13 @@ at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
 
 at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
   outside 0..65535 is Err(22). May be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="ecns" type="readonly i32[]" required>
+
+at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+  into; anything else is Err(22). May be `readonly`.
 
 </scalar-field>
 
@@ -5104,6 +5185,35 @@ how many bytes; `0 <= len` and `off + len <= bytes.length`.
 
 </scalar-field>
 
+### writeCBytes
+
+Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
+`src.length` writable bytes are there, since nothing proves the pointer or
+its size. The array brings the count, so the call has no panic; an empty
+array writes nothing.
+
+It only reads `src`, so a `readonly u8[]` is taken as it is, and `p` may
+point into `src` itself: the copy is made as if through a buffer in between.
+An unnarrowed `CPtr | null` is refused, so `if (p !== null)` comes first. It
+is a statement, with no value. It has no Node form, as a `CPtr` comes only
+from a `declare function`, which Node cannot call. Capability: unsafe.
+
+```ts
+const writeCBytes: (p: CPtr, src: readonly u8[]) => void
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+the address to write at, from a `declare function`.
+
+</scalar-field>
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+the bytes to write.
+
+</scalar-field>
+
 ### writeError
 
 `s` to stderr, likewise: no trailing newline, no conversion, statement
@@ -5375,7 +5485,8 @@ function` signature or on a local bound to one ``). There is no arithmetic
 (`p + 1`), no index (`` Cannot index a value of type CPtr ``), no dereference
 and no member. A `CPtr | null` reaches C only as the literal `null` or a
 pointer narrowed with `!== null` (NL2539). `readCString` from `nish:unsafe`
-copies the string at one.
+copies the string at one, `readCBytes` the bytes, and `writeCBytes` writes
+to one.
 
 An empty interface with a private brand rather than `unknown` or a type
 alias: `tsc` has to refuse the arithmetic and the dereference `nish` refuses,
@@ -5487,6 +5598,25 @@ is keyed only once its host calls `_initialize`. A pair of `i32`s is one
 call for. A module that declares or imports its own `Map` gets no implicit
 import.
 
+<scalar-code-group>
+
+```ts example.ts
+const counts = new Map<string, f64>(); // an `i32` count needs a guard: its `+` can overflow
+for (const w of ["a", "b", "a"]) {
+  counts.set(w, (counts.get(w) ?? 0) + 1); // a default
+}
+const a = counts.get("a"); // a `const`, tested
+if (a !== undefined) {
+  console.log(`${a}`); // 2: `a` is an f64 here
+}
+counts.delete("b");
+for (const w of counts.keys()) {
+  console.log(w); // a
+}
+```
+
+</scalar-code-group>
+
 ```ts
 interface Map<K, V>
 ```
@@ -5557,7 +5687,8 @@ A string is parsed with JavaScript's `Number(s)` rules: ASCII whitespace
 (` \t\n\v\f\r`, not the Unicode spaces JavaScript also trims) is trimmed
 on both sides, then the whole string must be one literal, so `Number("")`
 and `Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, and
-`Number("12px")`, `Number("1e")` and `Number("nan")` are `NaN`.
+`Number("12px")`, `Number("1e")`, `Number("nan")`, `Number("inf")` and
+`Number("Infinityx")` are `NaN`.
 `Number("0x1A")` is `26`, as in JavaScript, and a hex float such as `0x1p3`
 is also accepted, which JavaScript rejects; the `0b` and `0o` prefixes are
 `NaN`, which JavaScript reads. Under `--deterministic` a `0x` string reads
@@ -5683,6 +5814,17 @@ memory alone. Hashing, the entropy source and the walk's
 rules are `Map`'s. `add` and `has` are one probe each, and `if (!s.has(x)) {
 s.add(x); ... }` with the `add` first in the branch asks about the member
 once.
+
+<scalar-code-group>
+
+```ts example.ts
+const seen = new Set<string>();
+seen.add("a").add("b").add("a");
+seen.delete("b"); // true
+console.log(`${seen.size}`); // 1
+```
+
+</scalar-code-group>
 
 ```ts
 interface Set<T>

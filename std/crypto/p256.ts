@@ -158,7 +158,7 @@
  */
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
 import { SHA256_SIZE, Sha256, sha256, sha256Absorbed } from "nish/crypto/sha256"
-import { timingSafeEqual } from "nish/crypto/ct"
+import { ditEnter, ditLeave, timingSafeEqual } from "nish/crypto/ct"
 
 /** The length in bytes of a private key: one scalar, big-endian. */
 export const P256_SCALAR_SIZE: i32 = 32
@@ -3734,7 +3734,7 @@ const p256BaseSelect = (
   p256SetZero(out.x)
   p256SetZero(out.y)
   // `c` is a comb below P256_COMBS (11) and `j` an entry below
-  // P256_COMB_ENTRIES (32), which the masks keep: they let src/bounds.ts prove
+  // P256_COMB_ENTRIES (32), which the masks keep: they let src/analysis/bounds.ts prove
   // the offset, P256_BASE_ENTRY (16) words an entry, in range.
   const first: i32 = (c & 15) * (P256_COMB_ENTRIES * P256_BASE_ENTRY)
   for (let j: i32 = 0; j < entries; j++) {
@@ -4141,7 +4141,12 @@ const p256SignScalar = (priv: u8[], z: u32[]): u8[] | null => {
  * @param priv The private key, 32 big-endian bytes.
  * @returns The 65-byte public key, or `null` for a key that is not one.
  */
-export const p256PublicKey = (priv: Secret<u8[]>): u8[] | null => expose(priv, p256PublicKeyExposed)
+export const p256PublicKey = (priv: Secret<u8[]>): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const point: u8[] | null = expose(priv, p256PublicKeyExposed)
+  ditLeave(entered)
+  return point
+}
 
 /**
  * `p256PublicKey` on the plain key, for `expose` to run: the scratch the key's
@@ -4179,7 +4184,9 @@ const p256PublicKeyExposed = (priv: u8[]): u8[] | null => {
  *   a product at infinity.
  */
 export const p256Ecdh = (priv: Secret<u8[]>, peerPoint: u8[]): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
   const shared: u8[] | null = exposeWith(priv, peerPoint, p256EcdhExposed)
+  ditLeave(entered)
   if (shared === null) {
     return null
   }
@@ -4239,8 +4246,12 @@ const p256EcdhExposed = (priv: u8[], peerPoint: u8[]): u8[] | null => {
  * @param digest The message's hash; only its leftmost 256 bits count.
  * @returns The 64-byte signature `r || s`, or `null` for a refused key.
  */
-export const p256Sign = (priv: Secret<u8[]>, digest: u8[]): u8[] | null =>
-  exposeWith(priv, digest, p256SignExposed)
+export const p256Sign = (priv: Secret<u8[]>, digest: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const signature: u8[] | null = exposeWith(priv, digest, p256SignExposed)
+  ditLeave(entered)
+  return signature
+}
 
 /** `p256Sign` on the plain key, for `exposeWith` to run. */
 const p256SignExposed = (priv: u8[], digest: u8[]): u8[] | null => {
@@ -5137,14 +5148,17 @@ export const p256SignSha256Into = (
   if (!p256WindowFits(toI32(out.length), at, P256_SIGNATURE_SIZE)) {
     return false
   }
+  const entered: boolean = ditEnter()
   // Whether the table is built yet is public: it is the first signature or not. It
   // is built before the arena opens, so it outlives this call.
   if (toI32(sc.table.length) === 0) {
     sc.table = p256BaseTable()
   }
   using _scope = arena()
+  let ok: boolean = true
+  // Not a return: every path from here has to reach the `ditLeave` below.
   if (!expose(priv, p256ScalarInRange)) {
-    return false
+    ok = false
   }
   // Each hashing step answers `false` only for a scratch whose arrays an
   // importer resized; the signer then stops rather than derive a nonce from
@@ -5152,7 +5166,8 @@ export const p256SignSha256Into = (
   // A resized `h1` or `z`, or a limb array the loop computes in, fails a step
   // here, and the signer answers false through the one wipe below, as every
   // later step's refusal does.
-  let ok: boolean =
+  ok =
+    ok &&
     p256SignScratchSized(sc) &&
     p256ShaInto(msg, off, len, sc.kt, sc.hash, sc.schedule, sc.tail) &&
     p256DigestInto(sc.h1, sc.hash) &&
@@ -5211,5 +5226,6 @@ export const p256SignSha256Into = (
     }
   }
   p256WipeSignScratch(sc)
+  ditLeave(entered)
   return signed
 }

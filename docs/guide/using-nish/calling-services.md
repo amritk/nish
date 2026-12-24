@@ -10,7 +10,9 @@ module ([`export` and `import`](../../reference/language/declarations.md#export-
 [an API server](api-server.md)'s handler.
 
 For a one-off fetch from a command-line program, where blocking is fine, use
-the [HTTP client](http-client.md) instead.
+the [HTTP client](http-client.md) instead. A server cannot: `nish/net/fetch`
+and `nish/net/handler`, which `nish/net/serve` is built on, each declare a
+class `HttpRequest`, so a program that imports both is refused (`NL3028`).
 
 ## A proxying route
 

@@ -3,7 +3,7 @@
 // the end. The tokenizer keeps the caller's bytes in `src` and writes only
 // what its constructor allocated (its nesting stack and counters): its
 // constructor's `this.reset(src, off, len)` is read through the method's own
-// stores (`methodKeeps` in src/attributes.ts), so only `src` is the caller's,
+// stores (`methodKeeps` in src/analysis/attributes.ts), so only `src` is the caller's,
 // and `next` writes nowhere under it (`ownWrites`). Before, the `reset` call
 // made the tokenizer hold anything, and this was refused. Every 50th record
 // is malformed, so the failing path runs too. The checksum is the serial

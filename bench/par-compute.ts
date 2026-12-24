@@ -35,8 +35,8 @@ export const main = (): i32 => {
     }
   }
   let sum: f64 = 0.0
-  for (let i: i32 = 0; i < toI32(dst.length); i++) {
-    sum = sum + dst[i]
+  for (const el of dst) {
+    sum = sum + el
   }
   console.log(`${sum}`)
   return 0

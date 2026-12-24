@@ -688,7 +688,8 @@ call instead: on Linux one `sendmmsg` or `recvmmsg` for every 64.
 message's offset and length, and the addresses in another, with each message's
 offset into it, so messages to one peer share its 18 bytes. `segs[i]` above
 `0` cuts message `i` into datagrams of that size, as `udpSendTo`'s `segment`
-does, and `0` sends it as one datagram. `udpRecvBatch` takes whatever is
+does, and `0` sends it as one datagram. `ecns[i]` is the message's ECN mark,
+`0` to `3`, as `udpSendTo`'s `ecn` is. `udpRecvBatch` takes whatever is
 waiting, never blocking: datagram `i` lands in its own `stride`-byte slot of
 `buf`, cut to `stride` if it is longer, with its length in `lens[i]` and its
 sender at `from[i * 18]`. On a socket bound with flag 2 (`UDP_GRO`) one slot
@@ -704,7 +705,7 @@ netAddress(peer, "127.0.0.1", 9001)
 
 // Two messages to one peer: "hi" and "there".
 const out: u8[] = [104, 105, 116, 104, 101, 114, 101]
-const sent = udpSendBatch(fd, out, [0, 2], [2, 5], peer, [0, 0], [0, 0], 2)
+const sent = udpSendBatch(fd, out, [0, 2], [2, 5], peer, [0, 0], [0, 0], [0, 0], 2)
 if (sent.ok) {
   console.log(`sent ${sent.value}`)
 }
@@ -732,11 +733,11 @@ one counted, and the rest are yours to send again. Since the answer is a
 
 Every array is checked before anything is sent: an index array shorter than
 `n`, a message that runs past `buf`, an address that runs past `addrs`, a
-segment size above 65,535, a `stride` of `0`, or a `buf` too small for `n`
+segment size above 65,535, an ECN mark above 3, a `stride` of `0`, or a `buf` too small for `n`
 slots of `stride` is
 `Err(22)`, and nothing goes. A larger `n` than 1,024 is cut to 1,024, which the
 count shows. On macOS each message is its own `sendmsg` or `recvmsg`, and any
-segment size above `0` is `Err(95)`, again before anything is sent.
+segment size or ECN mark above `0` is `Err(95)`, again before anything is sent.
 
 ## Socket options: `netSetOption`
 
@@ -1186,8 +1187,9 @@ has hung up, with `events` as `pollWait` gives it: `1` readable, `4` added on
 a hang-up. Read everything waiting, since an end left readable calls it again
 at once; write back if you like; never close the end. The supervisor closes
 it when the worker hangs up or is reaped, and a restarted worker comes with a
-new one. The state is whatever you pass, a class instance to keep counts in,
-since a function cannot capture.
+new one. The state is whatever you pass, a class instance to keep counts in.
+The callback may be an arrow that reads `const` locals of the function around
+it, but it cannot write them, so what it changes lives in the state.
 
 **A restart restarts the group.** A socketpair cannot be handed to a process
 that is already running, so with a service worker the workers live and die

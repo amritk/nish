@@ -161,7 +161,7 @@ const signFor = (input: u8[] | null): u8[] => {
   const key: Secret<u8[]> = secret(leafPrivate())
   const signature: u8[] | null = tlsSignEcdsaP256(key, input)
   wipe(key)
-  return signature === null ? none : signature
+  return signature ?? none
 }
 
 /**
@@ -262,8 +262,8 @@ const quicOnce = (msg: u8[]): u8[] => {
   c.handshakeWrite = quicKeysOf(aead, session.clientHandshake)
   c.handshakeRead = quicKeysOf(aead, session.serverHandshake)
   // The Handshake packets arrived before their keys: open the flight again.
-  for (let k: i32 = 0; k < toI32(c.datagrams.length); k++) {
-    qcReceive(c, c.datagrams[k])
+  for (const datagram of c.datagrams) {
+    qcReceive(c, datagram)
   }
   const flight: u8[] = c.cryptoHandshake
   if (!certificateVerifies(session, flight)) {

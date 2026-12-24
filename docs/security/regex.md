@@ -8,9 +8,13 @@ is set, what it allocates, and the test that pins each property. It is written
 with the code, against `main` at `804120e`, and cites functions rather than
 lines.
 
-**Result.** One search (`test`, `exec`, `find`) is linear in the subject
-whatever the pattern, the DFA's memory is bounded, and the C kernel reads
-nothing outside its buffers. No pattern or subject panicked under fuzzing.
+**Result.** One search (`test`, `exec`, `find`) costs at most a fixed number
+of steps per compiled instruction and character of the subject, whatever the
+pattern, where a step that carries bounds or groups also copies their slots.
+The DFA's memory is bounded, and the C kernel reads nothing outside
+its buffers. No pattern or subject panicked under fuzzing. A counted repeat
+compiles to that many copies, so the instructions are the pattern's size with
+its repeats written out, up to 100,000, not its length in bytes.
 Iterating every match (`findAll`, `count`, `replaceAll`, `split`) is
 quadratic in the subject when a preferred alternative reads far ahead before
 a short one wins (REGEX-4, accepted, and now documented where linear time was
@@ -20,9 +24,11 @@ For a pattern the attacker writes, the audit found compile time
 unbounded for nested exact repeats of an empty body (REGEX-1), parse time
 quadratic in a class's ranges (REGEX-2) and in named groups (REGEX-3), and
 compile memory of about 424 MiB for a 10 KB pattern (REGEX-5); each is fixed
-with a cap or a cut, and a row of `tests/link/std_regex` pins it. Six
-findings are fixed (one Medium, five Low, REGEX-7 below) and one is accepted
-(Medium).
+with a cap or a cut, and a row of `tests/link/std_regex` pins it. Eight
+findings are fixed (one Medium, seven Low, REGEX-7, REGEX-8 and REGEX-10
+below), one is accepted (Medium), and one is open (Medium): the `regex` fuzz
+target has timed out repeatedly, on inputs whose time goes to iterating every
+match (REGEX-9).
 
 Property escapes (`\p{…}`, `\P{…}`) and Unicode case folding under `i` came
 later (#1048). They grow a pattern's classes from tables rather than from its
@@ -35,10 +41,10 @@ cap bounds the work as well as the memory.
 
 | File | Functions |
 | --- | --- |
-| `std/regex.ts` | `RegexParser` (`parseAlt`, `parseGroup`, `parseBraces`, `parseClass`, `parseClassAtom`, `addRange`, `finishClass`, `fail`; the property escapes `addProperty`, `countPropertyRanges`, `tableNumber`, `regexPropertyEntry`; the case folding `charNode`, `foldSeek`, `foldStepOf`, `foldRanges`, `rangesHave`, `regexFoldTarget`, `regexFixedAt`, `regexSpanAt`, `regexFoldsIn`; the word helpers under `i` `regexFoldWordBefore`, `regexFoldWordAt`, `regexContextMask`, `assertHolds`, `dAssert`; `storeRanges`, `mergeSort`); the compiler (`emit`, `compileNode`, `compileIteration`, `compileEmptyCheckedRepeat`, `compileMarked`); `regexSortPoints`, `regexScanFrom`; `Regex` (`build`, `findPrefilters`, `findInner`, `findScan`, `scanTo`, `dSkipTo`, `ctxBefore`, `ctxAt`, `dfaForward`, `dfaReverse`, `dfaInner`, `run`, `vm`, `test`, `exec`, `find`, `findAll`, `count`, `replace`, `replaceAll`, `replaceMatches`, `slotText`, `expand`, `split`); `regexCompile`, `regexEscape` |
+| `std/regex.ts` | `RegexParser` (`parseAlt`, `parseGroup`, `parseBraces`, `parseClass`, `parseClassAtom`, `addRange`, `finishClass`, `fail`; the property escapes `addProperty`, `countPropertyRanges`, `tableNumber`, `regexPropertyEntry`; the case folding `charNode`, `foldSeek`, `foldStepOf`, `foldRanges`, `rangesHave`, `regexFoldTarget`, `regexFixedAt`, `regexSpanAt`, `regexFoldsIn`; the word helpers under `i` `regexFoldWordBefore`, `regexFoldWordAt`, `regexContextMask`, `assertHolds`, `dAssert`; `storeRanges`, `mergeSort`); the compiler (`emit`, `compileNode`, `compileIteration`, `compileEmptyCheckedRepeat`, `compileMarked`); `regexSortPoints`, `regexScanFrom`, `stopAt`; `Regex` (`build`, `findPrefilters`, `findInner`, `findScan`, `scanTo`, `dSkipTo`, `ctxBefore`, `ctxAt`, `dfaForward`, `dfaReverse`, `dfaInner`, `run`, `vm`, `newGeneration`, `addThread`, `test`, `exec`, `find`, `findAll`, `count`, `replace`, `replaceAll`, `replaceMatches`, `slotText`, `expand`, `split`); `regexCompile`, `regexEscape` |
 | `runtime/runtime-simd.c` | `nish_regex_scan`, `nish_scan_pick` (scalar, AVX2, NEON and WASM SIMD paths) |
 | `runtime/nish.h` | the `nish_regex_scan` contract |
-| `src/kernels.ts` | the lowering of `regexScanFrom` to `nish_regex_scan` |
+| `src/features/simd/kernels.ts` | the lowering of `regexScanFrom` to `nish_regex_scan` |
 | `scripts/gen-regex-unicode.mjs` | the generator of the property and folding tables in `std/regex.ts` from the pinned (sha256) Unicode 16.0.0 data files, and of the Node oracle `tests/link/std_regex_unicode/oracle.ts` |
 
 Out of scope: lookaround and backreferences, which are refused at compile
@@ -82,19 +88,34 @@ first case, is its own.
 | REGEX-3 | Low | `parseGroup`, `build` | The duplicate-name check scans every earlier name, and the group count is only refused in `build`, after parsing: 1.25 s for 40,000 named groups. | Fixed: `parseGroup` refuses a capturing group past `REGEX_MAX_GROUPS` (1,024), "too many groups", so the name scan is at most 1,024² comparisons. Tests: the rows "1025 groups" and "500 groups compile" |
 | REGEX-4 | Medium | `findAll`, `count`, `replaceMatches`, `split` | Leftmost-first iteration runs one search per match. When a preferred branch reads to the end before a short branch wins (`.*X\|a`, `<[^>]*>\|<`), the iteration is O(n²) in the subject: 1.5 s at 40,000 bytes, 9.2 s at 100,000. One search stays linear. The module header, the guide and `std/README.md` promised linear time "whatever the pattern". | Accepted: inherent to leftmost-first iteration, the same bound RE2 and Rust's `regex` document. The module header, `std/README.md` and the guide's regular-expressions section now say one search is linear and iterating can be quadratic, and how to bound the long branch. |
 | REGEX-5 | Low | `build`, `compileIteration` | Groups under `{0}` emit nothing, yet every enclosing iteration's CLEAR clears their slots. `build` sizes the VM stack at one frame per cleared slot times 2^levels: 424 MiB for a 10 KB pattern, held for the `Regex`'s life. It is bounded (about 8 × 4194304 frames) but far above the documented 1 MiB. | Fixed: `build` refuses a pattern whose stack frames would pass `REGEX_MAX_SLOT_TABLE`, "too many groups for the pattern's size", before it allocates them. Never-set groups still go into CLEAR; the cap is what bounds the memory. Test: the row "a backtrack stack past the slot table" |
-| REGEX-6 | Low | `src/kernels.ts` (the `regexScanFrom` comment) | The comment states a mask array of 32 bytes per position. The contract in `runtime/nish.h`, and the kernel, need 288 bytes per position. No caller is affected. | Fixed: the comment states 288 bytes a position |
+| REGEX-6 | Low | `src/features/simd/kernels.ts` (the `regexScanFrom` comment) | The comment states a mask array of 32 bytes per position. The contract in `runtime/nish.h`, and the kernel, need 288 bytes per position. No caller is affected. | Fixed: the comment states 288 bytes a position |
 | REGEX-7 | Low | `addProperty`, `foldRanges`, `finishClass` | Found while adding them: a property escape adds up to about 700 ranges from 9 pattern bytes (`\p{L}`), and a class under `i` adds its folded orbits, so the class cap of 10,000 bounds neither a pattern of many escapes outside classes nor the ranges folding adds after it. | Fixed: `countPropertyRanges` refuses a pattern whose escapes and folding add more than `REGEX_MAX_PROPERTY_RANGES` (100,000) ranges, "property escapes and case folding add more than 100000 ranges"; a class's own ranges stay under `REGEX_MAX_CLASS_RANGES` before folding; `storeRanges` merge-sorts more than `REGEX_INSERTION_SORT` (64) ranges, so the sort is O(r log r). Nothing is decoded ahead of time: a compile reads the folding table in place, `REGEX_FOLD_INDEX` (every sixteenth folding code point) bounding each lookup to one block of at most sixteen entries, with the table's size fixed by the generator, and only for a pattern that folds a code point in `REGEX_FOLD_SPANS`. Tests: the rows "property escapes past 100000 ranges", "case folding past 100000 ranges" and "property escapes just under 100000 ranges compile" (147 `\p{L}`, one escape short of the cap) |
 | REGEX-8 | Low | `std/regex.ts` throughout: the parser, the compiler, the DFA (`dfaForward`, `dfaReverse`, `dStep`, `dStartAt`, `dWideClass`), the VM, `count`, `pastEmpty` and `expand` | 131 sums, differences and products of positions, lengths, offsets and table values were computed as `toI32(toU32(a) + toU32(b))`, so a value past `i32` wrapped silently instead of being refused or proven in range. | **Fixed** in WP91 S2: the file has 0 such casts, down from 131. Of the 131 sites, 12 are plain operations the prover discharges (two of them now a bitwise or, `off \| c`, of a row start and a class below the row width), 114 are plain sums behind a guard the prover reads (a range test, a mask or a length cap), 4 run in `u32` all the way through (`dStartAt`'s slot and `dWideClass`'s search), and 1 is gone (a flagged DFA entry is now stored as `~(next << 4 \| flags)`). Pinned by: `scripts/wrap-casts.mjs`, in `npm run lint`, which fails on any cast wrap in the file, and three `tests/run.js` checks: `std-panics: scripts/wrap-casts.mjs passes the tree, with no cast wrap in std/, src/ or examples/`, which fails on any such cast in the file; `std-panics: scripts/wrap-casts.mjs --root fails on a cast wrap planted in std/compress/deflate.ts, src/ or examples/, and passes the unplanted copy`, which fails when the scan stops covering `std/`; and `std-panics: scripts/wrap-casts.mjs refuses the count-lowering flag it dropped, and no count file sits beside it`, which fails when a per-file allowance of casts comes back. What the guards answer for a subject past `i32` is under "Properties verified", untested. |
+| REGEX-9 | Medium | `Regex.addThread`, `Regex.vm`, as the fuzz target reaches them | In eight of the nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19 the `regex` job stopped on libFuzzer's `timeout after 1 seconds`: one input of at most 4,096 bytes ran for over a second in the sanitizer build. The innermost Nish frame was `Regex.addThread` in six (10-30, 10-31, 11-14, 11-21, 12-05, 12-19) and `Regex.vm` in two (11-07, 11-28). An input is a pattern and a subject put through every call listed under [Fuzzing](#fuzzing), and the limit covers them together. | **Open, with its cause known.** The eight timeout inputs, replayed from the runs' artifacts and timed call by call, spend their time in `findAll`, `count`, `replaceAll` and `split`: REGEX-4's one search per match, multiplied by the VM where the DFA gives up or the pattern has no reverse program, and by the program's size. On every one of them a single `test`, `exec`, `find` or `replace` takes at most 34 ms in the sanitizer build. Two of the eight were also slowed by REGEX-10, and its fix takes them from 8.4 s and 3.3 s to 0.7 s and 0.3 s; the other six still take over a second. What would close it: a target that bounds the subject it iterates over, or a limit that allows for REGEX-4. No timeout input is in `tests/fuzz/regressions/`, because the fuzz runs mutate that directory's inputs too and would stop on their variants. |
+| REGEX-10 | Low | `Regex.run`, `Regex.vm` | When the DFA had already found where a match starts and ends, the VM run that fills in the groups still followed every longer alternative past that end, to the end of the subject if one stayed alive. It applies to a pattern with a capture group: in `exec` and `find`, in `split`, and in `replace` and `replaceAll` when the replacement names a group. `split` and `replaceAll` paid it once per match. `test`, `findAll` and `count` never make that run. | Fixed: `run` passes the match's end to `vm`, which stops there. A search that starts inside a multi-byte character still reads on, because there the two engines can place the end differently. Tests: the row "a group costs what the match is long, not what the search read", in `steps.ts`, which counts the instructions the VM visits: the same number at 1,000 and at 100,000 characters, where before it grew with the text |
+
+## Fuzzing
+
+Fuzzed by `tests/fuzz/targets/regex.ts`.
+
+| Target | What it drives | Executions |
+| --- | --- | ---: |
+| `regex` | `regexCompile` on a pattern under any of the `i`, `m` and `s` flags, then `test`, `exec`, `find`, `findAll`, `count`, `replace`, `replaceAll` and `split` on a subject, the answers checked against each other; and `regexEscape` of a pattern that is UTF-8, which must compile and match it | 4,132,334 |
+
+The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-12-12 ([48924976867](https://github.com/amritk/nish/actions/runs/48924976867)) on commit `bb38e84b`, starting from its seed corpus in `tests/fuzz/corpus/regex/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`. That job ended with no crash, timeout or OOM. The eight other runs REGEX-9 counts stopped on a timeout, the latest a week after this one.
 
 ## Properties verified
 
-**One search is linear in the subject, whatever the pattern.**
+**One search costs at most a fixed number of steps per instruction and character, whatever the pattern, and a step that carries slots copies them.**
 
 - The DFA and the Pike VM follow every alternative at once.
+- `addThread` visits an instruction at most once per closure for `test`, and at most eight times when bounds or groups are wanted of a pattern that repeats something which can match empty: once for each set of the three nesting levels its marks are told apart by. A position starts at most two closures, the live threads' and a fresh start's, so the most is 2 visits a character for `test` and 16 otherwise. Pinned by: the rows of `steps.ts`, which count the visits in `Regex.visits` on patterns the VM runs: "counted repeat: test visits an instruction at most twice a character", "nested counted repeats: test visits an instruction at most twice a character", "counted repeat: exec visits an instruction at most 16 times a character" and "three marked levels: exec visits an instruction at most 16 times a character". All four fail when each live thread starts a closure of its own; the two `test` rows also fail when only a search without groups does.
+- When bounds or groups are wanted, each thread also copies its slots. The instructions times the slots of one thread are at most 4,194,304 (`REGEX_MAX_SLOT_TABLE`), and a pattern past that is refused.
+- Counted repeats are written out, so nesting them multiplies the instructions and the cost of each character with them. How soon every copy is live depends on the pattern: after one character for `(?:a?){800}`, and only near the number of characters the repeats can take for others. Until then the number of live copies can grow with the subject and the time can look quadratic; from there it is linear: `test` of `(?:a{0,1000}){0,49}c` (98,151 instructions) visits 24,747 instructions per character at 500 characters, 73,686 at 2,000 and 92,031 at 8,000.
 - `(a+)+$`, `(a|a)*c` and `(\b\w+\b\s*)+$` on 4 MB run in about 15 ms.
 - When the DFA gives up (`[ab]*a[ab]{20}` on random text), the VM fallback is linear: 634 ms at 1.6 MB, with memory flat.
 - `dfaInner` abandons an inner literal whose waste passes twice its gain plus `DFA_INNER_SLACK`, so the inner-literal search stays linear.
-- Pinned by: the suite's linear-time rows in `tests/link/std_regex`. They are bounded only by the test's timeout, and none covers the VM fallback.
+- Pinned by: the suite's linear-time rows in `tests/link/std_regex`, bounded only by the test's timeout, and the rows of its `cost.ts`, which compare the time of two searches of equal work: "nested counted repeats: test costs in proportion to the text", "nested counted repeats: exec costs in proportion to the text" and "nested counted repeats: exec costs in proportion to the copies". All three run the VM.
 
 **The DFA's memory is bounded.** It holds at most 2,048 states and 262,144 transitions, and its pool is at most max(2 × total, 16,384). On a flush or a give-up it falls back to the VM. Pinned by: none. What would: a row counting matches of a state-explosive pattern over 1 MB.
 
@@ -112,7 +133,7 @@ first case, is its own.
   - subjects with invalid UTF-8, U+2028 and truncated sequences;
   - `exec` from every offset;
   - malformed replacement templates.
-- Pinned by: the error rows in `tests/link/std_regex` (for example `regex: a repeat count is over 1000 at byte 1`), and the compile-bound rows: "a class of 10001 ranges", "1025 groups", "a backtrack stack past the slot table" and "an empty body repeated 1000^4 times compiles". The 250-depth and instruction caps have no row. No fuzz target is in tree.
+- Pinned by: the error rows in `tests/link/std_regex` (for example `regex: a repeat count is over 1000 at byte 1`), and the compile-bound rows: "a class of 10001 ranges", "1025 groups", "a backtrack stack past the slot table" and "an empty body repeated 1000^4 times compiles". The 250-depth and instruction caps have no row. The fuzz target `tests/fuzz/targets/regex.ts` drives the same calls; what its runs show is under [Fuzzing](#fuzzing).
 
 **Iteration terminates.** After an empty match, `findAll`, `count`, `replaceAll` and `split` step one character (`regexWidthAt`), which is at least one byte. Pinned by: the suite's empty-match rows.
 
@@ -132,7 +153,7 @@ first case, is its own.
 
 ## Tests
 
-- `link/${name}: exits with ${wantCode} and stdout matches expected.out` — `tests/link/std_regex` (JavaScript-generated rows, error rows, the compile-bound rows, prefilter rows, the linear-time rows, the property-escape and folding rows) and `tests/link/std_regex_f64` (the same suite under `--number-mode f64`); `tests/link/std_regex_unicode` (every property escape, every folded code point and a set of classes under `i`, against Node's `RegExp` with `u` and `iu` over a sample of every code point)
+- `link/${name}: exits with ${wantCode} and stdout matches expected.out` — `tests/link/std_regex` (JavaScript-generated rows, error rows, the compile-bound rows, prefilter rows, the linear-time rows, the property-escape and folding rows, the rows of `inside.ts`, which search from inside a character, the counted rows of `steps.ts`, and the timed rows of `cost.ts`) and `tests/link/std_regex_f64` (the same suite, without the rows of those three files, under `--number-mode f64`); `tests/link/std_regex_unicode` (every property escape, every folded code point and a set of classes under `i`, against Node's `RegExp` with `u` and `iu` over a sample of every code point)
 - `simd: ${label}: ${said}`, where `said` is the agreement driver's report line (its `regex-scan: ` prefix removed), with `label` one of:
   - `regex-scan native ${process.arch}`
   - `regex-scan wasm32-wasi, the scalar base path`

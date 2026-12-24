@@ -1,8 +1,8 @@
 // No call into a caller contract hides in a field's initializer, outside
-// every function's calls (docs/LANGUAGE.md, "Panic sites"): a field
-// initializer is a literal, so `cell(...)` there is refused before any
-// contract is judged, and a call or a `new` that needs one runs in the
-// constructor, whose calls are judged as any function's.
+// every function's calls (docs/LANGUAGE.md, "Panic sites"): an evaluated
+// initializer runs in the constructor, before its body, so `cell(...)` there
+// is judged as any call in the constructor is, and a broken contract is
+// refused at the initializer.
 import { done } from "./done"
 
 const cell = (xs: i32[], at: i32): i32 => {

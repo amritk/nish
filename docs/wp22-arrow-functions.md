@@ -66,11 +66,18 @@ each a direct call, so the call site still names every target.)
 
 - **Class methods stay methods.** A callable is a top-level arrow `const` or a
   method, and that exception is permanent.
-- **Function values stay forbidden.** `Function` is a Phase 0 error, and
-  §5's second rule exists to keep it so. A compile-time function *parameter*
+- **Function values are no longer all forbidden.** `Function` is still a
+  Phase 0 error, and §5's second rule still keeps an arbitrary function value
+  out. A compile-time function *parameter*
   ([wp23-language-surface.md](wp23-language-surface.md) §6) is not a function
-  value. (WP51 relaxed this for capture-free top-level functions:
-  [wp51-function-references.md](wp51-function-references.md).)
+  value. Two relaxations since: WP51 made a capture-free top-level function a
+  function reference
+  ([wp51-function-references.md](wp51-function-references.md)), and WP93 S4
+  made an arrow in a value position that reads only `const` locals and
+  parameters of its function a stored closure, whose captures sit beside its
+  tag ([wp93-closures.md](wp93-closures.md) → "S4: inline-environment
+  closures"). A call through either is a `switch` over the functions the place
+  can hold, each a direct call.
 - **Constructors** are unaffected.
 
 ## 4. What is genuinely new: the concise body
@@ -105,6 +112,19 @@ is the checker's business, and its message names the rewrite:
 
 ## 7. The surfaces, measured
 
+> **Recount, 2026-12-21** (plan review, same pattern): `src std tests bench
+> examples docs` hold **689** definitions, **190** not `async`. The new ones
+> are `std/gpu/web.ts` (54, a host module), `tests/cases` (253, 32 not
+> `async`) and `tests/link` (206, 24 not `async`, most of them WP28 compat
+> overloads). `tests/function-spelling-allowlist.txt` has 59 entries. The
+> table below is the 2026-11-18 count. Its premise that `async` has no arrow
+> spelling is also stale: seed 0.73.0 compiles `const g = async (x: i32):
+> Promise<i32> => x + 1`, and only `scripts/arrowify.mjs` still refuses
+> `async function`. A host module, though, is read only as `export function`
+> (`src/features/module-storage/host.ts`). An arrow there fails with `Module
+> \`./host.ts\` has no exported function`, so stage D teaches that reader the
+> arrow form first ([the plan](../.claude/plans/wp22-arrow-functions.plan.md)).
+
 A *definition* is a top-level `function` with a body. `declare function` lines
 are not counted, and are not stage D's to take (§9). Counted on 2026-11-18 with
 `grep -rhE --include=*.ts '^(export )?(default )?(async )?function\b' <dir> | wc -l`.
@@ -116,7 +136,7 @@ the codemod refuses; the third column counts the definitions without it:
 | `src/`, `std/`, `tests/self/`, `tests/nish/`, `tests/differential/corpus/`, `tests/layout/`, the JavaScript tooling the plugin lists | **0** | **0** | done, and the Biome plugin (or, for `tests/`, the `arrow-corpus` check) keeps it that way |
 | `runtime/**/*.mjs`, `bin/launcher.js` (JavaScript, outside the plugin's list) | 197, 1 | | not Nish programs; counted with the same pattern over `.mjs` and `.js` and not in the total below |
 | `bench/` | 39 | 0 | all `async` |
-| `examples/` | 2 | 2 | `wasm-arena/host.ts`, a host module: `src/host-module.ts` reads `export function` |
+| `examples/` | 2 | 2 | `wasm-arena/host.ts`, a host module: `src/features/module-storage/host.ts` reads `export function` |
 | `docs/cookbook/` | 2 | 2 | `fn-add-function.ts`, which exists *to be* the `function` spelling and is excluded from the plugin in `biome.json` (§9a), and the host module `host/scale.ts` |
 | `tests/cases/` | 221 | 24 | 197 `async`; 18 on the allowlist, 6 refused forms (`export default`, `function*`, a bodiless signature) |
 | `tests/link/` | 154 | 0 | all `async` |
@@ -148,7 +168,7 @@ allowlist cannot see them; #1743 and #1748 spelled such programs as arrows by
 hand after #1722. `node scripts/inline-functions.mjs`, which the
 `arrow-corpus` check runs, reads every `tests/**/*.{js,mjs,cjs}` file and fails
 on a literal whose text opens a top-level `function` definition. A literal that
-must keep the spelling (a host module, which `src/host-module.ts` reads as
+must keep the spelling (a host module, which `src/features/module-storage/host.ts` reads as
 `export function`; arrowify's own unit cases; a syntax-error source) is exempt
 only under a `// nish-function: <reason>` comment that leads it or its
 statement, and a marker with no reason, or one that covers no definition, fails
@@ -304,8 +324,8 @@ refused for carrying a body, and §9 keeps that rule.
 
 **Where the rule goes.** The parser normalises both spellings to one
 `NodeKind.FunctionDecl` and records no flag for which one it read (§2). So D needs a flag
-on the node for the keyword form, set in `src/parser.ts`. The refusal then goes
-in `refuseBindingForm` (`src/statements.ts`), *after* the two checks that
+on the node for the keyword form, set in `src/syntax/parser.ts`. The refusal then goes
+in `refuseBindingForm` (`src/checker/statements.ts`), *after* the two checks that
 already run there: `Functions must be named` (NL2203) and the `export default`
 refusal. It must not fire for a `declare function`. That ordering gives the
 first two rows above for free. `reject_fn_nested` is untouched, because a
@@ -338,7 +358,8 @@ makes the spelling they name wrong.
   JavaScript harnesses carry as strings). What is left is 101 non-`async`
   definitions, each a refused form under test or kept for a reason the
   allowlist records, and the `async` ones, which have no arrow spelling to
-  move to (§7).
+  move to (§7). **Decided by the owner on 2026-11-23 ([#1923](https://github.com/amritk/nish/issues/1923)): do stage D now.** The
+  `async` ones turned out to need only the codemod (§7's recount).
   The alternative is to leave D undone. D withdraws an accepted
   construct. On 0.x that is a breaking minor, and after 1.0 it would need a
   major ([LANGUAGE.md](LANGUAGE.md)'s head), so it is cheaper while the project

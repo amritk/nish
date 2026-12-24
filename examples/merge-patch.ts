@@ -105,14 +105,14 @@ const applyProfile = (target: Profile, patch: ProfilePatch): void => {
       // RFC 7396 merges into a member that is an object, and into an empty
       // one when the target had none.
       const into = target.address
-      const address = into !== null ? into : new Address()
+      const address = into ?? new Address()
       applyAddress(address, given)
       target.address = address
     }
   }
   if (patch.hasTags) {
     const tags = patch.tags
-    target.tags = tags !== null ? tags : []
+    target.tags = tags ?? []
   }
   if (patch.hasAge) {
     target.age = patch.age

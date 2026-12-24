@@ -883,9 +883,28 @@ static void nish_dprintf(int fd, const char *fmt, ...) {
 }
 #define dprintf nish_dprintf
 #endif
+/* A line and its newline leave in one `write`, so that two processes sharing
+   a pipe, such as a server's workers, cannot put one's text between the
+   other's text and its newline. The kernel keeps a write to a pipe whole only
+   up to `PIPE_BUF`, 4,096 bytes on Linux and 512 on macOS, and the buffer is
+   the larger. A longer line goes out from the string, its newline after it.
+   `noinline` keeps the buffer out of a caller's frame. `n` is less than
+   `NISH_LINE`. */
+#define NISH_LINE 4096
+static __attribute__((noinline)) void nish_write_line(int fd, const char *p, uint64_t n) {
+  char line[NISH_LINE];
+  memcpy(line, p, n);
+  line[n++] = '\n';
+  nish_write_all(fd, line, n);
+}
 void nish_write(const nish_str *s, int32_t fd, _Bool newline) {
-  nish_write_all(fd, s->data, s->len);
-  if (newline) nish_write_all(fd, "\n", 1);
+  const char *p = s->data;
+  uint64_t n = s->len;
+  if (!newline || n >= NISH_LINE) {
+    nish_write_all(fd, p, n);
+    n = 0;
+  }
+  if (newline) nish_write_line(fd, p, n);
 }
 /* console.log(s) */
 void nish_print(const nish_str *s) { nish_write(s, 1, 1); }
@@ -1276,7 +1295,7 @@ void nish_panic_slice(int64_t start, int64_t end, int64_t len) {
    for both panics, because each message is "attempt to <what>" and the two
    functions then share everything but the index. `nish_panic_overflow`'s `op`
    is the operator whose `llvm.s*.with.overflow` flagged: 0 add, 1 subtract,
-   2 multiply, 3 negate, the order `src/emit-ops.ts` numbers them in. */
+   2 multiply, 3 negate, the order `src/codegen/ops.ts` numbers them in. */
 static const char *const nish_arith_panics[6] = {
   "attempt to add with overflow\n",      "attempt to subtract with overflow\n",
   "attempt to multiply with overflow\n", "attempt to negate with overflow\n",
@@ -1326,7 +1345,7 @@ __attribute__((constructor)) static void nish_win_startup(void) {
 }
 
 /* `getentropy` as POSIX states it, which the compiled code calls to key the
-   string hash before main (src/emit-map.ts) and mingw-w64 does not provide:
+   string hash before main (src/features/collections/emit.ts) and mingw-w64 does not provide:
    at most 256 bytes, 0 or -1 with `errno` set. */
 int getentropy(void *p, size_t n) {
   if (n > 256) {

@@ -39,8 +39,8 @@ enforces them.
 ## 1. Why
 
 The compiler already knows, for every function, the capabilities it can reach:
-`propagateCapabilities` (`src/attributes.ts`) fills each function's
-`FunctionFacts.caps`, an eleven-bit mask over the bits `src/capabilities.ts:34-51`
+`propagateCapabilities` (`src/analysis/attributes.ts`) fills each function's
+`FunctionFacts.caps`, an eleven-bit mask over the bits `src/capabilities/capabilities.ts:34-51`
 defines (`clock` 0, `entropy` 1, `env` 2, `exit` 3, `ffi` 4, `fs.read` 5,
 `fs.write` 6, `net` 7, `process.spawn` 8, `signal` 9, `unsafe` 10). That
 answer is a proof about the Nish code. It is not a proof about what an `ffi`
@@ -74,9 +74,9 @@ fits an `ffi` program only when its C code needs nothing the Nish code does
 not also reach. What `--allow` means for such a program under `--sandbox` is
 the owner's call, open question 13.
 
-The mask is read where `refuseCapabilities` (`src/compilation.ts:1415`)
+The mask is read where `refuseCapabilities` (`src/driver/compilation.ts:1415`)
 already reads it: from `this.analyze()`'s facts for the signature
-`this.entry().checker.program.entryMain` names (`src/compilation.ts:1434`).
+`this.entry().checker.program.entryMain` names (`src/driver/compilation.ts:1434`).
 
 ## 2. The flags
 
@@ -124,7 +124,7 @@ decides once the whole command line is read, so `--allow fs.read=/srv/data
 A dependency's grant may carry an argument
 ([wp40-dependency-capabilities.md §2a](wp40-dependency-capabilities.md#2a-arguments)):
 `fs.read=<dir>`, `fs.write=<dir>`, `process.spawn=<program>`. Under
-`--sandbox`, `narrowSandbox` (`src/compilation.ts`) turns them into scopes
+`--sandbox`, `narrowSandbox` (`src/driver/compilation.ts`) turns them into scopes
 when it can prove the scope is the program's whole reach of the capability:
 every dependency that reaches it is granted it with arguments, the root
 package does not reach it itself, the command line gives it no scope of its
@@ -338,18 +338,18 @@ The directions weighed, and what each leaves open:
 
 ## 3. The wrapper
 
-`emitEntryWrapper` (`src/emit.ts:756`) builds the native `@main`. With
+`emitEntryWrapper` (`src/codegen/emit.ts:756`) builds the native `@main`. With
 `--sandbox` it emits, beside `@main`, one internal function whose address
 sits in the executable's `.preinit_array`, and gives `@main` one new first
 instruction, a call that refuses to run if that function never ran. The C
 runtime calls that function before any constructor runs, so a constructor in
 a linked C object or a shared library is already confined (below, "What runs
 before the call"). The wrapper is `tests/cases/argv_echo.ll:211-217` as it is
-today (optimized, so the return carries `noundef`, `src/emit.ts:766-769`),
+today (optimized, so the return carries `noundef`, `src/codegen/emit.ts:766-769`),
 apart from its first call; that call and the lines above `@main` are the
 proposal. The `nish_argv_init` call is there because `argv_echo` reads its
 arguments: the wrapper emits it only when `this.program.usesArgv`
-(`src/emit.ts:780`), with or without `--sandbox`:
+(`src/codegen/emit.ts:780`), with or without `--sandbox`:
 
 ```llvm
 @.sandbox.read = private unnamed_addr constant [11 x i8] c"/srv/data\00\00"
@@ -411,7 +411,7 @@ The operands, in order:
 The runtime symbol, the operand order and the constant's name
 `@.sandbox.read` are this note's proposal; the golden `.ll` the implementation
 adds pins whatever lands. `@nish_main` is the user's `main`, renamed as
-`src/declarations.ts:300` renames it today.
+`src/checker/declarations.ts:300` renames it today.
 
 **No `tests/cases/*.ll` golden moves without the flag.** The preinit entry,
 its `@llvm.used` slot and the function holding the call are emitted only when
@@ -419,19 +419,19 @@ its `@llvm.used` slot and the function holding the call are emitted only when
 only then, and no existing test passes `--sandbox`. The
 implementation PR shows this with a full `node tests/run.js` run whose `.ll`
 goldens are byte-identical. The generated goldens are another matter: the
-implementation edits `src/compile.ts`, `src/emit.ts`, `src/runtime.ts` and
-`src/run-cache.ts`, so `tests/self/goldens/checked.txt` and `checked-self.txt`
+implementation edits `src/compile.ts`, `src/codegen/emit.ts`, `src/codegen/runtime.ts` and
+`src/driver/run-cache.ts`, so `tests/self/goldens/checked.txt` and `checked-self.txt`
 move whether or not a case is added, and are regenerated (§9).
 
 **The runtime half is a new unit, `runtime/runtime-sandbox.c`**, always
 compiled and paired in `scripts/build.sh`'s `halves` (`:152`) and
-`src/run-cache.ts`'s `runtimeUnits()` (`:74-83`) in one commit, as CLAUDE.md
-requires. On Linux it holds `nish_sandbox`; on every other platform the same
+`src/driver/run-cache.ts`'s `runtimeUnits()` (`:74-83`) in one commit, as `.claude/selfhost.md`'s
+"Changing the runtime" requires. On Linux it holds `nish_sandbox`; on every other platform the same
 symbol prints `nish: --sandbox: this platform has no sandbox` and calls
 `_exit(126)`, so a target-neutral `.ll` linked on macOS fails closed rather
 than running unconfined.
 
-**The freestanding `--profile wasm` route never links the unit** (CLAUDE.md's
+**The freestanding `--profile wasm` route never links the unit** (`.claude/selfhost.md`'s "Changing the runtime"
 rule on wasm32 lowerings). That branch links with `-nostdlib` and without
 `runtime.c` (`scripts/build.sh:394-397`), and `halves` are added only beside
 `runtime.c` (`:152-163`), so IR built for the host with `--sandbox` and linked
@@ -446,13 +446,13 @@ A binary that does not call it loses the unit's `.text` to `--gc-sections`
 `-ffunction-sections`.
 
 **The cache keys need nothing new.** `runCacheKey` hashes every module's IR
-(`src/run-cache.ts:300-303`), and the call, its mask and its directory
+(`src/driver/run-cache.ts:300-303`), and the call, its mask and its directory
 constants sit in that IR, so `nish run --sandbox` and `nish run` hit different
-entries already. `runtimeCacheKey` (`src/run-cache.ts:319`) is unchanged,
+entries already. `runtimeCacheKey` (`src/driver/run-cache.ts:319`) is unchanged,
 because the runtime is built the same way with or without the flag. The
 alternative, a `-DNISH_SANDBOX` define as #451's draft had, is open question 9.
 
-The declaration goes into `src/runtime.ts`'s table and its prototype into
+The declaration goes into `src/codegen/runtime.ts`'s table and its prototype into
 `runtime/nish.h`, which moves `docs/IR_COOKBOOK.md`'s runtime prelude;
 `docs/cookbook/regen.sh` regenerates it in the same commit.
 
@@ -726,7 +726,7 @@ the runtime unit, never a runtime switch.
 | Platform | `--sandbox` |
 |---|---|
 | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` | confined as §4 says |
-| `x86_64-apple-darwin`, `aarch64-apple-darwin` (`src/target.ts:45-52`) | refused at compile time (§2); Seatbelt is out of scope |
+| `x86_64-apple-darwin`, `aarch64-apple-darwin` (`src/codegen/target.ts:45-52`) | refused at compile time (§2); Seatbelt is out of scope |
 | `wasm32-unknown-unknown`, `wasm32-wasi` | accepted, no call emitted: a wasm module can reach only what its host imports into it |
 | an N-API addon (`scripts/build.sh --profile napi`) | has no `main` wrapper, so the flag is refused as for an entry without `main` |
 | a target-neutral `.ll` linked by hand on a non-Linux host | the stub in `runtime-sandbox.c` refuses to run, exit 126 |
@@ -811,7 +811,7 @@ runtime-budget` gates it. Splitting `nish_cpu_prime` out of
 comment's figure re-measured.
 
 **The CI grep step.** The fs checks pass on a kernel with Landlock and skip on
-one without, so a runner that lost Landlock would stay green. CLAUDE.md's rule
+one without, so a runner that lost Landlock would stay green. `.claude/selfhost.md`'s "Changing the runtime" rule
 for checks gated on `/proc/cpuinfo` applies: `.github/workflows/ci.yml` gets a
 step beside "The lowered AES program ran the kernels"
 (`.github/workflows/ci.yml:316-319`) that greps
@@ -954,6 +954,11 @@ unstated.
    refused and the guide page says so. A scoped `fs.write` needs ABI 3,
    since below it `truncate` on a file outside the directory cannot be
    withheld, so only `fs.write` granted whole runs on 5.13 (§6).
+   Since WP40, the same manifest's `dependencies` grants carry
+   `fs.read=<dir>` and `fs.write=<dir>`, resolved from the root package's
+   directory to its real path (NL3047 when it is not a directory), absolute
+   paths and paths above the root accepted (§2a); a scope in the root's own
+   `allow` list is still refused, as NL3033.
 2. **The exit status of a refused start.** (a) 126, the shell's "found but
    cannot run"; (b) 1, a panic's; (c) 159, as if killed. *Recommendation:
    (a): it tells a script the program never started, apart from both its own
@@ -1019,8 +1024,9 @@ unstated.
     program links are the author's own or a dependency's, which the launcher
     already chose to trust, and libc's own IFUNCs are libc start-up. (b)
     needs a pass over each object's symbol table on the link path, and it
-    would refuse libraries that use IFUNC for CPU dispatch, as libgcc does,
-    and could not reach a shared library's resolvers at all.*
+    would refuse C that uses IFUNC for CPU dispatch, as `target_clones`
+    does (GCC 13's x86-64 `libgcc.a` defines no IFUNC symbol), and could not
+    reach a shared library's resolvers at all.*
 12. **`IOCTL_DEV` below ABI 5.** On 5.13 to 6.9 a program granted `fs.read`
     can reopen `/dev/tty` and `ioctl` it, `TIOCSTI` included. (a) State it,
     as §4 and §9 do; (b) refuse strict below ABI 5 unless `process.spawn` is

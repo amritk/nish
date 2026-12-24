@@ -28,10 +28,10 @@
 // how that comment is laid out, and so how it renders.
 //
 // The compiler reference is generated beside it: docs/reference/diagnostics.md
-// from the rule tables of src/codes.ts, with each tests/wordings/ example and
+// from the rule tables of src/diagnostics/codes.ts, with each tests/wordings/ example and
 // its .err, and tests/wordings/unreachable.txt's reason for a code no program
 // provokes; docs/reference/command-line.md from `helpText` in
-// src/cli-style.ts, read as a TypeScript AST.
+// src/driver/cli-style.ts, read as a TypeScript AST.
 //
 // The configuration files Nish reads are generated from their JSON Schemas:
 // each schemas/*.schema.json, in SCHEMAS' order, becomes a page under
@@ -1273,12 +1273,13 @@ const renderIndex = (pages) => {
 // ---- Modules --------------------------------------------------------------
 
 /**
- * The builtin modules with Nish source behind them (`src/nish-modules.ts`,
+ * The builtin modules with Nish source behind them (`src/checker/nish-modules.ts`,
  * `isNishSourceModule`): a program imports `nish:region`, never `nish/region`,
  * which the compiler refuses. Their page comes from `runtime/nish.d.ts`, as
  * every builtin module's does, so the reference and the editor read one doc
  * source; the `std/` file gets no page of its own, and its comments say only
- * how the module is built.
+ * how the module is built. `nish:string` is one too, but the compiler carries
+ * its source itself, so there is no `std/` file to leave out here.
  */
 const SOURCE_MODULES = new Set(["region", "secret"])
 
@@ -1405,7 +1406,19 @@ const AREAS = [
     about: "Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner",
     key: "/core/..",
     icon: "atom",
-    names: ["array", "base64", "bytes", "date", "math", "pair", "random", "sort", "temporal*", "testing"],
+    names: [
+      "array",
+      "base64",
+      "bytes",
+      "date",
+      "math",
+      "pair",
+      "random",
+      "signals",
+      "sort",
+      "temporal*",
+      "testing",
+    ],
   },
   {
     title: "Collections",
@@ -1419,7 +1432,7 @@ const AREAS = [
     about: "Strings, regular expressions, JSON and YAML",
     key: "/text-area/..",
     icon: "text-aa",
-    names: ["text", "regex", "json*", "yaml*"],
+    names: ["text", "regex", "json*", "yaml*", "collate"],
   },
   {
     title: "Terminal and CLI",
@@ -1434,7 +1447,7 @@ const AREAS = [
     key: "/graphics/..",
     icon: "paint-brush",
     // std/gfx.wasm32.ts is the only top-level wasm32 twin, so its top part is "gfx.wasm32".
-    names: ["raster", "synth", "gpu", "gfx", "gfx.wasm32"],
+    names: ["raster", "synth", "gpu", "gfx", "gfx.wasm32", "ui"],
   },
   {
     title: "Concurrency",
@@ -1445,10 +1458,10 @@ const AREAS = [
   },
   {
     title: "Data",
-    about: "SQLite and compression",
+    about: "SQLite, compression and stored credentials",
     key: "/data/..",
     icon: "database",
-    names: ["sqlite", "compress"],
+    names: ["sqlite", "compress", "credential"],
   },
   {
     title: "Networking",
@@ -1870,14 +1883,14 @@ const leadOf = (lines) => {
 
 // ---- The compiler reference -----------------------------------------------
 
-const codesSource = "src/codes.ts"
+const codesSource = "src/diagnostics/codes.ts"
 const wordingsDir = "tests/wordings"
 const unreachableSource = `${wordingsDir}/unreachable.txt`
 const diagnosticsPage = `${outDir}/diagnostics.md`
 /** One page per band of codes, beside the index. */
 const bandPage = (band) => `${outDir}/diagnostics/nl${band}xxx.md`
-const helpSource = "src/cli-style.ts"
-const brandingSource = "src/branding.ts"
+const helpSource = "src/driver/cli-style.ts"
+const brandingSource = "src/driver/branding.ts"
 const commandLinePage = `${outDir}/command-line.md`
 const guideCli = "docs/guide/using-nish/cli.md"
 
@@ -1903,7 +1916,7 @@ const diagnosticsRoutes = () => {
 }
 
 /**
- * Band 0's codes, from their constants in `src/codes.ts`: each with the doc
+ * Band 0's codes, from their constants in `src/diagnostics/codes.ts`: each with the doc
  * comment above it, or above the declaration it follows when two share one.
  */
 const bandZero = (text) => {
@@ -2253,7 +2266,7 @@ const helpCalls = () => {
 
 /**
  * docs/reference/command-line.md: `nish --help` as a page, one section per
- * section of the help, in its order, read from `helpText` in src/cli-style.ts.
+ * section of the help, in its order, read from `helpText` in src/driver/cli-style.ts.
  */
 const renderCommandLine = (link) => {
   const { cli, calls } = helpCalls()

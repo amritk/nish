@@ -24,7 +24,7 @@ argument is a type, and a bound is a number (§4).
 | 3 | Representation | Always `i32`, in both number modes. Bounds must lie in `i32`. No relation to `u8`/`u16`/`u32` beyond an explicit conversion (§5). | The smallest width that fits, or `u32` above `INT_MAX`. |
 | 4 | Entering the range | A checked entry: an unproven value is compared once and the program panics outside the range; no check where the literal, the source type or the flow facts prove it; an out-of-range literal is a compile error (§6). | A compile error for every unproven value; a conversion builtin. |
 | 5 | Leaving the range | Every operator reads a ranged value as `i32`. The range survives copies, `const`, reads, returns and type arguments. Nothing computes a range (§7). | Interval arithmetic in the types. |
-| 6 | Feeding `src/bounds.ts` | The type answers `nonNegative` and `maxIndex` directly, with no invalidation rule (§8). | Recording the range as facts that assignments forget. |
+| 6 | Feeding `src/analysis/bounds.ts` | The type answers `nonNegative` and `maxIndex` directly, with no invalidation rule (§8). | Recording the range as facts that assignments forget. |
 | 7 | Interop and `-g` | `int32_t` in C, `number` in `.d.ts`, the range in the comment above both, a `RangeError` at the N-API and wasm bridges, G8's `nish_gen_` names, a DWARF typedef (§9). | `DW_TAG_subrange_type`, which LLVM 18 cannot write. |
 
 ## 2. What it can and cannot prove
@@ -150,10 +150,10 @@ criterion.
 depend on its values, instantiations would multiply with every operator, and
 overflow would have to be modelled in the type system.
 
-## 8. One more fact source for `src/bounds.ts`
+## 8. One more fact source for `src/analysis/bounds.ts`
 
 **The type answers; the state does not store.** `declaredRange(type)` in
-`src/types.ts` answers `[Lo, Hi]` for a ranged type and the natural ranges of
+`src/checker/types.ts` answers `[Lo, Hi]` for a ranged type and the natural ranges of
 `u8`, `u16`, `u32` and `u64`. `knownNonNegative` answers true for `Lo >= 0`, and
 `maxIndexOf` also considers `Hi + 1`. No invalidation is needed: every write to
 a ranged local is an entry, so the value is in range at every program point
@@ -255,17 +255,18 @@ can see it, not away.
 
 ## 11. Open
 
-- **A lower-bound family**: a fact `i >= n` for `n > 0`. No program has needed
-  it.
+- **A lower-bound family**: a fact `i >= n` for `n > 0`. Done since this note
+  was written: `minValue(i, n)` in `src/analysis/bounds.ts` (line 67).
 - **Merging instantiations that differ only by range**: a code-size question
   for a real program.
 - **A constant as a bound** (`integer<0, MAX>`): TypeScript cannot write it
   without `typeof`, which Phase 0 forbids.
 - **A length floor in a type** (`FixedBuffer<256>`): a const generic, which §4
   declines; a length guard is the spelling until it is designed.
-- **`x & 255` and `Math.min(x, 255)` as fact sources**: sound, and the kind of
-  peephole wp15 §2 refused inside the proof, each to come only when a
-  measurement asks.
+- **`Math.min(x, 255)` as a fact source**: sound, and the kind of peephole
+  wp15 §2 refused inside the proof. It comes only when a measurement asks for
+  it. `x & C` already bounds a value to `[0, C]` (`maskedRange` in
+  `src/analysis/bounds.ts`).
 
 ## 12. Appendix: the programs this note ran
 

@@ -25,7 +25,6 @@ Write friendly comments that sound human. Comments should be clear and helpful, 
 ## Comment Guidelines
 
 - Avoid contractions in comments. Use "do not" instead of "don't", "it is" instead of "it's", etc. This makes comments easier to read, especially for non-native speakers.
-- If you use contractions, make sure they have proper apostrophes. Sometimes contractions can make a comment more approachable. If you choose to use them, use proper punctuation.
 - Comment on types when their purpose is not obvious. If a type models an external API, or has a non-obvious constraint, explain it.
 - Explain relationships between types when they are not clear.
 
@@ -33,29 +32,35 @@ Write friendly comments that sound human. Comments should be clear and helpful, 
 
 ```typescript
 /**
- * One field of a struct as the emitter lays it out. `offset` and `index` are
- * both kept because a GEP needs the index and the C header needs the offset,
- * and recomputing either from the other means agreeing with clang twice.
+ * One function, method or constructor.
+ *
+ * Parameters are parallel arrays rather than a `Param[]`: a signature is read
+ * far more often than it is built, and this is one allocation instead of one
+ * per parameter. For a method or constructor `params[0]` is `this`.
  */
-export interface FieldInfo {
-  name: string;
-  type: StaticType;
-  index: number;
-  offset: number;
+export class FunctionSig {
+  /* ... */
 }
 ```
 
-- Document the intent of utility types or generic types.
+- Document the intent of a generic type, a helper class or a table, including why it has the shape it has.
 
 **Example:**
 
 ```typescript
 /**
- * A checker handler keyed by `ts.SyntaxKind`. Returns `true` when the statement
- * cannot fall through, which is how definite-return analysis works without a
- * separate pass.
+ * The fused calls of one body, by node id: each one's `FUSE_*` role, and the
+ * id of the call whose probe it reads (its own, for a probe or an update).
+ * Kept per instantiation, as every side table is, and as three short parallel
+ * lists searched in order rather than a slot per node: a body has a handful
+ * at most, and most have none, which costs nothing to ask.
  */
-export type StatementChecker = (ctx: CheckContext, stmt: ts.Statement, scope: Scope) => boolean;
+export class FusionTable {
+  ids: i32[]
+  roles: i32[]
+  partners: i32[]
+  /* ... */
+}
 ```
 
 - For complex function signatures, describe the behavior and usage.
@@ -64,32 +69,18 @@ export type StatementChecker = (ctx: CheckContext, stmt: ts.Statement, scope: Sc
 
 ```typescript
 /**
- * Emits the call-graph fixpoint for one program.
- *
- * Returns a map from function symbol to its facts:
- * - `effect`: `readnone` / `readonly` / `readwrite`, from the callee closure
- * - `willreturn`: only when every loop in the closure is counted
- * - `escapes`: which parameters flow into a stored pointer
- *
- * Every attribute this map produces must cite a proof in `attributes.ts`;
- * an attribute the checker cannot justify is a miscompile, not an
- * optimisation.
+ * Every name under `node` that an arrow passed to a data-parallel form reads
+ * as a capture (`Local.captureOf`), in source order. The arrow is a function
+ * of its own, so a walk over the function around it passes over its body; a
+ * rule that tracks a local of that function reads these instead, at the
+ * arrow, which is where the call runs the body (WP29).
  */
-export const analyzeFunctions = (units: ModuleUnit[]): Map<symbol, FunctionFacts> => {
+export const capturedReads = (program: CheckedProgram, node: Node, out: Node[]): void => {
   /* ... */
-};
+}
 ```
 
 - If the type is temporary or will change later, leave a TODO comment. In this repo a TODO names the work package it belongs to (`TODO(WP8): ...`), because scope that belongs to another package is left for it rather than widened into.
-
-**Example:**
-
-```typescript
-/**
- * TODO(WP8): replace with the marshalled layout once typed arrays cross the wasm boundary.
- */
-export type ArrayHeader = { length: number; capacity: number };
-```
 
 - Use JSDoc style consistently for types and functions that are exported or public. This improves editor support (tooltips, autocompletion) and helps other developers understand your code faster.
 
@@ -97,20 +88,20 @@ export type ArrayHeader = { length: number; capacity: number };
 
 ```typescript
 /**
- * A local variable as the checker recorded it.
- * `param` locals are SSA values and are read directly; `local` locals live in a
- * hoisted alloca and are loaded at each use. The emitter branches on `storage`
- * and nothing else.
+ * One loop of a function, and whether each pass of its body is bracketed with
+ * `nish_arena_mark` / `nish_arena_release` (`decideLoopScopes`, escape.ts).
+ * When it is not, `why`, `at` and `name` say what refused it, which is what the
+ * arena-loop diagnostic names.
  */
-export interface LocalVar {
-  /** Source name, used only in diagnostics and `-g` debug info. */
-  name: string;
-  /** Static type; drives `llvmType` at every load and store. */
-  type: StaticType;
-  /** Whether reads are SSA uses or loads from a stack slot. */
-  storage: "param" | "local";
-  /** `true` for `const` and `readonly`; assignment is a checker error. */
-  readonly: boolean;
+export class LoopScope {
+  loop: Node
+  /** The statement each pass runs: what the scope brackets. */
+  body: Node
+  /** The node whose line the reason names, or null. */
+  at: Node | null
+  /** The local or the callee the reason names, or `""`. */
+  name: string
+  /* ... */
 }
 ```
 
@@ -119,27 +110,28 @@ export interface LocalVar {
 Some comments here are load-bearing rather than decorative. Keep them accurate
 when you touch the code next to them:
 
-- **The library's public surface is documented, and CI checks it.** Every
-  declaration `std/` exports or `runtime/nish.d.ts` declares carries a doc
-  comment, a `@param` per parameter and a `@returns` unless it returns `void`
-  or `never`; its reference page is made from them.
-  `node scripts/gen-reference.mjs --check` fails on a gap
-  `scripts/undocumented.txt` does not list and on a line there that is no
-  longer a gap. That file only shrinks: document the declaration and delete
-  its line, never add one (`docs/README.md` → "The library reference").
+- **The library's public surface is documented, and CI checks it.**
+  A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
+  comment, a `@param` per parameter and a `@returns` for a non-`void` return:
+  `node scripts/gen-reference.mjs --check` fails on any gap
+  `scripts/undocumented.txt` does not list, and that list only shrinks.
+  A `never` return needs no `@returns` either. The check also fails on a line
+  there that is no longer a gap, so document the declaration and delete its
+  line, never add one. The declaration's reference page is made from these
+  comments (`docs/README.md` → "The library reference").
 
-- **Every LLVM attribute cites its proof.** `src/attributes.ts` writes
+- **Every LLVM attribute cites its proof.** `src/analysis/attributes.ts` writes
   the reason an attribute is sound beside the code that emits it. An attribute
   with no reason is removed, not kept on faith.
-- **Module headers explain the phase.** `src/validator.ts`, `src/checker.ts`
-  and `src/emit.ts` open with what the phase decides, what it may
+- **Module headers explain the phase.** `src/checker/validator.ts`, `src/checker/checker.ts`
+  and `src/codegen/emit.ts` open with what the phase decides, what it may
   not look at, and which document holds the full rule list. A new phase or
   family module gets the same.
 - **Runtime ABI comments live on both sides.** A layout described in
-  `src/runtime.ts` is described the same way in `runtime/nish.h`;
+  `src/codegen/runtime.ts` is described the same way in `runtime/nish.h`;
   a change to one without the other is what `tests/run.js` exists to catch.
 - **A citation of stage0's `src/` in the compiler's source is history, not a
-  pointer.** Most module headers in `src/` name the TypeScript module they were ported from
+  pointer.** Many module headers in `src/` name the TypeScript module they were ported from
   (stage0's `src/validator.ts`, "the stage0 twin"). That compiler was deleted in WP19
   R6, so the file named is not there to read; where a header says a rule is
   "not restated" because stage0's `src/` has it, the rule now lives only in the code

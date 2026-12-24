@@ -3,8 +3,8 @@
 // 1.3 on the third, with the RSA-2048 pair HttpArena mounts, HTTP/2 over TLS
 // and HTTP/3 on the fourth, under the same pair, and a WebSocket echo on the
 // main port's `/ws`, under
-// `nish/net/prefork` with one worker a core, each pinned to its CPU, the main
-// port's connections steered to the worker on the CPU that received them.
+// `nish/net/prefork` with one worker a core, each pinned to its CPU, the
+// kernel's hash spreading every port's connections over all of them.
 // Every body is built for its request: nothing is precomputed or cached by
 // URL, as HttpArena's standard mode asks. See README.md for the routes.
 import { DEFLATE_FAST } from "nish/compress/deflate"
@@ -39,7 +39,7 @@ import { TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 } from "nish/net/tls/codec"
 import { WS_CLOSE_INTERNAL_ERROR, WS_CLOSE_NORMAL, WS_OP_CONTINUATION } from "nish/net/websocket"
 import { Secret, wipe } from "nish:secret"
 import { netLocalPort, tcpListenFlags, udpBind } from "nish:net"
-import { getenv, signalFd } from "nish:process"
+import { availableParallelism, getenv, platform, setCpuAffinity, signalFd } from "nish:process"
 import { ArenaDb } from "./db"
 
 // The routes, in the order they are added.
@@ -64,7 +64,7 @@ const UPGRADE_RETRY: i32 = -1
 /** How long a put-off upgrade waits before it is retried, in milliseconds. */
 const UPGRADE_RETRY_MS: i32 = 1
 
-/** `tcpListenFlags` bits: 1 is `SO_REUSEPORT`, 2 `TCP_NODELAY`. Prefork adds 4, steering by CPU, to pinned workers itself. */
+/** `tcpListenFlags` bits: 1 is `SO_REUSEPORT`, 2 `TCP_NODELAY`. Prefork adds 1 itself. */
 const REUSEPORT: i32 = 1
 const NODELAY: i32 = 2
 /** The listen backlog. */
@@ -81,9 +81,8 @@ const JSON_BYTES: i32 = 65536
 export const ARENA_FLEET: i32 = 1000000
 /**
  * How many times its even share of the fleet a worker's HTTP/1.1 slots
- * hold. The kernel steers a loopback connection by the CPU that sent it, and
- * HttpArena's load generator runs on CPUs the workers do not, so the shares
- * are uneven: see README.md, "Held connections".
+ * hold. The kernel picks a connection's worker by a hash of its addresses, so
+ * the shares are near even but not equal: see README.md, "Held connections".
  */
 const FLEET_HEADROOM: i32 = 4
 /** The largest request body: `8gbit` sends 10 KiB, and validate.sh echoes up to 100 KiB. */
@@ -310,7 +309,7 @@ const arenaRandom = (size: i32): u8[] | null => {
  * loopback cannot spoof its address) and fresh static keys, so a restarted
  * worker's resets are not recognised; null when a key could not be drawn.
  * The UDP port is a plain `SO_REUSEPORT` one each worker binds, not a
- * steered prefork group, so the IDs carry no worker byte.
+ * connection-ID-steered prefork group, so the IDs carry no worker byte.
  */
 const arenaQuicConfig = (chain: u8[][]): QuicServerConfig | null => {
   const reset: u8[] | null = arenaRandom(QUIC_CONN_STATIC_KEY_SIZE)
@@ -433,6 +432,11 @@ export class ArenaServer {
     this.data = data
     this.db = db
     this.enc = new HttpCompressor(DEFLATE_FAST, 1, 1048576)
+    // json-comp scores the rate times the square of the size, so
+    // `HTTP_ENCODER_SMALL` would pay for its time: built with it set, this
+    // entry sent bodies 1.35 times smaller at 0.70 times the rate. The released
+    // compiler nish.dockerfile installs has no such encoder, so this keeps the
+    // default.
     this.out = new JsonWriter(new Array<u8>(JSON_BYTES), 0)
     this.scratch = new Array<u8>(64)
     this.digits = new Array<u8>(24)
@@ -474,8 +478,8 @@ export class ArenaServer {
   /** The longest the next `wait` may block: until the first held delay or database deadline is due, or -1. */
   waitMs(now: i64): i32 {
     let best: i64 = -1
-    for (let k: i32 = 0; k < toI32(this.held.length); k++) {
-      const left: i64 = this.held[k].due - now
+    for (const x of this.held) {
+      const left: i64 = x.due - now
       if (best < 0 || left < best) {
         best = left < 0 ? 0 : left
       }
@@ -790,8 +794,8 @@ export class ArenaServer {
       w.key("tags")
       w.beginArray()
       const tags: string[] = d.tags[k]
-      for (let t: i32 = 0; t < toI32(tags.length); t++) {
-        w.string(tags[t])
+      for (const tag of tags) {
+        w.string(tag)
       }
       w.endArray()
       w.key("rating")
@@ -848,14 +852,15 @@ const arenaArg = (args: string[], k: i32, fallback: string): string =>
  * port serves HTTP/2 over TLS on TCP and HTTP/3 on UDP; every listener serves
  * the static root's files at `/static/*`. An h2c port of -1 serves h2c on the main port instead,
  * beside HTTP/1.1, told apart by its preface; a main port of -1 serves no
- * HTTP/1.1 and no database, and steers workers by the h2c port. `slots` above 0 is each listener's connections a worker
+ * HTTP/1.1 and no database, and prefork holds the h2c port's listeners instead. `slots` above 0 is each listener's connections a worker
  * (HTTP/3's at most `H3_SLOTS`); 0 sizes the HTTP/1.1 over TLS slots for the
  * fleet (`arenaSlots`, half of `MAX_SLOTS` at most) and cleartext HTTP/1.1's
  * the same, less what TLS took past half, gives h2c and HTTP/2 over TLS
  * `MIN_SLOTS` each and HTTP/3 `H3_SLOTS`. With more than one
- * worker, `nish/net/prefork` binds one steered `SO_REUSEPORT` listener a
- * worker on the main port (the h2c port when the main port is -1) and pins worker `k` to CPU `k`; the other ports are
- * plain `SO_REUSEPORT` sockets each worker binds itself. A certificate or key
+ * worker, `nish/net/prefork` binds one `SO_REUSEPORT` listener a
+ * worker on the main port (the h2c port when the main port is -1); the other ports are
+ * plain `SO_REUSEPORT` sockets each worker binds itself. On Linux worker `k`
+ * pins itself to CPU `k`, and more workers than CPUs are refused. A certificate or key
  * that cannot be read or parsed leaves both TLS ports unbound, logged, and the
  * rest served; HTTP/3 alone is left off, logged, when its keys cannot be
  * drawn. Each serving process calls `listening(worker, port, h2cPort,
@@ -889,24 +894,37 @@ export const arenaMain = (
     console.log("no listener: the port and the h2c port are both -1")
     return 1
   }
-  const steered: i32 = port >= 0 ? port : h2cPort
+  const first: i32 = port >= 0 ? port : h2cPort
   let worker: i32 = -1
   let listener: i32 = -1
   if (workers > 1 || preforkIndex(args) >= 0) {
     const config = new PreforkConfig()
     config.workers = workers
-    config.listenPort = steered
+    config.listenPort = first
     config.listenHost = host
     config.listenBacklog = BACKLOG
     config.listenFlags = NODELAY
-    config.pin = true
+    // `config.pin` would also steer by CPU: a client's connections arrive on the
+    // CPUs its own packets do, which can be fewer than the workers, and whole
+    // workers sat idle. `config.steer` turns that off, but the released compiler
+    // nish.dockerfile installs has no such field, so each worker pins itself.
+    const pin: boolean = platform === "linux"
+    const cpus: i32 = pin && preforkIndex(args) < 0 ? availableParallelism() : workers
+    if (workers > cpus) {
+      console.log(`${workers} workers on ${cpus} CPUs: each needs its own`)
+      return 1
+    }
     worker = preforkWith(args, config)
     if (worker < 0) {
       return worker === -1 ? 0 : 1
     }
+    const pinned: i32 = pin ? setCpuAffinity(worker) : 0
+    if (pinned < 0) {
+      console.log(`worker ${worker} runs unpinned (${pinned})`)
+    }
     listener = preforkListener(args)
   } else {
-    listener = tcpListenFlags(host, steered, BACKLOG, NODELAY)
+    listener = tcpListenFlags(host, first, BACKLOG, NODELAY)
   }
   if (listener < 0) {
     console.log(`listen failed ${listener}`)

@@ -9,13 +9,13 @@ stages:
   - id: s2-branch-assigned-stack
     title: WP6 S2 — a stack rule for branch-assigned locals and objects stored into a local container
     goal: A local assigned in each arm of a branch, and an object stored into a local container, can live on the stack when escape analysis proves them confined, with no silent loss of the function's scope.
-    verification: node tests/run.js escape && node tests/run.js performance && npm run lint
+    verification: node tests/run.js escape && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/nish-cmp.js --no-sidecars && npm run lint
     status: pending
     labels: [deferred]
     issue: 1994
     todos:
       - id: s2-fact
-        content: Add a captured-only-into-one-binding fact (allocEscapes already approximates it) in src/escape.ts — see WP6 S2
+        content: Add a captured-only-into-one-binding fact (allocEscapes already approximates it) in src/analysis/escape.ts — see WP6 S2
         status: pending
       - id: s2-tests
         content: Add escape cases for a branch-assigned let and an object pushed into a local array, with golden IR and a negative that still escapes — see WP6 S2
@@ -23,7 +23,7 @@ stages:
   - id: s3-lifetime-markers
     title: WP6 S3 — precise llvm.lifetime.start and end on hoisted allocas
     goal: Hoisted allocas carry lifetime.start and lifetime.end at the scope exits the emitter tracks, with no IR change for programs it cannot prove.
-    verification: node tests/run.js performance && npm run lint
+    verification: node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/nish-cmp.js --no-sidecars && npm run lint
     status: pending
     labels: [deferred]
     issue: 1995
@@ -43,8 +43,8 @@ The arenas, escape-analysed stack allocation, call-site, callee and loop-pass sc
 
 ## WP6 S2 — a stack rule for branch-assigned locals and objects stored into a local container
 A `let` assigned in each arm of a branch sets `allocLeaks`, so the function loses its scope silently unless §2c's rule rescues it; an object stored into a local container never moves to the stack, and a constructor storing a parameter into `this` makes the argument a leak. The note names a "captured only into one binding" fact, which `allocEscapes` already approximates, as the way to close both. `--emit-arena` is the audit that exists today.
-Likely files: `src/escape.ts`, `docs/wp6-memory.md`, `docs/LANGUAGE.md`.
+Likely files: `src/analysis/escape.ts`, `docs/wp6-memory.md`, `docs/LANGUAGE.md`.
 
 ## WP6 S3 — precise llvm.lifetime.start and end on hoisted allocas
 Precise `end`s need scope exits that the emitter does not track, so the allocas are hoisted without them. Reopen only if stack growth in a long function is measured as a problem.
-Likely files: `src/emit-*.ts`, `docs/wp6-memory.md`.
+Likely files: `src/codegen/*.ts`, `docs/wp6-memory.md`.

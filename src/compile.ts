@@ -29,14 +29,14 @@
 // and neither flag says anything about the other class.
 //
 // `--fix` rewrites the files on the command line with the machine-applicable
-// fixes their diagnostics carry, round after round (`src/fix.ts`), and then
+// fixes their diagnostics carry, round after round (`src/diagnostics/fix.ts`), and then
 // reports what is left as this driver reports any compile, less the IR.
 //
 // `--emit-header`, `--emit-dts` and `--emit-napi` write the WP8 sidecars
 // beside the IR, spelled and placed exactly as stage0 spells and places them
 // (`tests/self/interop_oracle.js` compares every byte), each into a directory
 // made the way the IR's is. `--emit-capabilities` writes the WP35 report the
-// same way (`src/capability-report.ts`), and `--capabilities` prints its one
+// same way (`src/capabilities/report.ts`), and `--capabilities` prints its one
 // line summary on stderr after the compile — before the program starts, under
 // `run`, so the program's own stdout stays untouched.
 //
@@ -49,7 +49,7 @@
 //
 // `--emit-ast` is answered here too (WP19 R1), and *what* it answers is the
 // decision: stage0's AST dump prints the `typescript` package's node names and
-// line:column spans, and stage1's tree is the flattened one `src/nodes.ts`
+// line:column spans, and stage1's tree is the flattened one `src/syntax/nodes.ts`
 // defines, with its own vocabulary and byte offsets. Printing someone else's
 // node names would be imitation rather than parity, so both compilers answer
 // the flag and each answers it about its own tree. The printer is
@@ -58,24 +58,29 @@
 // (`tests/cases/dump_ast.stdout` is stage0's, `tests/self/dump-ast.golden`
 // this one's) because there is nothing between them to be an oracle.
 
-import { realPath, writeTextFile } from "./files"
-import { astText } from "./ast-text"
-import { playBreak } from "./break"
-import { capabilitySummary, writeCapabilityReport } from "./capability-report"
-import { CLI, PACKAGE_CONDITION, VERSION } from "./branding"
+import { realPath, writeTextFile } from "./driver/files"
+import { astText } from "./syntax/ast-text"
+import { playBreak } from "./break/break"
+import { capabilitySummary, writeCapabilityReport } from "./capabilities/report"
+import { CLI, PACKAGE_CONDITION, VERSION } from "./driver/branding"
 import { agentDriven, Style, styleFor } from "../std/cli"
-import { helpHint, helpText } from "./cli-style"
-import { capabilityIndex, capabilityNames, everyCapabilityName, optInCapabilities } from "./capabilities"
-import { compatFeatureNames, compatHasFeature, compatKnownText } from "./compat"
-import { Compilation, EmittedModule } from "./compilation"
-import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "./context"
-import { checkedText } from "./dump"
-import { acceptsSidecars, ExternalFunction, externalFunctions, refuseCompactSidecars } from "./interop-abi"
-import { generateDts } from "./interop-dts"
-import { generateHeader } from "./interop-header"
-import { generateNapiShim, napiBridges } from "./interop-napi"
-import { generateWasmLoader, wasmLoaderPath } from "./interop-wasm"
-import { unsafeModule } from "./nish-modules"
+import { helpHint, helpText } from "./driver/cli-style"
+import {
+  capabilityIndex,
+  capabilityNames,
+  everyCapabilityName,
+  optInCapabilities,
+} from "./capabilities/capabilities"
+import { compatFeatureNames, compatHasFeature, compatKnownText } from "./features/compat/compat"
+import { Compilation, EmittedModule } from "./driver/compilation"
+import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "./checker/context"
+import { checkedText } from "./dump/dump"
+import { acceptsSidecars, ExternalFunction, externalFunctions, refuseCompactSidecars } from "./interop/abi"
+import { generateDts } from "./interop/dts"
+import { generateHeader } from "./interop/header"
+import { generateNapiShim, napiBridges } from "./interop/napi"
+import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
+import { unsafeModule } from "./checker/nish-modules"
 import {
   LINK_ENTRY,
   LINK_SHAPE,
@@ -85,29 +90,35 @@ import {
   ManifestList,
   manifestLink,
   manifestNish,
-} from "./manifest"
-import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./options"
-import { packageDirOf, packageNameOf } from "./packages"
-import { basenameWithout, dirname, joinPath } from "./paths"
-import { hexOfI64, jsonQuote, splitByte } from "./strings"
-import { codeFor, TOOLCHAIN } from "./codes"
-import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics"
-import { EmittedProgram, emitTypeScript } from "./emit-ts"
-import { emitFaultEvals } from "./fault-eval"
-import { fixProgram, loadRoots } from "./fix"
+} from "./driver/manifest"
+import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
+import { packageDirOf, packageNameOf } from "./driver/packages"
+import { basenameWithout, dirname, joinPath } from "./support/paths"
+import { hexOfI64, jsonQuote, splitByte } from "./support/strings"
+import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
+import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
+import { EmittedProgram, emitTypeScript } from "./emit-ts/emit-ts"
+import { emitFaultEvals } from "./contracts/fault-eval"
+import { fixProgram } from "./diagnostics/fix"
 import {
   internalErrorFor,
   simulatedInternalError,
   simulatedStatelessInstance,
   simulatedUnlabelledBuiltin,
-} from "./ice"
-import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./target"
-import { cImport } from "./c-import"
-import { protoCommand } from "./proto-cli"
-import { schemaCommand } from "./schema-cli"
-import { RELEASE_HELPER_SOURCE, planUpgrade, runUpgrade, startNoticeCheck, updateNotice } from "./upgrade"
-import { WATCH_SUPERVISOR_SOURCE, watchState } from "./watch"
-import { moduleCacheKey, moduleCacheRoot } from "./build-cache"
+} from "./support/ice"
+import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./codegen/target"
+import { cImport } from "./tools/c-import/c-import"
+import { protoCommand } from "./tools/proto/cli"
+import { schemaCommand } from "./tools/schema/cli"
+import {
+  RELEASE_HELPER_SOURCE,
+  planUpgrade,
+  runUpgrade,
+  startNoticeCheck,
+  updateNotice,
+} from "./driver/upgrade"
+import { WATCH_SUPERVISOR_SOURCE, watchState } from "./driver/watch"
+import { moduleCacheKey, moduleCacheRoot } from "./driver/build-cache"
 import {
   anyCallsSqlite,
   LinkSet,
@@ -123,12 +134,12 @@ import {
   sqliteCacheKey,
   sqliteFingerprint,
   sqliteUnits,
-} from "./run-cache"
+} from "./driver/run-cache"
 
 /**
  * The help, painted for the stream it goes to: `--help` answers on stdout and
  * a usage error on stderr, and either may be a terminal while the other is a
- * pipe. `src/cli-style.ts` holds the text and `std/cli.ts` the colour policy. An agent's
+ * pipe. `src/driver/cli-style.ts` holds the text and `std/cli.ts` the colour policy. An agent's
  * help also names the rules card shipped with the package, by the path it can
  * read, so the package is looked for only then, and through `findPackage`: the
  * owner checks a compile runs keep a card in a package this user may not trust
@@ -143,7 +154,7 @@ const usageText = (fd: i32): string => {
     const root = findPackage().root
     if (root.length > 0) {
       const card = realPath(`${root}/docs/AI.md`)
-      guide = card !== null ? card : `docs/AI.md in the nish package (not in ${root})`
+      guide = card ?? `docs/AI.md in the nish package (not in ${root})`
     }
   }
   return helpText(styleFor(fd, agent), guide)
@@ -641,7 +652,7 @@ const COMMA: i32 = 44
 
 /**
  * WP36: one `--allow` or `--deny` value, `fs.read,exit`, as a mask
- * (`src/capabilities.ts`), or -1 once it has printed why the line is refused,
+ * (`src/capabilities/capabilities.ts`), or -1 once it has printed why the line is refused,
  * which is exit 2 like every usage error (docs/wp36-capability-policy.md §2).
  * A name is exactly one `--emit-capabilities` prints. A directory scope is
  * kept in `scopes` as written, `<flag> <name>=<dir>`, and grants no bit here:
@@ -769,14 +780,14 @@ const noticeSuppressed = (status: number): boolean => {
 }
 
 /**
- * `nish upgrade [<version>] [--check]` (`src/upgrade.ts`): refuses what it can
+ * `nish upgrade [<version>] [--check]` (`src/driver/upgrade.ts`): refuses what it can
  * without the network, then builds the release helper and runs it from a
  * scratch directory beside it, removed afterwards.
  */
 const upgrade = (): number => {
   const self = selfPath()
   const real = self.length === 0 ? "" : realPath(self)
-  const plan = planUpgrade(process.argv, 2, real === null ? self : real)
+  const plan = planUpgrade(process.argv, 2, real ?? self)
   if (plan.status >= 0) {
     return plan.status
   }
@@ -829,11 +840,11 @@ const commandMain = (): number => {
   if (process.argv[1] === "upgrade") {
     return upgrade()
   }
-  // `nish c-import` writes a module from a C header (src/c-import.ts).
+  // `nish c-import` writes a module from a C header (src/tools/c-import/c-import.ts).
   if (process.argv[1] === "c-import") {
     return cImport(process.argv)
   }
-  // `nish proto` writes message classes from a .proto file (src/proto-cli.ts).
+  // `nish proto` writes message classes from a .proto file (src/tools/proto/cli.ts).
   if (process.argv[1] === "proto") {
     return protoCommand(process.argv)
   }
@@ -899,7 +910,7 @@ const commandMain = (): number => {
   // WP15 §8: on by default on both sides, and driver-level rather than an
   // `Options` field, because it changes no byte of the IR.
   let warnPerformance = true
-  // `nish run --watch` (`src/watch.ts`), and the state file of the rebuild a
+  // `nish run --watch` (`src/driver/watch.ts`), and the state file of the rebuild a
   // watch starts, which builds into the cache and writes it instead of running.
   let watch = false
   let watchStateFile = ""
@@ -1060,7 +1071,7 @@ const commandMain = (): number => {
       opts.emitPanics = process.argv[arg]
     } else if (value === "--emit-fault-evals") {
       // A test seam, not on `--help`: each answer the compile-time run of a
-      // fault guard gives is appended to the file (`src/fault-eval.ts`).
+      // fault guard gives is appended to the file (`src/contracts/fault-eval.ts`).
       arg = arg + 1
       if (arg >= process.argv.length) {
         console.error("compile: --emit-fault-evals needs a file")
@@ -1244,7 +1255,7 @@ const commandMain = (): number => {
       return 0
     } else if (value === "-v" || value === "--version") {
       // The line stage0 prints. stage1 cannot read `package.json`, so the
-      // version is a constant in `src/branding.ts` and a check in
+      // version is a constant in `src/driver/branding.ts` and a check in
       // `tests/run.js` fails if the two ever disagree.
       console.log(`${CLI} ${VERSION}`)
       return 0
@@ -1551,7 +1562,7 @@ const commandMain = (): number => {
   }
   opts.capabilityReport = capabilitiesFile.length > 0
   // What the build hands on decides who else may call the program's exports
-  // (`hostVisible` in `src/visibility.ts`), so the checker is told.
+  // (`hostVisible` in `src/checker/visibility.ts`), so the checker is told.
   //
   // `run` links the program itself as surely as `--link` does, and the binary
   // is only ever started by the run, so it is a closed build too. The path is
@@ -1572,9 +1583,10 @@ const commandMain = (): number => {
     return 2
   }
 
-  // WP78 S1: a `--link` for another machine is a cross link, and only one
-  // kind is built: Linux to the other Linux architecture, with lld and a
-  // sysroot (docs/guide/using-nish/cross-compiling.md). The rest are refused
+  // WP78: a `--link` for another machine is a cross link: Linux to the other
+  // Linux architecture or to Windows, with lld and a sysroot, and macOS to the
+  // other macOS architecture, against the SDK
+  // (docs/guide/using-nish/cross-compiling.md). The rest are refused
   // here, before anything compiles, naming what is missing; `--target` alone
   // still writes the IR for any triple.
   const cross = crossLinkFor(link, profile, opts.target)
@@ -1659,7 +1671,7 @@ const commandMain = (): number => {
     return internalErrorFor(`simulated internal compiler error while compiling ${roots[0]}`, json)
   }
 
-  // `--fix` (`src/fix.ts`): rewrite the named files until no fix applies, then
+  // `--fix` (`src/diagnostics/fix.ts`): rewrite the named files until no fix applies, then
   // answer what is left exactly as a run without the flag would — the same
   // report, the same warnings, the same exit code — less the IR.
   if (fix) {
@@ -1683,7 +1695,7 @@ const commandMain = (): number => {
   // The tree is printed from what parsed and validated, so pass 1's refusals
   // do not stop the load — stage0 records them and reaches its dump first.
   compilation.dumpOnly = emitAst
-  const loaded = loadRoots(compilation, roots, false)
+  const loaded = compilation.loadAll(roots, false)
   // A watch needs the modules even of a build that fails, so that fixing an
   // imported one rebuilds; the build that succeeds writes its binary over this.
   if (runMode && watchStateFile.length > 0) {
@@ -1698,10 +1710,10 @@ const commandMain = (): number => {
   // stage0 answers it from. The tree is this compiler's own, not a mirror of
   // stage0's (`ast-text.ts` says why), so the two goldens differ by design.
   //
-  // *Validated*, though, is the half that used to be missing: `load` reported
+  // *Validated*, though, is the half that used to be missing: loading reported
   // a Phase 0 refusal into the sink and answered true anyway, so a program
   // with `any` in it dumped a tree and exited 0 here while stage0 printed the
-  // refusal, dumped nothing and exited 1. `load` answers false for that now,
+  // refusal, dumped nothing and exited 1. `loadAll` answers false for that now,
   // so the failure is reported above and this is only ever reached with a
   // validated program — a dump flag does not turn a refused program into a
   // compiling one (WP19 §A3, `tests/cases/dump_ast_reject`).
@@ -1953,7 +1965,7 @@ const commandMain = (): number => {
   }
 
   // `planOutputs` answers one path per stem, so the two lengths agree; the
-  // loop names both so `src/bounds.ts` proves each index.
+  // loop names both so `src/analysis/bounds.ts` proves each index.
   let i = 0
   while (i < emitted.length && i < outputs.length) {
     const file = outputs[i]
@@ -2767,7 +2779,7 @@ const toolFailed = (tool: CachedTool, message: string, json: boolean): CachedToo
 /**
  * Builds `source`, a Nish program the compiler keeps as a string, into the run
  * cache as `nish-<name>` and answers its binary: the watch supervisor
- * (`src/watch.ts`) and the release helper (`src/upgrade.ts`). These are
+ * (`src/driver/watch.ts`) and the release helper (`src/driver/upgrade.ts`). These are
  * programs rather than parts of the compiler because they need what a wasm
  * build of `src/` is refused, and the compiler links each for the machine it
  * runs on the first time it is needed. The source goes in a directory named
@@ -2818,7 +2830,7 @@ const cachedTool = (
   // no panic, and a user could not change it if it were refused.
   opts.denyPanics = false
   const compilation = new Compilation(opts)
-  if (!loadRoots(compilation, [file], false) || !compilation.check()) {
+  if (!compilation.loadAll([file], false) || !compilation.check()) {
     report(compilation, json)
     tool.status = internalErrorFor(`${what} did not compile`, json)
     return tool
@@ -2848,7 +2860,7 @@ const cachedTool = (
 }
 
 /**
- * `nish run --watch <file.ts> [args ...]`: builds the supervisor (`src/watch.ts`)
+ * `nish run --watch <file.ts> [args ...]`: builds the supervisor (`src/driver/watch.ts`)
  * into the run cache and runs it, handing it this line as the build command
  * each rebuild runs — the same flags and file, `--watch` swapped for
  * `--watch-build=<state>` — and the program's arguments. The supervisor's
@@ -3223,8 +3235,9 @@ const hasCompactClass = (compilation: Compilation): boolean => compilation.opts.
 
 /**
  * What a `--link` is built for, beyond the profile: the triple and sysroot
- * `scripts/build.sh` takes for a cross link (WP78 S1), both empty for a link
- * for this machine, and the refusal when the link cannot be built here.
+ * `scripts/build.sh` takes for a cross link (WP78), both empty for a link
+ * for this machine, and the refusal when the link cannot be built here. A
+ * macOS triple has no sysroot: build.sh asks `xcrun` for the SDK.
  */
 class CrossLink {
   triple: string
@@ -3247,11 +3260,11 @@ const nativeLink = (): CrossLink => new CrossLink("", "", "")
 /**
  * The cross link `--link` with `--target` asks for. A link for this machine,
  * for wasm32, or under `--profile wasi` is native: none of them takes a
- * sysroot. A macOS binary is linked on macOS against its SDK, never from
- * Linux; a Linux one is not yet linked from macOS; Linux to the other Linux
- * architecture needs `NISH_SYSROOT` and `ld.lld`, and is refused without
- * either rather than left to fail in build.sh after the IR is written. A
- * Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
+ * sysroot. A macOS binary, for either architecture (WP78 S2), is linked on
+ * macOS against its SDK, never from Linux; a Linux one is not yet linked from
+ * macOS. Linux to the other Linux architecture needs `NISH_SYSROOT` and
+ * `ld.lld`, and is refused without either rather than left to fail in build.sh.
+ * A Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
  * names another root (WP79 S2).
  */
 const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {
@@ -3265,7 +3278,7 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
   }
   if (target.indexOf("-apple-darwin") >= 0) {
     if (hostTriple.indexOf("-apple-darwin") >= 0) {
-      return nativeLink()
+      return new CrossLink(target, "", "")
     }
     return new CrossLink(
       "",
@@ -3364,8 +3377,10 @@ const pushRecipeFlags = (
   if (cross.triple.length > 0) {
     argv.push("--target")
     argv.push(cross.triple)
-    argv.push("--sysroot")
-    argv.push(cross.sysroot)
+    if (cross.sysroot.length > 0) {
+      argv.push("--sysroot")
+      argv.push(cross.sysroot)
+    }
   }
 }
 
@@ -3389,7 +3404,7 @@ class CachedObjects {
 /** `NISH_SQLITE_CFLAGS`, which adds to SQLite's options; empty when unset. */
 const sqliteCflags = (): string => {
   const flags = getenv("NISH_SQLITE_CFLAGS")
-  return flags === null ? "" : flags
+  return flags ?? ""
 }
 
 /**
@@ -3596,7 +3611,7 @@ const stageModule = (
   }
 }
 /**
- * The module cache's lookup (src/build-cache.ts): each of `outputs` whose IR,
+ * The module cache's lookup (src/driver/build-cache.ts): each of `outputs` whose IR,
  * in `irs`, has an entry under this recipe (`recipe`, the runtime entry's key)
  * gets that entry's object copied as `<stem>.o` into a staging directory,
  * which `scripts/build.sh --module-objects` links as it stands; every other

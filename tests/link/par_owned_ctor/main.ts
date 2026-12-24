@@ -4,7 +4,7 @@
 // constructor allocates, and a `Reader` that owns a `Stack`. The body writes
 // no memory its caller can see, so nothing older than an element can come to
 // hold what the element allocated, and each element gives it back
-// (`elementContained`, src/parallel.ts). Before, a store of an allocation
+// (`elementContained`, src/features/parallel/parallel.ts). Before, a store of an allocation
 // counted as an escape whenever the body could reach a pointer it was given,
 // and this was refused (NL2352). The checksum is the serial loop's, and the
 // caller's bytes read the same after `churn()` reuses the freed memory.

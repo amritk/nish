@@ -22,6 +22,10 @@
 //                        at 110 iterations less the count at 10, over 100,
 //                        so the setup (startup, stream building) cancels
 //     --case <label>     run only the cases whose label starts with <label>
+//     --loads            build be-load.ts instead of main.ts, and run its
+//                        cases: the big-endian loads outside Postgres that
+//                        were tried on `nish/bytes` `getU32BE` (zlib, which
+//                        uses it, WebSocket and HTTP/2, which do not)
 //
 // The build is main.ts by the compiler with `--profile speed`, into
 // build/bench/pg-decode/. Each case calibrates one iteration count on the
@@ -69,6 +73,12 @@ const CASES = [
   { label: "params 20 (1,051 B)", kernel: "params", size: 20, bytes: 1051, known: "ddbfedab" },
   { label: "params 100 (5,179 B)", kernel: "params", size: 100, bytes: 5179, known: "0c2ac44f" },
 ]
+/** be-load.ts's cases, which `--loads` runs: no `bytes`, since it has no such kernel. */
+const LOAD_CASES = [
+  { label: "zlib (60 B)", kernel: "zlib", size: 60, known: "710b7423" },
+  { label: "ws (60 B)", kernel: "ws", size: 60, known: "8f0ba35d" },
+  { label: "h2 (13 B)", kernel: "h2", size: 13, known: "06a2831f" },
+]
 /** The nanoseconds a calibrated run aims at. */
 const TARGET_NS = 200e6
 
@@ -83,6 +93,7 @@ let callgrind = false
 let cpu = null
 let base = null
 let only = null
+let loads = false
 const binaries = []
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
@@ -91,6 +102,8 @@ for (let i = 2; i < argv.length; i++) {
     rounds = Number(argv[++i])
   } else if (a === "--validate") {
     validate = true
+  } else if (a === "--loads") {
+    loads = true
   } else if (a === "--callgrind") {
     callgrind = true
   } else if (a === "--cpu") {
@@ -116,18 +129,19 @@ for (const b of binaries) {
     fail(`--binary ${b.bin}: no such file`)
   }
 }
-const cases = CASES.filter((c) => only === null || c.label.startsWith(only))
+const program = loads ? "be-load" : "main"
+const cases = (loads ? LOAD_CASES : CASES).filter((c) => only === null || c.label.startsWith(only))
 if (cases.length === 0) {
   fail(`--case ${only}: no case's label starts with it`)
 }
 
-/** Builds main.ts with `cmd` (`prefix` first) from `cwd` into `dir`, linked as `bin`. */
+/** Builds the program with `cmd` (`prefix` first) from `cwd` into `dir`, linked as `bin`. */
 const buildInto = (cmd, prefix, cwd, dir, bin) => {
   fs.mkdirSync(dir, { recursive: true })
   const r = spawnSync(
     cmd,
     compileArgv({ cmd, prefix }, [
-      path.join(root, "bench", "pg-decode", "main.ts"),
+      path.join(root, "bench", "pg-decode", `${program}.ts`),
       "-o",
       `${dir}/`,
       "--link",
@@ -140,13 +154,13 @@ const buildInto = (cmd, prefix, cwd, dir, bin) => {
   )
   if (r.status !== 0) {
     console.error(
-      `building bench/pg-decode/main.ts in ${cwd} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
+      `building bench/pg-decode/${program}.ts in ${cwd} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
     )
     process.exit(1)
   }
 }
 
-const exe = path.join(outDir, "pg-decode")
+const exe = path.join(outDir, loads ? "be-load" : "pg-decode")
 buildInto(nishc.cmd, nishc.prefix, root, outDir, exe)
 // A copy rather than the same path twice: each column is its own file,
 // mapped on its own.
@@ -174,7 +188,7 @@ if (base !== null) {
   fs.cpSync(path.join(root, "runtime"), path.join(pkg, "runtime"), { recursive: true })
   const tar = execFileSync("git", ["archive", "--format=tar", base, "std"], { cwd: root, maxBuffer: 1 << 28 })
   execFileSync("tar", ["-x", "-C", pkg], { input: tar })
-  const baseExe = path.join(pkg, "pg-decode")
+  const baseExe = path.join(pkg, path.basename(exe))
   buildInto(path.join(pkg, "build", "nish"), [], pkg, path.join(pkg, "out"), baseExe)
   columns.push({ id: "base", bin: baseExe })
 }
@@ -207,7 +221,7 @@ const sizesOf = (size) => {
 }
 
 for (const c of cases) {
-  const bytes = sizesOf(c.size)[c.kernel]
+  const bytes = loads ? undefined : sizesOf(c.size)[c.kernel]
   if (bytes !== c.bytes) {
     fail(`${c.label}: the build handles ${bytes} bytes, not the ${c.bytes} its label says`)
   }

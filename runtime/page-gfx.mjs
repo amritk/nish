@@ -5,10 +5,16 @@
 // natively `runApp` runs: the exports `step`, `update` and `draw` by name on
 // the clock of std/gfx/clock.ts, mirrored here, and what `draw` left in
 // GFX_INSTANCES, GFX_RUNS, GFX_FRAME, GFX_FRAMEBUFFER and, when the module
-// links nish/gfx/texture, GFX_TEXELS and GFX_TEXTURES drawn with the page's WebGPU and the shader std/gfx.ts
-// draws with. Key, pointer, touch and gamepad input goes into the GFX_INPUT
-// ring as std/gfx/input.ts's records. Plain ECMAScript importing only its
-// sibling page.mjs.
+// links nish/gfx/texture, GFX_TEXELS and GFX_TEXTURES drawn with the page's
+// WebGPU and the shader std/gfx.ts draws with. Key, pointer, touch and gamepad
+// input goes into the GFX_INPUT ring as std/gfx/input.ts's records. What only
+// some programs need is a file of its own, imported when one does:
+// page-gfx-sprite.mjs once the game makes a SpriteBatch, page-gfx-audio.mjs for
+// a module that links nish/gfx/audio, page-gfx-mesh.mjs for one that links
+// nish/gfx/mesh, page-gfx-input.mjs for one that links nish/gfx/input (the
+// pointer lock, keys by position and the orientation), page-gfx-advice.mjs for
+// a browser that cannot run the game, and what page-parts.mjs's table lists.
+// Plain ECMAScript importing only its siblings.
 //
 // Every browser object (`requestAnimationFrame`, `navigator`, `fetch`,
 // `WebAssembly`, `ResizeObserver`, `addEventListener`) is read from
@@ -16,7 +22,7 @@
 // drives the loop under Node with a fake clock and a fake frame callback.
 
 import { ringOver } from "./page.mjs";
-import { attachSocket } from "./page-socket.mjs";
+import { loadError, loadParts } from "./page-parts.mjs";
 
 /** Draw a frame every display refresh (`GFX_RUN_CONTINUOUS`). */
 export const GFX_RUN_CONTINUOUS = 0;
@@ -61,6 +67,11 @@ const APP_SCALE = 13;
 const APP_DIVISOR = 14;
 // The most device pixels per CSS pixel the canvas is backed at, 0 for no cap.
 const APP_MAX_PIXEL_RATIO = 15;
+// What the window's own passes are drawn with: the samples a pixel has, the
+// depth format or 0, and whether its view is sRGB.
+const APP_WINDOW_SAMPLES = 16;
+const APP_WINDOW_DEPTH = 17;
+const APP_WINDOW_SRGB = 18;
 /** std/gfx/scale.ts's GFX_RENDER_DIVISOR_MAX. */
 const DIVISOR_MAX = 4;
 
@@ -79,25 +90,15 @@ const STORAGE = [
 // nish/gfx/texture keeps neither, and its sprites are all the white
 // texture, which never reads the atlas.
 
-// The texture table of a game that adds no texture: none in use.
-const NO_TEXTURES = new Int32Array(1);
-
 // The input ring of a game that reads no input: every event is dropped.
 const NO_RING = { free: () => 0, push: () => {} };
 
 // The sizes std/gfx.ts draws with.
-const ATLAS_SIDE = 1024;
 const FRAME_WIDTH = 960;
 const FRAME_HEIGHT = 540;
 // std/gfx/framebuffer.ts's GFX_FRAMEBUFFER_MAX_LENT: the most pixels a lent frame holds.
 const FRAME_LENT_PIXELS = FRAME_WIDTH * 8192;
-const FRAMEBUFFER_ENTRY = 256;
-const TABLE_WORDS = 1032;
 const MAX_SPRITES = 16384;
-// One sprite's instance record: 16 floats. Each part of the instance ring
-// holds a record a sprite, then the framebuffer's.
-const INSTANCE_BYTES = 64;
-const PART_BYTES = (MAX_SPRITES + 1) * INSTANCE_BYTES;
 // GFX_FRAME's camera slots: x, y, zoom, rotation, view width, view height.
 const FRAME_CAMERA = 8;
 const MAX_TEXTURES = 256;
@@ -106,31 +107,49 @@ const FRAME_OVERLAY = 6;
 
 // nish/gfx/pass's limits and records (std/gfx/pass.ts).
 const PASS_MAX_TARGETS = 8;
-const PASS_MAX_SHADERS = 16;
+const PASS_MAX_SHADERS = 32;
 const PASS_MAX_COMMANDS = 256;
 const PASS_MAX_DRAWS = 64;
 const PASS_MAX_TARGET_SIDE = 16384;
 const PASS_SHADER_ERROR_BYTES = 256;
 const PASS_TARGET_SCENE = 8;
+// GFX_TARGET_WINDOW: the canvas's own texture.
+const PASS_TARGET_WINDOW = 9;
 const PASS_FORMAT_RGBA8 = 0x16;
 const PASS_FORMAT_RGBA8_SRGB = 0x17;
 const PASS_FORMAT_RGBA16F = 0x28;
-// A shader's depth mode: GFX_DEPTH_OFF, GFX_DEPTH_TEST, GFX_DEPTH_TEST_WRITE.
-const PASS_DEPTH_OFF = 0;
-const PASS_DEPTH_TEST = 1;
-const PASS_DEPTH_TEST_WRITE = 2;
-const PASS_DEPTH_FORMAT = "depth24plus";
+// GFX_FORMAT_NONE: a target with a depth attachment and no colour.
+const PASS_FORMAT_NONE = 0x100;
+// GFX_FORMAT_WINDOW: whatever format the window's view has.
+const PASS_FORMAT_WINDOW = 0x101;
+// The depth formats, GFX_FORMAT_DEPTH24 and GFX_FORMAT_DEPTH32F, by value.
+const PASS_DEPTH_FORMATS = { 0x2e: "depth24plus", 0x30: "depth32float" };
+// The GFX_COMPARE_* values, which are WGPUCompareFunction's. Null is one
+// gfxShaderFrom refuses (never and not-equal), so no shader's row has it.
+const PASS_COMPARES = [null, null, "less", "equal", "less-equal", "greater", null, "greater-equal", "always"];
+// What a shader that draws depth only has for a fragment stage where its
+// target has colour: a pipeline names its pass's attachments, so it has an
+// output, and a write mask of 0 keeps it from the target.
+const PASS_NO_COLOR_WGSL = "@fragment fn f() -> @location(0) vec4f { return vec4f(); }";
 // A draw's block: GFX_PASS_UNIFORM_FLOATS, `array<vec4<f32>, 8>` at its widest.
 const PASS_UNIFORM_FLOATS = 32;
 const PASS_SLOT_BYTES = 256;
+const PASS_LOAD_CLEAR = 0;
 const PASS_OP_PASS = 1;
 const PASS_OP_DRAW = 2;
 const PASS_OP_DISPATCH = 3;
 const PASS_OP_WRITE = 4;
+const PASS_OP_MESH = 5;
 // GFX_MAX_WRITE_FLOATS: the floats GFX_PASS_WRITES stages in one frame.
 const PASS_MAX_WRITE_FLOATS = 65536;
-const PASS_COMMAND_FLOATS = 9;
-const PASS_SHADER_INTS = 6;
+const PASS_COMMAND_FLOATS = 11;
+// A draw's float naming the target whose depth it reads at binding 8, or -1.
+const PASS_COMMAND_DEPTH = 10;
+const PASS_SHADER_INTS = 19;
+// The row's compare, then whether it writes, its bias, its slope's bits and
+// its samples.
+const PASS_SHADER_COMPARE = 14;
+const PASS_SHADER_SAMPLES = 18;
 const PASS_COMPUTE_INTS = 4;
 const PASS_MAX_COMPUTES = 8;
 const PASS_MAX_STORAGES = 8;
@@ -139,11 +158,17 @@ const PASS_MAX_INSTANCES = 4194304;
 const PASS_MAX_WORKGROUPS = 65535;
 const PASS_STORAGE_BINDING = 6;
 const PASS_COMPUTE_UNIFORM_BINDING = 8;
+// gfxFrameUniform's block, 256 floats every draw of a frame reads.
+const PASS_FRAME_BINDING = 7;
+const PASS_FRAME_BYTES = 1024;
+// gfxBindDepth's texture_depth_2d and the sampler_comparison beside it.
+const PASS_DEPTH_BINDING = 8;
+const PASS_DEPTH_SAMPLER_BINDING = 9;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
 const PASS_BLEND_ADD = 2;
-const PASS_TARGET_FLOATS = 5;
+const PASS_TARGET_FLOATS = 7;
 const PASS_SHADER_BUILT = 1;
 const PASS_SHADER_DEAD = 2;
 // GFX_PASS_STATE's slots.
@@ -169,6 +194,17 @@ const PASS_STORAGES = 18;
 const PASS_PASSED = 19;
 const PASS_WRITE_FLOATS = 20;
 const PASS_WRITES = 21;
+// The meshes declared, their vertex floats and index words, and the frame's
+// instance floats: page-gfx-mesh.mjs reads them.
+const PASS_MESHES = 22;
+const PASS_MESH_INSTANCE_FLOATS = 25;
+// The window's depth format, whether the frame drew into the window, the
+// window's size, and whether the frame used the scene.
+const PASS_WINDOW_DEPTH = 26;
+const PASS_WINDOW_DRAWN = 27;
+const PASS_WINDOW_W = 28;
+const PASS_WINDOW_H = 29;
+const PASS_SCENE_USED = 30;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -374,6 +410,9 @@ export const readSettings = (app) => {
     maxScale: n(APP_MAX_SCALE, SCALE_MAX),
     divisor: renderDivisor(app[APP_DIVISOR]),
     maxPixelRatio: app[APP_MAX_PIXEL_RATIO] > 0 ? app[APP_MAX_PIXEL_RATIO] : 0,
+    windowSamples: app[APP_WINDOW_SAMPLES] === 4 ? 4 : 1,
+    windowDepth: PASS_DEPTH_FORMATS[app[APP_WINDOW_DEPTH]] === undefined ? 0 : app[APP_WINDOW_DEPTH],
+    windowSrgb: app[APP_WINDOW_SRGB] === 1,
   };
 };
 
@@ -490,8 +529,9 @@ export class ScaleController {
 /**
  * The page's frame loop over a loaded module, with no GPU and no DOM of its
  * own: `render(storage, part)` draws a frame, and `poll()` runs at the top of
- * every frame callback, before the frame is due or not. Under
- * `GFX_RUN_CONTINUOUS` a frame runs every callback; under
+ * every frame callback, before the frame is due or not; `after()` runs once a
+ * frame is presented, when the module has said all it will before the next.
+ * Under `GFX_RUN_CONTINUOUS` a frame runs every callback; under
  * `GFX_RUN_WAIT_EVENTS` no callback is scheduled until `request()` (an event,
  * a resize) or a `requestRedraw()` the module made asks, any number of asks
  * before the frame are one frame, and the first frame after a wait starts the
@@ -514,21 +554,32 @@ export class ScaleController {
  * device pixels, which a resize moves; without it they are the app's own
  * width and height.
  *
+ * `ready(storage)` is asked once a frame, after its hooks: null renders it
+ * now, and a promise holds the loop until it settles, then renders that same
+ * frame, so a renderer that fetches a file on a game's first sprite shows the
+ * sprite in the frame that drew it.
+ *
  * With `workDone`, at most `framesInFlight` frames are on the GPU at once: a
  * turn that finds that many unsettled draws nothing and counts as a wait, so
  * a slow adapter is not handed a queue of frames drawn at a scale chosen
  * before any of them was timed.
+ *
+ * `render` answers true for a frame drawn straight into the window. Such a
+ * frame has no upscale, so the one after it is recorded at a scale of 1, and
+ * its time is no evidence for the controller's.
  */
 export const createGfxLoop = ({
   game,
   render = () => {},
+  ready = () => null,
   poll = () => {},
+  after = () => {},
   keepPolling = () => false,
   requestFrame = (f) => globalThis.requestAnimationFrame(f),
   cancelFrame = (h) => globalThis.cancelAnimationFrame(h),
   hooks = false,
   workDone = null,
-  socket = null,
+  parts = null,
   frameMs = 0,
   size = null,
   now = () => globalThis.performance?.now?.() ?? Date.now(),
@@ -547,6 +598,8 @@ export const createGfxLoop = ({
   const hasUpdate = typeof game.update === "function";
   let handle = null;
   let running = true;
+  /** A drawn frame is waiting on `ready`: no callback until it is rendered. */
+  let held = false;
   const stats = { frames: 0, steps: 0, waits: 0, callbacks: 0 };
   /** Frames handed to the GPU whose `workDone()` has not settled. */
   let inFlight = 0;
@@ -561,6 +614,8 @@ export const createGfxLoop = ({
   let meanMs = 0;
   let lastFrameAt = Number.NEGATIVE_INFINITY;
   let lastSteps = 0;
+  /** The last frame drew into the window itself, at a scale of 1. */
+  let wasWindow = false;
 
   const takeRedraw = () => {
     const app = storage().GFX_APP;
@@ -569,9 +624,69 @@ export const createGfxLoop = ({
     return asked;
   };
   const schedule = () => {
-    if (running && handle === null) {
+    if (running && !held && handle === null) {
       handle = requestFrame(frame);
     }
+  };
+  /** Renders what the last `draw` left, and settles the frame that began at `startMs`. */
+  const present = (startMs, active) => {
+    wasWindow = render(storage(), stats.frames % settings.framesInFlight, active) === true;
+    stats.frames++;
+    if (wasWindow) {
+      storage().GFX_APP[APP_SCALE] = 1;
+    }
+    const observes = controller !== null && !wasWindow;
+    const fixed = controller === null ? 0 : typeof frameMs === "function" ? frameMs() : frameMs;
+    if (observes && fixed > 0) {
+      controller.observe(fixed);
+    }
+    if (typeof workDone === "function") {
+      inFlight++;
+      const timed = observes && !(fixed > 0);
+      const settle = () => {
+        inFlight--;
+        const endMs = now();
+        if (timed && running) {
+          controller.observe(endMs - Math.max(startMs, lastSettleMs));
+        }
+        lastSettleMs = endMs;
+      };
+      // A thenable's own then, so a test's settles run when it says.
+      const work = workDone();
+      if (typeof work?.then === "function") {
+        work.then(settle, settle);
+      } else {
+        Promise.resolve(work).then(settle, settle);
+      }
+    } else if (observes && !(fixed > 0)) {
+      controller.observe(now() - startMs);
+    }
+    after();
+    if (takeRedraw()) {
+      sched.request();
+    }
+  };
+  const fail = (e) => {
+    running = false;
+    onError(e);
+  };
+  /**
+   * Renders the drawn frame once `wait` settles, with the wait neither timed
+   * as the frame's cost nor run off as steps. The callback after it is asked
+   * for whatever the mode, since a wake the hold swallowed is not kept.
+   */
+  const hold = (wait, active) => {
+    held = true;
+    wait
+      .then(() => {
+        held = false;
+        if (running) {
+          sched.clock.wake();
+          present(now(), active);
+          schedule();
+        }
+      })
+      .catch(fail);
   };
   const frame = (nowMs) => {
     handle = null;
@@ -603,7 +718,7 @@ export const createGfxLoop = ({
         }
         lastFrameAt = nowMs;
         lastSteps = steps;
-        socket?.beforeStep();
+        parts?.beforeStep();
         for (let i = 0; i < steps; i++) {
           if (hasStep) {
             game.step();
@@ -613,9 +728,9 @@ export const createGfxLoop = ({
         if (hasUpdate) {
           game.update(sched.clock.frameMs / 1000);
         }
-        socket?.afterStep();
+        parts?.afterStep();
         // gfxBeginFrame: no sprites, no framebuffer, the clear colour kept.
-        let s = storage();
+        const s = storage();
         s.GFX_RUNS[0] = 0;
         s.GFX_FRAME[4] = 0;
         s.GFX_FRAME[5] = 0;
@@ -627,54 +742,29 @@ export const createGfxLoop = ({
         // A render divisor draws at 1 / d of the controller's sides, as
         // std/gfx.ts's gfxDivided does.
         const d = settings.divisor;
+        const scaled = wasWindow ? null : controller;
         const active = {
-          width: Math.ceil((controller?.side(fullWidth) ?? fullWidth) / d),
-          height: Math.ceil((controller?.side(fullHeight) ?? fullHeight) / d),
+          width: Math.ceil((scaled?.side(fullWidth) ?? fullWidth) / d),
+          height: Math.ceil((scaled?.side(fullHeight) ?? fullHeight) / d),
         };
         if (hooks) {
-          storage().GFX_APP[APP_SCALE] = controller?.scale ?? 1;
+          storage().GFX_APP[APP_SCALE] = scaled?.scale ?? 1;
           passBeginFrame(storage(), active.width / fullWidth);
           game.scene?.(sched.clock.alpha);
           passMarkPost(storage());
           game.post?.(sched.clock.alpha);
         }
-        s = storage();
-        render(s, stats.frames % settings.framesInFlight, active);
-        stats.frames++;
-        const fixed = controller === null ? 0 : typeof frameMs === "function" ? frameMs() : frameMs;
-        if (fixed > 0) {
-          controller.observe(fixed);
+        const wait = ready(storage());
+        if (wait !== null) {
+          hold(wait, active);
+          return;
         }
-        if (typeof workDone === "function") {
-          inFlight++;
-          const timed = controller !== null && !(fixed > 0);
-          const settle = () => {
-            inFlight--;
-            const endMs = now();
-            if (timed && running) {
-              controller.observe(endMs - Math.max(startMs, lastSettleMs));
-            }
-            lastSettleMs = endMs;
-          };
-          // A thenable's own then, so a test's settles run when it says.
-          const work = workDone();
-          if (typeof work?.then === "function") {
-            work.then(settle, settle);
-          } else {
-            Promise.resolve(work).then(settle, settle);
-          }
-        } else if (controller !== null && !(fixed > 0)) {
-          controller.observe(now() - startMs);
-        }
-        if (takeRedraw()) {
-          sched.request();
-        }
+        present(startMs, active);
       } else {
         stats.waits++;
       }
     } catch (e) {
-      running = false;
-      onError(e);
+      fail(e);
       return;
     }
     if (sched.mode === GFX_RUN_CONTINUOUS || sched.pending || keepPolling()) {
@@ -736,82 +826,40 @@ export const createGfxLoop = ({
   };
 };
 
-// The shader std/gfx.ts draws with, but for the framebuffer texture's
-// layout: here it is bgra8unorm written straight from GFX_FRAMEBUFFER's
-// 0xRRGGBB words, whose fourth byte is 0, so its alpha is taken as 1.
-const WGSL = `
-struct Table { e: array<vec4<u32>, 258> }
-@group(0) @binding(0) var<uniform> table: Table;
-@group(0) @binding(1) var atlas: texture_2d<f32>;
-@group(0) @binding(2) var frame: texture_2d<f32>;
+// Draws GFX_FRAMEBUFFER's pixels, or a lent buffer's, over the target: the
+// framebuffer half of the shader std/gfx.ts draws with. The texture is
+// bgra8unorm written straight from 0xRRGGBB words, whose fourth byte is 0, so
+// the alpha is taken as 1; pixel i is at (i % 960, i / 960). `camera.b.zw` is
+// the corner of the target dynamic resolution draws, as it is for a sprite.
+const FRAME_WGSL = `
+@group(0) @binding(0) var<uniform> sides: vec4<u32>;
+@group(0) @binding(1) var frame: texture_2d<f32>;
 struct Camera { a: vec4<f32>, b: vec4<f32> }
-@group(0) @binding(3) var<uniform> camera: Camera;
+@group(0) @binding(2) var<uniform> camera: Camera;
 
 struct V {
   @builtin(position) p: vec4<f32>,
   @location(0) uv: vec2<f32>,
-  @location(1) color: vec4<f32>,
-  @location(2) @interpolate(flat) entry: vec4<u32>,
-  @location(3) @interpolate(flat) which: u32,
 }
 
 @vertex
-fn vs(@builtin(vertex_index) vi: u32, @location(0) place: vec4<f32>, @location(1) rect: vec4<f32>,
-      @location(2) tex: vec4<f32>, @location(3) tint: vec4<f32>) -> V {
-  var o: V;
+fn vs(@builtin(vertex_index) vi: u32) -> V {
   var c = array<vec2<f32>, 6>(vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
                               vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0));
   let q = c[vi % 6u];
-  let t = u32(clamp(place.w, 0.0, 256.0));
-  if (t == 256u) {
-    o.p = vec4<f32>(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0);
-    o.uv = q;
-    o.color = vec4<f32>(1.0, 1.0, 1.0, 1.0);
-    o.entry = table.e[256];
-    o.which = 1u;
-  } else {
-    let lx = rect.x + q.x * rect.z;
-    let ly = rect.y + q.y * rect.w;
-    let sc = cos(place.z);
-    let sn = sin(place.z);
-    let dx = place.x + lx * sc - ly * sn - camera.a.x;
-    let dy = place.y + lx * sn + ly * sc - camera.a.y;
-    let cc = cos(camera.a.w);
-    let cn = sin(camera.a.w);
-    let rx = dx * cc + dy * cn;
-    let ry = dy * cc - dx * cn;
-    o.p = vec4<f32>(rx * camera.a.z * 2.0 / camera.b.x, -ry * camera.a.z * 2.0 / camera.b.y, 0.0, 1.0);
-    o.uv = vec2<f32>(mix(tex.x, tex.z, q.x), mix(tex.y, tex.w, q.y));
-    o.color = tint;
-    o.entry = table.e[t];
-    o.which = 0u;
-  }
-  // Under dynamic resolution, the corner of the target the frame's scale
-  // draws: camera.b.zw is that scale on each side, 1 for the overlay.
   let s = camera.b.zw;
-  if (s.x != 1.0 || s.y != 1.0) {
-    o.p = vec4<f32>((o.p.x + 1.0) * s.x - 1.0, 1.0 - (1.0 - o.p.y) * s.y, o.p.z, o.p.w);
-  }
+  var o: V;
+  o.p = vec4<f32>(q.x * 2.0 * s.x - 1.0, 1.0 - q.y * 2.0 * s.y, 0.0, 1.0);
+  o.uv = q;
   return o;
 }
 
 @fragment
 fn fs(i: V) -> @location(0) vec4<f32> {
-  let w = i.entry.y;
-  let h = i.entry.z;
-  if (w == 0u || h == 0u) {
-    return i.color;
-  }
-  let x = min(u32(max(i.uv.x, 0.0) * f32(w)), w - 1u);
-  let y = min(u32(max(i.uv.y, 0.0) * f32(h)), h - 1u);
-  let at = i.entry.x + y * w + x;
-  var t: vec4<f32>;
-  if (i.which == 1u) {
-    t = vec4<f32>(textureLoad(frame, vec2<u32>(at % 960u, at / 960u), 0).rgb, 1.0);
-  } else {
-    t = textureLoad(atlas, vec2<u32>(at % 1024u, at / 1024u), 0);
-  }
-  return t * i.color;
+  let x = min(u32(max(i.uv.x, 0.0) * f32(sides.x)), sides.x - 1u);
+  let y = min(u32(max(i.uv.y, 0.0) * f32(sides.y)), sides.y - 1u);
+  let at = y * sides.x + x;
+  return vec4<f32>(textureLoad(frame, vec2<u32>(at % 960u, at / 960u), 0).rgb, 1.0);
 }
 `;
 
@@ -874,9 +922,12 @@ const passBeginFrame = (s, scale) => {
   st[PASS_TARGET] = -1;
   st[PASS_SPLIT] = 0;
   st[PASS_SCENE_DRAWN] = 0;
+  st[PASS_WINDOW_DRAWN] = 0;
+  st[PASS_SCENE_USED] = 0;
   st[PASS_PASSED] = 0;
   st[PASS_WRITE_FLOATS] = 0;
   st[PASS_WRITES] = 0;
+  st[PASS_MESH_INSTANCE_FLOATS] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
@@ -919,11 +970,20 @@ const passReset = (s, format, width, height) => {
   st[PASS_STORAGES] = 0;
   st[PASS_BYTES] = 0;
   st[PASS_GROUPS_BUILT] = 0;
+  st.fill(0, PASS_MESHES, PASS_MESH_INSTANCE_FLOATS);
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
   st[PASS_SCENE_W] = Math.max(1, width);
   st[PASS_SCENE_H] = Math.max(1, height);
+};
+
+/** gfxPassWindow's twin: the size and the depth format of a pass into the window. */
+const passWindow = (s, width, height, depth) => {
+  const st = s.GFX_PASS_STATE;
+  st[PASS_WINDOW_W] = Math.max(1, width);
+  st[PASS_WINDOW_H] = Math.max(1, height);
+  st[PASS_WINDOW_DEPTH] = depth;
 };
 
 /**
@@ -959,17 +1019,27 @@ const passFormat = (format, wide = false) => {
   return format === PASS_FORMAT_RGBA8_SRGB ? "rgba8unorm-srgb" : "rgba8unorm";
 };
 
-/** Whether declared target `t` of `s` has a depth attachment; the scene has none. */
-const passTargetDeep = (s, t) =>
-  Number.isInteger(t) &&
-  t >= 0 &&
-  t < PASS_MAX_TARGETS &&
-  t < s.GFX_PASS_STATE[PASS_TARGETS] &&
-  s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + 4] === 1;
+/** Field `field` of declared target `t`'s row, or 0 for the scene and a target not declared. */
+const passTargetField = (s, t, field) =>
+  Number.isInteger(t) && t >= 0 && t < PASS_MAX_TARGETS && t < s.GFX_PASS_STATE[PASS_TARGETS]
+    ? (s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + field] ?? 0)
+    : 0;
+
+/** Target `t`'s depth format, or 0 for one with no depth attachment, which the scene never has. */
+const passTargetDepth = (s, t) =>
+  t === PASS_TARGET_WINDOW ? s.GFX_PASS_STATE[PASS_WINDOW_DEPTH] : passTargetField(s, t, 4);
+
+/** Target `t`'s samples, 1 for the scene. */
+const passTargetSamples = (s, t) => (t === PASS_TARGET_SCENE ? 1 : passTargetField(s, t, 6));
+
+/** Whether target `t` has no colour, so no draw reads it and no frame shows it. */
+const passColorless = (s, t) => passTargetField(s, t, 3) === PASS_FORMAT_NONE;
 
 /**
- * The targets `setup` declared, each `{ width, height, format, depth }`, or
- * null for one out of bounds.
+ * The targets `setup` declared, each `{ width, height, format, depth,
+ * sampled, samples }` with the WebGPU names of its formats, null for an
+ * attachment it has not; or null for one out of bounds, of no attachment at
+ * all, or whose depth no draw could sample as it asks.
  */
 const passTargets = (s) => {
   const out = [];
@@ -979,18 +1049,27 @@ const passTargets = (s) => {
     const at = id * PASS_TARGET_FLOATS;
     const width = t[at];
     const height = t[at + 1];
+    const format = passColorless(s, id) ? null : passFormat(t[at + 3], true);
+    const depth = PASS_DEPTH_FORMATS[t[at + 4]] ?? null;
+    const sampled = t[at + 5] === 1;
+    const samples = t[at + 6];
     const ok =
       width >= 1 &&
       height >= 1 &&
       width <= PASS_MAX_TARGET_SIDE &&
-      height <= PASS_MAX_TARGET_SIDE;
+      height <= PASS_MAX_TARGET_SIDE &&
+      (format !== null || depth !== null) &&
+      (samples === 1 || samples === 4) &&
+      !(sampled && (depth === null || samples !== 1));
     out.push(
       ok
         ? {
             width: Math.floor(width),
             height: Math.floor(height),
-            format: passFormat(t[at + 3], true),
-            depth: t[at + 4] === 1,
+            format,
+            depth,
+            sampled,
+            samples,
           }
         : null,
     );
@@ -1004,15 +1083,21 @@ const passTargets = (s) => {
  * did not, the first bytes of why: gfxPassShaderBuilt. A WGSL error is the
  * shader's, caught in an error scope, not the device's.
  *
- * Each shader gets up to two pipelines: `flat` for a target with no depth
- * attachment, which only a GFX_DEPTH_OFF shader has, and `deep` for a
- * target with one, which a GFX_DEPTH_OFF shader has only when `setup`
- * declared a target with depth, and which then neither tests nor writes.
+ * A pipeline names the depth format of the passes it draws in. A shader that
+ * uses depth gets one, for its own format. One that does not gets one for a
+ * target with no depth, and one for each format `setup` declared a target
+ * with, which neither tests nor writes.
  *
- * @returns each shader's `{ flat, deep }`, or null for a dead one
+ * Shaders made from the same WGSL share its module. `meshes`, null for a game
+ * without nish/gfx/mesh, reads what a GfxShaderDesc adds, and refuses a row
+ * out of bounds, which leaves that shader dead. A shader of
+ * GFX_FORMAT_WINDOW is made for `window`'s view, samples and depth.
+ *
+ * @returns each shader's pipelines by depth format, 0 for none, or null for a dead one
  */
-const buildPassShaders = async (device, storage, layout) => {
+const buildPassShaders = async (device, storage, layout, meshes, window) => {
   let s = storage();
+  const modules = new Map();
   const n = Math.min(
     PASS_MAX_SHADERS,
     Math.max(0, s.GFX_PASS_STATE[PASS_SHADERS]),
@@ -1022,56 +1107,78 @@ const buildPassShaders = async (device, storage, layout) => {
   const decoder = new TextDecoder();
   // Targets are declared before the first frame, so one answer holds for
   // every shader.
-  let anyDeep = false;
+  const depths = new Set([0]);
   for (let t = 0; t < PASS_MAX_TARGETS; t++) {
-    anyDeep ||= passTargetDeep(s, t);
+    const depth = passTargetDepth(s, t);
+    if (PASS_DEPTH_FORMATS[depth] !== undefined) depths.add(depth);
   }
+  let noColor = null;
   for (let id = 0; id < n; id++) {
     s = storage();
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
     const blend = passBlend(s.GFX_PASS_SHADERS[at + 4]);
-    const mode = s.GFX_PASS_SHADERS[at + 5];
-    const flat = mode !== PASS_DEPTH_TEST && mode !== PASS_DEPTH_TEST_WRITE;
-    const deepened = !flat || anyDeep;
-    // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
-    const code = decoder.decode(
-      Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
+    const own = s.GFX_PASS_SHADERS[at + 5];
+    const [compare, write, bias, slope, ownSamples] = s.GFX_PASS_SHADERS.slice(
+      at + PASS_SHADER_COMPARE,
+      at + PASS_SHADER_INTS,
     );
+    const inWindow = format === PASS_FORMAT_WINDOW;
+    const count = inWindow ? window.samples : ownSamples;
     let pipeline = null;
     let why = "";
     device.pushErrorScope("validation");
     try {
-      const module = device.createShaderModule({ code });
-      const info = await module.getCompilationInfo?.();
-      why = info?.messages?.find((m) => m.type === "error")?.message ?? "";
+      const { vertex = "vs", fragment = "fs", buffers = [], cullMode = "none" } = meshes?.shader(s, id) ?? {};
+      const source = `${start}:${end}`;
+      if (!modules.has(source)) {
+        // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
+        const code = decoder.decode(
+          Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
+        );
+        const made = device.createShaderModule({ code });
+        // Asked once a module: Chromium never answers a second ask.
+        const info = await made.getCompilationInfo?.();
+        modules.set(source, {
+          module: made,
+          error: info?.messages?.find((m) => m.type === "error")?.message ?? "",
+        });
+      }
+      const { module, error } = modules.get(source);
+      why = error;
       if (why === "") {
-        const make = (depthStencil) =>
-          device.createRenderPipelineAsync({
-            layout,
-            vertex: { module, entryPoint: "vs" },
-            fragment: {
-              module,
-              entryPoint: "fs",
-              targets: [
-                blend === null
-                  ? { format: passFormat(format, true) }
-                  : { format: passFormat(format, true), blend },
-              ],
-            },
-            primitive: { topology: "triangle-list" },
-            ...(depthStencil === null ? {} : { depthStencil }),
-          });
-        pipeline = {
-          flat: flat ? await make(null) : null,
-          deep: deepened
-            ? await make({
-                format: PASS_DEPTH_FORMAT,
-                depthCompare: flat ? "always" : "less",
-                depthWriteEnabled: mode === PASS_DEPTH_TEST_WRITE,
-              })
-            : null,
-        };
+        const color = { format: inWindow ? window.format : passFormat(format, true) };
+        let stage = { module, entryPoint: fragment, targets: [blend === null ? color : { ...color, blend }] };
+        if (format === PASS_FORMAT_NONE) {
+          stage = undefined;
+        } else if (fragment === null) {
+          noColor ??= device.createShaderModule({ code: PASS_NO_COLOR_WGSL });
+          stage = { module: noColor, entryPoint: "f", targets: [{ ...color, writeMask: 0 }] };
+        }
+        pipeline = new Map();
+        const wanted = inWindow ? [window.depth] : depths;
+        for (const depth of own === 0 ? wanted : [own]) {
+          // A format or a compare that is none of the module's has no name
+          // here, which createRenderPipeline refuses: the shader is dead.
+          const depthStencil = {
+            format: PASS_DEPTH_FORMATS[depth] ?? "",
+            depthCompare: own === 0 ? "always" : (PASS_COMPARES[compare] ?? ""),
+            depthWriteEnabled: own !== 0 && write === 1,
+            depthBias: own === 0 ? 0 : bias,
+            depthBiasSlopeScale: own === 0 ? 0 : new Float32Array(Int32Array.of(slope).buffer)[0],
+          };
+          pipeline.set(
+            depth,
+            await device.createRenderPipelineAsync({
+              layout,
+              vertex: { module, entryPoint: vertex, buffers },
+              primitive: { topology: "triangle-list", frontFace: "ccw", cullMode },
+              ...(stage && { fragment: stage }),
+              ...(depth !== 0 && { depthStencil }),
+              ...(count !== 1 && { multisample: { count } }),
+            }),
+          );
+        }
       }
     } catch (e) {
       why = String(e?.message ?? e);
@@ -1304,10 +1411,13 @@ export const passStorageStages = (limits, stage) => {
  * Whether the frame's recorded passes can be drawn, as gfxPassesDrawable
  * answers natively: the frame ready, its counts in bounds, every target it
  * names declared, every shader it draws built, every uniform slot in the
- * block, and no draw sampling the target its own pass draws into. A frame
- * that cannot is marked not ready, which `gfxPassesReady` reads.
+ * block, no draw sampling the target its own pass draws into, and a frame
+ * that draws into the window using no scene and presenting nothing. `meshes`
+ * answers for a mesh draw's own part and for which shaders take meshes, and
+ * without it no mesh can be drawn. A frame that cannot is marked not ready,
+ * which `gfxPassesReady` reads.
  */
-export const passesDrawable = (s, storages = 0) => {
+export const passesDrawable = (s, storages = 0, meshes = null) => {
   const st = s.GFX_PASS_STATE;
   const computes = st[PASS_COMPUTES];
   const commands = s.GFX_PASS_COMMANDS;
@@ -1327,19 +1437,25 @@ export const passesDrawable = (s, storages = 0) => {
     Number.isInteger(draws) &&
     draws >= 0 &&
     draws <= PASS_MAX_DRAWS &&
-    has(st[PASS_PRESENT]);
+    has(st[PASS_PRESENT]) &&
+    !passColorless(s, st[PASS_PRESENT]);
   let target = -1;
+  let inWindow = false;
+  let scene = st[PASS_PRESENT] !== PASS_TARGET_SCENE;
   for (let c = 0; ok && c < count; c++) {
     const at = c * PASS_COMMAND_FLOATS;
     const op = commands[at];
     if (op === PASS_OP_PASS) {
       target = commands[at + 1];
-      ok = has(target);
-    } else if (op === PASS_OP_DRAW) {
+      ok = target === PASS_TARGET_WINDOW ? inWindow || commands[at + 2] === PASS_LOAD_CLEAR : has(target);
+      inWindow ||= target === PASS_TARGET_WINDOW;
+      scene ||= target === PASS_TARGET_SCENE;
+    } else if (op === PASS_OP_DRAW || op === PASS_OP_MESH) {
       const shader = commands[at + 1];
       const slot = commands[at + 3];
       const instances = commands[at + 7];
       const bound = commands[at + 8];
+      const depth = commands[at + PASS_COMMAND_DEPTH];
       ok =
         target !== -1 &&
         Number.isInteger(shader) &&
@@ -1347,21 +1463,40 @@ export const passesDrawable = (s, storages = 0) => {
         shader < declared &&
         shader < PASS_MAX_SHADERS &&
         shaders[shader * PASS_SHADER_INTS + 3] === PASS_SHADER_BUILT &&
-        // A shader with a depth mode has no pipeline for a target with no
-        // depth attachment: gfxPassDraw's refusal, held here too.
-        (shaders[shader * PASS_SHADER_INTS + 5] === PASS_DEPTH_OFF ||
-          passTargetDeep(s, target)) &&
-        commands[at + 2] >= 1 &&
+        // A shader that uses depth has a pipeline for its own depth format
+        // alone, and one with no colour format for a target with no colour:
+        // gfxPassDraw's refusals, held here too.
+        (shaders[shader * PASS_SHADER_INTS + 5] === 0 ||
+          shaders[shader * PASS_SHADER_INTS + 5] === passTargetDepth(s, target)) &&
+        (shaders[shader * PASS_SHADER_INTS + 2] === PASS_FORMAT_NONE) === passColorless(s, target) &&
+        // The window's shaders have its format and samples, whatever they
+        // are, and every other has its target's samples.
+        (shaders[shader * PASS_SHADER_INTS + 2] === PASS_FORMAT_WINDOW) === (target === PASS_TARGET_WINDOW) &&
+        (target === PASS_TARGET_WINDOW ||
+          shaders[shader * PASS_SHADER_INTS + PASS_SHADER_SAMPLES] === passTargetSamples(s, target)) &&
+        // gfxBindDepth's refusals: only a target whose row says so is
+        // sampled, and none of 4 samples is.
+        (depth === -1 ||
+          (depth !== target &&
+            PASS_DEPTH_FORMATS[passTargetDepth(s, depth)] !== undefined &&
+            passTargetField(s, depth, 5) === 1 &&
+            passTargetSamples(s, depth) === 1)) &&
+        // A shader with a vertex layout draws meshes, and one without does not.
+        (op === PASS_OP_MESH
+          ? meshes !== null
+          : commands[at + 2] >= 1 && !meshes?.strided(shader)) &&
         Number.isInteger(slot) &&
         slot >= 0 &&
         slot < PASS_MAX_DRAWS &&
         Number.isInteger(instances) &&
         instances >= 1 &&
         instances <= PASS_MAX_INSTANCES &&
-        (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages));
+        (bound === -1 || (Number.isInteger(bound) && bound >= 0 && bound < storages)) &&
+        (op === PASS_OP_DRAW || meshes.drawable(commands, at, st));
       for (let b = 4; ok && b < 7; b++) {
         const t = commands[at + b];
-        ok = t !== target && (t === -1 || has(t));
+        ok = t !== target && (t === -1 || has(t)) && !passColorless(s, t);
+        scene ||= t === PASS_TARGET_SCENE;
       }
     } else if (op === PASS_OP_DISPATCH) {
       const compute = commands[at + 1];
@@ -1408,6 +1543,7 @@ export const passesDrawable = (s, storages = 0) => {
       ok = false;
     }
   }
+  ok = ok && !(inWindow && scene) && (st[PASS_WINDOW_DRAWN] !== 0) === inWindow;
   if (!ok) {
     st[PASS_READY] = 0;
   }
@@ -1456,7 +1592,9 @@ fn fs(i: U) -> @location(0) vec4<f32> {
  * format set, then the scene, each declared target and each declared
  * shader's pipeline, the two samplers, the 1 by 1 texture an unbound
  * binding samples and the uniform block's buffer. A frame then makes
- * nothing but the bind groups an 8-entry cache does not hold.
+ * nothing but the bind groups an 8-entry cache does not hold. `window` is
+ * the samples, the depth format and whether the view is sRGB of the window
+ * itself, which a shader of GFX_FORMAT_WINDOW is built for.
  *
  * @returns the pass resources `createGfxRenderer` takes as `passes`
  */
@@ -1466,6 +1604,7 @@ export const createGfxPasses = async ({
   width,
   height,
   canvasFormat,
+  window = { samples: 1, depth: 0, srgb: false },
 }) => {
   const usage = globalThis.GPUBufferUsage ?? {
     UNIFORM: 0x40,
@@ -1487,63 +1626,103 @@ export const createGfxPasses = async ({
     ? PASS_FORMAT_RGBA8_SRGB
     : PASS_FORMAT_RGBA8;
   passReset(storage(), format, width, height);
+  passWindow(storage(), width, height, window.depth);
+  // The view a pass into the window draws through, which blends and resolves
+  // in linear light when it is sRGB.
+  const windowFormat = window.srgb ? `${canvasFormat}-srgb` : canvasFormat;
   game.setup?.();
   const made = [];
   let current = null;
+  let meshes = null;
+  // Destroys the sized textures but those the sizes after them kept.
+  const dropSized = (kept = []) => {
+    for (const t of current.textures) {
+      if (!kept.includes(t)) {
+        t.destroy();
+      }
+    }
+  };
   try {
+    if (game.layout?.GFX_MESH_INSTANCES !== undefined) {
+      const file = await import("./page-gfx-mesh.mjs").catch((cause) => {
+        throw loadError("nish/page/gfx: page-gfx-mesh.mjs did not load, which a game that draws meshes needs", cause);
+      });
+      meshes = file.createGfxMeshes({ device, memory: game.memory, layout: game.layout, storage });
+      made.push(meshes);
+    }
     const sceneFormat = passFormat(storage().GFX_PASS_STATE[PASS_SCENE_FORMAT]);
     const target = (w, h, f) => {
-      const t = device.createTexture({
-        size: [w, h],
-        format: f,
-        usage: tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST,
-      });
+      const use = tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST;
+      const t = device.createTexture({ size: [w, h], format: f, usage: use });
       made.push(t);
       return t;
     };
-    // The scene and the targets sized from it, made again at each resize:
-    // kept apart from `made`, which holds what lives as long as the game.
+    // The scene and the targets, made again at each resize but for a target
+    // whose own size has not changed, which keeps what it holds: a shadow map
+    // drawn once outlives a resize. Kept apart from `made`, which holds what
+    // lives as long as the game.
     const sized = (w, h) => {
-      const texture = (tw, th, f) =>
-        device.createTexture({
+      const fresh = [];
+      const texture = (tw, th, f, sampleCount = 1, sampled = true) => {
+        const t = device.createTexture({
           size: [tw, th],
           format: f,
-          usage: tex.RENDER_ATTACHMENT | tex.TEXTURE_BINDING | tex.COPY_DST,
+          usage: tex.RENDER_ATTACHMENT | (sampled ? tex.TEXTURE_BINDING | tex.COPY_DST : 0),
+          ...(sampleCount !== 1 && { sampleCount }),
         });
-      const scene = texture(Math.max(1, w), Math.max(1, h), sceneFormat);
+        fresh.push(t);
+        return t;
+      };
+      const declared = passTargets(storage());
       const targets = [];
       // A target's depth attachment, the size of its colour, or null.
       const depths = [];
+      // The colour a target of 4 samples is drawn into, which each pass
+      // resolves into its own, or null.
+      const multisampled = [];
       try {
-        for (const t of passTargets(storage())) {
-          targets.push(t === null ? null : texture(t.width, t.height, t.format));
-          depths.push(
-            t?.depth
-              ? device.createTexture({
-                  size: [t.width, t.height],
-                  format: PASS_DEPTH_FORMAT,
-                  usage: tex.RENDER_ATTACHMENT,
-                })
-              : null,
+        const scene = texture(Math.max(1, w), Math.max(1, h), sceneFormat);
+        for (const [i, t] of declared.entries()) {
+          const was = current?.declared[i];
+          if (t && was?.width === t.width && was.height === t.height) {
+            targets.push(current.targets[i]);
+            depths.push(current.depths[i]);
+            multisampled.push(current.multisampled[i]);
+            continue;
+          }
+          targets.push(t?.format ? texture(t.width, t.height, t.format) : null);
+          depths.push(t?.depth ? texture(t.width, t.height, t.depth, t.samples, t.sampled) : null);
+          multisampled.push(
+            t?.format && t.samples !== 1 ? texture(t.width, t.height, t.format, t.samples, false) : null,
           );
         }
+        const textures = [scene, ...targets, ...depths, ...multisampled].filter((t) => t !== null);
+        return { scene, targets, depths, multisampled, declared, textures };
       } catch (e) {
-        scene.destroy();
-        for (const t of [...targets, ...depths]) {
-          t?.destroy();
+        for (const t of fresh) {
+          t.destroy();
         }
         throw e;
       }
-      return { scene, targets, depths };
     };
     current = sized(width, height);
-    const dropSized = () => {
-      current.scene.destroy();
-      for (const t of [...current.targets, ...current.depths]) {
-        t?.destroy();
-      }
-    };
     const placeholder = target(1, 1, "rgba8unorm");
+    // What binding 8 samples when no draw bound a depth: the far plane, which
+    // shadows nothing.
+    const depthPlaceholder = target(1, 1, "depth32float");
+    const clearing = device.createCommandEncoder();
+    clearing
+      .beginRenderPass({
+        colorAttachments: [],
+        depthStencilAttachment: {
+          view: depthPlaceholder.createView(),
+          depthLoadOp: "clear",
+          depthStoreOp: "store",
+          depthClearValue: 1,
+        },
+      })
+      .end();
+    device.queue.submit([clearing.finish()]);
     const visibility = stage.VERTEX | stage.FRAGMENT;
     const groupLayout = device.createBindGroupLayout({
       entries: [
@@ -1578,17 +1757,38 @@ export const createGfxPasses = async ({
           visibility: passStorageStages(device.limits, stage),
           buffer: { type: "read-only-storage" },
         },
+        {
+          binding: PASS_FRAME_BINDING,
+          visibility,
+          buffer: { type: "uniform", minBindingSize: PASS_FRAME_BYTES },
+        },
+        {
+          binding: PASS_DEPTH_BINDING,
+          visibility,
+          texture: { sampleType: "depth", viewDimension: "2d" },
+        },
+        {
+          binding: PASS_DEPTH_SAMPLER_BINDING,
+          visibility,
+          sampler: { type: "comparison" },
+        },
       ],
     });
     const layout = device.createPipelineLayout({
       bindGroupLayouts: [groupLayout],
     });
-    const shaders = await buildPassShaders(device, storage, layout);
+    const drawnWindow = { ...window, format: windowFormat };
+    const shaders = await buildPassShaders(device, storage, layout, meshes, drawnWindow);
     const uniforms = device.createBuffer({
       size: PASS_MAX_DRAWS * PASS_SLOT_BYTES,
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(uniforms);
+    const frame = device.createBuffer({
+      size: PASS_FRAME_BYTES,
+      usage: usage.UNIFORM | usage.COPY_DST,
+    });
+    made.push(frame);
     const storagePlaceholder = device.createBuffer({
       size: PASS_STORAGE_PLACEHOLDER_BYTES,
       usage: usage.STORAGE,
@@ -1611,6 +1811,11 @@ export const createGfxPasses = async ({
       magFilter: "nearest",
       minFilter: "nearest",
     });
+    const comparison = device.createSampler({
+      magFilter: "linear",
+      minFilter: "linear",
+      compare: "less-equal",
+    });
     const upscaleModule = device.createShaderModule({ code: UPSCALE_WGSL });
     const upscale = device.createRenderPipeline({
       layout: "auto",
@@ -1632,36 +1837,46 @@ export const createGfxPasses = async ({
       get depths() {
         return current.depths;
       },
+      get multisampled() {
+        return current.multisampled;
+      },
       /** Counts the resizes, so a renderer knows when its views are stale. */
       generation: 0,
       /**
-       * Sizes the scene `w` by `h` and each scaled target from it, as the
-       * native loop's outer turn does after a resize, and makes them again.
+       * Sizes the window and the scene `w` by `h` and each scaled target
+       * from it, as the native loop's outer turn does after a resize, and
+       * makes them again.
        * A texture a submitted frame still reads is destroyed safely: WebGPU
        * frees it once that work is done.
        */
       resize(w, h) {
         const s = storage();
+        passWindow(s, w, h, window.depth);
         const st = s.GFX_PASS_STATE;
         if (st[PASS_SCENE_W] === Math.max(1, w) && st[PASS_SCENE_H] === Math.max(1, h)) {
           return;
         }
         passSceneSize(s, w, h);
         const next = sized(w, h);
-        dropSized();
+        dropSized(next.textures);
         current = next;
         this.generation++;
       },
       sceneFormat,
+      window: drawnWindow,
       placeholder,
+      depthPlaceholder,
       groupLayout,
       shaders,
+      meshes,
       uniforms,
+      frame,
       storagePlaceholder,
       storages,
       computes,
       linear,
       nearest,
+      comparison,
       upscale,
       destroy() {
         dropSized();
@@ -1684,7 +1899,11 @@ export const createGfxPasses = async ({
 /**
  * The WebGPU side of the page: the buffers, textures and pipeline std/gfx.ts
  * opens natively, made on `device`, drawing into `context`'s current texture.
- * Its `render(storage, part)` is `createGfxLoop`'s.
+ * Its `render(storage, part)` and `ready(storage)` are `createGfxLoop`'s. What
+ * draws sprites is imported from page-gfx-sprite.mjs once a game uses them: a
+ * `render` called before that has loaded draws the frame without its sprites
+ * and starts the load; once it has failed, a `render` of a frame with sprites
+ * throws the failure and any other frame still draws.
  */
 export const createGfxRenderer = ({
   device,
@@ -1697,7 +1916,6 @@ export const createGfxRenderer = ({
   divisor = 1,
 }) => {
   const usage = globalThis.GPUBufferUsage ?? {
-    VERTEX: 0x20,
     UNIFORM: 0x40,
     COPY_DST: 0x8,
   };
@@ -1706,90 +1924,42 @@ export const createGfxRenderer = ({
     COPY_DST: 0x2,
     RENDER_ATTACHMENT: 0x10,
   };
-  const parts = Math.max(1, Math.min(GFX_MAX_FRAMES_IN_FLIGHT, framesInFlight));
-  const instances = device.createBuffer({ size: PART_BYTES * parts, usage: usage.VERTEX | usage.COPY_DST });
-  const table = device.createBuffer({ size: TABLE_WORDS * 4, usage: usage.UNIFORM | usage.COPY_DST });
   const cameraBuffer = device.createBuffer({ size: 32, usage: usage.UNIFORM | usage.COPY_DST });
   // The sprites drawn on the window, at a scale of 1: the overlay, or every
   // sprite of a game with no passes.
   const overlayCamera = device.createBuffer({ size: 32, usage: usage.UNIFORM | usage.COPY_DST });
-  // Each part's last record is the framebuffer's: texture 256, written once.
-  const framebufferRecord = new Float32Array(16);
-  framebufferRecord[3] = FRAMEBUFFER_ENTRY;
-  for (let part = 0; part < parts; part++) {
-    device.queue.writeBuffer(instances, part * PART_BYTES + MAX_SPRITES * INSTANCE_BYTES, framebufferRecord);
-  }
-  const atlas = device.createTexture({
-    size: [ATLAS_SIDE, ATLAS_SIDE],
-    format: "rgba8unorm",
-    usage: tex.TEXTURE_BINDING | tex.COPY_DST,
-  });
   const frame = device.createTexture({
     size: [FRAME_WIDTH, FRAME_HEIGHT],
     format: "bgra8unorm",
     usage: tex.TEXTURE_BINDING | tex.COPY_DST,
   });
-  const module = device.createShaderModule({ code: WGSL });
-  const spritePipeline = (format) =>
+  const frameSides = device.createBuffer({ size: 16, usage: usage.UNIFORM | usage.COPY_DST });
+  const frameModule = device.createShaderModule({ code: FRAME_WGSL });
+  const framePipeline = (format) =>
     device.createRenderPipeline({
       layout: "auto",
-      vertex: {
-        module,
-        entryPoint: "vs",
-        buffers: [
-          {
-            arrayStride: INSTANCE_BYTES,
-            stepMode: "instance",
-            attributes: [
-              { shaderLocation: 0, offset: 0, format: "float32x4" },
-              { shaderLocation: 1, offset: 16, format: "float32x4" },
-              { shaderLocation: 2, offset: 32, format: "float32x4" },
-              { shaderLocation: 3, offset: 48, format: "float32x4" },
-            ],
-          },
-        ],
-      },
-      fragment: {
-        module,
-        entryPoint: "fs",
-        targets: [
-          {
-            format,
-            blend: {
-              color: {
-                srcFactor: "src-alpha",
-                dstFactor: "one-minus-src-alpha",
-                operation: "add",
-              },
-              alpha: {
-                srcFactor: "one",
-                dstFactor: "one-minus-src-alpha",
-                operation: "add",
-              },
-            },
-          },
-        ],
-      },
+      vertex: { module: frameModule, entryPoint: "vs" },
+      fragment: { module: frameModule, entryPoint: "fs", targets: [{ format }] },
       primitive: { topology: "triangle-list" },
     });
-  const pipeline = spritePipeline(format);
-  const spriteGroup = (p, camera, texture = frame) =>
+  const pipeline = framePipeline(format);
+  const frameGroup = (p, camera, texture = frame) =>
     device.createBindGroup({
       layout: p.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: { buffer: table } },
-        { binding: 1, resource: atlas.createView() },
-        { binding: 2, resource: texture.createView() },
-        { binding: 3, resource: { buffer: camera } },
+        { binding: 0, resource: { buffer: frameSides } },
+        { binding: 1, resource: texture.createView() },
+        { binding: 2, resource: { buffer: camera } },
       ],
     });
-  const group = spriteGroup(pipeline, overlayCamera);
-  // With passes, the sprites draw into the scene in its format, the
-  // presented target is drawn over the window, and the overlay after it.
+  const group = frameGroup(pipeline, overlayCamera);
+  // With passes, the framebuffer and the sprites draw into the scene in its
+  // format, the presented target is drawn over the window, and the overlay
+  // after it.
   const scenePipeline =
-    passes === null ? null : spritePipeline(passes.sceneFormat);
+    passes === null ? null : framePipeline(passes.sceneFormat);
   const sceneGroup =
-    scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer);
+    scenePipeline === null ? null : frameGroup(scenePipeline, cameraBuffer);
   // A game with no passes and a render divisor draws its scene into
   // `divided`, the window's size, in the corner its camera squeezes it to,
   // and that corner is drawn over the window by d with a nearest sampler,
@@ -1813,7 +1983,7 @@ export const createGfxRenderer = ({
   const dividedSampler = dividing
     ? device.createSampler({ magFilter: "nearest", minFilter: "nearest" })
     : null;
-  const dividedGroup = dividing ? spriteGroup(pipeline, cameraBuffer) : null;
+  const dividedGroup = dividing ? frameGroup(pipeline, cameraBuffer) : null;
   // The groups a frame of GFX_FRAMEBUFFER's draws with.
   const framed = { group, sceneGroup, dividedGroup };
   // gfxPresentPixels's lent frame: a texture as tall as the largest buffer
@@ -1852,9 +2022,9 @@ export const createGfxRenderer = ({
       lent = {
         texture,
         rows: Math.max(rows, FRAME_HEIGHT),
-        group: spriteGroup(pipeline, overlayCamera, texture),
-        sceneGroup: scenePipeline === null ? null : spriteGroup(scenePipeline, cameraBuffer, texture),
-        dividedGroup: dividing ? spriteGroup(pipeline, cameraBuffer, texture) : null,
+        group: frameGroup(pipeline, overlayCamera, texture),
+        sceneGroup: scenePipeline === null ? null : frameGroup(scenePipeline, cameraBuffer, texture),
+        dividedGroup: dividing ? frameGroup(pipeline, cameraBuffer, texture) : null,
       };
     }
     // Whole rows, then the last row's pixels: nothing past the array is read.
@@ -1913,9 +2083,32 @@ export const createGfxRenderer = ({
   let targetViews = passes?.targets.map((t) => t?.createView() ?? null) ?? [];
   // Each target's depth view, or null for a target declared with none.
   let depthViews = passes?.depths.map((t) => t?.createView() ?? null) ?? [];
+  // The view a target of 4 samples is drawn through, or null for one of 1.
+  let sampleViews = passes?.multisampled.map((t) => t?.createView() ?? null) ?? [];
   // The passes' generation the views and bind groups were made at.
   let generation = passes?.generation ?? 0;
   const placeholderView = passes?.placeholder.createView();
+  const depthPlaceholderView = passes?.depthPlaceholder.createView();
+  // What a pass into the window draws into besides the canvas's own texture:
+  // the colour of 4 samples it resolves from and the depth, each null when
+  // the app asked for none, at the sides they were made for.
+  const own = { width: 0, height: 0, color: null, colorView: null, depth: null, depthView: null };
+  const sizeWindow = (w, h) => {
+    if (own.width === w && own.height === h) {
+      return;
+    }
+    own.color?.destroy();
+    own.depth?.destroy();
+    const { samples, depth, format: shown } = passes.window;
+    const attachment = (f) =>
+      device.createTexture({ size: [w, h], format: f, usage: tex.RENDER_ATTACHMENT, sampleCount: samples });
+    own.color = samples === 1 ? null : attachment(shown);
+    own.colorView = own.color?.createView() ?? null;
+    own.depth = depth === 0 ? null : attachment(PASS_DEPTH_FORMATS[depth]);
+    own.depthView = own.depth?.createView() ?? null;
+    own.width = w;
+    own.height = h;
+  };
   // A target's view, or null for one not made.
   const viewOf = (t) =>
     t === PASS_TARGET_SCENE ? sceneView : (targetViews[t] ?? null);
@@ -1938,11 +2131,11 @@ export const createGfxRenderer = ({
     }
     return g;
   };
-  // The bind groups of the last sixteen texture triples and storages a draw
-  // bound, by round robin: each made once and reused while its key recurs.
+  // The bind groups of the last sixteen texture triples, storages and depths
+  // a draw bound, by round robin: each made once and reused while its key recurs.
   // Each miss counts in GFX_PASS_STATE's groups-built slot.
   const GROUPS = 16;
-  const groupKeys = new Int32Array(GROUPS * 4).fill(-2);
+  const groupKeys = new Int32Array(GROUPS * 5).fill(-2);
   const groups = new Array(GROUPS).fill(null);
   let groupCursor = 0;
   // After a resize, every view and bind group of the old scene and targets
@@ -1955,18 +2148,20 @@ export const createGfxRenderer = ({
     sceneView = passes.scene.createView();
     targetViews = passes.targets.map((t) => t?.createView() ?? null);
     depthViews = passes.depths.map((t) => t?.createView() ?? null);
+    sampleViews = passes.multisampled.map((t) => t?.createView() ?? null);
     upscaleGroups.clear();
     groupKeys.fill(-2);
     groups.fill(null);
     groupCursor = 0;
   };
-  const groupFor = (st, b1, b2, b3, sb) => {
+  const groupFor = (st, b1, b2, b3, sb, db) => {
     for (let g = 0; g < GROUPS; g++) {
       if (
-        groupKeys[4 * g] === b1 &&
-        groupKeys[4 * g + 1] === b2 &&
-        groupKeys[4 * g + 2] === b3 &&
-        groupKeys[4 * g + 3] === sb
+        groupKeys[5 * g] === b1 &&
+        groupKeys[5 * g + 1] === b2 &&
+        groupKeys[5 * g + 2] === b3 &&
+        groupKeys[5 * g + 3] === sb &&
+        groupKeys[5 * g + 4] === db
       ) {
         return groups[g];
       }
@@ -1989,12 +2184,16 @@ export const createGfxRenderer = ({
         },
         { binding: 5, resource: passes.nearest },
         { binding: PASS_STORAGE_BINDING, resource: { buffer } },
+        { binding: PASS_FRAME_BINDING, resource: { buffer: passes.frame } },
+        { binding: PASS_DEPTH_BINDING, resource: db === -1 ? depthPlaceholderView : depthViews[db] },
+        { binding: PASS_DEPTH_SAMPLER_BINDING, resource: passes.comparison },
       ],
     });
-    groupKeys[4 * g] = b1;
-    groupKeys[4 * g + 1] = b2;
-    groupKeys[4 * g + 2] = b3;
-    groupKeys[4 * g + 3] = sb;
+    groupKeys[5 * g] = b1;
+    groupKeys[5 * g + 1] = b2;
+    groupKeys[5 * g + 2] = b3;
+    groupKeys[5 * g + 3] = sb;
+    groupKeys[5 * g + 4] = db;
     return groups[g];
   };
   // gfxReplayWrites: every WRITE, in record order, one queue write each
@@ -2036,8 +2235,6 @@ export const createGfxRenderer = ({
     }
     pass?.end();
   };
-  // gfxReplay: the commands `from` up to `to`, each PASS a render pass on
-  // its target and each DRAW after it a draw of its shader.
   // gfxPassActiveSide: the part of target `t` a pass covers when the scene
   // draws `active` pixels along a side, a scaled target's share of it.
   const activeSide = (s, t, active, height) => {
@@ -2056,22 +2253,46 @@ export const createGfxRenderer = ({
     }
     return Math.min(Math.max(Math.ceil(active / divisor), 1), whole);
   };
-  const replay = (encoder, s, from, to, active) => {
+  // Whether the pass at float `at` is the frame's last into the window: the
+  // one that resolves its samples and keeps neither them nor the depth.
+  const lastWindowPass = (commands, to, at) => {
+    for (let later = at + PASS_COMMAND_FLOATS; later < to * PASS_COMMAND_FLOATS; later += PASS_COMMAND_FLOATS) {
+      if (commands[later] === PASS_OP_PASS && commands[later + 1] === PASS_TARGET_WINDOW) {
+        return false;
+      }
+    }
+    return true;
+  };
+  // gfxReplay: the commands `from` up to `to`, each PASS a render pass on
+  // its target and each DRAW after it a draw of its shader. `shown` is the
+  // canvas's texture in a frame that draws into the window, else null.
+  const replay = (encoder, s, from, to, active, shown = null) => {
+    const shownView = shown?.createView({ format: passes.window.format }) ?? null;
     const commands = s.GFX_PASS_COMMANDS;
     let pass = null;
-    // Whether the open pass has a depth attachment: it picks each draw's pipeline.
-    let deep = false;
+    // The open pass's depth format, 0 for none: it picks each draw's pipeline.
+    let depth = 0;
     for (let c = from; c < to; c++) {
       const at = c * PASS_COMMAND_FLOATS;
       if (commands[at] === PASS_OP_PASS) {
         pass?.end();
+        passes.meshes?.begin();
         const keep = commands[at + 2] === 1;
-        const depthView = depthViews[commands[at + 1]] ?? null;
-        deep = depthView !== null;
+        const t = commands[at + 1];
+        const windowed = t === PASS_TARGET_WINDOW;
+        // Only the window's last pass lets its samples and its depth go.
+        const last = windowed && lastWindowPass(commands, to, at);
+        const depthView = windowed ? own.depthView : (depthViews[t] ?? null);
+        depth = depthView === null ? 0 : windowed ? passes.window.depth : passTargetDepth(s, t);
+        const far = commands[at + 7];
+        const single = windowed ? shownView : viewOf(t);
+        const samples = windowed ? own.colorView : (sampleViews[t] ?? null);
+        const color = samples ?? single;
         pass = encoder.beginRenderPass({
-          colorAttachments: [
+          colorAttachments: color === null ? [] : [
             {
-              view: viewOf(commands[at + 1]),
+              view: color,
+              ...(samples !== null && (last || !windowed) && { resolveTarget: single }),
               clearValue: {
                 r: commands[at + 3],
                 g: commands[at + 4],
@@ -2079,18 +2300,19 @@ export const createGfxRenderer = ({
                 a: commands[at + 6],
               },
               loadOp: keep ? "load" : "clear",
-              storeOp: "store",
+              storeOp: samples !== null && last ? "discard" : "store",
             },
           ],
-          // nishgfx_pass_begin's twin: depth loads when colour loads, and
-          // a clear sets it to the far plane.
-          ...(deep
+          // nishgfx_pass_begin_depth's twin: depth loads when colour loads,
+          // and a clear sets it to gfxPassDepth's value, or 1 for one
+          // WebGPU would refuse the frame over, which gfxPassDepth never records.
+          ...(depthView !== null
             ? {
                 depthStencilAttachment: {
                   view: depthView,
-                  depthClearValue: 1,
+                  depthClearValue: far >= 0 && far <= 1 ? far : 1,
                   depthLoadOp: keep ? "load" : "clear",
-                  depthStoreOp: "store",
+                  depthStoreOp: last ? "discard" : "store",
                 },
               }
             : {}),
@@ -2098,15 +2320,13 @@ export const createGfxRenderer = ({
         // nishgfx_pass_set_viewport's twin: the draws cover the part of
         // the target the frame's scale draws, held to the target's size, so
         // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
-        const t = commands[at + 1];
-        const made = t === PASS_TARGET_SCENE ? passes.scene : passes.targets[t];
-        const w = Math.min(activeSide(s, t, active.width, false), made?.width ?? 0);
-        const h = Math.min(activeSide(s, t, active.height, true), made?.height ?? 0);
+        const made = windowed ? own : t === PASS_TARGET_SCENE ? passes.scene : (passes.targets[t] ?? passes.depths[t]);
+        const w = Math.min(windowed ? own.width : activeSide(s, t, active.width, false), made?.width ?? 0);
+        const h = Math.min(windowed ? own.height : activeSide(s, t, active.height, true), made?.height ?? 0);
         if (w >= 1 && h >= 1) pass.setViewport(0, 0, w, h, 0, 1);
-      } else if (pass !== null && commands[at] === PASS_OP_DRAW) {
-        const pipelines = passes.shaders[commands[at + 1]];
-        const pipeline = deep ? pipelines?.deep : pipelines?.flat;
-        if (pipeline === null || pipeline === undefined) {
+      } else if (pass !== null && (commands[at] === PASS_OP_DRAW || commands[at] === PASS_OP_MESH)) {
+        const pipeline = passes.shaders[commands[at + 1]]?.get(depth);
+        if (pipeline === undefined) {
           continue;
         }
         pass.setPipeline(pipeline);
@@ -2118,46 +2338,74 @@ export const createGfxRenderer = ({
             commands[at + 5],
             commands[at + 6],
             commands[at + 8],
+            commands[at + PASS_COMMAND_DEPTH],
           ),
           [commands[at + 3] * PASS_SLOT_BYTES],
         );
-        pass.draw(commands[at + 2], commands[at + 7]);
+        if (commands[at] === PASS_OP_MESH) {
+          passes.meshes.draw(pass, commands, at);
+        } else {
+          pass.draw(commands[at + 2], commands[at + 7]);
+        }
       }
     }
     pass?.end();
   };
-  const words = new Uint32Array(TABLE_WORDS);
+  // The sprite half, made once a frame has a sprite to draw.
+  let sprites = null;
+  let loading = null;
+  let unloaded = null;
+  let destroyed = false;
+  const makeSprites = async () => {
+    const file = await import("./page-gfx-sprite.mjs").catch((cause) => {
+      throw loadError("nish/page/gfx: page-gfx-sprite.mjs did not load, which a game that draws sprites needs", cause);
+    });
+    if (!destroyed) {
+      sprites = file.createGfxSprites({
+        device,
+        memory,
+        layout,
+        framesInFlight,
+        format,
+        sceneFormat: passes?.sceneFormat ?? format,
+        windowCamera: overlayCamera,
+        sceneCamera: cameraBuffer,
+      });
+    }
+  };
+  /** Makes the sprite half once. A failure is kept for the frame that needs it. */
+  const loadSprites = () => {
+    loading ??= makeSprites().catch((e) => {
+      unloaded = e;
+    });
+    return loading;
+  };
+  /**
+   * Null when the frame in `s` can be drawn now, else what settles once it
+   * can. A game that made a SpriteBatch has the sprite half fetched before
+   * its first sprite; only a frame with a sprite in it waits.
+   */
+  const spritesReady = (s) => {
+    if (sprites !== null || unloaded !== null) {
+      return null;
+    }
+    const drawn = s.GFX_RUNS[0] > 0;
+    if (!drawn && !(s.GFX_SPRITES_USED?.[0] > 0)) {
+      return null;
+    }
+    const loaded = loadSprites();
+    return drawn ? loaded : null;
+  };
+  const sidesWords = new Uint32Array(4);
   const view = new Float32Array(8);
-  // What GFX_TEXTURES said at the last upload: the count, then each id's version.
-  const seen = new Int32Array(1 + MAX_TEXTURES);
   let firstFrame = true;
 
   const render = (s, part, active = null) => {
     refresh();
-    const textures = s.GFX_TEXTURES ?? NO_TEXTURES;
-    const count = textures[0];
-    let changed = count !== seen[0];
-    for (let id = 1; id < count && id < MAX_TEXTURES; id++) {
-      const version = textures[1 + 4 * id + 3];
-      if (version !== seen[id]) {
-        seen[id] = version;
-        changed = true;
-      }
-    }
-    if (changed && layout.GFX_TEXELS !== undefined) {
-      seen[0] = count;
-      // GFX_TEXELS is RGBA bytes in memory already: red in the low byte.
-      device.queue.writeTexture(
-        { texture: atlas },
-        memory.buffer,
-        {
-          offset: layout.GFX_TEXELS.at,
-          bytesPerRow: ATLAS_SIDE * 4,
-          rowsPerImage: ATLAS_SIDE,
-        },
-        [ATLAS_SIDE, ATLAS_SIDE],
-      );
-    }
+    const ready = passes !== null && passesDrawable(s, passes.storages.length, passes.meshes);
+    // gfxPassWindowFrame: the program's own passes drew the window, so there
+    // is no scene pass and no upscale.
+    const direct = ready && s.GFX_PASS_STATE[PASS_WINDOW_DRAWN] !== 0;
     let [fbw, fbh] = framebufferSides(s.GFX_FRAME[4], s.GFX_FRAME[5]);
     if (layout.GFX_FRAMEBUFFER === undefined) {
       fbw = 0;
@@ -2183,17 +2431,15 @@ export const createGfxRenderer = ({
         [FRAME_WIDTH, rows],
       );
     }
-    words.fill(0);
-    for (let id = 1; id < count && id < MAX_TEXTURES; id++) {
-      for (let k = 0; k < 4; k++) {
-        const w = textures[1 + 4 * id + k];
-        words[4 * id + k] = w < 0 ? 0 : w;
-      }
+    if (fbw > 0 && fbh > 0) {
+      sidesWords[0] = fbw;
+      sidesWords[1] = fbh;
+      device.queue.writeBuffer(frameSides, 0, sidesWords);
     }
-    words[4 * FRAMEBUFFER_ENTRY + 1] = fbw;
-    words[4 * FRAMEBUFFER_ENTRY + 2] = fbh;
-    device.queue.writeBuffer(table, 0, words);
     const f = s.GFX_FRAME;
+    const { runs, instances } = frameRuns(s.GFX_RUNS);
+    // A window frame with nothing to draw over it writes none of the sprites' buffers.
+    const bare = direct && runs.length === 0 && !(fbw > 0 && fbh > 0);
     // The camera uniform, a view side not above 0 taken as 1 as std/gfx.ts takes it.
     for (let k = 0; k < 4; k++) {
       view[k] = f[FRAME_CAMERA + k];
@@ -2204,7 +2450,9 @@ export const createGfxRenderer = ({
     // upscale's corner, at the share of the scene the frame draws.
     view[6] = 1;
     view[7] = 1;
-    device.queue.writeBuffer(overlayCamera, 0, view);
+    if (!bare) {
+      device.queue.writeBuffer(overlayCamera, 0, view);
+    }
     const out = passes === null ? context.getCurrentTexture() : null;
     if (dividing) {
       dividedTarget(out.width, out.height);
@@ -2217,11 +2465,17 @@ export const createGfxRenderer = ({
     };
     view[6] = sides.width / sceneW;
     view[7] = sides.height / sceneH;
-    device.queue.writeBuffer(cameraBuffer, 0, view);
-    const { runs, instances: used } = frameRuns(s.GFX_RUNS);
-    const offset = (part % parts) * PART_BYTES;
-    if (used > 0) {
-      device.queue.writeBuffer(instances, offset, memory.buffer, layout.GFX_INSTANCES.at, used * INSTANCE_BYTES);
+    if (!direct) {
+      device.queue.writeBuffer(cameraBuffer, 0, view);
+    }
+    if (instances > 0 && sprites === null) {
+      if (unloaded !== null) {
+        throw unloaded;
+      }
+      loadSprites();
+    }
+    if (!bare) {
+      sprites?.upload(s, part, instances);
     }
     if (firstFrame && f[0] === 0 && f[1] === 0 && f[2] === 0 && f[3] === 0) {
       f[3] = 1;
@@ -2229,17 +2483,16 @@ export const createGfxRenderer = ({
     firstFrame = false;
     const encoder = device.createCommandEncoder();
     const clear = { r: f[0], g: f[1], b: f[2], a: f[3] };
-    const sprites = (view, load, p, g) => {
+    const cleared = (view, load, p, g) => {
       const pass = encoder.beginRenderPass({
         colorAttachments: [
           { view, clearValue: clear, loadOp: load, storeOp: "store" },
         ],
       });
-      pass.setPipeline(p);
-      pass.setBindGroup(0, g);
-      pass.setVertexBuffer(0, instances, offset, PART_BYTES);
       if (fbw > 0 && fbh > 0) {
-        pass.draw(6, 1, 0, MAX_SPRITES);
+        pass.setPipeline(p);
+        pass.setBindGroup(0, g);
+        pass.draw(6);
       }
       return pass;
     };
@@ -2249,15 +2502,13 @@ export const createGfxRenderer = ({
     const sceneRuns =
       f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
     if (dividing) {
-      const scenePass = sprites(
+      const scenePass = cleared(
         divided.createView(),
         "clear",
         pipeline,
         groups.dividedGroup,
       );
-      for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
-        scenePass.draw(6, n, 0, first);
-      }
+      sprites?.draw(scenePass, frameRuns(s.GFX_RUNS, 0, sceneRuns).runs, true);
       scenePass.end();
       const screen = encoder.beginRenderPass({
         colorAttachments: [
@@ -2272,22 +2523,14 @@ export const createGfxRenderer = ({
       screen.setPipeline(dividedUpscale);
       screen.setBindGroup(0, dividedUp);
       screen.draw(6);
-      screen.setPipeline(pipeline);
-      screen.setBindGroup(0, groups.group);
-      screen.setVertexBuffer(0, instances, offset, PART_BYTES);
-      for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
-        screen.draw(6, n, 0, first);
-      }
+      sprites?.draw(screen, frameRuns(s.GFX_RUNS, sceneRuns).runs, false);
       screen.end();
     } else if (passes === null) {
-      const pass = sprites(out.createView(), "clear", pipeline, groups.group);
-      for (const [, first, n] of runs) {
-        pass.draw(6, n, 0, first);
-      }
+      const pass = cleared(out.createView(), "clear", pipeline, groups.group);
+      sprites?.draw(pass, runs, false);
       pass.end();
     } else {
       const st = s.GFX_PASS_STATE;
-      const ready = passesDrawable(s, passes.storages.length);
       st[PASS_GROUPS_BUILT] = 0;
       if (ready) {
         const draws = st[PASS_DRAWS];
@@ -2300,22 +2543,33 @@ export const createGfxRenderer = ({
             draws * PASS_SLOT_BYTES,
           );
         }
+        passes.meshes?.write(st, passes.frame);
         if (st[PASS_WRITES] > 0) {
           replayWrites(s, st[PASS_COMMANDS]);
         }
         replayDispatches(encoder, s, st[PASS_COMMANDS]);
+        if (direct) {
+          const shown = context.getCurrentTexture();
+          sizeWindow(shown.width, shown.height);
+          replay(encoder, s, 0, st[PASS_COMMANDS], sides, shown);
+          if (!bare) {
+            const over = cleared(shown.createView(), "load", pipeline, groups.group);
+            sprites?.draw(over, runs, false);
+            over.end();
+          }
+          device.queue.submit([encoder.finish()]);
+          return true;
+        }
         replay(encoder, s, 0, st[PASS_SPLIT], sides);
       }
       const keep = ready && st[PASS_SCENE_DRAWN] !== 0;
-      const scenePass = sprites(
+      const scenePass = cleared(
         sceneView,
         keep ? "load" : "clear",
         scenePipeline,
         groups.sceneGroup,
       );
-      for (const [, first, n] of frameRuns(s.GFX_RUNS, 0, sceneRuns).runs) {
-        scenePass.draw(6, n, 0, first);
-      }
+      sprites?.draw(scenePass, frameRuns(s.GFX_RUNS, 0, sceneRuns).runs, true);
       scenePass.end();
       if (ready) {
         replay(encoder, s, st[PASS_SPLIT], st[PASS_COMMANDS], sides);
@@ -2336,212 +2590,26 @@ export const createGfxRenderer = ({
         upscaleGroup(ready ? st[PASS_PRESENT] : PASS_TARGET_SCENE),
       );
       screen.draw(6);
-      screen.setPipeline(pipeline);
-      screen.setBindGroup(0, groups.group);
-      screen.setVertexBuffer(0, instances, offset, PART_BYTES);
-      for (const [, first, n] of frameRuns(s.GFX_RUNS, sceneRuns).runs) {
-        screen.draw(6, n, 0, first);
-      }
+      sprites?.draw(screen, frameRuns(s.GFX_RUNS, sceneRuns).runs, false);
       screen.end();
     }
     device.queue.submit([encoder.finish()]);
+    return false;
   };
   const destroy = () => {
-    instances.destroy();
-    table.destroy();
+    destroyed = true;
+    sprites?.destroy();
+    frameSides.destroy();
     cameraBuffer.destroy();
     overlayCamera.destroy();
-    atlas.destroy();
     frame.destroy();
     lent?.texture.destroy();
     divided?.destroy();
+    own.color?.destroy();
+    own.depth?.destroy();
     passes?.destroy();
   };
-  return { render, destroy, lend };
-};
-
-// std/gfx/audio.ts's tables: a sound's record is [start, length, rate] in
-// GFX_SOUND_POOL; a voice's is [play, sound, volume, pan, stopped, busy,
-// played, ended]; GFX_AUDIO is [sounds, samples, muted, plays, stops,
-// silent, loaded, asked], `asked` the stops gfxStopSound made since the last
-// turn.
-const AUDIO_VOICES = 16;
-const AUDIO_SOUND_WORDS = 3;
-const AUDIO_VOICE_WORDS = 8;
-const AUDIO_SOUNDS = 0;
-const AUDIO_MUTED = 2;
-const AUDIO_PLAYS = 3;
-const AUDIO_STOPS = 4;
-const AUDIO_SILENT = 5;
-const AUDIO_LOADED = 6;
-const AUDIO_ASKED = 7;
-
-/**
- * Plays std/gfx/audio.ts's voices with WebAudio, as std/gfx.ts's runner
- * plays them through SDL natively. The AudioContext is made on the first
- * `unlock()` (a pointer, key or pad press) and resumed on every later one
- * until it runs: a browser starts one suspended without a gesture. Each
- * sound gets one AudioBuffer, made on its first play; each play one source,
- * through the voice's gain and panner to a master gain that mute sets to 0.
- * `play()` runs at the top of each frame: a play is counted in GFX_AUDIO,
- * and counted silent when muted, before the first gesture, with no
- * AudioContext, or for a sound the browser refuses. A voice is busy for its
- * sound's length on `now()`'s clock, heard or not, so the voice table frees
- * the same with or without a context. A game that imports no nish/gfx/audio
- * keeps none of the tables, and `play()` does nothing.
- *
- * @param options - `storage()` giving the module's storage views, and for a
- *   check `Context` (an AudioContext class) and `now()` (milliseconds)
- * @returns `unlock()`, `play()` and `close()`
- */
-export const createGfxAudio = ({ storage, Context, now = () => globalThis.performance?.now?.() ?? Date.now() }) => {
-  let context = null;
-  let master = null;
-  const buffers = [];
-  const sources = [];
-  const ends = new Array(AUDIO_VOICES).fill(0);
-  const unlock = () => {
-    if (context === null) {
-      const Made = Context ?? globalThis.AudioContext ?? globalThis.webkitAudioContext;
-      if (typeof Made !== "function") {
-        return;
-      }
-      let made = null;
-      try {
-        made = new Made();
-        master = made.createGain();
-        master.connect(made.destination);
-      } catch {
-        // No context this time; the next gesture tries again.
-        master = null;
-        Promise.resolve(made?.close?.()).catch(() => {});
-        return;
-      }
-      context = made;
-    }
-    if (context.state !== "running") {
-      try {
-        Promise.resolve(context.resume?.()).catch(() => {});
-      } catch {
-        // A resume refused now is tried again on the next gesture.
-      }
-    }
-  };
-  // Sound `id`'s AudioBuffer, made once; null when the browser refuses it.
-  const bufferOf = (s, id) => {
-    if (buffers[id] !== undefined) {
-      return buffers[id];
-    }
-    const at = id * AUDIO_SOUND_WORDS;
-    const [start, length, rate] = [s.GFX_SOUND_TABLE[at], s.GFX_SOUND_TABLE[at + 1], s.GFX_SOUND_TABLE[at + 2]];
-    let buffer = null;
-    try {
-      buffer = context.createBuffer(1, length, rate);
-      buffer.copyToChannel(s.GFX_SOUND_POOL.subarray(start, start + length), 0);
-    } catch {
-      buffer = null;
-    }
-    buffers[id] = buffer;
-    return buffer;
-  };
-  const halt = (voice) => {
-    const source = sources[voice];
-    sources[voice] = undefined;
-    ends[voice] = 0;
-    try {
-      source?.stop?.();
-    } catch {
-      // A source that never started or already ended has nothing to stop.
-    }
-  };
-  // Starts sound `id` on `voice`; whether it was heard.
-  const start = (s, voice, id, volume, pan, muted) => {
-    halt(voice);
-    const at = id * AUDIO_SOUND_WORDS;
-    if (!(id >= 0 && id < s.GFX_AUDIO[AUDIO_SOUNDS] && at + 2 < s.GFX_SOUND_TABLE.length)) {
-      return false;
-    }
-    ends[voice] = now() + (s.GFX_SOUND_TABLE[at + 1] * 1000) / s.GFX_SOUND_TABLE[at + 2] + 1;
-    if (muted || context === null || context.state !== "running") {
-      return false;
-    }
-    const buffer = bufferOf(s, id);
-    if (buffer === null) {
-      return false;
-    }
-    try {
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      const gain = context.createGain();
-      gain.gain.value = volume;
-      source.connect(gain);
-      if (typeof context.createStereoPanner === "function") {
-        const panner = context.createStereoPanner();
-        panner.pan.value = pan;
-        gain.connect(panner);
-        panner.connect(master);
-      } else {
-        gain.connect(master);
-      }
-      source.start();
-      sources[voice] = source;
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const play = () => {
-    const s = storage();
-    const audio = s?.GFX_AUDIO;
-    const table = s?.GFX_VOICE_TABLE;
-    if (audio === undefined || table === undefined || s.GFX_SOUND_TABLE === undefined || s.GFX_SOUND_POOL === undefined) {
-      return;
-    }
-    const muted = audio[AUDIO_MUTED] !== 0;
-    if (master !== null) {
-      master.gain.value = muted ? 0 : 1;
-    }
-    audio[AUDIO_LOADED] = audio[AUDIO_SOUNDS];
-    audio[AUDIO_STOPS] += audio[AUDIO_ASKED];
-    audio[AUDIO_ASKED] = 0;
-    for (let voice = 0; voice < AUDIO_VOICES; voice++) {
-      const at = voice * AUDIO_VOICE_WORDS;
-      if (at + 7 >= table.length) {
-        return;
-      }
-      const seq = table[at];
-      const stopped = table[at + 4] === seq;
-      if (table[at + 6] !== seq) {
-        table[at + 6] = seq;
-        if (stopped) {
-          // Played and stopped in one turn: nothing new starts, but a sound
-          // an earlier stop freed the voice from may still be sounding.
-          table[at + 7] = seq;
-          halt(voice);
-        } else {
-          const heard = start(s, voice, table[at + 1], table[at + 2], table[at + 3], muted);
-          audio[AUDIO_PLAYS] += 1;
-          audio[AUDIO_SILENT] += heard ? 0 : 1;
-        }
-      }
-      if (stopped && table[at + 7] !== seq) {
-        table[at + 7] = seq;
-        halt(voice);
-      }
-      if (!stopped && table[at + 5] !== 0 && !(ends[voice] > now())) {
-        table[at + 5] = 0;
-      }
-    }
-  };
-  const close = () => {
-    for (let voice = 0; voice < AUDIO_VOICES; voice++) {
-      halt(voice);
-    }
-    Promise.resolve(context?.close?.()).catch(() => {});
-    context = null;
-    master = null;
-  };
-  return { unlock, play, close };
+  return { render, ready: spritesReady, destroy, lend };
 };
 
 const keyName = (key) =>
@@ -2845,6 +2913,8 @@ export const createGfxInput = ({ ring, canvas, size, rumble = () => null, onEven
   };
   const anyPad = () => pads.some((p) => p !== null && p !== undefined);
   return {
+    push,
+    keep,
     keyDown,
     keyUp,
     flush: () => {
@@ -3264,55 +3334,6 @@ export const gfxBrowserOf = (userAgent) => {
 };
 
 /**
- * What a page tells its viewer when a nish/gfx game cannot run, for `reason`
- * (a `GfxSupport`'s: "insecure", "no-webgpu", "no-adapter" or "no-device") in the browser
- * `userAgent` names: what is missing, then what the viewer can do about it.
- * The reasons ask different things of the viewer: a page served over plain
- * http needs another address, since browsers keep `navigator.gpu` from an
- * insecure page whatever they support; a browser without
- * WebGPU needs another browser, a newer one or a setting; one with WebGPU and
- * no adapter has acceleration off or the GPU or its driver blocked; an
- * adapter that opens no device may be a passing state a reload clears.
- *
- * @param reason - why the game cannot run
- * @param userAgent - the page's `navigator.userAgent`
- * @returns one or two sentences, or "" for any other reason
- */
-export const gfxUnsupportedAdvice = (reason, userAgent) => {
-  const family = gfxBrowserOf(userAgent);
-  // chrome://gpu's "Graphics Feature Status" names WebGPU's state and the
-  // blocklist entry behind it; Edge serves the same page as edge://gpu.
-  const why = family === "chromium" ? " The browser's chrome://gpu page (edge://gpu in Edge) says why." : "";
-  if (reason === "insecure") {
-    return "This page was not served over https or from localhost, and browsers give WebGPU only to a secure page, so it cannot run here. Open it at an https:// address or on localhost.";
-  }
-  if (reason === "no-webgpu") {
-    const head = "This browser has no WebGPU, so this page cannot run here.";
-    switch (family) {
-      case "firefox-linux":
-        return `${head} Firefox on Linux keeps WebGPU behind a setting: open about:config, set dom.webgpu.enabled to true, and reload this page.`;
-      case "firefox-android":
-        return `${head} Firefox for Android may not run WebGPU yet; Chrome on this device may.`;
-      case "firefox":
-        return `${head} Firefox turns WebGPU on by default only on some systems: update Firefox, or set dom.webgpu.enabled to true in about:config and reload this page.`;
-      case "chromium":
-        return `${head} Chrome and Edge turn WebGPU on by default only on some systems: update the browser, or turn on "Unsafe WebGPU Support" in chrome://flags (edge://flags in Edge) and restart it.`;
-      case "apple":
-        return `${head} Safari runs WebGPU from version 26: update to iOS, iPadOS or macOS 26 or later.`;
-      default:
-        return `${head} Try a recent Chrome, Edge or Firefox, or Safari 26 or later.`;
-    }
-  }
-  if (reason === "no-adapter") {
-    return `This browser has WebGPU, but no GPU adapter answered it, so this page cannot run here: hardware acceleration may be off, or the browser blocks this GPU or its driver.${why} Turn hardware acceleration on, update the graphics driver, or try another browser.`;
-  }
-  if (reason === "no-device") {
-    return `This browser found a GPU adapter but could not open a device on it, so this page cannot run here. Reloading the page may help.${why} If it does not, update the graphics driver or try another browser.`;
-  }
-  return "";
-};
-
-/**
  * Asks `gpu` for an adapter, then the adapter for a device: the device and
  * its adapter, or the first step that answered nothing, as a reason. With no
  * `gpu` on a page that is not `secure`, the reason is "insecure" rather than
@@ -3338,6 +3359,44 @@ const requestGpu = async (gpu, secure) => {
   return device == null ? { adapter, device: null, reason: "no-device" } : { adapter, device, reason: "" };
 };
 
+/** `gfxUnsupportedAdvice`'s sentence, or "" when its file does not load: the reason still reaches the page. */
+const adviceFor = (reason, userAgent) =>
+  import("./page-gfx-advice.mjs").then(
+    (file) => file.gfxUnsupportedAdvice(reason, userAgent),
+    (e) => {
+      console.error(`nish/page/gfx: page-gfx-advice.mjs did not load: ${e?.message ?? e}`);
+      return "";
+    },
+  );
+
+/** What plays a game's sounds, for a module that links no nish/gfx/audio: nothing. */
+const NO_AUDIO = { unlock: () => {}, play: () => {}, close: () => {} };
+
+/** page-gfx-audio.mjs's player for `game`, or NO_AUDIO for one that links no nish/gfx/audio. */
+const audioFor = async (game, Context) => {
+  if (game.layout?.GFX_AUDIO === undefined) {
+    return NO_AUDIO;
+  }
+  const file = await import("./page-gfx-audio.mjs").catch((cause) => {
+    throw loadError("nish/page/gfx: page-gfx-audio.mjs did not load, which a game that plays sounds needs", cause);
+  });
+  return file.createGfxAudio({ storage: () => game.views().storage, Context });
+};
+
+/** What feeds a mouse look, for a module that links no nish/gfx/input: nothing. */
+const NO_LOOK = { listen: () => {}, gesture: () => {}, move: () => false, poll: () => {}, after: () => {}, close: () => {} };
+
+/** Makes page-gfx-input.mjs's half for `game`, or gives NO_LOOK for one that links no nish/gfx/input. */
+const lookFor = async (game) => {
+  if (game.layout?.GFX_POINTER_LOCK === undefined) {
+    return () => NO_LOOK;
+  }
+  const file = await import("./page-gfx-input.mjs").catch((cause) => {
+    throw loadError("nish/page/gfx: page-gfx-input.mjs did not load, which a game that reads input needs", cause);
+  });
+  return file.createGfxLook;
+};
+
 /**
  * Whether this page can run a nish/gfx game, asked before any module is
  * fetched: it requests an adapter and a device as startGfx does, then
@@ -3352,7 +3411,7 @@ export const gfxSupport = async (options = {}) => {
   const userAgent = options.userAgent ?? globalThis.navigator?.userAgent ?? "";
   const { adapter, device, reason } = await requestGpu(gpu, options.secure ?? globalThis.isSecureContext !== false);
   if (reason !== "") {
-    return { ok: false, reason, adapter: null, advice: gfxUnsupportedAdvice(reason, userAgent) };
+    return { ok: false, reason, adapter: null, advice: await adviceFor(reason, userAgent) };
   }
   device.destroy?.();
   return { ok: true, reason: "", adapter: adapterNameOf(adapter.info), advice: "" };
@@ -3420,15 +3479,17 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       throw new TypeError(`nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`);
     }
   }
-  // A game that imports nish/host/socket has its storage: the page pumps one
-  // WebSocket for it around each frame. It is attached here, where a refused
-  // layout leaves nothing to release; no WebSocket is made before the game
-  // asks for one.
-  const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
+  // What the game's imports need of the page (a WebSocket for
+  // nish/host/socket), made here, where a refused layout leaves no worker or
+  // device to release.
+  const parts = await loadParts(game, options);
   // The workers run before start(): a game may run its first pieces there.
   const { workers, stacks } =
     threading.workers > 0 && game.threads !== undefined
-      ? await startWorkers(threading.module, threading.memory, game.threads, threading.workers)
+      ? await startWorkers(threading.module, threading.memory, game.threads, threading.workers).catch((e) => {
+          parts.close();
+          throw e;
+        })
       : { workers: [], stacks: [] };
   const threads = {
     count: 1 + workers.length,
@@ -3436,6 +3497,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     stacks,
   };
   const ending = () => {
+    parts.close();
     for (const worker of workers) {
       worker.terminate();
     }
@@ -3466,25 +3528,36 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     const e = new Error("nish/page/gfx: no WebGPU adapter answers");
     e.code = "no-adapter";
     e.reason = reason;
-    e.advice = gfxUnsupportedAdvice(reason, globalThis.navigator?.userAgent ?? "");
+    e.advice = await adviceFor(reason, globalThis.navigator?.userAgent ?? "");
     throw e;
   }
   // A throw from here to the renderer leaves no game to stop: the device
   // it would have destroyed is destroyed before the error goes on.
+  let audio;
+  let createLook;
   let renderer;
   let context;
   let format;
   let passes = null;
+  // An sRGB view of the canvas's texture has to be named before one is made.
+  const configure = () =>
+    context.configure({
+      device,
+      format,
+      alphaMode: "opaque",
+      ...(settings.windowSrgb && { viewFormats: [`${format}-srgb`] }),
+    });
   // The page's cap on the backing store's pixel ratio, else the app's.
   const maxPixelRatio =
     options.maxPixelRatio > 0 ? options.maxPixelRatio : settings.maxPixelRatio;
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
+    [audio, createLook] = await Promise.all([audioFor(game, options.AudioContext), lookFor(game)]);
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
     format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
-    context.configure({ device, format, alphaMode: "opaque" });
+    configure();
     passes = hooks
       ? await createGfxPasses({
           device,
@@ -3492,6 +3565,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
           width,
           height,
           canvasFormat: format,
+          window: { samples: settings.windowSamples, depth: settings.windowDepth, srgb: settings.windowSrgb },
         })
       : null;
     renderer = createGfxRenderer({
@@ -3510,6 +3584,9 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     throw e;
   }
   lending.present = renderer.lend;
+  // A game that made its SpriteBatch in `start` has the file on its way now,
+  // not after its first frame.
+  renderer.ready(game.views().storage);
 
   let loop = null;
   // Set once the listeners are on; stop() may run before then.
@@ -3525,7 +3602,15 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     rumble: fieldWords(game.memory, game.layout?.GFX_PAD_RUMBLE, PADS * 4) ?? (() => null),
     onEvent: () => loop?.request(),
   });
-  const audio = createGfxAudio({ storage: () => game.views().storage, Context: options.AudioContext });
+  const look = createLook({
+    canvas,
+    lock: fieldWords(game.memory, game.layout?.GFX_POINTER_LOCK, 1) ?? (() => null),
+    orientation: options.orientation === true,
+    push: input.push,
+    keep: input.keep,
+    modifiers,
+    onEvent: () => loop?.request(),
+  });
   // A pad press is a gesture too: the first one seen at a poll unlocks audio.
   const padPressed = () =>
     Array.from(globalThis.navigator?.getGamepads?.() ?? []).some((pad) => pad?.buttons?.some?.((b) => b?.pressed));
@@ -3547,15 +3632,15 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       target.removeEventListener(type, f, opts);
     }
     listeners.length = 0;
+    look.close();
     audio.close();
-    socket?.close();
+    ending();
     observer?.disconnect?.();
     if (canvas.style !== undefined) {
       [canvas.style.width, canvas.style.height] = pinned;
     }
     renderer.destroy();
     device.destroy();
-    ending();
   };
   // The error is reported even when stop() throws.
   const fail = (e) => {
@@ -3572,10 +3657,12 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   loop = createGfxLoop({
     game,
     render: renderer.render,
+    ready: renderer.ready,
     hooks,
-    socket,
+    parts,
     poll: () => {
       input.flush();
+      look.poll();
       input.pollPads();
       input.playRumble();
       if (input.anyPad() && padPressed()) {
@@ -3583,6 +3670,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       }
       audio.play();
     },
+    after: look.after,
     keepPolling: input.anyPad,
     onError: fail,
     // A frame's time runs to the GPU finishing its work, the cost the
@@ -3611,6 +3699,8 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   on(canvas, "pointerdown", (e) => {
     audio.unlock();
     canvas.focus?.({ preventScroll: true });
+    // Before the fullscreen request, which uses the gesture up.
+    look.gesture(e);
     if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
       Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
     }
@@ -3618,15 +3708,17 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   });
   // A touch's end activates a phone's page where its pointerdown does not.
   on(canvas, "pointerup", (e) => {
+    look.gesture(e);
     audio.unlock();
     input.pointerUp(e);
   });
-  on(canvas, "pointermove", input.pointerMove);
+  on(canvas, "pointermove", (e) => look.move(e) || input.pointerMove(e));
   on(canvas, "pointercancel", input.pointerCancel);
   on(canvas, "wheel", input.wheel, { passive: false });
   on(canvas, "contextmenu", (e) => e.preventDefault?.());
   on(canvas, "blur", () => input.focus(false));
   on(canvas, "focus", () => input.focus(true));
+  look.listen(on);
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
   const Observer = globalThis.ResizeObserver;
@@ -3638,7 +3730,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
           try {
             followResize(entries?.[entries.length - 1], {
               canvas,
-              configure: () => context.configure({ device, format, alphaMode: "opaque" }),
+              configure,
               passes,
               windowSize,
               input,

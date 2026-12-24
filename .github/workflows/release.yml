@@ -14,7 +14,7 @@
 # spells it. Both read it from .github/seed-targets.json, because a contract
 # each side writes down separately is two strings that agree until one is
 # edited. That file carries all four of WP19 G5's platforms, the canonical
-# target triple each one is (src/target.ts), the runner label that
+# target triple each one is (src/codegen/target.ts), the runner label that
 # provides it, and the version from which a release attaches it; tests/run.js
 # checks all four of those against the compiler's own table, against the labels
 # this file can ask for, and against this file's own text.
@@ -39,7 +39,8 @@
 #
 # The `npm` job at the end publishes the packages the release attached, by
 # npm's trusted publishing; see it and docs/wp12-release.md. The `interop`
-# job beside it runs interop.yml with the compiler the release published.
+# job beside it runs interop.yml with the compiler the release published, and
+# the `playground` job deploys playground.nishlang.com (playground.yml).
 #
 # Two ways in, because one of them does not work unattended. A tag pushed by a
 # workflow using the default GITHUB_TOKEN raises no `push` event -- that is
@@ -83,7 +84,9 @@ on:
 # stopped shipping `dist/` in 0.6.0, so the tarball is the launcher and the
 # whitelisted data files, and every script the job runs imports only `node:`
 # modules and bin/packaging.js. The install was dropped rather than narrowed
-# (SC-30 in docs/security/supply-chain.md). Nor does any job restore an npm
+# (SC-30 in docs/security/supply-chain.md). playground.yml, which the
+# `playground` job calls, does run `npm ci --ignore-scripts`, under the
+# read-only token that job grants it (SC-36). Nor does any job restore an npm
 # or apt cache another run saved: a release build fetches what it installs
 # and verifies it itself.
 permissions:
@@ -98,13 +101,13 @@ concurrency:
 
 jobs:
   # Whether the Release PR's own run already proved this tag's tree
-  # (scripts/ci-verdict.mjs). release-pr.yml dispatches ci.yml at
+  # (scripts/ci-verdict.mjs). release-lock.yml dispatches ci.yml at
   # `release/next`, which selects every lane and the `runner` job, and merging
-  # that pull request is what cuts the tag; so when the tag commit's tree is
+  # that pull request tags the commit that run tested; so when the tag commit's tree is
   # that run's tree, running ci.yml again here tests the same bytes a second
   # time, for about 40 minutes of wall clock before anything is published.
   # `tested` is that run's id, or empty, and on empty `ci` runs as it always did:
-  # any error, any `main` commit the Release PR did not have, any run that is
+  # any error, any tag on another commit, any run that is
   # not a green dispatched one on `release/next` is a full CI here.
   verdict:
     name: did the Release PR's run test this tree
@@ -143,14 +146,12 @@ jobs:
     # run did, on ci-gate's `statuses: write`). Without a block of its own
     # this job would inherit `contents: write` and nothing else.
     # `statuses: write` is ci-gate's, for the `ci-gate` commit status it
-    # reports on a dispatched run. `actions: read` is ci.yml's top block's,
-    # for ci-scope.mjs's lookup of the Release PR's run (which a tag's run
-    # never makes: its ref is not main). `node tests/run.js workflow-permissions`
-    # fails when a caller here grants less than its callee asks for.
+    # reports on a dispatched run. `node tests/run.js
+    # workflow-permissions` fails when a caller here grants less than its
+    # callee asks for.
     permissions:
       contents: read
       attestations: read
-      actions: read
       statuses: write
     uses: ./.github/workflows/ci.yml
 
@@ -386,10 +387,11 @@ jobs:
       # The nested `std/crypto/` modules are on all three lists too, and so are
       # the licence texts std/ code is ported under (fast_float's beside
       # json-tokenizer.ts, fdlibm's beside math.ts, BearSSL's beside aes.ts,
-      # fiat-crypto's and libsecp256k1's beside p256.ts): a copy that ships
+      # fiat-crypto's and libsecp256k1's beside p256.ts, the Public Suffix
+      # List's beside public-suffix.ts): a copy that ships
       # takes its notice with it. The modules are not spelled here: each gate
       # takes them from `node scripts/std-module-paths.mjs`, which reads
-      # src/std-modules.ts's `stdModuleNames` in this checkout -- the commit
+      # src/checker/std-modules.ts's `stdModuleNames` in this checkout -- the commit
       # being released -- so a new module never edits this file. tests/run.js
       # holds that literal to every module in std/, nested or not, and each
       # gate to calling the script; the assignment fails the step under
@@ -403,7 +405,7 @@ jobs:
             sed "s#^$NAME/##" | sort > "$RUNNER_TEMP/files.txt"
           required=0
           std="$(node scripts/std-module-paths.mjs)"
-          for f in bin/nish runtime/runtime.c runtime/LICENSE-zmij runtime/sqlite/sqlite3.c runtime/sqlite/sqlite3.h runtime/sqlite/LICENSE.md runtime/sqlite/nish-sqlite.c runtime/runtime-os.c runtime/nish.h scripts/build.sh std/LICENSE-fast-float std/LICENSE-fdlibm std/crypto/LICENSE-bearssl std/crypto/LICENSE-crypt_blowfish std/crypto/LICENSE-fiat-crypto std/crypto/LICENSE-fiat-crypto-p384 std/crypto/LICENSE-libsecp256k1 LICENSE INSTALL.md docs/AI.md $std; do
+          for f in bin/nish runtime/runtime.c runtime/LICENSE-zmij runtime/sqlite/sqlite3.c runtime/sqlite/sqlite3.h runtime/sqlite/LICENSE.md runtime/sqlite/nish-sqlite.c runtime/runtime-os.c runtime/nish.h scripts/build.sh std/LICENSE-alien-signals std/LICENSE-fast-float std/LICENSE-fdlibm std/crypto/LICENSE-bearssl std/crypto/LICENSE-crypt_blowfish std/crypto/LICENSE-fiat-crypto std/crypto/LICENSE-fiat-crypto-p384 std/crypto/LICENSE-libsecp256k1 std/crypto/LICENSE-public-suffix-list LICENSE INSTALL.md docs/AI.md $std; do
             grep -qx "$f" "$RUNNER_TEMP/files.txt" || { echo "::error::$f missing from $NAME.tar.gz"; exit 1; }
             required=$((required + 1))
           done
@@ -499,7 +501,7 @@ jobs:
           # tarball can see it, so the list is checked here.
           tar -tzf "build/release/$file" | sed 's#^package/##' | sort > "$RUNNER_TEMP/pkg.txt"
           std="$(node scripts/std-module-paths.mjs)"
-          for f in bin/nish runtime/runtime.c runtime/LICENSE-zmij runtime/sqlite/sqlite3.c runtime/sqlite/sqlite3.h runtime/sqlite/LICENSE.md runtime/sqlite/nish-sqlite.c runtime/runtime-os.c runtime/nish.h scripts/build.sh std/LICENSE-fast-float std/LICENSE-fdlibm std/crypto/LICENSE-bearssl std/crypto/LICENSE-crypt_blowfish std/crypto/LICENSE-fiat-crypto std/crypto/LICENSE-fiat-crypto-p384 std/crypto/LICENSE-libsecp256k1 docs/AI.md package.json $std; do
+          for f in bin/nish runtime/runtime.c runtime/LICENSE-zmij runtime/sqlite/sqlite3.c runtime/sqlite/sqlite3.h runtime/sqlite/LICENSE.md runtime/sqlite/nish-sqlite.c runtime/runtime-os.c runtime/nish.h scripts/build.sh std/LICENSE-alien-signals std/LICENSE-fast-float std/LICENSE-fdlibm std/crypto/LICENSE-bearssl std/crypto/LICENSE-crypt_blowfish std/crypto/LICENSE-fiat-crypto std/crypto/LICENSE-fiat-crypto-p384 std/crypto/LICENSE-libsecp256k1 std/crypto/LICENSE-public-suffix-list docs/AI.md package.json $std; do
             grep -qx "$f" "$RUNNER_TEMP/pkg.txt" || { echo "::error::$f missing from $file"; exit 1; }
           done
           echo "$file carries $(wc -l < "$RUNNER_TEMP/pkg.txt") paths"
@@ -665,7 +667,7 @@ jobs:
           # and the two files behind it, and a tarball missing any of them installs
           # a package whose `bin` points at nothing.
           std="$(node scripts/std-module-paths.mjs)"
-          for f in bin/nish bin/launcher.js bin/packaging.js runtime/runtime.c runtime/LICENSE-zmij runtime/sqlite/sqlite3.c runtime/sqlite/sqlite3.h runtime/sqlite/LICENSE.md runtime/sqlite/nish-sqlite.c runtime/runtime-os.c runtime/nish.h scripts/build.sh std/LICENSE-fast-float std/LICENSE-fdlibm std/crypto/LICENSE-bearssl std/crypto/LICENSE-crypt_blowfish std/crypto/LICENSE-fiat-crypto std/crypto/LICENSE-fiat-crypto-p384 std/crypto/LICENSE-libsecp256k1 $std; do
+          for f in bin/nish bin/launcher.js bin/packaging.js runtime/runtime.c runtime/LICENSE-zmij runtime/sqlite/sqlite3.c runtime/sqlite/sqlite3.h runtime/sqlite/LICENSE.md runtime/sqlite/nish-sqlite.c runtime/runtime-os.c runtime/nish.h scripts/build.sh std/LICENSE-alien-signals std/LICENSE-fast-float std/LICENSE-fdlibm std/crypto/LICENSE-bearssl std/crypto/LICENSE-crypt_blowfish std/crypto/LICENSE-fiat-crypto std/crypto/LICENSE-fiat-crypto-p384 std/crypto/LICENSE-libsecp256k1 std/crypto/LICENSE-public-suffix-list $std; do
             grep -qx "$f" build/release/files.txt || { echo "::error::$f missing from tarball"; exit 1; }
           done
 
@@ -797,6 +799,29 @@ jobs:
       seed: ${{ github.ref_name }}
       # The runner's crosstraffic measurement, which only a release runs.
       crosstraffic: true
+
+  # playground.nishlang.com, built from the tag and deployed to Cloudflare
+  # Pages (playground.yml). Called from here because `release` publishes with
+  # GITHUB_TOKEN, whose events start no workflow, so `on: release` would never
+  # run. It needs `release`, whose binaries seed the build. Beside `npm`, not
+  # in front of it: a deploy that fails leaves the last site up, and is fixed
+  # by re-running this job alone while its release is still the newest.
+  playground:
+    name: playground
+    needs: [release]
+    # A skipped `ci` upstream would skip this job too, without the status check.
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    # `attestations: read` for the seed's attestation, as for `interop`.
+    permissions:
+      contents: read
+      attestations: read
+    uses: ./.github/workflows/playground.yml
+    with:
+      deploy: true
+    # Each by name, never `inherit`: the called workflow sees these two only.
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   # The registry half of the release: the N+1 packages `release` just attached,
   # published by npm's trusted publishing. Each package trusts this workflow

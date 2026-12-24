@@ -2,7 +2,7 @@
  * several blocks at once in vector registers. std/crypto/chacha20poly1305.ts
  * is the cipher and the AEAD; this is a faster body for its private
  * `chacha20XorInto`, which the compiler calls in that function's place when
- * `nish_chacha20_hw` says this machine runs it (src/kernels.ts). Poly1305
+ * `nish_chacha20_hw` says this machine runs it (src/features/simd/kernels.ts). Poly1305
  * stays in Nish: WP38 S10 timed it beside this kernel and found the Nish
  * code within the noise of a C copy (docs/wp38-simd.md §3.1).
  *
@@ -37,6 +37,12 @@
  * `clang -O2` assembly of this file for both targets and holds the kernel to
  * that. The one branch on anything else is `nish_chacha20_hw`'s, on the CPU's
  * feature bits and `NISH_CHACHA20` (docs/security/ct-verification.md).
+ *
+ * Last in the file, and no part of the cipher, is PSTATE.DIT: `nish_dit_enter`
+ * and `nish_dit_leave`, which std/crypto's AEADs, HMAC, HKDF, key agreement and
+ * signing call through std/crypto/ct.ts. They live here because this unit is
+ * already linked beside them and garbage-collected by section, so a program
+ * that calls neither links neither.
  *
  * Wiping: the working words, the per-call input block and the keystream
  * buffers on the stack are zeroed by volatile stores before the kernel
@@ -361,6 +367,63 @@ int32_t nish_chacha20_xor(nish_array *state, const nish_array *src, int32_t src_
                           int32_t dst_at) {
   (void)state, (void)src, (void)src_at, (void)len, (void)dst, (void)dst_at;
   __builtin_trap();
+}
+
+#endif
+
+/* ---- PSTATE.DIT on Linux AArch64 ------------------------------------------
+ * nish.h says what the two functions promise. DIT is one bit of the thread's
+ * processor state, bit 24 of the register the generic name below reads and
+ * writes, so no assembler or compiler needs `+dit`, and the kernel saves it
+ * with the thread. Under it the architecture guarantees that the time of the
+ * instructions it lists does not depend on their data. HWCAP_DIT is bit 24 of
+ * AT_HWCAP (16), and an MSR to a CPU without FEAT_DIT is undefined, so nothing
+ * touches the register before that answer is yes.
+ *
+ * `memory` in each clobber keeps the loads and stores of the work between the
+ * two, as the calls themselves do in the caller. */
+#if defined(__aarch64__) && defined(__linux__)
+
+unsigned long getauxval(unsigned long type);
+
+#define NISH_DIT_BIT (1ul << 24)
+
+/* 0 until asked, then 1 for a CPU with FEAT_DIT and 2 for one without. Every
+   thread that races here finds the same answer, so relaxed is enough. */
+static int32_t nish_dit_answer;
+
+int32_t nish_dit_enter(void) {
+  int32_t answer = __atomic_load_n(&nish_dit_answer, __ATOMIC_RELAXED);
+  if (answer == 0) {
+    answer = (getauxval(16) & NISH_DIT_BIT) != 0 ? 1 : 2;
+    __atomic_store_n(&nish_dit_answer, answer, __ATOMIC_RELAXED);
+  }
+  if (answer != 1) {
+    return 0;
+  }
+  uint64_t before;
+  __asm__ volatile("mrs %0, S3_3_C4_C2_5" : "=r"(before) : : "memory");
+  if ((before & NISH_DIT_BIT) != 0) {
+    return 0;
+  }
+  __asm__ volatile("msr S3_3_C4_C2_5, %0" : : "r"(NISH_DIT_BIT) : "memory");
+  return 1;
+}
+
+void nish_dit_leave(int32_t entered) {
+  if (entered != 0) {
+    __asm__ volatile("msr S3_3_C4_C2_5, xzr" : : : "memory");
+  }
+}
+
+#else
+
+int32_t nish_dit_enter(void) {
+  return 0;
+}
+
+void nish_dit_leave(int32_t entered) {
+  (void)entered;
 }
 
 #endif

@@ -642,7 +642,7 @@ export class PgCarrier {
    */
   request(): HttpRequest {
     const held: PgCarrierQuery | null = this.queryAt(this.query)
-    const req: HttpRequest | null = held !== null ? held.request : null
+    const req: HttpRequest | null = held?.request ?? null
     if (req === null) {
       panic("nish/net/postgres-carrier: PgCarrier.request with no request for the query")
     }
@@ -809,8 +809,7 @@ export class PgCarrier {
     }
     this.closed = true
     const sockets: PgCarrierSlot[] = this.sockets
-    for (let s: i32 = 0; s < toI32(sockets.length); s++) {
-      const slot: PgCarrierSlot = sockets[s]
+    for (const slot of sockets) {
       const fd: i32 = slot.fd
       if (fd >= 0) {
         const conn: PgConnection = this.pool.connection(slot.index)
@@ -857,8 +856,7 @@ export class PgCarrier {
     }
     let now: i64 = 0
     const sockets: PgCarrierSlot[] = this.sockets
-    for (let s: i32 = 0; s < toI32(sockets.length); s++) {
-      const slot: PgCarrierSlot = sockets[s]
+    for (const slot of sockets) {
       const deadline: i64 = slot.deadline
       if (deadline > 0) {
         if (now === 0) {
@@ -871,8 +869,8 @@ export class PgCarrier {
       }
     }
     const batchers: PgCarrierBatch[] = this.batchers
-    for (let b: i32 = 0; b < toI32(batchers.length); b++) {
-      batchers[b].stalled = false
+    for (const x of batchers) {
+      x.stalled = false
     }
   }
 

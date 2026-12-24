@@ -4,6 +4,7 @@ overview: The mulHigh and mulHighIsNative builtins land in PR 1808 (S1), with P-
 priority: 70
 labels: [ready]
 issue: 2046
+spec: docs/wp41-mul-high.md
 stages:
   - id: mul-high
     title: WP41 S1 — the mulHigh and mulHighIsNative builtins, with P-256 and the JSON tokenizer on mulHigh
@@ -58,7 +59,7 @@ stages:
         status: pending
   - id: wasm-mul-high-lowering
     title: WP41 S4 — a cheaper wasm32 lowering for mulHigh, with one middle-column product left unmasked
-    goal: The wasm32 lowering of mulHigh in src/emit-builtins.ts adds one cross product to the middle column unmasked, as jsonTokMulHigh did, which is proven exact for every u64 pair and recovers the wasm32 instructions jsonTokEiselLemire gained in PR 1808
+    goal: The wasm32 lowering of mulHigh in src/codegen/builtins.ts adds one cross product to the middle column unmasked, as jsonTokMulHigh did, which is proven exact for every u64 pair and recovers the wasm32 instructions jsonTokEiselLemire gained in PR 1808
     verification: node tests/run.js mul_high && node tests/run.js json && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2061
     todos:
@@ -82,13 +83,13 @@ stages:
     todos:
       - id: ct-p256-swap
         content: Replace p256FiatMulxU64Hi in tests/cases/ct_asm_p256.ts with mulHigh at every call, delete the helper and its ct-check line, and reword the header comment — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
       - id: ct-p256-check
         content: Regenerate ct_asm_p256.ll and the goldens, confirm tests/ct-asm.js still holds every remaining ct-check function on x86-64 and aarch64 with the mul, mulx or umulh inline, and that ct_asm_p256.out is unchanged — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
       - id: ct-p256-docs
         content: Update the P-256 fixture's description in docs/security/ct-verification.md and docs/security/crypto-ecc.md where they name the helper — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
 ---
 
 # WP41: a 64×64→128 high product with a wasm fallback
@@ -101,7 +102,7 @@ stages:
 - WP41 was first declined in one line on the old roadmap page ("Not built"): Poly1305 on 64-bit limbs measured 14% to 21% faster natively and 19% to 27% slower on wasm32. The wasm loss came from changing the algorithm, not from the product, so std now keeps both algorithms and `mulHighIsNative()`, a compile-time constant, lets the build keep one.
 - The `/feature` run that reopened WP41 is tracked in [issue 1804](https://github.com/amritk/nish/issues/1804). Its stage 1 is [PR 1808](https://github.com/amritk/nish/pull/1808).
 
-**Spec:** [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" and "Decisions". It lands on `main` with PR 1808; until then it is on that PR's branch, `feature/wp41-mul-high/mul-high`. The `spec:` frontmatter field is added once PR 1808 merges. The open work is tracked by this plan's issues, not a `docs/roadmap/` page (`main` retired those in #1998), so PR 1808 drops its `docs/roadmap/wp41-mul-high.md` and its `docs/roadmap/index.md` edit when it takes in `main`.
+**Spec:** [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" and "Decisions". It landed on `main` with PR 1808 (merged 2026-11-21, d24ae57e), and the `spec:` frontmatter field names it. The open work is tracked by this plan's issues, not a `docs/roadmap/` page (`main` retired those in #1998).
 
 ## Approach
 
@@ -135,6 +136,7 @@ Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" (bar 2) a
 - Five 51-bit limbs in `u64`. Each limb product is a (high, low) pair: `mulHigh(a, b)` and the wrapping low product `a * b`. Column sums accumulate as pairs, are carried at 51 bits, and the top is reduced by 19.
 - `mul`, `square`, carry, reduce and invert on the new field; `x25519`, `x25519Base` and the ladder call it when `mulHighIsNative()` and the ten-limb field otherwise. The ten-limb code is unchanged.
 - The private scalar stays a `Secret`, computed inside `expose`, and every new intermediate is wiped before return (CLAUDE.md → Security).
+- **No allocation per field operation.** Today's ten-limb `f25519Mul` (`std/crypto/x25519.ts:324`) allocates three arrays a call (`new Array<i64>(10)`, `(19)`, `(10)`), thousands of times a ladder. The 51-bit `mul` and `square` write into an out-parameter and keep their column pairs in locals (five limbs fit), so the ladder allocates its limb arrays once, before the loop, and none inside it. The PR shows the 51-bit `mul`'s `.ll` with no `nish_alloc_struct`, `nish_arena_grow` or `nish_array_grow` call, and a `tests/run.js` check pins that, failing when an allocation comes back.
 
 ### Constant time
 
@@ -146,6 +148,7 @@ Measured interleaved at the base SHA and the head on one machine, with the noise
 
 - x25519 op/s natively at least **1.4x** the base at the minimum, beyond the band, in two runs.
 - wasm32 x25519 not slower outside its band.
+- **No larger.** The wasm32 module of an x25519 caller is no larger than at the base (the 51-bit field is behind `mulHighIsNative()`, which folds to false there, so its code must not be linked in). The native `.text` of the same caller at both SHAs goes in the PR body: the second field is a size cost every native importer pays, and the PR states it in bytes beside the speed figure.
 
 Missed → no std change lands. The PR records the measurement in `docs/BENCHMARKS.md`, marks S2 "measured, not built" in `docs/wp41-mul-high.md`, and still closes this issue: the measured verdict is the deliverable.
 
@@ -168,6 +171,7 @@ Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "The bars" (bar 3) a
 - Poly1305's accumulator and `r` in 64-bit limbs, products through `mulHigh`, selected by `mulHighIsNative()`. The five 26-bit limbs stay as the wasm32 and Node path, unchanged.
 - The radix is measured, not assumed: see "Radix (decided)" below.
 - The ChaCha20 runtime kernel (`runtime/runtime-chacha20.c`) and its seam are untouched.
+- No allocation per block: the 64-bit block function updates the accumulator in place and keeps its products in locals, and the PR's `.ll` of it shows no allocation call, as S2's field does.
 
 ### Radix (decided)
 
@@ -184,6 +188,7 @@ Measured interleaved at the base SHA and the head on one machine, with the noise
 
 - ChaCha20-Poly1305 seal at 16 KiB and 1 MiB natively at least **10% faster** than the base at the minimum, beyond the band, in two runs (WP41's first measurement found 14% to 21% on Poly1305 alone).
 - wasm32 not slower outside its band.
+- No larger: the wasm32 module of a seal caller is no larger than at the base, and the native `.text` at both SHAs is in the PR body, as for S2. The radix kept is the faster one only if it is also the one that clears this.
 
 Missed → no std change lands. The PR records the measurement in `docs/BENCHMARKS.md`, marks S3 "measured, not built" in `docs/wp41-mul-high.md`, and still closes this issue.
 
@@ -199,7 +204,7 @@ RFC 8439 §2.5.2 and §2.8.2 vectors and the existing AEAD tests on both block f
 
 Spec: [docs/wp41-mul-high.md](../../docs/wp41-mul-high.md), "Decisions" (the wasm32 lowering row). A follow-up named in [PR 1808](https://github.com/amritk/nish/pull/1808)'s body. Starts after PR 1808 merges: it changes the IR that PR's `emitMulHigh` emits. It touches `src/`, not `std/`, so it can run alongside S2 and S3; it shares `tests/nish-cmp.js` and the goldens with them, so whichever merges second takes in `main` and regenerates.
 
-**Owns:** `src/emit-builtins.ts`, `tests/run.js`, `tests/cases/mul_high_*`, `tests/self/goldens/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/cookbook/builtin-mul-high-wasm32.*`, `docs/IR_COOKBOOK.md`, `docs/wp41-mul-high.md`
+**Owns:** `src/codegen/builtins.ts`, `tests/run.js`, `tests/cases/mul_high_*`, `tests/self/goldens/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/shard-costs.json`, `docs/cookbook/builtin-mul-high-wasm32.*`, `docs/IR_COOKBOOK.md`, `docs/wp41-mul-high.md`
 
 ### The lowering
 

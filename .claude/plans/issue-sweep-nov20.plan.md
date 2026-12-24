@@ -9,30 +9,30 @@ stages:
     todos:
       - id: rule
         content: Decide and write the docs/LANGUAGE.md rule for what an initializer may read (this, params, other fields) — see field-init
-        status: pending
+        status: completed
       - id: impl
         content: Checker accepts [] (element type from the declared field type) and new C(...); emit stores them in declaration order before the body — see field-init
-        status: pending
+        status: completed
       - id: tests
         content: Golden .ll, llvm-as, native round trip with .out, one negative per refused route — see field-init
-        status: pending
+        status: completed
       - id: docs
         content: Cookbook entry, docs/guide/language/classes-and-interfaces.md, and the #1640 sentence on whether << counts as constant arithmetic — see field-init
-        status: pending
+        status: completed
   - id: num-tostring
     title: "fix(checker): name the template-literal spelling when a number's toString is called (#1632)"
     goal: "`n.toString()` on i32/i64/u8/f64 gives a diagnostic whose text says to write `${n}`, pinned by a negative test; AI.md's quote of it and its stale string-enum line (#1639) are updated."
     verification: npm run check && npm run lint && node tests/run.js reject_num && node tests/run.js wordings && node tests/run.js wasi && node tests/run.js performance
     todos:
       - id: message
-        content: Change the message in src/members.ts for numeric receivers calling toString, keep the quick-fix — see num-tostring
-        status: pending
+        content: Change the message in src/checker/members.ts for numeric receivers calling toString, keep the quick-fix — see num-tostring
+        status: completed
       - id: pin
         content: Negative test pinning the text; grep the old text across the repo and move every pin — see num-tostring
-        status: pending
+        status: completed
       - id: ai-md
         content: docs/AI.md row at ~214 and the string-enum line #1639 cites (~3153) — see num-tostring
-        status: pending
+        status: completed
   - id: tests-pins
     title: "test: pin constant tables, the recursion loop's panics, and the long-path cleanup (#1640, #1605, #1422)"
     goal: "Every behaviour #1640 lists is pinned by a test; #1605 item 2's both-modes check exists; #1422's cleanup cannot crash at a 107-byte build/test."
@@ -40,13 +40,13 @@ stages:
     todos:
       - id: tables
         content: "#1640: -O2 single-load check, cross-module table, u16/u32 round trips, f64 folded from constants, per-byte class, wasm .d.ts / wasm-host export check, generic/field/closure negatives — see tests-pins"
-        status: pending
+        status: completed
       - id: acc
         content: "#1605 item 2: run each panicking acc_* case under the loop and --no-elision, compare stdout, stderr and exit — see tests-pins"
-        status: pending
+        status: completed
       - id: longpath
         content: "#1422: remove the stray only when lstat says it is a socket — see tests-pins"
-        status: pending
+        status: completed
   - id: docs-language
     title: "docs: forEach on arrays and sets, NL9019's scope, string-enum and stale security lines (#1607, #1573, #1639, #987, #888)"
     goal: "Reference pages show forEach on Array/ReadonlyArray/Set and NL9019's scope; #1639's docs and round-trip pin land; the stale crypto-x509/rsa lines and #888's fuzz record lines are fixed."
@@ -54,16 +54,16 @@ stages:
     todos:
       - id: foreach
         content: "#1607: doc comments for forEach on Array, ReadonlyArray, Set in runtime/nish.d.ts; regenerate docs/reference — see docs-language"
-        status: pending
+        status: completed
       - id: nl9019
         content: "#1573: NL9019's scope on its reference page, through its source, regenerated — see docs-language"
-        status: pending
+        status: completed
       - id: enums
         content: "#1639 (all but the AI.md line): stale lines, combined round-trip document in tests/link/json_enum_string, enumString in the json security record — see docs-language"
-        status: pending
+        status: completed
       - id: security-lines
         content: "#987: crypto-x509.md 'planned under #987' and crypto-rsa.md 'nothing calls the module yet'; #888: 'Fuzzed, none found' lines in json.md and url.md and the f64-infinity regression note — see docs-language"
-        status: pending
+        status: completed
   - id: docs-records
     title: "docs: tick WP39's merged stages, mark wp60's in-band cells, and fix stale bench lines (#1609, #1433, #1505, #1728, #953)"
     goal: "Roadmap and records say what main and their recorded runs say."
@@ -71,13 +71,13 @@ stages:
     todos:
       - id: wp60
         content: "#1609: mark cells inside the band as not shown; cite the band for the escape group and timing_tp3 — see docs-records"
-        status: pending
+        status: completed
       - id: wp39
         content: "#1433: tick G5, G7, G8, E5, E6 on docs/roadmap/wp39-http-server.md with their PRs (#1495, #1473, #1462, #1448, #1446) after checking each — see docs-records"
-        status: pending
+        status: completed
       - id: misc
         content: "#1505 browser-games minimum-version / .sites.json note; #1728 loadgen 'closed its window' wording; #953 item 3 bcrypt bench build precondition — see docs-records"
-        status: pending
+        status: completed
   - id: ring-followups
     title: "fix(runtime): ring-in-place bench validation, its deadline claims, and single-process ring pins (#1238)"
     goal: "Every #1238 item that needs no decision is fixed or found already fixed; peekWait and the O(windows) walk are left recorded."
@@ -85,10 +85,10 @@ stages:
     todos:
       - id: bench
         content: "bench.ts validates mode and n; run.mjs's mode check fires; body_bytes not integer-divided; drop or back the deadline and 'paced by' claims; summaries include the 1 KB cell — see ring-followups"
-        status: pending
+        status: completed
       - id: ring-tests
         content: "Single-process test reserving against a partly full ring and placing a marker at nonzero head; a copyBytes lowering pin — see ring-followups"
-        status: pending
+        status: completed
   - id: relay-flake
     title: "fix: link/net_relay_f64 intermittent failure (#1689)"
     goal: "The flake is reproduced and its cause fixed without a retry, or a draft PR records why it does not reproduce here."
@@ -96,10 +96,21 @@ stages:
     todos:
       - id: repro
         content: Reproduce under load (loop the case with CPU stress), localise, fix the race — see relay-flake
-        status: pending
+        status: completed
 ---
 
 # Issue sweep, 2026-11-20
+
+## Status (reviewed 2026-12-21)
+
+Every stage is done on `main`. #1631, #1632, #1640, #1605, #1422, #1607,
+#1573, #1639, #987, #888, #1609, #1433, #1505, #1728 and #1238 are closed, and
+#953's item 3 is fixed (`bench/crypto/bcrypt/run.mjs` says "run `npm run build`
+first"). `relay-flake` met its goal's second branch: draft PR #1833 records the
+investigation. #1689 stays open, and its fix is stage `s3-net-relay-flake` of
+`.claude/plans/ci-and-test-health.plan.md`. `docs/roadmap/` no longer
+exists, so its paths below are history. The text below is the plan as it was
+written.
 
 Base: `main` @ 936ba0b1. Every stage is one PR. Wave 1 runs `field-init`,
 `num-tostring`, `tests-pins`, `docs-language`; wave 2 fills in as they merge:
@@ -115,7 +126,7 @@ Generated (regenerate, never hand-merge): `tests/self/goldens/checked/**`,
 
 ## field-init
 
-Owns: `src/**` except `src/members.ts`; `tests/cases/cls_field_init*`,
+Owns: `src/**` except `src/checker/members.ts`; `tests/cases/cls_field_init*`,
 `tests/cases/reject_cls_field_init*`, `tests/link/cls_field_init*/**`,
 `docs/LANGUAGE.md`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`,
 `docs/guide/language/classes-and-interfaces.md`, `tests/nish-cmp.js`.
@@ -132,7 +143,7 @@ arithmetic a constant may do (today it is refused as `Unsupported operator`).
 
 ## num-tostring
 
-Owns: `src/members.ts`, `tests/cases/reject_num_tostring*`,
+Owns: `src/checker/members.ts`, `tests/cases/reject_num_tostring*`,
 `tests/wordings/*tostring*`, `docs/AI.md`, `docs/wp65-lexer-surface.md`.
 
 Issue #1632, the second option: keep `toString` out and make the message name

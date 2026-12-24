@@ -1,8 +1,9 @@
 /**
- * What the bcrypt benchmarks share: the `bcryptHashN` program, building a
- * Nish program, and timing programs in interleaved rounds by the child's user
- * CPU time (bash's `time`), so a report is CPU, not wall, time. Round 0 warms
- * the page cache and the CPU's clocks and is not counted.
+ * What the bcrypt benchmarks share: the single-path and `bcryptHashN`
+ * programs, building a Nish program, the single-path C sides (libxcrypt and
+ * OpenBSD's `bcrypt.c`), and timing programs in interleaved rounds by the
+ * child's user CPU time (bash's `time`), so a report is CPU, not wall, time.
+ * Round 0 warms the page cache and the CPU's clocks and is not counted.
  *
  * A row gives two estimators: the median with its spread, and the fastest
  * round. On a shared host another tenant can only slow a CPU-bound round
@@ -124,6 +125,172 @@ export const buildNish = (compiler, dir, exe, source, flags = []) => {
     process.exit(1)
   }
   return path.join(dir, exe)
+}
+
+export const have = (cmd) => run(cmd, ["--version"]).status === 0
+
+/** The `$2b$` setting of cost `cost` with an all-zero salt. */
+export const cSetting = (cost) => `$2b$${String(cost).padStart(2, "0")}$${".".repeat(22)}`
+
+/** `bcryptHash` from `from`, the single path, of "U*U" under an all-zero salt, `hashes` times, printing the last hash. */
+export const nishLoop = (hashes, cost, from = "nish/crypto/bcrypt") => `import { bcryptHash } from "${from}"
+import { Secret, secret, wipe } from "nish:secret"
+
+export const main = (): i32 => {
+  const raw: u8[] = [85, 42, 85]
+  const pw: Secret<u8[]> = secret(raw)
+  const salt: u8[] = new Array<u8>(16)
+  let last: string = "*"
+  for (let i: i32 = 0; i < ${hashes}; i++) {
+    const h: Result<string, string> = bcryptHash(pw, salt, ${cost})
+    if (h.isOk()) {
+      last = h.value
+    }
+  }
+  wipe(pw)
+  console.log(last)
+  return 0
+}
+`
+
+/** The openbsd/src commit the OpenBSD files are fetched at. */
+const OPENBSD_COMMIT = "65a9769f762528944cb8c228592381427b188551"
+
+/** The OpenBSD files, at `OPENBSD_COMMIT`; each file's `$OpenBSD$` line is printed with the report. */
+const OPENBSD = {
+  "bcrypt.c": "lib/libc/crypt/bcrypt.c",
+  "blowfish.c": "lib/libc/crypt/blowfish.c",
+  "blf.h": "include/blf.h",
+}
+
+/** What OpenBSD's libc gives the two files and a Linux libc does not. */
+const OPENBSD_SHIM = `#include <stdint.h>
+#include <string.h>
+#include <sys/types.h>
+#include <time.h>
+#define DEF_WEAK(x)
+#define __BEGIN_DECLS
+#define __END_DECLS
+#define __bounded__(...)
+#define _PASSWORD_LEN 128
+#define WRAP(x) x
+static inline int timingsafe_bcmp(const void *a, const void *b, size_t n) {
+  const unsigned char *x = a, *y = b;
+  unsigned char d = 0;
+  while (n--) d |= *x++ ^ *y++;
+  return d != 0;
+}
+static inline void arc4random_buf(void *p, size_t n) { memset(p, 0, n); }
+`
+
+/** A C program printing the last of `hashes` runs of `call.expr`. */
+const C_LOOP = (call, hashes) => `#include <stdio.h>
+${call.decl}
+int main(void) {
+  const char *h = 0;
+  ${call.setup}
+  for (int i = 0; i < ${hashes}; i++) h = ${call.expr};
+  puts(h ? h : "*");
+  return 0;
+}
+`
+
+/**
+ * The single-path C sides built into `dir`: libxcrypt's `crypt_r`, and
+ * OpenBSD's `bcrypt.c` with `gcc -O2` and `clang -O2`, each hashing what
+ * `nishLoop` does. Returns `programs` (`name`, `exe`) and `notes`, which name
+ * what was left out and the fetched files' `$OpenBSD$` lines.
+ */
+export const buildSingleC = (dir, hashes, cost) => {
+  const programs = []
+  const notes = []
+  const setting = cSetting(cost)
+  const cc = process.env.CC || "cc"
+  if (have(cc)) {
+    fs.writeFileSync(
+      path.join(dir, "xcrypt.c"),
+      C_LOOP(
+        {
+          decl: "#include <crypt.h>",
+          setup: "struct crypt_data d = {0};",
+          expr: `crypt_r("U*U", "${setting}", &d)`,
+        },
+        hashes
+      )
+    )
+    const built = run(cc, ["-O2", "-o", path.join(dir, "xcrypt"), path.join(dir, "xcrypt.c"), "-lcrypt"])
+    if (built.status === 0) {
+      programs.push({ name: "libxcrypt `crypt_r`, `$2b$`", exe: path.join(dir, "xcrypt") })
+    } else {
+      notes.push(`libxcrypt left out: ${built.stderr.split("\n")[0]}`)
+    }
+  } else {
+    notes.push(`libxcrypt left out: no C compiler (${cc})`)
+  }
+
+  const openbsd = path.join(dir, `openbsd-${OPENBSD_COMMIT.slice(0, 12)}`)
+  fs.mkdirSync(openbsd, { recursive: true })
+  for (const [file, from] of Object.entries(OPENBSD)) {
+    const to = path.join(openbsd, file)
+    if (!fs.existsSync(to)) {
+      const got = run("curl", [
+        "-fsSL",
+        "-o",
+        to,
+        `https://raw.githubusercontent.com/openbsd/src/${OPENBSD_COMMIT}/${from}`,
+      ])
+      if (got.status !== 0) {
+        fs.rmSync(to, { force: true })
+      }
+    }
+  }
+  const fetched = Object.keys(OPENBSD).every((file) => fs.existsSync(path.join(openbsd, file)))
+  if (fetched) {
+    fs.writeFileSync(path.join(openbsd, "shim.h"), OPENBSD_SHIM)
+    fs.writeFileSync(
+      path.join(openbsd, "main.c"),
+      C_LOOP(
+        {
+          decl: "char *bcrypt(const char *, const char *);",
+          setup: "",
+          expr: `bcrypt("U*U", "${setting}")`,
+        },
+        hashes
+      )
+    )
+    for (const c of ["gcc", "clang"]) {
+      if (!have(c)) {
+        notes.push(`OpenBSD with ${c} left out: no ${c}`)
+        continue
+      }
+      const exe = path.join(dir, `openbsd-${c}`)
+      const sources = ["bcrypt.c", "blowfish.c", "main.c"].map((f) => path.join(openbsd, f))
+      const built = run(c, [
+        "-O2",
+        "-w",
+        "-include",
+        path.join(openbsd, "shim.h"),
+        `-I${openbsd}`,
+        ...sources,
+        "-o",
+        exe,
+      ])
+      if (built.status === 0) {
+        programs.push({ name: `OpenBSD \`bcrypt.c\`, \`${c} -O2\``, exe })
+      } else {
+        notes.push(
+          `OpenBSD with ${c} left out: ${built.stderr.split("\n").find((l) => l.includes("error")) ?? built.stderr}`
+        )
+      }
+    }
+    for (const file of Object.keys(OPENBSD)) {
+      const id = fs.readFileSync(path.join(openbsd, file), "utf8").match(/\$OpenBSD: [^$]*\$/)
+      notes.push(`OpenBSD ${file}: ${id ? id[0] : "no $OpenBSD$ line"}`)
+    }
+  } else {
+    notes.push("OpenBSD left out: the files could not be fetched from raw.githubusercontent.com")
+  }
+  return { programs, notes }
 }
 
 /**

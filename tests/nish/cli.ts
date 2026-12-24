@@ -54,8 +54,8 @@
  */
 import { sha256 } from "../../std/crypto/sha256";
 import { jsonField } from "../../std/json";
-import { VERSION } from "../../src/branding";
-import { hexDigitLower } from "../../src/strings";
+import { VERSION } from "../../src/driver/branding";
+import { hexDigitLower } from "../../src/support/strings";
 import { Suite } from "../../std/testing";
 import { contains, splitLines, trim } from "../../std/text";
 
@@ -245,7 +245,7 @@ const hasStackFrame = (text: string): boolean => {
   return false;
 };
 
-/** The flag a compile of a program that may panic on purpose passes, as `ALLOW_PANICS_FLAG` in `src/options.ts` spells it. */
+/** The flag a compile of a program that may panic on purpose passes, as `ALLOW_PANICS_FLAG` in `src/driver/options.ts` spells it. */
 const ALLOW_PANICS: string = "--allow-panics";
 
 /** Whether `word`, as the first argument, is a command whose arguments are not a compile's. */
@@ -476,7 +476,7 @@ const toolName = (manifest: string): string | null => {
  * Taking them from the manifest rather than writing them here is what stops this
  * file from being the thing that goes red at a release: the version moves in
  * `package.json`, the compiler bakes it in (stage0's `src/branding.ts`,
- * `src/branding.ts`), and the expectation follows both.
+ * `src/driver/branding.ts`), and the expectation follows both.
  */
 const checkIdentity = (t: Suite, cli: Cli): string => {
   const manifestRead = readFileSync("package.json");
@@ -521,7 +521,7 @@ const checkHelp = (t: Suite, cli: Cli, name: string, env: boolean): void => {
   if (env) {
     t.contains("--help prints the usage on stdout", help.stdout, "usage: ");
     // The spelling rather than the shape: the usage text has to name the tool
-    // the user typed. The compiler builds it from `CLI` in `src/branding.ts`.
+    // the user typed. The compiler builds it from `CLI` in `src/driver/branding.ts`.
     t.contains("the usage text names the tool itself", help.stdout, `usage: ${name}`);
     // Each flag between spaces, as its row prints it, so `--deny` is not found
     // inside `--deny-panics`.
@@ -1455,7 +1455,7 @@ const checkInternalError = (t: Suite, cli: Cli, env: boolean): void => {
   const run = cli.run("ice", ["NISH_SIMULATE_ICE=1"], [source, "-o", `${WORK}/ice.ll`]);
   if (run.status === 0) {
     // Not a gap: a compiler without the hook still answers 70 with the same
-    // report when it really breaks (`src/ice.ts`); it has nothing to provoke one with.
+    // report when it really breaks (`src/support/ice.ts`); it has nothing to provoke one with.
     t.skip(
       "an internal compiler error",
       `${cli.label} has no NISH_SIMULATE_ICE hook: it compiled ${FIXTURE_OK} with the variable set`
@@ -1481,7 +1481,7 @@ const checkInternalError = (t: Suite, cli: Cli, env: boolean): void => {
   t.eqI32("with NISH_DEBUG=1 it is still 70", debug.status, 70);
   // A native compiler has no exceptions, so there is no stack to print: what
   // the variable owes the reader is the report saying so, rather than a line
-  // promising a trace a rerun would not produce (`src/ice.ts`).
+  // promising a trace a rerun would not produce (`src/support/ice.ts`).
   t.contains(
     "and the report says there is no stack behind it",
     debug.stderr,
@@ -1580,25 +1580,30 @@ const checkClashCodeWith = (t: Suite, cli: Cli, name: string, file: string, code
  * qualified by its module's path (WP57 S1), so `duplicate_internal` builds, and
  * two whose paths qualify them to one symbol (`module_private_residual`) are
  * NL3026 even so. A class's
- * constructor or method is one too, but two classes that share one share a name,
- * and since #193 that is refused first and alone, as NL3028 — one object for one
- * mistake, whether the classes declare a constructor, a method, fields only, or
- * sit inside a package. Two generic classes of one package that share a name
+ * constructor or method is one too, but two classes that share one share a
+ * symbol, and since #193 that is refused first and alone, as NL3028 — one object
+ * for one mistake, whether the classes declare a constructor, a method, fields
+ * only, or sit inside a package. Private classes of one name keep one symbol only
+ * under `--no-strict-exports`: by default each is qualified by its module's path
+ * (WP57 S3d), so these programs build or are refused for a value's type, and two
+ * whose paths qualify them to one symbol (`class_private_residual`) are NL3028
+ * even so. Two generic classes of one package that share a symbol
  * are refused at the template (NL3013) once, even when a signature has made
  * their instantiations, members included, before any body is checked; and a
  * declared class spelled like an instantiation (`Box$i32`) is refused for its
  * `$` (NL2296), whichever of it and `Box<i32>` loads first.
  */
 const checkSymbolClashes = (t: Suite, cli: Cli): void => {
-  checkClashCode(t, cli, "class_clash_constructor", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "class_clash_method", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "class_clash_fields", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "iface_clash_private", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "class_clash_package", "node_modules/shapes/other.ts", "NL3028");
+  checkClashCodeWith(t, cli, "class_clash_constructor", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "class_clash_method", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "class_clash_fields", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "iface_clash_private", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "class_clash_package", "node_modules/shapes/other.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCode(t, cli, "class_private_residual", "lib_util.ts", "NL3028");
   checkClashCode(t, cli, "duplicate_export", "b.ts", "NL3024");
   checkClashCodeWith(t, cli, "module_private_no_strict", "helper.ts", "NL3026", ["--no-strict-exports"]);
   checkClashCode(t, cli, "module_private_residual", "lib_util.ts", "NL3026");
-  checkClashCode(t, cli, "generic_class_clash_signature", "a.ts", "NL3013");
+  checkClashCodeWith(t, cli, "generic_class_clash_signature", "a.ts", "NL3013", ["--no-strict-exports"]);
   checkClashCode(t, cli, "class_dollar_name", "main.ts", "NL2296");
   checkClashCode(t, cli, "class_dollar_name_imported", "lib.ts", "NL2296");
   checkPackageThenNameClash(t, cli, "class_clash_after_package", "a.ts", "b.ts");
@@ -1607,12 +1612,12 @@ const checkSymbolClashes = (t: Suite, cli: Cli): void => {
 
 /**
  * Two modules of one package declare a class `Base` after a module of another
- * package did. The first of the two is refused against the other package
+ * package did, and `--no-strict-exports` leaves each its bare symbol. The first of the two is refused against the other package
  * (NL3009) and the second against the first (NL3028): two objects, one per
  * mistake, and no third for the constructor the same-package pair shares.
  */
 const checkPackageThenNameClash = (t: Suite, cli: Cli, name: string, crossFile: string, sameFile: string): void => {
-  const run = cli.plain(name, [`tests/link/${name}/main.ts`, "--json", "-o", `${WORK}/${name}/`]);
+  const run = cli.plain(name, [`tests/link/${name}/main.ts`, "--no-strict-exports", "--json", "-o", `${WORK}/${name}/`]);
   if (!t.eqI32(`${name}: a class two packages declare is refused`, run.status, 1)) {
     return;
   }
@@ -1682,7 +1687,7 @@ const writeEnginesFixture = (name: string, range: string): string => {
  * The `engines.nish` boundary, at this compiler's own version (WP21 S3): a
  * floor equal to it is met and compiles, one patch above it is refused as
  * NL3018, and every refusal names the version that was compared. Both are
- * derived from `VERSION` in `src/branding.ts`, the constant `--version`
+ * derived from `VERSION` in `src/driver/branding.ts`, the constant `--version`
  * prints, so they test the boundary after a release as well as before it.
  */
 const checkEnginesBoundary = (t: Suite, cli: Cli): void => {

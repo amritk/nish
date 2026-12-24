@@ -1,0 +1,10 @@
+PASS  the first frame lays out everything
+PASS  the same theme marks nothing
+PASS  nor does another with the same tokens
+PASS  a new ink marks the two lines for paint, not the button
+PASS  and lays nothing out
+PASS  a new font marks the lines and what holds them
+PASS  and the button is not laid out
+PASS  a swap of all three
+PASS  lays out and paints in one frame
+ui_scenario_theme: 9 passed, 0 failed, 0 skipped

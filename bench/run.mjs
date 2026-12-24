@@ -50,7 +50,8 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 75 programs executes
+//     --instructions    count the instructions each of the 102 programs, and the
+//                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -74,6 +75,15 @@
 //     --counts <file>   test hook: take the counts from this JSON object of
 //                       program name to count in place of building and running
 //                       anything, so --update's refusal runs without valgrind
+//     --metrics <file>  with --instructions: also run each counted program
+//                       under valgrind's dhat and llvm-size its binary, and write
+//                       { rows: { <name>: { instructions, text, peak, total } } }
+//                       to <file>: text is the .text bytes (for self-compile the
+//                       compiler's own), peak dhat's t-gmax bytes and total the
+//                       bytes it allocated in all; scripts/no-regress.mjs reads it
+//     --tree <dir>      count the programs of the checkout at <dir> in place of
+//                       this one: its sources, std/ through its compiler, its
+//                       build/; scripts/no-regress.mjs passes its base worktree
 //
 // The WP32 map programs are the four layout prototypes (bench/map_proto_*.ts)
 // and the three measurements of the global `Map` (map-wordcount, map-presize,
@@ -131,7 +141,13 @@ import {
   twinsExpected,
 } from "./headline/gate.mjs"
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+// `--tree` is read here rather than with the other options, because every path
+// below is built from it.
+const treeAt = process.argv.indexOf("--tree")
+const root =
+  treeAt >= 0 && process.argv[treeAt + 1] !== undefined
+    ? path.resolve(process.argv[treeAt + 1])
+    : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const benchDir = path.join(root, "bench")
 const outDir = path.join(root, "build", "bench")
 const srcDir = path.join(outDir, "src")
@@ -295,9 +311,20 @@ const MAP_SIZES = ["65536", "1048576"]
  * `--embed-tzdata=named` embeds no zone and leaves its work as it was, while
  * the instruction-coverage rule sees a counted program reach
  * `std/temporal-tzdata-embedded.ts`; the other two temporal programs still
- * reach the host's `std/temporal-tzdata.ts`.
+ * reach the host's `std/temporal-tzdata.ts`. The WP95 coverage rows call
+ * functions that hold unproven panic sites, as their shipped callers do, so
+ * they build with `--allow-panics` as the `.args` rows before them do.
  */
-const EXTRA_ARGS = { "std-temporal-format": ["--embed-tzdata=named"] }
+const EXTRA_ARGS = {
+  "std-temporal-format": ["--embed-tzdata=named"],
+  "std-cli-flags": ["--allow-panics"],
+  "std-crypto-bcrypt": ["--allow-panics"],
+  "std-net-dns-config": ["--allow-panics"],
+  "std-net-multipart": ["--allow-panics"],
+  "std-net-multipart-random": ["--allow-panics"],
+  "std-net-protobuf": ["--allow-panics"],
+  "std-net-qpack": ["--allow-panics"],
+}
 
 /** The compiler flags `bench/<name>.ts` is built with, from its `.args` sidecar and `EXTRA_ARGS`. */
 const sourceArgs = (name) => {
@@ -327,6 +354,7 @@ const opts = {
   pr: null,
   baseline: null,
   counts: null,
+  metrics: null,
   rust: true,
   go: true,
   rayon: true,
@@ -402,6 +430,10 @@ for (let i = 2; i < argv.length; i++) {
     opts.baseline = path.resolve(next())
   } else if (a === "--counts") {
     opts.counts = path.resolve(next())
+  } else if (a === "--metrics") {
+    opts.metrics = path.resolve(next())
+  } else if (a === "--tree") {
+    next()
   } else if (a === "--no-rust") {
     opts.rust = false
   } else if (a === "--no-go") {
@@ -455,6 +487,9 @@ for (let i = 2; i < argv.length; i++) {
 
 if ((opts.check || opts.update) && !opts.instructions) {
   fail("--check and --update belong to --instructions")
+}
+if (opts.metrics !== null && (!opts.instructions || opts.counts !== null)) {
+  fail("--metrics belongs to --instructions, and measures runs --counts does not make")
 }
 if (opts.check && opts.update) {
   fail("--check and --update are exclusive: update the baseline or check it")
@@ -998,6 +1033,37 @@ const FIXED_KEY = "fixed-key.so"
 const PINNED_THREADS = "1"
 
 /**
+ * The store bench/std-credential.ts reads, planted in `dir` as
+ * std/credential.ts lays one out, and the environment that names it. The
+ * program only reads: a write draws a random token, whose count would differ
+ * from run to run. The modes are set here because git keeps neither 0700 nor
+ * 0600, and the path is `/proc/self/cwd` so that the count holds no part of the
+ * checkout's.
+ */
+const credentialStore = (dir) => {
+  const store = path.join(dir, "credential-store")
+  fs.rmSync(store, { recursive: true, force: true })
+  fs.mkdirSync(store, { mode: 0o700 })
+  const write = (name, bytes) => fs.writeFileSync(path.join(store, name), bytes, { flag: "wx", mode: 0o600 })
+  const names = []
+  for (const [account, length] of [
+    ["alice@example.com", 40],
+    ["bob@example.com", 2048],
+    ["ci", 4096],
+    ["empty", 0],
+  ]) {
+    const name = Buffer.from(account).toString("hex")
+    names.push(name)
+    write(name, Buffer.alloc(length, `${account}:`))
+  }
+  write(
+    "credentials.index",
+    `nish-credential 1\n${names.map((name) => `file ${name}\n`).join("")}end ${names.length}\n`
+  )
+  return { XDG_CONFIG_HOME: "/proc/self/cwd" }
+}
+
+/**
  * The std/ modules whose panic sites the std-panics ratchet counts and a fix
  * would touch, each under a program of its own: `bench/<name>.ts`, built from
  * its `.args` and run at the `n` bench/instructions.json names, like the
@@ -1013,10 +1079,23 @@ const STD_COUNTED = [
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },
   { name: "std-ring", what: "SpscRing and MpscRing pushes and pops in one process" },
+  {
+    name: "builder-loop",
+    what: "string builders a loop's callees make and let go, and scopes that make none",
+  },
   { name: "std-net-quic-packet", what: "QUIC headers written and parsed, varints and packet numbers" },
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
+  {
+    name: "std-net-http2-client",
+    what: "HTTP/2 requests sent on a client connection and their responses read",
+  },
+  { name: "std-net-static", what: "StaticFiles answering a cached file, as its .br and as itself" },
+  {
+    name: "std-net-quic-streams",
+    what: "QUIC packets filled from 100 open streams with one of them sending",
+  },
   {
     name: "pg-codec",
     what: "PgConnection Bind/Execute build and binary/text DataRow decode on canned bytes",
@@ -1071,6 +1150,7 @@ const STD_COUNTED = [
     name: "std-yaml-json-load",
     what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
   },
+  { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
@@ -1102,8 +1182,81 @@ const STD_COUNTED = [
     what: "dateUTC, the UTC field readers and toISOString of 256 dates across four centuries",
   },
   {
+    name: "std-cli-flags",
+    what: "a FlagTable of a git-lite command set parsing argument lists with flags, values and subcommands",
+  },
+  {
+    name: "std-json-pointer",
+    what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
+  },
+  {
+    name: "std-json-recover",
+    what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
+  },
+  {
+    name: "std-release",
+    what: "release base and tag checks, the update cache's parse and freshness, and version compares",
+  },
+  {
+    name: "std-net-protobuf",
+    what: "a ProtoWriter and ProtoReader round trip of a SumRequest and a message with an embedded one",
+  },
+  {
+    name: "std-net-multipart",
+    what: "a MultipartReader over a three-part upload form, and the part count and field lookups",
+  },
+  {
+    name: "std-net-multipart-random",
+    what: "a MultipartWriter over two fields and a file, on boundaries multipart-random draws",
+  },
+  {
+    name: "std-net-sse",
+    what: "an SseParser over a stream of 32 events, fed 1400 bytes at a time",
+  },
+  {
+    name: "std-net-dns-config",
+    what: "resolv.conf and hosts parsing, A and AAAA lookups in the hosts table, and address literals",
+  },
+  {
+    name: "std-crypto-bcrypt",
+    what: "bcryptHash at the minimum cost and bcryptVerify of the right and a wrong password",
+  },
+  {
+    name: "std-net-qpack",
+    what: "an HTTP/3 SETTINGS frame round trip and a QPACK-encoded response field section, framed and decoded",
+  },
+  {
+    name: "std-term-rate",
+    what: "the terminal rate controller's per-frame calls, as runTerminal makes them, on a link that grows slower",
+  },
+  {
+    name: "std-term-probe",
+    what: "probeQueries and a TermProbe fed three terminals' answers, as runTerminal starts one",
+  },
+  {
+    name: "std-gfx-scale",
+    what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
+  },
+  {
+    name: "std-signals",
+    what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
+    name: "std-ui-node",
+    what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
+  },
+  {
+    name: "std-ui-app",
+    what: "a column of 16 bound rows drawn by nish/ui/app: one dirty frame and three clean ones a round, and a key press one round in 16",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
+  },
+  {
+    name: "std-credential",
+    what: "CredentialStore over a store of four accounts: its accounts listed and each read into a Secret, one of them missing",
+    fixture: credentialStore,
   },
 ]
 
@@ -1134,6 +1287,19 @@ const ENTRY_COUNTED = [
 ]
 
 /**
+ * The compiler's own speed: the instructions the compiler under test (the
+ * `--compiler`, `build/nish` by default; `node tests/run.js instructions` hands
+ * it build/nish-test, which the seed links) executes compiling src/compile.ts to
+ * IR alone, `-o <dir>/` with no `--link`, so no LLVM tool runs and the count is
+ * the compiler's own process: parsing, checking, the analyses and emitting the
+ * `.ll` of every module src/ reaches. Its input is src/ itself, so a src/ change
+ * moves it two ways, by what the compiler now runs and by what it now reads;
+ * WP95's rewrites of src/ may not raise it (docs/wp14-selfhost.md §2). The last
+ * row of bench/instructions.json, counted under `--only self`.
+ */
+const SELF_COMPILE = "self-compile"
+
+/**
  * Every counted program, in bench/instructions.json's order, with the file its
  * build compiles: `bench/<name>.ts` for most, the one AWFY harness for the AWFY
  * rows and a family's `main.ts` for the crypto kernels.
@@ -1154,11 +1320,79 @@ const countedEntries = () => {
     })),
     ...STD_COUNTED.map(own),
     ...ENTRY_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
+    { name: SELF_COMPILE, entry: "src/compile.ts", args: [] },
   ]
 }
 
 /** How far `count` is from `base`, as a fraction of `base`: positive when it runs more. */
 const change = (count, base) => (count - base) / base
+
+/**
+ * One run of `exe` under valgrind's `tool`, in the pinned environment
+ * countInstructions describes. Answers the tool's output file,
+ * `<outDir>/<name>.<tool>`; exits on a failed run.
+ */
+const underValgrind = async (
+  valgrind,
+  tool,
+  exe,
+  args,
+  name,
+  { cwd = path.dirname(exe), outDir: at = cwd, env = {} } = {}
+) => {
+  const out = path.join(at, `${name}.${tool}`)
+  const preload = path.relative(cwd, path.join(at, FIXED_KEY))
+  const toolArgs =
+    tool === "cachegrind"
+      ? ["--tool=cachegrind", "--cache-sim=no", `--cachegrind-out-file=${out}`]
+      : [`--tool=${tool}`, `--${tool}-out-file=${out}`]
+  const r = await runAsync(valgrind, [...toolArgs, `./${path.relative(cwd, exe)}`, ...args], {
+    cwd,
+    env: {
+      GLIBC_TUNABLES: PINNED_LIBC,
+      NISH_SIMD: PINNED_SIMD,
+      ...PINNED_CRYPTO,
+      ...PINNED_CHECKSUM,
+      NISH_NUM_THREADS: PINNED_THREADS,
+      LD_PRELOAD: `./${preload}`,
+      ...env,
+    },
+    encoding: "utf8",
+  })
+  if (r.status !== 0) {
+    console.error(
+      `${name}: ${tool} ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
+    )
+    process.exit(1)
+  }
+  return out
+}
+
+/**
+ * The heap one run uses, as dhat measures it: `peak` the bytes live at its
+ * high-water mark (t-gmax) and `total` the bytes it allocated in all.
+ */
+const measureHeap = async (valgrind, exe, args, name, at = {}) => {
+  const out = await underValgrind(valgrind, "dhat", exe, args, name, at)
+  const dhat = JSON.parse(fs.readFileSync(out, "utf8"))
+  let peak = 0
+  let total = 0
+  for (const pp of dhat.pps) {
+    peak += pp.gb
+    total += pp.tb
+  }
+  return { peak, total }
+}
+
+/** The `.text` section's bytes in `exe`, read by llvm-size. */
+const textBytes = (exe) => {
+  const r = spawnSync("llvm-size", ["-A", exe], { encoding: "utf8", timeout: 60_000 })
+  const m = r.status === 0 ? r.stdout.match(/^\.text\s+(\d+)/m) : null
+  if (!m) {
+    fail(`llvm-size -A ${exe} printed no .text row (exit ${r.status})\n${r.stderr ?? ""}`)
+  }
+  return Number(m[1])
+}
 
 /**
  * The instructions one run executes, counted by cachegrind over the whole
@@ -1167,41 +1401,12 @@ const change = (count, base) => (count - base) / base
  * binary on a host without libc's debug symbols. They are about 120 thousand
  * of a count in the hundreds of millions. What varies with the host is pinned
  * instead: the child's environment is `PINNED_LIBC`, `PINNED_SIMD`,
- * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY` and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
+ * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY`, what a row's `fixture` adds and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
-const countInstructions = async (valgrind, exe, args, name) => {
-  const dir = path.dirname(exe)
-  const out = path.join(dir, `${name}.cachegrind`)
-  const r = await runAsync(
-    valgrind,
-    [
-      "--tool=cachegrind",
-      "--cache-sim=no",
-      `--cachegrind-out-file=${out}`,
-      `./${path.basename(exe)}`,
-      ...args,
-    ],
-    {
-      cwd: dir,
-      env: {
-        GLIBC_TUNABLES: PINNED_LIBC,
-        NISH_SIMD: PINNED_SIMD,
-        ...PINNED_CRYPTO,
-        ...PINNED_CHECKSUM,
-        NISH_NUM_THREADS: PINNED_THREADS,
-        LD_PRELOAD: `./${FIXED_KEY}`,
-      },
-      encoding: "utf8",
-    }
-  )
-  if (r.status !== 0) {
-    console.error(
-      `${name}: cachegrind ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
-    )
-    process.exit(1)
-  }
+const countInstructions = async (valgrind, exe, args, name, at = {}) => {
+  const out = await underValgrind(valgrind, "cachegrind", exe, args, name, at)
   const m = fs.readFileSync(out, "utf8").match(/^summary: (\d+)$/m)
   if (!m) {
     fail(`${name}: no summary line in ${path.relative(root, out)}`)
@@ -1256,6 +1461,7 @@ const runInstructions = async () => {
       name !== "maps" &&
       name !== "crypto" &&
       name !== "std" &&
+      name !== "self" &&
       !ENTRY_COUNTED.some((b) => b.group === name) &&
       !names.includes(name)
     ) {
@@ -1331,7 +1537,13 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
       args: [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"],
       what: `${b.name}/instructions`,
     })
-    jobs.push({ name: b.name, size: `n=${n}`, exe, args: [] })
+    jobs.push({
+      name: b.name,
+      size: `n=${n}`,
+      exe,
+      args: [],
+      at: b.fixture ? { env: b.fixture(dir) } : undefined,
+    })
   }
   const awfy = AWFY.filter((b) => wanted(b.name, "awfy"))
   if (awfy.length > 0) {
@@ -1387,6 +1599,25 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
     })
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
   }
+  if (wanted(SELF_COMPILE, "self")) {
+    // Counted where it runs from, the checkout, so src/compile.ts and its
+    // `-o` are the relative paths a build passes and the count holds no
+    // part of the checkout's own path.
+    if (nishc.prefix.length > 0) {
+      fail(
+        `${SELF_COMPILE} counts a native compiler, and --compiler names ${nishc.cmd} ${nishc.prefix.join(" ")}`
+      )
+    }
+    const ir = path.join(src, SELF_COMPILE)
+    fs.rmSync(ir, { recursive: true, force: true })
+    jobs.push({
+      name: SELF_COMPILE,
+      size: "src/",
+      exe: nishc.cmd,
+      args: compileArgv(nishc, ["src/compile.ts", "-o", `${rel(ir)}${path.sep}`, "--profile", "speed"]),
+      at: { cwd: root, outDir: dir },
+    })
+  }
   const built = await pool(builds, defaultJobs(), async (b) => {
     const r = await runAsync(nishc.cmd, compileArgv(nishc, b.args), { cwd: root, encoding: "utf8" })
     process.stderr.write(".")
@@ -1407,15 +1638,23 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
   const rows = await pool(jobs, defaultJobs(), async (job) => {
     const counts = []
     for (let i = 0; i < runs; i++) {
-      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name))
+      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name, job.at))
     }
     const count = median(counts)
     const base = baseline.programs[job.name].instructions
     const spread = Math.max(...counts) - Math.min(...counts)
+    const heap = opts.metrics === null ? {} : await measureHeap(valgrind, job.exe, job.args, job.name, job.at)
     process.stderr.write(".")
-    return { ...job, count, spread, base, change: change(count, base) }
+    return { ...job, count, spread, base, change: change(count, base), ...heap }
   })
   process.stderr.write("\n")
+  if (opts.metrics !== null) {
+    const metrics = {}
+    for (const r of rows) {
+      metrics[r.name] = { instructions: r.count, text: textBytes(r.exe), peak: r.peak, total: r.total }
+    }
+    fs.writeFileSync(opts.metrics, `${JSON.stringify({ rows: metrics }, null, 2)}\n`)
+  }
   return rows
 }
 

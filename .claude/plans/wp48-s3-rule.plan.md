@@ -1,6 +1,6 @@
 ---
 name: WP48 stage 3 — the compiler picks compact classes
-overview: Turn on the compact-class rule that #1736 built as a report only (`src/compact-rule.ts`, `nish --explain-layout`). First measure the holder-only picks the survey found (every src/ and std/ pick passes test 3 only because a holder shrinks by 8 bytes) and tighten test 3 to what the numbers support. Then codegen narrows what the rule picks exactly as `implements Compact` does, `implements Wide` refuses it, and `--compact off` turns it off for one build. Gate per docs/wp48-ref32-classes.md §8, with the corpus and bench/goose built both ways.
+overview: Turn on the compact-class rule that #1736 built as a report only (`src/analysis/compact-rule.ts`, `nish --explain-layout`). First measure the holder-only picks the survey found (every src/ and std/ pick passes test 3 only because a holder shrinks by 8 bytes) and tighten test 3 to what the numbers support. Then codegen narrows what the rule picks exactly as `implements Compact` does, `implements Wide` refuses it, and `--compact off` turns it off for one build. Gate per docs/wp48-ref32-classes.md §8, with the corpus and bench/goose built both ways.
 stages:
   - id: s1-rule-on
     title: "feat(codegen): the compiler picks compact classes, with implements Wide and --compact off"
@@ -9,41 +9,53 @@ stages:
     todos:
       - id: wire-flag
         content: Wire the rule's verdict into layout behind `--compact on|off` (default on) so both builds of one compiler can be compared — see S1, "Order of work"
-        status: pending
+        status: completed
       - id: measure-holders
         content: Measure holder-only picks both ways — the self-build's peak RSS and time, the std benches for HttpServerRequest, JsonTokenizer and Deflater — interleaved, with noise bands — see S1, "Measure"
-        status: pending
+        status: completed
       - id: p256
         content: Decide P256ProjectivePoint (std/crypto/p256.ts) against the Secret code beside it, and record the decision in docs/security/crypto-ecc.md — see S1, "P256ProjectivePoint"
-        status: pending
+        status: completed
       - id: tighten-test3
-        content: Tighten test 3 in src/compact-rule.ts to what the figures support, with explain_layout cases for the dropped and kept shapes — see S1, "Tighten test 3"
-        status: pending
+        content: Tighten test 3 in src/analysis/compact-rule.ts to what the figures support, with explain_layout cases for the dropped and kept shapes — see S1, "Tighten test 3"
+        status: completed
       - id: codegen
         content: Codegen narrows every class the rule picks exactly as `implements Compact` does; `implements Compact` still forces; one decision shared by codegen and --explain-layout — see S1, "Codegen"
-        status: pending
+        status: completed
       - id: wide
         content: "`implements Wide` from nish:compact (declaration with doc comment) refuses the rule; Wide and Compact on one class is a coded error with a tests/link negative — see S1, Wide"
-        status: pending
+        status: completed
       - id: flag-docs
         content: "`--compact off`: help rows, guide cli.md, reference regenerated, break-web site rebuilt, a tests/run.js check — see S1, CLI flag"
-        status: pending
+        status: completed
       - id: gate
         content: Build the nish-cmp corpus and bench/goose with --compact off vs on; no program slower beyond its noise band, every picked class smaller; figures in a Measured trailer — see S1, "Gate"
-        status: pending
+        status: completed
       - id: declared-goldens
         content: Narrow DECLARED entries in tests/nish-cmp.js for every moved program, goldens regenerated, wasi and performance runs read — see S1, "Generated and pinned"
-        status: pending
+        status: completed
       - id: docs-tick
         content: docs/LANGUAGE.md, the guide's compact-classes and memory pages, §3.1 of the design note with the tightened test 3 and its figures, roadmap stage 3 ticked — see S1, "Docs"
-        status: pending
+        status: completed
 ---
 
 # WP48 stage 3 — the compiler picks compact classes
 
+## Status (reviewed 2026-12-21)
+
+Shipped. Every todo landed in #1786 ("the compiler picks compact classes,
+with implements Wide and --compact off"): the flag is `--compact on|off`
+(`src/driver/options.ts`), `interface Wide` is in `runtime/nish.d.ts`, and
+`docs/wp48-ref32-classes.md` §5.5 records the stage 3 gate and the final rule.
+`P256ProjectivePoint` stays wide, recorded as ECC-9 in
+`docs/security/crypto-ecc.md`; it now sits at `std/crypto/p256.ts:2591`, not
+the line 2537 below. `docs/roadmap/wp48-ref32-classes.md` no longer exists:
+its content is in `docs/wp48-ref32-classes.md`. The text below is the plan as
+it was written.
+
 Sources: `docs/roadmap/wp48-ref32-classes.md` (stage 3 line),
 `docs/wp48-ref32-classes.md` §3.1 (the five tests) and §8 (the gate),
-`src/compact-rule.ts` (the rule, report-only, from #1736), and the
+`src/analysis/compact-rule.ts` (the rule, report-only, from #1736), and the
 "Survey" section of #1736's description (the 18 src/ and 7 std/ picks,
 all holder-only).
 
@@ -147,7 +159,7 @@ regenerated. `--explain-layout` names `Wide` as the reason.
 ### CLI flag
 
 `--compact off` (and `on`, the default) works for compile and `nish run`.
-It adds help rows in `src/cli-style.ts`, `examples/break-web/help.ts`,
+It adds help rows in `src/driver/cli-style.ts`, `examples/break-web/help.ts`,
 `tests/nish/cli.ts` and the `tests/run.js` flag lists. It is documented
 in `docs/guide/using-nish/cli.md` and the guide's compact-classes page,
 `docs/reference/` is regenerated, and `docs/site/break` is rebuilt

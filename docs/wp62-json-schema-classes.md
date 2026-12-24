@@ -1,15 +1,20 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: S1, S2 and S3 built.** S1 is the two typed JSON options
-(§5.0); S2 is `nish schema` for plain objects (`src/schema-emit.ts`,
-`src/schema-cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
+**Status: S1, S2, S3, S4 and S4b built.** S1 is the two typed JSON options
+(§5.0); S2 is `nish schema` for plain objects (`src/tools/schema/emit.ts`,
+`src/tools/schema/cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
 follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
 maps, nullables, recursion, object defaults and `--omit`
 (`tests/link/schema_refs`), and writes tagged unions (a `const` tag or the
 OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`).
-S4 and S5 are design only. The stages are in
-§12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). S5 waits
-on the owner (§10). The plan that tracks the stages is
+S4 writes the validation keywords into WP61's `constraints`, checks `format`
+unless `--formats-as-tags` is given, and gives every field an initial value
+that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
+S4b reads `x-nish` and `--coerce` (`tests/link/schema_coerce`). S5 is design
+only. The stages are in
+§12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
+answered §10's `format` question (checked by default, #1962) and the reverse
+generator question (build `--emit-schema` in S5, #1971) on 2026-11-22. The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
 
 Every claim about today's code is anchored at commit `798636cb`, on `main`.
@@ -81,36 +86,38 @@ The owner's direction for this package:
 ### 2.1 What a class can say
 
 The typed layer is in [`std/json-typed.ts`](../std/json-typed.ts) and the
-compiler half in [`src/json-typed.ts`](../src/json-typed.ts):
+compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
 
 - **Field types** are the table at `docs/LANGUAGE.md:13456`: `i32`, `u32`,
   `i64`, `u64`, a numeric `enum`, `f64`, `boolean`, `string` and
   `string | null`, a declared class and `C | null`, `T[]` and `T[] | null` of
   any of those, `Map<string, V>`, a tagged union of classes, and `JsonNumber`
-  (`std/json-typed.ts:770`), which keeps a number as its text. Refused: arrays
+  (`std/json-typed.ts:771`), which keeps a number as its text. Refused: arrays
   of arrays, arrays of maps, `Set`, interfaces (`docs/LANGUAGE.md:13474` to
   `:13490`). A scalar has no `| null` at all:
   `` `i32 | null` is not supported `` (`docs/LANGUAGE.md:319`).
 - **The options literal**, `static readonly json = { ... }`
   (`std/json-typed.ts:175`, rules at `docs/LANGUAGE.md:13539`), read by
-  `checkJsonOptions` (`src/json-typed.ts:1856`), which admits exactly `rename`,
-  `optional`, `presence` and `tag` (`src/json-typed.ts:1889`):
+  `checkJsonOptions` (`src/features/json/typed.ts:1856`), which admits exactly `rename`,
+  `optional`, `presence` and `tag` (`src/features/json/typed.ts:1889`):
   - `rename` maps a field to its wire key, any UTF-8 string
-    (`std/json-typed.ts:184`, read at `src/json-typed.ts:272`);
+    (`std/json-typed.ts:184`, read at `src/features/json/typed.ts:272`);
   - `optional` lists fields whose key may be missing; a missing one is set back
     to its initializer, and an optional field with no initializer is NL2498
-    (`src/json-typed.ts:343` to `:345`, `docs/LANGUAGE.md:13578`). An
-    initializer must be a literal (`docs/LANGUAGE.md:3017`), so **an optional
-    array, `Map`, class or `JsonNumber` field cannot be written today** unless
-    it is `| null`, as `examples/merge-patch.ts:63` does on purpose. §5.0
-    proposes the fix;
+    (`src/features/json/typed.ts:343` to `:345`, `docs/LANGUAGE.md:13578`). When this
+    note was written an initializer had to be a literal, so **an optional
+    array, `Map`, class or `JsonNumber` field could not be written** unless it
+    was `| null`, as `examples/merge-patch.ts:63` is on purpose. §5.0 is the
+    fix, and an initializer may since be evaluated
+    ([WP65 §4](wp65-lexer-surface.md#4-field-initializers-that-are-not-literals-s3)):
+    it counts as the constructor's assignment;
   - `presence` names a `boolean` field that records whether a key was given
     (`std/json-typed.ts:201`, `docs/LANGUAGE.md:13605`);
   - `tag` replaces a union variant's member name on the wire
     (`std/json-typed.ts:363`, `docs/LANGUAGE.md:13675`).
 - **Decoding is strict**: every field required unless `optional`, an unknown
   key an error unless `d.ignoreUnknown` (`docs/LANGUAGE.md:13497`). That flag
-  belongs to the *decoder* (`std/json-typed.ts:1111`), not to a class, so it
+  belongs to the *decoder* (`std/json-typed.ts:1087`), not to a class, so it
   holds for every class one decode reaches. §5.0 proposes a per-class option.
   Also: a
   `readonly` field refused because decoding assigns it (NL2487,
@@ -135,14 +142,14 @@ compiler half in [`src/json-typed.ts`](../src/json-typed.ts):
 
 ### 2.3 Doc comments today
 
-The compiler drops comments as trivia (`skipTrivia`, `src/lexer.ts:483`), so a
+The compiler drops comments as trivia (`skipTrivia`, `src/syntax/lexer.ts:483`), so a
 JSDoc block in a generated file costs nothing in the build. Its readers are an
 editor's TypeScript language service, which shows a field's `/** ... */` on
 hover and strikes through a `@deprecated` one, and, for `std/` only,
 `scripts/gen-reference.mjs`, which reads doc comments through TypeDoc
 (`scripts/gen-reference.mjs:20`). A generated-file header has a precedent:
 `banner` writes `Generated by nish <flag> from <entry>; do not edit.`
-(`src/interop-abi.ts:1357`) at the top of `--emit-dts` output.
+(`src/interop/abi.ts:1357`) at the top of `--emit-dts` output.
 
 ### 2.4 Prior art: mjst
 
@@ -186,8 +193,7 @@ keyword the class cannot check is refused unless it is pure annotation, in
 which case it is kept as a comment.
 
 The only ways to keep less are the flags that ask for it by name: `--omit`,
-`--drop-vendor`, `--allow-unknown`, `--formats-as-tags` and
-`--before-constraints` (§9.2). The header's `Flags:` line records each one.
+`--drop-vendor`, `--allow-unknown` and `--formats-as-tags` (§9.2). The header's `Flags:` line records each one.
 
 A `default` the class cannot hold (§5.1) is not a refusal. JSON Schema's
 `default` is an annotation: no validator accepts or refuses an instance
@@ -228,12 +234,12 @@ the stage that lands the row (§12).
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **S2 narrows only on an exact range:** `minimum` and `maximum` exactly `u32`'s, `i32`'s, `u64`'s or `i64`'s range, or a lone `minimum` of 0 for `u64`; any other bound is a check and is refused until validation lands in S4. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error. S2 |
+| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64` on its own; an `x-nish` `type` gives it either, and WP61 checks an `enum` on both. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick any integer type that holds every bound and value the schema gives, or `JsonNumber` (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error; its field gets `multipleOf: 1` when the schema gives no `multipleOf`, so `1.5` still fails. A `multipleOf` of its own is written as the integer step it leaves (`1.5` becomes `3`), or refused when that has too many digits to work out. An integer array element or map value has no constraint to carry the step and is refused under the flag. **A machine integer reads integer spellings only:** `1.0` and `1e2` are integers to JSON Schema, and `nish/json-typed` answers `JSON_DECODE_RANGE` for them on an `i32`, `i64`, `u32` or `u64`; a `JsonNumber` takes them. S2, the narrowing S4 |
 | `type: "number"` | typed | `f64`; `JsonNumber` under `--exact-numbers`, or when a `multipleOf` or bound is not exactly an `f64`. WP61 refuses such a bound on an `f64` field and checks it exactly on a `JsonNumber` one (its "What a keyword means here"). An `f64` field loses what a double cannot hold (§8.1). S2 |
 | `type: "string"` | typed | `string`. S2 |
 | `type: "boolean"` | typed | `boolean`. S2 |
 | `type: "null"` alone | refused | a field that can only be `null` has no Nish type. S2 |
-| `type: [T, "null"]`, `oneOf`/`anyOf` of `S` and `{type: "null"}` | typed | `string \| null`, `C \| null`, `T[] \| null`, `Map<…> \| null`, initializer `null`. A nullable integer or number is `JsonNumber \| null`, the one scalar the decoder takes with `\| null`; a nullable `boolean` is refused (§10 question 5). S3 |
+| `type: [T, "null"]`, `oneOf`/`anyOf` of `S` and `{type: "null"}` | typed | `string \| null`, `C \| null`, `T[] \| null`, `Map<…> \| null`, initializer `null`. A nullable integer or number is `JsonNumber \| null`, the one scalar the decoder takes with `\| null`; a nullable integer's gets the same `multipleOf: 1`. A nullable `boolean` is refused (§10 question 5). S3 |
 | `type` with two non-null types | refused | an untagged union (§4.5) |
 | `type: "array"`, `items: S` | typed | `S'[]`, the array made in the constructor. An array of arrays, an array of maps and an array of nullable elements are refused, as the decoder refuses them. S2 |
 | `prefixItems`, `items: false`, `contains`, `minContains`, `maxContains`, `unevaluatedItems` | refused | a tuple or a containment rule the class cannot hold |
@@ -257,9 +263,9 @@ the generator translates nothing: WP61's "The decision" takes JSON Schema's keyw
 | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` | integers, `f64`, `JsonNumber` | **WP62's own rule:** a bound equal to the narrowed type's own range (`minimum: 0` on a `u32`, `maximum: 4294967295` on a `u32`) is already the type's `RANGE` check and is not written as a constraint. A bound inside the range is written. The reverse generator writes the dropped bound back from the type (§8.1) |
 | `minItems`, `maxItems`, `uniqueItems` | arrays | `uniqueItems` on an array of objects is refused, as WP61's "Where the check goes, and the strict error" refuses it |
 | `minProperties`, `maxProperties` | `Map` | |
-| `enum` | `string`; integers, which narrow to `i32` or `i64` (WP61 takes `enum` on `string`, `i32` and `i64` only) | the field keeps its type and gains an `enum` constraint. When this was written, at `798636cb`, Nish had no string enums (NL1043); they have since landed ([String enums](LANGUAGE.md#string-enums)), and this design does not yet generate one. An integer `enum` with a value outside `i64` is refused, under `--exact-numbers` too (§4.3). Before S4 the values are kept as a `@enum` tag and the field is refused unless `--before-constraints` (§9.2) |
+| `enum` | `string`; integers, which narrow to `i32` or `i64`, or take the integer type `x-nish` gives them (§4.3) | the field keeps its type and gains an `enum` constraint. When this was written, at `798636cb`, Nish had no string enums (NL1043); they have since landed ([String enums](LANGUAGE.md#string-enums)), and this design does not yet generate one. An integer `enum` with a value outside `i64` is refused, under `--exact-numbers` too (§4.3). |
 | `const` | `string`, integers as `enum` | an `enum` constraint of one value, or a union's tag (§4.5) |
-| `enum` or `const` on anything else | refused, except one case | refused on a `boolean`, a non-integer `number`, an object or an array, on a mixed `enum` (strings and numbers), and on an `enum` holding `null`. WP61 has no constraint for any of them, and a tag would let the class accept what the schema refuses. The one case kept: `enum: [true, false]` on a `boolean`, which is the type itself and is typed |
+| `enum` or `const` on anything else | refused, except one case | refused on a `boolean`, a non-integer `number`, an object or an array, on a mixed `enum` (strings and numbers), on an `enum` holding `null` where the type is not nullable, and on the `enum` of a nullable integer when it holds `null`. A nullable string's `enum` may hold `null`, which the field's type already takes, and an `enum` with no `null` in it makes a nullable field the plain type. WP61 has no constraint for any of them, and a tag would let the class accept what the schema refuses. The one case kept: `enum: [true, false]` on a `boolean`, which is the type itself and is typed |
 | `contentEncoding`, `contentMediaType`, `contentSchema` | `string` | kept as `@contentEncoding`, `@contentMediaType` tags; the field stays a `string`. `contentSchema` is refused: it is a schema for the decoded content, which the class does not decode |
 
 ### 4.5 Combining schemas
@@ -298,11 +304,38 @@ client.
   all, recorded in the header.
 - **`x-nish`**, this generator's own keyword, as `x-mjst` is mjst's:
   **typed**, and not kept as a tag. It carries hints for the Nish type where
-  the schema leaves a choice: `{"x-nish": {"type": "i32"}}` on an integer the
-  schema does not bound, `"JsonNumber"` on one number, a class `name`. A hint
-  that would accept what the schema refuses — `i32` under a `maximum` past
-  2^31 − 1 — is refused. `{"x-nish": {"coerce": true}}` on a `$defs` entry
-  or the root makes that class a WP61 coerce class (§5.5). The type hints land in S3, `coerce` in S4.
+  the schema leaves a choice, and it takes three:
+  - `type`: `i32`, `u32`, `i64`, `u64` or `JsonNumber` on an `integer`, `f64`
+    or `JsonNumber` on a `number`. The type must hold every bound, `enum` value
+    and `const` the schema gives; a side it does not bound is free, so `i32` on
+    an unbounded integer stands and answers `RANGE` past 2^31 − 1. A type that
+    does not — `i32` under a `maximum` past 2^31 − 1 — is refused, and so is
+    one that would accept what the schema refuses: `f64` on an `integer`, or
+    `JsonNumber` beside an `enum` or `const`, whose values WP61 does not check
+    there.
+  - `name`: the name of a class, a union or a property's field. On a property
+    that writes its union in place it names both the field and the union, as
+    `--name` does (`tests/schema/hint-union`). On one that writes its class in
+    place it names the class alone (`tests/schema/hint-name-class`). `--name`
+    does that for a plain object schema only: where its `type` is a list, such
+    as `["object", "null"]`, or `allOf` merges it, the flag names the field too
+    (`tests/schema/name-field-class`), as it has since before the hint, so it
+    can settle two such properties whose fields collide
+    (`tests/schema/name-field-collision`). `--name` wins over the hint, and
+    `--root` does at the root. Whichever gives it, a class or a union may not
+    be called by a reserved word, a built-in type or a name that starts with
+    `nish_`; `constructor` and `__proto__` are kept from fields, not classes
+    (`tests/schema/name-class-constructor`).
+  - `coerce`: `true` makes the class a WP61 coerce class (§5.5). `false` says
+    what is the case without it, and is refused under `--coerce`.
+
+  Any other key of `x-nish` is refused, and so is a hint with nothing to apply
+  to: a `type` on a string, a `name` on an array's scalar `items`, a `coerce`
+  on a schema that makes no class, and any hint on a union's tag or beside a
+  `$ref` the `allOf` merge copies. A `name` or `coerce` on a `$defs` entry that
+  is an object schema is for the entry's own class: a class that merges the
+  entry takes its properties, not its hints (`tests/schema/hint-all-of-entry`).
+  An entry that makes no class, such as a string, refuses both.
 - **Any other unknown keyword** — `minLenght`, a keyword of a draft the
   dialect does not have: **refused**, naming it and its pointer. Draft 2020-12
   calls an unknown keyword an annotation, but here a misspelt constraint would
@@ -335,9 +368,9 @@ follows the checklist of `docs/ARCHITECTURE.md` → "How to add a construct":
 - the `std/json-typed.ts` doc comment of the options;
 - the typed JSON page of the user guide.
 
-**1. An optional field whose default the constructor makes.** Today an
-`optional` field needs a literal initializer (NL2498). An array, `Map`, class
-or `JsonNumber` field cannot have one, so such a field can be optional only as
+**1. An optional field whose default the constructor makes.** Before S1 an
+`optional` field needed a literal initializer (NL2498). An array, `Map`, class
+or `JsonNumber` field could not have one, so such a field could be optional only as
 `| null`. That `| null` breaks the schema twice:
 
 - it would accept a `null` the schema forbids;
@@ -357,13 +390,13 @@ exactly once, unconditionally and at the constructor's top level, one of:
   is never `C` here (see below).
 - `new JsonNumber()`, to a `JsonNumber` field. This is a form of its own, not
   the `new C()` case: `JsonNumber`'s own constructor assigns `bytes = [48]`
-  (`std/json-typed.ts:778`), which the rule above would refuse. The rule
+  (`std/json-typed.ts:779`), which the rule above would refuse. The rule
   takes `new JsonNumber()` as a known value instead, the number `0`: its
   text is the one byte `0` and its `count` is 1.
 
 A missing key then resets the field in place to that value, in the
 after-the-loop block where a missing `optional` field takes its initializer
-today (`src/emit-json.ts:1169`):
+today (`src/features/json/emit.ts:1169`):
 
 - an array's length is set to 0 and its buffer kept;
 - a map is cleared;
@@ -408,7 +441,7 @@ without an allocation. So:
 > optional key sets its field to its default, a literal initializer or `[]`,
 > `new Map()` or `new C()` assigned in the constructor ``
 
-New diagnostics, taking the next free codes in `src/codes.ts` when S1 lands:
+New diagnostics, taking the next free codes in `src/diagnostics/codes.ts` when S1 lands:
 
 - the constructor assigns anything else (`["a"]`, a call, a parameter);
 - the constructor assigns the field inside a branch or a loop, or twice;
@@ -428,7 +461,7 @@ map, a reset object and a `JsonNumber` holding `0`. The case then re-encodes
 the object. There is one negative case per diagnostic.
 
 **2. Unknown keys per class.** Today `d.ignoreUnknown` is a flag of the
-decoder (`std/json-typed.ts:1111`). It holds for every class one decode
+decoder (`std/json-typed.ts:1087`). It holds for every class one decode
 reaches. Take a schema whose outer object allows other keys and whose nested
 object says `additionalProperties: false`. That schema has no faithful
 decoder today:
@@ -438,8 +471,8 @@ decoder today:
 
 The new rule: a class's literal may say `unknown: "ignore"` or
 `unknown: "error"`. The generated key dispatch reads the option. Its no-match
-branch calls `unknownField` today (`src/emit-json.ts:1134`,
-`std/json-typed.ts:1959`):
+branch calls `unknownField` today (`src/features/json/emit.ts:1134`,
+`std/json-typed.ts:1451`):
 
 - `"ignore"` steps over the value, as `ignoreUnknown` does;
 - `"error"` fails with `JSON_DECODE_UNKNOWN` at the key.
@@ -521,7 +554,9 @@ The first step that gives a value the field can hold wins:
 4. the type's zero, nudged into its bounds:
    - `null`, for a `| null` field;
    - `0`, raised to `minimum` (or to the next integer above
-     `exclusiveMinimum`) and then onto the first multiple of `multipleOf`;
+     `exclusiveMinimum`) or lowered to `maximum` (or to the next integer below
+     `exclusiveMaximum`), and then onto the nearest multiple of `multipleOf`
+     inside the bounds;
    - `false`;
    - `""`, padded with `a` to `minLength`;
    - `[]`, or an empty map;
@@ -606,8 +641,7 @@ WP61's `coerce: true` is per class. The generator writes it into a class's
 literal in either of two ways:
 
 - `--coerce` marks every class in the module;
-- `{"x-nish": {"coerce": true}}` on a `$defs` entry or the root marks that
-  class.
+- `{"x-nish": {"coerce": true}}` on an object schema marks that class.
 
 **It respects transitivity.** WP61's "The mode, and the guarantee" requires
 each of these, reached from a coerce class, to be a coerce class too:
@@ -623,6 +657,12 @@ to mark that class too. The generator does not mark it silently: the reached
 class may also serve strict classes, which would then repair a bad nested
 value instead of failing.
 
+**The other direction is refused too.** A strict class that reaches a coerce
+class would have part of its value repaired by a decode that promises to
+repair nothing, and the compiler refuses the pair (NL2903). The generator
+refuses it first, with the same two pointers and path. So a module's classes
+that reach one another are all coerce or all strict.
+
 WP61's other coerce rules hold too:
 
 - **A union field** of a coerce class must be `U | null`. A non-nullable union
@@ -637,8 +677,6 @@ WP61's other coerce rules hold too:
   placeholder (§5.1) is refused as any coerce field's class.
 - **`unknown` is not written** on a coerce class: coercion ignores unknown
   keys (§5.0).
-
-Coerce lands in S4, after WP61's stage "S2: coercion".
 
 ## 6. Names
 
@@ -688,7 +726,7 @@ Coerce lands in S4, after WP61's stage "S2: coercion".
 }
 ```
 
-`nish schema user.json -o user.ts`, once S4 has landed:
+`nish schema user.json -o user.ts` writes:
 
 ```ts
 // Generated by nish schema from user.json; do not edit.
@@ -760,11 +798,6 @@ What each field shows:
   constructor assigns (§5.0). It is never written as `string[] | null`.
 - **`unknown: "ignore"`**: the schema allows other keys, and this class
   ignores them whatever the decoder's `ignoreUnknown` says (§5.0).
-
-Before S4, the same schema is refused at `/properties/name` (`minLength`)
-unless `--before-constraints` is given, which `Flags:` then records. Should
-the owner order the generator before S1 (§10 question 1), `score` and `tags`
-are refused until it lands (§5.0).
 
 ## 8. The round trip, and the corpus test
 
@@ -859,7 +892,7 @@ refused.
 ### 9.1 A `nish` subcommand
 
 Recommended: `nish schema`, beside `run` and
-`upgrade` (`helpText`, `src/cli-style.ts:35`). The generator must ship with
+`upgrade` (`helpText`, `src/driver/cli-style.ts:35`). The generator must ship with
 the compiler whose options it writes — an older compiler refuses a
 `constraints` key with NL2494 — and every user has `nish`, where a script
 would need Node and a path into the package. It is written in Nish in `src/`,
@@ -893,8 +926,6 @@ nish schema <schema.json> -o <out.ts>
   [--allow-unknown <name>]   weakens: keep one unknown keyword as a tag (§4.7)
   [--drop-vendor]            weakens: drop x-* keywords (§4.7)
   [--formats-as-tags]        weakens: keep `format` as a tag, not a check (§4.4)
-  [--before-constraints]     weakens: before WP61's "S1: constraints in decode",
-                             keep validation keywords as tags
 ```
 
 The header's `Flags:` line lists every flag the run was given, in this
@@ -905,8 +936,7 @@ schema says:
 - `--omit`;
 - `--allow-unknown`;
 - `--drop-vendor`;
-- `--formats-as-tags`;
-- `--before-constraints`.
+- `--formats-as-tags`.
 
 Every other flag changes only names, types or the coerce mode. `Flags: (none)`
 means the file holds everything the schema says. `--omit` on a property of a
@@ -927,7 +957,7 @@ to date, `1` the schema refused or `--check` stale, `2` usage.
   host; nothing depends on the time, the path it was run from or a hash
   table's order.
 - **A header**: `Generated by nish schema from <file>; do not edit.`, as
-  `banner` writes (`src/interop-abi.ts:1357`), the schema's `$id`, the
+  `banner` writes (`src/interop/abi.ts:1357`), the schema's `$id`, the
   SHA-256 of its bytes, and the flags. `--check` compares the whole file, so
   an edit by hand, a changed schema or a different flag all fail it.
 - **Exports**: every class and enum, and nothing else. A program decodes
@@ -1006,7 +1036,7 @@ module is source the compiler checks like any other. The generator still
 bounds what it reads: the schema is parsed with `JsonLimits` (depth, string
 and number lengths), `$ref` resolution keeps a visiting set so a cycle of
 references is a refusal, not a loop, and a class count limit (1000,
-`SCHEMA_MAX_CLASSES` in `src/schema-emit.ts`) stops a schema that would
+`SCHEMA_MAX_CLASSES` in `src/tools/schema/emit.ts`) stops a schema that would
 expand without end. The escaping of §9.3 keeps schema text inside
 the comments and literals it is written into. The decoder the classes get is
 `jsonDecode`'s, whose record is `docs/security/json.md`; a `pattern` it checks
@@ -1031,8 +1061,8 @@ per behaviour and its guide text.
 **Goal:** typed JSON can hold every object schema WP62 maps, without
 `| null` and without the decoder's `ignoreUnknown`.
 
-**What lands:** §5.0's two changes, in `src/json-typed.ts`,
-`src/emit-json.ts` and `std/json-typed.ts`:
+**What lands:** §5.0's two changes, in `src/features/json/typed.ts`,
+`src/features/json/emit.ts` and `std/json-typed.ts`:
 
 - an optional field whose default the constructor assigns, with NL2498's new
   wording and the new diagnostics, including the `new JsonNumber()` form;
@@ -1118,15 +1148,13 @@ branch's properties, refused with that branch's pointer.
 **Exit:** a schema built from `$defs`, maps, nullables and tagged unions
 generates and decodes; the refusals of §4.5 hold.
 
-### S4: validation keywords and the coerce switch
+### S4: validation keywords
 
 **Goal:** the rules travel with the class. It starts after WP61's "S1:
-constraints in decode" lands; the coerce switch waits for WP61's "S2:
-coercion".
+constraints in decode" lands. The coerce switch is S4b, below.
 
-**What lands:** §4.4 whole, with `format` checked by default; the
-`--formats-as-tags` and `--before-constraints` weakenings; §5.5's coerce
-switch, `--coerce` and `x-nish` `coerce`, with the transitivity check.
+**What lands:** §4.4 whole, with `format` checked by default, and the
+`--formats-as-tags` weakening.
 
 **Tests:**
 
@@ -1134,14 +1162,85 @@ switch, `--coerce` and `x-nish` `coerce`, with the transitivity check.
   `JSON_DECODE_CONSTRAINT` and offset;
 - a bound equal to the type's range not repeated;
 - a refused pattern and an unknown format;
-- the JSON Schema Test Suite's 2020-12 cases for these keywords;
-- a coerce class reaching an unmarked class, refused with the path;
-- a coerce class with a non-nullable union, refused;
-- a non-empty array default in a coerce class, kept only as `@default`.
+- the JSON Schema Test Suite's 2020-12 cases for these keywords.
 
-**Exit:** every validation keyword of §4.4 is checked in the decode, the
-suite's verdicts are matched for each, and a coerce schema decodes every
-corpus instance to an instance the schema accepts.
+**Built.** `node tests/run.js schema` runs `tests/schema-corpus/corpus.js` (a
+directory per keyword family, each instance with its code and offset) and
+`tests/json-schema-suite/drive.js`, which wraps each packed group's schema as
+the one required field of a class.
+
+The driver matches 131 of the 282 tests in the 17 packed files for these
+keywords; `left-out.txt` beside it names each of the others, and the run fails
+when that list is not exact:
+
+| File | Tests | Matched | Another JSON type | Mixed array | Nested array | Integer spelling | In a refused group |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `const` | 54 | 23 | 0 | 0 | 0 | 4 | 27 (9 groups) |
+| `enum` | 53 | 19 | 0 | 0 | 0 | 2 | 32 (9 groups) |
+| `uniqueItems` | 69 | 7 | 6 | 12 | 16 | 2 | 26 (4 groups) |
+| `multipleOf` | 11 | 10 | 1 | 0 | 0 | 0 | 0 |
+| `minimum` | 11 | 9 | 2 | 0 | 0 | 0 | 0 |
+| `maximum` | 8 | 7 | 1 | 0 | 0 | 0 | 0 |
+| `exclusiveMinimum` | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
+| `exclusiveMaximum` | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
+| `minLength` | 7 | 6 | 1 | 0 | 0 | 0 | 0 |
+| `maxLength` | 7 | 6 | 1 | 0 | 0 | 0 | 0 |
+| `pattern` | 12 | 6 | 6 | 0 | 0 | 0 | 0 |
+| `minItems` | 6 | 5 | 1 | 0 | 0 | 0 | 0 |
+| `maxItems` | 6 | 5 | 1 | 0 | 0 | 0 | 0 |
+| `minProperties` | 10 | 5 | 5 | 0 | 0 | 0 | 0 |
+| `maxProperties` | 10 | 7 | 3 | 0 | 0 | 0 | 0 |
+| `optional/bignum` | 9 | 9 | 0 | 0 | 0 | 0 | 0 |
+| `optional/float-overflow` | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| **Total** | **282** | **131** | **30** | **12** | **16** | **8** | **85 (22 groups)** |
+
+- *Another JSON type*: the upstream schema has no `type`, so its cases hold
+  instances of any type. The wrapped field has one type, and the decode refuses
+  an instance of another for that, whatever the keyword says of it.
+- *Mixed array*: an array holding more than one JSON type, which a field's one
+  element type does not say.
+- *Nested array*: an array of arrays or of objects, on which `nish schema`
+  refuses `uniqueItems`.
+- *Integer spelling*: the instance is a number a machine integer does not
+  read, such as `1.0` (§4.3).
+- *In a refused group*: the generator refuses the schema. `const` is an object
+  (3 groups), an array without `items` (3), `null` (1) or a boolean (2);
+  `enum` mixes types (1), is on a nullable integer (1) or a boolean (2), holds
+  arrays without `items` (4) or is empty (1); `uniqueItems` is beside
+  `prefixItems` (4).
+
+`format` has no file here: the core `format.json` reads the keyword as an annotation, which §10 item 10's
+checked-by-default answer contradicts.
+
+**Exit:** every validation keyword of §4.4 is checked in the decode; for
+each keyword, the suite's cases whose schema wraps as one typed field are
+matched, and the rest are counted here with the reason each is left out (an
+upstream schema with no `type`, an instance of another JSON type such as
+"ignores non-numbers", or the core `format.json`'s annotation reading, which
+§10 item 10's checked-by-default answer contradicts).
+
+### S4b: the coerce switch
+
+**Goal:** a schema can ask for a class that coerces. Built, on WP61's "S2:
+coercion".
+
+**What landed:** §4.7's `x-nish` with its three hints, and §5.5's coerce
+switch, `--coerce` and `x-nish` `coerce`, with the transitivity check in both
+directions.
+
+**Tests:**
+
+- a coerce class reaching an unmarked class, through a field, an array, a map,
+  a nullable and a union variant, refused with the path, and a strict class
+  reaching a coerce one;
+- a coerce class with a non-nullable union, refused;
+- a non-empty array default in a coerce class, kept only as `@default`;
+- every refusal of `x-nish` (`tests/schema/refused/hint-*.json`);
+- each corpus instance decoded by a coerce class, encoded again, and accepted
+  by the strict class (`tests/schema-corpus/`).
+
+**Exit:** a coerce schema decodes every corpus instance to an instance the
+schema accepts.
 
 ### S5: the corpus, the guide page and the round trip *(owner's decisions)*
 

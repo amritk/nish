@@ -498,12 +498,13 @@ const frameTextureChecks = (check) => {
   const make = device.createTexture
   // fakeDevice's textures carry no sides; the renderer reads the frame's height.
   device.createTexture = (d) => ({ ...make(d), width: d.size[0], height: d.size[1] })
-  // The renderer writes its texture table as a Uint32Array; keep a copy of each.
-  const tables = []
+  // The renderer writes the presented sides as a four-word Uint32Array, the
+  // two sides first; keep a copy of each.
+  const presented = []
   const write = device.queue.writeBuffer
   device.queue.writeBuffer = (buffer, offset, data, ...rest) => {
-    if (data instanceof Uint32Array && data.length === 1032) {
-      tables.push(Array.from(data))
+    if (data instanceof Uint32Array && data.length === 4) {
+      presented.push(Array.from(data))
     }
     return write(buffer, offset, data, ...rest)
   }
@@ -531,8 +532,7 @@ const frameTextureChecks = (check) => {
   const written = device.log
     .filter((e) => e[0] === "writeTexture")
     .map((e) => `${e[4].join("x")}@${e[3].offset}`)
-  // The table's FRAMEBUFFER_ENTRY (256) holds the presented sides at words 1 and 2.
-  const words = tables.at(-1)?.slice(4 * 256 + 1, 4 * 256 + 3) ?? []
+  const words = presented.at(-1)?.slice(0, 2) ?? []
   check(
     `${p}: a 1000 by 600 frame in a 1000 by 600 canvas is drawn at 960 by 540 from a frame texture that stays 960 by 540`,
     failed === null &&

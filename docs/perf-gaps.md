@@ -31,7 +31,8 @@ comes from `git diff 89e555e4` on those files. The cachegrind and IR
 attribution below was run on the same compiler, with the binaries built as
 each section says.
 
-**S9's record.** The "Now" paragraphs of fib, sieve, vec3 and result, and
+**S9's record.** The "Now" paragraphs of fib, sieve and result, vec3's
+"At `main` `28151d57`" paragraph (its "Now" is #3490's run), and
 the headline table in `docs/BENCHMARKS.md`, come from one run at `main`
 `28151d57`: both the compiler and the bench code are that commit's (S9's
 branch changes only docs). That run was pinned to CPU 3 (`taskset -c 3`),
@@ -86,9 +87,8 @@ The attribution stage escalated four rows whose fix was in no later
 stage's files, or whose cause the evidence did not establish. S9, the
 record, adds result, whose stage merged and left a residual gap. Each line
 says why; the row's section has the evidence and its cachegrind figure on
-both sides.
-
-escalated: `vec3` the cost is SLP packing (timed: 10% faster with it off), but turning it off costs nbody 12%, and the per-program switch is in `scripts/build.sh`, outside S4's files
+both sides. vec3's escalation is gone: #3490 closed it (its section has the
+run).
 
 escalated: `par-histogram` the loss did not reproduce here, and the mutex hypothesis needs a quiet host
 
@@ -113,7 +113,7 @@ The other rows that were slower when this page was written:
 | spectral | level with C, Rust and Rust native; faster than Go |
 | strbuild | faster than every column |
 | par-regions | faster than every column |
-| json tokenize (twitter, citm, canada) | gate passes. The gate columns are simdjson full, serde_json (generic and native) and Go; simdjson On-Demand, yyjson and RapidJSON are shown but are not in `GATE_COLUMNS` (`bench/json-compare/rounds.mjs`), so their ratios fail nothing. The losses to them still fall under S7's goal, which is to run at or below simdjson, yyjson, rapidjson, serde_json and Go, or within the band. They are quoted from the same run. Against those three non-gate columns: slower than simdjson On-Demand on twitter (1.39x) and citm (1.07x), than yyjson on all three (1.81x, 1.30x, 1.26x) and than RapidJSON on citm (1.02x, band ±1.4%); faster than simdjson On-Demand on canada (0.60x) and RapidJSON on twitter (0.68x) and canada (0.43x) |
+| json tokenize (twitter, citm, canada) | gate passes. The gate columns are simdjson full, serde_json (generic and native) and Go; simdjson On-Demand, yyjson and RapidJSON are shown but are not in `GATE_COLUMNS` (`bench/json-compare/rounds.mjs`), so their ratios fail nothing. The losses to them still fall under S7's goal, which is to run at or below simdjson, yyjson, rapidjson, serde_json and Go, or within the band. They are quoted from S7's run (pinned, 18 rounds), in which S7's classifier runs twitter at 0.94x and citm at 0.93x of the `774ac937` tokenizer, and canada level. Against those three non-gate columns: slower than simdjson On-Demand on twitter (1.31x) and than yyjson on all three (1.70x, 1.07x, 1.21x); faster than simdjson On-Demand on citm (0.97x) and canada (0.60x), and than RapidJSON on all three (0.66x, 0.93x, 0.43x) |
 | json typed-reuse (citm) | gate passes (Nish against its copy only) |
 
 In every other headline row, Nish is level with or faster than the columns
@@ -176,47 +176,208 @@ the last digit.
 | Rust Rayon native | 75.7 ms | 58.8% | 0.866 | faster |
 | Go | 343.7 ms | 66.1% | 0.191 | faster |
 
-**json tokenize, twitter.json.** 16 rounds, 213 documents per run. A-vs-A
-band ±1.0%.
+**json tokenize (twitter, citm, canada), after S7.** The three tables below
+come from S7's run, not from the unpinned JSON run above. The command was
+`taskset -c 2 node bench/json-compare/run.mjs --rounds 5 --gate --base
+<base>/build/nish`: 18 interleaved rounds per case, 128 MB of input per run,
+on CPU "Intel(R) Xeon(R) Processor @ 2.30GHz". The after side is this PR's squash
+commit; the run itself was taken at the branch commit `57a87ce6`, whose
+`std/json-tokenizer.ts` that squash commit carries unchanged.
+
+`<base>` is a worktree of `main` at `774ac937`, with that commit's compiler
+copied to `build/nish`. The compiler reads `std/` from its own package root,
+the parent of its directory, so the base row runs the old
+`std/json-tokenizer.ts`. A `--base` compiler kept elsewhere in this checkout
+reads the new `std/`, and its row then compares only compilers.
+
+S7 adds a 16-byte `nish:simd` probe at the start of each string body
+(`jsonTokSkipPlain`). Strings dominate twitter and citm, so those two move.
+canada is almost all numbers, and its number scan is unchanged, so it stays
+level.
+
+**json tokenize, twitter.json.** 18 rounds, 213 documents per run. A-vs-A
+band ±0.3%.
 
 | Implementation | ns/doc median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 654,683 | 41.7% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 471,070 | 29.2% | 1.39x | slower |
-| yyjson 0.12.0 (not a gate column) | 360,852 | 43.6% | 1.81x | slower |
-| Nish (byte-identical copy) | 661,055 | 29.5% | 0.99x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 968,110 | 20.4% | 0.68x | faster |
-| serde_json 1.0.154 | 941,061 | 23.8% | 0.70x | faster |
-| serde_json 1.0.154 native | 951,601 | 24.4% | 0.69x | faster |
-| Go encoding/json | 11,123,229 | 24.8% | 0.06x | faster |
+| Nish | 521,870 | 7.8% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 399,093 | 21.6% | 1.31x | slower |
+| yyjson 0.12.0 (not a gate column) | 306,266 | 19.3% | 1.70x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 794,707 | 10.7% | 0.66x | faster |
+| Nish (byte-identical copy) | 520,323 | 5.7% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 785,596 | 6.6% | 0.66x | faster |
+| serde_json 1.0.154 native | 797,660 | 5.6% | 0.65x | faster |
+| Go encoding/json | 9,435,696 | 10.9% | 0.06x | faster |
+| Nish, `std/` at `774ac937` | 553,801 | 6.4% | 0.94x | faster |
 
-**json tokenize, citm_catalog.json.** 16 rounds, 78 documents per run.
-A-vs-A band ±1.4%.
-
-| Implementation | ns/doc median | spread | Nish ratio | verdict |
-| --- | ---: | ---: | ---: | --- |
-| Nish | 1,269,989 | 22.1% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 1,186,325 | 44.3% | 1.07x | slower |
-| yyjson 0.12.0 (not a gate column) | 974,854 | 20.8% | 1.30x | slower |
-| Nish (byte-identical copy) | 1,288,296 | 36.1% | 0.99x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 1,242,352 | 37.9% | 1.02x | slower |
-| serde_json 1.0.154 | 1,616,370 | 41.1% | 0.79x | faster |
-| serde_json 1.0.154 native | 1,652,332 | 36.4% | 0.77x | faster |
-| Go encoding/json | 17,232,516 | 24.5% | 0.07x | faster |
-
-**json tokenize, canada.json.** 16 rounds, 60 documents per run. A-vs-A
-band ±1.3%.
+**json tokenize, citm_catalog.json.** 18 rounds, 78 documents per run.
+A-vs-A band ±0.5%.
 
 | Implementation | ns/doc median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 3,763,618 | 51.2% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 6,221,691 | 26.9% | 0.60x | faster |
-| yyjson 0.12.0 (not a gate column) | 2,996,164 | 52.0% | 1.26x | slower |
-| Nish (byte-identical copy) | 3,713,596 | 26.9% | 1.01x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 8,725,707 | 25.3% | 0.43x | faster |
-| serde_json 1.0.154 | 5,986,064 | 28.2% | 0.63x | faster |
-| serde_json 1.0.154 native | 5,569,922 | 25.0% | 0.68x | faster |
-| Go encoding/json | 56,829,209 | 18.3% | 0.07x | faster |
+| Nish | 1,015,579 | 6.1% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 1,051,151 | 9.3% | 0.97x | faster |
+| yyjson 0.12.0 (not a gate column) | 950,737 | 21.2% | 1.07x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 1,097,772 | 16.7% | 0.93x | faster |
+| Nish (byte-identical copy) | 1,020,414 | 7.2% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 1,471,672 | 36.1% | 0.69x | faster |
+| serde_json 1.0.154 native | 1,426,265 | 5.0% | 0.71x | faster |
+| Go encoding/json | 15,085,582 | 6.8% | 0.07x | faster |
+| Nish, `std/` at `774ac937` | 1,089,837 | 7.1% | 0.93x | faster |
+
+**json tokenize, canada.json.** 18 rounds, 60 documents per run. A-vs-A
+band ±0.2%.
+
+| Implementation | ns/doc median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 3,134,562 | 6.3% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 5,249,434 | 8.0% | 0.60x | faster |
+| yyjson 0.12.0 (not a gate column) | 2,596,453 | 15.1% | 1.21x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 7,247,563 | 5.4% | 0.43x | faster |
+| Nish (byte-identical copy) | 3,129,223 | 5.6% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 5,068,425 | 5.7% | 0.62x | faster |
+| serde_json 1.0.154 native | 4,695,405 | 6.5% | 0.67x | faster |
+| Go encoding/json | 48,625,502 | 7.4% | 0.06x | faster |
+| Nish, `std/` at `774ac937` | 3,137,517 | 8.6% | 1.00x | level |
+
+**What S7 tried and did not keep.**
+
+The candidates below were each timed against this branch's head `ab1b302d`
+with `taskset -c 2 node bench/json-compare/run.mjs --only nish --compiler
+<candidate>/build/nish --base <head>/build/nish`, both sides worktrees with
+their own compiler in `build/nish`, interleaved, on CPU "Intel(R) Xeon(R)
+Processor @ 2.30GHz". Instruction counts are cachegrind's per document:
+`(I(15 iterations) - I(5 iterations)) / 10` on `bench/json-compare/main.ts
+tokenize`, built `--profile speed`.
+
+- *A 16-lane digit mask before the number scan (candidate B).* The number
+  scan already reads eight digits a word at a time: `number()` in
+  `std/json-tokenizer.ts` folds them with `jsonTokLoad8`,
+  `jsonTokEightDigits` and `jsonTokParseEight`, and `numberF64` converts up
+  to 19 digits with the Eisel-Lemire fast path, `jsonTokEiselLemire`. Both
+  were there at `774ac937`, so S7 has no SWAR or Eisel-Lemire change to make.
+  `std/json-number.ts` is imported only by `std/json-equal.ts`, so it is not
+  on the tokenize path. Candidate B classified 16 bytes with `nish:simd`
+  (`lt` `0x30` or `ge` `0x3a`), took the run length from the mask, and folded
+  one or two eight-digit words without their per-word check. It was slower
+  on all three corpora, canada by 1.12x, so it is not kept:
+
+  *tokenize, twitter.json.* 6 rounds, 213 documents per run. A-vs-A band ±0.2%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 524,617 | 7.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 523,829 | 4.8% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 520,476 | 5.1% | 1.01x | slower |
+
+  *tokenize, citm_catalog.json.* 6 rounds, 78 documents per run. A-vs-A band ±0.3%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 1,066,490 | 7.4% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,070,004 | 7.2% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,020,776 | 5.5% | 1.04x | slower |
+
+  *tokenize, canada.json.* 6 rounds, 60 documents per run. A-vs-A band ±0.2%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 3,491,379 | 2.7% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,498,281 | 3.5% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,119,542 | 5.1% | 1.12x | slower |
+
+- *A whitespace mask in `jsonTokSkipBlank` (candidates A, A2 and A3).*
+  `jsonTokSkipBlank` checks two bytes, then hands a longer run to
+  `skipBlank` from `nish/bytes`, whose native kernel
+  `nish_bytes_skip_blank` (`runtime/runtime-bytes.c`) already steps 16 or
+  32 bytes at a time. Candidate A classified the next 16 bytes (space, tab,
+  newline, carriage return) with `nish:simd` and answered the first
+  non-blank lane, calling the kernel only past a fully blank block. It was
+  faster on twitter (0.89x) and slower on citm and canada:
+
+  *tokenize, twitter.json.* 6 rounds, 213 documents per run. A-vs-A band ±0.8%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 459,648 | 4.3% | 1.00x | - |
+  | Nish (byte-identical copy) | 463,338 | 4.8% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 517,063 | 5.4% | 0.89x | faster |
+
+  *tokenize, citm_catalog.json.* 6 rounds, 78 documents per run. A-vs-A band ±0.4%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 1,005,819 | 5.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,001,898 | 5.3% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 993,994 | 5.2% | 1.01x | slower |
+
+  *tokenize, canada.json.* 6 rounds, 60 documents per run. A-vs-A band ±0.6%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 3,081,224 | 5.9% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,098,690 | 6.5% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,051,924 | 5.9% | 1.01x | slower |
+
+  Candidate A2 first answered a third non-blank byte with no vector load.
+  twitter kept its gain (0.91x), but citm, and typed decoding of citm, stayed
+  slower past their bands:
+
+  *tokenize, twitter.json.* 12 rounds, 213 documents per run. A-vs-A band ±0.0%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 462,405 | 4.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 462,510 | 5.3% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 508,084 | 4.1% | 0.91x | faster |
+
+  *tokenize, citm_catalog.json.* 12 rounds, 78 documents per run. A-vs-A band ±0.7%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 1,032,452 | 5.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,039,454 | 7.2% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,018,539 | 6.9% | 1.01x | slower |
+
+  *tokenize, canada.json.* 12 rounds, 60 documents per run. A-vs-A band ±0.0%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 3,094,428 | 4.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,093,323 | 5.1% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,093,579 | 2.6% | 1.00x | level |
+
+  *typed, citm_catalog.json.* 12 rounds, 78 documents per run. A-vs-A band ±0.5%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 1,434,547 | 3.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,441,332 | 4.8% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,404,191 | 4.6% | 1.02x | slower |
+
+  The cause on citm is instructions, not memory: A2 ran 21,956,903 per
+  document against the head's 20,967,965 (+4.7%), with the same D1 and LL
+  data misses. citm's indentation runs are longer than 16 bytes, so they pay
+  the vector block and then the kernel call. On twitter A2 ran 9,957,730
+  against 10,134,395 (-1.7%). Candidate A3 kept stepping 16 lanes in Nish
+  instead of calling the kernel; cachegrind still put citm at 21,520,018
+  (+2.6%), twitter at 10,056,605 (-0.8%) and canada level (117,194,771
+  against 117,194,785). A3 was not timed, since its citm count was already a
+  rise. None of A, A2 or A3 is kept: citm is a gate corpus. A and A2
+  timed slower on it, and A3 ran more instructions on it.
+- *A whole-document 64-byte stage 1, as simdjson builds it.* This was not
+  attempted. [wp38](wp38-simd.md) S6c designed one for
+  `JsonTokenizer`: a bitmap per 64-byte block, built ahead of the token
+  loop. Its callgrind gate priced the ceiling at 1.37x on twitter and 1.22x
+  on citm, short of that stage's 1.5x bar. S6d found that no set of
+  per-value cuts lifted both corpora to 1.5x, so S6c was not built. S7 did
+  not re-measure those figures. It took the scalar-side win instead: a
+  16-byte probe in the string scan, which needs no index. `src/bounds.ts`
+  proves every lane access in it, under the guard `i <= n - 16`.
+
+These losses remain under S7's goal and are not closed: twitter against
+simdjson On-Demand (1.31x), and yyjson on all three corpora (1.70x, 1.07x,
+1.21x).
 
 **json typed-reuse, citm_catalog.json.** 12 rounds, 78 documents per run.
 A-vs-A band ±2.1%.
@@ -360,7 +521,7 @@ A-vs-A band ±0.2%.
 **The emitter writes it rotated.** The gap was the loop's layout, not the
 overflow check. LLVM's loop rotation declines this loop because its latch
 already exits to the checked replay, so the emitter writes the rotated shape
-itself (`src/emit-accumulate.ts`, "Rotation"): `entry` tests a copy of the
+itself (`src/features/accumulate/emit.ts`, "Rotation"): `entry` tests a copy of the
 body's `n < 2` and goes to a clone of the base side with the first values put
 in, so its checked add of 0 folds; `rec.body` keeps the test at the latch.
 The borrow, its `usub.with.overflow` and the cold replay in `rec.call` are
@@ -399,7 +560,7 @@ passes): Nish 146,960,765 instructions (2,939,215,298 in all), C 120,194,071
 (2,403,881,421), the same 1.22x as below. The fix, `boolean[]` elements as
 `i8` with early index guards, is S4's
 [#3457](https://github.com/amritk/nish/pull/3457), unmerged when this was
-recorded; until it lands, the `i1` element type `src/types.ts` chooses keeps
+recorded; until it lands, the `i1` element type `src/checker/types.ts` chooses keeps
 the clear and count loops scalar, as below.
 
 ### Before S9
@@ -463,10 +624,10 @@ Only the two changes together go below C. These are instruction counts; no
 variant was timed.
 
 **Route, and why the row is escalated.** The element type is chosen in
-`src/types.ts` (`llvmType`, `case T_BOOL: return "i1"`) and used by the
-array emitter in `src/emit-arrays.ts`. Neither file is in S4's files;
-`src/emit-arrays.ts` is S6's, but `src/types.ts` is in no stage's files. The
-index-check half belongs to S4's `src/bounds.ts` and `src/ranges.ts`, but
+`src/checker/types.ts` (`llvmType`, `case T_BOOL: return "i1"`) and used by the
+array emitter in `src/codegen/arrays.ts`. Neither file is in S4's files;
+`src/codegen/arrays.ts` is S6's, but `src/checker/types.ts` is in no stage's files. The
+index-check half belongs to S4's `src/analysis/bounds.ts` and `src/analysis/ranges.ts`, but
 alone it saves 200M of the 535M gap. Proving the indexes in the source
 (the length written as a literal) made it worse in the speed build:
 3,653M in all, because the mark loop's `composite[j]` line rose from 457M to
@@ -477,7 +638,7 @@ Rust executes 2.4x Nish's instructions and is still slower, so instruction
 count alone does not set this row.
 
 **S4: both halves landed, sieve level with C.** S4 stores a `boolean[]`
-element as an `i8` slot in `src/emit-arrays.ts`: a store widens the `i1`
+element as an `i8` slot in `src/codegen/arrays.ts`: a store widens the `i1`
 with `zext`, a load reads the byte with `!range !{i8 0, i8 2}` and
 truncates it, and a `boolean` scalar stays `i1`. The byte in memory is the
 same 0 or 1 as before. It moves the golden IR of the 13 `tests/cases`
@@ -485,10 +646,10 @@ and 2 `tests/link` programs that index a `boolean[]` (from
 `arr_bounds_returned` to `tests/link/thread_task_string`), regenerated with
 the suite's tooling.
 
-For the index checks, `src/bounds.ts` (`countedLoop`) recognises a counted
+For the index checks, `src/analysis/bounds.ts` (`countedLoop`) recognises a counted
 `for` loop (`v <= L` or `v < L`, stepped by `++` or `+= s`) whose limit and
 step are literals or locals the loop does not write, and `emitIndexGuards`
-in `src/emit-arrays.ts` computes one flag in the preheader: `may = first < 0 | step < 0 | limit >= len` for `<=` (`>` for
+in `src/codegen/arrays.ts` computes one flag in the preheader: `may = first < 0 | step < 0 | limit >= len` for `<=` (`>` for
 `<`). Each in-loop check of an array indexed by the counter becomes
 `br i1 may, bounds.test, bounds.ok`, and `bounds.test` runs the full check:
 no check is dropped, and the loop still panics on the pass that reaches a bad
@@ -525,9 +686,72 @@ the verdicts above are medians only. The gain over main's compiler rests on
 the instruction counts above (2,364M against main's 2,939M), not on its timed
 0.962.
 
-## vec3: slower than C (1.055 at `main` `28151d57`), escalated
+## vec3: 5% faster than C, SLP's horizontal-reduction seed off
 
-**Now.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
+**Now.** #3490 turns off one seed of LLVM's SLP vectoriser, the
+horizontal-reduction one (`-slp-vectorize-hor=false`), in the speed
+profile's compile and in its LTO link (`scripts/build.sh`; clang's driver
+hands `-mllvm` to neither half for the other, and either half left on still
+packs vec3's loop). The seed packed vec3's loop into the shuffled
+`mulpd`/`addpd` chains described below; SLP's other seeds stay on. Packed
+double instructions in the stripped binaries (`objdump -d`, mnemonics ending
+in `pd`): vec3 19 against `main`'s 39, none of them left in the loop; nbody
+315 against 395, at the same time and the same instruction count (below). `node bench/run.mjs --interleaved
+--rounds 7 --base <main's compiler>`, 7 rounds after one warm-up,
+`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.30GHz` (4 logical
+cores), clang 18.1.3. Both sides run the bench code of `main` `2409abc8`.
+The before side is `main` `2409abc8`'s compiler and `scripts/build.sh`; the
+after side is this PR's squash commit.
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish, seed off | 252.8 ms | 2.6% | | |
+| C -O3 | 266.5 ms | 5.9% | 0.949 | faster |
+| Rust -O3 | 297.1 ms | 5.8% | 0.851 | faster |
+| Rust -O3 native | 299.3 ms | 15.0% | 0.845 | faster |
+| Go | 336.4 ms | 5.6% | 0.752 | faster |
+| Nish at `main` (`--base`) | 281.8 ms | 6.2% | 0.897 | faster |
+
+A-vs-A band ±1.7%. The other rows of the same run, against `--base`:
+
+| row | A-vs-A band | seed off | `--base` | ratio | binaries |
+| --- | ---: | ---: | ---: | ---: | --- |
+| fib | ±0.4% | 245.0 ms (4.2%) | 244.8 ms (2.1%) | 1.001 | byte-identical |
+| nbody | ±0.9% | 784.7 ms (2.1%) | 788.2 ms (2.4%) | 0.996 | differ |
+| spectral | ±0.7% | 379.9 ms (2.6%) | 378.6 ms (2.6%) | 1.003 | byte-identical |
+| sieve | ±31.6% | 878.3 ms (62.6%) | 980.4 ms (53.4%) | 0.896 | differ |
+| strbuild | ±5.4% | 10.6 ms (4.7%) | 9.7 ms (3.3%) | 1.086 | byte-identical |
+| result | ±1.1% | 102.4 ms (9.2%) | 102.5 ms (7.5%) | 0.998 | byte-identical |
+
+(spreads in brackets; "binaries" is `md5sum` of the two `build/bench/`
+builds). strbuild's 1.086 is past its band, but its two binaries are the same
+bytes, so the gap is between copies of one program, not this change. Every
+changed binary prints the same output on both sides (vec3 `99a68ad5…`, nbody
+`74c95ef4…`, sieve `7869b692…`, md5 of stdout). Cachegrind
+(`--cache-sim=no`) on the same binaries:
+
+| row | seed off | `--base` |
+| --- | ---: | ---: |
+| vec3 | 2,650,264,140 | 2,450,264,143 |
+| nbody | 9,360,263,916 | 9,360,263,854 |
+| sieve | 2,364,216,724 | 2,364,216,591 |
+
+vec3 runs 4 more instructions per iteration and 10% less time: the scalar
+chains are shorter than the packed ones with their shuffles, which is S4's
+finding below. nbody's and sieve's counts move by under 200 instructions.
+
+**Why a profile flag and not a compiler decision.** LLVM has no function
+attribute that turns SLP or one of its seeds off, so the module cannot ask
+for it; the choice is the speed profile's. It is not tuned to the bench: it
+applies to every program the speed profile links, sets no CPU and relaxes no
+floating point (the `speed-flags` check in `tests/run.js` pins both halves,
+and that no `-march`, `-mtune` or fast-math flag is added). Turning all of
+SLP off, the alternative S4 timed below, costs nbody 12%; the seed alone
+leaves nbody level.
+
+### Before #3490
+
+**At `main` `28151d57`.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
 one warm-up, `taskset -c 3`, A-vs-A band ±0.2%: Nish 282.8 ms (spread 0.3%)
 against C 268.1 ms (spread 0.4%), 1.055, slower; faster than Rust (0.940),
 Rust native (0.930) and Go (0.837). The full table is in
@@ -672,7 +896,7 @@ The attribution run, the same run as fib's attribution. A-vs-A band ±4.1%.
 **Cause, as a hypothesis: a `cmov` on the loop-carried chain.** Nish and
 generic Rust run the same 8.5 instructions per iteration and take the same
 time. Neither of Nish's emitters writes a select: `emitDiscriminantTest`
-(`src/emit-result.ts`) writes the tag test and the `if` emitter writes a
+(`src/codegen/result.ts`) writes the tag test and the `if` emitter writes a
 `br`. SimplifyCFG folds that diamond into a select, and `llc` lowers it to a
 `cmovne` on the accumulator. The loop is unrolled x2, with one half on a
 `cmov` and the other on a branch. The `Err` side is taken on all but one
@@ -747,7 +971,7 @@ discharges them. The gap is not the checks.
 - The tuning that does move the loop is the `"tune-cpu"` function
   attribute: `haswell`, `skylake` and `x86-64-v3` give the same bytes, with
   the loop's `cmov` gone; `sandybridge` and `generic` give the base's bytes.
-  The module's function attributes come from `src/target.ts`.
+  The module's function attributes come from `src/codegen/target.ts`.
 - `-x86-cmov-converter-threshold` at 0, 1, 2, 3 and 8, passed to LTO
   codegen with `-Wl,-mllvm`, leaves the binary byte-identical: the threshold
   is not a lever.
@@ -829,11 +1053,411 @@ readers of the Ok flag do not pass through it and stay unhinted: `packObject`,
 loop-carried `Result` can still fold to the `cmov` chain this section
 measures; none of them is timed.
 
+**#3490: no hint strength reaches both.** The Ok hint is
+`llvm.expect.i1`. #3490 swapped it in `bench/result.ts`'s `.ll`, by
+`--profile speed` of this branch's compiler, for
+`llvm.expect.with.probability.i1(isErr, false, p)`, then built each variant
+through `scripts/build.sh --profile speed` (clang 18.1.3):
+
+| p | binary | `cmov` in the binary |
+| --- | --- | ---: |
+| the shipped `llvm.expect.i1` | `97796e5f…` | 5 |
+| 0.9995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.9 | `d9c8611e…` | 6 |
+| no hint (the call replaced by its argument) | `d9c8611e…`, p = 0.9's bytes | 6 |
+
+(md5 of the stripped binaries.) A strong hint builds the shipped bytes, with
+the `Err` side out of line. A weak one gives back the sixth `cmov`, which is
+the loop's. That fits SimplifyCFG's 99% predictable-branch threshold, which
+decides whether the diamond folds to a select, but no build here isolated
+that threshold. No probability tried both keeps the branch and keeps the
+`Err` side in line. These variants were not timed: the first three
+are the shipped bytes, and p = 0.9 builds the no-hint bytes, the `cmov` loop
+that the S3 table above times at 233.2 ms.
+
+**#3490's headline run** (the vec3 section's run: 7 rounds, `taskset -c 3`,
+A-vs-A band ±1.1%) has result at 102.4 ms (spread 9.2%) against Rust
+native's 88.8 ms (6.0%), 1.153, slower; `--base` 102.5 ms (7.5%), and the
+two result binaries are byte-identical, so the SLP change does not reach
+it. The row stays open and escalated.
+
 **Left open.** result runs at 101.2 ms with the hint against Rust native's
 89.0 ms in the same run (1.137): the `Err` side the hint lays out of line is
 the side this bench takes. Reaching Rust native needs a tune that leaves
 nbody where it is, which needs the `cmov` conversion to reach the one loop
 rather than the whole module, or profile data (`scripts/build.sh --pgo-use`).
+
+#3567 tried the hint shapes and five codegen shapes below at 825f2acb.
+None that could ship closes the gap (the one that times level, expecting
+`Err`, stays rejected). The row is still 1.156 × Rust native there (129.7 ms
+against 112.2 ms). Against Rust -O3 built for the same untuned target, Nish
+already runs fewer instructions (8.00 per iteration against 8.50) and is
+faster: untuned Rust's loop carries a `cmov` on the running sum. The unroll
+alone is not the gap. A Nish build tuned for this host unrolls five times
+like Rust native and runs fewer instructions (7.60), but it is slower, and it
+still lays `Err` out of line
+([the unroll cause](#3567-why-rust-unrolls-five-times-and-nish-twice)).
+
+### #3567: reproduction at 825f2acb
+
+`taskset -c 3 node bench/run.mjs --interleaved --only result --rounds 7
+--base build/base-nish` on "Intel(R) Xeon(R) Processor @ 2.10GHz", pinned to
+CPU 3, base and head both `main` at 825f2acb (A-vs-A band ±1.3%):
+
+| side | median | spread | Nish ratio |
+| --- | ---: | ---: | ---: |
+| Nish | 129.7 ms | 14.7% | |
+| Rust -O3 native | 112.2 ms | 36.5% | 1.156, slower |
+| Rust -O3 | 287.4 ms | 5.9% | 0.451 |
+| C -O3 | 521.9 ms | 12.0% | 0.249 |
+| Go | 707.7 ms | 7.1% | 0.183 |
+| `--base` | 129.1 ms | 4.0% | 1.005, level |
+
+The hot loops, read with `objdump -d`: Nish unrolls the loop twice and
+tests `test $0x1; jne` with the `Err` side (`mov $0xffff; jmp back`) laid
+after the loop exit, so an `Err` iteration takes two branches. Rust native
+unrolls five times and lays `Err` as the fall-through of `je ok` and a
+`jmp merge`, one taken branch per iteration.
+
+### #3567: the shapes tried
+
+Cachegrind at 825f2acb gives Nish 8.00 instructions per iteration against
+Rust native's 7.40 (1,600,260,424 and 1,480,431,335 over the 200M
+iterations). Each shape below is `bench/result.ts`'s `.ll` from `--profile
+speed` at 825f2acb with one change to `combine`'s tag test, built through
+`scripts/build.sh --profile speed`. Every binary prints 15873. The times
+come from 9 interleaved rounds under `taskset -c 3` on the same host, where
+the shipped `.ll` built twice gave 128.2 ms and 131.5 ms (A-vs-A 2.6%,
+spreads 33%: the host was noisy).
+
+| Shape | per iteration | `cmov` in the binary | median | spread | kept |
+| --- | ---: | ---: | ---: | ---: | --- |
+| shipped: `llvm.expect.i1(isErr, false)` | 8.00 | 5 | 128.2 ms | 33.4% | yes |
+| no hint, `call void asm sideeffect ""` in the `Err` arm | 9.00 | 5 | 146.0 ms | 27.0% | no |
+| the hint and that barrier | 10.00 | 5 | 162.3 ms | 23.7% | no |
+| `llvm.expect.with.probability.i1(isErr, false, 0.99)` | 8.50 | 6 | not timed | | no |
+| `llvm.expect.i1(isErr, true)` | 7.00 | 5 | 111.6 ms | 24.1% | no |
+| Rust -O3 native | 7.40 | | 115.6 ms | 42.8% | |
+
+- **The barrier** is an empty side-effecting asm, meant to stop SimplifyCFG
+  speculating the `Err` arm so the diamond stays a branch with no weight and
+  block placement keeps `Err` in line. It keeps the branch (five `cmov`, as
+  shipped), but it costs one more instruction per iteration (two with the
+  hint). Both medians are above the shipped one by more than the run's A-vs-A
+  (146.0 and 162.3 ms against 128.2 ms), but inside its 33% spread, so the
+  timing does not show them faster and only the counts show them costlier.
+  Their block layout and unroll were not read from the binary here.
+- **p = 0.99** folds to the `cmov` loop: 8.50 per iteration and a sixth
+  `cmov`, the same `cmov` count #3490 found at 0.9 and with no hint. That
+  fits SimplifyCFG's 99% predictable-branch threshold, but no build here
+  isolated it.
+- **Expecting `Err`** runs fewest instructions of any shape, 7.00 per
+  iteration against Rust native's 7.40. Its 111.6 ms against Rust's 115.6 ms
+  is inside both sides' spreads, so the timing shows it level, not faster. It
+  biases every `Result` test toward `Err`, which the section above argues
+  loses where errors are rare (not measured in this run), so it stays
+  rejected.
+- **A per-function `"tune-cpu"`** on functions that test a tag is pinned
+  out: the `speed-flags` checks in `tests/run.js` fail on any tuned group in
+  `res_basic.ts`'s `.ll` ("the module's own .ll is left untuned").
+
+None of the four hint shapes tried closes the gap without biasing the hint
+toward `Err`. The row stays open, with the leading hypothesis for what is
+left under [the unroll cause](#3567-why-rust-unrolls-five-times-and-nish-twice).
+
+### #3567: the hot loop, op by op
+
+Post-`opt -O3` IR of the loop body at 825f2acb, Nish (`--profile speed`'s
+`.ll` through `opt -O3`) against rustc `-C opt-level=3 -C
+target-cpu=native` (`--emit=llvm-ir`). Rust's body is read from its first
+unrolled copy. `half` and `combine` are inlined on both sides.
+
+| op | Nish | Rust native |
+| --- | ---: | ---: |
+| `add` (`i + acc`, `+ combine`, `i + 1`) | 3 | 3 |
+| `and` (the two `& 0xffff`, the parity bit) | 3 | 3 (`& 32767` after the shift, in place of Nish's `& 65535` before it) |
+| `lshr exact` (`n / 2`) | 1 | 1 |
+| `icmp` (parity, trip count) | 2 | 2 |
+| scalar `select` (the `-1` from `combine`) | 1 | 1 |
+| `insertvalue { i1, i32, i32 }` (`half`'s two arms) | 2 | 0 |
+| `select { i1, i32, i32 }` (`half`'s return) | 1 | 0 |
+| `extractvalue` (tag and `Ok` slot in `combine`) | 2 | 0 |
+
+- **Result packing.** The five aggregate ops are all Nish has beyond Rust.
+  Rust's `Result<i32, i32>` is already gone by this point.
+- **Sign fixups.** Neither side keeps one. `(i + acc) & 0xffff` is known to
+  be non-negative, so InstCombine turns `srem` into `and 1` and `sdiv` into
+  `lshr exact` on both sides. In this loop, `src/bounds.ts` has nothing
+  left to prove.
+- **Overflow checks.** Neither side has a `*.with.overflow` intrinsic.
+  Nish's `acc + combine(...)` is a plain `add nsw` before `opt`.
+- **Machine code.** In the one disassembly read (the shipped `--profile
+  speed` binary at 825f2acb), the aggregate ops leave no instruction behind:
+  each unrolled copy of the loop body is `test $0x1; jne` to an out-of-line
+  `mov $0xffff; jmp back`, then the `Ok` path's `shr`, `add` and `movzwl`.
+  What stays beyond Rust's code is one `lea` and one `dec` in the first copy,
+  where Rust uses a single `lea` with a negative offset, and the block layout
+  `Err` takes (named in the reproduction above).
+
+So the only ops a codegen change in `src/codegen/result.ts` can remove are
+the five aggregate ones. They cost nothing after ISel, but they do cost in
+the loop-size estimate below.
+
+### #3567: why Rust unrolls five times and Nish twice
+
+The factor comes from the target CPU, not from Nish's ops. The unroller's
+threshold and its runtime-unroll preferences are per subtarget:
+
+- `opt -O3 -mcpu=x86-64` on Nish's LTO module unrolls twice;
+  `-mcpu=emeraldrapids` (this host's `native`) unrolls five times.
+- rustc with `-C target-cpu=x86-64` unrolls twice; with `native`, five
+  times.
+
+Loop sizes, read from a sweep of the partial-unroll threshold T in steps of
+2, with the factor taken from `-pass-remarks=loop-unroll` (opt 18 has no
+`-debug-only` here):
+
+- Nish, under opt 18.1.3: `opt -mtriple=x86_64-pc-linux-gnu -mcpu=x86-64
+  -unroll-partial-threshold=T -passes='lto-pre-link<O3>'` on the
+  `--profile speed` `.ll`. Shape A is the same on its `.ll` (below).
+- Rust, under rustc's own LLVM 22.1.6 (opt 18 cannot read rustc's IR):
+  `rustc -C opt-level=3 -C target-cpu=x86-64 -C
+  llvm-args=-unroll-partial-threshold=T -C remark=loop-unroll`.
+
+| side | LoopSize | no unroll | x2 | x4 | x5 | x8 | at T = 120 |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| Nish, shipped | 14 | T ≤ 24 | T 26–48 | T 50–60 | T 62–96 | T 98–120 | x8 |
+| Nish, shape A | 13 | T ≤ 22 | T 24–44 | T 46–56 | T 58–88 | T 90–100 | x10 |
+| Rust | 11 | T ≤ 18 | T 20–36 | T 38–46 | T 48–72 | T 74–76 | x10 |
+
+The sweep's largest T is 120. Above x5 it was sampled, not stepped by 2:
+Nish at 98, 100 and 120, shape A at 90, 92, 100 and 120, Rust at 74, 76,
+100 and 120.
+
+Every row fits one rule: the count is ⌊(T − 2)/(LoopSize − 2)⌋, lowered
+until it divides the trip count. The trip count is 200,000,000 = 2⁹ · 5⁸,
+so no multiple of 3 is picked, nor 7, and a computed 3 runs as 2 (Nish at
+T = 48, Rust at T = 36, shape A at T = 44). This rule is inferred from the sweep; it
+was not checked against LLVM 18's `LoopUnrollPass` source. The LoopSize is
+the value that makes the rule reproduce every swept T.
+
+**The generic threshold.** It was not read from the source or the TTI. Its
+range follows from the x2 both sides get at `-mcpu=x86-64`: Nish's row puts
+it in T 26–49 and Rust's in T 20–37. Both hold together for T0 in 26–37,
+if both LLVM versions use the same generic threshold, which was not checked.
+Reaching x4 at T0 needs (T0 − 2)/(LoopSize − 2) ≥ 4, so a LoopSize of at
+most 8 (T0 = 26) to 10 (T0 = 37). Rust's loop, which has no aggregate ops,
+is 11. Removing Nish's aggregate ops alone would likely still leave x2.
+
+**How LoopSize costs the aggregate ops.** Not one unit each. The loop body
+just before `LoopUnrollPass` (`-print-before=loop-unroll
+-filter-print-funcs=main`) has five aggregate ops in the shipped build
+(two `insertvalue`, one `select { i1, i32, i32 }`, two `extractvalue`) and
+19 lines in all, counting the two phis and the `br`. Shape A's has two (one
+`select` of two constant aggregates and one `extractvalue`) and an extra
+`xor`, in 16 lines. Three fewer IR instructions lower the LoopSize by one,
+14 to 13. The per-op cost the TTI gives each of them was not read.
+
+The unroll factor does not decide the order at either target. At
+`-mcpu=x86-64` both sides unroll twice and Nish is faster (129 ms against
+289 ms). Tuned for this host, both unroll five times and Nish is slower
+(201 ms against 111 ms). Times are wall ms, 7 interleaved rounds
+under `taskset -c 3` on "Intel(R) Xeon(R) Processor @ 2.10GHz", spread
+being (max − min) / median. Counts are cachegrind over the 200M iterations.
+
+| binary | per iteration | unroll | median | spread |
+| --- | ---: | --- | ---: | ---: |
+| Nish shipped (`--profile speed`) | 8.00 | x2 | 129 ms | 15.5% |
+| the same `.ll` built again (A-vs-A) | | x2 | 127 ms | 7.9% |
+| Nish, `-march=native` (measurement only) | 7.60 | x5 | 201 ms | 21.9% |
+| Rust -O3 native | 7.40 | x5 | 111 ms | 12.6% |
+| Rust -O3 | 8.50 | x2 | 289 ms | 7.3% |
+
+The A-vs-A medians differ by 1.6%.
+
+- **Untuned Rust** loses on its loop, not on its count. Its first unrolled
+  copy tests the parity bit and takes the `-1` with a `cmovne` (`test
+  $1,%dl; mov $0xffff,%esi; cmovne %esi,%ecx`) before the `add` and `movzwl`
+  into the sum. That puts the `cmov` on the sum's dependent chain each
+  iteration; Nish's chain has no `cmov`. Cycles were not counted (`perf`
+  is not in this container), so the run gives only the times: 289 ms
+  against 129 ms.
+- **Nish tuned for the host** was built with the speed profile's clang
+  command plus `-march=native`, on the shipped `.ll` and the runtime. It
+  unrolls five times and folds the `dec` into `lea -k(%r15,%r14)`, but each
+  copy's `Err` still goes to an out-of-line `mov $0xffff; jmp` stub: two
+  taken jumps on an `Err` iteration, where Rust native has one (`Err` is the
+  fall-through of `je` and one `jmp merge`). It runs 1,520,291,948
+  instructions, 5% fewer than the shipped build, and is 56% slower
+  (201 ms against 129 ms).
+
+**`Err` is this bench's hot arm.** `half` answers `Err` exactly when
+`i + acc` is odd. After the first iteration it always is: `Err` makes
+`combine` answer −1, so `acc` falls by 1 as `i` rises by 1 and the sum's
+parity never changes. Every iteration but the first takes the arm both Nish
+builds lay out of line. The C3 count agrees: its `Err` path is 12
+instructions and its `Ok` path 13, and it runs 12.00 per iteration.
+
+**Open: the tuned Nish build is slower than the shipped one.** Same `.ll`,
+fewer instructions, 56% more time. The run does not explain it. Nothing
+here counted taken branches or cycles per build.
+
+**The leading hypothesis** for the gap to Rust native is the layout of
+`Err` under the host tuning: Rust native runs the hot `Err` arm as the
+fall-through of `je` with one `jmp merge`, and tuned Nish takes two jumps
+per copy to and from its stub. No build here had `Err` in line together
+with the 5x unroll, and B and C1 show that a layout edit in the `.ll` does
+not reach the binary, so this is not shown. Tests that would settle it:
+the tuned Nish build with `Err` expected (the hint shape above that runs
+7.00 per iteration), timed against tuned Nish and Rust native in one
+interleaved run; and taken-branch and cycle counts (`perf stat -e
+cycles,instructions,branches`) for each, on a host that has `perf`.
+
+Even if the hypothesis holds, the tuning is out of
+bounds here: #3567's bar is "Faster than or level with Rust native, with
+runtime checks on, no `-march` and no fast-math. Closing it needs a codegen
+change to the `Result` shape or its branch layout, not a hint or a flag."
+
+### #3567: the codegen shapes
+
+Five shapes of `src/codegen/result.ts`'s output, kept or rejected by the
+cachegrind count over the 200M iterations (`valgrind --tool=cachegrind
+--cache-sim=no`; per iteration = I refs / 200M). Each one is a hand edit of
+`bench/result.ts`'s `.ll` from `--profile speed` at 825f2acb, built with
+`scripts/build.sh X.ll runtime/runtime.c --profile speed`. Shape A was also
+built through the compiler, with the change made in `result.ts`. Every
+binary prints 15873. The shipped `.ll` built the same way runs
+1,600,260,424 (8.00).
+
+| Shape | where in `result.ts` | I refs | per iteration | kept |
+| --- | --- | ---: | ---: | --- |
+| shipped | | 1,600,260,424 | 8.00 | yes |
+| A: one payload slot for both arms | `armsForArm`, `armsForObject`, `unpackArms` | 2,900,260,432 | 14.50 | no |
+| B: `!prof` branch weights 1:2000 on the tag `br` in place of `llvm.expect.i1` | `emitDiscriminantTest` | byte-identical binary | 8.00 | no change |
+| C1: `half`'s `Ok` block laid before its `Err` block | `armsForArm`'s callers | byte-identical binary | 8.00 | no change |
+| C2: an `Err`-cold weight on the constructor's branch in `half`, and the hint | the constructor site | 2,600,260,439 | 13.00 | no |
+| C3: the constructor weight alone, no hint in `combine` | the constructor site | 2,400,260,440 | 12.00 | no |
+
+Each shape's edit to the shipped `.ll`, as a diff:
+
+- **A** writes `Ok` and `Err` to field 1 and never writes field 2. The
+  object form selects the payload by tag:
+
+  ```diff
+   if.then:
+  -  %2 = insertvalue { i1, i32, i32 } { i1 false, i32 undef, i32 undef }, i32 %n, 2
+  +  %2 = insertvalue { i1, i32, i32 } { i1 false, i32 undef, i32 undef }, i32 %n, 1
+  ...
+  -  %13 = extractvalue { i1, i32, i32 } %8, 2
+  +  %13 = extractvalue { i1, i32, i32 } %8, 1
+  ...
+  -  %22 = insertvalue { i1, i32, i32 } %17, i32 %21, 1
+  -  %23 = insertvalue { i1, i32, i32 } %22, i32 %19, 2
+  +  %sh = select i1 %16, i32 %21, i32 %19
+  +  %23 = insertvalue { i1, i32, i32 } %17, i32 %sh, 1
+  ```
+
+  `combine`'s `extractvalue … %r, 2` moves to field 1 the same way. It
+  removes one `insertvalue` lane, but the shared slot hands InstCombine
+  `select(odd, n, n >> 1)`, which it folds into a variable shift:
+  `n >> (odd ^ 1)` (`mov %r8d,%ecx; xor $1,%cl; shr %cl,%edx`). The loop is
+  still unrolled twice and runs about six more instructions per iteration.
+  The compiler build (2,900,260,432) matches the hand prototype
+  (2,900,260,420).
+- **B** replaces the hint in `combine` with the weight it lowers to:
+
+  ```diff
+  -  %9 = call i1 @llvm.expect.i1(i1 %8, i1 false)
+  -  br i1 %9, label %if.then, label %if.end
+  +  br i1 %8, label %if.then, label %if.end, !prof !{!"branch_weights", i32 1, i32 2000}
+  ```
+
+  It gives the same binary because `LowerExpectIntrinsic` already turns the
+  hint into that `!prof` before any pass that reads it. B gives the same
+  binary, so shape A built with B is shape A's binary.
+- **C1** moves `half`'s `if.end` (`Ok`) block above its `if.then` (`Err`)
+  block, with no other change (its values renamed `%h0`–`%h4`). It gives the
+  same binary: block placement reorders `half`'s arms after inlining,
+  whatever order the emitter writes.
+- **C2** is C1 with a weight on `half`'s parity test, and `combine`'s hint
+  kept:
+
+  ```diff
+  -  br i1 %1, label %if.then, label %if.end
+  +  br i1 %h1, label %if.then, label %if.end, !prof !{!"branch_weights", i32 1, i32 2000}
+  ```
+
+- **C3** is C2 with `combine`'s hint removed:
+
+  ```diff
+  -  %9 = call i1 @llvm.expect.i1(i1 %8, i1 false)
+  -  br i1 %9, label %if.then, label %if.end
+  +  br i1 %8, label %if.then, label %if.end
+  ```
+
+**C2 and C3** weight the branch where `half` builds the `Result`, so
+SimplifyCFG keeps it a branch and the tag becomes a phi of constants. The
+tag is then tested again in `combine`, which jump threading does not merge
+with the first test, and the loop is no longer unrolled (`inc` and
+`cmp $0xbebc200` on every iteration). C2 tests it with a branch, C3 with a
+`cmove`:
+
+```text
+C2                                     C3
+18e0: lea    (%rax,%rcx,1),%edx        18e0: lea    (%rax,%rdx,1),%edi
+18e3: test   $0x1,%dl                  18e3: test   $0x1,%dil
+18e6: jne    1907                      18e7: jne    1909
+18e8: movzwl %dx,%edx                  18e9: movzwl %di,%edi
+18eb: shr    $1,%edx                   18ec: shr    $1,%edi
+18ed: mov    $0x1,%dil                 18ee: mov    $0x1,%r8b
+18f0: test   $0x1,%dil                 18f1: test   $0x1,%r8b
+18f4: je     190f                      18f5: cmove  %ecx,%edi
+18f6: add    %eax,%edx                 18f8: add    %eax,%edi
+18f8: movzwl %dx,%eax                  18fa: movzwl %di,%eax
+18fb: inc    %ecx                      18fd: inc    %edx
+18fd: cmp    $0xbebc200,%ecx           18ff: cmp    $0xbebc200,%edx
+1903: jne    18e0                      1905: jne    18e0
+1905: jmp    1916 (loop exit)          1907: jmp    190e (loop exit)
+1907: xor    %edi,%edi (the Err arm)   1909: xor    %r8d,%r8d (the Err arm)
+1909: test   $0x1,%dil                 190c: jmp    18f1
+190d: jne    18f6
+190f: mov    $0xffff,%edx
+1914: jmp    18f6
+```
+
+Both `Ok` paths are 13 instructions. The `Err` paths differ: C2's runs
+`lea`, `test`, `jne`, then `xor`, `test`, `jne`, `mov`, `jmp` and the five
+from `add` on, 13 in all; C3's goes back into the loop at `18f1` after
+`xor` and `jmp`, where its `cmove` supplies the −1, 12 in all. Every
+iteration but the first is `Err` (above), so C2 runs 13.00 per iteration
+and C3 12.00.
+
+None of the five closes the gap. The aggregate ops are free after ISel,
+and the cost of removing them from the loop-size estimate is a fold that
+costs more than it saves (A). The layout shapes (B, C1) do not reach the
+binary, and weighting at the constructor (C2, C3) loses the unroll.
+
+### #3567: the headline gate run
+
+`taskset -c 3 node bench/run.mjs --interleaved --only
+fib,nbody,spectral,sieve,strbuild,vec3,result --rounds 7 --base
+build/base-nish --gate` (exit 0), on "Intel(R) Xeon(R) Processor @
+2.10GHz", pinned to CPU 3. Both sides are the compiler at `main`'s
+825f2acb: this branch changes no code, so the run records the row as
+`main` leaves it. The result row (A-vs-A band ±1.3%):
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 127.4 ms | 6.7% | | |
+| C -O3 | 518.9 ms | 17.2% | 0.246 | faster |
+| Rust -O3 | 279.9 ms | 7.9% | 0.455 | faster |
+| Rust -O3 native | 106.7 ms | 16.6% | 1.194 | slower |
+| Go | 687.9 ms | 4.5% | 0.185 | faster |
+| `--base` | 130.8 ms | 25.2% | 0.974 | faster |
+
+The `--base` "faster" is the same compiler on both sides, so it shows the
+host's noise (the base's spread is 25.2%), not a change.
 
 ## par-compute: slower than Rayon (1.043) and Rayon native (1.046)
 
@@ -874,12 +1498,12 @@ cachegrind:
 
 The kernels are the same count. The difference is the zero-fill of
 `new Array<f64>(n)` (`bench/par-compute.ts`), which the array emitter
-writes as a `memset` (`src/emit-arrays.ts`, the `NodeKind.New` branch).
+writes as a `memset` (`src/codegen/arrays.ts`, the `NodeKind.New` branch).
 Rust's twin gets its zeroed buffer from `calloc`. Timed with an
 `LD_PRELOAD` shim over five runs, the fill takes 12.7 to 14.6 ms, on the main
 thread before the tasks start. Page faults are equal on both sides.
 
-**Route (S6).** `src/emit-arrays.ts` drops the fill when every element is
+**Route (S6).** `src/codegen/arrays.ts` drops the fill when every element is
 written before any read. If proving that needs analysis outside S6's files,
 or a change to the runtime allocator, the row is escalated then.
 
@@ -1052,10 +1676,10 @@ There are 3,200,000 adds: 16 rounds × 4 tasks × 50,000. (27.0 − 15.5) ×
 3.2M is 36.8M, which matches the 36.5M whole-program difference from Rayon.
 Rust's loop increments its bin with one `lock incl`. Around the same
 `lock incl`, Nish's adds two `jo` overflow tests and reloads, on every add,
-`Job.bins`, the array (`src/emit-parallel.ts`, `loadField`), its length
-(`src/emit-arrays.ts`, `baseLength`), the data pointer (`elementPointer`)
+`Job.bins`, the array (`src/features/parallel/emit.ts`, `loadField`), its length
+(`src/codegen/arrays.ts`, `baseLength`), the data pointer (`elementPointer`)
 and `j.count`, and runs an index check. The chain is `emitAtomicBody`
-(`src/emit-parallel.ts`) → `checkedFieldElement` (`src/emit-arrays.ts`) →
+(`src/features/parallel/emit.ts`) → `checkedFieldElement` (`src/codegen/arrays.ts`) →
 `emitRangeCheck`, which is unconditional: it never consults the prover's
 proven-index set. The seq_cst `atomicrmw` stops LLVM from hoisting the
 loads. The bins share no cache line with other data: the array is 64-byte
@@ -1064,9 +1688,9 @@ aligned.
 That these instructions explain the time gap is a hypothesis; the count
 difference is measured.
 
-**Route (S6).** Let `src/bounds.ts` prove `v & 15 < 16` against
+**Route (S6).** Let `src/analysis/bounds.ts` prove `v & 15 < 16` against
 `new AtomicI32Array(16)` and emit a body that skips `emitRangeCheck` for a
-proven index (routed through `src/parallel.ts`), and mark the reloaded
+proven index (routed through `src/features/parallel/parallel.ts`), and mark the reloaded
 loads `!invariant.load` so they can leave the loop.
 
 ## json typed, citm_catalog.json: slower than simdjson full (2.47x)
@@ -1100,14 +1724,14 @@ decoder. One fact points away from the tokenizer: the tokenize citm row
 above passes the gate. Its gate columns are serde_json (0.79x) and
 serde_json native (0.77x); that table has no simdjson full row, and its
 1.07x against simdjson On-Demand is not a gate column. If so, the extra cost is in the decoder built on it:
-`JsonDecoder` (`std/json-typed.ts`) and the code `src/emit-json.ts` and
-`src/json-typed.ts` emit for each field. Nish already beats serde_json on
+`JsonDecoder` (`std/json-typed.ts`) and the code `src/features/json/emit.ts` and
+`src/features/json/typed.ts` emit for each field. Nish already beats serde_json on
 this row.
 
 **Route (S8).** S8's attribution todo profiles this row on a `-g` build,
 split per function, against the same-work columns. Its candidates are key
 matching, allocation per object and number conversion, in
-`src/emit-json.ts`, `src/json-typed.ts` or `std/json-typed.ts`. If the split
+`src/features/json/emit.ts`, `src/features/json/typed.ts` or `std/json-typed.ts`. If the split
 shows the tokenizer holds the cost (for example, the byte-at-a-time scan
 that simdjson's 64-byte SIMD stage 1 replaces), the change is S7's, in
 `std/json-tokenizer.ts`. Until the split, no fix is named.
@@ -1165,6 +1789,6 @@ each time. `itoa` writes four digits per iteration with no checks. The
 writer's state tracking in `std/json.ts` (`jsonWriterValueDue` and its bit
 stacks) adds about 28 instructions per integer.
 
-**Route.** Both files are outside S8's files: `src/emit-json.ts` could
+**Route.** Both files are outside S8's files: `src/features/json/emit.ts` could
 only route the calls elsewhere. The row is escalated above until a stage
 owns `std/bytes.ts`.

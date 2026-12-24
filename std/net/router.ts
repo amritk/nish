@@ -179,9 +179,9 @@ export class RouterLimits {
 
 /**
  * What only this module can make, so only `Router` builds a `RouteHandle`:
- * it is not exported, and its method keeps an object literal from standing
- * in for one, so `new RouteHandle(...)` elsewhere is refused at build time
- * (`tests/link/net_router_handle_` `forged`, `sealed`, `shaped`, `lookalike`).
+ * it is not exported, a class of its name elsewhere is another type, and its
+ * method refuses an object literal, so `new RouteHandle(...)` elsewhere is an
+ * error (`tests/link/net_router_handle_` `forged`, `sealed`, `shaped`, `lookalike`).
  * It stands in for a private constructor, which Nish accepts and ignores.
  */
 class RouteSeal {
@@ -472,7 +472,7 @@ export class Router {
    * @returns true once the step is bound, false for a step or a route the table does not hold
    */
   use(route: RouteHandle, step: i32): boolean {
-    // A caller contract (`src/caller-contract.ts`): no step id `step`
+    // A caller contract (`src/contracts/caller.ts`): no step id `step`
     // answers reaches `ROUTER_MAX_STEPS`.
     if (step < 0 || step >= ROUTER_MAX_STEPS) {
       panic(`Router.use: step ${step} is outside 0 to ${ROUTER_MAX_STEPS - 1}`)

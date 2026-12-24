@@ -1,0 +1,8 @@
+valid {"labels":{"a":"b"},"counts":{}}
+# labels
+valid {"labels":{"a":"b","c":"d"},"counts":{}}
+minProperties 10 {"labels":{},"counts":{}}
+maxProperties 10 {"labels":{"a":"","b":"","c":""},"counts":{}}
+# counts
+valid {"labels":{"a":"b"},"counts":{"n":1}}
+maxProperties 29 {"labels":{"a":"b"},"counts":{"n":1,"m":2}}

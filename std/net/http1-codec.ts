@@ -81,7 +81,7 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
-import { tryCopyBytes } from "nish/bytes"
+import { putDecimalI32, tryCopyBytes } from "nish/bytes"
 import { urlIsHostPort } from "nish/net/url"
 import {
   and,
@@ -2745,7 +2745,7 @@ const http1HexDigits = (len: i32): i32 => {
  * @returns the offset in `out` just past the chunk, or `HTTP1_NO_ROOM` when it does not fit
  */
 export const http1WriteChunk = (out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 => {
-  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  // A caller contract (`src/contracts/caller.ts`): each call proves the window.
   if (off < 0 || len < 0 || off > toI32(data.length) - len) {
     panic("http1WriteChunk: the window is outside the buffer")
   }
@@ -2826,7 +2826,7 @@ const http1PutChunk = (out: u8[], at: i32, data: readonly u8[], off: i32, len: i
  * @returns the chunk's bytes, framing included, in a fresh array the caller owns
  */
 export const http1Chunk = (data: u8[], off: i32, len: i32): u8[] => {
-  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  // A caller contract (`src/contracts/caller.ts`): each call proves the window.
   if (off < 0 || len < 0 || off > toI32(data.length) - len) {
     panic("http1Chunk: the window is outside the buffer")
   }
@@ -3095,20 +3095,6 @@ const http1PutStatusLine = (out: u8[], at: i32, limit: i32, status: i32): i32 =>
   return http1Past(end, 4)
 }
 
-/** Writes the decimal digits of `n`, which is not negative, at `out[at ..)`, likewise. */
-const http1PutDecimal = (out: u8[], at: i32, n: i32): i32 => {
-  const digits: i32 = http1DecimalDigits(n)
-  const end: i32 = http1Past(at, digits)
-  let v: i32 = n
-  // The digits are written last first, `out[k - 1]` each time.
-  for (let k: i32 = end; k > 0 && k > at && k <= toI32(out.length); k -= 1) {
-    const digit: i32 = v % 10
-    out[k - 1] = toU8(48 + digit)
-    v = v / 10
-  }
-  return end
-}
-
 /**
  * `http1ResponseHead`'s status line and header section, written into `out` at
  * `at` with nothing allocated: field names and values are octets (as
@@ -3124,7 +3110,7 @@ const http1PutDecimal = (out: u8[], at: i32, n: i32): i32 => {
  * fields among the caller's (a singleton, RFC 9110 §5.3), and a `date`
  * that is not field text on a final status, the only one it is sent on;
  * `HTTP1_NO_ROOM` when it is well formed but does not fit, the `Date` line
- * counted when it is sent. Either way `out` is untouched.
+ * counted when it is sent. Both are decided before the first byte is written.
  *
  * @param out the caller's buffer the head is written into
  * @param at where in `out` the head starts
@@ -3234,8 +3220,12 @@ export const http1WriteResponseHead = (
       u8x16(67, 111, 110, 116, 101, 110, 116, 45, 76, 101, 110, 103, 116, 104, 58, 32),
       "Content-Length: "
     )
-    end = http1PutDecimal(out, end, bodyLength)
-    end = http1PutCrlf(out, end)
+    // `need` counted the digits, so they fit: this return is unreachable, and would leave a partial head.
+    const digitsEnd: i32 = putDecimalI32(out, end, bodyLength)
+    if (digitsEnd < 0) {
+      return HTTP1_NO_ROOM
+    }
+    end = http1PutCrlf(out, digitsEnd)
   } else if (bodyLength === HTTP1_CHUNKED) {
     end = http1PutText(out, end, "Transfer-Encoding: chunked\r\n")
   }

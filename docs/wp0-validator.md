@@ -1,7 +1,7 @@
 # WP0: Phase 0 validator
 
 **Status: landed** before the first release (merged as `wp0/validator`,
-9069ef3). The validator is now `src/validator.ts`; the table of what it
+9069ef3). The validator is now `src/checker/validator.ts`; the table of what it
 refuses, with each message and the case that pins it, is
 [LANGUAGE.md: Forbidden constructs](LANGUAGE.md#forbidden-constructs-phase-0-validator),
 which is normative. This note keeps the reasoning.

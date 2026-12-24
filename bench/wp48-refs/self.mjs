@@ -35,13 +35,13 @@ import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, wri
  * its own (§5.7).
  */
 const MARKS = [
-  ["src/map.ts", "StringSet"],
-  ["src/symbols.ts", "Local"],
-  ["src/program.ts", "FunctionSig"],
-  ["src/panics.ts", "PanicSite"],
-  ["src/attributes.ts", "ParamStance"],
-  ["src/bounds.ts", "EntryFacts"],
-  ["src/interop-napi.ts", "ScalarReader"],
+  ["src/support/map.ts", "StringSet"],
+  ["src/checker/symbols.ts", "Local"],
+  ["src/checker/program.ts", "FunctionSig"],
+  ["src/analysis/panics.ts", "PanicSite"],
+  ["src/analysis/attributes.ts", "ParamStance"],
+  ["src/analysis/bounds.ts", "EntryFacts"],
+  ["src/interop/napi.ts", "ScalarReader"],
 ]
 
 const args = process.argv.slice(2)

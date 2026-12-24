@@ -79,8 +79,8 @@
  * and its one caller checks every precondition it names first.
  *
  *  That is what lets the compiler, natively, put each of those four calls behind
- *  a branch on the runtime's `nish_aes_hw` (`src/kernels.ts`, lowered in
- *  `src/emit.ts`): on a CPU with AES-NI and PCLMULQDQ, or the ARMv8 AES and
+ *  a branch on the runtime's `nish_aes_hw` (`src/features/simd/kernels.ts`, lowered in
+ *  `src/codegen/emit.ts`): on a CPU with AES-NI and PCLMULQDQ, or the ARMv8 AES and
  *  PMULL instructions, the call goes to a kernel in `runtime/runtime-aes.c` that
  *  does no bounds checks of its own; on any other CPU, under `NISH_AES=soft`, on
  *  wasm32 and under Node, the body here runs (WP38 S5, `docs/wp38-simd.md`). The
@@ -110,6 +110,7 @@
  */
 
 import { wipe } from "nish:secret"
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 
 /** The AES block, in bytes. */
 export const AES_BLOCK: i32 = 16
@@ -871,6 +872,14 @@ export const aesKey = (key: u8[]): AesKey | null => {
  * @returns `true` if `out` now holds the key; `false` if it was left as it was.
  */
 export const aesKeyInto = (key: u8[], out: AesKey): boolean => {
+  const entered: boolean = ditEnter()
+  const made: boolean = expandKeyBody(key, out)
+  ditLeave(entered)
+  return made
+}
+
+/** `aesKeyInto`, for it to run with data-independent timing on. */
+const expandKeyBody = (key: u8[], out: AesKey): boolean => {
   const length: i32 = toI32(key.length)
   if (length !== 16 && length !== 32) {
     return false
@@ -908,8 +917,10 @@ export const aesEncryptBlock = (key: AesKey, block: u8[]): u8[] | null => {
   if (!aesKeyUsable(key) || toI32(block.length) !== AES_BLOCK) {
     return null
   }
+  const entered: boolean = ditEnter()
   const out: u8[] = new Array<u8>(AES_BLOCK)
   aesEncryptOne(key, block, out)
+  ditLeave(entered)
   return out
 }
 
@@ -927,10 +938,12 @@ export const aesHeaderMask = (key: AesKey, sample: u8[]): u8[] | null => {
   if (!aesKeyUsable(key) || toI32(sample.length) !== AES_BLOCK) {
     return null
   }
+  const entered: boolean = ditEnter()
   const block: u8[] = new Array<u8>(AES_BLOCK)
   aesEncryptOne(key, sample, block)
   const mask: u8[] = new Array<u8>(5)
   aesCopyPrefix(mask, block, 5)
+  ditLeave(entered)
   return mask
 }
 
@@ -1296,6 +1309,7 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
   ) {
     return null
   }
+  const entered: boolean = ditEnter()
   // H's words, read where the length test above proves both.
   const hLo: u64 = h[1]
   const hHi: u64 = h[0]
@@ -1311,6 +1325,7 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
     aesStore64(out, length + 8, tag[1])
   }
   wipe(j0)
+  ditLeave(entered)
   return out
 }
 
@@ -1335,6 +1350,13 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   if (toI32(h.length) !== 2 || !aesKeyUsable(key) || toI32(iv.length) === 0 || total < AES_GCM_TAG_SIZE) {
     return null
   }
+  // `total` is an array length and at least a tag, so neither this nor the
+  // tag's second word at `length + 8` can leave the range of an `i32`.
+  const length: i32 = total - AES_GCM_TAG_SIZE
+  if (!aesGcmLengthFits(length)) {
+    return null
+  }
+  const entered: boolean = ditEnter()
   // Under H = 0 GHASH is zero for every input, so the tag E(K, J0) would
   // authenticate any ciphertext and AAD. Only a key built or edited by hand
   // has it (for one from `aesKey` the chance is 2^-128), and such a key opens
@@ -1343,12 +1365,6 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   const hLo: u64 = h[1]
   const hHi: u64 = h[0]
   const hashKeySet: u64 = ~ctEq(hHi | hLo, toU64(0))
-  // `total` is an array length and at least a tag, so neither this nor the
-  // tag's second word at `length + 8` can leave the range of an `i32`.
-  const length: i32 = total - AES_GCM_TAG_SIZE
-  if (!aesGcmLengthFits(length)) {
-    return null
-  }
   const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
   const tag: u64[] = new Array<u64>(2)
   aesGcmTag(tag, key, hHi, hLo, j0, aad, sealed, length)
@@ -1372,5 +1388,6 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   }
   // One wipe both paths reach, so the -O2 count sees it go missing.
   wipe(j0)
+  ditLeave(entered)
   return out
 }

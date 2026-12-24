@@ -6,7 +6,7 @@
 [LANGUAGE.md: `export` and `import`](LANGUAGE.md#export-and-import) and
 [`main`](LANGUAGE.md#main); the IR is in
 [IR_COOKBOOK.md](IR_COOKBOOK.md#modules-the-exporter). The code is
-`src/compilation.ts` (loading, binding, the symbol check) and `src/emit.ts`;
+`src/driver/compilation.ts` (loading, binding, the symbol check) and `src/codegen/emit.ts`;
 the goldens are `tests/cases/export_*`, `entry_main*`, and the whole programs
 under `tests/link/`.
 
@@ -116,6 +116,7 @@ so the facts stay keyed correctly. Still refused: two exported functions
 (NL3024/NL3025) or templates (NL3010), any clash under `--no-strict-exports`,
 where every function keeps its bare symbol (NL3026/NL3027,
 `tests/link/module_private_no_strict`), and two qualified symbols that collide.
+Since S3d the same holds for a private class or interface (NL3028, NL3013).
 
 ## Output files
 

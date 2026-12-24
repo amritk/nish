@@ -1,12 +1,13 @@
 ---
 name: WP73 — Brotli, measured first, then an encoder and br responses
-overview: There is no Brotli in std/ today, and HttpArena's json-comp profile scores a server's rate times (smallest body ÷ ours)². First measure gzip's levels against Brotli's qualities on json-comp's own bodies by that formula and record a go or no-go; only on a go build nish/compress/brotli at the qualities the figures pick and send br responses from nish/net/http-compress. A decoder for request bodies waits.
+overview: S1 measured a no-go on 2026-11-30 (#2531, docs/wp73-brotli.md §1), so S2 and S3 are closed as not planned and only the deferred S4 decoder stays open. There is no Brotli in std/ today, and HttpArena's json-comp profile scores a server's rate times (smallest body ÷ ours)². First measure gzip's levels against Brotli's qualities on json-comp's own bodies by that formula and record a go or no-go; only on a go build nish/compress/brotli at the qualities the figures pick and send br responses from nish/net/http-compress. A decoder for request bodies waits.
 spec: docs/wp73-brotli.md
 priority: 25
-labels: [ready]
+labels: [deferred]
 issue: 2034
 stages:
   - id: s1-measure
+    status: completed
     title: WP73 S1 — gzip's levels against Brotli's qualities on HttpArena's json-comp bodies, scored by its own formula, ending in a go or no-go
     goal: A bench in bench/brotli scores gzip at DEFLATE_FAST, DEFLATE_DEFAULT and DEFLATE_BEST and the reference Brotli at qualities 0 to 5, with its static dictionary and without, on json-comp's bodies by json-comp's formula, and records a go or no-go with the table in docs/BENCHMARKS.md.
     verification: node bench/brotli/run.mjs --rounds 5 prints every row decoded back byte for byte, the docs/BENCHMARKS.md table names its machine and commit, the verdict is in docs/wp73-brotli.md §1, and npm run lint, npm run lint:dead and node docs/check-links.mjs pass
@@ -14,23 +15,24 @@ stages:
     todos:
       - id: s1-bodies
         content: Write bench/brotli/bodies.mjs, building json-comp's bodies (/json/{count}?m= at its three pairs) from HttpArena's dataset at a pinned commit — see S1 — the bodies
-        status: pending
+        status: completed
       - id: s1-gzip-side
         content: Write bench/brotli/main.ts, compressing each body through the shipped HttpCompressor path at DEFLATE_FAST, DEFLATE_DEFAULT and DEFLATE_BEST into a reused buffer — see S1 — the two sides
-        status: pending
+        status: completed
       - id: s1-brotli-side
         content: Write bench/brotli/brotli.c against the system libbrotlienc at qualities 0 to 5, with the static dictionary and without — see S1 — the two sides
-        status: pending
+        status: completed
       - id: s1-run
         content: Write bench/brotli/run.mjs, building both sides, running five interleaved rounds, decoding every output with Node's zlib and scoring each row by json-comp's formula — see S1 — the score
-        status: pending
+        status: completed
       - id: s1-record
         content: Add the table to docs/BENCHMARKS.md and bench/brotli/README.md with machine and commit, and write the verdict into docs/wp73-brotli.md §1 — see S1 — the verdict
-        status: pending
+        status: completed
       - id: s1-close-out
         content: On a go, name the qualities and dictionary choice S2 builds; on a no-go, set json-comp's level in docs/wp71-httparena.md and close S2 and S3 as not planned — see S1 — the verdict
-        status: pending
+        status: completed
   - id: s2-encoder
+    status: cancelled
     title: WP73 S2 — nish/compress/brotli, an encoder at the qualities S1 picked (only if S1 says go)
     goal: Only if S1 recorded a go, std/compress/brotli.ts compresses into a caller's buffer at the qualities S1 picked, and every output decodes byte for byte under Node's reference decoder.
     verification: node tests/run.js std_brotli && node bench/brotli/run.mjs --rounds 5 && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
@@ -38,20 +40,21 @@ stages:
     todos:
       - id: s2-module
         content: Add std/compress/brotli.ts, an RFC 7932 encoder at S1's qualities into a caller-held buffer, with doc comments on every export — see S2 — the encoder
-        status: pending
+        status: cancelled
       - id: s2-dictionary
         content: Include the static dictionary only if S1's table shows it pays on json-comp's bodies — see S2 — the encoder
-        status: pending
+        status: cancelled
       - id: s2-tests
         content: Add tests/run.js std_brotli, decoding every output with zlib.brotliDecompressSync over S1's bodies, empty input, one byte, incompressible input and inputs past one window — see S2 — tests
-        status: pending
+        status: cancelled
       - id: s2-bench
         content: Add the nish encoder as a third side of bench/brotli and record its row beside the reference — see S2 — the encoder
-        status: pending
+        status: cancelled
       - id: s2-docs
         content: Update docs/guide/using-nish/compression.md, regenerate docs/reference, and add THIRD_PARTY_NOTICES.md if any google/brotli code is ported — see S2 — the encoder
-        status: pending
+        status: cancelled
   - id: s3-br-response
+    status: cancelled
     title: WP73 S3 — br as a response coding in nish/net/http-compress
     goal: A request offering br gets a br response from HttpCompressor when its q-values and the program's preference choose it, after S2's encoder lands.
     verification: node tests/run.js std_http_compress && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
@@ -59,23 +62,26 @@ stages:
     todos:
       - id: s3-offer
         content: Add HTTP_OFFER_BR and HTTP_CODING_BR to std/net/http-compress.ts and choose by q-value then program preference in httpAcceptEncoding — see S3 — br responses
-        status: pending
+        status: cancelled
       - id: s3-compressor
         content: Send Content-Encoding br from HttpCompressor through S2's encoder — see S3 — br responses
-        status: pending
+        status: cancelled
       - id: s3-tests
         content: Extend tests/link/std_http_compress with br round trips decoded by Node and q-value negotiation between gzip and br — see S3 — br responses
-        status: pending
+        status: cancelled
       - id: s3-docs
         content: Update docs/guide/using-nish/compression.md and the scope and findings of docs/security/compress.md with its docs/security/README.md row — see S3 — br responses
-        status: pending
+        status: cancelled
   - id: s4-decoder
     title: WP73 S4 — a Brotli decoder for request bodies, under a decompression-bomb limit
     goal: A request body sent with Content-Encoding br is decoded under the decompression-bomb limit of WP43's stage (#1931), with its security record.
-    verification: node tests/run.js std_brotli && node tests/run.js std_http_compress && node scripts/security-scope.mjs && npm run lint
+    verification: node tests/run.js std_brotli && node tests/run.js std_http_compress && node scripts/rfc-specs.mjs && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     labels: [deferred]
     issue: 2038
     todos:
+      - id: s4-spec
+        content: Land RFC 7932's vector spec first (contracts/rfc7932-brotli.json, specs/rfc7932-brotli.md, test/spec/rfc7932-brotli.ts pinning its hash) and run vector spec check and mutate on it, before any decoder code — see S4 — spec first
+        status: pending
       - id: s4-decode
         content: Add a decoder to std/compress/brotli.ts that writes into a caller's buffer and stops at the caller's output limit — see S4 — the decoder
         status: pending
@@ -98,6 +104,12 @@ stages:
 ## Approach
 
 Measure before building. An encoder is a large module (and, with the static dictionary, 122,784 bytes of read-only data in every binary that imports it), so it is built only if `json-comp`'s own formula says a Brotli quality beats gzip's best level by more than the noise band. S2 and S3 wait on that verdict; S4 waits on a client that sends `br` bodies.
+
+## Status
+
+**S1 is done: no-go.** [#2531](https://github.com/amritk/nish/pull/2531) (squash commit `d1339620`) added `bench/brotli/` and recorded the verdict on 2026-11-30 in [docs/wp73-brotli.md §1](../../docs/wp73-brotli.md#1-measured-first-s1): Brotli's best quality, q0, scored 17,610 against gzip `DEFLATE_FAST`'s 18,442, inside the 2,341 band, so json-comp keeps gzip at `DEFLATE_FAST`. S2 (#2036) and S3 (#2006) are closed as not planned on that result; the S2 and S3 sections below are kept as the record of what a go would have built. Only S4 (#2038, deferred) is open.
+
+The S1 band was the spread of five rounds' scores, not an A-vs-A pair of identical sides; a rerun that revisits the verdict (a new libbrotlienc, a new profile) adds a gzip-against-itself row so the band is A-vs-A, as `docs/BENCHMARKS.md`'s rules now ask.
 
 ## WP73 S1 — gzip's levels against Brotli's qualities on HttpArena's json-comp bodies, scored by its own formula, ending in a go or no-go
 
@@ -163,9 +175,17 @@ Spec: [§3](../../docs/wp73-brotli.md#3-br-in-nishnethttp-compress-s3). Waits on
 
 **Deferred** until a client or profile sends `br` request bodies; none of HttpArena's profiles does. Spec: [§4](../../docs/wp73-brotli.md#4-stages).
 
+With S2 not built, S4 is the first stage to add `std/compress/brotli.ts`, so it carries what S2 would have: the module's doc comments, its guide entry and `docs/reference/`, and the notice for any ported google/brotli code.
+
+### S4 — spec first
+
+`std/compress/brotli.ts` implements RFC 7932, so it lands spec-first ([`contracts/README.md`](../../contracts/README.md)): the RFC's vector spec, its `specs/rfc7932-brotli.md` and a `test/spec/rfc7932-brotli.ts` pinning the contract's hash land before the decoder code, `vector spec mutate --base <a ref without the module>` runs on the contract with each allowed survivor in `contracts/rfc7932-brotli.survivors.json`, and `node scripts/rfc-specs.mjs` passes. `scripts/rfc-unspecified.txt` has no 7932 line and gets none.
+
 ### S4 — the decoder
 
-- A decoder in `std/compress/brotli.ts` that writes into a caller's buffer and stops at the caller's output limit, answering a negative code for every malformed, truncated or over-limit stream and never panicking.
+- A decoder in `std/compress/brotli.ts` that writes into a caller's buffer and stops at the caller's output limit. It answers a `Result` (or an error code the caller must read) for every malformed, truncated, over-limit or out-of-window stream, and reaches no panic site: it is untrusted input, so `--deny-panics` builds it, and every access is guarded or proven by `src/analysis/bounds.ts`.
+- **It allocates nothing per call** on a warm path: its window and Huffman tables live in a decoder the caller holds and reuses. The PR names the `tests/run.js` check that fails when a per-call allocation comes back, and names any path that still allocates (a computed error message).
+- **The static dictionary is the decoder's cost.** RFC 7932 streams may reference it, so a conforming decoder carries all 122,784 bytes; the PR records the growth in `.text`/`.rodata` of a program that imports it, and only programs that import `nish/compress/brotli` pay it.
 - Request bodies with `Content-Encoding: br` decoded under the decompression-bomb limit WP43's stage (#1931) sets for gzip and deflate.
 - A decoder reads a peer's bytes, so it lands with its findings in `docs/security/compress.md` (scope, each finding fixed with a before/after test or recorded open) and its index row: a bomb past the limit, a truncated stream, a malformed one, and a stream referencing past the window.
 
@@ -181,6 +201,7 @@ Spec: [§3](../../docs/wp73-brotli.md#3-br-in-nishnethttp-compress-s3). Waits on
 | Stage | What | Where |
 | --- | --- | --- |
 | S1 | every bench output decodes back byte for byte | `bench/brotli/run.mjs` |
+| S4 | RFC 7932 vector spec: `check` and `mutate` | `contracts/rfc7932-brotli.json`, `test/spec/rfc7932-brotli.ts` |
 | S2 | reference decoder over bodies and edge inputs; too-small buffer negative | `tests/run.js` `std_brotli`, `tests/link/` |
 | S3 | `br` round trips and q-value negotiation | `tests/link/std_http_compress` |
 | S4 | bomb, truncated, malformed and out-of-window streams | `tests/run.js` `std_brotli`, `tests/link/` |

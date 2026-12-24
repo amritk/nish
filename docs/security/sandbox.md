@@ -15,10 +15,10 @@ functions rather than lines, so it has no `file:line` anchors to move.
 | --- | --- |
 | `runtime/runtime-sandbox.c` | `nish_sandbox` (the seven steps), `nish_sandbox_check`, `nish_sb_drop_capabilities`, `nish_sb_landlock`, `nish_sb_granted`, `nish_sb_scope`, `nish_sb_rule`, `nish_sb_seccomp` and its syscall tables; `nish_sb_keep_marks` and `nish_sb_spawn_open`, the spawn-target check, and `nish_sb_spawn_once`, `nish_sb_supervisor`, `nish_sb_spawner`, `nish_sb_start`, `nish_sb_answer`, `nish_sb_lift` and `nish_sb_refuse_spawn`, the one exec a spawn's subtree is held to (SBX-1); the non-Linux stubs |
 | `runtime/runtime-net.c`, `runtime/runtime-uring.c` | step 5, the rings made before the filter (WP63 S3): `nish_net_ring_premake`, `nr_slots` and `nr_open`'s latch on a pooled failure; `nish_uring_premake`, `nish_uring_pooled`, `ur_make_ring`, `ur_restrict`, `ur_ops_ok`, `ur_pool` and `ur_add_ring`'s pool path. The io_uring side of those rings, what a restricted ring still reaches in the kernel, is [net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md)'s |
-| `src/attributes.ts`, `src/manifest.ts` | the ring fact: `listenFlagsValue`, `listenFlagsMayRing` and `FunctionFacts.ringListen`, carried by `relaxEdge`, which say whether `main` can reach `tcpListenFlags` with `NET_LISTEN_RING`; `netRingsAt`, the position NL3058 names |
-| `src/emit.ts` | the wrapper: `@.sandbox.apply`, its `.preinit_array` entry kept by `@llvm.used`, the call of `@nish_sandbox_check` first in `@main`, and the scope constants `@.sandbox.read`, `@.sandbox.write` and `@.sandbox.exec` (`sandboxDirs`) |
-| `src/compile.ts`, `src/options.ts` | the flag, its modes, and the refusals: darwin (NL3044), `--emit-napi`, `--emit-napi-async`, `--emit-ts`, `--emit-ast`, `--emit-checked`, `--fix`, two modes at once, an entry with no `main`; the scopes (`capabilityListMask`, `capabilityScopes`): which are accepted, and each directory's resolution |
-| `src/compilation.ts` | `sandboxWidened`, the widening of an `ffi` main by the policy's grants (open question 13); `narrowSandbox`, the scopes and the exec allowlist taken from a dependency's grant arguments, and the `//` mark on an interpreter the grant does not name (WP37 §2a, WP40 §2a); `readNetRings` (NL3058) and `sandboxNetRings`, the ring count `nish_sandbox` takes last: `nish.netRings` (1 to 64, default 1) when `main` reaches `net` and the ring bit, else 0 |
+| `src/analysis/attributes.ts`, `src/driver/manifest.ts` | the ring fact: `listenFlagsValue`, `listenFlagsMayRing` and `FunctionFacts.ringListen`, carried by `relaxEdge`, which say whether `main` can reach `tcpListenFlags` with `NET_LISTEN_RING`; `netRingsAt`, the position NL3058 names |
+| `src/codegen/emit.ts` | the wrapper: `@.sandbox.apply`, its `.preinit_array` entry kept by `@llvm.used`, the call of `@nish_sandbox_check` first in `@main`, and the scope constants `@.sandbox.read`, `@.sandbox.write` and `@.sandbox.exec` (`sandboxDirs`) |
+| `src/compile.ts`, `src/driver/options.ts` | the flag, its modes, and the refusals: darwin (NL3044), `--emit-napi`, `--emit-napi-async`, `--emit-ts`, `--emit-ast`, `--emit-checked`, `--fix`, two modes at once, an entry with no `main`; the scopes (`capabilityListMask`, `capabilityScopes`): which are accepted, and each directory's resolution |
+| `src/driver/compilation.ts` | `sandboxWidened`, the widening of an `ffi` main by the policy's grants (open question 13); `narrowSandbox`, the scopes and the exec allowlist taken from a dependency's grant arguments, and the `//` mark on an interpreter the grant does not name (WP37 §2a, WP40 §2a); `readNetRings` (NL3058) and `sandboxNetRings`, the ring count `nish_sandbox` takes last: `nish.netRings` (1 to 64, default 1) when `main` reaches `net` and the ring bit, else 0 |
 | `runtime/runtime-os.c` | `nish_spawn_sandboxed` and its call in `nish_spawn_start`: the spawn handed to the sandbox whole under an exec allowlist, and its error |
 | `runtime/runtime-parallel.c` | `nish_cpu_prime` and the ceiling `nish_cpu_count` clamps to, step 1 |
 | `runtime/nish.h` | the declarations of `nish_sandbox`, `nish_sandbox_check`, `nish_cpu_prime` and `nish_spawn_sandboxed` |
@@ -85,10 +85,12 @@ first as well, and the program then refuses to run (§3, §7).
 
 - descriptors open before the call, and any it receives over `SCM_RIGHTS`
   (from Linux 6.7 the kernel refuses to send an io_uring descriptor that
-  way; one inherited across `exec` still arrives, and the filter refuses
-  `io_uring_enter` on it, and the `close`, `dup2` and `dup3` that would put
-  it at a premade ring's number,
-  [NURING-36](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md));
+  way; one inherited across `exec` still arrives. Without `process.spawn`
+  the filter refuses `io_uring_enter` on it, and the `close`, `dup2` and
+  `dup3` that would put it at a premade ring's number,
+  [NURING-36](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md);
+  with `net` and `process.spawn` granted it refuses none of these, see
+  Limits);
 - of `/proc/self`, what needs no open: `stat` and `readlink` on its
   entries, and descriptors to it already open; opening its files needs
   `fs.read` (open question 6);
@@ -101,9 +103,11 @@ first as well, and the program then refuses to run (§3, §7).
 - the metadata reads of §4: `stat`, `lstat`, `statx`, `readlink`, `access`,
   `getxattr`, `listxattr`, `file_getattr`, `O_PATH`, `chdir`, `inotify` and
   `fanotify`;
-- io_uring, when both `net` and `process.spawn` are granted; with `net`
-  without `process.spawn`, `io_uring_enter` only on the descriptor numbers
-  of the rings step 5 made (the filter compares `args[0]` with each; with
+- io_uring, when `net`, `process.spawn` and the whole of `fs.write` are all
+  granted; with `net` and `process.spawn` and `fs.write` withheld or scoped,
+  `io_uring_enter` on any descriptor, but no ring made or registered after
+  step 5 (`EPERM`); with `net` without `process.spawn`, `io_uring_enter` only
+  on the descriptor numbers of the rings step 5 made (the filter compares `args[0]` with each; with
   none made, `io_uring_enter` kills like the other two), each ring
   restricted to ACCEPT, RECV, SEND, CLOSE, ASYNC_CANCEL and NOP, with no
   SQE flag but FIXED_FILE, BUFFER_SELECT and CQE_SKIP_SUCCESS, and no
@@ -122,7 +126,9 @@ first as well, and the program then refuses to run (§3, §7).
   a `fs.read=<dir>` scope notwithstanding;
 - inside an `fs.write=<dir>` scope, nothing more than outside it of the
   metadata writes: `chmod`, `chown`, `utimensat`, `file_setattr` and the
-  extended-attribute writes still answer `EPERM` there (open question 1);
+  extended-attribute writes still answer `EPERM` there (open question 1), and
+  so do `io_uring_setup` and `io_uring_register`, as they do without
+  `fs.write`;
 - beneath a scope, everything under the directory as the binary opens it at
   start, not as the compiler resolved it (see Limits), including a directory
   later moved or bind-mounted beneath it;
@@ -139,7 +145,8 @@ one of these:
   `open_by_handle_at` walks past path rules, but it needs
   `CAP_DAC_READ_SEARCH`, which step 3 drops.
 - **Processes:** the `process.spawn` row, `clone3`'s `ENOSYS` and the
-  io_uring rows: no ring can be made or registered without `process.spawn`,
+  io_uring rows: no ring can be made or registered without `process.spawn`
+  and the whole of `fs.write`,
   and a premade ring refuses every opcode that opens, reads, writes or
   messages another ring. A module that loads one (`finit_module`) is refused `EPERM`
   after step 3. `bpf` is refused `EPERM` where
@@ -193,7 +200,8 @@ constructor, and applies, in order:
    on each listed file alone. A directory scope is resolved by the compiler
    and refused there unless it is a directory, so dropping `O_DIRECTORY`
    widens no scope the command line can name.
-5. Unless both `net` and `process.spawn` are granted, the premade rings: with
+5. Unless `net`, `process.spawn` and the whole of `fs.write` are all granted
+   (`fs.write=<dir>` is not the whole), the premade rings: with
    `net` and a sixth operand above 0, `nish_net_ring_premake` makes that many
    io_uring rings, each set up `IORING_SETUP_R_DISABLED`, then
    `IORING_REGISTER_RESTRICTIONS` (the six opcodes and three flags above),
@@ -202,7 +210,7 @@ constructor, and applies, in order:
    `NET_LISTEN_RING` takes them; a ring that fails is closed, the process
    serves without rings for good, and `netRingState` answers that step's
    errno. A failure here never exits: a ring is an optimisation, and the
-   fallback is the unsandboxed path's. With both granted, a listener makes
+   fallback is the unsandboxed path's. With all three granted, a listener makes
    its rings itself, as it does unsandboxed.
 6. A seccomp denylist (open question 4), `SECCOMP_FILTER_FLAG_TSYNC`:
    - an architecture other than the build's kills, and on x86-64 a number with
@@ -220,7 +228,11 @@ constructor, and applies, in order:
      `io_uring_setup` and `io_uring_register` kill, and `io_uring_enter`,
      the one call a premade ring needs, is let through only when its first
      argument is one of the descriptors step 5 wrote back, and kills
-     otherwise, or always when no ring was made; with both, none kills;
+     otherwise, or always when no ring was made; with both, none kills, but
+     without `fs.write`, or with it only beneath directories,
+     `io_uring_setup` and `io_uring_register` answer `EPERM`, so the next
+     rule holds for io_uring too. `EPERM` rather than a kill, so a child
+     that would use io_uring goes on with ordinary calls (SBX-3);
    - without `fs.write`, or with it only beneath directories: the mode,
      owner, times and extended-attribute writes, and `file_setattr` (469),
      answer `EPERM`;
@@ -247,9 +259,9 @@ counted. Three findings are counted, and all three are fixed:
 
 | ID | Severity | Where | What must hold | Status |
 | --- | --- | --- | --- | --- |
-| SBX-1 | High | `narrowSandbox` in `src/compilation.ts`, `nish_sandbox`, `nish_sb_spawn_open` and `nish_sb_spawn_once` in `runtime/runtime-sandbox.c`, `nish_spawn_start` in `runtime/runtime-os.c` | Under `--sandbox`, a dependency granted `process.spawn=<program>` must run only that program. | **Fixed, in two parts.** The exec allowlist must grant EXECUTE on each granted program's ELF interpreter (`PT_INTERP`, e.g. `/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2`) and `#!` interpreter, which the kernel needs to start it. Before the fix that loader was a spawn target too: `spawnSync([loader, "/bin/echo", "x"])` was an allowed `execve`, the loader then opened `/bin/echo` under `process.spawn`'s READ_FILE on `/` and mapped it, and Landlock checks EXECUTE at `execve` and open-for-exec, not at `mmap`, so any program ran. Now `narrowSandbox` writes an interpreter the grant does not name with a second leading `/` (`//usr/lib/...`), the same file to Landlock's `O_PATH` open; `nish_sandbox` records each marked entry's `(st_dev, st_ino)` before it confines the process and sets `nish_spawn_sandboxed`. Every spawn then resolves `argv[0]` as `posix_spawnp` would, opens it `O_PATH`, refuses (`EACCES`) a file whose identity is a marked entry's, and otherwise execs that same open file through `/proc/self/fd/N`, so the file checked is the file run: a rename or symlink swap between the check and the `execve` cannot substitute the loader. An interpreter the grant also names (`process.spawn=sh` beside a script) stays unmarked and spawnable. Before/after: `sandbox dependency grants: a granted program's ELF loader is refused as a spawn target (SBX-1)` (sandboxed the spawn returns `-1`; the same build without `--sandbox` runs `echo`), `sandbox dependency grants: a second name for the loader is refused too (SBX-1)`, `sandbox dependency grants: a granted #! script runs and its interpreter is refused as a spawn target (SBX-1)` and `sandbox dependency grants: a program the grant names stays spawnable when it is also another's interpreter (SBX-1)` in `tests/run.js`. **The second part.** That first fix (#1447) kept the loader from the Nish program's own spawns and from nothing below them: Landlock's EXECUTE on the loader holds for the whole process tree, since the kernel needs it to start the granted program, so a granted program that executes a path from its arguments reached it all the same. With `process.spawn=find` granted, `spawnSync(["find", ".", "-maxdepth", "0", "-exec", loader, "/any/binary", ";"])` ran the binary, and `env`, `xargs`, `nice`, `timeout` and `nohup` do the same; SBX-1 was recorded Fixed while this stayed open. Now every spawn under an exec allowlist is held by the kernel to one exec: `nish_sb_spawn_once` runs it on two threads of its own, the spawner installs a seccomp filter that sends `execve` and `execveat` to a user-notification listener (and answers a request for a second listener `EBUSY`) and calls `posix_spawn`, so the child inherits the filter; the supervisor answers the first notification, the child's own exec of the granted program, with "continue" and closes the listener, after which the kernel answers every exec in that child's subtree `ENOSYS`. The supervisor does the identity check and holds the target, the listener and its pipe in a descriptor table of its own (`unshare(CLONE_FILES)`), so no other thread of the program can close or replace one of them between the check and the exec. **The descriptors the child's file actions name.** Those actions are numbers: `dup2(source, base + k)` for the descriptors a builtin passes, and opens onto 1 and 2. A descriptor the hold makes takes the lowest free number, which would be a source another thread closed after the builtin read it, or 0, 1 or 2 where the program closed them, and the child would then be handed the listener or the pipe in place of the file the Nish code named. Three rules close that for every descriptor the hold makes, not one of them: (1) right after `unshare`, before it makes anything, the supervisor checks that each source is open in the private table, and refuses the spawn (`EBADF`) if one is not, so a source that is open is the caller's own and no later allocation can take its number; (2) every descriptor the hold makes (both pipe ends, the listener, the target) is moved by `nish_sb_lift` to `base + n + 3` or above, past every number the actions read from 0, 1 and 2 or write, before any child exists; (3) both pipe ends are moved before either is tested, so the refusal line is never written to stderr while one of them sits on 2. The private table ends with the two threads, so nothing is left to close. Pinned by `sandbox dependency grants: a program granted to <builtin> is started with no descriptor of the sandbox's, stdin and stderr closed (SBX-1)` for `spawnSync`, `spawnPiped`, `spawnPipedWithin`, `spawnWithFds` and `spawn`, which run with 0 and 2 closed and count the non-file descriptors the child holds, the same with and without `--sandbox`; the race with another thread's close is not made deterministic by any test and rests on rule (1), listed under the branches the tests do not reach. Before/after, each against the same build without `--sandbox`, where the ungranted program runs: `sandbox dependency grants: a program granted to <builtin> cannot hand the loader an ungranted binary (SBX-1)` for each of `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawnPipedWithin`, `spawnWithFds` and `spawn`; `sandbox dependency grants: a granted find cannot hand the loader an ungranted binary (SBX-1)` and the same for `env`; `sandbox dependency grants: a granted program cannot exec another granted program (SBX-1)`; `sandbox dependency grants: a granted program cannot exec itself again (SBX-1)`; and `sandbox dependency grants: a spawn whose child dies before its exec answers the error and does not hang (SBX-1)`. What the hold costs is under Limits. |
+| SBX-1 | High | `narrowSandbox` in `src/driver/compilation.ts`, `nish_sandbox`, `nish_sb_spawn_open` and `nish_sb_spawn_once` in `runtime/runtime-sandbox.c`, `nish_spawn_start` in `runtime/runtime-os.c` | Under `--sandbox`, a dependency granted `process.spawn=<program>` must run only that program. | **Fixed, in two parts.** The exec allowlist must grant EXECUTE on each granted program's ELF interpreter (`PT_INTERP`, e.g. `/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2`) and `#!` interpreter, which the kernel needs to start it. Before the fix that loader was a spawn target too: `spawnSync([loader, "/bin/echo", "x"])` was an allowed `execve`, the loader then opened `/bin/echo` under `process.spawn`'s READ_FILE on `/` and mapped it, and Landlock checks EXECUTE at `execve` and open-for-exec, not at `mmap`, so any program ran. Now `narrowSandbox` writes an interpreter the grant does not name with a second leading `/` (`//usr/lib/...`), the same file to Landlock's `O_PATH` open; `nish_sandbox` records each marked entry's `(st_dev, st_ino)` before it confines the process and sets `nish_spawn_sandboxed`. Every spawn then resolves `argv[0]` as `posix_spawnp` would, opens it `O_PATH`, refuses (`EACCES`) a file whose identity is a marked entry's, and otherwise execs that same open file through `/proc/self/fd/N`, so the file checked is the file run: a rename or symlink swap between the check and the `execve` cannot substitute the loader. An interpreter the grant also names (`process.spawn=sh` beside a script) stays unmarked and spawnable. Before/after: `sandbox dependency grants: a granted program's ELF loader is refused as a spawn target (SBX-1)` (sandboxed the spawn returns `-1`; the same build without `--sandbox` runs `echo`), `sandbox dependency grants: a second name for the loader is refused too (SBX-1)`, `sandbox dependency grants: a granted #! script runs and its interpreter is refused as a spawn target (SBX-1)` and `sandbox dependency grants: a program the grant names stays spawnable when it is also another's interpreter (SBX-1)` in `tests/run.js`. **The second part.** That first fix (#1447) kept the loader from the Nish program's own spawns and from nothing below them: Landlock's EXECUTE on the loader holds for the whole process tree, since the kernel needs it to start the granted program, so a granted program that executes a path from its arguments reached it all the same. With `process.spawn=find` granted, `spawnSync(["find", ".", "-maxdepth", "0", "-exec", loader, "/any/binary", ";"])` ran the binary, and `env`, `xargs`, `nice`, `timeout` and `nohup` do the same; SBX-1 was recorded Fixed while this stayed open. Now every spawn under an exec allowlist is held by the kernel to one exec: `nish_sb_spawn_once` runs it on two threads of its own, the spawner installs a seccomp filter that sends `execve` and `execveat` to a user-notification listener (and answers a request for a second listener `EBUSY`) and calls `posix_spawn`, so the child inherits the filter; the supervisor answers the first notification, the child's own exec of the granted program, with "continue" and closes the listener, after which the kernel answers every exec in that child's subtree `ENOSYS`. The supervisor does the identity check and holds the target, the listener and its pipe in a descriptor table of its own (`unshare(CLONE_FILES)`), so no other thread of the program can close or replace one of them between the check and the exec. **The descriptors the child's file actions name.** Those actions are numbers: `dup2(source, base + k)` for the descriptors a builtin passes, and opens onto 1 and 2. A descriptor the hold makes takes the lowest free number, which would be a source another thread closed after the builtin read it, or 0, 1 or 2 where the program closed them, and the child would then be handed the listener or the pipe in place of the file the Nish code named. Three rules close that for every descriptor the hold makes, not one of them: (1) right after `unshare`, before it makes anything, the supervisor checks that each source is open in the private table, and refuses the spawn (`EBADF`) if one is not, so a source that is open is the caller's own and no later allocation can take its number; (2) every descriptor the hold makes (both pipe ends, the listener, the target) is moved by `nish_sb_lift` to `base + n + 3` or above, past every number the actions read from 0, 1 and 2 or write, before any child exists; (3) both pipe ends are moved before either is tested, so the refusal line is never written to stderr while one of them sits on 2. The private table ends with the two threads, so nothing is left to close. Pinned by `sandbox dependency grants: a program granted to <builtin> is started with no descriptor of the sandbox's, stdin and stderr closed (SBX-1)` for `spawnSync`, `spawnPiped`, `spawnPipedWithin`, `spawnWithFds` and `spawn`, which run with 0 and 2 closed and count the non-file descriptors the child holds, the same with and without `--sandbox`; the race with another thread's close is not made deterministic by any test and rests on rule (1), listed under the branches the tests do not reach. Before/after, each against the same build without `--sandbox`, where the ungranted program runs: `sandbox dependency grants: a program granted to <builtin> cannot hand the loader an ungranted binary (SBX-1)` for each of `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawnPipedWithin`, `spawnWithFds` and `spawn`; `sandbox dependency grants: a granted find cannot hand the loader an ungranted binary (SBX-1)` and the same for `env`; `sandbox dependency grants: a granted program cannot exec another granted program (SBX-1)`; `sandbox dependency grants: a granted program cannot exec itself again (SBX-1)`; and `sandbox dependency grants: a spawn whose child dies before its exec answers the error and does not hang (SBX-1)`. What the hold costs is under Limits. |
 | SBX-2 | Medium | `nish_sb_seccomp` in `runtime/runtime-sandbox.c` (`nish_sb_keys`) | A sandboxed process must reach nothing of the user's that no capability of its mask grants. | **Fixed.** The denylist had no row for the kernel keyring calls, so under any mask, `net` and `fs.*` withheld included, a sandboxed program reached its session and user keyrings, which it shares with the user's other processes: it could read a key there whose permissions let the user's processes read it, where tools keep tickets and tokens, and add, link, revoke or replace keys the other processes then see. The tests show only the reach (`add_key` and `keyctl` succeed unconfined), not a read of another process's key. Now `add_key`, `request_key` and `keyctl` (x86-64 248, 249 and 250; aarch64 217, 218 and 219) answer `EPERM` whatever the mask grants: the row sits ahead of every row a capability turns on. Before/after: `sandbox: without --sandbox add_key, request_key and keyctl reach the keyring (the control)` (unconfined, `add_key` and `keyctl` succeed) and `sandbox: add_key, request_key and keyctl fail EPERM (<mode>)` for `none-strict`, `none-best-effort`, `every-strict` and `every-best-effort` in `tests/run.js`; the control is skipped by name where the kernel refuses the keyring to an unconfined process too. |
-| SBX-3 | Low | `nish_sb_seccomp` in `runtime/runtime-sandbox.c` (`nish_sb_meta`) | Without `fs.write`, or with it only beneath directories, a file's metadata must not change. | **Fixed.** `file_setattr` (469, Linux 6.17) sets a file's `fsxattr` (the `FS_XFLAG_*` flags, the project id, the extent size hints) by path, as the `FS_IOC_FSSETXATTR` ioctl does on a descriptor, and the metadata-write row did not list it. The tests do not show a pre-fix write through it (the probe's control reads only that the call is reachable unconfined); they show that it now answers `EPERM` with `chmod`, `utimensat` and the extended-attribute writes; `file_getattr` (468) is a read and stays allowed. Before/after: `sandbox: chmod, utimensat, setxattr and file_setattr without fs.write fail EPERM` and `sandbox: chmod, utimensat, setxattr and file_setattr inside an fs.write=<dir> scope still fail EPERM` in `tests/run.js`, whose probe calls `file_setattr` with the attributes `file_getattr` read; on a kernel before 6.17 the unconfined control reads `ENOSYS` for it and the sandboxed answer is still `EPERM`, the filter's. |
+| SBX-3 | Low | `nish_sandbox` and `nish_sb_seccomp` in `runtime/runtime-sandbox.c` (`nish_sb_meta`, `nish_sb_uring_make`) | Without `fs.write`, or with it only beneath directories, a file's metadata must not change. | **Fixed, in two parts.** `file_setattr` (469, Linux 6.17) sets a file's `fsxattr` (the `FS_XFLAG_*` flags, the project id, the extent size hints) by path, as the `FS_IOC_FSSETXATTR` ioctl does on a descriptor, and the metadata-write row did not list it. The tests do not show a pre-fix write through it (the probe's control reads only that the call is reachable unconfined); they show that it now answers `EPERM` with `chmod`, `utimensat` and the extended-attribute writes; `file_getattr` (468) is a read and stays allowed. Before/after: `sandbox: chmod, utimensat, setxattr and file_setattr without fs.write fail EPERM` and `sandbox: chmod, utimensat, setxattr and file_setattr inside an fs.write=<dir> scope still fail EPERM` in `tests/run.js`, whose probe calls `file_setattr` with the attributes `file_getattr` read; on a kernel before 6.17 the unconfined control reads `ENOSYS` for it and the sandboxed answer is still `EPERM`, the filter's. **The second part.** The rule holds for io_uring as well: with `net` and `process.spawn` granted, `io_uring_setup` and `io_uring_register` answer `EPERM` unless `fs.write` is granted for every directory, and a ring listener takes the restricted rings of step 5. It covers the rings made under the sandbox; a descriptor open before the call is not covered (Limits, "`io_uring_enter` is matched by descriptor number"). Before/after: `sandbox: with net and process.spawn and without fs.write file metadata stays as it is through io_uring: EPERM (<mode>)` and `sandbox: with net, process.spawn and fs.write=<dir> file metadata inside the scope stays as it is through io_uring, and a ring listener serves`; the control is `sandbox: with net, process.spawn and fs.write the same probe tags the file through io_uring (<mode>, the control)`. |
 
 ## Limits
 
@@ -265,9 +277,9 @@ counted. Three findings are counted, and all three are fixed:
   ABI 6 that connect is -1 (`EPERM`), and its own abstract listeners still
   work.
 - **The premade rings are fixed at start.** Under `net` without
-  `process.spawn`, a process holds `nish.netRings` rings for its whole life,
-  each with as many descriptor slots as the soft `RLIMIT_NOFILE` it was
-  launched with; a ring listener past them serves through the fallback, and
+  `process.spawn`, or without the whole of `fs.write`, a process holds
+  `nish.netRings` rings for its whole life, each with as many descriptor
+  slots as the soft `RLIMIT_NOFILE` it was launched with; a ring listener past them serves through the fallback, and
   rings a closed listener held are not made again. The ring flags lose
   `SINGLE_ISSUER` and `DEFER_TASKRUN`, which tie a ring to the thread that
   made it, the preinit thread here. Both are recorded in
@@ -275,7 +287,8 @@ counted. Three findings are counted, and all three are fixed:
   premake failure (NURING-32). The probe still holds a premade set to the
   unsandboxed floor (NURING-33), and a spent set answers without counting
   (NURING-34).
-- **`io_uring_enter` is matched by descriptor number.** The filter lets it
+- **`io_uring_enter` is matched by descriptor number**, without
+  `process.spawn`. The filter lets it
   take only the numbers of the rings step 5 made (NURING-35). seccomp
   cannot see the file behind a number, so the filter keeps each number on
   its ring instead: `close`, `dup2` and `dup3` naming a premade ring's
@@ -284,7 +297,20 @@ counted. Three findings are counted, and all three are fixed:
   dropped with the keeper, a ring that takes only NOP, left at its number;
   `close_range` answers ENOSYS. `dup`, `fcntl(F_DUPFD)`, `recvmsg` and
   `pidfd_getfd` take only free numbers, which no ring's number ever is, and
-  exec is killed (NURING-36, fixed).
+  exec is killed (NURING-36, fixed). With `process.spawn` granted none of
+  these rows applies: a child's descriptor numbers are its own, so
+  `io_uring_enter`, `close`, `dup2`, `dup3` and `close_range` are as they are
+  unsandboxed. SBX-3's second part therefore covers the rings made under the
+  sandbox, not a descriptor open before the call, which stays what the first
+  bullet of "What the adversary keeps" says it is.
+- **A child loses io_uring with the metadata writes.** Under `net` and
+  `process.spawn` without the whole of `fs.write`, a program the process
+  starts gets `EPERM` from `io_uring_setup`, whatever it wanted a ring for:
+  seccomp cannot see a ring's operations, so the rule cannot be narrower. One
+  with no fallback to ordinary calls needs the whole of `fs.write` in the
+  mask. The mask is what `main` reaches, so `main` itself must reach
+  `fs.write` for every directory; an `fs.write` in `--allow` widens the mask
+  only for a `main` that reaches `ffi` (`sandboxWidened`).
 - **A pathname Unix listener needs `fs.write`.** Landlock counts binding a
   socket file as MAKE_SOCK, a write, so `unixListen` on a path under `net`
   alone is -13 and leaves no file. The capability pass grants `net` for the
@@ -607,7 +633,15 @@ mode:
 - `sandbox: a ring a parent made unconfined and passed across exec cannot be entered: SIGSYS (<mode>)`
 - `sandbox: without net the ring probe answers the refusal, not SIGSYS (<mode>)`
 - `sandbox: a main without net, or with net and never the ring bit, makes no ring (<mode>)`
-- `sandbox: with net and process.spawn io_uring_setup from ffi is not killed and no ring is premade (<mode>)`
+- `sandbox: with net and process.spawn and without fs.write <call> from ffi fails EPERM (<mode>)`, for `io_uring_setup` and `io_uring_register`
+- `sandbox: with net and process.spawn, without fs.write and with no ring listener, io_uring_setup and io_uring_register fail EPERM (<mode>)`
+- `sandbox: with net and process.spawn and without fs.write a main that reaches NET_LISTEN_RING holds 1 premade ring and its keeper (<mode>)`
+- `sandbox: with net and process.spawn and without fs.write a NET_LISTEN_RING listener serves through a premade ring (<mode>)`
+- `sandbox: with net and process.spawn and without fs.write file metadata stays as it is through io_uring: EPERM (<mode>)`
+- `sandbox: with net, process.spawn and fs.write io_uring_setup from ffi is not refused and no ring is premade (<mode>)`
+- `sandbox: with net, process.spawn and fs.write a NET_LISTEN_RING listener serves through a ring it makes (<mode>)`
+- `sandbox: with net, process.spawn and fs.write the same probe tags the file through io_uring (<mode>, the control)`
+- `sandbox: with net, process.spawn and fs.write=<dir> file metadata inside the scope stays as it is through io_uring, and a ring listener serves` (ABI 3 or later, strict)
 - `sandbox: a main that reaches NET_LISTEN_RING holds 1 premade ring (<mode>)`
 - `sandbox: a premade ring completes a NOP (<mode>, the control)`
 - `sandbox: a premade ring refuses IORING_OP_<op> with EACCES (<mode>)`, for SOCKET, CONNECT, OPENAT, READ, WRITE, SENDMSG, MSG_RING and URING_CMD

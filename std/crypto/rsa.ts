@@ -222,7 +222,7 @@ const rsaBitLength = (v: u8[]): i32 => {
     }
   }
   // The masks keep what the checks above already hold (fewer than 2^28 bytes,
-  // at most eight missing bits), and let src/bounds.ts prove the count fits.
+  // at most eight missing bits), and let src/analysis/bounds.ts prove the count fits.
   return (length & 0x0fffffff) * 8 - (missing & 0xf)
 }
 

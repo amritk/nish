@@ -268,7 +268,7 @@ const done = (rc: i32): Result<void, i32> => {
  */
 const describe = (code: i32): string => {
   const text = sqlite3_errstr(code)
-  return text === null ? `error ${code}` : text
+  return text ?? `error ${code}`
 }
 
 /**
@@ -396,7 +396,7 @@ export const openDatabase = (path: string, flags: i32, vfs: string = ""): Result
   if (h < 0) {
     const code: i32 = codeOf(h)
     const message = nishsqlite_open_errmsg()
-    return Err(new SqliteError(code, message === null ? describe(code) : message))
+    return Err(new SqliteError(code, message ?? describe(code)))
   }
   return Ok(new Database(h))
 }
@@ -940,7 +940,7 @@ declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[]
 declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
 declare function nishsqlite_lend_code(): i32
 
-// Cursor.withRecord's intrinsics (`src/shm-window.ts`): each body is a call of
+// Cursor.withRecord's intrinsics (`src/features/shm-window/window.ts`): each body is a call of
 // itself, which the compiler replaces with `nishsqlite_cursor_lend` or
 // `nishsqlite_cursor_give_back`. They are not `declare function`s because C
 // answers the `nish_array` header itself, which FFI cannot answer as a `u8[]`.

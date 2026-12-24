@@ -19,6 +19,12 @@
 # (server.ts's <bodyBytes>), so the per-request cost includes sending a larger
 # response; left out, the body is the sum's one digit.
 #
+# --shuffle has reqs.c send and read each round's connections in a new random
+# order (the same orders at N1 and N2), so the server reaches its connections'
+# state out of slot order; left out, every round goes in connect order, which
+# walks the ring's slots in order twice a round. A cache layout can rank
+# differently between the two (docs/BENCHMARKS.md, "One record a ring slot").
+#
 # It prints six lines, each per request:
 #   process   every instruction the server retires;
 #   runtime   the self cost (its own instructions and what was inlined into
@@ -73,6 +79,7 @@ n2=22000
 cpu=""
 top=15
 resp_body=""
+shuffle=""
 ll=""
 d1=""
 out="${TMPDIR:-/tmp}/http-server-ring-callgrind"
@@ -86,10 +93,11 @@ while [ $# -gt 0 ]; do
   --cpu) cpu="$2"; shift ;;
   --top) top="$2"; shift ;;
   --resp-body) resp_body="$2"; shift ;;
+  --shuffle) shuffle="shuffle" ;;
   --LL) ll="$2"; shift ;;
   --D1) d1="$2"; shift ;;
   *)
-    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--top N] [--resp-body N] [--LL size,assoc,line] [--D1 size,assoc,line] [--out DIR]" >&2
+    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--top N] [--resp-body N] [--shuffle] [--LL size,assoc,line] [--D1 size,assoc,line] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -162,13 +170,13 @@ fi
 
 for n in "$n1" "$n2"; do
   start "$out/cg.$n"
-  "$out/reqs" "$port" "$conns" "$n" "$bytes"
+  "$out/reqs" "$port" "$conns" "$n" "$bytes" ${shuffle:+"$shuffle"}
   stop
 done
 
-node - "$out/cg.$n1" "$out/cg.$n2" "$n1" "$n2" "$conns" "$top" <<'EOF'
+node - "$out/cg.$n1" "$out/cg.$n2" "$n1" "$n2" "$conns" "$top" "${shuffle:-in order}" <<'EOF'
 const fs = require("fs")
-const [f1, f2, n1, n2, conns, top] = process.argv.slice(2)
+const [f1, f2, n1, n2, conns, top, order] = process.argv.slice(2)
 const RUNTIME = /runtime-(net|uring)\.c$/
 const ALLOC = /^(malloc|free|calloc|realloc|posix_memalign|aligned_alloc)$/
 const COPY = /^(__)?(mem(cpy|move)|mempcpy)/
@@ -270,7 +278,7 @@ const sum = (vs) => vs.reduce((s, v) => s.map((x, i) => x + v[i]), zero)
 const rows = (l, h) =>
   [...new Set([...l.keys(), ...h.keys()])].map((k) => [k, diff(l.get(k), h.get(k) ?? zero)]).sort((x, y) => y[1][0] - x[1][0])
 const show = (label, v) => console.log(`${label} ${at(v, "Ir").toFixed(1)} cycles~ ${cycles(v).toFixed(1)}`)
-console.log(`# N1 ${n1}, N2 ${n2}, ${conns} connections; per request: Ir, then callgrind's cycle estimate; ${hi.caches.join("; ")}`)
+console.log(`# N1 ${n1}, N2 ${n2}, ${conns} connections, ${order === "shuffle" ? "shuffled" : "in order"}; per request: Ir, then callgrind's cycle estimate; ${hi.caches.join("; ")}`)
 show("process", diff(lo.total, hi.total))
 const self = rows(lo.self, hi.self)
 for (const [k, v] of self) if (Math.abs(v[0]) >= 0.5) console.log(`  ${k} ${v[0].toFixed(1)}`)

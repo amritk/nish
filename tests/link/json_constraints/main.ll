@@ -1,5 +1,5 @@
-%struct.JsonLimits = type { i32, i32, i32, i32 }
-%struct.JsonDecoder = type { %struct.JsonTokenizer*, %struct.nish_array*, i32, i32, i32, i32, i1, i1, i1, i32, i32, i32, i32, i32, i32, i32, i32 }
+%struct.JsonLimits = type { i32, i32, i32, i32, i32 }
+%struct.JsonDecoder = type { %struct.JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32 }
 %struct.Lists = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Map$str$i32* }
 %struct.Big = type { %struct.JsonNumber* }
 %struct.Floats = type { double, double, double }
@@ -9,10 +9,13 @@
 %struct.Levels = type { i32, i64 }
 %struct.Names = type { i8*, i8*, i8*, i8*, i8*, i8* }
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
-%struct.JsonTokenizer = type { %struct.nish_array*, i64, i64, i64, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
+%struct.JsonTokenizer = type { %struct.nish_array*, i64, i64, i64, %struct.nish_array*, %struct.JsonCheckState*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i8, i8 }
+%struct.JsonCheckState = type { i32, %struct.JsonHeldPatterns* }
+%struct.JsonHeldPatterns = type {}
 %struct.Map$str$i32 = type { i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.nish_array = type { i64, i64, i8* }
+%struct.JsonPatternCache = type opaque
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
@@ -174,98 +177,81 @@
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare i32 @getentropy(i8* noundef, i64 noundef)
-declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #2
-declare void @nish.JsonDecoder.constructor(%struct.JsonDecoder* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare void @nish.JsonDecoder.reset(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.fail(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.wrongType(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.repair(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.logPut(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonDecoder.logGet(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef) #4
-declare noundef i32 @nish.JsonDecoder.repairAt(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
-declare noundef i32 @nish.JsonDecoder.repairCode(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
-declare noundef i32 @nish.JsonDecoder.repairKeyword(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
-declare noundef i32 @nish.JsonDecoder.repairAction(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
-declare noundef i32 @nish.JsonDecoder.stringShape(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #3
-declare noundef i32 @nish.JsonDecoder.stringFrom(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #4
-declare noundef i32 @nish.JsonDecoder.stringEnd(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #4
-declare noundef double @nish.JsonDecoder.stringF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef double @nish.JsonDecoder.tokenF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.integerMiss(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i64 @nish.JsonDecoder.coerceU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.coerceBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #0
-declare noundef i32 @nish.JsonDecoder.coerceMark(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #4
-declare noundef zeroext i1 @nish.JsonDecoder.coerceRecover(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #0
-declare void @nish.JsonDecoder.coerceDuplicate(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare void @nish.JsonDecoder.coerceMissing(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare void @nish.JsonDecoder.coerceBegin(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare noundef i32 @nish.JsonDecoder.coerceFinish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.valueAt(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #4
-declare noundef nonnull align 8 i8* @nish.JsonDecoder.tokenText(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.enumString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.take(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.beginObject(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.nextField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef i32 @nish.JsonDecoder.keyLength(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #4
-declare noundef i32 @nish.JsonDecoder.keyByte(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
-declare noundef zeroext i1 @nish.JsonDecoder.mapRoom(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare noundef nonnull align 8 i8* @nish.JsonDecoder.key(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonDecoder.text(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare void @nish.JsonDecoder.unknownField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare void @nish.JsonDecoder.unknownFieldAs(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonDecoder.unionReread(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #4
-declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.JsonRaw* @nish.JsonDecoder.restRaw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #2
-declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.takeNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.beginArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.nextElement(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.integer(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.u32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.i64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.u64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare void @nish.JsonDecoder.resetNumber(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #2
-declare void @nish.JsonDecoder.number(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare void @nish.JsonDecoder.raw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.unionKind(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #0
-declare noundef double @nish.JsonDecoder.f64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.boolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonDecoder.string(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.f64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.booleanArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.stringArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef align 8) #0
+declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull noalias align 8 dereferenceable(20) nocapture) #2
+declare void @nish.JsonDecoder.constructor(%struct.JsonDecoder* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
+declare void @nish.JsonDecoder.reset(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #2
+declare void @nish.JsonDecoder.fail(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.JsonDecoder.wrongType(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.JsonDecoder.valueAt(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #4
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.tokenText(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.JsonCheckState* @nish.JsonDecoder.checkState(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #2
+declare noundef zeroext i1 @nish.JsonDecoder.takeMultipleOfSteps(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #2
+declare noundef align 8 %struct.JsonHeldPatterns* @nish.JsonDecoder.heldPatterns(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #4
+declare void @nish.JsonDecoder.holdPatterns(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonHeldPatterns* noundef align 8) #2
+declare noundef zeroext i1 @nish.JsonDecoder.enumString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.take(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.beginObject(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.nextField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef i32 @nish.JsonDecoder.keyLength(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #4
+declare noundef i32 @nish.JsonDecoder.keyByte(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #4
+declare noundef zeroext i1 @nish.JsonDecoder.mapRoom(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.key(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.text(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.unknownField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.unknownFieldAs(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i1 noundef zeroext) #0
+declare noundef i32 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #2
+declare noundef i32 @nish.JsonDecoder.unionReread(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #4
+declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.JsonRaw* @nish.JsonDecoder.restRaw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.takeNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.beginArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.nextElement(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.integer(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
+declare noundef i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.u32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.i64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.u64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.resetNumber(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #2
+declare void @nish.JsonDecoder.number(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
+declare void @nish.JsonDecoder.raw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.unionKind(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef) #0
+declare noundef double @nish.JsonDecoder.f64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.boolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.string(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.f64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.booleanArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.stringArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare void @Lists.constructor(%struct.Lists* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #2
 declare void @Big.constructor(%struct.Big* noundef nonnull noalias align 8 dereferenceable(8) nocapture) #2
-declare void @nish.jsonCheckMultipleOf(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.jsonCheckNumber(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
-declare void @nish.jsonCheckLength(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.jsonCheckPattern(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.jsonCheckFormat(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
-declare void @nish.jsonCheckCount(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #2
-declare void @nish.jsonUniqueString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
-declare void @nish.jsonUniqueI32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
-declare void @nish.jsonUniqueBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #2
-declare void @nish.jsonUniqueU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare void @nish.jsonCheckMultipleOf(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.jsonCheckNumber(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
+declare void @nish.jsonCheckLength(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef) #2
+declare noundef align 8 %struct.JsonPatternCache* @nish.jsonCheckPattern(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8, %struct.JsonPatternCache* noundef align 8) #0
+declare void @nish.jsonCheckFormat(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
+declare void @nish.jsonCheckCount(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #2
+declare void @nish.jsonUniqueString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare void @nish.jsonUniqueI32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare void @nish.jsonUniqueBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #2
+declare void @nish.jsonUniqueU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
 declare void @nish.JsonNumber.constructor(%struct.JsonNumber* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #2
 declare noundef nonnull align 8 i8* @nish.JsonNumber.text(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonNumber.reader(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
@@ -275,7 +261,7 @@ declare noundef zeroext i1 @nish.JsonNumber.isU64(%struct.JsonNumber* noundef no
 declare noundef i64 @nish.JsonNumber.u64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef double @nish.JsonNumber.f64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonNumber.setText(%struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
-declare void @nish.JsonTokenizer.constructor(%struct.JsonTokenizer* noundef nonnull noalias align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare void @nish.JsonTokenizer.constructor(%struct.JsonTokenizer* noundef nonnull noalias align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
 declare void @nish.JsonTokenizer.reset(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #2
 declare noundef i32 @nish.JsonTokenizer.fail(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #2
 declare noundef i32 @nish.JsonTokenizer.next(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture) #0
@@ -305,6 +291,7 @@ declare noundef double @nish.JsonTokenizer.numberWalk(%struct.JsonTokenizer* nou
 declare noundef double @nish.JsonTokenizer.numberSlow(%struct.JsonTokenizer* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #0
 declare void @nish.JsonTokenizer.rewindObject(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #2
 declare noundef i32 @nish.JsonTokenizer.skipValue(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture) #0
+declare void @nish.JsonCheckState.constructor(%struct.JsonCheckState* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i32 noundef) #2
 declare void @nish.JsonRaw.constructor(%struct.JsonRaw* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #2
 declare noundef nonnull align 8 i8* @nish.JsonRaw.text(%struct.JsonRaw* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonRaw.setBytes(%struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #0
@@ -1097,18 +1084,18 @@ entry:
   call void @.json.decode.Ints(%struct.JsonDecoder* %6, %struct.Ints* %out)
   %7 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %6)
   %8 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 2
+  %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 1
   %10 = load i32, i32* %9, align 4, !tbaa !46
   %11 = call i8* @nish_str_from_i32(i32 %10)
   %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %13 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 3
+  %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 2
   %15 = load i32, i32* %14, align 4, !tbaa !47
   %16 = call i8* @nish_str_from_i32(i32 %15)
   %17 = call i8* @nish_str_concat(i8* %12, i8* %16)
   %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %19 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 9
+  %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 7
   %21 = load i32, i32* %20, align 4, !tbaa !48
   %22 = call i8* @nish_str_from_i32(i32 %21)
   %23 = call i8* @nish_str_concat(i8* %18, i8* %22)
@@ -1122,7 +1109,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 72)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1136,18 +1123,18 @@ entry:
   call void @.json.decode.Floats(%struct.JsonDecoder* %8, %struct.Floats* %out)
   %9 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %8)
   %10 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 2
+  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
   %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 3
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
   %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 9
+  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
   %24 = call i8* @nish_str_from_i32(i32 %23)
   %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
@@ -1161,7 +1148,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 72)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1175,18 +1162,18 @@ entry:
   call void @.json.decode.Big(%struct.JsonDecoder* %8, %struct.Big* %out)
   %9 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %8)
   %10 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 2
+  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
   %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 3
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
   %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 9
+  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
   %24 = call i8* @nish_str_from_i32(i32 %23)
   %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
@@ -1200,7 +1187,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 72)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1214,18 +1201,18 @@ entry:
   call void @.json.decode.Names(%struct.JsonDecoder* %8, %struct.Names* %out)
   %9 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %8)
   %10 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 2
+  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
   %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 3
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
   %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 9
+  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
   %24 = call i8* @nish_str_from_i32(i32 %23)
   %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
@@ -1252,18 +1239,18 @@ entry:
   call void @.json.decode.Levels(%struct.JsonDecoder* %6, %struct.Levels* %out)
   %7 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %6)
   %8 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 2
+  %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 1
   %10 = load i32, i32* %9, align 4, !tbaa !46
   %11 = call i8* @nish_str_from_i32(i32 %10)
   %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %13 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 3
+  %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 2
   %15 = load i32, i32* %14, align 4, !tbaa !47
   %16 = call i8* @nish_str_from_i32(i32 %15)
   %17 = call i8* @nish_str_concat(i8* %12, i8* %16)
   %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %19 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 9
+  %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 7
   %21 = load i32, i32* %20, align 4, !tbaa !48
   %22 = call i8* @nish_str_from_i32(i32 %21)
   %23 = call i8* @nish_str_concat(i8* %18, i8* %22)
@@ -1277,7 +1264,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 72)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1291,18 +1278,18 @@ entry:
   call void @.json.decode.Lists(%struct.JsonDecoder* %8, %struct.Lists* %out)
   %9 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %8)
   %10 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 2
+  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
   %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 3
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
   %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 9
+  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
   %24 = call i8* @nish_str_from_i32(i32 %23)
   %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
@@ -1316,7 +1303,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 72)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1330,18 +1317,18 @@ entry:
   call void @.json.decode.Evil(%struct.JsonDecoder* %8, %struct.Evil* %out)
   %9 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %8)
   %10 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 2
+  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
   %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 3
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
   %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 9
+  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
   %24 = call i8* @nish_str_from_i32(i32 %23)
   %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
@@ -1355,7 +1342,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 72)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1369,18 +1356,18 @@ entry:
   call void @.json.decode.Plain(%struct.JsonDecoder* %8, %struct.Plain* %out)
   %9 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %8)
   %10 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 2
+  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
   %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 3
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
   %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 9
+  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
   %24 = call i8* @nish_str_from_i32(i32 %23)
   %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
@@ -1470,7 +1457,7 @@ json.take:
   %15 = call i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* %r)
   %16 = getelementptr inbounds %struct.Ints, %struct.Ints* %v, i32 0, i32 0
   store i32 %15, i32* %16, align 4, !tbaa !18
-  %17 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %17 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %18 = load i32, i32* %17, align 4, !tbaa !46
   %19 = icmp eq i32 %18, 0
   br i1 %19, label %json.check.1, label %json.checked
@@ -1510,7 +1497,7 @@ json.take.1:
   %27 = call i32 @nish.JsonDecoder.u32(%struct.JsonDecoder* %r)
   %28 = getelementptr inbounds %struct.Ints, %struct.Ints* %v, i32 0, i32 1
   store i32 %27, i32* %28, align 4, !tbaa !19
-  %29 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %29 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %30 = load i32, i32* %29, align 4, !tbaa !46
   %31 = icmp eq i32 %30, 0
   br i1 %31, label %json.check.2, label %json.checked.1
@@ -1550,7 +1537,7 @@ json.take.2:
   %39 = call i64 @nish.JsonDecoder.i64(%struct.JsonDecoder* %r)
   %40 = getelementptr inbounds %struct.Ints, %struct.Ints* %v, i32 0, i32 2
   store i64 %39, i64* %40, align 8, !tbaa !20
-  %41 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %41 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %42 = load i32, i32* %41, align 4, !tbaa !46
   %43 = icmp eq i32 %42, 0
   br i1 %43, label %json.check.3, label %json.checked.2
@@ -1590,7 +1577,7 @@ json.take.3:
   %51 = call i64 @nish.JsonDecoder.u64(%struct.JsonDecoder* %r)
   %52 = getelementptr inbounds %struct.Ints, %struct.Ints* %v, i32 0, i32 3
   store i64 %51, i64* %52, align 8, !tbaa !21
-  %53 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %53 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %54 = load i32, i32* %53, align 4, !tbaa !46
   %55 = icmp eq i32 %54, 0
   br i1 %55, label %json.check.4, label %json.checked.3
@@ -1621,7 +1608,7 @@ json.take.4:
   %61 = call i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* %r)
   %62 = getelementptr inbounds %struct.Ints, %struct.Ints* %v, i32 0, i32 4
   store i32 %61, i32* %62, align 4, !tbaa !22
-  %63 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %63 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %64 = load i32, i32* %63, align 4, !tbaa !46
   %65 = icmp eq i32 %64, 0
   br i1 %65, label %json.check.5, label %json.checked.4
@@ -1764,7 +1751,7 @@ json.take:
   %11 = call double @nish.JsonDecoder.f64(%struct.JsonDecoder* %r)
   %12 = getelementptr inbounds %struct.Floats, %struct.Floats* %v, i32 0, i32 0
   store double %11, double* %12, align 8, !tbaa !25
-  %13 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %13 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %14 = load i32, i32* %13, align 4, !tbaa !46
   %15 = icmp eq i32 %14, 0
   br i1 %15, label %json.check.1, label %json.checked
@@ -1804,7 +1791,7 @@ json.take.1:
   %23 = call double @nish.JsonDecoder.f64(%struct.JsonDecoder* %r)
   %24 = getelementptr inbounds %struct.Floats, %struct.Floats* %v, i32 0, i32 1
   store double %23, double* %24, align 8, !tbaa !26
-  %25 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %25 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %26 = load i32, i32* %25, align 4, !tbaa !46
   %27 = icmp eq i32 %26, 0
   br i1 %27, label %json.check.2, label %json.checked.1
@@ -1844,7 +1831,7 @@ json.take.2:
   %35 = call double @nish.JsonDecoder.f64(%struct.JsonDecoder* %r)
   %36 = getelementptr inbounds %struct.Floats, %struct.Floats* %v, i32 0, i32 2
   store double %35, double* %36, align 8, !tbaa !27
-  %37 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %37 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %38 = load i32, i32* %37, align 4, !tbaa !46
   %39 = icmp eq i32 %38, 0
   br i1 %39, label %json.check.3, label %json.checked.2
@@ -1928,7 +1915,7 @@ json.take:
   %4 = getelementptr inbounds %struct.Big, %struct.Big* %v, i32 0, i32 0
   %5 = load %struct.JsonNumber*, %struct.JsonNumber** %4, align 8, !tbaa !50
   call void @.json.decode.JsonNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %5)
-  %6 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %6 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %7 = load i32, i32* %6, align 4, !tbaa !46
   %8 = icmp eq i32 %7, 0
   br i1 %8, label %json.check.1, label %json.checked
@@ -2052,105 +2039,117 @@ json.take:
   store i1 true, i1* %seen, align 1
   %17 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
   %18 = load i8*, i8** %17, align 8, !tbaa !30
-  %19 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %18)
-  %20 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
-  store i8* %19, i8** %20, align 8, !tbaa !30
-  %21 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
-  %22 = load i32, i32* %21, align 4, !tbaa !46
-  %23 = icmp eq i32 %22, 0
-  br i1 %23, label %json.check.1, label %json.checked
+  %19 = call i64 @nish_arena_mark()
+  %20 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %18)
+  %21 = call i8* @nish_arena_keep(i64 %19, i8* %20)
+  %22 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
+  store i8* %21, i8** %22, align 8, !tbaa !30
+  %23 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
+  %24 = load i32, i32* %23, align 4, !tbaa !46
+  %25 = icmp eq i32 %24, 0
+  br i1 %25, label %json.check.1, label %json.checked
 
 json.check.1:
-  %24 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
-  %25 = load i8*, i8** %24, align 8, !tbaa !30
-  call void @nish.jsonCheckLength(%struct.JsonDecoder* %r, i8* %25, i32 2, i32 4)
+  %26 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
+  %27 = load i8*, i8** %26, align 8, !tbaa !30
+  call void @nish.jsonCheckLength(%struct.JsonDecoder* %r, i8* %27, i32 2, i32 4)
   br label %json.checked
 
 json.checked:
   br label %json.loop
 
 json.field.1:
-  %26 = load i1, i1* %seen.1, align 1
-  br i1 %26, label %json.duplicate, label %json.take.1
+  %28 = load i1, i1* %seen.1, align 1
+  br i1 %28, label %json.duplicate, label %json.take.1
 
 json.take.1:
   store i1 true, i1* %seen.1, align 1
-  %27 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
-  %28 = load i8*, i8** %27, align 8, !tbaa !31
-  %29 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %28)
-  %30 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
-  store i8* %29, i8** %30, align 8, !tbaa !31
-  %31 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
-  %32 = load i32, i32* %31, align 4, !tbaa !46
-  %33 = icmp eq i32 %32, 0
-  br i1 %33, label %json.check.2, label %json.checked.1
+  %29 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
+  %30 = load i8*, i8** %29, align 8, !tbaa !31
+  %31 = call i64 @nish_arena_mark()
+  %32 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %30)
+  %33 = call i8* @nish_arena_keep(i64 %31, i8* %32)
+  %34 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
+  store i8* %33, i8** %34, align 8, !tbaa !31
+  %35 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
+  %36 = load i32, i32* %35, align 4, !tbaa !46
+  %37 = icmp eq i32 %36, 0
+  br i1 %37, label %json.check.2, label %json.checked.1
 
 json.check.2:
-  %34 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
-  %35 = load i8*, i8** %34, align 8, !tbaa !31
-  call void @nish.jsonCheckPattern(%struct.JsonDecoder* %r, i8* %35, i8* bitcast ({ i64, [17 x i8] }* @.str.141 to i8*))
+  %38 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
+  %39 = load i8*, i8** %38, align 8, !tbaa !31
+  %40 = call %struct.JsonHeldPatterns* @nish.JsonDecoder.heldPatterns(%struct.JsonDecoder* %r)
+  %41 = bitcast %struct.JsonHeldPatterns* %40 to %struct.JsonPatternCache*
+  %42 = call %struct.JsonPatternCache* @nish.jsonCheckPattern(%struct.JsonDecoder* %r, i8* %39, i8* bitcast ({ i64, [17 x i8] }* @.str.141 to i8*), %struct.JsonPatternCache* %41)
+  %43 = bitcast %struct.JsonPatternCache* %42 to %struct.JsonHeldPatterns*
+  call void @nish.JsonDecoder.holdPatterns(%struct.JsonDecoder* %r, %struct.JsonHeldPatterns* %43)
   br label %json.checked.1
 
 json.checked.1:
   br label %json.loop
 
 json.field.2:
-  %36 = load i1, i1* %seen.2, align 1
-  br i1 %36, label %json.duplicate, label %json.take.2
+  %44 = load i1, i1* %seen.2, align 1
+  br i1 %44, label %json.duplicate, label %json.take.2
 
 json.take.2:
   store i1 true, i1* %seen.2, align 1
-  %37 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
-  %38 = load i8*, i8** %37, align 8, !tbaa !32
-  %39 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %38)
-  %40 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
-  store i8* %39, i8** %40, align 8, !tbaa !32
-  %41 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
-  %42 = load i32, i32* %41, align 4, !tbaa !46
-  %43 = icmp eq i32 %42, 0
-  br i1 %43, label %json.check.3, label %json.checked.2
+  %45 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
+  %46 = load i8*, i8** %45, align 8, !tbaa !32
+  %47 = call i64 @nish_arena_mark()
+  %48 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %46)
+  %49 = call i8* @nish_arena_keep(i64 %47, i8* %48)
+  %50 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
+  store i8* %49, i8** %50, align 8, !tbaa !32
+  %51 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
+  %52 = load i32, i32* %51, align 4, !tbaa !46
+  %53 = icmp eq i32 %52, 0
+  br i1 %53, label %json.check.3, label %json.checked.2
 
 json.check.3:
-  %44 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
-  %45 = load i8*, i8** %44, align 8, !tbaa !32
-  call void @nish.jsonCheckFormat(%struct.JsonDecoder* %r, i8* %45, i32 4)
+  %54 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
+  %55 = load i8*, i8** %54, align 8, !tbaa !32
+  call void @nish.jsonCheckFormat(%struct.JsonDecoder* %r, i8* %55, i32 4)
   br label %json.checked.2
 
 json.checked.2:
   br label %json.loop
 
 json.field.3:
-  %46 = load i1, i1* %seen.3, align 1
-  br i1 %46, label %json.duplicate, label %json.take.3
+  %56 = load i1, i1* %seen.3, align 1
+  br i1 %56, label %json.duplicate, label %json.take.3
 
 json.take.3:
   store i1 true, i1* %seen.3, align 1
-  %47 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
-  %48 = load i8*, i8** %47, align 8, !tbaa !33
-  %49 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %48)
-  %50 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
-  store i8* %49, i8** %50, align 8, !tbaa !33
-  %51 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
-  %52 = load i32, i32* %51, align 4, !tbaa !46
-  %53 = icmp eq i32 %52, 0
-  br i1 %53, label %json.check.4, label %json.checked.3
+  %57 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
+  %58 = load i8*, i8** %57, align 8, !tbaa !33
+  %59 = call i64 @nish_arena_mark()
+  %60 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %58)
+  %61 = call i8* @nish_arena_keep(i64 %59, i8* %60)
+  %62 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
+  store i8* %61, i8** %62, align 8, !tbaa !33
+  %63 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
+  %64 = load i32, i32* %63, align 4, !tbaa !46
+  %65 = icmp eq i32 %64, 0
+  br i1 %65, label %json.check.4, label %json.checked.3
 
 json.check.4:
-  %54 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
-  %55 = load i8*, i8** %54, align 8, !tbaa !33
-  %56 = call zeroext i1 @nish_str_eq(i8* %55, i8* bitcast ({ i64, [6 x i8] }* @.str.142 to i8*))
-  br i1 %56, label %json.kept, label %json.next.5
+  %66 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
+  %67 = load i8*, i8** %66, align 8, !tbaa !33
+  %68 = call zeroext i1 @nish_str_eq(i8* %67, i8* bitcast ({ i64, [6 x i8] }* @.str.142 to i8*))
+  br i1 %68, label %json.kept, label %json.next.5
 
 json.next.5:
-  %57 = call zeroext i1 @nish_str_eq(i8* %55, i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*))
-  br i1 %57, label %json.kept, label %json.next.6
+  %69 = call zeroext i1 @nish_str_eq(i8* %67, i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*))
+  br i1 %69, label %json.kept, label %json.next.6
 
 json.next.6:
   br label %json.broken
 
 json.broken:
-  %58 = call i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* %r)
-  call void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* %r, i32 10, i32 %58)
+  %70 = call i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* %r)
+  call void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* %r, i32 10, i32 %70)
   br label %json.kept
 
 json.kept:
@@ -2160,33 +2159,35 @@ json.checked.3:
   br label %json.loop
 
 json.field.4:
-  %59 = load i1, i1* %seen.4, align 1
-  br i1 %59, label %json.duplicate, label %json.take.4
+  %71 = load i1, i1* %seen.4, align 1
+  br i1 %71, label %json.duplicate, label %json.take.4
 
 json.take.4:
   store i1 true, i1* %seen.4, align 1
-  %60 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
-  %61 = load i8*, i8** %60, align 8, !tbaa !34
-  %62 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %61)
-  %63 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
-  store i8* %62, i8** %63, align 8, !tbaa !34
-  %64 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
-  %65 = load i32, i32* %64, align 4, !tbaa !46
-  %66 = icmp eq i32 %65, 0
-  br i1 %66, label %json.check.5, label %json.checked.4
+  %72 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
+  %73 = load i8*, i8** %72, align 8, !tbaa !34
+  %74 = call i64 @nish_arena_mark()
+  %75 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %73)
+  %76 = call i8* @nish_arena_keep(i64 %74, i8* %75)
+  %77 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
+  store i8* %76, i8** %77, align 8, !tbaa !34
+  %78 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
+  %79 = load i32, i32* %78, align 4, !tbaa !46
+  %80 = icmp eq i32 %79, 0
+  br i1 %80, label %json.check.5, label %json.checked.4
 
 json.check.5:
-  %67 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
-  %68 = load i8*, i8** %67, align 8, !tbaa !34
-  %69 = call zeroext i1 @nish_str_eq(i8* %68, i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*))
-  br i1 %69, label %json.kept.1, label %json.next.7
+  %81 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
+  %82 = load i8*, i8** %81, align 8, !tbaa !34
+  %83 = call zeroext i1 @nish_str_eq(i8* %82, i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*))
+  br i1 %83, label %json.kept.1, label %json.next.7
 
 json.next.7:
   br label %json.broken.1
 
 json.broken.1:
-  %70 = call i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* %r)
-  call void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* %r, i32 11, i32 %70)
+  %84 = call i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* %r)
+  call void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* %r, i32 11, i32 %84)
   br label %json.kept.1
 
 json.kept.1:
@@ -2196,43 +2197,45 @@ json.checked.4:
   br label %json.loop
 
 json.field.5:
-  %71 = load i1, i1* %seen.5, align 1
-  br i1 %71, label %json.duplicate, label %json.take.5
+  %85 = load i1, i1* %seen.5, align 1
+  br i1 %85, label %json.duplicate, label %json.take.5
 
 json.take.5:
   store i1 true, i1* %seen.5, align 1
-  %72 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
-  %73 = load i8*, i8** %72, align 8, !tbaa !35
-  %74 = call i1 @nish.JsonDecoder.takeNull(%struct.JsonDecoder* %r)
-  br i1 %74, label %json.null, label %json.value
+  %86 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
+  %87 = load i8*, i8** %86, align 8, !tbaa !35
+  %88 = call i1 @nish.JsonDecoder.takeNull(%struct.JsonDecoder* %r)
+  br i1 %88, label %json.null, label %json.value
 
 json.null:
-  %75 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
-  store i8* null, i8** %75, align 8, !tbaa !35
+  %89 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
+  store i8* null, i8** %89, align 8, !tbaa !35
   br label %json.stored
 
 json.value:
-  %76 = icmp eq i8* %73, null
-  %77 = select i1 %76, i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8* %73
-  %78 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %77)
-  %79 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
-  store i8* %78, i8** %79, align 8, !tbaa !35
+  %90 = icmp eq i8* %87, null
+  %91 = select i1 %90, i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8* %87
+  %92 = call i64 @nish_arena_mark()
+  %93 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %91)
+  %94 = call i8* @nish_arena_keep(i64 %92, i8* %93)
+  %95 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
+  store i8* %94, i8** %95, align 8, !tbaa !35
   br label %json.stored
 
 json.stored:
-  %80 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
-  %81 = load i32, i32* %80, align 4, !tbaa !46
-  %82 = icmp eq i32 %81, 0
-  br i1 %82, label %json.check.6, label %json.checked.5
+  %96 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
+  %97 = load i32, i32* %96, align 4, !tbaa !46
+  %98 = icmp eq i32 %97, 0
+  br i1 %98, label %json.check.6, label %json.checked.5
 
 json.check.6:
-  %83 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
-  %84 = load i8*, i8** %83, align 8, !tbaa !35
-  %85 = icmp eq i8* %84, null
-  br i1 %85, label %json.checked.5, label %json.present
+  %99 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
+  %100 = load i8*, i8** %99, align 8, !tbaa !35
+  %101 = icmp eq i8* %100, null
+  br i1 %101, label %json.checked.5, label %json.present
 
 json.present:
-  call void @nish.jsonCheckLength(%struct.JsonDecoder* %r, i8* %84, i32 -1, i32 3)
+  call void @nish.jsonCheckLength(%struct.JsonDecoder* %r, i8* %100, i32 -1, i32 3)
   br label %json.checked.5
 
 json.checked.5:
@@ -2247,57 +2250,57 @@ json.duplicate:
   br label %json.loop
 
 json.check:
-  %86 = load i1, i1* %seen, align 1
-  br i1 %86, label %json.given, label %json.default
+  %102 = load i1, i1* %seen, align 1
+  br i1 %102, label %json.given, label %json.default
 
 json.default:
-  %87 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %87, align 8, !tbaa !30
+  %103 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %103, align 8, !tbaa !30
   br label %json.given
 
 json.given:
-  %88 = load i1, i1* %seen.1, align 1
-  br i1 %88, label %json.given.1, label %json.default.1
+  %104 = load i1, i1* %seen.1, align 1
+  br i1 %104, label %json.given.1, label %json.default.1
 
 json.default.1:
-  %89 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %89, align 8, !tbaa !31
+  %105 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %105, align 8, !tbaa !31
   br label %json.given.1
 
 json.given.1:
-  %90 = load i1, i1* %seen.2, align 1
-  br i1 %90, label %json.given.2, label %json.default.2
+  %106 = load i1, i1* %seen.2, align 1
+  br i1 %106, label %json.given.2, label %json.default.2
 
 json.default.2:
-  %91 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %91, align 8, !tbaa !32
+  %107 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %107, align 8, !tbaa !32
   br label %json.given.2
 
 json.given.2:
-  %92 = load i1, i1* %seen.3, align 1
-  br i1 %92, label %json.given.3, label %json.default.3
+  %108 = load i1, i1* %seen.3, align 1
+  br i1 %108, label %json.given.3, label %json.default.3
 
 json.default.3:
-  %93 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %93, align 8, !tbaa !33
+  %109 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %109, align 8, !tbaa !33
   br label %json.given.3
 
 json.given.3:
-  %94 = load i1, i1* %seen.4, align 1
-  br i1 %94, label %json.given.4, label %json.default.4
+  %110 = load i1, i1* %seen.4, align 1
+  br i1 %110, label %json.given.4, label %json.default.4
 
 json.default.4:
-  %95 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %95, align 8, !tbaa !34
+  %111 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %111, align 8, !tbaa !34
   br label %json.given.4
 
 json.given.4:
-  %96 = load i1, i1* %seen.5, align 1
-  br i1 %96, label %json.given.5, label %json.default.5
+  %112 = load i1, i1* %seen.5, align 1
+  br i1 %112, label %json.given.5, label %json.default.5
 
 json.default.5:
-  %97 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
-  store i8* null, i8** %97, align 8, !tbaa !35
+  %113 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 5
+  store i8* null, i8** %113, align 8, !tbaa !35
   br label %json.given.5
 
 json.given.5:
@@ -2341,7 +2344,7 @@ json.take:
   %5 = call i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* %r)
   %6 = getelementptr inbounds %struct.Levels, %struct.Levels* %v, i32 0, i32 0
   store i32 %5, i32* %6, align 4, !tbaa !37
-  %7 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %7 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %8 = load i32, i32* %7, align 4, !tbaa !46
   %9 = icmp eq i32 %8, 0
   br i1 %9, label %json.check.1, label %json.checked
@@ -2371,7 +2374,7 @@ json.take.1:
   %14 = call i64 @nish.JsonDecoder.i64(%struct.JsonDecoder* %r)
   %15 = getelementptr inbounds %struct.Levels, %struct.Levels* %v, i32 0, i32 1
   store i64 %14, i64* %15, align 8, !tbaa !38
-  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %17 = load i32, i32* %16, align 4, !tbaa !46
   %18 = icmp eq i32 %17, 0
   br i1 %18, label %json.check.2, label %json.checked.1
@@ -2484,7 +2487,7 @@ json.take:
   %12 = call %struct.nish_array* @nish.JsonDecoder.stringArray(%struct.JsonDecoder* %r, %struct.nish_array* %11)
   %13 = getelementptr inbounds %struct.Lists, %struct.Lists* %v, i32 0, i32 0
   store %struct.nish_array* %12, %struct.nish_array** %13, align 8, !tbaa !52
-  %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %15 = load i32, i32* %14, align 4, !tbaa !46
   %16 = icmp eq i32 %15, 0
   br i1 %16, label %json.check.1, label %json.checked
@@ -2514,7 +2517,7 @@ json.take.1:
   %26 = call %struct.nish_array* @nish.JsonDecoder.i32ArrayOrNull(%struct.JsonDecoder* %r, %struct.nish_array* %25)
   %27 = getelementptr inbounds %struct.Lists, %struct.Lists* %v, i32 0, i32 1
   store %struct.nish_array* %26, %struct.nish_array** %27, align 8, !tbaa !53
-  %28 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %28 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %29 = load i32, i32* %28, align 4, !tbaa !46
   %30 = icmp eq i32 %29, 0
   br i1 %30, label %json.check.2, label %json.checked.1
@@ -2544,7 +2547,7 @@ json.take.2:
   %38 = call %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* %r, %struct.nish_array* %37)
   %39 = getelementptr inbounds %struct.Lists, %struct.Lists* %v, i32 0, i32 2
   store %struct.nish_array* %38, %struct.nish_array** %39, align 8, !tbaa !54
-  %40 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %40 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %41 = load i32, i32* %40, align 4, !tbaa !46
   %42 = icmp eq i32 %41, 0
   br i1 %42, label %json.check.3, label %json.checked.2
@@ -2574,7 +2577,7 @@ json.take.3:
   %50 = call %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%struct.JsonDecoder* %r, %struct.nish_array* %49)
   %51 = getelementptr inbounds %struct.Lists, %struct.Lists* %v, i32 0, i32 3
   store %struct.nish_array* %50, %struct.nish_array** %51, align 8, !tbaa !55
-  %52 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %52 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %53 = load i32, i32* %52, align 4, !tbaa !46
   %54 = icmp eq i32 %53, 0
   br i1 %54, label %json.check.4, label %json.checked.3
@@ -2625,7 +2628,7 @@ json.into:
   br label %json.stored
 
 json.stored:
-  %68 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %68 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %69 = load i32, i32* %68, align 4, !tbaa !46
   %70 = icmp eq i32 %69, 0
   br i1 %70, label %json.check.5, label %json.checked.4
@@ -2734,18 +2737,24 @@ json.take:
   store i1 true, i1* %seen, align 1
   %4 = getelementptr inbounds %struct.Evil, %struct.Evil* %v, i32 0, i32 0
   %5 = load i8*, i8** %4, align 8, !tbaa !40
-  %6 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %5)
-  %7 = getelementptr inbounds %struct.Evil, %struct.Evil* %v, i32 0, i32 0
-  store i8* %6, i8** %7, align 8, !tbaa !40
-  %8 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
-  %9 = load i32, i32* %8, align 4, !tbaa !46
-  %10 = icmp eq i32 %9, 0
-  br i1 %10, label %json.check.1, label %json.checked
+  %6 = call i64 @nish_arena_mark()
+  %7 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %5)
+  %8 = call i8* @nish_arena_keep(i64 %6, i8* %7)
+  %9 = getelementptr inbounds %struct.Evil, %struct.Evil* %v, i32 0, i32 0
+  store i8* %8, i8** %9, align 8, !tbaa !40
+  %10 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
+  %11 = load i32, i32* %10, align 4, !tbaa !46
+  %12 = icmp eq i32 %11, 0
+  br i1 %12, label %json.check.1, label %json.checked
 
 json.check.1:
-  %11 = getelementptr inbounds %struct.Evil, %struct.Evil* %v, i32 0, i32 0
-  %12 = load i8*, i8** %11, align 8, !tbaa !40
-  call void @nish.jsonCheckPattern(%struct.JsonDecoder* %r, i8* %12, i8* bitcast ({ i64, [9 x i8] }* @.str.151 to i8*))
+  %13 = getelementptr inbounds %struct.Evil, %struct.Evil* %v, i32 0, i32 0
+  %14 = load i8*, i8** %13, align 8, !tbaa !40
+  %15 = call %struct.JsonHeldPatterns* @nish.JsonDecoder.heldPatterns(%struct.JsonDecoder* %r)
+  %16 = bitcast %struct.JsonHeldPatterns* %15 to %struct.JsonPatternCache*
+  %17 = call %struct.JsonPatternCache* @nish.jsonCheckPattern(%struct.JsonDecoder* %r, i8* %14, i8* bitcast ({ i64, [9 x i8] }* @.str.151 to i8*), %struct.JsonPatternCache* %16)
+  %18 = bitcast %struct.JsonPatternCache* %17 to %struct.JsonHeldPatterns*
+  call void @nish.JsonDecoder.holdPatterns(%struct.JsonDecoder* %r, %struct.JsonHeldPatterns* %18)
   br label %json.checked
 
 json.checked:
@@ -2760,8 +2769,8 @@ json.duplicate:
   br label %json.loop
 
 json.check:
-  %13 = load i1, i1* %seen, align 1
-  br i1 %13, label %json.given, label %json.missing
+  %19 = load i1, i1* %seen, align 1
+  br i1 %19, label %json.given, label %json.missing
 
 json.given:
   br label %json.done
@@ -2814,9 +2823,11 @@ json.take.1:
   store i1 true, i1* %seen.1, align 1
   %8 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 1
   %9 = load i8*, i8** %8, align 8, !tbaa !43
-  %10 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %9)
-  %11 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 1
-  store i8* %10, i8** %11, align 8, !tbaa !43
+  %10 = call i64 @nish_arena_mark()
+  %11 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %9)
+  %12 = call i8* @nish_arena_keep(i64 %10, i8* %11)
+  %13 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 1
+  store i8* %12, i8** %13, align 8, !tbaa !43
   br label %json.loop
 
 json.unknown:
@@ -2828,21 +2839,21 @@ json.duplicate:
   br label %json.loop
 
 json.check:
-  %12 = load i1, i1* %seen, align 1
-  br i1 %12, label %json.given, label %json.default
+  %14 = load i1, i1* %seen, align 1
+  br i1 %14, label %json.given, label %json.default
 
 json.default:
-  %13 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 0
-  store i32 0, i32* %13, align 4, !tbaa !42
+  %15 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 0
+  store i32 0, i32* %15, align 4, !tbaa !42
   br label %json.given
 
 json.given:
-  %14 = load i1, i1* %seen.1, align 1
-  br i1 %14, label %json.given.1, label %json.default.1
+  %16 = load i1, i1* %seen.1, align 1
+  br i1 %16, label %json.given.1, label %json.default.1
 
 json.default.1:
-  %15 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 1
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %15, align 8, !tbaa !43
+  %17 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 1
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %17, align 8, !tbaa !43
   br label %json.given.1
 
 json.given.1:
@@ -2899,7 +2910,7 @@ json.fresh:
   store i32 0, i32* %value, align 4
   %7 = call i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* %r)
   store i32 %7, i32* %value, align 4
-  %8 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 2
+  %8 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %r, i32 0, i32 1
   %9 = load i32, i32* %8, align 4, !tbaa !46
   %10 = icmp eq i32 %9, 0
   br i1 %10, label %json.keep, label %json.loop
@@ -4609,10 +4620,10 @@ attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !42 = !{!41, !15, i64 0}
 !43 = !{!41, !28, i64 8}
 !44 = !{!"i1", !6, i64 0}
-!45 = !{!"JsonDecoder", !28, i64 0, !28, i64 8, !15, i64 16, !15, i64 20, !15, i64 24, !15, i64 28, !44, i64 32, !44, i64 33, !44, i64 34, !15, i64 36, !15, i64 40, !15, i64 44, !15, i64 48, !15, i64 52, !15, i64 56, !15, i64 60, !15, i64 64}
-!46 = !{!45, !15, i64 16}
-!47 = !{!45, !15, i64 20}
-!48 = !{!45, !15, i64 36}
+!45 = !{!"JsonDecoder", !28, i64 0, !15, i64 8, !15, i64 12, !15, i64 16, !15, i64 20, !44, i64 24, !44, i64 25, !15, i64 28}
+!46 = !{!45, !15, i64 8}
+!47 = !{!45, !15, i64 12}
+!48 = !{!45, !15, i64 28}
 !49 = !{!"Big", !28, i64 0}
 !50 = !{!49, !28, i64 0}
 !51 = !{!"Lists", !28, i64 0, !28, i64 8, !28, i64 16, !28, i64 24, !28, i64 32}

@@ -87,6 +87,7 @@
  */
 
 import { Secret, expose, exposeWith, wipe } from "nish:secret"
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 import { Sha512 } from "nish/crypto/sha512"
 import {
   f25519Add,
@@ -794,7 +795,12 @@ const ed25519Challenge = (r: u8[], pub: u8[], msg: u8[]): u8[] => {
  * @returns The 32-byte encoded public key, or `null` for a seed of the wrong
  *   length.
  */
-export const ed25519PublicKey = (seed: Secret<u8[]>): u8[] | null => expose(seed, ed25519PublicKeyExposed)
+export const ed25519PublicKey = (seed: Secret<u8[]>): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const pub: u8[] | null = expose(seed, ed25519PublicKeyExposed)
+  ditLeave(entered)
+  return pub
+}
 
 /** `ed25519PublicKey` on the plain seed, for `expose` to run: the hash, the point and the scratch are wiped. */
 const ed25519PublicKeyExposed = (seed: u8[]): u8[] | null => {
@@ -829,7 +835,10 @@ export const ed25519Sign = (seed: Secret<u8[]>, msg: u8[]): u8[] | null => {
   if (msg.length > 2147483647) {
     return null
   }
-  return exposeWith(seed, msg, ed25519SignExposed)
+  const entered: boolean = ditEnter()
+  const signature: u8[] | null = exposeWith(seed, msg, ed25519SignExposed)
+  ditLeave(entered)
+  return signature
 }
 
 /**

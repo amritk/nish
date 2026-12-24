@@ -20,8 +20,8 @@ array and gets `readonly nocapture` from the fixpoint like any other), and the
 runtime's `nish_alloc_array(elem_size, len)` already took the element size, so
 `runtime/runtime-wasm.c` needed no change.
 
-So the change was four rows in `typedView` in `src/interop-abi.ts` and the
-loader entries they generate (`src/interop-wasm.ts`), with `elemSize` widened
+So the change was four rows in `typedView` in `src/interop/abi.ts` and the
+loader entries they generate (`src/interop/wasm.ts`), with `elemSize` widened
 from `4 | 8` to `1 | 2 | 4 | 8`. The package was scoped as `u8` and `u16`; `u32`
 and `u64` have exact typed arrays too and are one line each, and leaving them
 out would have left them declined for the wrong reason, so all four unsigned
@@ -74,11 +74,14 @@ Both were measured while scoping this, and neither has been taken up.
   At 25 MB that is 44.8 ms against 1.8 ms for `.set()` into a caller-owned
   buffer — 25x, the allocation rather than the copy. `.slice()` is the right
   default (the next `memory.grow` detaches a view, and the arena release lets
-  the module overwrite it), but a caller-owned destination changes a generated
-  signature, so it is its own package.
+  the module overwrite it). A caller-owned destination needs no new generated
+  signature: an export that writes through an array parameter already has its
+  bytes copied back into the caller's typed array (`copyBack` in
+  `src/interop/wasm.ts`). Whether that is the one spelling is WP30 S2's
+  decision.
 - **`nish_alloc_array` costs a `BigInt` per call from JavaScript**, because
   both parameters are `u64`: 31 ns against 23 ns for the allocation. A host can
   allocate once per batch and rewrite the header's `len` as two `i32` stores,
   which is what `web/bytes-worker.mjs` does (947 ns to 512 ns per document).
   Whether the generator should batch, or the runtime should export a `u32`
-  companion, is open.
+  companion, is WP30 S3's decision.

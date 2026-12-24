@@ -18,28 +18,24 @@ bodies) → emit.
 The seed works the way rustc's and Go's do: the previous release builds
 stage1, stage1 builds stage2, and stage3 must be byte-identical to stage2.
 `scripts/fetch-seed.sh` downloads the last release into `build/seed/`, and
-`NISH_BOOTSTRAP=<path>` names another. Until WP19 R6 a second implementation in
-TypeScript ("stage0", built by `tsc` into `dist/`; it lived in its own `src/`
-while this compiler was in `self/`) was the seed and the
-oracle; it is deleted, and `docs/wp19-stage0-retirement.md` records what
-replaced each thing it did. Read [`selfhost.md`](./selfhost.md) next: every
-change to the compiler is a change to `src/`.
+`NISH_BOOTSTRAP=<path>` names another. Read [`selfhost.md`](./selfhost.md)
+next: every change to the compiler is a change to `src/`.
 
 ## The seven things that are always true
 
 1. **The checker records, the emitter reads.** Side tables carry every fact the
    emitter needs; the emitter never re-derives a type and never reports a user
-   error (an unexpected node there is exit 70). `src/program.ts`.
+   error (an unexpected node there is exit 70). `src/checker/program.ts`.
 2. **Dispatch, not `if` chains.** A central `switch` on the node kind in each
    layer (`docs/wp14-selfhost.md` §3a D2). A construct is an entry in each
    layer, mirrored.
-3. **No attribute without a proof.** `src/attributes.ts` may only emit an LLVM
+3. **No attribute without a proof.** `src/analysis/attributes.ts` may only emit an LLVM
    attribute the whole-program fixpoint justifies, with the reason written
    beside it.
 4. **Layout changes are two-sided.** A struct layout lives in
-   `src/runtime.ts` *and* `runtime/runtime.c` / `runtime/nish.h`; they change
+   `src/codegen/runtime.ts` *and* `runtime/runtime.c` / `runtime/nish.h`; they change
    together and `tests/run.js` fails when they disagree.
-5. **The name lives in one file.** `src/branding.ts` is the only source file
+5. **The name lives in one file.** `src/driver/branding.ts` is the only source file
    that spells the project's name; every string the compiler prints builds it
    from `LANGUAGE` / `CLI` there. The `nish_` prefix on the runtime's C symbols
    is ABI, not branding: it is frozen and a rename does not follow it.
@@ -49,7 +45,7 @@ change to the compiler is a change to `src/`.
    with exit 0 (a usage *error* is stderr and exit 2); `--json` prints one flat
    object per diagnostic whose `code` is a stable rule identifier, and every
    failure — toolchain and internal errors included — is one of those objects.
-   The code registry `src/codes.ts` is kept by hand: a new code takes the next
+   The code registry `src/diagnostics/codes.ts` is kept by hand: a new code takes the next
    free number in its band and no number is ever moved or reused, and
    `node scripts/gen-diagnostic-codes.mjs --check` (run by `npm test`) checks
    its format and that every code is unique.
@@ -60,21 +56,31 @@ change to the compiler is a change to `src/`.
 ## Where the code is
 
 ```
-src/               the compiler, in Nish — see .claude/selfhost.md
+src/               the compiler, in Nish — map: src/README.md; detail:
+                    .claude/selfhost.md, "The modules"
   compile.ts        CLI: flags, output planning, exit codes, `nish run`
-  cli-style.ts      `--help`: its text and the agent's section (colour: std/cli.ts)
-                    `nish break` is undocumented on purpose: keep it out of
+  driver/           compilation.ts (one program: load, check, emit, sidecars),
+                    options, cli-style.ts (`--help`; colour: std/cli.ts),
+                    run-cache.ts (`nish run`'s cache), packages, manifest
+  support/          strings, map, paths, ice
+  syntax/           tokens, lexer, nodes, parser, parents, ast-text
+  diagnostics/      the sink, codes.ts (the registry), `nish --fix`
+  checker/          validator, types, checker.ts (pass 1, 1b, 2) and one
+                    module per construct family
+  analysis/         bounds, ranges, escape, attributes, panic sites
+  contracts/        caller, window and fault contracts
+  capabilities/     the capability set, its lockfile and report
+  codegen/          emit.ts, ir.ts, runtime.ts, target.ts, debug.ts, and one
+                    module per construct family
+  features/<name>/  one feature across its phases (async, region, simd, ...)
+  emit-ts/ portability/ interop/ (C header, wasm .d.ts, N-API shim)
+  tools/ dump/
+  break/            `nish break` is undocumented on purpose: keep it out of
                     docs/guide, llms.txt and docs/AI.md (compile.ts, `main`;
-                    the director is break.ts, its scenes break-*.ts; the
-                    same game runs on the docs site: the hero terminal in
-                    docs/site/site.js lazily imports docs/site/break/,
+                    the director is break/break.ts, its scenes break/*.ts;
+                    the same game runs on the docs site: the hero terminal
+                    in docs/site/site.js lazily imports docs/site/break/,
                     built and committed by examples/break-web/build.mjs)
-  run-cache.ts      `nish run`'s cache: entry location, key, hash
-  compilation.ts    one program: load, check, emit, sidecars
-  lexer.ts parser.ts nodes.ts validator.ts types.ts diagnostics.ts codes.ts
-  checker.ts …      pass 1 signatures, pass 1b imports, pass 2 bodies
-  emit*.ts ir.ts    runtime.ts, target.ts, escape.ts, attributes.ts, debug.ts
-  interop-*.ts      C header, wasm .d.ts, N-API shim
 std/                the standard library, in Nish — testing.ts, text.ts, json.ts,
                     std/README.md
 runtime/            runtime.c, runtime-os.c, runtime-parallel.c, runtime-host.c,
@@ -101,7 +107,11 @@ test skipped, such as a slow iterated vector, is a SKIP line too, and a run
 that passed no clause fails. The rest are run by hand: `build-spec`,
 `extract`, `check`, `frozen` and `mutate`, with the vector that
 `.vector-version` pins (`bash scripts/fetch-vector.sh`); `contracts/README.md`
-has the commands and the `vector-spec` skill is the walkthrough. Which modules
+has the commands and names vector's guide to writing a spec; the `vector-spec`
+skill, the walkthrough, is in `amritk/vector`, not here or in the `ai` plugin.
+What vector cannot express yet is listed in
+[#2680](https://github.com/amritk/nish/issues/2680), which files the requests
+upstream. Which modules
 must land this way is `node scripts/rfc-specs.mjs`'s, in `npm run lint`: an RFC
 a `std/` file cites needs a spec of that module (its contract, spec and pinned test)
 or a line in `scripts/rfc-unspecified.txt`, whose lines from before the rule
@@ -122,7 +132,7 @@ npm run test:update         # write missing .ll goldens (the whole suite)
 UPDATE_GOLDENS=1 node tests/run.js <case>   # the same, for one case
 scripts/bootstrap.sh --verify   # the fixed point alone; npm test runs it too
 npm run test:cli            # the CLI contract, through the harness in Nish
-npm run lint                # file names + biome (.claude/linting.md), never a compile gate
+npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, biome (.claude/linting.md); never a compile gate
 ```
 
 `npm test` needs LLVM 18 on `PATH` (`clang`, `llc`, `llvm-as`, `opt`, `ld.lld`,
@@ -154,15 +164,16 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | Question | Document |
 | --- | --- |
 | I am working on `src/` | [`selfhost.md`](./selfhost.md) |
-| Where did stage0 go, and what replaced its oracles? | `docs/wp19-stage0-retirement.md` |
+| I am quoting a measurement, moving an instruction baseline or writing a security record | [`evidence.md`](./evidence.md) |
 | How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" |
 | What does the language allow? | `docs/LANGUAGE.md` |
-| I am writing a *program*, not the compiler | `docs/AI.md` — the same rules in one pass, examples compiled by `npm test` |
+| I am writing a *program*, not the compiler | `docs/AI.md` — a digest of the same rules, examples compiled by `npm test` |
 | How do I learn the language, or teach a change to it? | `docs/guide/index.md` — the user guide; its page rules are `docs/README.md` → "Writing a guide page" |
 | What IR does X compile to? | `docs/IR_COOKBOOK.md` |
 | How do I write the code? | [`typescript.md`](./typescript.md) |
 | What does the linter enforce, and why? | [`linting.md`](./linting.md) |
 | How do I test it? | [`testing.md`](./testing.md) |
 | I am copying or porting code from somewhere else | [`licensing.md`](./licensing.md) — the notice it keeps and the licences allowed |
+| I am writing or changing a plan file | [`plan-review.md`](./plan-review.md) — the review it gets before it merges |
 | What is the plan? | `docs/MASTER_PLAN.md`, `docs/wp14-selfhost.md` |
 | What is built, what is next, or "pick up WP*N*"? | Built: the package's design note, `docs/wpN-*.md`. Next: the [Roadmap issue](https://github.com/amritk/nish/issues/1849), whose sub-issues are each package's parent issue, backed by `.claude/plans/<slug>.plan.md`. The steps are `AGENTS.md`'s "Picking up a work package" |

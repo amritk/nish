@@ -1260,7 +1260,7 @@ over the loop's change alone, against a run-to-run spread of about 80.
 
 `runtime/sqlite/nish-sqlite.c` starts with `#include "sqlite3.c"`, and
 `sqlite3.c` is no longer a unit of its own (otherwise every SQLite symbol would
-be defined twice). `scripts/build.sh` and `src/run-cache.ts` (`sqliteUnits`)
+be defined twice). `scripts/build.sh` and `src/driver/run-cache.ts` (`sqliteUnits`)
 compile every `.c` in `runtime/sqlite/` except `sqlite3.c`, so the one unit is
 `nish-sqlite.c`. It is compiled as `sqlite3.c` was: a native object with
 `-flto` stripped, the same `-DSQLITE_*` options and `NISH_SQLITE_CFLAGS`. The
@@ -1288,6 +1288,38 @@ inside the spread of single runs. For debug it is not: the before sample is
 below both after samples, so the cold debug link measured about 0.1 s slower.
 The cached ranges do not overlap either: a cached link measured about 0.03
 to 0.05 s slower in both profiles, and is under 0.35 s in both.
+
+`3765b270`, the after here and in the bench table below, is not reachable from
+`main`: it is a commit of the branch that `7144c1f0` (#1771) landed as a
+squash. The row was taken again from commits `main` holds, with
+`node scripts/sqlite-link-cost.mjs --base abadc9f9 --head 14084446 --rounds 6`.
+Before is `abadc9f9`, the parent of `9996c9b1` (#1801), which changed the
+adapter; after is `14084446`, `main` when it was measured. Their compilers were
+built by nish 0.42.0 and 0.74.0. Six interleaved rounds of one cold and two
+cached links a side, on an Intel(R) Xeon(R) Processor @ 2.10GHz with 4 cores;
+seconds, median (min–max). The band is the gap between the medians of the
+before side and a copy of it:
+
+| Profile | Link | Before | Before, copy | After | After − before | A-vs-A band |
+| --- | --- | --- | --- | --- | --- | --- |
+| debug | cold | 1.76 (1.55–2.29) | 1.79 (1.70–1.90) | 1.86 (1.76–1.98) | +0.10 (+5.7%) | 0.04 |
+| debug | cached | 0.222 (0.210–0.272) | 0.228 (0.205–0.285) | 0.218 (0.204–0.255) | −0.004 (−1.8%) | 0.007 |
+| speed | cold | 23.46 (22.84–28.66) | 24.42 (21.74–29.35) | 24.19 (22.10–31.73) | +0.73 (+3.1%) | 0.96 |
+| speed | cached | 0.264 (0.247–0.317) | 0.269 (0.247–0.304) | 0.273 (0.260–0.316) | +0.009 (+3.3%) | 0.005 |
+
+Each side is its commit's compiler, runtime and `scripts/build.sh`, so the
+difference covers everything `main` took between the two, not #1801 alone: the
+adapter grew from 1,188 lines to 3,116 over it.
+
+The cold speed link and the cached debug link show no measured change. The
+cold debug and cached speed medians are slower by more than the band, but in
+both the two sides' ranges overlap.
+
+Against the row above, both cold medians left the spread of its after runs
+(2.72–2.81 s debug, 26.73–28.0 s speed), and both are below it: 1.86 s and
+24.19 s. This is no evidence that the link got cheaper: the two before sides are
+different commits (`4d0faa4b` there, `abadc9f9` here), and the older run did not
+record its CPU. Compare sides within one table only.
 
 `bench/sqlite/run.mjs` before (`4d0faa4b`) and after (`3765b270`), median
 ns per call over 12 rounds. The bench reads only through the VDBE (prepared

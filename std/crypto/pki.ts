@@ -50,12 +50,11 @@
  * a root: one that reached a root beats any that did not, a longer one a
  * shorter, and the first found a later one of the same length.
  *
- * An extension marked against RFC 5280 §4.2 refuses the chain, but for a
- * non-critical nameConstraints, which binds as a critical one does.
- * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies,
- * RFC 5280 §7.1's Name folding and that nameConstraints are not checked;
- * each is a finding of docs/security/crypto-pki.md. Nothing here is secret —
- * certificates, names and public keys — so nothing is wiped.
+ * An extension marked against RFC 5280 §4.2 refuses the chain.
+ * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies and
+ * RFC 5280 §7.1's Name folding are not checked; each is a finding of
+ * docs/security/crypto-pki.md. Nothing here is secret — certificates, names
+ * and public keys — so nothing is wiped.
  *
  * Written for this module from RFC 5280 (§4.2 and §6.1), RFC 6125 (§6.4),
  * RFC 4291 §2.2 and RFC 3986 §3.2.2 (address literals), RFC 5758, RFC 8017
@@ -69,6 +68,7 @@
 import { ed25519Verify, ED25519_PUBLIC_KEY_SIZE } from "nish/crypto/ed25519"
 import { p256Verify, P256_POINT_SIZE } from "nish/crypto/p256"
 import { p384Verify, P384_POINT_SIZE } from "nish/crypto/p384"
+import { isPublicSuffix } from "nish/crypto/public-suffix"
 import {
   RSA_HASH_SHA256,
   RSA_HASH_SHA384,
@@ -388,7 +388,7 @@ const pkiParseIpv4 = (s: string, start: i32, end: i32): u8[] | null => {
         return null
       }
       // The masks keep what the check above holds (`value` at most 25, `d` a
-      // digit) and let src/bounds.ts prove the sum.
+      // digit) and let src/analysis/bounds.ts prove the sum.
       value = (value & 31) * 10 + (d & 15)
       digits++
       if (value > 255) {
@@ -561,7 +561,8 @@ const pkiHostDns = (hostname: string): string | null => {
  * Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the
  * subjectAltName iPAddresses, octet for octet; any other name, ASCII and
  * compared without case after one trailing dot is stripped from each side,
- * against the dNSNames, a wildcard only as a whole leftmost label. The
+ * against the dNSNames, a wildcard only as a whole leftmost label and never
+ * directly over a public suffix (`*.co.uk`, by `isPublicSuffix`). The
  * subject's common name is never read, so a certificate without a
  * subjectAltName names no host. Nothing but the names is checked.
  *
@@ -584,12 +585,19 @@ export const pkiMatchHostname = (leaf: X509Certificate, hostname: string): boole
   if (host === null) {
     return false
   }
+  let wildcard: boolean = false
   for (const d of leaf.sanDns) {
     if (pkiDnsMatch(d, host)) {
-      return true
+      if (!d.startsWith("*")) {
+        return true
+      }
+      wildcard = true
     }
   }
-  return false
+  // A wildcard that matched covers the host's own parent, so one lookup answers
+  // for every one of them, however many the certificate repeats.
+  const dot: i32 = toI32(host.indexOf("."))
+  return wildcard && dot >= 0 && dot < toI32(host.length) && !isPublicSuffix(host.substring(dot + 1))
 }
 
 // ---------------------------------------------------------------------------
@@ -1020,9 +1028,11 @@ const pkiKeyIdsCode = (cand: X509Certificate, root: boolean): i32 => {
 /**
  * Whether the extensions RFC 5280 fixes the criticality of on every
  * certificate are marked as it has them: authorityKeyIdentifier not critical
- * (§4.2.1.1), policyConstraints critical (§4.2.1.11).
+ * (§4.2.1.1), nameConstraints critical (§4.2.1.10), policyConstraints
+ * critical (§4.2.1.11).
  */
-const pkiCriticalitySound = (c: X509Certificate): boolean => !c.akiCritical && (!c.pcPresent || c.pcCritical)
+const pkiCriticalitySound = (c: X509Certificate): boolean =>
+  !c.akiCritical && (!c.ncPresent || c.ncCritical) && (!c.pcPresent || c.pcCritical)
 
 /**
  * The checks of the issuer `cand` added above the path, a root of the store
@@ -1130,7 +1140,7 @@ const pkiCandidate = (s: PkiSearch, child: X509Certificate, cand: X509Certificat
 const pkiExtend = (s: PkiSearch, child: X509Certificate): boolean => {
   const depth: i32 = toI32(s.path.length)
   // pkiIssuerCode keeps the path to PKI_MAX_PATH (8) certificates, which the
-  // mask keeps: it lets src/bounds.ts prove both positions.
+  // mask keeps: it lets src/analysis/bounds.ts prove both positions.
   const above: i32 = (depth & 15) + 1
   const atRoot: i32 = PKI_AT_ROOT + above
   if (toI32(child.issuer.length) > 2) {
@@ -1432,7 +1442,7 @@ export const pkiVerifyServer = (
   }
   const ip: u8[] | null = pkiParseIp(pkiStripDot(hostname))
   const dns: string | null = ip === null ? pkiHostDns(hostname) : null
-  const s = new PkiSearch(store, pool, dns === null ? "" : dns, nowMs)
+  const s = new PkiSearch(store, pool, dns ?? "", nowMs)
   s.path.push(leaf)
   if (pkiExtend(s, leaf)) {
     const profile: i32 = pkiLeafProfileCode(leaf)

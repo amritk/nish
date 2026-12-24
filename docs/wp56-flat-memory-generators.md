@@ -1,7 +1,7 @@
 # WP56: Generators whose memory stays flat: a string builder, and a scope per file
 
-**Status: accepted (2026-11-13), design only.** Nothing here is
-built. §10 records the decisions: the builder is `builder()` from
+**Status: accepted (2026-11-13).** S0, S1 and S2 are built: the baseline, the
+guide page and `builder()` from `nish:string`. S3 to S5 are design only. §10 records the decisions: the builder is `builder()` from
 `nish:string`, the other five questions take this note's
 recommendations, and Q7 adds S5, object graphs in an arena block. Its stages
 are in §9 and on
@@ -48,13 +48,13 @@ Four mechanisms combine to keep that memory:
 The compiler has measured the same shape on itself. Building 88 KB of IR with
 `+` cost 180 MB of resident memory, and fixing the lexer's string scan took it
 from 408 MB to 2.4 MB ([wp14-selfhost.md](wp14-selfhost.md), and
-[`src/strings.ts`](../src/strings.ts)). NL9016's own example is 10,000,000
+[`src/support/strings.ts`](../src/support/strings.ts)). NL9016's own example is 10,000,000
 passes of ``last = `item ${i}` ``, which peak at 392 MB where the rewrite
 peaks at 11 MB (`tests/cases/perf_arena_pass_drop`).
 
 ### What a user cannot do today
 
-- **Build a large string in linear memory with an API made for it.** The compiler has a `StringBuilder` (`src/strings.ts:21`), a `string[]` and one `join`, but it is the compiler's own, and `std/` has none. `std/yaml-write.ts`'s `YamlWriter` is a private `u8[]` serializer.
+- **Build a large string in linear memory with an API made for it.** The compiler has a `StringBuilder` (`src/support/strings.ts:21`), a `string[]` and one `join`, but it is the compiler's own, and `std/` has none. `std/yaml-write.ts`'s `YamlWriter` is a private `u8[]` serializer.
 - **Append to a builder from a loop and keep the loop's pass scope.** Any builder written in Nish over `string[]` or `u8[]` grows an array that is older than the pass. That refuses the pass its scope, so the temporaries of every pass stay (§2). `mem_join_parts_scope` keeps the scope only for a `parts` array that the function itself declared and that nothing else touches.
 - **Write a file incrementally.** `appendFileSync` opens and closes the file on every call. `writeFileSync` and `writeFileBytesSync` take the whole file at once. There is no write handle to match WP44's `fileOpen`/`fileReadAt`.
 - **Build an object graph inside a `using a = arena()` block.** A call inside the block to a function that stores an allocation into memory is refused, always (NL2424, `reject_using_arena_callee_stores`). So a constructor that does `this.parts = []` cannot run inside the block, and neither can a method that pushes onto a field. A generator that wants one formatter or model per file keeps it outside the block and clears it between files with hand-written `reset` methods. One user reports that this holds about 28 MB per worker.
@@ -112,8 +112,9 @@ into its own storage.
 
 **D4. Files are written from the builder without a whole-file string.**
 `writeFileSync` and `appendFileSync` gain a `Builder` overload, and
-`nish:fs` gains a write handle: `fileCreate`, `fileWrite` and `fileClose`,
-mirroring WP44's read side. A generator can then flush its builder to a file
+`nish:fs` gains a write handle (`fileCreate`, `fileWrite` and a close; whether
+it is a handle class closed with `using` or a descriptor like WP44's read side
+is the open decision in the plan's S3). A generator can then flush its builder to a file
 every few kilobytes and `clear()` it. That keeps one file's peak at the flush
 size, not the file size.
 
@@ -123,7 +124,7 @@ gate is that peak resident memory does not grow with the number of files
 (§8).
 
 **D6. The diagnostics point at the builder.** The hints for NL9002, NL9016
-and (once it lands) NL9018 name `builder()` where the dropped or rebuilt
+and NL9018 name `builder()` where the dropped or rebuilt
 value is a string. `docs/AI.md` gets the rule: "build output with a
 `builder()` from `nish:string`, never `s = s + t` in a loop".
 
@@ -156,10 +157,7 @@ const sb: Builder = builder();      // empty; no storage until the first append
 
 // The methods of a Builder:
 sb.reserve(bytes: i32): void;                  // grow capacity up front
-sb.append(text: string): void;
-sb.appendChar(code: i32): void;                // one byte, as String.fromCharCode
-sb.appendInt(n: i64): void;                    // decimal, no temporary string
-sb.appendF64(x: f64): void;                    // as `${x}` formats it
+sb.append(text: string): void;                 // a template literal adds its parts
 sb.appendBytes(bytes: readonly u8[], start: i32, end: i32): void;
 sb.appendBuilder(other: Builder): void;
 sb.length;                                     // i32, bytes so far, read-only
@@ -173,18 +171,28 @@ next free `NL2xxx` code, as NL2618 refuses `new Region<T>()`. A factory rather
 than a constructor keeps the call that allocates visible at one name, and
 needs no constructor overload for a capacity, which `reserve` gives instead.
 
+`append` is the only text append. When its argument is a template literal, the
+compiler appends the template's parts one after another: text is copied from the
+module's constants, a number is formatted straight into the builder, and no
+temporary string is made. So ``sb.append(`${n}`)`` is the number append and
+there are no methods for a character, an integer or a float. Every hole is
+evaluated before the first part is appended, so a hole that reads or appends to
+the same builder sees it as it was before the call, as the string form would.
+
 The `nish:fs` additions (S3), each with `@param`/`@returns` in
 `runtime/nish.d.ts`:
 
 ```ts
-writeFileSync(path: string, text: Builder): void;
-appendFileSync(path: string, text: Builder): void;
-fileCreate(path: string, mode: i32): i32;            // fd, or negative errno; truncates
-fileWrite(fd: i32, text: Builder): i32;        // bytes written or negative errno; all of it
-fileWriteBytes(fd: i32, bytes: readonly u8[], start: i32, end: i32): i32;
-// fileClose (WP44) closes either kind; it is fs.read today, and S3 lets a
-// program granted only fs.write close the handles fileCreate gave it
+writeFileSync(path: string, text: Builder): Result<void, i32>;   // errno, as the string form
+appendFileSync(path: string, text: Builder): Result<void, i32>;
+// the write handle: its shape is the open decision in the plan's S3
+// (a handle class closed with `using`, or a descriptor as fileOpen gives)
 ```
+
+Every answer is a `Result` with a positive errno, as `fileOpen`,
+`fileClose` and the string `writeFileSync` answer today
+(`runtime/nish.d.ts`), never a negative errno in an `i32` or a `void` that
+drops the error.
 
 The limits are the same as for a string. Storage past 2^31 − 1 bytes fails
 the way an allocation does (`nish: out of memory`, exit 1), checked before
@@ -192,36 +200,36 @@ anything is copied, as RT-2 does for `nish_str_concat`. A program that writes
 more than that to one file flushes through the write handle.
 
 Under Node, both for `--emit-ts` and when the program runs as TypeScript, the
-module lowers to a small class over `string[]` and one `join`. `appendInt` is
-`String(n)` and `appendF64` is the same formatting a template uses. The
+module lowers to a small class over `string[]` and one `join`. Its `length`
+counts UTF-8 bytes, as `--emit-ts` already lowers `s.length`
+(`src/emit-ts/strings.ts`), where a JS `.length` would answer UTF-16 units, and
+a template is appended as the string it makes. The
 differential tests hold the two sides byte-identical. Unlike `nish:region`,
 `--emit-ts` does not refuse this module (NL4015).
 
 ## 5. The runtime
 
-- **Layout.** The header is `{ char *data; uint32_t len; uint32_t cap; uint32_t slot; }`. It is an ordinary object: an arena object, or a stack slot where escape analysis allows one. The layout is two-sided, `src/runtime.ts` and `runtime/nish.h` together, and the layout test pins it (orientation rule 4).
-- **Growth.** If `len + n` exceeds `cap`, the new capacity is `max(2 × cap, len + n, 64)`, capped at 2^31 − 1. The block is grown with `realloc`, and the size computation is overflow-checked before the call. `malloc`, `realloc` and `free` are already reserved in `src/c-symbols.ts`. `node tests/run.js c-symbols` confirms nothing new is needed.
-- **Ownership (D2): a stack of live blocks, outside the arena.** Each thread has a `malloc`'d, growable stack of entries, one per live builder, each holding its block's pointer. A region has a stack of its own, swapped in and out with its arena by `nish_region_swap`. That struct is separate from `struct nish_arena`, whose 32-byte layout the static asserts pin, so the arena's layout does not change. `builder()` pushes an entry, and the header records its index in `slot`. A `realloc` that moves the block updates the entry through `slot`. Two runtime calls do the rest:
-  - `nish_builders_depth()` answers the stack's height.
-  - `nish_builders_release(depth)` frees every block above `depth` and pops its entry.
+- **Layout.** The header is `{ char *data; uint32_t length; uint32_t cap; nish_builder_cell *cell; }`, 24 bytes. It is an ordinary object: an arena object, or a stack slot where escape analysis allows one. The layout is two-sided, `src/codegen/runtime.ts` and `runtime/nish.h` together, and the layout test pins it (orientation rule 4).
+- **Growth.** If `length + n` exceeds `cap`, the new capacity is `max(2 × cap, length + n, 64)`, capped at 2^31 − 1. The block is grown with `realloc`, and the size computation is overflow-checked before the call. `malloc`, `realloc` and `free` are already reserved in `src/capabilities/c-symbols.ts`. `node tests/run.js c-symbols` confirms nothing new is needed.
+- **Ownership (D2): a stack of live blocks, outside the arena.** Each thread has a linked stack of `malloc`'d cells, one per live builder, each holding its block's pointer. A region has a stack of its own, swapped in and out with its arena by `nish_region_swap`. That struct, `struct nish_builders { top; depth }`, is separate from `struct nish_arena`, whose 32-byte layout the static asserts pin, so the arena's layout does not change. `builder()` pushes a cell, and the header points at it. A `realloc` that moves the block updates the cell. Cells never move, so a builder in a region stays valid while another arena is current, which an index into one growable array did not allow. The depth is read inline from the struct, and one runtime call, `nish_builders_release(depth)`, frees every block above `depth` and pops its cell.
 
-  Nothing lives in arena memory, so the arena is free to rewind, reuse or move whatever it likes. That covers the inline `store` of a pass rewind (`src/emit.ts`, `releasePass`), `nish_arena_keep`'s `memmove`, and `nish_rewind`'s reuse of a chunk.
-- **What the compiler emits.** A function *makes builders* when it calls `builder()`, or calls a function that makes builders, through the whole-program fixpoint, joined over a [WP51](wp51-function-references.md) reference's set as every other fact is. Every scope the compiler already brackets with a mark and a release also brackets the builder stack when its body makes builders: a function scope, a loop pass, a `using a = arena()` block, and the call-site reclaim of item 3. It reads `nish_builders_depth()` beside the mark, and calls `nish_builders_release(depth)` on every exit edge, *before* the arena rewind or the `nish_arena_keep`. Scopes nest the way their marks do, so the entries above `depth` are exactly the builders made inside the scope. The escape analysis has already proved those builders unreachable, or the scope would not have been given a mark. A scope whose body makes no builders emits nothing new, so **no existing program's IR moves**, and nish-cmp needs no `DECLARED` entry for S2.
-- **Whole-arena releases.** `nish_region_free` frees the region's whole stack. `nish_free_arena`, at the exit of a thread or an async task, frees that thread's stack. So does `nish_reset_arena`, whether a C host calls it or a worker job does. When `main` returns, the process exit reclaims the rest.
+  Nothing lives in arena memory, so the arena is free to rewind, reuse or move whatever it likes. That covers the inline `store` of a pass rewind (`src/codegen/emit.ts`, `releasePass`), `nish_arena_keep`'s `memmove`, and `nish_rewind`'s reuse of a chunk.
+- **What the compiler emits.** A function *makes builders* when it calls `builder()`, or calls a function that makes builders, through the whole-program fixpoint, joined over a [WP51](wp51-function-references.md) reference's set as every other fact is. Every scope the compiler already brackets with a mark and a release also brackets the builder stack when its body makes builders: a function scope, a loop pass, a `using a = arena()` block, and the call-site reclaim of item 3. It loads the stack's depth beside the mark, and on every exit edge calls `nish_builders_release(depth)` if the depth has grown, *before* the arena rewind or the `nish_arena_keep`. Scopes nest the way their marks do, so the entries above `depth` are exactly the builders made inside the scope. The escape analysis has already proved those builders unreachable, or the scope would not have been given a mark. The depth is read with an inline load of the thread's stack height, as the arena mark is, and the release is an inline compare that calls `nish_builders_release` only when the height is above `depth`, so a loop pass whose iteration made no builder pays a load and a compare, not two calls. The `mem_builder_*` goldens pin both, and nothing else does: under `--profile speed` the linker inlines `nish_builders_release` with its own test of the depth, so the `builder-loop` row of `bench/instructions.json` moves only for a release that stays a real call. A scope whose body makes no builders emits nothing new, so **no existing program's IR moves**, and nish-cmp needs a `DECLARED` entry only for the programs S2 adds, which the older compiler refuses.
+- **Whole-arena releases.** `nish_region_free` frees the region's whole stack. `nish_free_arena` and `nish_reset_arena` do not touch the builder stack: `runtime.c` links without `runtime-text.c`, and no thread or async task may make a builder, so neither has one to free at its exit. When `main` returns, the process exit reclaims the rest. An exported function that a build describes to a host (`--emit-header`, `--emit-napi`) frees its own builders before it returns, because the N-API shim and a C host rewind only the arena. It does so where nothing it allocated outlives the call except its answer. A function that keeps an allocation elsewhere, or one a host calls from an object built with none of those flags, leaves its builders on the stack, and that host calls `nish_builders_release(0)` where it resets the arena.
 - **What S2 refuses rather than supports.** A body run by `parallelMap` and its siblings, a `spawn`ed or `scope()` task, or an `awaitAll` lane may not make builders (§6). These bodies rewind with `nish_rewind` and `nish_reset_arena`, or hand their memory to another arena with `nish_region_adopt`. Splicing the stacks there is possible later, but no stage of this package needs it.
-- **Where it lives.** The builder is new C code. It goes either in `runtime/runtime-text.c`, which has to raise `RUNTIME_TEXT_UNIT_BUDGET` in `tests/runtime-budgets.js`, or in a new `runtime/runtime-builder.c`. A new file needs a row in the scope table of [security/runtime.md](security/runtime.md), because `node scripts/security-scope.mjs` refuses an unscoped file. Its findings take the RT-n numbering, and the growth limit gets a test on both sides of it in `tests/runtime-test.c`, as RT-2 has. The stack swap in `runtime-region.c` and the frees in `runtime.c`, `runtime-parallel.c` and `runtime-async.c` move their records and their text budgets (`RUNTIME_TEXT_BUDGET`, `RUNTIME_THREADS_TEXT_BUDGET`, `RUNTIME_REGION_TEXT_BUDGET`) with them.
+- **Where it lives.** In `runtime/runtime-text.c`, native only, beside the string code it shares its number formatting with. The record is RT-65 in [security/runtime.md](security/runtime.md), and `tests/runtime-test.c` has the growth and release tests.
 - **wasm32: refused in S2 (Q5).** `runtime-wasm.c` has no allocator but its bump arena. Builder storage there would be arena storage, which a scoped pass rewinds while the builder still holds it, so the miscompile D3 must never allow. S2 refuses `nish:string` on the wasm profile with a code. A later stage can lift that once `runtime-wasm.c` has a free-list allocator.
 
 ## 6. The checker
 
-- **Facts for each method (D3).** In the builtin effect table that the escape analysis and `src/attributes.ts` read, the append methods and `clear` *write through* their receiver but store no pointer and allocate nothing in the arena. `toString` allocates one string and stores nothing. `length` is a pure read. These facts are what let `tests/cases/mem_builder_pass_scope` hold `Arena.mark()` unmoved over 1,000,000 appends of a template from a loop whose builder is older than the loop.
+- **Facts for each method (D3).** In the builtin effect table that the escape analysis and `src/analysis/attributes.ts` read, the append methods and `clear` *write through* their receiver but store no pointer and allocate nothing in the arena. `toString` allocates one string and stores nothing. `length` is a pure read. These facts are what let `tests/cases/mem_builder_pass_scope` hold `Arena.used()` unmoved over 1,000,000 appends of a template from a loop whose builder is older than the loop.
 - **Construction is an allocation** and follows every rule an object does: a pass that stores a fresh builder outward has no scope, NL2418 to NL2421 apply inside `using a = arena()`, and NL2609 or NL2610 apply at a region's edge. A builder made inside a region may live in its root, and its storage dies at `free`.
-- **Threads (Q3).** A builder stays on the thread that made it. Passing it to `spawn`, a `scope()` task, a channel, a parallel body or across `nish/sync` is refused with the next free code in the checker's `NL2xxx` band. The reason is that two threads appending through one header could race the `realloc`. A body that one of these runs, or an `awaitAll` lane, also may not *make* builders, directly or through a callee (§5).
-- **The new fact.** *Makes builders* is a per-function fact in the fixpoint (§5). It is what the emitter reads to bracket a scope's builder stack. The `--emit-arena` report prints it beside each scope, so a test can pin which scopes take the bracket.
-- **Interop.** A `Builder` in an exported signature (C header, wasm `.d.ts`, N-API) is refused by the checker, with the next free `NL2xxx` code, and by the sidecar generator (`NL4xxx`) for a module it is asked to wrap. A host gets a string from `toString()`.
+- **Threads (Q3).** A builder stays on the thread that made it. Passing it to `spawn`, a `scope()` task, a parallel body or across `nish/sync` is refused with NL2915. A channel refuses it by its own rule, since a `Channel` carries only plain values. The reason is that two threads appending through one header could race the `realloc`. A body that one of these runs, or an `awaitAll` lane, also may not *make* builders, directly or through a callee (§5).
+- **The new fact.** *Makes builders* is a per-function fact in the fixpoint (§5). It is what the emitter reads to bracket a scope's builder stack. The `--emit-arena` report lists the bracketed scopes of a function under an optional `builders` key, so `tests/cases/mem_builder_scopes.arena` pins which scopes take the bracket and the record of a function without one is unchanged.
+- **Interop.** A `Builder` in an exported signature is refused by the sidecar generator (C header, `.d.ts`, N-API) with NL4022, for a module it is asked to wrap. The checker does not refuse one: another Nish module may import the function, and only a sidecar hands it to a host. A host gets a string from `toString()`.
 - **The capability report (WP35).** The builder needs no capability. The `nish:fs` additions are `fs.write`, as `writeFileSync` is, and are refused where `writeFileSync` is.
-- **Object graphs in an arena block (D7).** NL2424 is decided per call today, from the callee's summary "stores an allocation into memory" (`src/escape.ts`, the NL2424 path). S5 splits that summary into *stores into memory the caller passed in* and *stores into memory reachable only from what the call allocated*. The block then follows each fresh object it makes, and each object stored into a fresh object's field, as members of the block's graph. A call is admitted when every store it makes lands in a graph member. Every route by which a member could leave (NL2418 to NL2423, NL2427) is checked against the whole graph, not only the value named at the call. Calls on `this` inside a method are followed through the method's summary, so `f.add(x)` behaves like the stores it makes. Where the analysis cannot place a store, NL2424 stays, with its current wording.
-- **Codes.** Each refusal takes the next free number in its band in `src/codes.ts`, one code for each reason, and gets a negative test. Numbers are assigned when S2 is built, not here.
+- **Object graphs in an arena block (D7).** NL2424 is decided per call today, from the callee's summary "stores an allocation into memory" (`src/analysis/escape.ts`, the NL2424 path). S5 splits that summary into *stores into memory the caller passed in* and *stores into memory reachable only from what the call allocated*. The block then follows each fresh object it makes, and each object stored into a fresh object's field, as members of the block's graph. A call is admitted when every store it makes lands in a graph member. Every route by which a member could leave (NL2418 to NL2423, NL2427) is checked against the whole graph, not only the value named at the call. Calls on `this` inside a method are followed through the method's summary, so `f.add(x)` behaves like the stores it makes. Where the analysis cannot place a store, NL2424 stays, with its current wording.
+- **Codes.** Each refusal takes the next free number in its band in `src/diagnostics/codes.ts`, one code for each reason, and gets a negative test. Numbers are assigned when S2 is built, not here.
 
 ## 7. The patterns (the guide page)
 
@@ -270,22 +278,22 @@ In either case the order of the stages is the same.
 
 ## 9. Stages
 
-Each stage is one pull request. S5 depends on nothing after S0 and can land
-before or after S2 to S4.
+Each stage is one pull request. S5 starts after S2 lands, because both change
+the escape analysis and the callee summaries, and can land before or after S3
+and S4.
 
 | Stage | Lands | Done when |
 | --- | --- | --- |
 | **S0** Baseline | `bench/wp56-generator/` (spec maker, `naive.ts`, `today.ts`, `run.sh`); the table in `docs/BENCHMARKS.md` | the table has both generators at four sizes, with a noise band |
 | **S1** The patterns with today's tools | `tests/cases`/`tests/link` for file I/O inside `enter` (read and write), and `region_per_target`; the guide page with shapes 1 to 3 written over `parts` + `join`; `mem-file-per-function.ts` and `mem-region-per-target.ts` in the cookbook; memory.md and regions.md link to it | `node tests/run.js region` and `node tests/run.js cookbook` pass; the page's examples run under `nish:ok` |
-| **S2** `builder()` from `nish:string` | runtime (§5) with its security record rows; the *makes builders* fact, the builder-stack brackets and the refusals (§6), the wasm32 refusal among them; the `nish:string` module and its `nish.d.ts` declarations; the emit-ts lowering; LANGUAGE.md section; golden `.ll`, `llvm-as`, native round trip, negative tests; the cookbook entry; the guide page switched to the builder; `docs/reference/` regenerated; `builder.ts` in the bench | `mem_builder_pass_scope` holds; G1 and G2 for `builder.ts`; `--emit-arena` pins which scopes take the bracket; the `wasi` and `performance` sections pass with no new NL9007; nish-cmp reports no difference, because no existing program makes a builder (§5) |
-| **S3** Files from a builder | `writeFileSync`/`appendFileSync` overloads; `fileCreate`, `fileWrite`, `fileWriteBytes`; capability rows; guide flush section; `flush.ts` | G2's flush bound; `tests/link` covers a short write and `EINTR` as WP44's tests do on the read side |
+| **S2** `builder()` from `nish:string` | runtime (§5) with its security record rows; the *makes builders* fact, the builder-stack brackets and the refusals (§6), the wasm32 refusal among them; the `nish:string` module and its `nish.d.ts` declarations; the emit-ts lowering; LANGUAGE.md section; golden `.ll`, `llvm-as`, native round trip, negative tests; the cookbook entry; the guide page switched to the builder; `docs/reference/` regenerated; `builder.ts` in the bench | `mem_builder_pass_scope` holds; G1 and G2 for `builder.ts`; `--emit-arena` pins which scopes take the bracket; the `wasi` and `performance` sections pass with no new NL9007; nish-cmp reports no difference, because no existing program makes a builder (§5). [Measured](BENCHMARKS.md#wp56-s2-a-file-generator-with-a-string-builder): G2 is met, and G1 is missed by 0.66 MB, because `index.ts` has a line per file and is held whole until it is written; without the index G1 is met. S2 lands with that miss recorded, and `builder.ts` meets G1 in S3, once a builder can be written to a file as it goes |
+| **S3** Files from a builder | `writeFileSync`/`appendFileSync` overloads; `fileCreate`, `fileWrite`, `fileWriteBytes`; capability rows; guide flush section; `flush.ts` | G2's flush bound; `builder.ts` meets G1, a peak of at most 85.14 MB, which S2 missed by 0.66 MB; `tests/link` covers a short write and `EINTR` as WP44's tests do on the read side |
 | **S4** Diagnostics and the gate | NL9002, NL9016 and NL9018 hints naming the builder, with their wordings and goldens; `docs/AI.md`; `gen_flat_memory` (G3) | G1 to G3 green in CI, and the roadmap page ticked |
-| **S5** Object graphs in an arena block (D7) | the confined-graph analysis in `src/escape.ts` and the split callee summary (§6); `mem_using_arena_graph` (a constructor storing an array, a method pushing onto a nested object's array, a `Map` field, the file written inside the block); one negative test per route a graph member can leave by; the NL2424 row of LANGUAGE.md's `using arena()` table rewritten; memory.md's "Freeing a batch yourself" and the guide page's shape 2 using a graph; `docs/reference/` regenerated | `mem_using_arena_graph` holds `Arena.mark()` unmoved over 2,000 iterations; every existing `reject_using_arena_*` case still refuses; nish-cmp reports no difference; the `wasi` and `performance` sections pass with no new NL9007 |
+| **S5** Object graphs in an arena block (D7) | the confined-graph analysis in `src/analysis/escape.ts` and the split callee summary (§6); `mem_using_arena_graph` (a constructor storing an array, a method pushing onto a nested object's array, a `Map` field, the file written inside the block); one negative test per route a graph member can leave by; the NL2424 row of LANGUAGE.md's `using arena()` table rewritten; memory.md's "Freeing a batch yourself" and the guide page's shape 2 using a graph; `docs/reference/` regenerated | `mem_using_arena_graph` holds `Arena.mark()` unmoved over 2,000 iterations; every existing `reject_using_arena_*` case still refuses; nish-cmp reports no difference; the `wasi` and `performance` sections pass with no new NL9007 |
 
 **Deferred.** These are wanted, but no stage is scheduled for them:
 
-- Lowering `sb.append(\`a${x}b\`)` to three appends, with no intermediate strings.
-- Moving `src/` onto the builtin. The rolling freeze forbids this until the release after S2. `src/strings.ts`'s builder stays until then.
+- Moving `src/` onto the builtin. The rolling freeze forbids this until the release after S2. `src/support/strings.ts`'s builder stays until then.
 - Reusing the blocks that `push` outgrows.
 - D7's analysis applied to parallel bodies and `scope()` tasks, so a body can own a graph more than one field deep (§3). This runs on S5's analysis, but it changes the thread rules (LANGUAGE.md, WP29). It gets its own design note once S5 lands.
 
@@ -296,14 +304,14 @@ These were decided on 2026-11-13. S2 builds what they say.
 - **Q1. The name and module: `builder()` from `nish:string`.** It answers a `Builder`, as `region()` answers a `Region`. The note had proposed `StringBuilder` from `nish:builder`. `nish:string` names what the module is about and leaves room for other string builtins later. It is a different specifier from `std`'s `nish/text`, so the two do not collide.
 - **Q2. Lifetime: D2.** The scope that made the builder owns its storage. No `using` is required, so a builder can be held in a field or a region's root, and §7's third shape works. Review of the first draft showed that hanging the storage off the arena could not work. Pass rewinds are an inline store, and `nish_arena_keep` moves memory. So the stack of §5 is kept outside the arena, and the compiler releases it, but only in scopes that make builders. The decision itself is unchanged.
 - **Q3. Threads: confined.** A builder stays on the thread that made it (§6). Moving one to another thread by transfer can be designed later, if a program needs it.
-- **Q4. Number appends: in S2.** `appendInt` and `appendF64` ship with the builder, each held byte-identical to a template's formatting under Node by the differential tests.
+- **Q4. Number appends: through the template.** The decision was to ship `appendInt` and `appendF64` with the builder. S2 lowers a template literal given to `append` to appends of its parts instead (§4), which formats a number with no temporary string and needs no second spelling, so neither method exists. `mem_builder_template` holds the formatting to a template's, natively and under Node.
 - **Q5. wasm32: refused in S2.** The decision was to support it, or to refuse it with a code where support does not fit. `runtime-wasm.c` has no allocator other than the arena, so S2 refuses it (§5). Supporting it waits for a free-list allocator there.
 - **Q6. `s += t` on strings: stays refused.** Its message gains the hint to use `builder()` from `nish:string` (S4).
 - **Q7. Object graphs in an arena block: in this work package, as S5 (D7).** This was a user request. Per-file arenas are the generator problem this note is about, so the work goes here instead of a work package of its own. The parallel-body half is deferred (§9).
 
 ## 11. Alternatives considered
 
-- **A builder in `std/`, written in Nish over `string[]`**, as `src/strings.ts` is. It fixes the quadratic cost and nothing else. Every append grows an array older than the pass, so every pass that appends keeps its temporaries. NL9018 would warn on exactly the loops it is meant for.
+- **A builder in `std/`, written in Nish over `string[]`**, as `src/support/strings.ts` is. It fixes the quadratic cost and nothing else. Every append grows an array older than the pass, so every pass that appends keeps its temporaries. NL9018 would warn on exactly the loops it is meant for.
 - **A builder in `std/` over a growable `u8[]`.** This has the same scope problem, and it also abandons each outgrown block in the arena (`nish_array_grow`).
 - **Appending in place to the arena's last allocation** in `nish_str_concat`, so that `s = s + t` reuses the space when `s` is the newest allocation. This helps only when nothing has been allocated since `s`, and a template's intermediates always have been. It also makes `s`'s old value alias the new one, which breaks immutable strings.
 - **A rope type for `string`.** This changes every string operation's cost and layout, and the interop ABI with them. That is out of proportion to the problem.

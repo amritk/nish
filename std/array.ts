@@ -301,10 +301,66 @@ export const sliceFrom = <T>(xs: readonly T[], start: number): T[] => slice(xs, 
 export const sliceAll = <T>(xs: readonly T[]): T[] => {
   const out: T[] = []
   // `n` is the bound the compiler copies the loop up to in one `memcpy`
-  // where `T` is a number or a boolean (`src/emit-arrays.ts`, `appendRangeOf`).
+  // where `T` is a number or a boolean (`src/codegen/arrays.ts`, `appendRangeOf`).
   const n = toI32(xs.length)
   for (let i: i32 = 0; i >= 0 && i < n && i < toI32(xs.length); i++) {
     out.push(xs[i])
   }
   return out
+}
+
+/**
+ * A copy of `xs` with room for at least `_n` elements: pushing until the
+ * length reaches `_n` never moves the storage. `withCapacity([] as i32[], n)`
+ * is an empty array with room for `n`. Nothing past the copied elements is
+ * filled, because no slot past the length can be read. The room is the
+ * compiler's (`src/codegen/arrays.ts`, `isWithCapacityInstance`): under Node,
+ * where a program cannot see capacity, this is `xs.slice()`.
+ *
+ * @param xs the elements copied; it is not changed.
+ * @param _n the number of elements reserved; at or below `xs.length` this is a plain copy. The
+ *   name is unused in the source because only the compiled storage reads it.
+ * @returns a new array with the same elements.
+ */
+export const withCapacity = <T>(xs: readonly T[], _n: i32): T[] => {
+  const out: T[] = []
+  const len = toI32(xs.length)
+  for (let i: i32 = 0; i >= 0 && i < len && i < toI32(xs.length); i++) {
+    out.push(xs[i])
+  }
+  return out
+}
+
+/**
+ * `xs` with its length raised to at least `n`: the old elements keep their
+ * places and each new slot holds the zero value of `T`, so no slot reads
+ * memory a program never wrote. The new slots are filled once and the old
+ * ones copied at most once, where pushing one zero at a time would copy them
+ * at every doubling. A `T` that `new Array<T>(n)` refuses is refused here
+ * for the same reason: it has no zero to fill with.
+ *
+ * Call it once with the final length, not once per element: a block that is
+ * too short is replaced by one of exactly `n` slots, so raising the length a
+ * little at a time copies every element, and leaves the old block in the
+ * arena, on every call. `push` doubles its room and does not.
+ *
+ * @param xs the array grown, in place.
+ * @param n the length wanted; at or below `xs.length` nothing changes.
+ * @returns `xs`.
+ */
+export const grow = <T>(xs: T[], n: i32): T[] => {
+  const len = toI32(xs.length)
+  if (n > len) {
+    const k = n - len
+    if (k > 0) {
+      // Compiled, this `new Array` never allocates `fresh`: it is a heap
+      // site (its length is not a literal), and `emitGrowInPlace` puts the
+      // `k` zeroed slots on `xs` and leaves `fresh` empty. Under Node it runs.
+      const fresh = new Array<T>(k)
+      for (let j: i32 = 0; j >= 0 && j < k && j < toI32(fresh.length); j++) {
+        xs.push(fresh[j])
+      }
+    }
+  }
+  return xs
 }

@@ -46,6 +46,7 @@
   },
   "linter": {
     "enabled": true,
+    "domains": { "react": "none" },
     "rules": {
       "preset": "recommended",
       "complexity": {
@@ -273,6 +274,10 @@
           }
         }
       }
+    },
+    {
+      "includes": ["bench/vite-route/**"],
+      "linter": { "domains": { "react": "recommended" } }
     }
   ]
 }

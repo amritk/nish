@@ -4,7 +4,7 @@
 # What is left here is what is meant to be. WP33 R1 made the parser read every
 # construct the language forbids and the phase that owns its rule refuse it —
 # Phase 0 or the checker, once, by the rule's own sentence (the shapes are in
-# `src/nodes.ts`) — and its six stages took every forbidden statement,
+# `src/syntax/nodes.ts`) — and its six stages took every forbidden statement,
 # expression, declaration, function and binding form, class, interface and
 # enum form, and import and export form off this list. Two kinds of entry
 # stay:
@@ -105,6 +105,7 @@ reject_destructure_using_object	expected `;`, found `{`
 reject_enum_member_type_nested	expected `;`, found `.`
 reject_ffi_errno_global	a module holds only `function`, `class`, `interface`, `const`, `type`, `enum` and `import`, found `IDENT`
 reject_generic_method_constructor	a constructor cannot have type parameters: it takes its class's, which are written after `new` (`new Box<i32>(v)`)
+reject_iface_method_param_untyped	a type annotation is required
 reject_import_equals_malformed	expected a name, found `NUMBER`
 reject_import_malformed	expected `{`, found `;`
 reject_label_continue_block	A `continue` can only jump to a label of an enclosing loop

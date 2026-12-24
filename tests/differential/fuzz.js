@@ -631,7 +631,7 @@ const DECLARED = []
  * cmp.withoutHardening(candidate) === reference`.
  *
  * 0.44.0 shipped the last of the loop-guarded additions (`emitAddGuards`,
- * src/emit-arrays.ts), which an entry here stated with
+ * src/codegen/arrays.ts), which an entry here stated with
  * `explains: (reference, candidate) => onlyAddsLoopGuards(reference, candidate)`:
  * a counted loop gains a pre-loop overflow flag and an unchecked add beside
  * each checked one. `onlyAddsLoopGuards` stays, held to fabricated pairs, for
@@ -1033,7 +1033,7 @@ const onlyDropsStepChecks = (reference, candidate) => {
  * operands and nothing else (`droppedOverflowChecks`): each dropped `add`,
  * `sub` or `mul` reads, as one of its operands, a value fed by the `phi` that
  * opens a `cond.end` block, the join of a `c ? x : y`, whose range
- * `src/bounds.ts` takes as the hull of its two arms' ranges. A value is fed
+ * `src/analysis/bounds.ts` takes as the hull of its two arms' ranges. A value is fed
  * by a join when it is one; when an instruction other than a `phi` or a call
  * computes it from fed values and literals, reading at least one fed value;
  * when it loads a local slot whose address goes nowhere else, that no store

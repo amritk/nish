@@ -91,7 +91,9 @@
  * in one number and bytes in the whole window. Each has its own error code and
  * a default sized for a request body, and each is checked before the work it
  * bounds, so a depth bomb costs one byte of stack per level allowed and an
- * over-long string is refused at the first byte past the limit.
+ * over-long string is refused at the first byte past the limit. A fifth,
+ * `maxMultipleOfSteps`, is not the tokenizer's to check: `nish/json-constraints`
+ * spends it, and a value past it fails with `JSON_DECODE_CONSTRAINT`.
  *
  * Every name here is `json`-prefixed, because a `std/` module is compiled into
  * the program that imports it and the symbol namespace is flat
@@ -104,6 +106,7 @@
  */
 
 import { skipBlank, skipJsonText, tryCopyBytes } from "nish/bytes"
+import { bitmask, eq, ge, loadU8x16, lt, or, splatU8x16, u8x16 } from "nish:simd"
 
 /** The top-level value is complete and only blanks follow it. Answered again on every later call. */
 export const JSON_TOK_END: i32 = 0
@@ -171,13 +174,22 @@ export const JSON_DEFAULT_MAX_STRING_BYTES: i32 = 1048576
 export const JSON_DEFAULT_MAX_NUMBER_BYTES: i32 = 256
 /** The default largest window, in bytes: a 16 MiB body. */
 export const JSON_DEFAULT_MAX_TOTAL_BYTES: i32 = 16777216
+/**
+ * The default steps of division one decode may spend on `multipleOf`: as many
+ * as the largest default body has bytes, or 16 values that each take
+ * `nish/json-number`'s `JSON_NUMBER_MAX_STEPS`.
+ */
+export const JSON_DEFAULT_MAX_MULTIPLE_OF_STEPS: i32 = 16777216
 
 /**
  * What a `JsonTokenizer` refuses to read, each with its own error code. The
- * tokenizer copies the four numbers when it is made, so changing an object
+ * tokenizer copies the numbers when it is made, so changing an object
  * afterwards changes nothing for a tokenizer already made from it. A negative
  * limit is read as zero: with a depth of zero only a scalar top-level value
  * is accepted, with a string limit of zero only `""`.
+ *
+ * The tokenizer holds `maxMultipleOfSteps` without testing it: a class's
+ * typed JSON `constraints` spend it (`nish/json-constraints`).
  */
 export class JsonLimits {
   /** Containers open at once; the tokenizer allocates one byte of stack per level, once. */
@@ -188,6 +200,16 @@ export class JsonLimits {
   maxNumberBytes: i32
   /** Bytes in the window handed to the constructor or to `reset`. */
   maxTotalBytes: i32
+  /**
+   * Steps of division that `multipleOf` constraints may take over one input,
+   * on `f64` and `JsonNumber` fields together, counted as
+   * `jsonNumberDivideSteps` counts them. A value whose division would
+   * pass it fails its `multipleOf` (`JSON_DECODE_CONSTRAINT`). A value costs
+   * about its digits plus the places between its last digit and the
+   * divisor's, times the divisor's digits when it has more than 18, so a
+   * program that raises `maxTotalBytes` for a body full of them raises this.
+   */
+  maxMultipleOfSteps: i32
 
   /** The defaults, `JSON_DEFAULT_*`. */
   constructor() {
@@ -195,6 +217,41 @@ export class JsonLimits {
     this.maxStringBytes = JSON_DEFAULT_MAX_STRING_BYTES
     this.maxNumberBytes = JSON_DEFAULT_MAX_NUMBER_BYTES
     this.maxTotalBytes = JSON_DEFAULT_MAX_TOTAL_BYTES
+    this.maxMultipleOfSteps = JSON_DEFAULT_MAX_MULTIPLE_OF_STEPS
+  }
+}
+
+/**
+ * The patterns a decoder has compiled, held without saying what they are:
+ * `nish/json-constraints`'s `JsonPatternCache`, whose name here would link
+ * `nish/regex` into every program that reads JSON. Only a pointer to one
+ * exists; the decoder the compiler writes converts it to and from the type
+ * `jsonCheckPattern` takes.
+ *
+ * Having no fields, it tells wasm32's trace of a root nothing of what it holds,
+ * so a decoder kept at a root there would lose its patterns when the memory is
+ * moved. No program with a `pattern` links for wasm32 yet (`nish/regex` needs
+ * the native runtime); one that does needs this traced first.
+ *
+ * @internal Named by std/json-typed.ts and src/features/json/emit.ts.
+ */
+export class JsonHeldPatterns {}
+
+/**
+ * What the `constraints` of a decode keep between inputs. Made by the first
+ * check that needs it, so a class without `constraints` never makes one.
+ *
+ * @internal Read and written by std/json-typed.ts.
+ */
+export class JsonCheckState {
+  /** `JsonLimits.maxMultipleOfSteps`, which the tokenizer's `reset` starts each input with again. */
+  readonly maxSteps: i32
+  /** The patterns compiled so far, which `reset` keeps; `null` until the first. */
+  patterns: JsonHeldPatterns | null = null
+
+  /** A state with nothing compiled, for inputs of `maxSteps` steps each. */
+  constructor(maxSteps: i32) {
+    this.maxSteps = maxSteps
   }
 }
 
@@ -427,6 +484,29 @@ const jsonTokSkipPlain = (src: u8[], i: i32, limit: i32): i32 => {
   if (i >= to) {
     return i
   }
+  // Most strings stop within their first sixteen bytes, so those are
+  // classified here as one vector and only a longer run, or one that meets a
+  // byte from 0x80 up, pays the call into the kernel. A quote, a backslash or
+  // a control byte is where the kernel would stop too; a byte from 0x80 up may
+  // open a well-formed sequence, which only the kernel judges, so the run
+  // resumes there. The two length tests prove the load's lanes inside `src`.
+  if (i <= n - 16 && i + 16 <= to) {
+    const v: u8x16 = loadU8x16(src, i)
+    const high: i32 = bitmask(ge(v, splatU8x16(0x80))) & 0xffff
+    const quotes = or(eq(v, splatU8x16(0x22)), eq(v, splatU8x16(0x5c)))
+    const stops: i32 = (bitmask(or(quotes, lt(v, splatU8x16(0x20)))) & 0xffff) | high
+    if (stops === 0) {
+      return skipJsonText(src, i + 16, to)
+    }
+    // The lowest stop's lane: `s ^ (s - 1)` keeps the bits up to and including
+    // the lowest set one, so 31 less its leading zeros is that bit's index.
+    const s: u32 = toU32(stops)
+    const lane: i32 = (31 - Math.clz32(toI32(s ^ (s - 1)))) & 15
+    if (((high >> lane) & 1) === 0) {
+      return i + lane
+    }
+    return skipJsonText(src, i + lane, to)
+  }
   return skipJsonText(src, i, to)
 }
 
@@ -619,6 +699,15 @@ export class JsonTokenizer {
   /** One byte per open container, `JSON_TOK_IN_OBJECT` or `JSON_TOK_IN_ARRAY`, `maxDepth` long. */
   private stack: u8[]
   /**
+   * What the typed layer's `constraints` keep between inputs, `null` until a
+   * check asks for it (`JsonDecoder.checkState`). It is here rather than on
+   * the decoder for `reset` to read, in the room `inside` and `want` gave up
+   * by becoming bytes, so neither class is larger for it.
+   *
+   * @internal Read and written by std/json-typed.ts.
+   */
+  checks: JsonCheckState | null = null
+  /**
    * The bytes `rewindObject` has gone back over since `reset`: for each
    * tagged union whose tag was not its first key, those from its `{` to the
    * end of its tag, which its decoder read ahead over and then reads again
@@ -637,7 +726,6 @@ export class JsonTokenizer {
   private end: JsonTokEnd
   /** The next byte `next()` reads. */
   private pos: i32
-  private maxDepth: i32
   private maxStringBytes: i32
   /**
    * The first opening quote whose string could pass `maxStringBytes` before
@@ -651,16 +739,18 @@ export class JsonTokenizer {
    *   at the same limit.
    */
   maxTotalBytes: i32
+  /**
+   * What this input has left of `JsonLimits.maxMultipleOfSteps`. The limit
+   * itself moves to `checks` before the first step is spent, and `reset`
+   * reads it back from there. The count is this class's own field because
+   * `reset` storing through a pointer would be a write a caller could see,
+   * and `spawn` and `parallelFrom` would refuse a task that makes a decoder.
+   *
+   * @internal Read and written by std/json-typed.ts.
+   */
+  multipleOfStepsLeft: i32
   /** Containers open after the current token. */
   depth: i32
-  /**
-   * The innermost open container, `JSON_TOK_IN_OBJECT` or `JSON_TOK_IN_ARRAY`,
-   * or `0` at the top level: the stack's last byte, kept here by `open` and
-   * `close` so a comma and a closer read no stack.
-   */
-  private inside: i32
-  /** What `next()` expects at `pos`. */
-  private want: i32
   /** The current token's kind, the last `next()` answered; `JSON_TOK_END` before the first. */
   kind: i32
   /** The current token's bytes, `src[tokStart, tokEnd)`; a string's and a key's include their quotes. */
@@ -691,6 +781,14 @@ export class JsonTokenizer {
   integral: boolean
   /** Whether the current number starts with `-`. */
   private numberNegative: boolean
+  /**
+   * The innermost open container, `JSON_TOK_IN_OBJECT` or `JSON_TOK_IN_ARRAY`,
+   * or `0` at the top level: the stack's last byte, kept here by `open` and
+   * `close` so a comma and a closer read no stack.
+   */
+  private inside: u8
+  /** What `next()` expects at `pos`, a `JSON_TOK_WANT_*`. */
+  private want: u8
 
   /**
    * A tokenizer over `src[off, off + len)` held to `limits`. A negative limit
@@ -704,11 +802,11 @@ export class JsonTokenizer {
    *   do not reach this tokenizer.
    */
   constructor(src: u8[], off: i32, len: i32, limits: JsonLimits) {
-    this.maxDepth = limits.maxDepth < 0 ? 0 : limits.maxDepth
     this.maxStringBytes = limits.maxStringBytes < 0 ? 0 : limits.maxStringBytes
     this.maxNumberBytes = limits.maxNumberBytes < 0 ? 0 : limits.maxNumberBytes
     this.maxTotalBytes = limits.maxTotalBytes < 0 ? 0 : limits.maxTotalBytes
-    this.stack = jsonTokDepthStack(this.maxDepth)
+    this.multipleOfStepsLeft = limits.maxMultipleOfSteps < 0 ? 0 : limits.maxMultipleOfSteps
+    this.stack = jsonTokDepthStack(limits.maxDepth < 0 ? 0 : limits.maxDepth)
     this.src = src
     this.unionReread = 0
     this.end = 0
@@ -716,7 +814,7 @@ export class JsonTokenizer {
     this.pos = 0
     this.depth = 0
     this.inside = 0
-    this.want = JSON_TOK_WANT_VALUE
+    this.want = toU8(JSON_TOK_WANT_VALUE)
     this.kind = JSON_TOK_END
     this.tokStart = 0
     this.tokEnd = 0
@@ -736,7 +834,8 @@ export class JsonTokenizer {
   /**
    * Starts over on `src[off, off + len)`, keeping the limits and the depth
    * stack, and clearing any error. A window outside `src` or longer than the
-   * total limit is refused here, and the first `next()` answers it.
+   * total limit is refused here, and the first `next()` answers it. The
+   * `multipleOf` steps the typed layer spent are given back.
    *
    * @param src - the bytes to read next.
    * @param off - the offset in `src` of the first byte of the text.
@@ -746,7 +845,7 @@ export class JsonTokenizer {
     this.src = src
     this.depth = 0
     this.inside = 0
-    this.want = JSON_TOK_WANT_VALUE
+    this.want = toU8(JSON_TOK_WANT_VALUE)
     this.kind = JSON_TOK_END
     this.tokStart = off
     this.tokEnd = off
@@ -754,6 +853,10 @@ export class JsonTokenizer {
     this.errorAt = -1
     this.stringBytes = 0
     this.integral = false
+    const checks: JsonCheckState | null = this.checks
+    if (checks !== null) {
+      this.multipleOfStepsLeft = checks.maxSteps
+    }
     // The window's end is summed in an `i64`, where two `i32`s cannot
     // overflow, and kept only once it is known to fit in `src` and in
     // `JsonTokEnd`.
@@ -786,7 +889,7 @@ export class JsonTokenizer {
     if (this.failed === 0) {
       this.failed = code
       this.errorAt = at
-      this.want = JSON_TOK_WANT_FAILED
+      this.want = toU8(JSON_TOK_WANT_FAILED)
     }
     return this.failed
   }
@@ -823,7 +926,7 @@ export class JsonTokenizer {
         }
       }
     }
-    const want: i32 = this.want
+    const want: i32 = toI32(this.want)
     // The byte is switched on first, so a quote, colon, comma or closer, most
     // of a document's tokens, takes one switch and one test of `want`.
     // Anything else, and any of these where `want` refuses it, goes on to the
@@ -845,7 +948,7 @@ export class JsonTokenizer {
       case JSON_TOK_COMMA:
         if (want === JSON_TOK_WANT_COMMA_OR_CLOSE) {
           const after: i32 = jsonTokSkipBlank(src, past, end)
-          if (this.inside === JSON_TOK_IN_OBJECT) {
+          if (toI32(this.inside) === JSON_TOK_IN_OBJECT) {
             return this.key(after)
           }
           return this.value(after)
@@ -893,13 +996,13 @@ export class JsonTokenizer {
     this.tokEnd = stop
     this.pos = stop
     if (k === JSON_TOK_KEY) {
-      this.want = JSON_TOK_WANT_COLON
+      this.want = toU8(JSON_TOK_WANT_COLON)
     } else if (k === JSON_TOK_OBJECT_BEGIN) {
-      this.want = JSON_TOK_WANT_KEY_OR_CLOSE
+      this.want = toU8(JSON_TOK_WANT_KEY_OR_CLOSE)
     } else if (k === JSON_TOK_ARRAY_BEGIN) {
-      this.want = JSON_TOK_WANT_VALUE_OR_CLOSE
+      this.want = toU8(JSON_TOK_WANT_VALUE_OR_CLOSE)
     } else {
-      this.want = this.depth === 0 ? JSON_TOK_WANT_NOTHING : JSON_TOK_WANT_COMMA_OR_CLOSE
+      this.want = toU8(this.depth === 0 ? JSON_TOK_WANT_NOTHING : JSON_TOK_WANT_COMMA_OR_CLOSE)
     }
     return k
   }
@@ -909,26 +1012,27 @@ export class JsonTokenizer {
     const depth: i32 = this.depth
     // A container is open whenever `inside` names one, so the depth test
     // refuses nothing the first does not.
-    if (this.inside !== inside || depth <= 0) {
+    if (toI32(this.inside) !== inside || depth <= 0) {
       return this.fail(JSON_TOK_ERR_SYNTAX, at)
     }
     // The container closed was the stack's last byte, so the one now
     // innermost is the byte before it, or none.
     const d: i32 = depth - 1
     this.depth = d
-    this.inside = d > 0 && d <= toI32(this.stack.length) ? toI32(this.stack[d - 1]) : 0
+    this.inside = d > 0 && d <= toI32(this.stack.length) ? this.stack[d - 1] : toU8(0)
     return this.emit(inside === JSON_TOK_IN_OBJECT ? JSON_TOK_OBJECT_END : JSON_TOK_ARRAY_END, at, past)
   }
 
   /** An opener at `at`, ending at `past`, refused past the depth limit. */
   private open(at: i32, past: i32, inside: i32): i32 {
     const d: i32 = this.depth
-    if (d >= this.maxDepth || d < 0 || d >= toI32(this.stack.length)) {
+    if (d < 0 || d >= toI32(this.stack.length)) {
       return this.fail(JSON_TOK_ERR_DEPTH, at)
     }
-    this.stack[d] = toU8(inside)
+    const byte: u8 = toU8(inside)
+    this.stack[d] = byte
     this.depth = d + 1
-    this.inside = inside
+    this.inside = byte
     return this.emit(inside === JSON_TOK_IN_OBJECT ? JSON_TOK_OBJECT_BEGIN : JSON_TOK_ARRAY_BEGIN, at, past)
   }
 
@@ -1891,7 +1995,7 @@ export class JsonTokenizer {
     this.pos = start + 1
     // An error stays sticky: `next` answers it while `want` says so.
     if (this.failed === 0) {
-      this.want = JSON_TOK_WANT_KEY_OR_CLOSE
+      this.want = toU8(JSON_TOK_WANT_KEY_OR_CLOSE)
     }
   }
 

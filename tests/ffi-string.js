@@ -596,7 +596,7 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       shown(passedRun)
     )
 
-    // What the prover keeps NUL-free (`judgeForeignStrings` in src/bounds.ts):
+    // What the prover keeps NUL-free (`judgeForeignStrings` in src/analysis/bounds.ts):
     // a `+` or template of NUL-free parts, a local initialised to one, and a
     // local initialised to a `slice` or `substring` of such a local, and a
     // number's or a boolean's text in a template hole (a bare `slice` argument

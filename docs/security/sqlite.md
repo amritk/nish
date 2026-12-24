@@ -12,8 +12,10 @@ are named by the "SQLite's compile-time options" section of
 `scripts/build.sh`.
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
-it is patched. The reviews of the adapter found five Low findings: one is
-fixed, four are open ([Findings](#findings)).
+it is patched. There are three Medium findings, two fixed and one open, and
+nine Low: three fixed, five open and one decided ([Findings](#findings)). The
+expression depth limit bounds an expression as written (SQL-10, fixed), not one
+SQLite builds out of several (SQL-11, open).
 
 ## Scope
 
@@ -612,7 +614,7 @@ buffer (`record_of`) for one on overflow pages. `nishsqlite_cursor_lend`
 builds the view and `nishsqlite_cursor_give_back` ends it. Only
 `withRecord` calls them, through `std/sqlite.ts`'s unexported `sqliteLend`
 and `sqliteGiveBack`, whose bodies the compiler writes
-(`src/emit-shm-window.ts`). On wasm32 the view is lent in place as well:
+(`src/features/shm-window/emit.ts`). On wasm32 the view is lent in place as well:
 the `wasm` and `wasm-host` profiles cannot link SQLite (`scripts/build.sh`
 refuses them), and under `--profile wasi` the same runtime builds the view
 over linear memory. What keeps the view from outliving the bytes, each with
@@ -627,7 +629,7 @@ the check that fails without it:
 | A nested `withRecord` is `SQLITE_MISUSE`, so the thread's one window is never lent twice | the hidden tables (`cursor_of` answers NULL) | the same check ("every other call answers MISUSE", bit 4) |
 | After `fn` the tables come back and the cursor reads again | `nishsqlite_cursor_give_back` | the same check ("after it the cursor reads again", "the database answers after the call") |
 | The same lend, MISUSE answers and give-back in a `--threads` build (`SQLITE_THREADSAFE=2`) | the `NISH_TLS` build of `nishsqlite_cursor_lend` and `nishsqlite_cursor_give_back` | "link/std_sqlite_with_record_threads: exits with 0 and stdout matches expected.out" (one thread: it shows the build lends and answers the same, not the two thread properties under Untested) |
-| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2842); `fn` is an arrow written at the call or a bound top-level function, and any other reader is refused at the call | `checkWithRecordReader`, `lentViewStays`, `lentQueueStays` (`src/module-storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, one each for a function and a method it is passed to that stores it, and one for a top-level function named as the reader that returns it (`same`); `reads`, which lends it to a function and a method that only read it, and `readsNamed`, which names one that only reads it, are accepted. "link/reject_with_record_forward: --json reports every diagnostic in expected.json, and no other": a reader forwarded as a parameter (`peek`'s `fn`) is refused at the call. "link/reject_with_record_routes: --json reports every diagnostic in expected.json, and no other": a reader named through a `const` alias and one imported from another module (NL2842), a capture in the reader's own nested arrow (NL2501), an assignment to an outer variable (NL2586), a push onto an outer array and a method of another module that pushes the view onto a field (NL2842) are each refused |
+| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2842); `fn` is an arrow written at the call or a bound top-level function, and any other reader is refused at the call | `checkWithRecordReader`, `lentViewStays`, `lentQueueStays` (`src/features/module-storage/storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, one each for a function and a method it is passed to that stores it, and one for a top-level function named as the reader that returns it (`same`); `reads`, which lends it to a function and a method that only read it, and `readsNamed`, which names one that only reads it, are accepted. "link/reject_with_record_forward: --json reports every diagnostic in expected.json, and no other": a reader forwarded as a parameter (`peek`'s `fn`) is refused at the call. "link/reject_with_record_routes: --json reports every diagnostic in expected.json, and no other": a reader named through a `const` alias and one imported from another module (NL2842), a capture in the reader's own nested arrow (NL2501), an assignment to an outer variable (NL2586), a push onto an outer array and a method of another module that pushes the view onto a field (NL2842) are each refused |
 
 Untested:
 
@@ -765,6 +767,8 @@ program that wants an exclusive file has no VFS name to ask for it (SQL-W1).
 | SQL-W1 | Low | `runtime/sqlite/nish-sqlite.c` (`nishsqlite_vfs_names`), Windows triple | The `vfs` argument takes `unix-excl`, `unix-dotfile` and `unix-none` on Linux, and SQLite on Windows has none of them. Passed through, each name failed the open or, as a NULL, fell back to the default VFS with none of the lock it names. | **Fixed.** On Windows the list holds `unix` alone and any other name answers `SQLITE_MISUSE` naming it ("windows: tests/nish/windows-sqlite.ts (openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)) links and exits 0 under Wine", which exits 2 with the Linux list). A Windows program has no name for an exclusive lock. |
 | SQL-8 | Low | `runtime/sqlite/nish-sqlite.c` (`nsh_take`, `nsh_ready`, `nsh_give`, `nishsqlite_huge_want`) | Once a page cache of 2 MiB or more is asked for, its pages come from 2 MiB chunks, and a chunk is committed whole when it is made, where glibc committed a page's 4 KiB at a time. As landed in 0.70.0 (#3289) a chunk was advised `MADV_HUGEPAGE` first and its huge page faulted in by its header's write, as the cache filled, which in a server is while it serves: under THP defrag `madvise` (Ubuntu 24.04's) that fault compacts memory synchronously, and a 1 vCPU, 2 GB box holding 300,000 connections with 100 to 180 MB free showed 51 to 63 `compact_stall` in five minutes on 0.70.0 against 0 on 0.69.0, nearly all failed (the ring's tables and the chunks together; NURING-69 in net-uring.md has the figures). Now `nsh_ready` commits a chunk with `MADV_POPULATE_WRITE` and advises it only after, so `khugepaged` collapses it later; one whose commit fails is not advised; a chunk given back is advised `MADV_NOHUGEPAGE` until it is made again. `NISH_HUGE_PAGES=eager` advises first, as 0.70.0 did; `NISH_HUGE_PAGES=0` engages no slab. A chunk whose slots are all free is given back unless it is the last of its size, which stays committed, up to 2 MiB a page size, for the process's life; the classes, at most four page sizes, stay for the process's life too. The range, 16 GiB or an eighth of a finite `RLIMIT_AS`, commits no memory (`PROT_NONE`, `MAP_NORESERVE`) until a chunk is made writable, but a finite `RLIMIT_AS` counts all of it; a cache past it, or a fifth page size, is the default allocator's. | **Decided.** The bound is a chunk a page size and the range: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, each committed whole before it is advised, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one, and a chunk made again is committed again before it is advised; four threads share the slabs; under a 64 GiB address-space limit the range is an eighth of it; with THP off, the range out of reach, a commit refused or NISH_HUGE_PAGES=0 the work runs the same; under NISH_HUGE_PAGES=eager each chunk is advised first, on huge pages where THP is on" fails when a freed chunk is kept (the give-back mutated out: "a closed cache left more than one chunk resident"); it fails when the range ignores a finite `RLIMIT_AS` (16 GiB under a 64 GiB limit: "under a 64 GiB address-space limit, the range was not an eighth of it on slabs"), and, built with memstat off as a `--threads` build is, when the slabs' lock is taken out (a thread's work fails, or the run crashes). Its `madvise` stand-in counts every commit of a chunk `/proc/self/smaps` shows advised (`hg`), and the commit-first order has a failing case for each guard: with the advice moved before the commit, the refused-commit child fails ("a chunk whose commit was refused was advised"); with the `MADV_NOHUGEPAGE` at give-back removed, the second large cache's reused chunks are committed while advised ("a chunk given back was faulted in again while advised"); with `NISH_HUGE_PAGES=0` ignored, "with NISH_HUGE_PAGES=0, a slab was engaged"; with `eager` ignored, the eager child commits ("with NISH_HUGE_PAGES=eager, the slabs were not on huge pages where THP is on"). The four-class cap and the range's end are read from the code, untested, and so is the order the range is published in, a window of two stores no check widens. |
 | SQL-9 | Low | `std/sqlite.ts` (`Database.reopenCursor`, `reopenCursorCode`, `cursorHandle`, `Cursor.selectRow`) | `reopenCursor`, whose doc said it allocates nothing, left two `Result`s in the caller's arena on every success: `cursorHandle`'s `Ok(h)` and its own `Ok()`. Each is a `Result` whose error is the class `SqliteError`, so neither packs into a word and each is an arena object, 16 bytes apiece. A server whose event loop never returns reopens its cursors on every read and grew without end: on the code before the fix, the check below reads 12,800 bytes after 200 passes of two reopens, 32 a reopen. A reopen also forgets the columns `selectRow` chose, and `selectRow` built a new buffer on every call, so a loop that chose them again after each reopen grew by that buffer a pass. | **Fixed.** `cursorHandle` answers a plain `i32`, negative for its refusal, so `reopenCursor` leaves only its own `Ok()`, 16 bytes a success, and its doc says so; `reopenCursorCode`, the reopen a loop that never returns uses, answers `Result<void, i32>`, which packs into a word, and allocates nothing, a refusal included. `reopenCursor`'s own `Ok()` stays: the type cannot change, a shared `Ok()` would make two answers `===`, and a `Result` field on `Database` would stop an arrow capturing the connection. `selectRow` empties and refills its buffer, which keeps its storage, so it allocates only for a list longer than any before. "link/std_sqlite_cursor_record: exits with 0 and stdout matches expected.out" fails without each part: its line "and the arena grows by one 16-byte Ok a reopen" reads 12,800 with a boxed `cursorHandle`, and "and the arena does not grow" fails with `reopenCursorCode` built on `reopenCursor`, and reads 11,200 with a `selectRow` that builds a new buffer, each reading `Arena.used()` around 200 passes that reopen two cursors each. |
+| SQL-10 | Medium | `scripts/build.sh` (SQLite's compile options) | `SQLITE_MAX_EXPR_DEPTH=0` removed SQLite's limit on expression depth. The text of a database file's schema goes through the same parser as a statement, so a file could hold one expression written deep enough to overflow the stack and end the process, `PRAGMA quick_check` included, since it reads the schema first. | **Fixed** for an expression as written; SQL-11 is one SQLite builds out of several. The limit is 100 ([Compile options](#compile-options)). A schema with an expression written deeper answers `SQLITE_CORRUPT` to the first statement that reads it, and `quick_check` answers the same. "link/std_sqlite_expr_depth: exits with 0 and stdout matches expected.out" ends on a signal with the option at `0`, and fails with it at `1000`. |
+| SQL-11 | Medium | `runtime/sqlite/sqlite3.c` (`sqlite3ExprCodeGeneratedColumn`; `flattenSubquery`, `substExpr`) | `SQLITE_MAX_EXPR_DEPTH` is checked on each expression as it is written. SQLite then puts one expression inside another without checking the depth of the result: a generated column that reads another generated column, and a subquery in a `FROM` clause or a view that SQLite merges into the query that reads it. A schema whose every expression is within the limit can so make SQLite recurse deep enough to overflow the stack, and `PRAGMA quick_check` can reach it too. In a native build that ends the process, and nothing shows more than that. Under `--profile wasi` the 64 KiB stack has no guard (as GFX-23 in [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) records for wasm) and sits above static data, so the overflow can write over that data: the program can trap, stop on a wrong error, hang, or carry on with wrong results. Medium, as SQL-10 was: a file's author can end a native process that reads the file, and in a wasi build can corrupt memory, all of it inside the module's own. It is the same with the limit at `0`. | **Open.** No compile option in `scripts/build.sh` bounds it without taking a SQLite feature away: a lower limit is still checked on one expression at a time. A bound belongs in SQLite's own code, which is vendored unchanged. Until then a native build opens a file from an untrusted source in a process of its own, and a wasi build does not open one ([Trust model](#trust-model)). |
 
 ## Trust model
 
@@ -780,6 +784,17 @@ SQLite's parser, and SQLite's own guidance for it applies
 `SQLITE_DBCONFIG_DEFENSIVE` set, which refuses the writes that can corrupt a
 file (`PRAGMA writable_schema`, writes to shadow tables, direct page writes),
 and run `PRAGMA quick_check` or `integrity_check` before trusting its content.
+The file's schema is SQL text, and SQLite parses it before the first statement
+that needs it, those two checks included: a schema the parser refuses is an
+error from the check, not a row it reports. Neither check protects against a
+schema whose expressions overflow the stack when SQLite combines them (SQL-11):
+the check can itself overflow it. So a native program that must survive such a
+file opens it, checks included, in a separate process, and treats that process
+ending on a signal as a refusal of the file. That holds for a native build only.
+Under `--profile wasi` the 64 KiB stack has no guard (GFX-23 in
+[gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md)) and sits above static data, so an overflow need not end the
+program: it can overwrite that data and carry on with wrong results, or hang. Do
+not open an untrusted file there.
 Loadable extensions are compiled out (below), so a database or a statement
 cannot load code.
 
@@ -793,7 +808,7 @@ Every unit in `runtime/sqlite/` is compiled with:
 | `SQLITE_DEFAULT_MEMSTATUS=0` | No memory statistics, and no mutex to keep them |
 | `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1` | `synchronous=NORMAL` in WAL mode |
 | `SQLITE_LIKE_DOESNT_MATCH_BLOBS` | `LIKE` and `GLOB` do not match a blob |
-| `SQLITE_MAX_EXPR_DEPTH=0` | No limit on expression depth: the parser does not count it |
+| `SQLITE_MAX_EXPR_DEPTH=100` | An expression written more than 100 levels deep is an error, in a statement and in a file's schema (SQL-10). One SQLite builds out of several is not bounded (SQL-11) |
 | `SQLITE_OMIT_DEPRECATED` | No deprecated interface |
 | `SQLITE_OMIT_PROGRESS_CALLBACK` | No progress callback |
 | `SQLITE_OMIT_SHARED_CACHE` | No shared cache. The cursors rely on it: with a shared cache another connection could free pages under one, so `nish-sqlite.c` refuses to build without it (`#error`) |
@@ -876,16 +891,54 @@ rose only 1.5% on `insert`, and the copy's `lookup` rose 4.9%, above its
 3.7% band, with no change to the code it runs. So whether the opt-in costs
 time, and how much, is not settled by this run.
 
-`SQLITE_MAX_EXPR_DEPTH=0` removes the limit, so a deeply enough nested
-expression recurses until the stack overflows and the process dies. Only SQL
-text reaches the parser, and it is trusted, so this is recorded here rather
-than as a finding. A program that runs SQL it did not write rebuilds with
-`NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000` (SQLite's default); that is
-the only mitigation. `sqlite3_limit(db, SQLITE_LIMIT_EXPR_DEPTH, n)` has no
-effect in the default build: the height check and every `nHeight` update sit
-under `#if SQLITE_MAX_EXPR_DEPTH>0` (`sqlite3ExprCheckHeight` at
-`sqlite3.c:23070` is an empty macro otherwise), so the runtime limit is never
-read.
+`SQLITE_MAX_EXPR_DEPTH=100` bounds how deeply each expression nests as it is
+written, because SQLite walks one by recursion. SQLite applies it to every SQL
+text it parses: the program's own statements, and the schema of a database
+file, which is the file's author's text rather than the program's. It does not
+bound every expression SQLite walks (SQL-11, below). A statement past it answers
+`SQLITE_ERROR`; a schema past it answers `SQLITE_CORRUPT`.
+
+SQLite compares the same number with other counts as well: the depth of nested
+subqueries added together, the views and common table expressions being
+expanded, and the cursors a statement has opened by the time it reads a common
+table expression. So a statement can answer `SQLITE_ERROR` with no expression
+near 100 deep. The test pins one boundary of each ([Tests](#tests)). A view in a
+file that is past one of these is refused when a statement reads the view, not
+when the schema is read.
+
+The limit is 100 and not SQLite's default of 1000 because 1000 does not fit
+every stack a program runs SQLite on. The most stack one statement used, in
+KiB, by filling it with a pattern first, over an expression of additions and
+over views nested in views, each with a `LIMIT`, which keeps SQLite from
+merging it into the one that reads it:
+
+| Build | Additions, 990 deep | Views, 990 deep | Additions, 98 deep | Views, 98 deep |
+| --- | --- | --- | --- | --- |
+| x86-64, `-O3` | 487 | 581 | 55 | 65 |
+| x86-64, `-O0` | 721 | 876 | 80 | 95 |
+| arm64, `-O0` (under qemu) | 769 | 940 | 86 | 103 |
+| wasm32, `-O3` | 234 | 374 | 25 | 39 |
+
+A thread other than the main one has 512 KiB on macOS, and a wasi module has
+64 KiB. At 98 the two together, 98 such views with an expression 98 deep in the
+innermost alone, took 177 KiB in the largest build and 48 KiB on wasm32. The figures are
+measurements, not checks: the test pins the limit on a 256 KiB stack.
+
+The limit is not a bound on the stack a statement or a schema uses. SQLite
+builds a deeper expression out of several that each pass it, and does not check
+the result (SQL-11, open), in at least these kinds of schema and statement:
+
+- generated columns that read other generated columns;
+- subqueries nested in `FROM` clauses;
+- views that read views.
+
+The test pins none of them: whether one fits depends on the stack and the
+target.
+
+`NISH_SQLITE_CFLAGS=-DSQLITE_MAX_EXPR_DEPTH=1000` gives a program whose own SQL
+nests deeper SQLite's default back, and needs the stack above; `=0` removes the
+limit, and with it the fix for SQL-10. `nish/sqlite` has no call that changes
+the limit for one connection.
 
 `HAVE_USLEEP` is not defined, and need not be. In 3.54.1 the default busy
 handler (`sqliteDefaultBusyCallback`, `sqlite3.c:190106`) and `unixSleep`
@@ -917,6 +970,14 @@ Besides the cursor tests under [Cursors](#cursors):
 
 `tests/link/sqlite_busy_backoff` pins the lock-wait backoff above
 ("link/sqlite_busy_backoff: exits with 0 and stdout matches expected.out").
+
+`tests/link/std_sqlite_expr_depth` pins the expression depth limit
+("link/std_sqlite_expr_depth: exits with 0 and stdout matches expected.out"):
+a view, a partial index and a generated column in a file's schema, and a
+statement of the program's, are read at 99 levels and refused at 101 and at
+200,000. A chain of 99 views is read and one of 100 refused, 12 nested scalar
+subqueries are accepted and 13 refused, and a common table expression is read
+50 times and refused at 51.
 
 In `tests/run.js`, section `sqlite-link`:
 

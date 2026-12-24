@@ -555,7 +555,7 @@ static void pool_task_finish(void *p) {
   pool_finished[pool_finish_count++] = t->index;
 }
 
-/* Channels, spelled as the compiler spells them (src/emit-parallel.ts): a
+/* Channels, spelled as the compiler spells them (src/features/parallel/emit.ts): a
    sender is counted at its spawn and uncounted when it returns, the scope's
    own 1 is taken away just before the join, and the receiver drains until
    the channel closes. Every sender is spawned before its receiver (wp29 C6),
@@ -1840,8 +1840,8 @@ static void test_security(void) {
   sec_check(sec_write_eintr == 0 && have == 12 && memcmp(line, "interrupted\n", 12) == 0, "RT-11",
             "nish_write took an interrupted write for a failure");
 
-  /* The newline is its own write, and is retried the same way: an empty
-     message makes it the first write the call makes. */
+  /* An empty message is a line of one byte, its newline, retried the same
+     way. */
   sec_check(pipe(out) == 0, "RT-11", "the pipe could not be made");
   sec_write_eintr = 1;
   nish_write(lit(""), out[1], 1);
@@ -1850,6 +1850,43 @@ static void test_security(void) {
   while ((n_read = read(out[0], line + have, sizeof line - (size_t)have)) > 0) have += n_read;
   close(out[0]);
   sec_check(sec_write_eintr == 0 && have == 1 && line[0] == '\n', "RT-11", "nish_write lost an interrupted newline");
+
+  /* RT-11, revised (#1904): a line of at most 4,096 bytes, newline included,
+     is one write, so another process on the same pipe cannot put its text
+     between the two. The longest such line, and an empty one. */
+  static struct { uint64_t len; char data[4096]; } text;
+  static char long_line[4200];
+  memset(text.data, 'x', sizeof text.data);
+  for (int i = 0; i < 2; i++) {
+    text.len = i == 0 ? 4095 : 0;
+    sec_check(pipe(out) == 0, "RT-11", "the pipe could not be made");
+    int calls = 0;
+    sec_write_calls = &calls;
+    nish_write((const nish_str *)&text, out[1], 1);
+    sec_write_calls = NULL;
+    close(out[1]);
+    have = 0;
+    while ((n_read = read(out[0], long_line + have, sizeof long_line - (size_t)have)) > 0) have += n_read;
+    close(out[0]);
+    sec_check(calls == 1, "RT-11", "a line of at most 4,096 bytes took more than one write");
+    sec_check(have == (ssize_t)text.len + 1 && memcmp(long_line, text.data, text.len) == 0 && long_line[text.len] == '\n',
+              "RT-11", "a line of at most 4,096 bytes did not arrive whole");
+  }
+
+  /* One byte longer and the text goes out from the string, its newline after
+     it. Neither is lost, to a short write or to an interrupted one. */
+  text.len = 4096;
+  sec_check(pipe(out) == 0, "RT-11", "the pipe could not be made");
+  sec_write_eintr = 1;
+  sec_write_max = 1000;
+  nish_write((const nish_str *)&text, out[1], 1);
+  sec_write_max = 0;
+  close(out[1]);
+  have = 0;
+  while ((n_read = read(out[0], long_line + have, sizeof long_line - (size_t)have)) > 0) have += n_read;
+  close(out[0]);
+  sec_check(sec_write_eintr == 0 && have == 4097 && memcmp(long_line, text.data, 4096) == 0 && long_line[4096] == '\n', "RT-11",
+            "a line longer than nish_write's buffer did not arrive whole");
 
   /* An arithmetic panic's message (`nish_die`) goes through the same loop. It
      exits, so it runs in a child whose stderr is the pipe. `fputs` gave up on
@@ -2007,7 +2044,200 @@ static void test_cross_keep_rewind(void) {
   nish_free_arena();
 }
 
+/* The builders of `nish:string` (runtime-text.c), as nish.h declares them. */
+typedef struct nish_builder_cell { struct nish_builder_cell *below; char *data; } nish_builder_cell;
+typedef struct { char *data; int32_t length; int32_t cap; nish_builder_cell *cell; } nish_builder;
+struct nish_builders { nish_builder_cell *top; uint32_t depth; };
+extern NISH_TLS struct nish_builders nish_builders;
+void nish_builder_open(nish_builder *b);
+void nish_builder_reserve(nish_builder *b, int32_t bytes);
+void nish_builder_append(nish_builder *b, const char *bytes, uint64_t len);
+void nish_builder_append_i64(nish_builder *b, int64_t v);
+void nish_builder_append_u64(nish_builder *b, uint64_t v);
+void nish_builder_append_f64(nish_builder *b, double v);
+void nish_builder_append_builder(nish_builder *b, const nish_builder *other);
+nish_str *nish_builder_to_string(const nish_builder *b);
+void nish_builders_release(uint32_t depth);
+uint64_t nish_region_new(void);
+void nish_region_enter(uint64_t r);
+void nish_region_leave(uint64_t r, void *root);
+void nish_region_free(uint64_t r);
+
+static nish_builder *builder_new(void) {
+  nish_builder *b = nish_alloc_struct(sizeof *b);
+  memset(b, 0, sizeof *b);
+  nish_builder_open(b);
+  return b;
+}
+
+/* Run `use(b)` in a child and require the runtime's out-of-memory exit. */
+static void builder_dies(void (*use)(nish_builder *), nish_builder *b) {
+  fflush(stdout);
+  pid_t child = fork();
+  assert(child >= 0);
+  if (child == 0) {
+    if (!freopen("/dev/null", "w", stderr)) _exit(3);
+    use(b);
+    _exit(0);
+  }
+  int status = 0;
+  assert(waitpid(child, &status, 0) == child);
+  assert(WIFEXITED(status) && WEXITSTATUS(status) == 1);
+}
+static void builder_append_two(nish_builder *b) { nish_builder_append(b, "ab", 2); }
+static void builder_append_self(nish_builder *b) { nish_builder_append_builder(b, b); }
+
+#ifdef NISH_THREADS
+/* Each thread has a stack of its own: this one's starts empty, and what it
+   releases is not the first thread's. */
+static void *builder_other_thread(void *arg) {
+  (void)arg;
+  assert(nish_builders.depth == 0);
+  nish_builder_append(builder_new(), "other", 5);
+  assert(nish_builders.depth == 1);
+  nish_builders_release(0);
+  nish_free_arena();
+  return NULL;
+}
+#endif
+
+static void test_builders(void) {
+  nish_free_arena();
+  uint32_t depth = nish_builders.depth;
+
+  /* No block until a byte needs one, and an empty builder has a string. */
+  nish_builder *b = builder_new();
+  assert(nish_builders.depth == depth + 1 && b->cell == nish_builders.top);
+  assert(!b->data && !b->cell->data);
+  nish_builder_append(b, "", 0);
+  nish_builder_append_builder(b, b);
+  nish_builder_reserve(b, 0);
+  nish_builder_reserve(b, -5);
+  assert(!b->data && b->cap == 0);
+  assert(nish_builder_to_string(b)->len == 0);
+
+  /* Appends write nothing to the arena, double, and keep the entry current. */
+  uint64_t mark = nish_arena_mark();
+  nish_builder_append(b, "0123456789", 10);
+  assert(b->cap == 64 && b->length == 10);
+  for (int i = 1; i < 1000; i++) {
+    nish_builder_append(b, "0123456789", 10);
+    assert(b->cell->data == b->data);
+  }
+  assert(nish_arena_mark() == mark);
+  assert(b->length == 10000 && b->cap == 16384);
+  for (int i = 0; i < 10000; i++) assert(b->data[i] == '0' + i % 10);
+
+  /* A number part prints as `nish_str_from_*` does, and makes no string. */
+  nish_builder *n = builder_new();
+  mark = nish_arena_mark();
+  nish_builder_append_i64(n, INT64_MIN);
+  nish_builder_append_i64(n, 0);
+  nish_builder_append_u64(n, UINT64_MAX);
+  nish_builder_append_f64(n, -0.1);
+  nish_builder_append_f64(n, 1e21);
+  assert(nish_arena_mark() == mark);
+  static const char digits[] = "-9223372036854775808" "0" "18446744073709551615" "-0.1" "1e+21";
+  assert(n->length == (int32_t)sizeof digits - 1 && !memcmp(n->data, digits, sizeof digits - 1));
+
+  /* `reserve` names the whole capacity and never shrinks it. */
+  char *block = b->data;
+  nish_builder_reserve(b, 16384);
+  nish_builder_reserve(b, 1);
+  assert(b->data == block && b->cap == 16384);
+  nish_builder_reserve(b, 30000);
+  assert(b->cap >= 30000 && b->length == 10000 && b->cell->data == b->data);
+
+  /* The string is a copy: the builder goes on after it, and after a clear
+     (length 0, which compiled code stores) in the block it has. */
+  nish_str *whole = nish_builder_to_string(b);
+  assert(whole->len == 10000 && whole->data[9999] == '9' && whole->data[10000] == 0);
+  block = b->data;
+  b->length = 0;
+  nish_builder_append(b, "xy", 2);
+  assert(b->data == block && b->length == 2 && whole->data[0] == '0');
+
+  /* A builder appended to itself doubles, across the growth that moves it. */
+  for (int i = 0; i < 14; i++) nish_builder_append_builder(b, b);
+  assert(b->length == 32768);
+  for (int i = 0; i < 32768; i++) assert(b->data[i] == "xy"[i & 1]);
+
+  /* A release frees what was pushed above the depth, and only that; it reads
+     no header, so a header already overwritten does not matter. */
+  uint32_t outer = nish_builders.depth;
+  for (int i = 0; i < 100; i++) {
+    nish_builder *inner = builder_new();
+    nish_builder_append(inner, "inner", 5);
+    memset(inner, 0xA5, sizeof *inner);
+  }
+  assert(nish_builders.depth == outer + 100);
+  nish_builders_release(outer);
+  assert(nish_builders.depth == outer);
+  nish_builders_release(outer + 7); /* above the depth: nothing */
+  assert(nish_builders.depth == outer);
+  assert(b->length == 32768 && b->data[0] == 'x');
+
+#ifdef NISH_THREADS
+  pthread_t other;
+  assert(pthread_create(&other, NULL, builder_other_thread, NULL) == 0);
+  assert(pthread_join(other, NULL) == 0);
+  assert(nish_builders.depth == outer && b->data[0] == 'x');
+#endif
+
+  /* A region has a stack of its own: a builder made in one goes on the
+     region's, survives leaving it, and is freed with the region. */
+  uint64_t r = nish_region_new();
+  nish_region_enter(r);
+  assert(nish_builders.depth == 0 && !nish_builders.top);
+  nish_builder *kept = builder_new();
+  nish_builder_append(kept, "kept", 4);
+  nish_region_leave(r, kept);
+  assert(nish_builders.depth == outer && b->cell->data == b->data);
+  assert(memcmp(kept->data, "kept", 4) == 0);
+  nish_region_enter(r);
+  /* RT-65: a builder made outside grows while the region is entered. The block
+     that moves is recorded in its own cell, not in the region's stack. */
+  nish_builder_reserve(b, 1 << 20);
+  assert(b->cell->data == b->data && b->data[0] == 'x');
+  assert(nish_builders.depth == 1 && nish_builders.top->data == kept->data);
+  nish_region_leave(r, kept);
+  nish_region_free(r);
+  assert(nish_builders.depth == outer && b->cell->data == b->data);
+  /* The next region takes the slot just freed. Its stack is empty only if the
+     free released what the last one kept. */
+  uint64_t again = nish_region_new();
+  assert((again & 0xffffff) == (r & 0xffffff));
+  nish_region_enter(again);
+  assert(nish_builders.depth == 0 && !nish_builders.top);
+  nish_region_leave(again, NULL);
+  nish_region_free(again);
+
+  /* A builder is held to a string's 2^31 - 1 bytes, from either append: the
+     length never reads back negative. The block is reserved, not touched. */
+  nish_builder *full = builder_new();
+  nish_builder_reserve(full, INT32_MAX);
+  assert(full->cap == INT32_MAX);
+  full->length = INT32_MAX - 1;
+  builder_dies(builder_append_two, full);
+  builder_dies(builder_append_self, full);
+  nish_builder_append(full, "z", 1);
+  assert(full->length == INT32_MAX && full->data[INT32_MAX - 1] == 'z');
+  nish_builder_append(full, "", 0);
+  /* Doubling past half of it stops at the limit rather than wrapping. */
+  nish_builders_release(outer);
+  full = builder_new();
+  nish_builder_reserve(full, (1 << 30) + 1);
+  full->length = (1 << 30) + 1;
+  nish_builder_append(full, "z", 1);
+  assert(full->cap == INT32_MAX);
+
+  nish_builders_release(0);
+  assert(nish_builders.depth == 0 && !nish_builders.top);
+  nish_free_arena();
+}
+
 int main(void) {
+  test_builders();
   /* Bump allocation: consecutive, 8-byte rounded, 8-byte aligned. */
   char *a = nish_alloc_struct(12);
   char *b = nish_alloc_struct(1);

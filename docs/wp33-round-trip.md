@@ -232,7 +232,8 @@ parallel calls, whose std bodies are their sequential meaning; ASI.
 
 ```
 nish src/main.ts --emit-ts out/         # one .ts per module, and out/entry.ts
-node out/entry.ts                       # Node 22.18 or newer; a bundler for a browser
+node out/entry.ts                       # Node 22.18 or newer (add --js-explicit-resource-management
+                                        # for a program with `using`); a bundler for a browser
 ```
 
 Built (R4): `--emit-ts <dir>` takes the directory to write and answers in place
@@ -553,11 +554,11 @@ and the stages in §9 build it.
 | **R3** | The runtime split by host (§4.3) | `--emit-ts` imports from it, and Bun and the browser need it anyway. |
 | **R4** | `--emit-ts` (§4), with the live differential (§4.5) | The exit door, and the oracle §5.3 step 6 leans on. |
 | **R5** | `fix` in `--json` and `nish fix` (§5.1); the AI.md section | The agent loop, once the compiler can say where the risks are. |
-| **R6** | wp28's compat mode, on wp28's own staging. In progress: its spikes are measured ([wp28](wp28-compatibility-mode.md) §7.4 to §7.9) and no compatibility construct is built | The way in widens once there is a safe way back out. |
+| **R6** | wp28's compat mode, on wp28's own staging. In progress: its spikes are measured ([wp28](wp28-compatibility-mode.md) §7.4 to §7.9), C0 and C1's constructs are built (wp28 §7), C-lib and C4 are open, and C2b, C3 and C5 to C7 are cancelled | The way in widens once there is a safe way back out. |
 
 **R1's portability half is built.** `--warn-portability` runs the pass
-(`src/portability.ts`), the band is NL8xxx with every row's code registered
-(`portabilityRules` in `src/codes.ts`), and the rows are documented in
+(`src/portability/portability.ts`), the band is NL8xxx with every row's code registered
+(`portabilityRules` in `src/diagnostics/codes.ts`), and the rows are documented in
 [LANGUAGE.md](LANGUAGE.md#diagnostics-and-debugging-flags), the string and
 record rows with their exact predicates. Every row is live
 (#293, #301, #302, #304, #329) except NL8011, which #329 retired: the `-0` it flagged
@@ -583,7 +584,7 @@ bindings, #315 classes, interfaces and enums, and #337 imports and exports.
 **R2 is built.** The typed-array row of §3.3 is class A for every receiver
 [LANGUAGE.md](LANGUAGE.md#typed-array-names-have-no-push-or-pop) lists: a
 receiver spelled `Int32Array`, `Float32Array`, `Float64Array` or
-`BigInt64Array` refuses `push` and `pop` (NL2415, `src/arrays.ts`, #335), and
+`BigInt64Array` refuses `push` and `pop` (NL2415, `src/checker/arrays.ts`, #335), and
 no `.ll` golden moved. #409 closed the three shapes #335 left — another
 module's `type` alias, a `Map` read, and a generic function's `T` result —
 again with no `.ll` golden moving (`reject_typed_push_map`,

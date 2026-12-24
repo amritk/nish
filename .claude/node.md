@@ -28,14 +28,15 @@ commands a user would.
   same inputs (`tests/self/compiler-cache.js`) — so
   a change to the CLI surface is tested end to end.
 - Node built-ins are imported as `node:fs`, `node:path`, `node:child_process`.
-  There is no `.env` loading. The compiler reads `PATH` (to find the tools
-  `--link` runs) and `NISH_SIMULATE_ICE` (the test hook for the exit-70 path,
-  in `src/ice.ts`); `scripts/build.sh` reads `CC`, the C compiler a link
-  invokes; the harness reads `UPDATE_GOLDENS` and `NISH_BOOTSTRAP` (the seed).
-  Without `NISH_BOOTSTRAP`, `npm test` skips nish-cmp and the stage1 fuzz, a
-  third skip beside the two wasi ones. A cloud session's start hook exports it
-  as `build/seed/bin/nish`; elsewhere, set it to run an undegraded suite.
-  A new one is a CLI design decision, not a shortcut.
+  There is no `.env` loading. To find where the tree reads environment
+  variables:
+  `git grep -nE '[eE]nv\.[A-Z]|process\.env\[|os\.environ|env::var\(|[gG]etenv\(|envName\(|envIsSet\(|envSays(No|Yes)\(|\$\{[A-Z][A-Z0-9_]*:?-' -- src std runtime scripts bin tests bench`.
+  Where a file wraps the read, as `bench/http1-e2e/round.mjs` does, it shows the
+  wrapper and not the names passed to it.
+  Without `NISH_BOOTSTRAP` (the seed), `npm test` skips nish-cmp and the stage1
+  fuzz. A cloud session's start hook exports it as `build/seed/bin/nish`;
+  elsewhere, set it to run an undegraded suite. A new variable is a CLI design
+  decision, not a shortcut.
 - Bun-specific APIs (`Bun.file`, `Bun.$`, `bun:sqlite`, HTML imports) do not
   exist here; use `node:fs` and `spawnSync` / `execFileSync`, as
   `tests/run.js` and `bench/run.mjs` do.
@@ -50,10 +51,12 @@ npm run check            # ambient tsc --noEmit over src/, std/, tests/nish agai
 npm test                 # tests/run.js: goldens, llvm-as, native round trips, runtime,
                          # layout, memory, interop, exit codes, packaging, bench checksums, differential
 node tests/run.js <sub>  # only cases whose name contains <sub>
-npm run test:update      # write missing .ll goldens
+npm run test:update      # write missing .ll goldens, rewrite the goldens that
+                         # rule 3 of .claude/selfhost.md lists
 npm run sync-main        # merge origin/main, regenerate the goldens, stage them
 npm run test:diff        # the full differential set, against the frozen rewrites under Node
-npm run lint             # file names, install scripts, RFC specs, biome check (.claude/linting.md)
+npm run lint             # file names, install scripts, RFC specs, cast wraps, old idioms,
+                         # biome check (.claude/linting.md)
 npm run format           # biome format --write
 npm run smoke            # build and run every example with a main
 npm run size-report      # binary size table for examples/add.ts
@@ -62,7 +65,7 @@ docs/cookbook/regen.sh   # refresh docs/IR_COOKBOOK.md; node docs/check-links.mj
 node scripts/arrowify.mjs --check <file.ts>   # WP22: what is still spelled `function`, and why
 node scripts/arrow-verify.mjs [--debug]       # rewrite the corpus and diff every .ll byte for byte
 node scripts/arrow-verify.mjs --applied src/  # the same, for a rewrite the tree already carries
-node scripts/gen-diagnostic-codes.mjs --check  # src/codes.ts well formed, every code unique (CI + npm test)
+node scripts/gen-diagnostic-codes.mjs --check  # src/diagnostics/codes.ts well formed, every code unique (CI + npm test)
 node scripts/security-scope.mjs                # every std/net, std/crypto, runtime C file in a docs/security/ scope (CI + npm test)
 node scripts/rfc-specs.mjs                     # every RFC std/ cites has a vector spec of its module, or a scripts/rfc-unspecified.txt line (npm run lint)
 node scripts/interop-survey.mjs [--vendored]  # WP99: what c-import binds, types and calls at C's cost, per header
@@ -84,22 +87,31 @@ variable this repository reads, so it cannot reach the compiler's behaviour — 
 compiler is not a Node program — and only saves the harness and the scripts
 their start-up: a missing or stale key costs time and never changes an answer.
 
-Two artefacts have a `--check` mode and both are gates: `docs/IR_COOKBOOK.md`,
-and the diagnostic-code registry.
+A generated or pinned artefact has a `--check` mode, and CI runs these as gates:
 
-**The registry, `src/codes.ts`, is kept by hand.** Until WP19 R6
-`scripts/gen-diagnostic-codes.mjs` wrote it — and a copy in stage0's `src/` — from a scan
-of the TypeScript compiler's sources; that scan had nothing left to read once
-stage0's `src/` was deleted, so the generator is frozen and only checks. Adding a
-diagnostic means adding its fragment to `src/codes.ts` with the next free
-number in its band. **A number is never moved, reused or handed out twice**: a
-retired message keeps its entry, and `--check` fails on a duplicate code or an
-entry that does not have the table's shape. It does not know whether a code is
+- in the `examples` job, `docs/cookbook/regen.sh --check` (`docs/IR_COOKBOOK.md`);
+- in the `lint` job, `scripts/gen-reference.mjs --check` (`docs/reference/`);
+- in the `test` job, through `tests/run.js`: `--check` of
+  `scripts/gen-diagnostic-codes.mjs` (the registry, below), `gen-json-pow5.mjs`,
+  `gen-p256-table.mjs`, `gen-union-scale.mjs`, `examples/break-web/build.mjs`,
+  `examples/gfx/demos/build.mjs`, `bench/run.mjs --instructions` and
+  `tests/link/std_temporal_zoned/regen.mjs` (its `zoneinfo/`, skipped without
+  `zic`), and of the modules `nish proto` and `nish schema` generate
+  (`grep -n '"--check"' tests/run.js` finds the calls);
+- as their own steps, `bench/crc32.mjs --check` and `bench/adler32.mjs --check`
+  (`test` and `simd-arm64`), and `bench/chacha20.mjs --check` (`simd-arm64`).
+
+**The registry, `src/diagnostics/codes.ts`, is kept by hand.**
+`scripts/gen-diagnostic-codes.mjs` only checks it. Adding a diagnostic means
+adding its fragment to `src/diagnostics/codes.ts` with the next free number in
+its band. **A number is never moved, reused or handed out twice**: a retired
+message keeps its entry, and `--check` fails on a duplicate code or an entry
+that does not have the table's shape. It does not know whether a code is
 *reached* — `tests/diagnostic-coverage.js` asks that, one `tests/wordings/`
 program per code, and fails a code no program provokes and no line of
 `tests/wordings/unreachable.txt` explains. In a merge conflict in
-`src/codes.ts`, keep both sides' entries and renumber only the ones this branch
-added, past `main`'s highest in the band.
+`src/diagnostics/codes.ts`, keep both sides' entries and renumber only the ones
+this branch added, past `main`'s highest in the band.
 
 ## The toolchain that is not npm
 
@@ -121,8 +133,8 @@ export PATH="$(brew --prefix llvm@18)/bin:$PATH"
 ```
 
 `scripts/build.sh`, `size-report.sh` and `smoke.sh` branch on `uname` for the
-macOS linker flags; test a script change on both when you can, because CI
-runs both.
+macOS linker flags; test a script change on both when you can, because CI's
+macOS jobs link through `build.sh` but never run the other two.
 
 ## Biome
 
@@ -130,21 +142,23 @@ runs both.
 `tests/**/*.js`, `examples/**`, `scripts/` and the rest of the JavaScript
 tooling. It never influences compilation. **[`linting.md`](./linting.md) is the
 authority on the rule set**: what each rule is for, and the ones measured and
-left off. `npm run lint` runs `scripts/check-filenames.mjs`, which checks that
-every tracked path is kebab-case, and then `biome check .` with the formatter
+left off. `npm run lint` runs `check-filenames.mjs` (every tracked path is
+kebab-case), `check-install-scripts.mjs`, `rfc-specs.mjs`, `wrap-casts.mjs` and
+`old-idioms.mjs` from `scripts/`, and then `biome check .` with the formatter
 on, so an unformatted file fails CI the way a lint error does. So:
 
 - Run `npm run format` (or `npm run lint:fix`, which also applies the safe lint
-  fixes) before you commit. An agent does not need to: the `PostToolUse` hook
-  in `.claude/settings.json` formats each file as it is edited.
+  fixes) before you commit. The `PostToolUse` hook in
+  `.claude/settings.json` formats each file an agent changes with an edit tool,
+  not one it writes from a shell.
 - The rule set is the recommended preset, plus the rules that mirror what the
   validator refuses (`noVar`, `noExplicitAny`, `noNamespace`, `noVoid`,
   `noParameterAssign`, `useExplicitLengthCheck`, `useConsistentArrayType`,
-  and `noEnum` in the JavaScript tooling only), plus the house style in `linting.md`: kebab-case
-  file names, `useNamingConvention`, braces on every block, `noShadow`, an
-  arrow bound to a `const` rather than a `function` declaration (the
-  `biome-plugins/no-function-declaration.grit` plugin, because Biome ships no
-  built-in rule for it) and the rest. `useOptionalChain` and
+  and `noEnum` in the JavaScript tooling only), plus the house style in
+  `linting.md`: kebab-case file names, `useNamingConvention`, braces on every
+  block, `noShadow`, an arrow bound to a `const` rather than a `function`
+  declaration (the `biome-plugins/no-function-declaration.grit` plugin, because
+  Biome ships no built-in rule for it) and the rest. `useOptionalChain` and
   `useExponentiationOperator` are turned *off* because they push code towards
   `?.` and `**`, which Nish rejects. `useImportType`, `useTemplate` and
   `noNonNullAssertion` are off as house style. The language-mirroring half is

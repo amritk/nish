@@ -116,7 +116,8 @@ spelling; the two compile to identical IR, instruction for instruction
   each of which the block form has always had.
 - **A capture-free top-level function is a value** in either spelling: a
   name bound to a non-generic, non-async function this program defines, with
-  no rest parameter, is a value of its function type, so
+  no rest parameter, no default, no function parameter and no `MutexGuard`
+  parameter, is a value of its function type, so
   `const alias = double` is a [function reference](#function-references). It
   can be held in a local, a field, an array element, a return value or a type
   alias, passed, called and compared with `===` and `!==`, and nothing else
@@ -562,7 +563,7 @@ export const step = (): void => {
   `load` as the wasm loader has them (they take the module's exports where the
   wasm loader takes its bytes), and each storage as a view of the buffer; the
   module's `new` is written as that
-  view (`src/emit-ts-storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
+  view (`src/emit-ts/storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
   storage is the typed array its element reads as (`Int32Array`,
   `Float32Array`, …; a `boolean` one is a byte array behind a proxy that reads
   `!== 0`). A record storage is an array of objects whose fields are getters
@@ -952,8 +953,8 @@ and their `.ll` goldens are byte-identical files.
     enum or one of its member types: `readonly kind: Kind = Kind.If` stores the
     integer before the constructor runs, as a numeric literal would
     (`enum_member_type_slots`). Another enum's member, a member the enum does
-    not declare, a member given to a number field and any other dotted
-    initializer are refused (`reject_enum_member_type_field_init_enum`,
+    not declare, a member given to a number field, and a value of the enum
+    given to a field of one member are refused (`reject_enum_member_type_field_init_enum`,
     `_field_init_level`, `_field_init_unknown`, `_field_init_i32`,
     `_field_init_dotted`).
   - **Typed JSON refuses a member-typed field** (`tests/cases/json_reject_enum_member`):
@@ -1006,7 +1007,7 @@ and their `.ll` goldens are byte-identical files.
     declared, where an imported class can be resolved provisionally and bound
     later. Every module of the program therefore declares its names and binds
     its imported enums before any module collects a signature (`load` in
-    `src/compilation.ts`).
+    `src/driver/compilation.ts`).
 - **`const enum` and `declare enum` are refused.** `const enum` asks for the
   inlining every member already gets —
   `` `const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing ``
@@ -1208,7 +1209,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   is that executable's, not an object for another link; build with `-o` alone,
   or with a sidecar, to hand a host the program. `main` is the one exception:
   the runtime calls it, and it is never assumed anything about. The rule is
-  `hostVisible` in `src/visibility.ts`, and `docs/ARCHITECTURE.md` (the
+  `hostVisible` in `src/checker/visibility.ts`, and `docs/ARCHITECTURE.md` (the
   call-site ranges row of the attribute soundness rules) is why it is sound.
 - **An exported function is not named after a C library function.** A module of
   the program's own package has no symbol prefix, so an exported function's
@@ -1238,7 +1239,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   function there too. The names are reserved on every target, whichever target
   each one binds on: a name only wasi-libc defines (`strdup`, `unlink`) is
   refused in a native build as well, and no flag lifts the rule. The names and
-  where each comes from are in `src/c-symbols.ts`: the symbols the runtime
+  where each comes from are in `src/capabilities/c-symbols.ts`: the symbols the runtime
   leaves undefined on every platform it builds for, the libm calls behind every
   `Math` builtin and `%` on a float in `double` and in `float`, with the ones
   LLVM rewrites them into, the `memcpy` family, the rest of the C allocator,
@@ -1735,32 +1736,51 @@ class Point {
 
 - **Fields** need a type annotation (`` Field `x` of class `Point` needs a type annotation ``,
   `tests/cases/reject_cls_field_no_type`). An initializer is one of
-  (`tests/cases/cls_initializers`, `cls_field_init`):
+  (`tests/cases/cls_initializers`, `cls_field_init`, `cls_field_init_evaluated`,
+  `cls_field_init_new`, `cls_field_init_no_ctor`, `cls_field_init_shadow`):
   - a literal (a number, a negated number, a string, or a boolean) of the
     field's type, or `null`, or an enum member;
   - `[]` when the field's type is an array (`kind: i32[] = []`): a fresh,
     empty array of the declared element type, one per object;
-  - `new C(args)` (`child: Leaf = new Leaf(0)`) where `C` is a class with no
-    type parameters and the field's type is `C` or `C | null` (not a union or
-    interface `C` converts to), and each argument is itself a literal or enum
-    member of its parameter's type.
+  - any other expression of the field's type that reads neither `this` nor
+    the constructor's parameters or locals: a call (`id: i32 = nextId()`), a
+    `new` of a collection (`seen: Map<string, i32> = new Map<string, i32>()`,
+    `cells: i32[] = new Array<i32>(16)`), an array literal with elements, a
+    `new` of a class whose arguments are computed, a module constant.
 
-  **An initializer reads nothing.** It may not name `this`, a constructor
-  parameter, another field, a local or a module constant; an argument of its
-  `new` is a literal too. Anything else, a call that is not `new` included,
-  is `initializers must be literals` *(CLI only)*
-  (`reject_cls_field_init_call`, `reject_cls_field_init_new_arg`), and a `new`
-  of a generic, handle or layout class is refused the same way
-  (`reject_cls_field_init_new_generic`). Assign a value computed from those
-  in the constructor. The constructor stores every initializer before the
-  first statement of its body, in declaration order; a class without a
-  constructor stores them at its `new`. So a class whose initializers
-  construct the class itself, directly or through another class's
+  The constructor runs every initializer before the first statement of its
+  body, in declaration order; a class without a constructor runs them at its
+  `new`. An initializer that names `this` is refused
+  (`` its initializer reads `this`, whose fields are not all stored when it runs ``,
+  `reject_cls_field_init_reads_this`), and so is one that names a parameter
+  or a local of the constructor, which the initializer runs before
+  (`` reads `size`, which the constructor declares ``,
+  `reject_cls_field_init_reads_param`, `reject_cls_field_init_reads_local`):
+  assign those in the constructor. A name an arrow in the initializer
+  declares itself is the arrow's from its declaration to the end of its
+  block, loop or `if` arm, whatever the constructor calls its own
+  (`cls_field_init_shadow`); read outside that, it is still the constructor's
+  (`reject_cls_field_init_reads_before_local`,
+  `reject_cls_field_init_reads_iterable`,
+  `reject_cls_field_init_reads_other_arm`). A `new` of a handle class is
+  `initializers must be literals` *(CLI only)*
+  (`reject_cls_field_init_handle`), a field of a C struct layout takes no
+  initializer (`` cannot have an initializer: `new` zero-fills a C struct ``,
+  `reject_cls_field_init_evaluated_layout`), and a field holding a
+  `Secret` takes only a literal (`` holds a secret, so its initializer must be a literal ``,
+  `reject_cls_field_init_secret`). A class kept in root storage still may
+  not reach a `Map` (`reject_cls_field_init_root_map`), and module storage
+  holds no class (`reject_cls_field_init_storage`). A class whose initializers
+  construct the class itself, directly or through another class's literal
   initializers, would construct forever, and is refused
-  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`),
+  (`` initializers construct `Node` again ``, `reject_cls_field_init_cycle`,
+  `reject_cls_field_init_cycle_arg`),
   once per loop however many classes are on it (`tests/link/cls_field_init_cycle`).
+  Only a `new` written in an initializer is followed: one reached through a
+  call (`n = mk()`, where `mk` returns `new B()`) is not refused, and the
+  program recurses until its stack runs out, as any unbounded recursion does.
   An exported class with no constructor, and an exported generic class, has
-  its initializers run in the module that builds it, so a class they
+  its literal initializers run in the module that builds it, so a class they
   construct is exported too (`` `Pin` is not exported, but this class's
   initializers run in the module that builds it ``,
   `tests/link/cls_field_init_private`, `reject_cls_field_init_private`).
@@ -2019,10 +2039,13 @@ export const main = (): i32 => {
   (`reject_generic_member_same_type_local`).
 - **`<T extends Shape>` constrains a type parameter**, and then a `T` has
   exactly `Shape`'s members: its fields, and its methods when `Shape` is a
-  class. Each instantiation still reads its own struct directly — `T` at
+  class or the method signatures it declares when `Shape` is an interface.
+  Each instantiation still reads its own struct directly — `T` at
   `Circle` reads field 0 of `%struct.Circle` and calls `@Circle.bump`, with no
   `bitcast` and no vtable (`tests/cases/gen_constraint`,
-  `gen_constraint_method`). A field may be written through a `T` on the same
+  `gen_constraint_method`); a call through an interface's signature lowers to
+  the same direct call (`gen_constraint_iface_method`, whose IR `tests/run.js`
+  pins equal to `gen_constraint_iface_method_class`'s). A field may be written through a `T` on the same
   terms (`gen_constraint_write`), and each parameter answers from its own
   constraint, so `<T extends Shape, U extends Counter>` reads `area` through a
   `T` and calls `bump` through a `U` (`gen_constraint_two`). A member the concrete type has and the constraint
@@ -2043,7 +2066,12 @@ export const main = (): i32 => {
   `` `U extends T` is not supported: a constraint cannot mention a type parameter, ... ``
   (`tests/cases/reject_generic_constraint`).
 - **A type argument must satisfy its constraint**: it is the constraint
-  itself, or a class that `implements` it. Having fields of the same names is
+  itself, or a class that `implements` it. An interface that declares methods
+  is not its own type argument, because a call through `T` runs a class's
+  method and the interface names no class:
+  `` `Shape` cannot be `T` in `<T extends Shape>`: `Shape` declares methods, and a call through `T` runs a class's method, so `T` is a class that declares `implements Shape` ``
+  (NL2906; `tests/cases/reject_iface_as_own_type_arg`, `_inferred`,
+  `tests/link/iface_own_type_arg`). Having fields of the same names is
   not enough, because satisfying a constraint is a declaration, and a class
   constraint is satisfied by that class alone because a class can only
   `implements` an interface. It is checked at each request, where the argument
@@ -2060,11 +2088,10 @@ export const main = (): i32 => {
   `…_same_name_itself`, `…_same_name_class`). The constraint may still be the
   asking module's own declaration when the template's module imports that very
   declaration (`tests/link/generic_constraint_import_back`).
-  Two modules can no longer declare a `Shape` each at all (*A class or
-  interface name is program-wide*, under
-  [Generic classes and interfaces](#generic-classes-and-interfaces)), so the
-  four programs above are refused at the second declaration now, before any
-  call is checked; this rule is still what decides a constraint.
+  In those programs the asking module's `Shape` is private; two exported ones
+  are refused at the second declaration, before any call is checked (*Two
+  classes or interfaces may not share a symbol*, under
+  [Generic classes and interfaces](#generic-classes-and-interfaces)).
   Every position a type
   argument can be written in is a request of its own — a field, an array
   element, a `Result` arm, inside another instantiation, an `implements`
@@ -2151,38 +2178,57 @@ export const main = (): i32 => {
   the structs pass runs before the functions pass, so the template is always
   the one already there (`tests/cases/reject_generic_class_fn_clash`,
   `reject_generic_class_after_fn`, `reject_generic_class_redeclared`).
-- **A class or interface name is program-wide**, because a struct type is
-  identified by its name alone: `%struct.Base`, and a type id interned by that
-  name. So two modules may not both declare a class or interface of one name,
-  whether or not either is exported, whether it has fields only, and however
-  different the two field lists are. The later declaration in load order is
-  refused, once per name per module, naming the module that declared it first:
-  `` Class `Base` is also declared in main.ts; a class or interface name must be unique across the program whether or not it is exported, because a struct type is identified by its name alone ``
-  (`tests/link/class_clash_fields`, `tests/link/iface_clash_private`; NL3028).
-  Left alone, a value of one was accepted where the other was expected and its
-  fields were read at the other's offsets, with no diagnostic (#193). Two
-  classes that share a name and a constructor or method are refused in the
-  same words, once (`tests/link/class_clash_constructor`, `…_method`,
-  `…_package`), and across two packages the wording is the one
-  `tests/link/two_packages_struct` pins. A declaration is compared with the
-  first of its name in its own package before any other, so when a third
-  package declared the name first, the first of the two is refused across
-  packages and the second in these words
-  (`tests/link/class_clash_after_package`, `…_package_after_root`). Importing
-  the one declaration is how two modules share a struct
-  (`tests/link/iface_same_name_imported`).
-- **An instantiation's name is program-wide**, because `%struct.Box$i32` and
-  `@Box$i32.constructor` are. So two modules may not both declare a generic
-  class or interface of one name once both instantiate it:
-  `` Generic class `Holder` is also declared in helper.ts; a class or interface name must be unique across the program, and an instantiation is named after its template ``
-  (`tests/link/generic_class_clash`), once per template even when signatures
-  have made both instantiations, constructor and methods included, before any
-  body is checked (`tests/link/generic_class_clash_signature`), and across two
-  packages the wording is the one `tests/link/package_generic_class_clash` pins.
-  As for a declared name, a template is compared with the first of its
-  instantiation's name in its own package before any other, so when a third
-  package instantiated the name first, the second module of the package is
-  refused in these words (`tests/link/generic_class_clash_after_package`). Nothing about the two
+- **Two modules may each keep a private class or interface of one name**
+  (WP57 S3d). A struct type is identified by its symbol, not its name. A class
+  or interface that is not exported, generic or not, and whose name any other
+  module of the program also declares, a dependency's included, has a symbol
+  qualified by its module's path, as
+  [a private function's](#export-and-import) is: `<package prefix><module>$.<name>`. So
+  `a.ts` and `b.ts` may each keep a `class Node` with fields of its own:
+  they are `%struct.a$.Node` and `%struct.b$.Node`, their members
+  `@a$.Node.constructor` and `@b$.Node.constructor`
+  (`tests/link/class_private_pair`, `class_clash_constructor`, `…_method`,
+  `class_private_package`). The two are different types: a value of one is
+  refused where the other is expected
+  (`tests/link/class_clash_fields`, `iface_clash_private`), and a message that
+  would read `expected Node, got Node` names the module of the one the
+  reported module does not declare. An exported class keeps its bare name as
+  its symbol, and a private one beside it is qualified
+  (`tests/link/class_private_reach`). A name no other module declares keeps its
+  bare symbol, so a program with one declaration of each name emits exactly
+  what it did. Two declarations of one name could build before where at least
+  one was generic, or was a program's own beside a package's; there the private
+  one's symbols are now qualified (`package_generic_class`,
+  `builder_export_hidden`, `map_own_class`). The answer does not depend on the order of the roots or of the imports.
+- **Two classes or interfaces may not share a symbol.** What stays refused is:
+  - two *exported* ones of one name, in one package or two, because each keeps
+    its bare name:
+    `` Class `Base` is also declared in main.ts, and both are exported, so each keeps its bare name as its symbol; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol ``
+    (NL3028), or across two packages
+    `` an exported class or interface name is still program-wide `` (NL3009);
+  - any two of one name under `--no-strict-exports`, where every class and
+    interface keeps its bare name (`tests/link/module_private_no_strict` is the
+    rule for functions);
+  - two private ones whose module paths spell one qualifier (`lib/util.ts` and
+    `lib_util.ts`): `` both modules' paths qualify it to one symbol ``
+    (`tests/link/class_private_residual`).
+
+  A generic class or interface has no symbol until it is instantiated, so two
+  templates of one name are refused only as the next point says.
+
+  The later declaration in load order is refused, once per name per module,
+  naming the module that declared it first. Left alone, a value of one was
+  accepted where the other was expected and its fields were read at the
+  other's offsets, with no diagnostic (#193). Importing the one declaration is
+  how two modules share a struct (`tests/link/iface_same_name_imported`).
+- **An instantiation is named after its template's symbol**, so a private
+  `Box<T>` in each of two modules gives `%struct.a$.Box$i32` and
+  `%struct.b$.Box$i32` (`tests/link/generic_class_clash`, `…_signature`,
+  `…_after_package`, `package_generic_class_clash`). Two templates that share a
+  symbol are refused where both are instantiated at the same type arguments,
+  once per template and before any body is checked:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported, so each keeps its bare name as its symbol; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template ``
+  (NL3013), and across two packages in NL3009's words. Nothing about the two
   declarations is visible at a call, so left unreported the second layout would
   simply replace the first and a field read would land on the wrong offset.
 - **`implements` may name an instantiation.** `class Box<T> implements
@@ -2407,7 +2453,9 @@ export const main = (): i32 => {
     (NL2501, `reject_fnarg_capture_nested`).
 
   An arrow given to `expose` or `exposeWith` still captures nothing (NL2335,
-  NL2589; `reject_secret_expose_capture`, `_forwarded`), an arrow handed on to
+  NL2589; `reject_secret_expose_capture`, `_forwarded`), nor does one given
+  to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith`, an
+  arrow handed on to
   a parallel form or `spawn` meets their rules where it runs
   (`reject_fnarg_capture_parallel_write`, `_spawn_write`,
   `tests/link/fnarg_capture_forward`), and a recursive function that passes
@@ -2463,8 +2511,9 @@ export const main = (): i32 => {
   other value is refused and named by its type,
   `` `n` is `i32`, which is not a function `` (`reject_fnarg_not_name`). The
   builtins that check the body they are handed — `parallelMap`,
-  `parallelMapInto`, `parallelReduce`, a scope's `spawn`, `expose`,
-  `exposeWith`, `region` and `enterWith` — take only a function or an arrow
+  `parallelMapInto`, `parallelReduce`, `parallelFrom`, a scope's `spawn`,
+  `expose`, `exposeWith`, `region`, `regionWith`, `enter`, `enterWith`,
+  `child` and `childWith` — take only a function or an arrow
   named at the call, so a reference there is
   `` `h` is a function reference: `parallelMap` takes a top-level function or an arrow named at the call ``
   (NL2734, `tests/wordings/nl2734_fnref_to_function_parameter`). A generic function names no one function
@@ -2654,8 +2703,8 @@ export const main = (): void => {
   (`<callee>$fn.ref.<n>`), and every call whose argument holds the same set
   shares that instance, which calls through the set's dispatcher
   (`fnref_arg_set_shared`). A reference forwarded through such a parameter
-  into `parallelMap`, `parallelMapInto`, `parallelReduce`, a scope's `spawn`,
-  `expose`, `exposeWith`, `region` or `enterWith` is refused as one passed to
+  into one of the builtins that check the body they are handed, listed under
+  [Function parameters](#function-parameters), is refused as one passed to
   it directly is (`reject_fnarg_ref_parallel_forwarded`). A `Map`
   may hold an array of references or a nullable of either as its value
   (`fnref_map_array`, `fnref_map_nullable`); `??` on a nullable reference
@@ -3960,11 +4009,12 @@ export const main = (): i32 => {
   the scope joins; under Node each runs and stores where it is spawned. Two
   rules keep the program's meaning the same either way:
   - A `spawn`'s destination is a `const` local bound to a literal array or
-    `new Array(...)` in the same function, used only by index, `.length`, its
-    methods, a `for...of` and as a destination — never an argument, a task's
-    argument, a stored value or a returned one — so nothing else can reach it.
-    Anything else is
-    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, its methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
+    `new Array(...)` in the same function, used only by index, `.length`, a
+    `for...of`, as a destination, and through `push`, `pop`, `indexOf`,
+    `join`, `set` or `fill` — never an argument, a task's argument, a stored
+    value or a returned one, and never through `slice` or a method that takes
+    a callback — so nothing else can reach it. Anything else is
+    `` The destination of this `spawn` must be a `const` local bound to a fresh array (a literal or `new Array`), used only by index, `.length`, `for...of`, its `push`, `pop`, `indexOf`, `join`, `set` and `fill` methods and as a destination: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read ``
     (`tests/cases/reject_thread_region_dst_not_fresh`, and
     `reject_thread_region_dst_as_arg` for one handed to a later task).
   - From the first statement of the block that holds a `spawn` on the scope
@@ -4106,8 +4156,9 @@ export const main = (): i32 => {
   reused). A panic ends the process and joins nothing (`throw` is refused by
   Phase 0, `reject_throw`).
 - **A scope is introduced by `using`, and `using` takes only a scope, a
-  [`Mutex`'s lock](#a-lock-that-owns-its-data-mutext) or an
-  [`arena()`](builtins.md#using-a--arena).** A scope bound any other way is
+  [`Mutex`'s lock](#a-lock-that-owns-its-data-mutext), an
+  [`arena()`](builtins.md#using-a--arena) or a
+  [handle class](#a-handle-class-a-class-that-owns-a-cptr).** A scope bound any other way is
   `` `scope()` must be the initialiser of a `using` declaration: a scope joins its tasks when the block that declares it ends, so a scope bound any other way would be one nobody joins; declare it as `using s = scope()` ``
   (`tests/cases/reject_thread_scope_not_using`), and a `using` of anything else is
   `` `using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, in this version: they are the values whose disposal the language defines — a scope joins its tasks, a guard releases its lock, an arena releases what its block allocated — so a `using` of anything else would promise a disposal nothing performs ``
@@ -4122,8 +4173,10 @@ export const main = (): i32 => {
   `` A `ThreadScope` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it ``
   (`tests/cases/reject_thread_scope_escapes`). That, and the join at every exit,
   is the whole proof that every task is joined: there is no handle to forget.
-- **`[Symbol.dispose]` is `nish/threads`'s alone.** `ThreadScope` and
-  `MutexGuard` declare one, so TypeScript and Node accept `using s = scope()`
+- **`[Symbol.dispose]` is declared by `nish/threads` and by a
+  [handle class](#a-handle-class-a-class-that-owns-a-cptr) alone.** A handle
+  class's names the C function that closes it. `ThreadScope` and `MutexGuard`
+  declare one, so TypeScript and Node accept `using s = scope()`
   and `using g = m.lock()`; the compiler emits the join and the release itself
   and never calls it. `Channel`'s `[Symbol.iterator]`, Node's way into a
   `for...of`, is the one other computed name, and is `nish/threads`'s alone
@@ -4434,8 +4487,8 @@ breaks one is refused with that rule's own code:
   read and stored directly — `g.value = g.value + 1` on a `Mutex<i32>` — and
   the store reaches the `Mutex` under Node as natively, because the guard is
   the `Mutex`'s own storage rather than a copy (`tests/link/thread_mutex_scalar`).
-- **R4: a store through a guard stores a scalar or a string, and no method is
-  called through it.** A number, a `boolean`, an enum or a `string`, into a
+- **R4: a store through a guard stores a scalar or a string, and the only
+  methods called through it are a string's.** A number, a `boolean`, an enum or a `string`, into a
   field or an element of an array that already exists:
   `` This stores `string[]` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined; build the value into the one the `Mutex` is made with, or store what it holds one at a time into slots that already exist, `g.value.names[i] = v[i]` ``
   (NL2468, `reject_mutex_guard_store`; `reject_mutex_guard_store_class` for a
@@ -4465,9 +4518,11 @@ breaks one is refused with that rule's own code:
   peaked at 89 MB against 11 MB for the same loop without the store. The
   record of those copies is one for the process, behind a lock of its own, so
   stores through two different `Mutex`es wait on each other while it is held.
-  `push` — which can move the array into the task's arena — and every other
-  method are
-  `` `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
+  A string's method, `g.value.name.indexOf("x")`, reads the copy, so it is
+  called as on any other string. `push` — which can move the array into the
+  task's arena — and every other method of an array, a `Map`, a `Set` or a
+  class are
+  `` `push` is called through a guard, which reads and stores fields and elements and calls no method but a string's: an array's, a `Map`'s, a `Set`'s or a class's could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1` ``
   (NL2469, `reject_mutex_guard_push`). So a `Mutex<i32[]>` or a class with an
   `i32[]` field holds a histogram, sized when it is made.
 - **R5: one lock at a time, and nothing waited on while it is held.** Inside a
@@ -5163,7 +5218,7 @@ export const main = (): i32 => {
   takes no memory; a `reuse` that is still lent, or not this region's, panics.
   Windows belong to the thread that lent them, as the region does.
 - **Why an intrinsic, not FFI.** `lend` and `giveBack` are the module's two
-  compiler-known functions (`src/shm-window.ts`), whose bodies the compiler
+  compiler-known functions (`src/features/shm-window/window.ts`), whose bodies the compiler
   writes as a call of `nishshm_lend` / `nishshm_give_back`: a foreign function
   may take a `u8[]` but answers no array, and a window must be one the program
   indexes. Known by its package and path, as `nish:region` is, the call is
@@ -5280,7 +5335,7 @@ export const main = (): i32 => {
   `std/text.ts` writes `indexOfAny` as its checks and its clamp followed by
   one call to a private walker, a loop over `charCodeAt`, which is what runs
   under Node. The compiler recognises that call by module and name
-  (`src/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
+  (`src/features/simd/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
   place; everything around it is emitted as written, so the kernel is only
   ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
   of the test: a root-package file that happens to sit at `std/text.ts` is an
@@ -5380,7 +5435,7 @@ export const main = (): i32 => {
   and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
   one array copy as if every byte were read before any was written, as
   `copyWithin` does. The range test is a caller contract
-  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  (`src/contracts/caller.ts`). Under `--deny-panics`, a call with a constant
   `count` whose caller first tests that `at` and `from` are not negative and
   that both windows fit is proven and compiles
   (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
@@ -5388,7 +5443,10 @@ export const main = (): i32 => {
   is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
   and `nish/net/http-server`, leaves a proven call proven
-  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`). A
+  program that forwards to `copyBytes` or passes it as a value makes it all or
+  nothing instead (`std_bytes_copy_held_forward`, `std_bytes_copy_held_value`;
+  the [`contract`](semantics-decisions.md#panic-sites) entry of Panic sites).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -5397,7 +5455,7 @@ export const main = (): i32 => {
 - **The walkers are the meaning.** Each public function clamps or checks its
   range, then makes one call to a private walker, a plain loop over the bytes,
   which is what runs under Node. Natively the compiler recognises that call by
-  module and name (`src/kernels.ts`), as it does `indexOfAny`'s, and emits the
+  module and name (`src/features/simd/kernels.ts`), as it does `indexOfAny`'s, and emits the
   runtime's `nish_bytes_skip_blank`, `nish_bytes_skip_digits` or
   `nish_bytes_skip_json_text` or `nish_bytes_skip_json_plain` (`runtime/runtime-bytes.c`) in its place, or one
   `llvm.memmove` for the copy. The kernels pick a scalar, a 16-byte (SSE2,
@@ -5407,6 +5465,50 @@ export const main = (): i32 => {
 - **The runs are variable-time.** How long one takes says how long the run is,
   so they are for text, never for secret data: `std/crypto` does not call
   them.
+
+## Byte comparison: `equalBytes` and `compareBytes` in `nish/bytes`
+
+`equalBytes(a, aFrom, b, bFrom, count)` answers whether `a[aFrom, aFrom +
+count)` holds the same bytes as `b[bFrom, bFrom + count)`, and
+`compareBytes` with the same arguments orders the two windows as `memcmp`
+does, byte by byte as unsigned numbers ([wp65-lexer-surface.md](https://github.com/amritk/nish/blob/main/docs/wp65-lexer-surface.md), S1).
+They are how a lexer asks whether the bytes at its cursor spell a keyword
+without building a string.
+
+```typescript
+import { compareBytes, equalBytes } from "nish/bytes";
+
+const LET: readonly u8[] = [108, 101, 116]; // "let"
+
+export const main = (): i32 => {
+  const src: u8[] = [32, 108, 101, 116, 32]; // " let "
+  console.log(`${equalBytes(src, 1, LET, 0, 3)}`);   // true
+  console.log(`${equalBytes(src, 3, LET, 0, 3)}`);   // false: past the end of src
+  const order = compareBytes(src, 0, LET, 0, 3);     // ' ' sorts before 'l'
+  if (order.ok) { console.log(`${order.value}`) }    // -1
+  return 0;
+};
+```
+
+- **A range outside an array is an answer, not a panic.** `equalBytes`
+  answers `false` when `count` is negative or either window does not lie
+  inside its array; `compareBytes` answers an `Err` naming the window, as
+  `compareBytes: a[3, 6) lies outside an array of 5` or
+  `compareBytes: a count of -1 is negative`. A zero `count` inside both arrays
+  is equal and orders `0`. Neither has a panic site, so a `--deny-panics`
+  program calls both (`tests/link/std_bytes_equal_compare`,
+  `std_bytes_equal_compare_deny_panics`).
+- **`compareBytes` answers -1, 0 or 1** in its `Ok`: the sign of the first
+  differing byte, `a`'s less `b`'s.
+- **They compare sixteen bytes at a time** with `nish:simd`, then the last
+  few one at a time, in Nish: the loop tests prove every lane in range, so
+  there is no runtime kernel and no `memcmp` call to reach.
+- **There is no `indexOf(x, fromIndex)`.** An array's `indexOf` takes exactly
+  one argument (`tests/cases/reject_bytes_index_of_from`); a search from an
+  offset is `indexOfByte(b, byte, from, to)`.
+- **They are variable-time.** A mismatch returns at its block, so how long a
+  call takes says where the first difference is. Compare a secret with
+  `timingSafeEqualAt` in `nish/crypto/ct`.
 
 ## SQLite: `nish/sqlite`
 
@@ -5493,10 +5595,15 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   is refused where the other is wanted, the only widening being a class to an
   interface it `implements` ([Types](types.md)). So a record's fields are declared
   once, in an `interface` or a `class`, and every annotation names it.
-- An interface is a struct type with the same layout rules as a class, with
-  fields only: a method, or an accessor signature `get x(): i32`, is
-  `` Interface `Shape` cannot declare methods (interfaces describe layout only) ``
-  (`tests/cases/reject_iface_method`, `reject_iface_accessor`; a field may
+- An interface is a struct type with the same layout rules as a class. Beside
+  its fields it may declare **method signatures**, `area(): i32;` and
+  `scale(by: i32): i32;`, each with typed parameters and a return type and no
+  body ([Interface method signatures](#interface-method-signatures)). Any
+  other form, an accessor signature `get x(): i32`, a `static`, `readonly`,
+  optional `area?()` or generic one, is
+  `` Interface `Shape` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters ``
+  (NL2904; `tests/cases/reject_iface_method`, `reject_iface_accessor`,
+  `reject_iface_method_static`, `_readonly`, `_optional`; a field may
   still be called `get` or `set`), `extends`
   is ``Interface inheritance (`extends`) is not supported; list every field``
   (`tests/cases/reject_iface_extends`, `reject_generic_interface_extends`),
@@ -5613,8 +5720,9 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   `…_equality`, `…_index_of`, `…_math_max`, `…_fn_param`, `…_unary`,
   `…_compound_bitwise`, `…_compound_arith`, `…_nullable`, `…_generic_class`, `…_generic_target`, `…_generic_method`,
   `…_imported`). A generic method counts as a method; a constructor does
-  not. A class with fields alone, and an interface, still take a literal
-  (`tests/cases/cls_literal_methodless`). The `nish/threads` classes keep
+  not. A class with fields alone, and an interface of fields alone, still
+  take a literal (`tests/cases/cls_literal_methodless`); an interface that
+  declares a method takes none (NL2908). The `nish/threads` classes keep
   their own refusal, NL2515 (see "Atomics"), and a class holding a `Secret`
   keeps NL2545.
 - An **object spread** `{ ...s, x: 1 }` copies `s`'s fields into the
@@ -5694,6 +5802,62 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   function (`tests/cases/cls_implements_prefix`,
   `tests/differential/corpus/class_prefix`) — the job `extends` used to do,
   without a dispatch rule to get wrong.
+
+## Interface method signatures
+
+An interface declares the methods every class that implements it has, as
+signatures: a name, typed parameters and a return type, ending in `;`.
+
+```ts
+interface Shape {
+  sides: i32;
+  area(): i32;
+  scale(by: i32): i32;
+}
+
+class Square implements Shape {
+  sides: i32 = 4;
+  side: i32 = 3;
+  area(): i32 { return this.side * this.side; }
+  scale(by: i32): i32 { this.side = this.side * by; return this.side; }
+}
+
+const total = <T extends Shape>(s: T, by: i32): i32 => {
+  s.scale(by);
+  return s.area() + s.sides;
+};
+```
+
+- **A signature changes no layout and emits nothing.** `Shape` is still the
+  struct of its fields; a signature is a promise the checker holds the
+  implementing classes to, and no function, table or slot is emitted for it
+  (`tests/cases/iface_method_sig`, `iface_method_sig_generic`).
+- **`implements` checks each signature**: the class declares a method of that
+  name taking and returning the same types, or it is
+  `` Class `Square` does not implement `Shape`: it lacks method `area(): i32` (each method the interface declares must be one of the class's, taking and returning the same types) ``
+  (NL2905; `tests/cases/reject_implements_method_missing`, `_param`,
+  `_signature`, `tests/link/iface_implements_method`).
+- **A signature is called through `<T extends I>`**, which binds `T` to one
+  class at each instantiation, so `s.area()` is a direct call of
+  `@Square.area` ([Generic functions](#generic-functions)). On a plain `Shape` value the call
+  has no class to run and is refused:
+  `` `area` is called on a `Shape`, which names no class: write `<T extends Shape>` to call it on one class at a time ``
+  (NL2907; `tests/cases/reject_iface_method_on_plain`,
+  `tests/link/iface_method_call`). Its fields still read on a plain `Shape`.
+- **A `Shape` with methods is made only by `new` of a class.** An object
+  literal typed `Shape` would be a plain object under Node, with none of the
+  methods:
+  `` `Shape` declares methods, so a `Shape` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write a class that `implements Shape` ``
+  (NL2908; `tests/cases/reject_iface_method_literal`,
+  `tests/link/iface_method_literal`).
+- **The signature is plain.** Its parameters are typed (an untyped one is
+  `a type annotation is required`, `reject_iface_method_param_untyped`), it
+  has a return type (`reject_iface_method_no_return`), and its name is
+  neither a field's nor another signature's
+  (`reject_iface_method_field_clash`, `reject_iface_method_duplicate`).
+- **`nish --emit-ts` prints a signature unchanged.** It is already
+  TypeScript, so Node and `tsc` hold the implementing classes to it the same
+  way.
 
 ## Calling C
 
@@ -5914,7 +6078,7 @@ declare function free(block: CPtr): void;
 - **It gets no pointer attributes.** `dereferenceable`, `align`, `nonnull`,
   `nocapture` and `readonly` are each a claim about memory this compiler laid
   out, and it laid out none of this; `isPointerParam` in
-  `src/attributes.ts` is an allow-list so that a `CPtr` falls out of it
+  `src/analysis/attributes.ts` is an allow-list so that a `CPtr` falls out of it
   by construction rather than by a case somebody remembered to write.
 
 ### `readCString`: a string out of a buffer C owns
@@ -5991,6 +6155,61 @@ ffi.copy:
   a `nish_str_new`, which every runtime has, so `readCString` adds nothing to
   the link; whether the program links there is the `declare function`'s
   question, answered by the libc the target has.
+
+### `readCBytes` and `writeCBytes`: bytes copied out of and into C memory
+
+**`readCBytes(p: CPtr, n: i32): u8[]` and
+`writeCBytes(p: CPtr, src: readonly u8[]): void`, from
+[`nish:unsafe`](builtins.md#nishunsafe-unchecked-access-and-defined-wrapping), copy bytes
+between C memory and a `u8[]`.** `readCBytes` answers a new array of the `n`
+bytes at `p`, and `writeCBytes` stores every byte of `src` at `p`. They are for
+a buffer C owns, so no C shim has to copy it (`tests/cases/ffi_bytes`,
+[cookbook](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#readcbytes-and-writecbytes-bytes-copied-out-of-and-into-c-memory)):
+
+```ts
+import { readCBytes, writeCBytes } from "nish:unsafe";
+
+declare function calloc(count: u64, size: u64): CPtr | null;
+declare function free(p: CPtr): void;
+
+const throughC = (bytes: readonly u8[]): u8[] => {
+  const p = calloc(16, 1);
+  if (p === null || bytes.length > 16) {
+    return [];
+  }
+  writeCBytes(p, bytes);
+  const back = readCBytes(p, bytes.length);
+  free(p);
+  return back;
+};
+```
+
+- **They are `nish:unsafe` because nothing proves the memory is there.** A `p`
+  that is `NULL`, dangling, already freed, or to fewer bytes than the count is
+  undefined behaviour, and so is a `writeCBytes` to memory C declared `const`.
+  Each is an `unsafe` call to `--deny unsafe`. The `CPtr` came from a
+  `declare function`, which is `ffi`, so `--deny ffi` refuses a program that
+  uses either (`reject_ffi_read_c_bytes_deny`, `reject_ffi_write_c_bytes_deny`).
+- **Neither tests its pointer.** The parameter is `CPtr`, so a `CPtr | null` is
+  refused until it is narrowed (`reject_unsafe_c_bytes`). Unlike
+  [`readCString`](#readcstring-a-string-out-of-a-buffer-c-owns), there is no
+  `ffi-null` panic behind that: declare a result that may be `NULL` as
+  `CPtr | null`. A count of 0 touches no memory, so `NULL` is allowed there.
+- **A negative count is the only panic of `readCBytes`.** The count is the new
+  array's length, checked as `new Array<u8>(n)`'s is, with the
+  [`array-length`](semantics-decisions.md#panic-sites) kind: `array length out of range`, exit 1
+  (`tests/cases/panics_ffi_read_c_bytes_count`). A literal, a `.length` or a
+  guard such as `if (n >= 0)` proves it away, and the IR then has no check. The
+  count is an `i32`; narrow a `size_t` that C answered with `toI32`, which
+  keeps the low 32 bits, so test it against an upper bound before that.
+  `writeCBytes` takes its count from `src` and is no panic site.
+- **The copy `readCBytes` makes is the calling function's allocation**, as
+  `readCString`'s is: C's buffer is never held past the call, so `free(p)`
+  straight after it is safe, and a copy held outside a
+  `using a = arena()` block is refused inside it (`reject_ffi_bytes_arena`).
+- **`writeCBytes` copies as if through a buffer in between**, so `p` may point
+  into `src` itself. It is one `llvm.memmove`; `readCBytes` is one
+  `llvm.memcpy`, since its new array overlaps nothing.
 
 ### `cErrno`: the errno a C call left
 
@@ -6968,7 +7187,8 @@ Each of these is refused, and each refusal is pinned by a case:
   is a parameter written as a function type, given a top-level function by
   name ([above](#a-c-callback-a-top-level-function-c-calls-back)).
 - **A read through a `CPtr`.** `p[0]` is `Cannot index a value of type CPtr`
-  (`reject_ffi_pointer_deref`); `readCString` and `readStruct` above are the two reads.
+  (`reject_ffi_pointer_deref`); `readCString`,
+  `readStruct` and `readCBytes` above are the three reads.
 - **Inline assembly.** `asm("nop")` is an unknown function (`reject_ffi_asm`).
 - **An allocator from C memory.** `arena()` takes no argument, so `using a =
   arena(p)` is refused (`reject_ffi_allocator`).
@@ -7115,7 +7335,7 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   `--emit-capabilities` names it.
 - **The standard library has page modules of its own** (WP101 S1b). A
   `std/` module imports `nish/gfx/page`, a host module with no file whose
-  text the compiler holds (`src/page-modules.ts`), and the page's runtime
+  text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
   supplies it: its functions are wasm imports from module `nish/page/gfx`,
   beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,

@@ -258,7 +258,7 @@ they compile on any compiler that builds this tree.
 
 | Name | Layout |
 | --- | --- |
-| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/map.ts`) had before WP32 S6 |
+| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/support/map.ts`) had before WP32 S6 |
 | `map-proto-ordered-fp` | insertion-ordered, an `i64` bucket holding the full hash above the entry index |
 | `map-proto-ordered-fp32` | insertion-ordered, a `u32` bucket holding eight fingerprint bits above a 24-bit entry index, the layout WP32 chose |
 | `map-proto-unordered` | unordered: hash, key and value in the bucket |
@@ -286,9 +286,9 @@ checksum:
 | `map-vs-stringmap` | `map`: all ten workloads on `Map`; `stringmap`: `insert`, `hit`, `miss` and `count` on `StringMap`, which is `string -> i32` and has no `delete` | (d) | `map-node.mjs` |
 
 `StringMap` is compiler-internal, so `map-vs-stringmap.ts` carries a copy of
-it, lines 28 to 204 of `src/map.ts` between two marked rules, and the `bench`
+it, lines 28 to 204 of `src/support/map.ts` between two marked rules, and the `bench`
 check in `tests/run.js` fails when the copy is no longer a verbatim part of
-`src/map.ts`. Given `time [variant]`, each program prints its workloads'
+`src/support/map.ts`. Given `time [variant]`, each program prints its workloads'
 elapsed nanoseconds to stderr; naming a variant runs it alone. The runner times
 every variant, and every twin, in a process of its own, because in one process
 the second variant would run on the memory the first left, and under Node on a
@@ -442,17 +442,19 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-six programs: the
+`bench/instructions.json` holds one count for each of the 102 programs, and one for the compiler
+itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`) and forty-one programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and sixty-three programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
-`std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
+`std-net-dns-message`, `std-net-http2-frame`, `std-net-http2-client`, `std-net-static`,
+`std-net-quic-streams`, `pg-codec` and `pg-carrier`
 for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
 `std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
@@ -465,15 +467,38 @@ a browser game draws and plays through, `std-temporal-arith`, `std-temporal-form
 `std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
-`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
+`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-collate` for
+`nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
 from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
 class record's array fields written as JSON through a byte buffer held in a field, `std-bytes-index-of-byte` for
 `indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
-`dateUTC`, UTC field readers and `toISOString`, with `await-all-nowait` for an `awaitAll` whose members never wait; `--only std` names them, and the pool is pinned to one thread
+`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `std-net-multipart-random` for a `MultipartWriter` on boundaries drawn at random, `std-signals` for `nish/signals` under a 64-row list, `std-ui-node` for `nish/ui/node` and `nish/ui/dirty` under a page of 64 bound rows,
+`std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
+`await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
+
+`std-credential` reads files the harness makes: its row's
+`fixture` in `run.mjs` plants the store in the run's directory and adds
+`XDG_CONFIG_HOME=/proc/self/cwd` to the pinned environment. It counts reads
+only, because `set` and `delete` draw a random token.
+
+**The compiler's own speed is a row.** `self-compile` counts the compiler under
+test (`--compiler`, `build/nish` by default; `node tests/run.js instructions`
+hands it `build/nish-test`, which the seed builds from `src/`) compiling
+`src/compile.ts` to IR alone: `--profile speed`, `-o <dir>/`, the
+`--allow-panics` that `bench/compiler.mjs`'s `compileArgv` adds to every bench
+compile, and no link, so clang and lld are not in the count. It runs from the checkout
+root with relative paths. A copy of the checkout at a path 57 characters longer
+counted 12,521,522,016 against 12,520,201,415 (+0.011%, inside the tolerance),
+and two runs in one place agree to the instruction. `--only self` counts it
+alone, in about a minute. Since `build/nish-test` is the seed's build of `src/`,
+the row moves with both: a change to `src/` that makes the compiler do more
+work raises it, and so does a seed bump whose codegen is slower. Either is a
+rise like any other, named with `--raise self-compile --why "..."`. WP95's
+rewrites of `src/` may not raise it ([`docs/wp14-selfhost.md`](../docs/wp14-selfhost.md) §2).
 
 `record-json`'s before/after comparison has its own runner, which builds
 `bench/record-json.ts` with two compilers and checks each build's output
@@ -499,7 +524,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all seventy-five and print them against the baseline
+node bench/run.mjs --instructions            # count every row and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -576,7 +601,7 @@ glibc patch release or a kernel's vDSO. It does not cover a different glibc
 minor and valgrind: `map-proto-ordered` reads 0.553% apart between this
 container and CI's runner ("Which environment a count is from", below). A
 looser bound would have cost real
-regressions: switching off the bounds prover in `src/bounds.ts` costs Queens
+regressions: switching off the bounds prover in `src/analysis/bounds.ts` costs Queens
 0.858% and changes no other benchmark by more than two instructions. A count below
 its baseline by more than the tolerance does not fail. `--check` prints a note,
 and the next `--update` makes the gain the new bar.
@@ -591,7 +616,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all seventy-five restamps them. `--update --only Queens` stamps a `commit` and
+every row restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
@@ -1133,6 +1158,8 @@ scenario. Throughput is unchanged at 256 connections (−0.5% and +1.8% over
 seven rounds, against +2.2% and −3.7% for a byte-identical copy) and up
 12.7% at 4,096 (copy +2.6%), where the slots no longer touch 4,096 cold
 buffers. `net_http1_server` runs its whole plain section on one buffer.
+
+**Behind Vite.** [`vite-route/`](vite-route/README.md) times a server route answered by a Nish addon against the same route in JavaScript.
 
 **Against other servers.** [`http-twins/`](http-twins/README.md) holds ten
 servers that answer what this one answers, byte for byte, on other runtimes:
@@ -2264,6 +2291,14 @@ so a miss here is a line the model did not hold, which a CPU's prefetcher may
 have fetched early: a count, not a stall measured on a CPU.
 
 `--cpu LEVEL` builds the server for that x86-64 level (`nish --cpu`).
+
+`--shuffle` has `reqs.c` send and read each round's connections in a new
+random order. The orders come from a fixed seed, so the N1 and N2 runs share
+their first rounds. The server then reaches its connections' state out of slot
+order, as it does when traffic does not arrive in accept order. Left out, every
+round goes in connect order, which walks the ring's slots in order twice a
+round. A cache layout can rank differently between the two
+([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md#one-record-a-ring-slot)).
 
 Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also
 gives a cycle estimate: Ir + 10 × (L1 misses + mispredicted branches) + 100 ×
@@ -3801,6 +3836,10 @@ suite.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
+- `realtime/`: the budgets a realtime 3D page and its server are held to, one
+  row each, timed together with a noise band
+  (`node bench/realtime/run.mjs [--only <group or row>] [--gpu]`). Rows and
+  results in [realtime/README.md](realtime/README.md).
 - `gfx-raytrace/`: the ray tracer demo's samples (WP101 S4,
   `examples/gfx/demos/raytrace-kernel.ts`) traced into the bench's own
   accumulator with nothing presented, so no GPU is needed, at 640x360,
@@ -3918,7 +3957,7 @@ suite.
   `--link` alone would run it; `-o` keeps the module, which is where `opt -O2`
   shows the `umin` the file header tells you to look for.
 
-  The field shape is `knownAtMost` in [src/bounds.ts](../src/bounds.ts) — the
+  The field shape is `knownAtMost` in [src/analysis/bounds.ts](../src/analysis/bounds.ts) — the
   file header says why — so the distance between it and the other two is what
   candidate 2 of [docs/wp15-performance.md](../docs/wp15-performance.md) §2c had
   to recover, and did: the emitter hoist (#104) and property-path length facts
@@ -3954,6 +3993,10 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+- `wasm-simd128.mjs`: the committed kernels as WASI modules with and without
+  `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
+  sides' sizes. It needs `WASI_SYSROOT`. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
 
 ## The interleaved verdict table
 

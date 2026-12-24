@@ -4,7 +4,7 @@
 
 Everything the validator lets through but the checker cannot compile. The
 messages are exact for the cases cited; other entries quote the checker
-(`src/checker.ts` and the modules beside it) and `src/types.ts`.
+(`src/checker/checker.ts` and the modules beside it) and `src/checker/types.ts`.
 
 - **top-level statement other than
   function/class/interface/const/type/enum/import, outside an entry without
@@ -195,9 +195,9 @@ messages are exact for the cases cited; other entries quote the checker
   `` Function `f` takes its signature from the arrow; drop the annotation on `f` ``
   / `A function declaration binds one name` (`reject_arrow_let`,
   `reject_arrow_annotated`, `reject_fn_two_names`)
-- **a getter or setter; a method in an interface**:
+- **a getter or setter; an interface method that is not a plain signature**:
   `` Getters and setters are not supported in class `Box` (use a method) `` /
-  `` Interface `Shape` cannot declare methods (interfaces describe layout only) ``
+  `` Interface `Shape` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters ``
   (`reject_cls_accessor`, `reject_iface_method`, `reject_iface_accessor`)
 - **more than one function or binding form in one declaration**: the first in
   source order, alone (`reject_fn_sweep_together`)
@@ -370,7 +370,7 @@ messages are exact for the cases cited; other entries quote the checker
   `` `Math.sqrt` requires an f64 argument, got i32 (use --number-mode f64 or toF64(x)) ``
   (`reject_math_i32`)
 - **conversion of a non-number**:
-  `` `toI32` expects a number (i32, i64, or f64), got string ``
+  `` `toI32` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``
   (`reject_toi32_string`)
 - **I/O with the wrong type**:
   `` `readFileSync` expects an argument of type string, got i32 ``
