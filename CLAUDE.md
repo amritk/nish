@@ -180,6 +180,16 @@ Every call re-reads the whole context, so cost is context size × calls.
 - **Wide reads go to a subagent** (`Explore`, `model: "sonnet"`). Read files
   by range and never re-read one already in context.
 
+## Reporting to the user
+
+**Link every session that needs the user.** When a chat reply says that a
+session waits on them (a question, a permission prompt, a merge that needs
+their yes, a step only a person can take), name it as a link,
+`[title](https://claude.ai/code/<session id>)`, followed by the one thing to
+do there. Do the same for a session you started for them. Several go in a
+list, the one that blocks the most work first. This is for chat only: commits,
+PRs, issues and code still carry no session links.
+
 ## Security
 
 Report vulnerabilities privately ([`SECURITY.md`](SECURITY.md)). **Secret
