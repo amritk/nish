@@ -1,6 +1,7 @@
-// A search from inside a character of several bytes, where an assertion reads
-// the bytes behind `from` and the pass for the groups has to read the same
-// ones. A file of its own because `std_regex_f64` prints the shared suite too.
+// A search from inside a character of several bytes, where an assertion can
+// read that character's first bytes in the pass for the groups and not in the
+// search before it, so the two can end the match apart. A file of its own
+// because `std_regex_f64` prints the shared suite too.
 import { Suite } from "../../../std/testing"
 import { RegexMatch } from "../../../std/regex"
 import { compile } from "./suite"

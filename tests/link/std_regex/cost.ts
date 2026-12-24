@@ -44,8 +44,8 @@ class Side {
   }
 }
 
-/** Whether `b` takes no more than its share of `a`'s time. Prints the ratio only when it does not. */
-const costs = (name: string, a: Side, b: Side): boolean => {
+/** 1 when `b` takes more than its share of `a`'s time, else 0. Prints the ratio only then. */
+const costs = (name: string, a: Side, b: Side): i32 => {
   const m = new RegexMatch()
   for (let round: i32 = 0; round < ROUNDS; round += 1) {
     a.round(m)
@@ -54,32 +54,31 @@ const costs = (name: string, a: Side, b: Side): boolean => {
   const right: boolean = a.held && b.held
   const held: boolean = right && b.best <= a.best * MOST_RATIO
   console.log(held ? `PASS  ${name}` : `FAIL  ${name}: ${b.best / a.best} times its share, no match found: ${right}`)
-  return held
+  return held ? 0 : 1
 }
 
-/** Every row; whether all of them held. */
-export const runCosts = (): boolean => {
+/** The number of rows that failed. */
+export const runCosts = (): i32 => {
   // Past 500 bytes these repeats have every one of their copies live at once,
   // so both texts below are read at the full cost of a step per instruction.
   const nested: string = "(?:a{0,20}){0,25}[bc]"
   const short: string = rep("a", 2000)
   const long: string = rep("a", 16000)
-  let held: boolean = costs(
-    "nested counted repeats: test costs in proportion to the text",
-    new Side(nested, short, 8, false),
-    new Side(nested, long, 1, false)
-  )
-  held =
+  return (
+    costs(
+      "nested counted repeats: test costs in proportion to the text",
+      new Side(nested, short, 8, false),
+      new Side(nested, long, 1, false)
+    ) +
     costs(
       "nested counted repeats: exec costs in proportion to the text",
       new Side(nested, short, 8, true),
       new Side(nested, long, 1, true)
-    ) && held
-  return (
+    ) +
     costs(
       "nested counted repeats: exec costs in proportion to the copies",
       new Side("(?:a{0,10}){0,10}[bc]", short, 8, true),
       new Side("(?:a{0,10}){0,80}[bc]", short, 1, true)
-    ) && held
+    )
   )
 }
