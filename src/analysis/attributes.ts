@@ -2153,17 +2153,8 @@ const collectRefs = (program: CheckedProgram, node: Node, local: Local, out: Nod
 }
 
 /** Whether there is an arrow at or under `node`. */
-const hasArrow = (node: Node): boolean => {
-  if (node.kind === NodeKind.Arrow) {
-    return true
-  }
-  for (const child of node.children) {
-    if (hasArrow(child)) {
-      return true
-    }
-  }
-  return false
-}
+const hasArrow = (node: Node): boolean =>
+  node.kind === NodeKind.Arrow || node.children.some((child) => hasArrow(child))
 
 /**
  * Whether `local` is named inside an arrow under `node` (`inside` when `node`
