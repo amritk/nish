@@ -11,8 +11,10 @@ import {
   H2_FLAG_END_HEADERS,
   H2_FLAG_END_STREAM,
   H2_FLAG_PADDED,
+  H2_FLAG_PRIORITY,
   H2_FRAME_CONTINUATION,
   H2_FRAME_DATA,
+  H2_FRAME_GOAWAY,
   H2_FRAME_HEADERS,
   H2_FRAME_HEADER_SIZE,
   H2_FRAME_PING,
@@ -127,6 +129,37 @@ const frameChecks = (t: Suite): void => {
   streamCase(t, "a PRIORITY of four bytes", h, "", 6);
   frame(h, toI32(4), H2_FRAME_PRIORITY, ZERO, ONE, "00000000");
   t.eqStr("which is nothing on a stream that closed", h.outcome(), " | ");
+};
+
+/** Sends one frame to a client waiting on stream 1 and checks for a connection error of `code`. */
+const frameCase = (t: Suite, name: string, length: i32, type: i32, flags: i32, stream: i32, hex: string, code: i32): void => {
+  const c: Scripted = waiting();
+  frame(c, length, type, flags, stream, hex);
+  connectionCase(t, name, c, code);
+};
+
+/** Each frame is whole and well formed but for the one rule its name gives. */
+const layoutChecks = (t: Suite): void => {
+  frameCase(t, "DATA on stream 0", ONE, H2_FRAME_DATA, ZERO, ZERO, "61", 1);
+  frameCase(t, "HEADERS on stream 0", ONE, H2_FRAME_HEADERS, H2_FLAG_END_HEADERS, ZERO, "88", 1);
+  frameCase(t, "a PRIORITY on stream 0", toI32(5), H2_FRAME_PRIORITY, ZERO, ZERO, "0000000110", 1);
+  frameCase(t, "a RST_STREAM on stream 0", toI32(4), H2_FRAME_RST_STREAM, ZERO, ZERO, "00000008", 1);
+  frameCase(t, "a PUSH_PROMISE on stream 0", toI32(5), H2_FRAME_PUSH_PROMISE, H2_FLAG_END_HEADERS, ZERO, "0000000282", 1);
+  frameCase(t, "a CONTINUATION on stream 0", ONE, H2_FRAME_CONTINUATION, H2_FLAG_END_HEADERS, ZERO, "88", 1);
+  frameCase(t, "SETTINGS on a stream", ZERO, H2_FRAME_SETTINGS, ZERO, ONE, "", 1);
+  frameCase(t, "a GOAWAY on a stream", toI32(8), H2_FRAME_GOAWAY, ZERO, ONE, "0000000100000000", 1);
+
+  frameCase(t, "a SETTINGS acknowledgement with a payload", toI32(6), H2_FRAME_SETTINGS, H2_FLAG_ACK, ZERO, "000300000064", 6);
+  frameCase(t, "a GOAWAY of seven bytes", toI32(7), H2_FRAME_GOAWAY, ZERO, ZERO, "00000001000000", 6);
+  frameCase(t, "a WINDOW_UPDATE of three bytes", toI32(3), H2_FRAME_WINDOW_UPDATE, ZERO, ONE, "000001", 6);
+  frameCase(t, "a WINDOW_UPDATE of five bytes", toI32(5), H2_FRAME_WINDOW_UPDATE, ZERO, ONE, "0000000100", 6);
+  frameCase(t, "padded DATA with no pad length", ZERO, H2_FRAME_DATA, H2_FLAG_PADDED, ONE, "", 6);
+  frameCase(t, "HEADERS too short for its priority", toI32(4), H2_FRAME_HEADERS, H2_FLAG_END_HEADERS | H2_FLAG_PRIORITY, ONE, "00000000", 6);
+  frameCase(t, "a PUSH_PROMISE too short for its stream", toI32(3), H2_FRAME_PUSH_PROMISE, H2_FLAG_END_HEADERS, ONE, "000000", 6);
+
+  const c: Scripted = waiting();
+  frame(c, toI32(5), H2_FRAME_PRIORITY, ZERO, ONE, "0000000110");
+  streamCase(t, "a PRIORITY that depends on its own stream", c, "", 1);
 };
 
 const blockChecks = (t: Suite): void => {
@@ -356,6 +389,7 @@ const settingsChecks = (t: Suite): void => {
   settingsCase(t, "an ENABLE_PUSH of 1, which no server may send", "000200000001", 1);
   settingsCase(t, "an initial window past 2^31 - 1", "000480000000", 3);
   settingsCase(t, "a frame size under 16384", "000500003fff", 1);
+  settingsCase(t, "a frame size over 2^24 - 1", "000501000000", 1);
   const a: Scripted = waiting();
   a.wire.settings([H2_SETTINGS_ENABLE_PUSH], [toI64(0)]);
   t.eqStr("an ENABLE_PUSH of 0 is taken", a.outcome(), " | SETTINGS ack");
@@ -880,6 +914,7 @@ export const http2ClientErrorChecks = (): i32 => {
   const t: Suite = new Suite("http2 client refusals");
   openingChecks(t);
   frameChecks(t);
+  layoutChecks(t);
   blockChecks(t);
   responseChecks(t);
   dataChecks(t);
