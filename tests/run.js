@@ -59039,13 +59039,13 @@ if (selects("class-private")) {
   // `--emit-ts` keeps each `as`, and the modules it writes answer under Node what
   // the native program answers. (`class_import_rename_uses` decodes typed JSON,
   // which does not run under Node.)
-  const renamedImports = {
-    class_import_rename_pair: ["a.ts", "Point as From"],
-    class_import_rename_private: ["main.ts", "Point as P"],
-    class_import_rename_swap: ["main.ts", "Foot as Metre, Metre as Foot"],
-    iface_import_rename: ["main.ts", "Size as Extent"],
-  }
-  for (const [name, [file, clause]] of Object.entries(renamedImports)) {
+  const renamedImports = [
+    ["class_import_rename_pair", "a.ts", "Point as From"],
+    ["class_import_rename_private", "main.ts", "Point as P"],
+    ["class_import_rename_swap", "main.ts", "Foot as Metre, Metre as Foot"],
+    ["iface_import_rename", "main.ts", "Size as Extent"],
+  ]
+  for (const [name, file, clause] of renamedImports) {
     const program = path.join(root, "tests", "link", name)
     const out = path.join(renamedDir, name)
     const res = spawnNish([path.join(program, "main.ts"), "--allow-panics", "--emit-ts", out], { cwd: root, encoding: "utf8" })
