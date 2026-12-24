@@ -74335,8 +74335,8 @@ if (selects("gathered-guard")) {
   const analyse = (file, text) => {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
     const found = new Map()
-    const walk = (node, name) => {
-      name = functionName(node) || name
+    const walk = (node, outer) => {
+      const name = functionName(node) || outer
       if (!found.has(name)) found.set(name, { writes: [], sets: false, calls: new Set(), locals: new Set() })
       const fn = found.get(name)
       // `const kids = node.children` names the same array, so a write to `kids` is one to the node.
@@ -74376,11 +74376,11 @@ if (selects("gathered-guard")) {
     if (!analysed.has(text)) analysed.set(text, analyse(file, text))
     return analysed.get(text)
   }
-  /** The writes in `modules` (path to text) that neither set the flag nor are on `list`, and the entries of `list` nothing needs. */
-  const problems = (modules, list) => {
+  /** The writes in `texts` (path to text) that neither set the flag nor are on `list`, and the entries of `list` nothing needs. */
+  const problems = (texts, list) => {
     const out = []
     const used = new Set()
-    for (const [file, text] of modules) {
+    for (const [file, text] of texts) {
       const functions = functionsOf(file, text)
       for (const [name, fn] of functions) {
         if (fn.writes.length === 0 || fn.sets) continue
