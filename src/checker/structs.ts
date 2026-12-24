@@ -1305,7 +1305,7 @@ const collectMethod = (ctx: CheckContext, owner: StructInfo, decl: Node): void =
     declareMethodTemplate(ctx, owner, decl)
     return
   }
-  const sig = collectMethodSignature(ctx, owner, decl, `${owner.name}.${name}`, `${shown}.${name}`)
+  const sig = collectMethodSignature(ctx, owner, decl, `${owner.symbol}.${name}`, `${shown}.${name}`)
   owner.methodIndex.set(name, owner.methodSigs.length)
   owner.methodSigs.push(sig)
   ctx.program.functions.push(sig)
@@ -1347,7 +1347,7 @@ const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): voi
     return
   }
   const shown = spelled(ctx, owner)
-  const sig = new FunctionSig(`${owner.name}.${name}`, `${shown}.${name}`, decl)
+  const sig = new FunctionSig(`${owner.symbol}.${name}`, `${shown}.${name}`, decl)
   sig.origin = ctx.source
   sig.owner = owner
   sig.role = ROLE_METHOD
@@ -1684,7 +1684,7 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   // the class, and this is that, without the throw.
   const modifiers = `Constructor of class \`${shown}\``
   rejectMemberModifiers(ctx, decl, modifiers)
-  const symbol = `${owner.name}.constructor`
+  const symbol = `${owner.symbol}.constructor`
   const sig = new FunctionSig(symbol, `${shown}.constructor`, decl)
   sig.origin = ctx.source
   sig.exported = owner.exported
