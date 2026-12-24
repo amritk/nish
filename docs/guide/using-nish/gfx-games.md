@@ -1777,6 +1777,22 @@ import { startGfx } from "nish/page/gfx";
 const game = await startGfx(document.querySelector("canvas"), "square.wasm");
 ```
 
+Link a game that draws a lot with `--opt speed --cpu simd128`:
+
+```console
+$ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
+    --profile wasm-host --opt speed --cpu simd128
+```
+
+On a test scene of 450 boxes that culls with [`nish:simd`](../language/simd.md),
+this build prepared a frame in 10.05 and 8.6 µs in two runs, where the default
+build took 12.1 and 12.3 µs (Intel Xeon at 2.10 GHz, headless Chromium). The
+download grew by less than 1 kB, and the time to the first frame was about the
+same. `--cpu simd128` is the flag that makes `nish:simd` pay: without it the
+same scene, built for speed, was no faster than with a plain loop. [The
+WebAssembly page](interop.md#in-a-browser) says which browsers can load such a
+module.
+
 The page calls the module's `start` once, then its `step`, `update` and
 `draw` by their export names, at the clock described above. A `wasm32`
 module's loader does not export `main`, which is why the loop's entry is
@@ -1797,6 +1813,11 @@ sizes it). The page's footprint is `--memory` plus that second memory:
 For Safari, which runs only one memory, pass `--memories 1` to both
 commands; the storage then lives in the one memory and counts against
 `--memory`.
+
+On a machine with two GPUs, `startGfx` asks for the fast one. A page whose
+game would rather spare the battery says so with
+`startGfx(canvas, url, { powerPreference: "low-power" })`. Either is a
+request, which the browser may answer with the other GPU.
 
 ### When the browser cannot run it
 
