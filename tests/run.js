@@ -21747,6 +21747,11 @@ if (dealtHere("cryptoChecks")) {
       [1n << 63n, 2n],
       [MASK, 2n],
       [MASK, MASK],
+      [(1n << 32n) - 1n, MASK],
+      [MASK, (1n << 32n) - 1n],
+      [(1n << 33n) - 1n, MASK],
+      [MASK, (1n << 33n) - 1n],
+      [(1n << 33n) - 1n, (1n << 33n) - 1n],
     ]
     let x = (20529n << 42n) | 1234567n
     const step = () => {
