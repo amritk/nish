@@ -5,7 +5,7 @@
 // part of the download.
 import { readFileSync } from "node:fs"
 import { gzipSync } from "node:zlib"
-import { layouts, openScene } from "../scene.mjs"
+import { commits, openScene } from "../scene.mjs"
 
 const zipped = (bytes) => gzipSync(bytes, { level: 9 }).length / 1000
 
@@ -30,7 +30,7 @@ export const rows = [
       download: { unit: "kB", budget: 100 },
       stripped: { unit: "kB", budget: null, budgetFrom: "recorded, no budget" },
     },
-    candidates: layouts,
+    candidates: commits,
     measure: async ({ openPage, candidate }) => {
       const { served, notMeasured } = await openScene(openPage, { candidate })
       if (notMeasured !== undefined) {

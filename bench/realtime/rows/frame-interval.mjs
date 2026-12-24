@@ -2,7 +2,7 @@
 // runs in an animation frame of the page, whichever thread the loop is on, so a
 // loop that has left the page's thread stops waiting for it.
 import { percentile } from "../reading.mjs"
-import { layouts, LOOKED, openScene } from "../scene.mjs"
+import { LOOKED, openScene } from "../scene.mjs"
 
 const WORK_MS = 4
 
@@ -25,32 +25,22 @@ export const rows = [
     group: "latency",
     stage: "S9",
     timing: "time between submits with 4 ms of work injected on the page's thread each frame, 640x360",
-    metrics: {
-      p99: { unit: "ms", budget: 44 },
-      idle: { unit: "ms", budget: null, budgetFrom: "the layout race" },
-    },
-    candidates: layouts,
-    measure: async ({ candidate, openPage, quick }) => {
-      const { page, counts, nextFrames, notMeasured } = await openScene(openPage, { candidate, ...LOOKED })
+    metrics: { p99: { unit: "ms", budget: 44 } },
+    measure: async ({ openPage, quick }) => {
+      const { page, counts, nextFrames, notMeasured } = await openScene(openPage, LOOKED)
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
-      await nextFrames(quick ? 5 : 40)
-      const drawn = () => page.evaluate(() => window.nishRealtimeSubmits.length)
-      const idleFrom = await drawn()
-      await nextFrames(quick ? 20 : 200)
-      const idleTo = await drawn()
+      await nextFrames(quick ? 5 : 100)
       await page.evaluate(injectWork, WORK_MS)
-      const from = await drawn()
-      await nextFrames(quick ? 20 : 400)
+      const from = await page.evaluate(() => window.nishRealtimeSubmits.length)
+      await nextFrames(quick ? 20 : 1000)
       await page.evaluate(() => window.scene.stop())
       await counts()
-      const submits = await page.evaluate(() => window.nishRealtimeSubmits)
-      const between = (first, last) =>
-        submits.slice(first + 1, last).map(({ at }, i) => at - submits[first + i].at)
-      const intervals = between(from)
+      const submits = await page.evaluate((first) => window.nishRealtimeSubmits.slice(first), from)
+      const intervals = submits.slice(1).map(({ at }, i) => at - submits[i].at)
       return {
-        values: { p99: percentile(intervals, 0.99), idle: percentile(between(idleFrom, idleTo), 0.99) },
+        values: { p99: percentile(intervals, 0.99) },
         note: `${intervals.length} intervals, ${percentile(intervals, 0.5).toFixed(1)} ms at p50`,
       }
     },
