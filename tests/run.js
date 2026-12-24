@@ -57382,6 +57382,190 @@ if (selects("link-results", "ci.yml")) {
   )
 }
 
+// --- private classes and interfaces of one name, WP57 S3d ---
+if (selects("class-private")) {
+  const outDir = path.join(buildDir, "class_private")
+  fs.mkdirSync(outDir, { recursive: true })
+
+  // The C header and the `.d.ts` of a program whose modules each keep a private
+  // class of one name: a struct apiece for a C compiler, and no qualifier for a
+  // TypeScript reader, who has no name to write one with.
+  for (const name of ["class_private_pair", "class_private_c_names"]) {
+    const header = path.join(outDir, `${name}.h`)
+    const dts = path.join(outDir, `${name}.d.ts`)
+    const program = path.join(root, "tests", "link", name, "main.ts")
+    const args = ["--allow-panics", "--emit-header", header, "--emit-dts", dts, "-o", path.join(outDir, `${name}/`)]
+    const res = spawnNish([program, ...args], { cwd: root, encoding: "utf8" })
+    check(`class-private: private pair header: ${name} compiles`, res.status === 0, shown(res))
+    if (res.status !== 0) {
+      continue
+    }
+    const structs = [...fs.readFileSync(header, "utf8").matchAll(/^struct (\w+) \{/gm)].map((m) => m[1])
+    check(
+      `class-private: private pair header: ${name}'s structs each have a C name of their own`,
+      structs.length > 1 && new Set(structs).size === structs.length,
+      structs.join(" ")
+    )
+    const cc = spawnSync(
+      "clang",
+      ["-std=c11", "-Wall", "-Wextra", "-Werror", "-I", path.join(root, "runtime"), "-fsyntax-only", "-x", "c", header],
+      { encoding: "utf8" }
+    )
+    check(`class-private: private pair header: a C compiler accepts ${name}'s`, cc.status === 0, shown(cc))
+    const types = fs.readFileSync(dts, "utf8")
+    check(`class-private: ${name}'s .d.ts names no qualifier`, !types.includes("$."), types)
+  }
+
+  // Which class is qualified, and every module's IR, are the same whichever root
+  // is named first and whichever import is written first.
+  const orders = path.join(outDir, "orders")
+  fs.rmSync(orders, { recursive: true, force: true })
+  fs.mkdirSync(orders, { recursive: true })
+  const pair = path.join(root, "tests", "link", "class_private_pair")
+  for (const file of ["a.ts", "b.ts", "main.ts"]) {
+    fs.copyFileSync(path.join(pair, file), path.join(orders, file))
+  }
+  const lines = fs.readFileSync(path.join(orders, "main.ts"), "utf8").split("\n")
+  const first = lines.findIndex((l) => l.startsWith("import "))
+  ;[lines[first], lines[first + 1]] = [lines[first + 1], lines[first]]
+  fs.writeFileSync(path.join(orders, "swapped.ts"), lines.join("\n"))
+  const irOf = (label, roots) => {
+    const out = path.join(orders, label)
+    const res = spawnNish([...roots.map((r) => path.join(orders, r)), "--allow-panics", "-o", `${out}/`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    return res.status === 0
+      ? ["a.ll", "b.ll"].map((f) => fs.readFileSync(path.join(out, f), "utf8")).join("\n")
+      : `${label} failed: ${res.stderr}`
+  }
+  const base = irOf("ab", ["a.ts", "b.ts"])
+  check(
+    "class-private: each root's private Node is qualified",
+    base.includes("%struct.a$.Node = type") && base.includes("%struct.b$.Node = type"),
+    base.slice(0, 2000)
+  )
+  check("class-private: the order of the roots changes no IR", irOf("ba", ["b.ts", "a.ts"]) === base)
+  check(
+    "class-private: the order of the imports changes no IR",
+    irOf("imports", ["main.ts"]) === irOf("imports-swapped", ["swapped.ts"])
+  )
+
+  // A class of another module has its file in the name a message shows
+  // (`typeName`). The name the program stores for a method has none, so no path
+  // reaches the debug info, the checked source or the panic list.
+  const stored = path.join(outDir, "stored")
+  fs.rmSync(stored, { recursive: true, force: true })
+  fs.mkdirSync(stored, { recursive: true })
+  const storedProgram = path.join(root, "tests", "link", "class_private_stored_name", "main.ts")
+  const panicList = path.join(stored, "panics.json")
+  const storedRes = spawnNish(
+    [storedProgram, "--allow-panics", "-g", "--emit-panics", panicList, "-o", `${stored}/`],
+    { cwd: root, encoding: "utf8" }
+  )
+  check("class-private: a generic class beside a private one of its name compiles under -g", storedRes.status === 0, shown(storedRes))
+  if (storedRes.status === 0) {
+    const debug = fs.readdirSync(stored).filter((f) => f.endsWith(".ll")).map((f) => fs.readFileSync(path.join(stored, f), "utf8")).join("\n")
+    const names = [...debug.matchAll(/DISubprogram\(name: "([^"]*)"/g)].map((m) => m[1])
+    check(
+      "class-private: -g names a method of an instantiation without its file",
+      names.includes("Box<i32>.peek") && !names.some((n) => n.includes(".ts)")),
+      names.join(", ")
+    )
+    // `--emit-checked` writes no module, so it is a compile of its own.
+    const checkedRes = spawnNish([storedProgram, "--allow-panics", "--emit-checked"], { cwd: root, encoding: "utf8" })
+    const reports = { "--emit-checked": checkedRes.stdout, "--emit-panics": fs.readFileSync(panicList, "utf8") }
+    for (const [flag, text] of Object.entries(reports)) {
+      check(
+        `class-private: ${flag} names a method of an instantiation without its file`,
+        text.includes("Box<i32>.peek") && !text.includes(".ts)."),
+        text
+      )
+    }
+  }
+
+  // A struct is looked up by its type. Its name finds the module's own class
+  // where the type is another module's, which is a wrong layout and no error.
+  // So every lookup by name in `src/` is listed here with its argument, and each
+  // starts from a name the source wrote. A lookup that is not in the list fails,
+  // however its argument was made: use `structByType`, or add the call here if
+  // the name is one the module being checked wrote.
+  const NAMED_LOOKUPS = {
+    "src/analysis/compact-rule.ts": ["struct(callee.text)"],
+    "src/checker/annotations.ts": ["struct(name)", "struct(name)"],
+    "src/checker/checker.ts": ["struct(stmt.children[0].text)", "structs.has(name)", "structs.has(name)", "structs.has(name)", "struct(imp.importedName)", "structs.has(imp.localName)", "struct(imp.importedName)", "structs.has(imp.localName)", "structs.has(imp.localName)", "structs.has(localName)"],
+    "src/checker/expressions.ts": ["struct(name)"],
+    "src/checker/generics.ts": ["structArguments(outer)", "structArguments(arg)"],
+    "src/checker/members.ts": ["struct(`${TEMPORAL_GLOBAL}.${info.name}`)", "struct(dotted)", "struct(name)"],
+    "src/checker/program.ts": ["structs.get(name, -1)", "structs.get(info.symbol, -1)", "struct(name)"],
+    "src/checker/structs.ts": ["structs.has(name)", "struct(name)", "struct(iface.text)", "struct(iface.text)"],
+    "src/driver/compilation.ts": ["struct(name)"],
+    "src/features/handles/handles.ts": ["struct(parents[at - 2].children[0].text)", "struct(node.text)"],
+    "src/features/json/typed.ts": ["struct(value.children[0].text)"],
+    "src/features/parallel/parallel.ts": ["struct(decl.children[0].text)"],
+  }
+  const structLookups = (text) => {
+    const found = []
+    for (const m of text.matchAll(/\.\s*(struct|structArguments|structs\s*\.\s*(?:get|has))\s*\(/g)) {
+      const from = m.index + m[0].length
+      let depth = 1
+      let at = from
+      while (at < text.length && depth > 0) {
+        depth += text[at] === "(" ? 1 : text[at] === ")" ? -1 : 0
+        at++
+      }
+      found.push(`${m[1].replace(/\s+/g, "")}(${text.slice(from, at - 1).replace(/\s+/g, " ").trim()})`)
+    }
+    return found
+  }
+  // The lookups `text` has past the list's, and the list's that `text` lost.
+  const strayLookups = (rel, text) => {
+    const left = [...(NAMED_LOOKUPS[rel] ?? [])]
+    const extra = structLookups(text).filter((call) => {
+      const at = left.indexOf(call)
+      if (at >= 0) {
+        left.splice(at, 1)
+      }
+      return at < 0
+    })
+    return [...extra.map((call) => `${rel}: ${call} is not listed`), ...left.map((call) => `${rel}: ${call} is listed and gone`)]
+  }
+  const stray = []
+  const unseen = new Set(Object.keys(NAMED_LOOKUPS))
+  for (const entry of fs.readdirSync(path.join(root, "src"), { recursive: true }).map(String)) {
+    if (entry.endsWith(".ts")) {
+      const rel = `src/${entry.split(path.sep).join("/")}`
+      unseen.delete(rel)
+      stray.push(...strayLookups(rel, fs.readFileSync(path.join(root, rel), "utf8")))
+    }
+  }
+  check(
+    "class-private: src/ finds a struct by its type, never by its type's name",
+    stray.length === 0 && unseen.size === 0,
+    [...stray, ...unseen].join("\n")
+  )
+  // The ways to write the old lookup, each added to a file that has a listed one.
+  const planted = {
+    "a call as the argument": "const info = program.struct(table.nameOf(type))",
+    "a const": "const key = table.nameOf(type)\nconst info = program.struct(key)",
+    "a let": "let key = table.nameOf(type)\nconst info = program.struct(key)",
+    "a const with its type written": "const key: string = table.nameOf(type)\nconst info = program.struct(key)",
+    "a conditional": 'const key = type < 0 ? "" : table.nameOf(type)\nconst info = program.struct(key)',
+    "a parameter": "const find = (key: string): StructInfo | null => program.struct(key)\nfind(table.nameOf(type))",
+    "a listed argument once more": "const info = program.struct(decl.children[0].text)",
+    "structArguments through a local": "const key = table.nameOf(type)\nconst args = program.structArguments(key)",
+    "a call over several lines": "const key = table.nameOf(type)\nconst info = program\n  .struct(\n    key\n  )",
+    "a template string": "const info = program.struct(`${table.typeName(type)}`)",
+    "the map itself": "const info = program.structs.get(table.nameOf(type))",
+  }
+  const host = "src/features/parallel/parallel.ts"
+  const hostText = fs.readFileSync(path.join(root, host), "utf8")
+  for (const [form, code] of Object.entries(planted)) {
+    const seen = strayLookups(host, `${hostText}\n${code}\n`)
+    check(`class-private: the lookup check sees ${form}`, seen.length === 1, seen.join("\n"))
+  }
+}
+
 if (selects("workflow-permissions", "release.yml", "ci.yml", "interop.yml")) {
   // A called workflow's token gets no more than the calling job grants, and a
   // callee job asking for more fails the caller's whole run at startup: no
@@ -67389,6 +67573,31 @@ if (!only || "schema".includes(only)) {
     breaks.status === 0 &&
       breaksText.split(/\r\n|\r|\n|\u2028|\u2029/).every((line) => !/^\s*export const/.test(line)),
     shown(breaks)
+  )
+
+  // A module and a message are plain text whatever the schema, its file name or
+  // a flag holds: a control or bidi formatting character is written as `\uXXXX`.
+  // tests/schema/control-characters.json pins the schema's own text.
+  const raw = "\u202e\u001b\u009b"
+  const escaped = "\\u202e\\u001b\\u009b"
+  const named = `named${raw}.json`
+  fs.writeFileSync(path.join(schemaDir, named), '{"title":"Named","type":"object","properties":{}}')
+  const plain = schema([named, "-o", "plain.ts", "--allow-unknown", `x${raw}`])
+  const plainText = plain.status === 0 ? fs.readFileSync(path.join(schemaDir, "plain.ts"), "utf8") : ""
+  check(
+    "schema: a control character in the file name or a flag value is written as its escape in the module's header",
+    plainText.startsWith(`// Generated by nish schema from named${escaped}.json; do not edit.\n`) &&
+      plainText.includes(`\n// Flags: --allow-unknown 'x${escaped}'\n`),
+    shown(plain)
+  )
+  fs.writeFileSync(input, JSON.stringify({ type: "object", properties: { [`a${raw}\n\t\u2028\u2029b`]: { type: "string", minimum: 1 } } }))
+  const plainRefusal = schema(["in.json", "-o", "new.ts"])
+  check(
+    "schema: a control character, line break or tab in a refused pointer is printed as its escape",
+    plainRefusal.status === 1 &&
+      plainRefusal.stderr.startsWith(`schema: in.json: #/properties/a${escaped}\\u000a\\u0009\\u2028\\u2029b/minimum: `) &&
+      plainRefusal.stderr.trimEnd().split("\n").length === 1,
+    shown(plainRefusal)
   )
 
   const help = schema(["--help"])

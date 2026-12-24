@@ -1,0 +1,1 @@
+Generic class `Box` is also declared in tests/wordings/nl3013_generic_class_clash.ts, and both are exported, so each keeps its bare name as its symbol; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template
