@@ -11,14 +11,14 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
-function some<FunctionSig, (sig) => ...>(xs: readonly FunctionSig[], pred: void): boolean -> @nish.some$$FunctionSig$fn.31.Emitter.exportTakesRange$arrow0 [exported instance]
+function some<i32, (type) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.26.Emitter.bridgesPage$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: Emitter.exportTakesRange$arrow0
+  calls: Emitter.bridgesPage$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
-  callee +2:9 (sig) => ... -> @Emitter.exportTakesRange$arrow0
+  callee +2:9 (type) => ... -> @Emitter.bridgesPage$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: writesLocalIn$arrow0
@@ -3803,7 +3803,7 @@ function emitLoopBody(emitter: Emitter, body: Node, loop: LoopTarget): void -> @
   sharedWrite: +0:3
   escaping: loop
   calls: Emitter.emitStatement nish_array_grow nish_panic_index
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.emitStatement#0
+  pointer emitter: size=480 writesThrough=true captured=true passedTo=Emitter.emitStatement#0
   pointer body: size=40 writesThrough=false captured=false passedTo=Emitter.emitStatement#1
   pointer loop: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -3812,7 +3812,7 @@ function emitIf(emitter: Emitter, stmt: Node): void -> @emitIf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock
   calls: Emitter.emitExpression Emitter.emitStatement IRFunction.newBlock IRFunction.placeBlock condBranch fallThrough nish_panic_index
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.emitExpression#0 condBranch#0 Emitter.emitStatement#0 fallThrough#0 Emitter.emitStatement#0 fallThrough#0
+  pointer emitter: size=480 writesThrough=true captured=true passedTo=Emitter.emitExpression#0 condBranch#0 Emitter.emitStatement#0 fallThrough#0 Emitter.emitStatement#0 fallThrough#0
   pointer stmt: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -3838,7 +3838,7 @@ function emitWhile(emitter: Emitter, stmt: Node): void -> @emitWhile [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock
   calls: Emitter.emitExpression IRFunction.emit IRFunction.newBlock IRFunction.placeBlock LoopTarget.constructor branch closeHeaderScope condBranch emitLoopBody fallThrough isAlwaysTrue nish_alloc_struct nish_panic_index openHeaderScope
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=openHeaderScope#0 branch#0 condBranch#0 Emitter.emitExpression#0 emitLoopBody#0 fallThrough#0 closeHeaderScope#0
+  pointer emitter: size=480 writesThrough=true captured=true passedTo=openHeaderScope#0 branch#0 condBranch#0 Emitter.emitExpression#0 emitLoopBody#0 fallThrough#0 closeHeaderScope#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=openHeaderScope#1
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -3866,7 +3866,7 @@ function emitDo(emitter: Emitter, stmt: Node): void -> @emitDo [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock
   calls: Emitter.emitExpression IRFunction.emit IRFunction.newBlock IRFunction.placeBlock LoopTarget.constructor branch closeHeaderScope condBranch emitLoopBody fallThrough isAlwaysTrue nish_alloc_struct nish_panic_index openHeaderScope
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=openHeaderScope#0 branch#0 emitLoopBody#0 fallThrough#0 condBranch#0 Emitter.emitExpression#0 closeHeaderScope#0
+  pointer emitter: size=480 writesThrough=true captured=true passedTo=openHeaderScope#0 branch#0 emitLoopBody#0 fallThrough#0 condBranch#0 Emitter.emitExpression#0 closeHeaderScope#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=openHeaderScope#1
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -3894,7 +3894,7 @@ function emitFor(emitter: Emitter, stmt: Node): void -> @emitFor [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock
   calls: Emitter.emitExpression Emitter.emitVariableDeclarations IRFunction.emit IRFunction.newBlock IRFunction.placeBlock LoopTarget.constructor branch closeHeaderScope condBranch emitAddGuards emitAppendRange emitLoopBody fallThrough isAlwaysTrue nish_alloc_struct nish_panic_index openHeaderScope releaseAddGuards
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.emitVariableDeclarations#0 Emitter.emitExpression#0 emitAppendRange#0 emitAddGuards#0 openHeaderScope#0 branch#0 condBranch#0 Emitter.emitExpression#0 emitLoopBody#0 fallThrough#0 Emitter.emitExpression#0 branch#0 fallThrough#0 closeHeaderScope#0 releaseAddGuards#0
+  pointer emitter: size=480 writesThrough=true captured=true passedTo=Emitter.emitVariableDeclarations#0 Emitter.emitExpression#0 emitAppendRange#0 emitAddGuards#0 openHeaderScope#0 branch#0 condBranch#0 Emitter.emitExpression#0 emitLoopBody#0 fallThrough#0 Emitter.emitExpression#0 branch#0 fallThrough#0 closeHeaderScope#0 releaseAddGuards#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=emitAppendRange#1 emitAddGuards#1 openHeaderScope#1
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -3940,7 +3940,7 @@ function emitSwitch(emitter: Emitter, stmt: Node): void -> @emitSwitch [exported
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: Emitter.emitExpression Emitter.emitStatement Emitter.llvm Emitter.typeOf IRFunction.emit IRFunction.newBlock IRFunction.placeBlock LoopTarget.constructor clauseBody emitStringDispatch fallThrough nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i64 targetOf
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.llvm#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.typeOf#0 emitStringDispatch#0 Emitter.emitStatement#0 fallThrough#0
+  pointer emitter: size=480 writesThrough=true captured=true passedTo=Emitter.llvm#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.typeOf#0 emitStringDispatch#0 Emitter.emitStatement#0 fallThrough#0
   pointer stmt: size=40 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   local -50:9 fn: IRFunction (const)
@@ -4025,7 +4025,7 @@ function emitLabeled(emitter: Emitter, stmt: Node): void -> @emitLabeled [export
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: Emitter.emitStatement IRFunction.newBlock IRFunction.placeBlock LoopTarget.constructor fallThrough nish_alloc_struct nish_array_grow nish_panic_index
-  pointer emitter: size=480 writesThrough=true captured=false passedTo=Emitter.emitStatement#0 fallThrough#0 Emitter.emitStatement#0
+  pointer emitter: size=480 writesThrough=true captured=true passedTo=Emitter.emitStatement#0 fallThrough#0 Emitter.emitStatement#0
   pointer stmt: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:9 fn: IRFunction (const)

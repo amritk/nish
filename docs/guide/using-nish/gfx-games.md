@@ -455,6 +455,8 @@ bindings are fixed, in group 0:
 | 5 | a nearest sampler |
 | 6 | the storage `gfxStorageBind` names, `var<storage, read>` |
 | 7 | the frame's block that [`gfxFrameUniform`](#meshes) fills, `var<uniform> f: array<vec4<f32>, 64>` |
+| 8 | the depth `gfxBindDepth` names, `texture_depth_2d` |
+| 9 | the linear `sampler_comparison` that reads binding 8 |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -778,8 +780,9 @@ A positive `depthBias` raises the depth. That is away from the viewer, or
 towards them in reversed depth, so a decal or a shadow map changes its sign.
 
 A target with no colour, for a shadow map or a pre-pass of its own, takes only
-shaders with `format = GFX_FORMAT_NONE` and `fragment = ""`. It cannot be bound
-or presented.
+shaders with `format = GFX_FORMAT_NONE` and `fragment = ""`. It has no colour
+to bind or present. With `sampled` set, its depth can be bound instead, as the
+next section shows.
 
 `gfxTargetWith` and `gfxShaderFrom` answer -1 for a format or compare they do
 not know, for a compare, write or bias with no `depthFormat`, for a
@@ -792,6 +795,187 @@ target's. The older `depth` field stands for 24-bit depth: a shader that sets it
 to anything but `GFX_DEPTH_OFF` draws only into a `GFX_FORMAT_DEPTH24` target. A
 shader with no `depthFormat` and `depth` off draws into any target of its colour
 format, with depth or without, and neither tests nor writes that depth.
+
+### Shadows and an antialiased window
+
+A shadow map is the depth of the scene as the light sees it. Describe a target
+with a `depthFormat` and `sampled = true`, draw the shapes that cast shadows
+into it, then call `gfxBindDepth(target)` in a later pass. The draws after it
+read the map at two fixed bindings:
+
+```wgsl
+@group(0) @binding(8) var map: texture_depth_2d;
+@group(0) @binding(9) var nearer: sampler_comparison;
+```
+
+`textureSampleCompareLevel(map, nearer, uv, depth)` answers 1.0 where `depth` is
+no farther than the map's and 0.0 where something is nearer to the light. It
+compares four texels and blends the answers, so a shadow's edge is soft over
+one texel. `gfxBindDepth(-1)` takes the map away.
+
+The passes of the sections above end in a texture that the runner copies into
+the window. A pass on `GFX_TARGET_WINDOW` draws into the window itself, which
+saves that copy and can take four samples a pixel to smooth the edges of
+shapes. `App` says what the window has, and is read once, by `runApp`:
+
+| Field of `App` | Values |
+| --- | --- |
+| `windowSamples` | 1, or 4 to smooth edges |
+| `windowDepth` | `GFX_FORMAT_DEPTH24`, `GFX_FORMAT_DEPTH32F`, or 0 for no depth |
+| `windowSrgb` | true when the shaders write linear light, which the GPU then blends and encodes |
+
+A shader for the window sets `format = GFX_FORMAT_WINDOW`, and its `depthFormat`
+is `windowDepth` or 0. It leaves `samples` at 1: the runner fills in the
+window's own count.
+
+Not every GPU driver can encode for a native window. After `setup`, `runApp`
+sets `app.windowSrgb` to whether the GPU encodes what the window's shaders
+write, so where it reads false the shader has to encode the colour itself. A
+page's window can always encode. A native program that declares no shader for
+the window gets no encoding, and the colour its window pass clears to is stored
+as given.
+
+This program draws a floor and two boxes twice: from the sun into the map, then
+from the eye into the window. It exports `start` and its hooks, so the same file
+runs [in a browser](#in-a-browser).
+
+```ts
+import { App, runApp } from "nish/gfx"
+import { GFX_MESH_INSTANCES, GFX_VERTEX_F32X3, GfxShaderDesc, gfxDrawMesh, gfxMesh, gfxShaderFrom } from "nish/gfx/mesh"
+import { GFX_COMPARE_LESS, GFX_FORMAT_DEPTH32F, GFX_FORMAT_NONE, GFX_FORMAT_WINDOW, GFX_LOAD_CLEAR, GFX_TARGET_WINDOW, GfxTargetDesc, gfxBindDepth, gfxPass, gfxTargetWith } from "nish/gfx/pass"
+
+const BOXES: string = `
+@group(0) @binding(8) var map: texture_depth_2d;
+@group(0) @binding(9) var nearer: sampler_comparison;
+// Where the sun sees a point: straight down, sheared by the sun's slant.
+fn sunlit(p: vec3<f32>) -> vec4<f32> {
+  return vec4<f32>((p.xz + p.y * vec2<f32>(0.6, 0.3)) / 5.0, (4.0 - p.y) / 5.0, 1.0);
+}
+struct Out { @builtin(position) at: vec4<f32>, @location(0) world: vec3<f32>, @location(1) paint: vec3<f32> }
+@vertex fn sun(@location(0) corner: vec3<f32>, @location(1) middle: vec3<f32>, @location(2) half: vec3<f32>) -> @builtin(position) vec4<f32> {
+  return sunlit(middle + corner * half);
+}
+@vertex fn vs(@location(0) corner: vec3<f32>, @location(1) middle: vec3<f32>, @location(2) half: vec3<f32>, @location(3) paint: vec3<f32>) -> Out {
+  let world = middle + corner * half;
+  let q = world - vec3<f32>(0.0, 4.0, 6.0); // from the eye, which looks down at the middle
+  let far = -0.555 * q.y - 0.832 * q.z;
+  return Out(vec4<f32>(q.x, (0.832 * q.y - 0.555 * q.z) * 1.78, (far - 1.0) * 1.1, far), world, paint);
+}
+@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
+  let s = sunlit(in.world);
+  let uv = vec2<f32>(0.5 + s.x * 0.5, 0.5 - s.y * 0.5);
+  let lit = textureSampleCompareLevel(map, nearer, uv, s.z - 0.01);
+  return vec4<f32>(in.paint * (0.25 + 0.75 * lit), 1.0);
+}
+`
+const IDS = new Int32Array(4)
+const FLOATS: i32 = 9
+const COUNT: i32 = 3
+/** The floor, then two boxes: the middle, the half sides and the colour of each. */
+const PLACES: readonly f64[] = [
+  0.0, -0.1, 0.0, 4.0, 0.1, 4.0, 0.6, 0.6, 0.55,
+  -1.0, 0.6, 0.0, 0.5, 0.6, 0.5, 0.8, 0.2, 0.1,
+  1.2, 1.4, 0.5, 0.7, 0.2, 0.4, 0.1, 0.3, 0.8,
+]
+
+const boxes = (sun: boolean): i32 => {
+  const desc = new GfxShaderDesc(BOXES)
+  desc.vertexStride = 12
+  desc.attribute(GFX_VERTEX_F32X3, 0, 0)
+  desc.instanceStride = FLOATS * 4
+  desc.instanceAttribute(GFX_VERTEX_F32X3, 0, 1)
+  desc.instanceAttribute(GFX_VERTEX_F32X3, 12, 2)
+  desc.instanceAttribute(GFX_VERTEX_F32X3, 24, 3)
+  desc.vertex = sun ? "sun" : "vs"
+  desc.fragment = sun ? "" : "fs"
+  desc.format = sun ? GFX_FORMAT_NONE : GFX_FORMAT_WINDOW
+  desc.depthFormat = GFX_FORMAT_DEPTH32F
+  desc.depthCompare = GFX_COMPARE_LESS
+  desc.depthWrite = true
+  return gfxShaderFrom(desc)
+}
+
+export const draw = (alpha: f64): void => {}
+
+export const setup = (): void => {
+  const map = new GfxTargetDesc()
+  map.width = 1024
+  map.height = 1024
+  map.format = GFX_FORMAT_NONE
+  map.depthFormat = GFX_FORMAT_DEPTH32F
+  map.sampled = true // so gfxBindDepth takes it
+  IDS[0] = gfxTargetWith(map)
+  IDS[1] = boxes(true)
+  IDS[2] = boxes(false)
+  // The corners of a box from -1 to 1, then two triangles a side.
+  const corners: Float32Array = [-1.0, -1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0, 1.0, -1.0, 1.0, 1.0]
+  IDS[3] = gfxMesh(corners, [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 2, 6, 3, 6, 7, 0, 3, 7, 0, 7, 4, 1, 2, 6, 1, 6, 5])
+}
+
+export const scene = (alpha: f64): void => {
+  for (let i: i32 = 0; i < PLACES.length; i++) {
+    GFX_MESH_INSTANCES[i] = toF32(PLACES[i])
+  }
+  gfxPass(IDS[0], GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0) // the map: depth alone, from the sun
+  gfxDrawMesh(IDS[1], IDS[3], 0, COUNT)
+  gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_CLEAR, 0.2, 0.4, 0.7, 1.0)
+  gfxBindDepth(IDS[0])
+  gfxDrawMesh(IDS[2], IDS[3], 0, COUNT)
+}
+
+export const start = (): i32 => {
+  const app = new App(draw)
+  app.windowSamples = 4
+  app.windowDepth = GFX_FORMAT_DEPTH32F
+  app.windowSrgb = true // the shader writes linear light
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+
+export const main = (): number => start()
+```
+
+The shader compares against `s.z - 0.01`, a little nearer to the sun than the
+surface. Without it a lit surface shades itself in stripes. `depthBias` and
+`depthBiasSlope` on the shader that draws the map do the same.
+
+A target with a size of its own keeps what it holds until a pass clears it, and
+a resized window does not change that. When nothing in the map moves, draw it in
+one frame and leave its pass out of the ones after. A target that follows the
+scene's size is made again, empty, when a resize changes that size. A frame that
+is not ready, or whose window is minimised, draws none of its passes, so a map
+recorded only then stays empty. Drawing it every frame, as here, is always safe.
+
+A frame that draws into the window has these limits:
+
+- Its first pass on `GFX_TARGET_WINDOW` clears. Later ones may keep, and draw
+  over what is there.
+- It does not draw into `GFX_TARGET_SCENE`, bind the scene or call
+  `gfxPassPresent`.
+- It is drawn at the window's full size, whatever `dynamicResolution` says. On a
+  page, a lower `maxPixelRatio` draws fewer pixels. Natively that setting does
+  nothing.
+- `gfxPassScale()` can still be below 1 in a frame that draws into the window, and
+  the scaled targets are then drawn at that scale.
+- Sprites and the overlay are drawn on top, and are not smoothed by the four
+  samples.
+- The scene's texture still takes its memory.
+
+An ordinary target takes four samples too, with `GfxTargetDesc.samples = 4` and
+the same `samples` on each shader that draws into it. Its colour can be bound
+and presented as usual. Its depth cannot be `sampled`.
+
+`runApp` answers 1 for a `windowSamples` or `windowDepth` it does not know. A
+native program then opens no window. A page still runs, with one sample in place
+of the unknown count and no depth in place of the unknown format.
+`gfxTargetWith` and `gfxShaderFrom` answer -1 for `samples` other than 1 or 4,
+and `gfxTargetWith` for `sampled` with no depth or with four samples.
+`gfxBindDepth` answers false, and the frame is not ready, for a target that is
+not `sampled`. A draw does the same when the depth it reads is its own pass's,
+when its shader's `samples` are not the target's, and when a shader of
+`GFX_FORMAT_WINDOW` draws into another target or another shader into the window.
+So does a call that breaks one of the first two limits above.
 
 ## Compute on the GPU
 
