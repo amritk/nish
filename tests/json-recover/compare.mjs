@@ -47,6 +47,20 @@ const hexOf = (text) =>
     })
     .join("")
 
+/**
+ * `recorded` as the `--emit-ts` output answers it. A string there is text, so
+ * each of the three bytes of a surrogate with no other half is U+FFFD. Only
+ * the rows change: a document spells such a surrogate as an escape.
+ */
+export const asEmitted = (recorded) => ({
+  documents: recorded.documents.map((one) => ({
+    ...one,
+    rows: JSON.parse(JSON.stringify(one.rows), (_, value) =>
+      typeof value === "string" ? value.replace(/\p{Surrogate}/gu, "\ufffd\ufffd\ufffd") : value
+    ),
+  })),
+})
+
 /** Offsets into `text`'s UTF-8 bytes as offsets in UTF-16 units; one inside a character is named, never rounded. */
 const unitsOf = (text) => {
   const at = new Map([[0, 0]])

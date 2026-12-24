@@ -67,6 +67,9 @@ PASS  strings: with no error
 PASS  strings: which the strict parser refuses
 PASS  strings: a bad escape leaves nothing
 PASS  strings: but before an emoji its low surrogate
+PASS  strings: an escape beside characters of two, three and four bytes
+PASS  strings: and in a key
+PASS  strings: every byte past ASCII is kept beside an escape
 PASS  strings: bytes that are not UTF-8 stay
 PASS  strings: with no error either
 PASS  strings: and the strict parser refuses them
@@ -81,4 +84,4 @@ PASS  wide: inside five seconds
 PASS  wide: 100,000 repeats of a key are its last value
 PASS  wide: and an error each but the first, and the brace
 PASS  wide: inside five seconds too
-std/json-recover: 83 passed, 0 failed, 0 skipped
+std/json-recover: 86 passed, 0 failed, 0 skipped

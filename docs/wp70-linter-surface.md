@@ -143,7 +143,8 @@ truncations, stray and trailing commas, comments, bad escapes, lone
 surrogates, deep nesting and repeated keys. `recovered.json` holds what
 jsonc-parser 2.2.1, driven as `@stoplight/json` 3.21.7 drives it, answers for
 each, and `node tests/run.js std_json_recover` compares errors and tree with
-it, natively and under Node. CI does not run jsonc-parser: `node
+it, natively, under Node and in the `--emit-ts` output, where each byte of a
+lone surrogate is U+FFFD. CI does not run jsonc-parser: `node
 scripts/gen-json-recover.mjs --check` does, by hand, and says when the fixture
 is not what the package answers.
 

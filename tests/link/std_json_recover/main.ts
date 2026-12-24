@@ -187,6 +187,16 @@ const jcStrings = (t: Suite): void => {
   t.ok("strings: which the strict parser refuses", doc.parseText('"\\ud800b"') < 0);
   t.eqStr("strings: a bad escape leaves nothing", jcBytes(reader, doc, '"a\\qb"'), "97 98");
   t.eqStr("strings: but before an emoji its low surrogate", jcBytes(reader, doc, '"\\😀"'), "237 184 128");
+  t.eqStr("strings: an escape beside characters of two, three and four bytes", jcBytes(reader, doc, '"\\né€😀"'), "10 195 169 226 130 172 240 159 152 128");
+  t.eqStr("strings: and in a key", jcTree(reader, doc, '{"é\\u00e9":"\\u20ac€"'), '{"éé":"€€"}');
+  const every: u8[] = [34, 92, 110];
+  const wanted: string[] = ["10"];
+  for (let b: i32 = 128; b < 256; b += 1) {
+    every.push(toU8(b));
+    wanted.push(`${b}`);
+  }
+  every.push(34);
+  t.eqStr("strings: every byte past ASCII is kept beside an escape", jcBytes(reader, doc, String.fromBytes(every, 0, toI32(every.length))), wanted.join(" "));
   const raw: u8[] = [34, 255, 200, 34];
   const text = String.fromBytes(raw, 0, 4);
   t.eqStr("strings: bytes that are not UTF-8 stay", jcBytes(reader, doc, text), "255 200");

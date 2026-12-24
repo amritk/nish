@@ -68,7 +68,7 @@ Fuzzed by `tests/fuzz/targets/json-tokenizer.ts`, `tests/fuzz/targets/json-typed
 | `json-tokenizer` | `JsonTokenizer` to its end over the window `[1, n)`, under default and tight `JsonLimits`, stepping into or `skipValue`-ing each container; every string read into a buffer of exactly `stringLength()` bytes and every number as an integer, an unsigned and an `f64` | 171,654,465 |
 | `json-typed` | `jsonDecode` into three shapes (nested arrays of a class, optional and `\| null` fields with renamed keys, maps of maps), with and without `ignoreUnknown` and tight limits; a decoded value is encoded strict, decoded into a fresh value and encoded again to the same text | 84,899,689 |
 | `json-value` | `JsonDocument.parse` with first- or last-wins duplicate keys and a 16-value cap, every reader of every value (a number's readers checked against each other), and the `stringify` round trip | 75,600,550 |
-| `json-recover` | `JsonRecoverReader.read` with comments refused or accepted, and with `maxErrors` 4, `maxDepth` 3, a 16-value cap and a 32-byte `maxTotalBytes` each on or off; every error's name, range and order, every value's range inside its container's, every object's keys different, the strict parser's own tree and no error for a text it accepts, and an error for an ASCII text it refuses, half a surrogate pair, vertical tabs and form feeds aside | 4,627,301 |
+| `json-recover` | `JsonRecoverReader.read` with comments refused or accepted, and with `maxErrors` 4, `maxDepth` 3, a 16-value cap and a 32-byte `maxTotalBytes` each on or off; every error's name, range and order, every value's range inside its container's, every object's keys different, the same answer from a second read by the same reader and document, the strict parser's own tree and no error for a text it accepts, and an error for an ASCII text it refuses, half a surrogate pair, vertical tabs and form feeds aside | 1,600,117 |
 
 The first three targets each ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-11-14 on commit `55fbb2d2`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). Their jobs in the three earlier `fuzz.yml` runs, on 2026-10-30 (started by hand), 10-31 and 11-07, also ended without a finding; each of those runs failed at the workflow level only because its `regex` job failed.
 
@@ -992,16 +992,16 @@ it: it takes the strict parser's refusal for that.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-29 | Low | `std/json-recover.ts:585` (`member`) | A key costs the reader 40 bytes of arrays and its decoded text, whether or not a value follows it. A key with no value adds none to the document, so the document's `maxValues` never counted it: `{"a","a",…}` is 4 bytes of text for each such key, held only by `maxTotalBytes`. | **Fixed.** The keys of a text, whatever object each is in, are held to the document's `maxValues` too, and one more ends the read with `JSON_VALUE_ERR_VALUES`. Before, "limits: one more key" and "limits: whatever object it is in" got a handle where they expect the code. |
-| JSON-30 | Low | `std/json-recover.ts:1035` (`scanString`), `:1123` (`putUnit`) | A string in the tree need not be valid UTF-8. Half a surrogate pair written as an escape is kept as its own three bytes, and bytes in the text that are not UTF-8 are copied as they are; neither is an error. The strict parsers refuse both. | **Accepted.** An editor's text is shown as it is, and jsonc-parser reports neither. The module header says that strings are not checked. Pinned by "strings: half a pair is its own three bytes" and "strings: bytes that are not UTF-8 stay", each beside the strict parser's refusal of the same text. |
-| JSON-31 | Low | `std/json-recover.ts:683` (`store`) | Each decoded string and key was made a string of its own before the document copied it. That string stays in the arena, so a program that keeps one reader and one document for many texts, as a linter or an editor's server does, grew by every text's strings with no limit. A 182,001-byte text of 7,000 members took a process to 13,008 KB of resident memory at one read, 37,480 KB at 100 and 332,908 KB at 1,000. | **Fixed.** A string with no escape is copied from the text into the document, and a decoded one from the reader's own bytes, which the next read uses again. The same reads peak at 13,020, 13,164 and 13,292 KB. Before, the four `memory:` lines quoted below failed. |
+| JSON-29 | Low | `std/json-recover.ts:616` (`member`) | A key costs the reader 40 bytes of arrays and its decoded text, whether or not a value follows it. A key with no value adds none to the document, so the document's `maxValues` never counted it: `{"a","a",…}` is 4 bytes of text for each such key, held only by `maxTotalBytes`. | **Fixed.** The keys of a text, whatever object each is in, are held to the document's `maxValues` too, and one more ends the read with `JSON_VALUE_ERR_VALUES`. Before, "limits: one more key" and "limits: whatever object it is in" got a handle where they expect the code. |
+| JSON-30 | Low | `std/json-recover.ts:1066` (`scanString`), `:1154` (`putUnit`) | A string in the tree need not be valid UTF-8. Half a surrogate pair written as an escape is kept as its own three bytes, and bytes in the text that are not UTF-8 are copied as they are; neither is an error. The strict parsers refuse both. | **Accepted.** An editor's text is shown as it is, and jsonc-parser reports neither. The module header says that strings are not checked. Pinned by "strings: half a pair is its own three bytes" and "strings: bytes that are not UTF-8 stay", each beside the strict parser's refusal of the same text. |
+| JSON-31 | Low | `std/json-recover.ts:714` (`store`) | Each decoded string and key was made a string of its own before the document copied it. That string stays in the arena, so a program that keeps one reader and one document for many texts, as a linter or an editor's server does, grew by every text's strings with no limit. A 182,001-byte text of 7,000 members took a process to 13,008 KB of resident memory at one read, 37,480 KB at 100 and 332,908 KB at 1,000. | **Fixed.** A string with no escape is copied from the text into the document, and a decoded one from the reader's own bytes, which the next read uses again. The same reads peak at 13,020, 13,164 and 13,292 KB. Before, the four `memory:` lines quoted below failed. |
 
 **Untested guards.** These are read from the code only, since no input reaches
 them. `scalar` answers `JSON_TOK_ERR_TOTAL_LIMIT` when the document cannot
-store a string or a number (`:645`), which takes 2^31 − 1 stored bytes;
+store a string or a number (`:676`), which takes 2^31 − 1 stored bytes;
 `maxTotalBytes`, an `i32` checked first, keeps the text shorter than that. The
-helpers `intAt`, `putInt`, `lessOf`, `plusOf` and `stepOf` (`:1161` to
-`:1179`) answer a fixed value for an index or a sum out of range, where the
+helpers `intAt`, `putInt`, `lessOf`, `plusOf` and `stepOf` (`:1192` to
+`:1210`) answer a fixed value for an index or a sum out of range, where the
 code never takes them. `limit` never exceeds 64, so `open*` never hold more
 than 64 entries.
 
@@ -1011,7 +1011,7 @@ Each is pinned by a line of `tests/link/std_json_recover`'s `expected.out`
 (quoted) unless another check is named.
 
 **Nesting is bounded and uses no stack.** The open containers are entries of
-arrays (`:491`, `tree`), not calls. `open` (`:539`) refuses the container past
+arrays (`:522`, `tree`), not calls. `open` (`:570`) refuses the container past
 `maxDepth` with `JSON_RECOVER_ERR_DEPTH`, at that container, and ends the read
 ("depth: 64 containers are read", "depth: 65 are not", "depth: the error is at
 the container too deep"). `maxDepth` is read as at most 64 whatever the
@@ -1021,7 +1021,7 @@ ten of the `depth:` lines fail.
 
 **Every read ends.** This is read from the code, and fuzzed; no test fails for
 it alone. A turn of `tree` reads a token past, closes a container, or skips to
-the next comma or closing mark, which the next turn reads, and `skip` (`:601`)
+the next comma or closing mark, which the next turn reads, and `skip` (`:632`)
 stops at the end of the text. `scan` moves past at least one byte of any text
 that is left. The fuzz target runs under `-timeout=1`, which reports a read
 that does not end as a crash.
@@ -1054,14 +1054,14 @@ ones", "memory: nor of numbers, words and bad tokens", "memory: nor of
 repeated keys"). What the two hold grows only for a text that needs more than
 any before it did.
 
-**Repeated keys cost n log n.** `sortKeys` (`:815`) is a merge sort, so no
+**Repeated keys cost n log n.** `sortKeys` (`:846`) is a merge sort, so no
 choice of keys makes the check quadratic. One object of 100,000 different
 keys and one of 100,000 repeats are each read inside five seconds ("wide:
 inside five seconds", "wide: inside five seconds too"); both lines fail when
 the check scans the object's keys for each member. The tree keeps the last
 value at the first place, and each repeat is an error ("repeats: the last
 value, at the first place", "repeats: an error at each repeat"). A read that
-ends early reports the repeats before its end as well: `settleOpen` (`:416`)
+ends early reports the repeats before its end as well: `settleOpen` (`:447`)
 settles the objects still open, at most `maxDepth` of them, and without it
 "depth: the repeats in the objects left open are errors too" and "limits:
 leaves the repeat an error" fail.
@@ -1076,8 +1076,9 @@ unclosed comment ends with the text").
 **The recovery is jsonc-parser's.** On the 940 documents of
 `tests/json-recover`, with comments refused and accepted, every error's code
 and range and every value and its range is what jsonc-parser 2.2.1 answers, as
-`@stoplight/json` 3.21.7 drives it, natively and under Node. The places where
-the two differ on purpose are the `differences:` and `depth:` lines.
+`@stoplight/json` 3.21.7 drives it, natively, under Node and in the
+`--emit-ts` output, where each byte of a lone surrogate is U+FFFD. The places
+where the two differ on purpose are the `differences:` and `depth:` lines.
 
 ### Tests
 

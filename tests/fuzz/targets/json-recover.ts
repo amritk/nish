@@ -8,7 +8,8 @@
  * the read must end, every error must have a name and a range inside the text,
  * in the order of the text, and every value and key a range inside its
  * container's. A text the strict parser accepts must read without a syntax
- * error, to a tree that writes the same text. One it refuses must have an
+ * error, to a tree that writes the same text. The same reader and document
+ * must answer a second read as they did the first. One it refuses must have an
  * error, except where this reader takes more: comments when they are accepted,
  * half a surrogate pair, a vertical tab or form feed between tokens, and bytes
  * past ASCII (other spaces, and strings that are not UTF-8). The strict parser
@@ -144,6 +145,14 @@ export const fuzzOne = (data: u8[]): void => {
   } else {
     walk(doc, root, 0, n, 0)
   }
+  const errors: i32 = reader.errorCount()
+  const written: string = root < 0 ? "" : doc.stringify(root)
+  const again: i32 = reader.read(text, doc)
+  // A root is another handle at each read, and a code is not.
+  const agrees: boolean = root < 0 ? again === root : again >= 0 && doc.stringify(again) === written
+  if (!agrees || reader.errorCount() !== errors) {
+    panic(`json-recover: a second read answers ${again}, the first ${root}: ${text}`)
+  }
   if ((mode & 14) !== 0) {
     return
   }
@@ -169,7 +178,7 @@ export const fuzzOne = (data: u8[]): void => {
   if (reader.errorCount() !== repeated) {
     panic(`json-recover: an error in a text the strict parser accepts: ${text}`)
   }
-  if (doc.stringify(root) !== strict.stringify(same)) {
+  if (written !== strict.stringify(same)) {
     panic(`json-recover: another tree than the strict parser's: ${text}`)
   }
 }

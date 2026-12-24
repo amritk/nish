@@ -63,7 +63,8 @@
  * **Strings are not checked for UTF-8.** Bytes that are not UTF-8 stay in the
  * string they are in, and a `\u` escape of half a surrogate pair is kept as its
  * own three bytes, where the strict parser refuses the text for either. A tree
- * written back can then be a text the strict parser refuses.
+ * written back can then be a text the strict parser refuses. In the `--emit-ts`
+ * output, where a string is text, each such byte reads as U+FFFD.
  *
  * Every offset, count and code is an `i32`, and every name starts with
  * `jsonRecover` because exported names share one namespace (`std/README.md`).
@@ -185,6 +186,9 @@ export const jsonRecoverErrorName = (code: i32): string => {
   return i >= 0 && i < toI32(names.length) ? names[i] : ""
 }
 
+/** Whether the byte `b` is in no character's UTF-8. */
+const inNoCharacter = (b: i32): boolean => b === 0xc0 || b === 0xc1 || b > 0xf4
+
 /**
  * Reads broken JSON texts, one after another. Keeps its scratch, in private
  * fields, from one read to the next; use `read`, the two settings before it
@@ -200,11 +204,14 @@ export class JsonRecoverReader {
    */
   private bytes: u8[]
   /**
-   * Every byte value once, in order: a decoded byte is stored as a span of it.
-   * A string made of the decoded bytes would be memory for each one read,
-   * which a program that keeps one reader never gets back.
+   * Every byte value, `b` at `byteAt[b]`: a decoded byte is stored as a span
+   * of it. A string made of the decoded bytes would be memory for each one
+   * read, which a program that keeps one reader never gets back. A byte past
+   * ASCII is here inside a whole character, as `--emit-ts` reads bytes that
+   * are not UTF-8 as U+FFFD.
    */
   private everyByte: string = ""
+  private byteAt: i32[]
 
   // One entry per syntax error, in the order of the text.
   private foundCode: i32[]
@@ -310,9 +317,33 @@ export class JsonRecoverReader {
     this.items = []
     this.order = []
     this.spare = []
+    this.byteAt = []
     const all: u8[] = []
     for (let b: i32 = 0; b < 256; b += 1) {
+      if (b >= 0x80 && b < 0xc0) {
+        all.push(0xc2)
+      }
+      this.byteAt.push(toI32(all.length))
+      if (inNoCharacter(b)) {
+        continue
+      }
       all.push(toU8(b))
+      if (b >= 0xc2) {
+        all.push(b === 0xe0 ? 0xa0 : b === 0xf0 ? 0x90 : 0x80)
+      }
+      if (b >= 0xe0) {
+        all.push(0x80)
+      }
+      if (b >= 0xf0) {
+        all.push(0x80)
+      }
+    }
+    // Last, so that the U+FFFD each one is under `--emit-ts` moves no other byte.
+    for (let b: i32 = 0; b < toI32(this.byteAt.length); b += 1) {
+      if (inNoCharacter(b)) {
+        this.byteAt[b] = toI32(all.length)
+        all.push(toU8(b))
+      }
     }
     this.everyByte = String.fromBytes(all, 0, toI32(all.length))
   }
@@ -685,11 +716,11 @@ export class JsonRecoverReader {
       const at: i32 = plusOf(quote, 1)
       return doc.copySpan(this.text, at, plusOf(at, n))
     }
-    const { bytes } = this
+    const { bytes, byteAt } = this
     const to: i32 = plusOf(from, n)
     for (let i: i32 = from; i >= 0 && i < to && i < toI32(bytes.length); i += 1) {
-      const b: i32 = toI32(bytes[i])
-      if (doc.copySpan(this.everyByte, b, b + 1) < 0) {
+      const at: i32 = intAt(byteAt, toI32(bytes[i]))
+      if (doc.copySpan(this.everyByte, at, plusOf(at, 1)) < 0) {
         return -1
       }
     }

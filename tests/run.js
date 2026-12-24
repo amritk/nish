@@ -72378,22 +72378,23 @@ if (selects("gfx-page-scope")) {
 // trees come from jsonc-parser. Every error and every value of
 // `tests/json-recover/` has to be what jsonc-parser 2.2 made of the document,
 // driven as `@stoplight/json` drives it, with comments accepted and refused,
-// natively and under Node. `scripts/gen-json-recover.mjs` recorded those, so
-// nothing here installs a parser.
+// natively, under Node and in the `--emit-ts` output.
+// `scripts/gen-json-recover.mjs` recorded those, so nothing here installs a
+// parser.
 if (selects("std_json_recover")) {
   const at = (name) => pathToFileURL(path.join(root, "tests", "json-recover", name)).href
   const { documents } = await import(at("corpus.mjs"))
-  const { MODES, documentArguments, readFixture, recoverProblems } = await import(at("compare.mjs"))
+  const { MODES, asEmitted, documentArguments, readFixture, recoverProblems } = await import(at("compare.mjs"))
   const fixture = path.join(root, "tests", "json-recover", "recovered.json")
   const recorded = readFixture(fs.existsSync(fixture) ? fs.readFileSync(fixture, "utf8") : "")
   const entry = path.join(linkDir, "std_json_recover", "reference.ts")
   const outDir = path.join(buildDir, "link", "std_json_recover_reference") + path.sep
   fs.rmSync(outDir, { recursive: true, force: true })
   const args = documentArguments(recorded)
-  const held = (where, run) => {
+  const held = (where, run, answers = recorded) => {
     for (const mode of MODES) {
       const ran = run([mode, ...args])
-      const problems = ran.status === 0 ? recoverProblems(documents, recorded, mode, ran.stdout) : [shown(ran)]
+      const problems = ran.status === 0 ? recoverProblems(documents, answers, mode, ran.stdout) : [shown(ran)]
       check(
         `link/std_json_recover: every error and value read from tests/json-recover, ${mode === "strict" ? "comments refused" : "comments accepted"}, is jsonc-parser's, ${where}`,
         problems.length === 0,
@@ -72416,6 +72417,24 @@ if (selects("std_json_recover")) {
   } else {
     skip("skipped: link/std_json_recover: no clang, so reference.ts is not built natively")
   }
+  // The `--emit-ts` output reads a string as text, not as one unit per byte, so
+  // a byte that goes through a string there has to be part of a whole character.
+  const emitted = spawnNish([entry, "--emit-ts", path.join(outDir, "ts"), ...linkProfile("std_json_recover")], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  held(
+    "in the --emit-ts output",
+    (given) =>
+      emitted.status === 0
+        ? spawnSync("node", [...emitTsNodeFlags, path.join(outDir, "ts", "entry.ts"), ...given], {
+            encoding: "utf8",
+            timeout: 60_000,
+          })
+        : emitted,
+    asEmitted(recorded)
+  )
   // The documents whose answer is known to differ from jsonc-parser's as it
   // stands are recorded with the difference, so there have to be some.
   for (const kind of ["quirk", "past"]) {
