@@ -102,11 +102,11 @@ export const NISHGFX_ERROR_MESSAGE_MAX: i32 = 255
 export const NISHGFX_EVENT_NONE: i32 = 0
 /** The window was asked to close. */
 export const NISHGFX_EVENT_QUIT: i32 = 1
-/** A key went down: `button` is 1 for SDL's key repeat, else 0. */
+/** A key went down: `button` is 1 for SDL's key repeat, else 0, and `dx` its scancode. */
 export const NISHGFX_EVENT_KEY_DOWN: i32 = 2
-/** A key came up. */
+/** A key came up: `dx` is its scancode. */
 export const NISHGFX_EVENT_KEY_UP: i32 = 3
-/** The pointer moved. */
+/** The pointer moved: `dx` and `dy` are the motion in 1/256 of the mouse's own pixels, whatever the density. */
 export const NISHGFX_EVENT_MOUSE_MOVE: i32 = 4
 /** A mouse button went down. */
 export const NISHGFX_EVENT_MOUSE_DOWN: i32 = 5
@@ -274,8 +274,9 @@ export declare function nishgfx_events_dropped(window: NishGfxWindow): u32
 /**
  * Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
  * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
- * wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
- * height. It is nishgfx_event_next() for a caller that has no struct layout.
+ * mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
+ * whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
+ * dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
  *
  * @param window the window whose ring is drained
  * @param out where the words are written
