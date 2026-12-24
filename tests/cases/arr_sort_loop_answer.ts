@@ -55,7 +55,7 @@ const side = (xs: i32[]): Side => {
   return xs[0] === 0 ? Side.Low : Side.High
 }
 const enumKept = (passes: i32): i32 => {
-  let last = Side.Low
+  let last: Side = Side.Low
   for (let i = 0; i < passes; i++) {
     const xs = [i & 7, 3, 1]
     last = side(xs)
@@ -68,7 +68,7 @@ const word = (xs: i32[]): Word => {
   return xs[0] === 0 ? Word.Low : Word.High
 }
 const textEnumKept = (passes: i32): i32 => {
-  let last = Word.Low
+  let last: Word = Word.Low
   for (let i = 0; i < passes; i++) {
     const xs = [i & 7, 3, 1]
     last = word(xs)
