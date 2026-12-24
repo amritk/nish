@@ -49,8 +49,10 @@
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
 # cross-macos: `nish --link --target` for the other macOS architecture, on a
-#       macOS runner, checked with lipo. It runs for the Release PR and the
-#       release, not for what an ordinary pull request changes in the code.
+#       macOS runner, checked with lipo, and the macOS half of the release
+#       guide's workflow (docs/guide/using-nish/releasing-binaries.md). It runs
+#       for the Release PR and the release, not for what an ordinary pull
+#       request changes in the code.
 # lint: the typecheck (`npm run check`, once per push rather than once per
 #       shard), package-lock.json against package.json with no registry
 #       involved, `npm run lint` when package.json defines it (no-op
@@ -71,8 +73,9 @@
 #       windows-native and postgres-live, unless it changes the code only that
 #       job runs (cross-macos has no such exception), and the aarch64 rows of
 #       bootstrap and nish-cmp-elision, to the Release PR and the release, which
-#       run every lane and row
-#       (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
+#       run every lane and row (docs/wp10-ci.md, "Deferred lanes"; ci:full
+#       runs them, and so does each change the script fails closed on, such as
+#       a deleted file or an edit to this file's top-level env).
 #       lint always runs; the test shards and examples are skipped too, but
 #       only for a pull request every changed path of which the suite never
 #       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/ and the
@@ -2220,8 +2223,12 @@ jobs:
   # WP78 S2: `nish --link --target` for the other macOS architecture, against
   # the SDK xcrun names. The `test` job reads the compiler's arguments through
   # stand-ins on Linux; this job links the Mach-O and asks lipo what it holds.
-  # It is a release check: its lane has no `pullRequestPaths`, so a pull request
-  # runs it only with `ci:full` or by editing this job.
+  # The same section builds the release guide's macOS binaries with that page's
+  # own commands. It is a release check: its lane has no `pullRequestPaths`, so
+  # a pull request that only edits code does not run it. `ci:full` runs it, and
+  # so does what scripts/ci-scope.mjs fails closed on: an edit to this job, to
+  # an action it uses or to the top-level `env`, a deleted file, a rename across
+  # its read set, or a file list the script cannot read.
   cross-macos:
     name: cross link (macos-latest)
     needs: scope
@@ -2275,6 +2282,7 @@ jobs:
           node tests/run.js cross_link | tee "$log"
           grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?\.$' "$log"
           grep -E '^PASS  cross_link: --link --target (x86_64|aarch64)-apple-darwin links a Mach-O for (x86_64|arm64) alone$' "$log"
+          grep -E "^PASS  cross_link: the release guide's lipo command makes one binary for both architectures, and it runs$" "$log"
           if grep -E '^SKIP  ' "$log"; then exit 1; fi
 
   # WP89 S3: runtime/gfx/ against the SDL3 and wgpu-native that

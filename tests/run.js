@@ -18143,6 +18143,78 @@ export const main = (): i32 => {
     !fs.existsSync(path.join(crossDir, `${out}-ir`))
   const detail = (r) => `status ${r.status}\n${r.stdout}${r.stderr}`
 
+  // WP78 S3: the release guide's workflow. Its `Build` and `Archive` steps are
+  // read out of the page and run here, by `bash -e` as a runner does, on
+  // examples/release-binaries and with the compiler under test as `nish`: the
+  // `linux` job's on Linux, the `macos` job's on macOS. The steps that install,
+  // attest, upload and publish need GitHub and are not run.
+  const recipe = fs.readFileSync(path.join(root, "docs/guide/using-nish/releasing-binaries.md"), "utf8")
+  const recipeDir = path.join(crossDir, "recipe")
+  const recipeBin = path.join(crossDir, "recipe-bin")
+  /** The script of the step `name` of the page's `job`; one that fails if the page has none. */
+  const recipeStep = (job, name) => {
+    const yaml = /^```yaml\n([\s\S]*?)^```/m.exec(recipe)?.[1] ?? ""
+    const body = yaml.split(/^ {2}(?=\w+:\n)/m).find((text) => text.startsWith(`${job}:\n`)) ?? ""
+    const run = new RegExp(`^ {6}- name: ${name}\\n {8}run: \\|\\n((?: {10}.*\\n)+)`, "m").exec(body)
+    return run === null ? `echo "the page's ${job} job has no ${name} step" >&2; exit 9\n` : run[1].replace(/^ {10}/gm, "")
+  }
+  /** The line of the page's `sh` fences that holds `needle`; one that fails if none does. */
+  const recipeLine = (needle) =>
+    [...recipe.matchAll(/^```sh\n([\s\S]*?)^```/gm)].flatMap((m) => m[1].split("\n")).find((l) => l.includes(needle)) ??
+    `echo "the page has no command with ${needle}" >&2; exit 9`
+  const recipeRun = (script, cwd = recipeDir) =>
+    spawnSync("bash", ["-e", "-c", script], {
+      cwd,
+      encoding: "utf8",
+      env: env({ PATH: `${recipeBin}${path.delimiter}${process.env.PATH}`, NISH_SYSROOT: "" }),
+    })
+  /** Runs the page's `job` on the example, and checks what it archived and that the page's `sum` line accepts it. */
+  const recipeBuild = (job, sum) => {
+    fs.mkdirSync(recipeDir)
+    fs.mkdirSync(recipeBin)
+    fs.copyFileSync(path.join(root, "examples/release-binaries/main.ts"), path.join(recipeDir, "main.ts"))
+    fs.writeFileSync(path.join(recipeBin, "nish"), `#!/bin/sh\nexec '${NISH}' "$@"\n`, { mode: 0o755 })
+    const built = recipeRun(recipeStep(job, "Build"))
+    const archived = recipeRun(recipeStep(job, "Archive"))
+    const release = path.join(recipeDir, "release")
+    const files = fs.existsSync(release) ? fs.readdirSync(release).sort().join(" ") : ""
+    check(
+      `cross_link: the release guide's ${job} job builds and archives both architectures`,
+      built.status === 0 &&
+        archived.status === 0 &&
+        files === `SHA256SUMS-${job} hello-${job}-arm64.tar.gz hello-${job}-x86_64.tar.gz`,
+      `build: ${detail(built)}\narchive: ${detail(archived)}\nrelease/: ${files}`
+    )
+    // One archive beside the list, as someone who downloaded it has.
+    for (const arch of ["x86_64", "arm64"]) {
+      const download = path.join(recipeDir, `download-${arch}`)
+      fs.mkdirSync(download)
+      const archive = `hello-${job}-${arch}.tar.gz`
+      const fetched = recipeRun(`cp release/SHA256SUMS-${job} release/${archive} ${download}`)
+      const sums = recipeRun(recipeLine(sum), download)
+      const unpacked = recipeRun(`tar -xzf ${archive}`, download)
+      check(
+        `cross_link: the release guide's checksum command accepts ${archive} alone, and it unpacks to hello`,
+        fetched.status === 0 &&
+          sums.status === 0 &&
+          sums.stdout === `${archive}: OK\n` &&
+          unpacked.status === 0 &&
+          fs.existsSync(path.join(download, "hello")),
+        `${detail(fetched)}\n${detail(sums)}\n${detail(unpacked)}`
+      )
+    }
+  }
+  /** Whether a run of an unpacked binary exited 0 and named the machine it was built for. */
+  const greets = (r, machine) => r.status === 0 && r.stdout === `hello from ${machine}\n`
+  // The page ends its statements with `;`, as every guide page does, and the formatted example does not.
+  const pageProgram = (/^```ts\n([\s\S]*?)^```/m.exec(recipe)?.[1] ?? "").replace(/;$/gm, "")
+  check(
+    "cross_link: the release guide's program is examples/release-binaries/main.ts",
+    pageProgram.length > 0 &&
+      fs.readFileSync(path.join(root, "examples/release-binaries/main.ts"), "utf8").endsWith(pageProgram),
+    pageProgram
+  )
+
   if (process.platform === "darwin") {
     // A Linux triple from macOS: refused before anything is compiled.
     const r = link("linux-from-mac", ["--target", "x86_64-unknown-linux-gnu"], { NISH_SYSROOT: "/" })
@@ -18190,6 +18262,29 @@ export const main = (): i32 => {
         "cross_link: the macOS cross link caches its runtime and SQLite apart from the native link's",
         crossEntries.length === 4 && plainEntries.every((e) => crossEntries.includes(e)),
         `native ${plainEntries.join(" ")}\ncross ${crossEntries.join(" ")}`
+      )
+      recipeBuild("macos", "SHA256SUMS-macos")
+      const own = recipeRun(`./download-${hostArch}/hello`)
+      check(
+        "cross_link: the release guide's binary for this Mac runs, exit 0",
+        greets(own, `darwin ${process.arch}`),
+        detail(own)
+      )
+      const only = (arch, not) =>
+        holds(`recipe/download-${arch}/hello`, arch) && !holds(`recipe/download-${arch}/hello`, not)
+      check(
+        "cross_link: each of the release guide's macOS binaries holds its own architecture alone",
+        only("x86_64", "arm64") && only("arm64", "x86_64")
+      )
+      const joined = recipeRun(recipeLine("lipo -create"))
+      const universal = recipeRun("./hello-universal")
+      check(
+        "cross_link: the release guide's lipo command makes one binary for both architectures, and it runs",
+        joined.status === 0 &&
+          holds("recipe/hello-universal", "x86_64") &&
+          holds("recipe/hello-universal", "arm64") &&
+          greets(universal, `darwin ${process.arch}`),
+        `${detail(joined)}\n${detail(universal)}`
       )
     }
   } else if (process.platform !== "linux") {
@@ -18293,6 +18388,26 @@ export const main = (): i32 => {
         viaRelative.status === 0 && entries().join(" ") === crossEntries.join(" "),
         `${detail(viaRelative)}\n${entries().join(" ")}`
       )
+      if (process.arch === "x64") {
+        recipeBuild("linux", "SHA256SUMS-linux")
+        const own = recipeRun("./download-x86_64/hello")
+        const emulated = recipeRun(`${qemu} -L /usr/${gnu} ./download-arm64/hello`)
+        check(
+          `cross_link: the release guide's Linux binaries run, exit 0, the ARM64 one under ${qemu}`,
+          greets(own, "linux x64") && greets(emulated, "linux arm64"),
+          `${detail(own)}\n${detail(emulated)}`
+        )
+        const floors = ["x86_64", "arm64"].map((arch) =>
+          recipeRun(recipeLine("readelf -V"), path.join(recipeDir, `download-${arch}`))
+        )
+        check(
+          "cross_link: the release guide's readelf command names one glibc version for each Linux binary",
+          floors.every((r) => r.status === 0 && /^GLIBC_2\.\d+\n$/.test(r.stdout)),
+          floors.map(detail).join("\n")
+        )
+      } else {
+        skip(`cross_link: the release guide's linux job, whose commands are an x86-64 machine's, on ${process.arch}`)
+      }
       // build.sh on its own makes a relative --sysroot absolute before it
       // compiles SQLite inside runtime/sqlite/. Clang here finds the target's
       // headers whatever the sysroot names, so the link alone cannot show a
@@ -58763,6 +58878,9 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/runtime.c",
         "runtime/sqlite/nish-sqlite.c",
         "runtime/sqlite/sqlite3.c",
+        // The release guide's commands, run on its example.
+        "docs/guide/using-nish/releasing-binaries.md",
+        "examples/release-binaries/main.ts",
       ],
     },
   }

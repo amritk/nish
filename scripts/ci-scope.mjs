@@ -20,8 +20,11 @@
 // none, so no file a pull request changes there runs it), and otherwise leaves
 // it, with the other platforms' `bootstrap` and `nish-cmp-elision` rows
 // (`rows=native`), to the Release PR's dispatched run and the release, which
-// run every lane. `ci:full`, NISH_CI_SCOPE=full and a file list this script
-// cannot read run them on a pull request too.
+// run every lane. `ci:full` and NISH_CI_SCOPE=full run them on a pull request
+// too, and so does every change this script fails closed on: a deleted file
+// that is not one of CI's own, a rename across a lane's read set, an unknown or
+// truncated file list, and an edit to ci.yml or to an action that changes the
+// lane's own job or a key every job shares (`env`).
 //
 // A change to CI itself (`CONTROL`) is no reason to run the compiler's tests.
 // It runs `lint`, the lanes whose own job of ci.yml it changes (`changedJobs`),
@@ -434,15 +437,18 @@ export const LANES = [
     jobs: ["cross-macos"],
     names: ["cross link (macos-latest)"],
     // An estimate until a run records the job: a seed fetch, the stage1
-    // link, and one SQLite program linked for each macOS architecture.
+    // link, one SQLite program linked for each macOS architecture, and the
+    // release guide's small one for both.
     minutes: 4,
     // The one job that links a Mach-O for the other macOS architecture. It is
     // a release check: with no `pullRequestPaths`, no file a pull request
     // changes in the compiler, the link or the runtime runs it, and it waits
-    // for the Release PR and the release. `ci:full` still runs it.
+    // for the Release PR and the release. `ci:full` still runs it, and so do
+    // the cases every deferred lane fails closed on (the header lists them).
     pullRequests: false,
-    // tests/run.js "cross_link"; tests/run.js imports bench/*.mjs before any section runs.
-    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    // tests/run.js "cross_link", which runs the release guide's commands on
+    // examples/release-binaries; tests/run.js imports bench/*.mjs before any section runs.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "docs/guide/using-nish/releasing-binaries.md"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },

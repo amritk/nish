@@ -97,8 +97,9 @@ compiles anything, and names what is missing.
   ```
 
 - **A macOS target.** A macOS binary links against Apple's SDK, so it is
-  built on a Mac. Without `--link`, `--target aarch64-apple-darwin` still
-  writes the IR.
+  built on a Mac, which a GitHub Actions macOS runner can be:
+  [Releasing binaries](releasing-binaries.md) has the workflow. Without
+  `--link`, `--target aarch64-apple-darwin` still writes the IR.
 - **A Linux target from macOS.** A Mac does not link a Linux binary yet;
   build it on Linux.
 
