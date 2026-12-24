@@ -35279,24 +35279,11 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
-  ...[
-    "bytes.ll",
-    "ct.ll",
-    "hkdf.ll",
-    "hmac.ll",
-    "mlkem.ll",
-    "p384.ll",
-    "record.ll",
-    "rsa-sign.ll",
-    "serve.ll",
-    "tls.ll",
-    "zlib.ll",
-    "main.h",
-  ].map((file) => ({
+  ...["serve.ll", "tls.ll"].map((file) => ({
     program: "tests/link/net_serve_slow_handlers/main.ts",
     file,
     changelog: "async entries within the explicit ones' noise band",
-    why: "a new probe (a slow handler costs no other connection its keep-alive, its partial head, its body or its linger); the reference ships the older std/, whose serve, TLS and crypto modules differ from this tree's",
+    why: "a new probe (a slow handler costs no other connection its keep-alive, its partial head, its body or its linger); the reference ships the older std/, whose serve and TLS modules differ from this tree's",
   })),
   // `HttpRequest` carries the body bytes counted for it and `HttpHandler` their total, so each gains a field and the class two methods.
   ...[
