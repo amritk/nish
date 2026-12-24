@@ -26126,7 +26126,7 @@ function Suite.eqLines(this: Suite, name: string, actual: string[], expected: st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.pass
   escaping: name
-  calls: nish.Suite.fail nish.Suite.pass nish.testingFirstDifferentLine nish_str_concat nish_str_from_i64
+  calls: nish.Suite.fail nish.Suite.pass nish.testingFirstDifferentLine nish_str_concat nish_str_from_f64
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.Suite.pass#0 nish.Suite.fail#0
   pointer actual: size=0 writesThrough=false captured=false passedTo=nish.testingFirstDifferentLine#0
   pointer expected: size=0 writesThrough=false captured=false passedTo=nish.testingFirstDifferentLine#1
