@@ -3209,7 +3209,7 @@ function HttpServer.h3Turn(this: HttpServer, h3: Http3Server, now: i64, key: Sec
   sharedWrite: via nish.Http3Server.clock
   calls: nish.Http3Server.clock nish.Http3Server.flush nish.Http3Server.ready nish.Http3Server.receive nish.Http3Server.tick nish.HttpServer.h3Drained nish.HttpServer.h3Serve
   pointer this: size=640 writesThrough=true captured=false passedTo=nish.HttpServer.h3Drained#0 nish.HttpServer.h3Serve#0
-  pointer h3: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.clock#0 nish.HttpServer.h3Drained#1 nish.Http3Server.receive#0 nish.Http3Server.tick#0 nish.Http3Server.ready#0 nish.HttpServer.h3Serve#1 nish.Http3Server.ready#0 nish.Http3Server.flush#0
+  pointer h3: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.clock#0 nish.HttpServer.h3Drained#1 nish.Http3Server.receive#0 nish.Http3Server.tick#0 nish.Http3Server.ready#0 nish.HttpServer.h3Serve#1 nish.Http3Server.ready#0 nish.Http3Server.flush#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.HttpServer.h3Drained#3 nish.Http3Server.receive#2
   stackSites=0 stackLocals=0
   local +0:11 ms: i64 (const)
@@ -3229,7 +3229,7 @@ function HttpServer.h3Drained(this: HttpServer, h3: Http3Server, ms: i64, key: S
   escaping: ms
   calls: nish.Http3Server.datagram nish.HttpServer.h3Owned nish_panic_slice nish_udp_recv_from
   pointer this: size=640 writesThrough=true captured=false passedTo=nish.HttpServer.h3Owned#0
-  pointer h3: size=288 writesThrough=true captured=false passedTo=nish.HttpServer.h3Owned#1 nish.Http3Server.datagram#0
+  pointer h3: size=352 writesThrough=true captured=false passedTo=nish.HttpServer.h3Owned#1 nish.Http3Server.datagram#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.Http3Server.datagram#6
   stackSites=0 stackLocals=0
   local +2:11 rx: u8[] (const)
@@ -3249,7 +3249,7 @@ function HttpServer.h3Owned(this: HttpServer, h3: Http3Server, buf: u8[], at: i3
   escaping: at
   calls: nish.Http3CidIndex.find
   pointer this: size=640 writesThrough=false captured=false
-  pointer h3: size=288 writesThrough=false captured=false
+  pointer h3: size=352 writesThrough=false captured=false
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http3CidIndex.find#1
   stackSites=0 stackLocals=0
   local +0:11 end: i64 (const)
@@ -3263,7 +3263,7 @@ function HttpServer.h3Serve(this: HttpServer, h3: Http3Server, slot: i32): void 
   escaping: slot
   calls: nish.Http3Connection.next nish.Http3Server.connection nish.Http3Server.holds nish.HttpServer.h3Base nish.HttpServer.h3Clear nish.HttpServer.h3End nish.HttpServer.h3Event nish.HttpServer.moves nish.HttpServer.requestAt nish.httpServerAt
   pointer this: size=640 writesThrough=true captured=false passedTo=nish.HttpServer.h3Clear#0 nish.HttpServer.h3Event#0 nish.HttpServer.h3Clear#0 nish.HttpServer.h3End#0 nish.HttpServer.h3Base#0 nish.HttpServer.requestAt#0 nish.HttpServer.moves#0
-  pointer h3: size=288 writesThrough=false captured=false passedTo=nish.Http3Server.connection#0 nish.Http3Server.holds#0
+  pointer h3: size=352 writesThrough=false captured=false passedTo=nish.Http3Server.connection#0 nish.Http3Server.holds#0
   stackSites=0 stackLocals=0
   local +0:11 conn: Http3Connection (const)
   callee +0:35 Http3Server.connection -> @nish.Http3Server.connection
@@ -3472,7 +3472,7 @@ function HttpServer.h3Expire(this: HttpServer, h3: Http3Server, s: i32, now: i64
   escaping: now s
   calls: nish.Http3Connection.reset nish.Http3Server.connection nish.Http3Server.holds nish.Http3Server.touch nish.HttpServer.h3Base nish.HttpServer.h3Clear nish.HttpServer.h3End nish.HttpServer.late nish.HttpServer.release nish.HttpServer.requestAt nish.httpServerAt
   pointer this: size=640 writesThrough=true captured=false passedTo=nish.HttpServer.h3Clear#0 nish.HttpServer.h3End#0 nish.HttpServer.h3Base#0 nish.HttpServer.requestAt#0 nish.HttpServer.late#0 nish.HttpServer.release#0
-  pointer h3: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.connection#0 nish.Http3Server.holds#0 nish.Http3Server.connection#0 nish.Http3Server.connection#0 nish.Http3Server.touch#0
+  pointer h3: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.connection#0 nish.Http3Server.holds#0 nish.Http3Server.connection#0 nish.Http3Server.connection#0 nish.Http3Server.touch#0
   stackSites=0 stackLocals=0
   callee +0:10 Http3Server.holds -> @nish.Http3Server.holds
   callee +0:25 Http3Server.connection -> @nish.Http3Server.connection
@@ -15611,25 +15611,15 @@ function base64StdPadEncode(data: u8[]): string -> @nish.base64StdPadEncode [exp
   callee +12:36 base64StdPadCharOf -> @nish.base64StdPadCharOf
   local +14:9 tail: i32 (const)
 function base64StdPadEncodeInto(data: u8[], start: i32, length: i32, out: u8[], at: i32): i32 -> @nish.base64StdPadEncodeInto [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at start
-  calls: nish.base64Put nish.base64StdPadCharOf nish_panic
-  pointer data: size=0 writesThrough=false captured=false
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64Put#0 nish.base64Put#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64StdPadEncodeRange
+  escaping: at length start
+  calls: nish.base64StdPadEncodeRange nish_panic
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.base64StdPadEncodeRange#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64StdPadEncodeRange#3
   stackSites=0 stackLocals=0
-  local -26:9 textLength: i32 (const)
-  local -20:7 j: i32 (let)
-  local -19:7 k: i32 (let)
-  local -18:7 acc: i32 (let)
-  local -17:7 bits: u32 (let)
-  local -16:12 n: i32 (let)
-  callee -10:11 base64Put -> @nish.base64Put
-  callee -10:34 base64StdPadCharOf -> @nish.base64StdPadCharOf
-  callee -6:9 base64Put -> @nish.base64Put
-  callee -6:32 base64StdPadCharOf -> @nish.base64StdPadCharOf
-  local -2:9 padCount: i32 (const)
-  local -1:12 q: i32 (let)
+  local +0:9 textLength: i32 (const)
+  callee +4:10 base64StdPadEncodeRange -> @nish.base64StdPadEncodeRange
 function base64StdPadDecodedLength(text: u8[], start: i32, length: i32): i32 -> @nish.base64StdPadDecodedLength [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
@@ -15666,6 +15656,49 @@ function base64StdPadDecode(text: string): u8[] | null -> @nish.base64StdPadDeco
   local +33:11 v: i32 (const)
   callee +33:20 base64StdPadSextetOf -> @nish.base64StdPadSextetOf
   callee +39:11 base64Put -> @nish.base64Put
+function base64StdPadEncodeRange(data: u8[], start: i32, length: i32, out: u8[], at: i32): i32 -> @nish.base64StdPadEncodeRange [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at start
+  calls: nish.base64Put nish.base64StdPadCharOf
+  pointer data: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64Put#0 nish.base64Put#0
+  stackSites=0 stackLocals=0
+  local -26:9 textLength: i32 (const)
+  local -20:7 j: i32 (let)
+  local -19:7 k: i32 (let)
+  local -18:7 acc: i32 (let)
+  local -17:7 bits: u32 (let)
+  local -16:12 n: i32 (let)
+  callee -10:11 base64Put -> @nish.base64Put
+  callee -10:34 base64StdPadCharOf -> @nish.base64StdPadCharOf
+  callee -6:9 base64Put -> @nish.base64Put
+  callee -6:32 base64StdPadCharOf -> @nish.base64StdPadCharOf
+  local -2:9 padCount: i32 (const)
+  local -1:12 q: i32 (let)
+function base64StdPadDecodeRange(text: u8[], start: i32, length: i32, out: u8[], at: i32): i32 -> @nish.base64StdPadDecodeRange [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64Put
+  escaping: at start
+  calls: nish.base64Put nish.base64StdPadSextetOf
+  pointer text: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.base64Put#0
+  stackSites=0 stackLocals=0
+  local +0:9 rest: i32 (const)
+  local +4:9 after: i32 (const)
+  local +10:9 last: i32 (const)
+  local +11:7 pad: integer<0, 2> (let)
+  local +15:9 byteLength: i32 (const)
+  local +19:9 chars: i32 (const)
+  local +20:7 bad: i32 (let)
+  local +21:7 acc: i32 (let)
+  local +22:7 bits: u32 (let)
+  local +23:7 j: i32 (let)
+  local +24:7 p: i32 (let)
+  local +26:12 k: i32 (let)
+  local +27:11 v: i32 (const)
+  callee +27:20 base64StdPadSextetOf -> @nish.base64StdPadSextetOf
+  callee +34:11 base64Put -> @nish.base64Put
 module std/crypto/sha1.ts [package nish]
 const SHA1_SIZE: i32 = 20 [exported]
 const SHA1_BLOCK: i32 = 64 [exported]
@@ -60575,8 +60608,10 @@ function QuicDatagramQueue.putFrame(this: QuicDatagramQueue, buf: u8[], at: i32,
   callee +8:5 QuicDatagramQueue.drop -> @nish.QuicDatagramQueue.drop
 module std/net/http3-server.ts [package nish]
 import udpRecvFrom from "nish:net" -> builtin udpRecvFrom
+import udpSendBatch from "nish:net" -> builtin udpSendBatch
 import udpSendTo from "nish:net" -> builtin udpSendTo
 import Secret from "nish:secret" -> generic class Secret
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import BufferPool from "nish/net/buffer-pool" -> struct BufferPool
 import HttpDate from "nish/net/http1-server" -> struct HttpDate
 import Http3Config from "nish/net/http3" -> struct Http3Config
@@ -60585,6 +60620,7 @@ import http3ConfigFault from "nish/net/http3" -> function @nish.http3ConfigFault
 import H3_NO_ERROR from "nish/net/http3-frame" -> const H3_NO_ERROR
 import h3Count from "nish/net/http3-frame" -> function @nish.h3Count
 import QUIC_CONN_CID_LENGTH from "nish/net/quic" -> const QUIC_CONN_CID_LENGTH
+import QUIC_CONN_DATAGRAM_MAX from "nish/net/quic" -> const QUIC_CONN_DATAGRAM_MAX
 import QUIC_CONN_DATAGRAM_SIZE from "nish/net/quic" -> const QUIC_CONN_DATAGRAM_SIZE
 import QUIC_CONN_ENTROPY_SIZE from "nish/net/quic" -> const QUIC_CONN_ENTROPY_SIZE
 import QUIC_CONN_LOCAL_CIDS from "nish/net/quic" -> const QUIC_CONN_LOCAL_CIDS
@@ -60612,6 +60648,9 @@ const H3_SERVER_ADDRESS: i32 = 18
 const H3_SERVER_UNSUPPORTED: i32 = -95
 const H3_SERVER_RECEIVE_SIZE: i32 = 65536
 const H3_SERVER_FLIGHT_BYTES: i32 = 76800
+const H3_SERVER_FLIGHT_ROOM: i32 = 15972
+const H3_SERVER_BATCH: i32 = 8
+const H3_SERVER_BATCH_ADDRESSES: i32 = 144
 const H3_SERVER_KEYS: i32 = 5
 const H3_SERVER_SLOT_KEY_BYTES: i32 = 100
 const H3_SERVER_SLOT_LIMIT: i32 = 21474836
@@ -60648,7 +60687,7 @@ struct Http3Wheel (class) size=56 align=8 exported
   method file -> @nish.Http3Wheel.file
   method take -> @nish.Http3Wheel.take
   method next -> @nish.Http3Wheel.next
-struct Http3Server (class) size=288 align=8 exported
+struct Http3Server (class) size=352 align=8 exported
   field quicConfig: QuicServerConfig index=0 offset=0
   field config: Http3Config index=1 offset=8
   field listener: QuicListener index=2 offset=16
@@ -60661,38 +60700,47 @@ struct Http3Server (class) size=288 align=8 exported
   field addresses: u8[][] index=9 offset=72
   field rx: u8[] index=10 offset=80
   field tx: u8[] index=11 offset=88
-  field from: u8[] index=12 offset=96
-  field meta: i32[] index=13 offset=104
-  field entropy: u8[] index=14 offset=112
-  field flight: QuicFlight index=15 offset=120
-  field signer: TlsKeySigner index=16 offset=128
-  field signatures: i64[] index=17 offset=136
-  field state: i32[] index=18 offset=144
-  field readyRing: i32[] index=19 offset=152
-  field dirtyStack: i32[] index=20 offset=160
-  field free: i32[] index=21 offset=168
-  field queued: i32[] index=22 offset=176
-  field streamPools: QuicStreamPools | null index=23 offset=184 initialized
-  field dataPool: BufferPool index=24 offset=192
-  field sectionPool: BufferPool index=25 offset=200
-  field answerRefilled: i64 index=26 offset=208 initialized
-  field micros: i64 index=27 offset=216 initialized
-  field fd: i32 index=28 offset=224 initialized
-  field readyHead: i32 index=29 offset=228 initialized
-  field readyCount: i32 index=30 offset=232 initialized
-  field dirtyCount: i32 index=31 offset=236 initialized
-  field freeCount: i32 index=32 offset=240 initialized
-  field slots: i32 index=33 offset=244 initialized
-  field used: i32 index=34 offset=248 initialized
-  field answerBudget: i32 index=35 offset=252 initialized
-  field accepted: i32 index=36 offset=256 initialized
-  field refused: i32 index=37 offset=260 initialized
-  field starved: i32 index=38 offset=264 initialized
-  field limited: i32 index=39 offset=268 initialized
-  field sendErrors: i32 index=40 offset=272 initialized
-  field arrivalEcn: i32 index=41 offset=276 initialized
-  field ecn: boolean index=42 offset=280 initialized
-  field stopped: boolean index=43 offset=281 initialized
+  field batchOffs: i32[] index=12 offset=96
+  field batchLens: i32[] index=13 offset=104
+  field batchSegs: i32[] index=14 offset=112
+  field batchEcns: i32[] index=15 offset=120
+  field batchTo: u8[] index=16 offset=128
+  field batchOne: u8[] index=17 offset=136
+  field batchToOffs: i32[] index=18 offset=144
+  field from: u8[] index=19 offset=152
+  field meta: i32[] index=20 offset=160
+  field entropy: u8[] index=21 offset=168
+  field flight: QuicFlight index=22 offset=176
+  field signer: TlsKeySigner index=23 offset=184
+  field signatures: i64[] index=24 offset=192
+  field state: i32[] index=25 offset=200
+  field readyRing: i32[] index=26 offset=208
+  field dirtyStack: i32[] index=27 offset=216
+  field free: i32[] index=28 offset=224
+  field queued: i32[] index=29 offset=232
+  field streamPools: QuicStreamPools | null index=30 offset=240 initialized
+  field dataPool: BufferPool index=31 offset=248
+  field sectionPool: BufferPool index=32 offset=256
+  field answerRefilled: i64 index=33 offset=264 initialized
+  field micros: i64 index=34 offset=272 initialized
+  field fd: i32 index=35 offset=280 initialized
+  field batchCount: i32 index=36 offset=284 initialized
+  field batchUsed: i32 index=37 offset=288 initialized
+  field readyHead: i32 index=38 offset=292 initialized
+  field readyCount: i32 index=39 offset=296 initialized
+  field dirtyCount: i32 index=40 offset=300 initialized
+  field freeCount: i32 index=41 offset=304 initialized
+  field slots: i32 index=42 offset=308 initialized
+  field used: i32 index=43 offset=312 initialized
+  field answerBudget: i32 index=44 offset=316 initialized
+  field accepted: i32 index=45 offset=320 initialized
+  field refused: i32 index=46 offset=324 initialized
+  field starved: i32 index=47 offset=328 initialized
+  field limited: i32 index=48 offset=332 initialized
+  field sendErrors: i32 index=49 offset=336 initialized
+  field arrivalEcn: i32 index=50 offset=340 initialized
+  field ecn: boolean index=51 offset=344 initialized
+  field stopped: boolean index=52 offset=345 initialized
   constructor -> @nish.Http3Server.constructor
   method build -> @nish.Http3Server.build
   method slotAt -> @nish.Http3Server.slotAt
@@ -60714,6 +60762,8 @@ struct Http3Server (class) size=288 align=8 exported
   method serve -> @nish.Http3Server.serve
   method refile -> @nish.Http3Server.refile
   method send -> @nish.Http3Server.send
+  method queue -> @nish.Http3Server.queue
+  method drain -> @nish.Http3Server.drain
   method unmark -> @nish.Http3Server.unmark
   method flush -> @nish.Http3Server.flush
   method flushSlot -> @nish.Http3Server.flushSlot
@@ -60725,6 +60775,19 @@ struct Http3Server (class) size=288 align=8 exported
 function http3ServerBucket(time: i64): i32 -> @nish.http3ServerBucket
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function sendBatch(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], to: readonly u8[], toOffs: readonly i32[], segs: readonly i32[], ecns: readonly i32[], count: i32): i32 -> @nish.sendBatch
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_arena_release
+  calls: nish_arena_release nish_udp_send_batch
+  pointer buf: size=0 writesThrough=false captured=false
+  pointer offs: size=0 writesThrough=false captured=false
+  pointer lens: size=0 writesThrough=false captured=false
+  pointer to: size=0 writesThrough=false captured=false
+  pointer toOffs: size=0 writesThrough=false captured=false
+  pointer segs: size=0 writesThrough=false captured=false
+  pointer ecns: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 _scope: i64 (const)
 function http3ServerFilled(count: i32, value: i32): i32[] -> @nish.http3ServerFilled
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: value
@@ -60920,11 +60983,11 @@ function Http3Wheel.next(this: Http3Wheel, now: i64): i32 -> @nish.Http3Wheel.ne
   local +26:15 word64: i32 (const)
   callee +29:16 http3ServerWait -> @nish.http3ServerWait
 function Http3Server.constructor(this: Http3Server, quicConfig: QuicServerConfig, config: Http3Config, fd: i32, size: i32, listenerEntropy: u8[]): void -> @nish.Http3Server.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Http3CidIndex.constructor
   escaping: config fd quicConfig size
-  calls: nish.BufferPool.constructor nish.Http3CidIndex.constructor nish.Http3Wheel.constructor nish.HttpDate.constructor nish.HttpDate.current nish.QuicListener.constructor nish.QuicListenerAnswer.constructor nish.QuicStreamPools.constructor nish.TlsKeySigner.constructor nish.http3ServerCheckSize nish.http3ServerCheckTimeouts nish.http3ServerFilled nish.http3ServerZeroTimes nish.quicStreamGrowFree nish_alloc_struct
-  pointer this: size=288 writesThrough=true captured=false
+  calls: nish.BufferPool.constructor nish.Http3CidIndex.constructor nish.Http3Wheel.constructor nish.HttpDate.constructor nish.HttpDate.current nish.QuicListener.constructor nish.QuicListenerAnswer.constructor nish.QuicStreamPools.constructor nish.TlsKeySigner.constructor nish.http3ServerCheckSize nish.http3ServerCheckTimeouts nish.http3ServerFilled nish.http3ServerZeroTimes nish.quicStreamGrowFree nish_alloc_struct nish_array_grow
+  pointer this: size=352 writesThrough=true captured=false
   pointer quicConfig: size=128 writesThrough=true captured=true passedTo=nish.QuicListener.constructor#1
   pointer config: size=32 writesThrough=true captured=true passedTo=nish.http3ServerCheckTimeouts#0
   pointer listenerEntropy: size=0 writesThrough=true captured=false passedTo=nish.Http3CidIndex.constructor#2 nish.QuicListener.constructor#2
@@ -60948,18 +61011,23 @@ function Http3Server.constructor(this: Http3Server, quicConfig: QuicServerConfig
   local +30:11 local: i64 (const)
   local +32:11 most: i64 (const)
   callee +44:26 new QuicStreamPools -> @nish.QuicStreamPools.constructor
-  callee +51:19 new TlsKeySigner -> @nish.TlsKeySigner.constructor
-  callee +52:23 http3ServerZeroTimes -> @nish.http3ServerZeroTimes
-  callee +53:18 http3ServerFilled -> @nish.http3ServerFilled
-  callee +54:22 http3ServerFilled -> @nish.http3ServerFilled
-  callee +55:23 http3ServerFilled -> @nish.http3ServerFilled
-  callee +57:17 http3ServerFilled -> @nish.http3ServerFilled
-  callee +58:19 http3ServerFilled -> @nish.http3ServerFilled
+  callee +48:22 http3ServerFilled -> @nish.http3ServerFilled
+  callee +49:22 http3ServerFilled -> @nish.http3ServerFilled
+  callee +50:22 http3ServerFilled -> @nish.http3ServerFilled
+  callee +51:22 http3ServerFilled -> @nish.http3ServerFilled
+  local +55:14 i: i32 (let)
+  callee +61:19 new TlsKeySigner -> @nish.TlsKeySigner.constructor
+  callee +62:23 http3ServerZeroTimes -> @nish.http3ServerZeroTimes
+  callee +63:18 http3ServerFilled -> @nish.http3ServerFilled
+  callee +64:22 http3ServerFilled -> @nish.http3ServerFilled
+  callee +65:23 http3ServerFilled -> @nish.http3ServerFilled
+  callee +67:17 http3ServerFilled -> @nish.http3ServerFilled
+  callee +68:19 http3ServerFilled -> @nish.http3ServerFilled
 function Http3Server.build(this: Http3Server): void -> @nish.Http3Server.build [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http3Connection.constructor nish.Http3Connection.release nish.Http3Connection.share nish.HttpDate.current nish.QuicConnection.constructor nish.QuicStreams.share nish_alloc_struct nish_array_grow
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 quic: QuicConnection (const)
   callee -2:18 new QuicConnection -> @nish.QuicConnection.constructor
@@ -60975,35 +61043,35 @@ function Http3Server.slotAt(this: Http3Server, slot: i32): i32 -> @nish.Http3Ser
   sharedWrite: via nish.Http3Server.build
   escaping: slot
   calls: nish.Http3Server.build
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Http3Server.build#0
+  pointer this: size=352 writesThrough=false captured=false passedTo=nish.Http3Server.build#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +2:7 Http3Server.build -> @nish.Http3Server.build
 function Http3Server.full(this: Http3Server): boolean -> @nish.Http3Server.full [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http3Server.size(this: Http3Server): i32 -> @nish.Http3Server.size [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http3Server.busy(this: Http3Server): i32 -> @nish.Http3Server.busy [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 used: i32 (const)
   local +1:11 freed: i32 (const)
 function Http3Server.holds(this: Http3Server, slot: i32): boolean -> @nish.Http3Server.holds [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http3Server.connection(this: Http3Server, slot: i32): Http3Connection -> @nish.Http3Server.connection [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=544
   sharedWrite: via nish.HttpDate.current
   escaping: slot
   calls: nish.Http3Server.build nish.HttpDate.current
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Http3Server.build#0
+  pointer this: size=352 writesThrough=false captured=false passedTo=nish.Http3Server.build#0
   stackSites=0 stackLocals=0
   callee +0:5 HttpDate.current -> @nish.HttpDate.current
   local +1:11 at: i32 (const)
@@ -61014,7 +61082,7 @@ function Http3Server.quic(this: Http3Server, slot: i32): QuicConnection -> @nish
   sharedWrite: via nish.Http3Server.build
   escaping: slot
   calls: nish.Http3Server.build
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Http3Server.build#0
+  pointer this: size=352 writesThrough=false captured=false passedTo=nish.Http3Server.build#0
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   local +1:11 quics: QuicConnection[] (const)
@@ -61024,7 +61092,7 @@ function Http3Server.touch(this: Http3Server, slot: i32): void -> @nish.Http3Ser
   sharedWrite: +0:9
   escaping: slot
   calls: nish.Http3Server.dirty nish.Http3Server.holds
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.dirty#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.dirty#0
   stackSites=0 stackLocals=0
   local -22:11 queued: i32[] (const)
   local -21:11 ring: i32[] (const)
@@ -61039,7 +61107,7 @@ function Http3Server.dirty(this: Http3Server, slot: i32): void -> @nish.Http3Ser
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: slot
-  pointer this: size=288 writesThrough=true captured=false
+  pointer this: size=352 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 queued: i32[] (const)
   local -5:11 stack: i32[] (const)
@@ -61048,7 +61116,7 @@ function Http3Server.ready(this: Http3Server): i32 -> @nish.Http3Server.ready [e
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http3Server.holds nish.HttpDate.current
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0
   stackSites=0 stackLocals=0
   callee -16:5 HttpDate.current -> @nish.HttpDate.current
   local -15:11 ring: i32[] (const)
@@ -61063,7 +61131,7 @@ function Http3Server.receive(this: Http3Server, now: i64, key: Secret<u8[]>): i3
   sharedWrite: +0:22
   escaping: now
   calls: nish.Http3Server.datagram nish.h3Count nish_panic_slice nish_udp_recv_from
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.datagram#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.datagram#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.Http3Server.datagram#6
   stackSites=0 stackLocals=0
   local -5:9 count: i32 (let)
@@ -61082,7 +61150,7 @@ function Http3Server.datagram(this: Http3Server, buf: u8[], at: i32, len: i32, a
   sharedWrite: via nish.Http3Server.serve
   escaping: at len now
   calls: nish.Http3CidIndex.find nish.Http3Server.serve nish.Http3Server.unowned
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.serve#0 nish.Http3Server.unowned#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.serve#0 nish.Http3Server.unowned#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http3CidIndex.find#1 nish.Http3Server.serve#2 nish.Http3Server.unowned#1
   pointer address: size=0 writesThrough=false captured=false passedTo=nish.Http3Server.serve#5 nish.Http3Server.unowned#4
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.Http3Server.serve#7 nish.Http3Server.unowned#6
@@ -61100,9 +61168,9 @@ function Http3Server.unowned(this: Http3Server, buf: u8[], at: i32, len: i32, ad
   sharedWrite: +0:9
   escaping: at len now
   calls: nish.Http3Connection.restart nish.Http3Server.send nish.Http3Server.serve nish.Http3Server.slotAt nish.Http3Server.worthListening nish.QuicConnection.acceptRetry nish.QuicConnection.reset nish.QuicListener.handleWindow nish.h3Count nish_random_fill nish_wipe
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.worthListening#0 nish.Http3Server.send#0 nish.Http3Server.slotAt#0 nish.Http3Server.serve#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.worthListening#0 nish.Http3Server.send#0 nish.Http3Server.slotAt#0 nish.Http3Server.serve#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http3Server.worthListening#1 nish.QuicListener.handleWindow#1 nish.Http3Server.serve#2
-  pointer address: size=0 writesThrough=false captured=false passedTo=nish.QuicListener.handleWindow#4 nish.Http3Server.send#3 nish.Http3Server.serve#5
+  pointer address: size=0 writesThrough=false captured=false passedTo=nish.QuicListener.handleWindow#4 nish.Http3Server.send#4 nish.Http3Server.serve#5
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.Http3Server.serve#7
   stackSites=1 stackLocals=0
   callee -43:10 Http3Server.worthListening -> @nish.Http3Server.worthListening
@@ -61137,7 +61205,7 @@ function Http3Server.worthListening(this: Http3Server, buf: u8[], at: i32, len: 
   sharedWrite: +0:7
   escaping: at now
   calls: nish.Http3Server.full nish.Http3Server.takeAnswer nish.h3Count
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.takeAnswer#0 nish.Http3Server.takeAnswer#0 nish.Http3Server.full#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.takeAnswer#0 nish.Http3Server.takeAnswer#0 nish.Http3Server.full#0
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -30:11 first: i32 (const)
@@ -61154,7 +61222,7 @@ function Http3Server.takeAnswer(this: Http3Server, now: i64): boolean -> @nish.H
   sharedWrite: +0:5
   escaping: now
   calls: nish.h3Count
-  pointer this: size=288 writesThrough=true captured=false
+  pointer this: size=352 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -29:9 refilled: i64 (let)
   local -28:9 budget: i32 (let)
@@ -61168,14 +61236,14 @@ function Http3Server.clock(this: Http3Server, micros: i64): void -> @nish.Http3S
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: micros
-  pointer this: size=288 writesThrough=true captured=false
+  pointer this: size=352 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http3Server.serve(this: Http3Server, slot: i32, buf: u8[], at: i32, len: i32, address: u8[], now: i64, key: Secret<u8[]>): void -> @nish.Http3Server.serve [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len now slot
   calls: nish.Http3Server.refile nish.Http3Server.touch nish.QuicConnection.receiveWindowFrom nish.QuicConnection.sign nish.QuicConnection.signatureInput nish.TlsKeySigner.sign
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.refile#0 nish.Http3Server.touch#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.refile#0 nish.Http3Server.touch#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.QuicConnection.receiveWindowFrom#1
   pointer address: size=0 writesThrough=false captured=false passedTo=nish.QuicConnection.receiveWindowFrom#4
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.TlsKeySigner.sign#1
@@ -61195,7 +61263,7 @@ function Http3Server.refile(this: Http3Server, slot: i32): void -> @nish.Http3Se
   sharedWrite: +0:5
   escaping: slot
   calls: nish.Http3CidIndex.insert nish.Http3Server.unindex nish.QuicCidTable.activeLocal
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Http3Server.unindex#0
+  pointer this: size=352 writesThrough=false captured=false passedTo=nish.Http3Server.unindex#0
   stackSites=0 stackLocals=0
   local -20:11 quics: QuicConnection[] (const)
   local -15:11 quic: QuicConnection (const)
@@ -61211,12 +61279,12 @@ function Http3Server.refile(this: Http3Server, slot: i32): void -> @nish.Http3Se
   local +8:13 entry: QuicCidEntry (const)
   callee +10:9 Http3CidIndex.insert -> @nish.Http3CidIndex.insert
   callee +14:7 Http3CidIndex.insert -> @nish.Http3CidIndex.insert
-function Http3Server.send(this: Http3Server, buf: u8[], len: i32, to: u8[], segment: i32, ecn: i32): boolean -> @nish.Http3Server.send [exported method]
+function Http3Server.send(this: Http3Server, buf: u8[], at: i32, len: i32, to: u8[], segment: i32, ecn: i32): boolean -> @nish.Http3Server.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: ecn len segment
+  escaping: at ecn len segment
   calls: nish.Http3Server.unmark nish.h3Count nish_panic_slice nish_udp_send_to
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.unmark#0 nish.Http3Server.unmark#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.unmark#0 nish.Http3Server.unmark#0
   pointer buf: size=0 writesThrough=false captured=false
   pointer to: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -61225,27 +61293,66 @@ function Http3Server.send(this: Http3Server, buf: u8[], len: i32, to: u8[], segm
   local +5:9 mark: i32 (let)
   callee +7:7 Http3Server.unmark -> @nish.Http3Server.unmark
   local +10:11 step: i32 (const)
+  local +15:11 end: i32 (const)
   local +16:9 p: i32 (let)
   local +19:13 q: i32 (const)
   local +24:11 one: i32 (let)
   callee +29:9 Http3Server.unmark -> @nish.Http3Server.unmark
   callee +38:27 h3Count -> @nish.h3Count
+function Http3Server.queue(this: Http3Server, len: i32, to: u8[], segment: i32, ecn: i32, drainNow: boolean): boolean -> @nish.Http3Server.queue [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: ecn len segment
+  calls: nish.Http3Server.drain nish.tryCopyBytes
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.drain#0
+  pointer to: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
+  stackSites=0 stackLocals=0
+  local -16:11 i: i32 (const)
+  local -16:28 used: i32 (const)
+  local -15:11 offs: i32[] (const)
+  local -15:30 lens: i32[] (const)
+  local -15:47 segs: i32[] (const)
+  local -15:64 ecns: i32[] (const)
+  local -15:81 all: u8[] (const)
+  callee -6:8 tryCopyBytes -> @nish.tryCopyBytes
+  callee +11:14 Http3Server.drain -> @nish.Http3Server.drain
+function Http3Server.drain(this: Http3Server): boolean -> @nish.Http3Server.drain [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.Http3Server.send nish.sendBatch nish.tryCopyBytes
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.send#0
+  stackSites=0 stackLocals=0
+  local -1:11 count: i32 (const)
+  local +2:9 i: i32 (let)
+  callee +4:11 sendBatch -> @nish.sendBatch
+  local +19:11 offs: i32[] (const)
+  local +21:7 lens: i32[] (const)
+  local +22:7 segs: i32[] (const)
+  local +23:7 ecns: i32[] (const)
+  local +24:7 all: u8[] (const)
+  local +25:7 to: u8[] (const)
+  local +27:9 went: boolean (let)
+  local +36:13 from: i32 (const)
+  local +38:13 mark: i32 (const)
+  callee +40:9 tryCopyBytes -> @nish.tryCopyBytes
+  callee +41:9 Http3Server.send -> @nish.Http3Server.send
 function Http3Server.unmark(this: Http3Server): void -> @nish.Http3Server.unmark [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=288 writesThrough=true captured=false
+  pointer this: size=352 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:16 x: QuicConnection (const)
 function Http3Server.flush(this: Http3Server, now: i64): void -> @nish.Http3Server.flush [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: now
-  calls: nish.Http3Server.flushSlot nish.Http3Server.holds
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.flushSlot#0
+  calls: nish.Http3Server.drain nish.Http3Server.flushSlot nish.Http3Server.holds
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.drain#0 nish.Http3Server.holds#0 nish.Http3Server.flushSlot#0
   stackSites=0 stackLocals=0
-  local -9:11 stack: i32[] (const)
-  local -8:11 queued: i32[] (const)
-  local -6:13 count: i32 (const)
+  local -10:11 stack: i32[] (const)
+  local -9:11 queued: i32[] (const)
+  local -7:13 count: i32 (const)
+  callee -4:9 Http3Server.drain -> @nish.Http3Server.drain
   local -1:13 top: i32 (const)
   local +1:13 slot: i32 (const)
   callee +6:11 Http3Server.holds -> @nish.Http3Server.holds
@@ -61254,8 +61361,8 @@ function Http3Server.flushSlot(this: Http3Server, slot: i32, now: i64): void -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now slot
-  calls: nish.Http3Connection.clock nish.Http3Connection.isDone nish.Http3Server.refile nish.Http3Server.release nish.Http3Server.send nish.Http3Wheel.file nish.QuicConnection.close nish.QuicConnection.closed nish.QuicConnection.deadline nish.QuicConnection.sendAddress nish.QuicConnection.takeDatagramInto nish.QuicConnection.takeProbeInto nish.quicListenerFlightTime nish.quicListenerTakeFlight
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.send#0 nish.Http3Server.send#0 nish.Http3Server.send#0 nish.Http3Server.release#0 nish.Http3Server.refile#0
+  calls: nish.Http3Connection.clock nish.Http3Connection.isDone nish.Http3Server.queue nish.Http3Server.refile nish.Http3Server.release nish.Http3Wheel.file nish.QuicConnection.close nish.QuicConnection.closed nish.QuicConnection.deadline nish.QuicConnection.sendAddress nish.QuicConnection.takeDatagramInto nish.QuicConnection.takeProbeInto nish.quicListenerFlightTime nish.quicListenerTakeFlight
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.queue#0 nish.Http3Server.queue#0 nish.Http3Server.queue#0 nish.Http3Server.release#0 nish.Http3Server.refile#0
   stackSites=0 stackLocals=0
   local -15:11 quics: QuicConnection[] (const)
   local -14:11 conns: Http3Connection[] (const)
@@ -61270,32 +61377,33 @@ function Http3Server.flushSlot(this: Http3Server, slot: i32, now: i64): void -> 
   callee +5:26 Http3Connection.clock -> @nish.Http3Connection.clock
   local +10:11 probe: i32 (const)
   callee +10:24 QuicConnection.takeProbeInto -> @nish.QuicConnection.takeProbeInto
-  callee +12:7 Http3Server.send -> @nish.Http3Server.send
+  callee +12:7 Http3Server.queue -> @nish.Http3Server.queue
   local +15:13 current: u8[] (const)
   callee +15:29 QuicConnection.sendAddress -> @nish.QuicConnection.sendAddress
   local +16:16 k: i32 (let)
   local +20:9 retried: boolean (let)
-  local +21:14 guard: i32 (let)
-  local +22:13 n: i32 (const)
-  callee +22:22 quicListenerTakeFlight -> @nish.quicListenerTakeFlight
-  local +39:13 segment: i32 (const)
-  callee +40:12 Http3Server.send -> @nish.Http3Server.send
-  callee +45:9 QuicConnection.closed -> @nish.QuicConnection.closed
-  local +47:13 n: i32 (const)
-  callee +47:22 QuicConnection.takeDatagramInto -> @nish.QuicConnection.takeDatagramInto
-  callee +49:9 Http3Server.send -> @nish.Http3Server.send
-  callee +51:7 Http3Server.release -> @nish.Http3Server.release
-  callee +54:5 Http3Server.refile -> @nish.Http3Server.refile
-  local +57:9 due: i64 (let)
-  callee +57:20 QuicConnection.deadline -> @nish.QuicConnection.deadline
-  local +58:11 paced: i64 (const)
-  callee +58:24 quicListenerFlightTime -> @nish.quicListenerFlightTime
-  callee +65:5 Http3Wheel.file -> @nish.Http3Wheel.file
+  local +21:9 first: boolean (let)
+  local +22:14 guard: i32 (let)
+  local +23:13 n: i32 (const)
+  callee +23:22 quicListenerTakeFlight -> @nish.quicListenerTakeFlight
+  local +40:13 segment: i32 (const)
+  callee +44:12 Http3Server.queue -> @nish.Http3Server.queue
+  callee +50:9 QuicConnection.closed -> @nish.QuicConnection.closed
+  local +52:13 n: i32 (const)
+  callee +52:22 QuicConnection.takeDatagramInto -> @nish.QuicConnection.takeDatagramInto
+  callee +54:9 Http3Server.queue -> @nish.Http3Server.queue
+  callee +56:7 Http3Server.release -> @nish.Http3Server.release
+  callee +59:5 Http3Server.refile -> @nish.Http3Server.refile
+  local +62:9 due: i64 (let)
+  callee +62:20 QuicConnection.deadline -> @nish.QuicConnection.deadline
+  local +63:11 paced: i64 (const)
+  callee +63:24 quicListenerFlightTime -> @nish.quicListenerFlightTime
+  callee +70:5 Http3Wheel.file -> @nish.Http3Wheel.file
 function Http3Server.unindex(this: Http3Server, slot: i32): void -> @nish.Http3Server.unindex [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http3CidIndex.remove
   calls: nish.Http3CidIndex.remove
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 keys: i32 (const)
   local +1:11 first: i32 (const)
@@ -61306,7 +61414,7 @@ function Http3Server.release(this: Http3Server, slot: i32): void -> @nish.Http3S
   sharedWrite: +0:5
   escaping: slot
   calls: nish.Http3Connection.release nish.Http3Server.unindex nish.Http3Wheel.unfile
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.unindex#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.unindex#0
   stackSites=0 stackLocals=0
   callee -10:5 Http3Server.unindex -> @nish.Http3Server.unindex
   callee -9:5 Http3Wheel.unfile -> @nish.Http3Wheel.unfile
@@ -61319,7 +61427,7 @@ function Http3Server.stop(this: Http3Server): void -> @nish.Http3Server.stop [ex
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http3Connection.release nish.Http3Server.holds nish.Http3Server.release nish.QuicListener.release nish.QuicListenerAnswer.wipe nish_wipe
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.release#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.release#0
   stackSites=0 stackLocals=0
   local +1:11 conns: Http3Connection[] (const)
   local +2:14 slot: i32 (let)
@@ -61333,7 +61441,7 @@ function Http3Server.tick(this: Http3Server, now: i64): void -> @nish.Http3Serve
   sharedWrite: +0:5
   escaping: now
   calls: nish.Http3Server.dirty nish.Http3Server.holds nish.Http3Wheel.file nish.Http3Wheel.take nish.QuicConnection.handleTimer
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.dirty#0
+  pointer this: size=352 writesThrough=true captured=false passedTo=nish.Http3Server.holds#0 nish.Http3Server.dirty#0
   stackSites=0 stackLocals=0
   local -33:9 after: i64 (let)
   local -29:13 high: i64 (const)
@@ -61358,7 +61466,7 @@ function Http3Server.timeout(this: Http3Server, now: i64): i32 -> @nish.Http3Ser
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.Http3Wheel.next
-  pointer this: size=288 writesThrough=false captured=false
+  pointer this: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Http3Wheel.next -> @nish.Http3Wheel.next
 function http3ServerTimeoutFault(config: Http3Config): string -> @nish.http3ServerTimeoutFault

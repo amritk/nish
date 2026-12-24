@@ -233,7 +233,7 @@ loop-push src/checker/constants.ts 2
 loop-push src/checker/context.ts 3
 loop-push src/checker/declarations.ts 1
 loop-push src/checker/expressions.ts 18
-loop-push src/checker/generics.ts 25
+loop-push src/checker/generics.ts 23
 loop-push src/checker/hygiene.ts 4
 loop-push src/checker/loop-flow.ts 5
 loop-push src/checker/members.ts 4

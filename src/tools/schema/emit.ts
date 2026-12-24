@@ -19,7 +19,7 @@ import {
 import { jsonNumberCompare } from "nish/json-number"
 import { jsonPointerEscape, jsonPointerParse, jsonPointerResolve } from "nish/json-pointer"
 import { isDigit } from "../../syntax/lexer"
-import { addJsonQuoted, jsonQuote, StringBuilder } from "../../support/strings"
+import { addJsonQuoted, hexDigitLower, jsonQuote, StringBuilder } from "../../support/strings"
 import {
   addLimits,
   brokenLimit,
@@ -660,6 +660,62 @@ const isBlankSchemaText = (text: string): boolean => {
 /** `text` on one JSDoc line: its lines made safe and joined with spaces. */
 const schemaDocText = (text: string): string => docLines(text).join(" ")
 
+/**
+ * The code point of the control, line-separating or bidi formatting character
+ * at byte `i` of the UTF-8 `text`, or -1 when another character is there: C0,
+ * DEL, C1, U+061C, U+200E, U+200F, U+2028 to U+202E and U+2066 to U+2069.
+ */
+const controlAt = (text: string, i: i32): i32 => {
+  const c = text.charCodeAt(i)
+  if (c < 32 || c === 127) {
+    return c
+  }
+  const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0
+  if (c === 0xc2) {
+    return next >= 0x80 && next <= 0x9f ? next : -1
+  }
+  if (c === 0xd8) {
+    return next === 0x9c ? 0x61c : -1
+  }
+  if (c !== 0xe2 || i + 2 >= text.length) {
+    return -1
+  }
+  const last = text.charCodeAt(i + 2)
+  if (next === 0x80 && (last === 0x8e || last === 0x8f || (last >= 0xa8 && last <= 0xae))) {
+    return 0x2000 + (last & 63)
+  }
+  return next === 0x81 && last >= 0xa6 && last <= 0xa9 ? 0x2040 + (last & 63) : -1
+}
+
+/**
+ * `text` with each character `controlAt` finds written as its `\uXXXX`
+ * escape, which a comment shows and a string literal reads back as the same
+ * character. A `module` keeps line breaks and tabs, U+2028 and U+2029 among
+ * them, which only a string literal still holds; a message is one line and
+ * keeps none of them.
+ */
+const plainText = (text: string, module: boolean): string => {
+  const out = new StringBuilder()
+  let i = 0
+  while (i < text.length) {
+    const code = controlAt(text, i)
+    if (code < 0 || (module && (code === 9 || code === 10 || code === 0x2028 || code === 0x2029))) {
+      out.addChar(text.charCodeAt(i))
+      i++
+      continue
+    }
+    out.add("\\u")
+    for (let shift = 12; shift >= 0; shift -= 4) {
+      out.add(hexDigitLower(code >> shift))
+    }
+    i++
+    if (code >= 0x80) {
+      i += code < 0x800 ? 1 : 2
+    }
+  }
+  return out.toText()
+}
+
 /** The generator's state over one parsed schema. */
 export class SchemaGen {
   doc: JsonDocument
@@ -744,7 +800,7 @@ export class SchemaGen {
 
   refuse(pointer: string, message: string): boolean {
     if (this.failure.length === 0) {
-      this.failure = `#${pointer}: ${message}`
+      this.failure = plainText(`#${pointer}: ${message}`, false)
     }
     return false
   }
@@ -3372,7 +3428,10 @@ export class SchemaGen {
     if (dflt >= 0) {
       const start = derived.length > 0 ? derived : t.zero
       this.warnings.push(
-        `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}${why}; it starts at ${start}`
+        plainText(
+          `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}${why}; it starts at ${start}`,
+          false
+        )
       )
     }
     return derived
@@ -3921,7 +3980,8 @@ const variantNames = (cls: SchemaClass): string[] => {
 
 /**
  * The module for `gen`'s classes, headed with the schema's file name, `$id`,
- * hash and the flags that shaped it (§9.3).
+ * hash and the flags that shaped it (§9.3). Every name in it is an ASCII
+ * identifier, so what `plainText` escapes is in a comment or a string literal.
  */
 export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: string): string => {
   const out = new StringBuilder()
@@ -3970,5 +4030,5 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
     }
     out.add("}\n")
   }
-  return out.toText()
+  return plainText(out.toText(), true)
 }
