@@ -1,0 +1,1 @@
+schema: refused/map-beside-properties.json: #/properties/a/properties: `properties` beside an `additionalProperties` schema: a class with a map of the rest has no typed-JSON form

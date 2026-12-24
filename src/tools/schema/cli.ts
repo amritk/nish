@@ -14,9 +14,6 @@ import { sha256Hex } from "../../driver/run-cache"
 
 const SCHEMA_USAGE: string = "schema <schema.json> -o <out.ts> [--check] [flags]"
 
-/** Flags §9.2 names that a later stage of WP62 implements. */
-const LATER_FLAGS = (): string[] => ["--defs-only", "--presence"]
-
 /** The parsed command line: `status` is the exit status when it is already answered, else -1. */
 class SchemaArgs {
   input: string = ""
@@ -42,8 +39,10 @@ const schemaHelp = (): void => {
     "  --check                   write nothing; exit 1 if the module is missing or not what this run would write"
   )
   console.log("  --root <Name>             the root class's name")
+  console.log("  --defs-only               no root class; the classes of $defs alone")
   console.log("  --name <#pointer>=<Name>  the class or field name for the schema at a pointer")
   console.log("  --exact-numbers           JsonNumber for every number and integer")
+  console.log("  --presence                a hasX field for each optional property with no default")
   console.log("  --camel                   snake_case properties as camelCase fields")
   console.log("  --coerce                  classes that repair what they can, read with jsonDecodeCoerce")
   console.log("  --omit <#pointer>         leave out the property at a pointer")
@@ -132,6 +131,12 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
     } else if (arg === "--check") {
       args.check = true
       i++
+    } else if (arg === "--defs-only") {
+      opts.defsOnly = true
+      i++
+    } else if (arg === "--presence") {
+      opts.presence = true
+      i++
     } else if (arg === "--exact-numbers") {
       opts.exactNumbers = true
       i++
@@ -147,8 +152,6 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
     } else if (arg === "--formats-as-tags") {
       opts.formatsAsTags = true
       i++
-    } else if (LATER_FLAGS().indexOf(arg) >= 0) {
-      return schemaUsage(args, `${arg} lands in a later stage of nish schema`)
     } else if (arg.startsWith("-")) {
       return schemaUsage(args, `unknown flag ${arg}`)
     } else if (args.input.length > 0) {
@@ -157,6 +160,9 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       args.input = arg
       i++
     }
+  }
+  if (opts.defsOnly && opts.root.length > 0) {
+    return schemaUsage(args, "--root names the class --defs-only leaves out; give one of them")
   }
   if (args.input.length === 0) {
     return schemaUsage(args, "no schema file given")
@@ -205,11 +211,17 @@ const flagsLine = (opts: SchemaOptions): string => {
   if (opts.root.length > 0) {
     pushFlag(flags, "--root", opts.root)
   }
+  if (opts.defsOnly) {
+    flags.push("--defs-only")
+  }
   for (let i = 0; i < opts.namePointers.length; i++) {
     pushFlag(flags, "--name", `${opts.namePointers[i]}=${opts.nameValues[i]}`)
   }
   if (opts.exactNumbers) {
     flags.push("--exact-numbers")
+  }
+  if (opts.presence) {
+    flags.push("--presence")
   }
   if (opts.camel) {
     flags.push("--camel")
