@@ -66,8 +66,9 @@
  *  ephemeral key once the ServerHello is written, or the handshake fails; a
  *  KeyUpdate overwrites the live field in place with the next secret.
  *
- *  Every way the connection ends wipes what it holds: a failure of any kind
- *  (`fail`, the client's error alert, a truncated stream, `abort`) wipes both
+ *  Every way the connection ends wipes what it holds, at once but for a
+ *  buffer its pool refuses, which waits for `wipeKeys`: a failure (`fail`,
+ *  the client's error alert, a truncated stream, `abort`) wipes both
  *  directions' keys, both secrets and everything `TlsServer` still holds once
  *  the last alert is sealed; the server's `close_notify`, once sealed, wipes the
  *  write direction, the client's the read direction, and `close` the resumption

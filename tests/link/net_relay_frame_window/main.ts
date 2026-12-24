@@ -13,7 +13,7 @@ export const main = (): i32 => {
   console.log(`past the end: ${relayDecode(new RelayFrame(), buf, n32(4), n32(5))}`);
   console.log(`at the end: ${relayDecode(new RelayFrame(), buf, n32(8), n32(1))}`);
   console.log(`before the start: ${relayDecode(new RelayFrame(), buf, n32(-1), n32(2))}`);
-  console.log(`too long: ${relayDecode(new RelayFrame(), buf, n32(0), n32(0x7fffffff))}`);
+  console.log(`too long: ${relayDecode(new RelayFrame(), buf, n32(4), n32(0x7fffffff))}`);
   console.log(`starting too far: ${relayDecode(new RelayFrame(), buf, n32(0x7fffffff), n32(1))}`);
   console.log(`a negative length: ${relayDecode(new RelayFrame(), buf, n32(4), n32(-1))}`);
   console.log(`an empty window: ${relayDecode(new RelayFrame(), buf, n32(8), n32(0))}`);
