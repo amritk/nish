@@ -273,7 +273,7 @@ and reviewed, then left green for the owner to merge.
 - **S8b** `std/net/http3-server.ts`, `std/net/hpack.ts` and the caller lines their fixes force
 - **S8** `std/net/http3-*.ts`, `std/net/qpack.ts`, `std/net/websocket.ts`, `std/net/webtransport.ts`, `std/crypto/{hmac,sha256,base64url}.ts`, `docs/security/http3.md` and the crypto/websocket records whose counts change, `contracts/**` and `test/spec/**` for those modules; widened in review (owned by no other stage): `std/net/http3.ts`, `std/net/quic.ts`, `std/crypto/p256.ts`, `std/net/buffer-pool.ts`, `std/net/http-server.ts`, their `tests/link` cases, security records and specs. Left to S2's caller-proof rule (S9 rechecks): the constructor config checks at `http3-server.ts` ~831 and `webtransport.ts` ~757; `websocket.ts` ~287 goes to S9
 - **S8c** `std/bytes.ts` (the :634 site), `std/crypto/p256.ts`, `std/net/{http3,qpack,hpack,quic-listener,quic-stream,quic,http1-server,websocket}.ts`, their records, specs and `tests/link` cases, and the caller lines their fixes force outside S7b's files and examples/
-- **S9** `examples/relay/**`, `tests/link/net_relay*/**`, relay's lines in `tests/run.js` and `scripts/smoke.sh`, `std/net/buffer-pool.ts`, `tests/link/net_buffer_pool*/**`, and the `give`/`giveSecret` call sites (with the lines their checks force) in `std/net/{http2,http3,quic-stream}.ts`, `std/net/tls/{record,record-server}.ts` and `tests/link/net_tls_wipes/checks.ts`; the passages that describe a give in `docs/guide/using-nish/standard-library.md`, `docs/http-one-handler.md`, `docs/wp46-long-running-memory.md` and `docs/security/{http2,http3,quic,tls}.md`; the line pins in `docs/wp48-layout-survey.txt`
+- **S9** `examples/relay/**`, `tests/link/net_relay*/**`, relay's lines in `tests/run.js` and `scripts/smoke.sh`, `std/net/buffer-pool.ts`, `tests/link/net_buffer_pool*/**`, and the `give`/`giveSecret` call sites (with the lines their checks force) in `std/net/{http2,http3,quic-stream}.ts`, `std/net/tls/{record,record-server}.ts` and `tests/link/net_tls_wipes/checks.ts`; the passages that describe a give in `docs/guide/using-nish/standard-library.md`, `docs/http-one-handler.md`, `docs/wp46-long-running-memory.md` and `docs/security/{http2,http3,quic,tls}.md`; the `net/buffer-pool.ts` row of `std/README.md`; the lines a changed relay signature forces in `bench/realtime/server/{echo,load}.ts`, which import from `examples/relay`; the `examples/relay` counts in `scripts/old-idioms.txt`; the line pins in `docs/wp48-layout-survey.txt`
 - **S9b** `examples/game-net-chat/**`, `std/net/http-server.ts`, `std/net/router.ts`, their records, specs and `tests/link` cases, and the caller lines their fixes force
 - **S10** the stale opt-out block of `tests/run.js` (~8680, in the performance section), its term-probe build (~3213) and the allow-panics helper check (~37047), `AGENTS.md`
 
@@ -317,9 +317,8 @@ The run (#2385) merged S1–S8c. S7c was never spawned: its DNS and entropy site
 
 | Stage | Waits for | File held |
 | --- | --- | --- |
-| S9 | #3890 (WP109 S4) | `std/net/http2.ts` |
-| S9 | WP111 S16 (#3818) | `std/net/quic-stream.ts` |
-| S9b | S9, #3890, #3888 | `std/net/http-server.ts` |
+| S9 | nothing: #3890 and #3949 (WP111 S16) merged by 2026-12-24 | none |
+| S9b | S9 (#3890 and #3888 merged) | `std/net/http-server.ts` |
 | S9b | #3763 (WP68 S2) | `std/net/router.ts` |
 | S10 | S9, S9b | none |
 
@@ -332,7 +331,7 @@ Issue #2495 (relay part). Branch `feature/examples-strict/s9-relay` (at 935948e7
 | [`std/net/buffer-pool.ts`](../../std/net/buffer-pool.ts) `bufferPoolCheckGive` (lines 190–201: wrong length, `used` out of range, "given back with none lent") | `give`/`giveSecret`: 13 calls (list below) | as the decision below settles |
 | ~~[`std/crypto/hmac.ts`](../../std/crypto/hmac.ts) `HmacSha256Scratch.begin`~~ | done on `main`: `begin` answers `false` for a bad key window and `hmac.ts` has no `panic(` left | none; callers keep `begin` and check its answer. `tryBegin` (line 864) is now the same function under a second name, so S9 moves no caller to it |
 
-The `BufferPool` callers in `std/` on `main` at dacb16ff: `std/net/http2.ts` 945, 959, 970; `std/net/http3.ts` 1141, 1167; `std/net/quic-stream.ts` 552, 553, 580, 581; `std/net/tls/record-server.ts` 527, 532, 538; `std/net/tls/record.ts` 305. The three `give` calls in `std/net/http1-server.ts` are on `Http1OutputPool`, a different class, and stay as they are. Recount after the merges this stage waits for.
+The `BufferPool` callers in `std/` on `main` at 5787f15a: `std/net/http2.ts` 962, 976, 988; `std/net/http3.ts` 1141, 1167; `std/net/quic-stream.ts` 552, 553, 580, 581; `std/net/tls/record-server.ts` 527, 532, 538; `std/net/tls/record.ts` 305. The three `give` calls in `std/net/http1-server.ts` are on `Http1OutputPool`, a different class, and stay as they are. `tests/link/net_tls_wipes/checks.ts` 577 is the one direct caller in the tests outside `tests/link/net_buffer_pool*`. Recount if `main` moves one of these files.
 
 The branch is behind `main`: at 935948e7 it imports `writeFileSyncMode` and `readFileSyncOrNull` from `nish:fs`, which seed 0.73.0 refuses (NL2311), while `main`'s relay already uses `readFileSync` and `writeFileSync`. Bring its fixes over onto current `main` rather than taking either side of a conflict. Then drop `--allow-panics` from `examples/relay/README.md` (line 12) and `examples/relay/main.ts` (header lines 1–7 and 18, smoke args line 37; `tests/run.js`'s performance gate and `scripts/smoke.sh` read that line, and no other `tests/run.js` line builds relay); add narrow `tests/nish-cmp.js` `DECLARED` entries; open the PR. [`docs/guide/using-nish/networking.md`](../../docs/guide/using-nish/networking.md) names no relay opt-out (its two `--allow-panics` mentions, lines 61 and 1136, are about a prefork guide block), so S9 does not edit it.
 
