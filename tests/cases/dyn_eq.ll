@@ -97,13 +97,13 @@ entry:
 
 if.then:
   %0 = bitcast %struct.Rect* %r to %struct.Shape*
-  %1 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %1 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %2 = insertvalue { i32, %struct.Shape* } %1, %struct.Shape* %0, 1
   ret { i32, %struct.Shape* } %2
 
 if.end:
   %3 = bitcast %struct.Square* %s to %struct.Shape*
-  %4 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %4 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
   %5 = insertvalue { i32, %struct.Shape* } %4, %struct.Shape* %3, 1
   ret { i32, %struct.Shape* } %5
 }

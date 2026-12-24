@@ -74,11 +74,11 @@ entry:
   %Q.obj = alloca %struct.Q, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = bitcast %struct.C* %C.obj to %struct.Shape*
-  %1 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %1 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
   %2 = insertvalue { i32, %struct.Shape* } %1, %struct.Shape* %0, 1
   store { i32, %struct.Shape* } %2, { i32, %struct.Shape* }* %c.addr, align 8
   %3 = bitcast %struct.A* %A.obj to %struct.Shape*
-  %4 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %4 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
   %5 = insertvalue { i32, %struct.Shape* } %4, %struct.Shape* %3, 1
   %6 = call i32 @P.both(%struct.P* %P.obj, { i32, %struct.Shape* } %5)
   %7 = call i8* @nish_str_from_i32(i32 %6)
@@ -87,7 +87,7 @@ entry:
   %10 = insertvalue { i32, %struct.Pair* } undef, i32 1, 0
   %11 = insertvalue { i32, %struct.Pair* } %10, %struct.Pair* %9, 1
   %12 = bitcast %struct.B* %B.obj to %struct.Shape*
-  %13 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %13 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %14 = insertvalue { i32, %struct.Shape* } %13, %struct.Shape* %12, 1
   %15 = call i32 @run({ i32, %struct.Pair* } %11, { i32, %struct.Shape* } %14)
   %16 = call i8* @nish_str_from_i32(i32 %15)
@@ -115,20 +115,20 @@ entry:
 
 sw.case:
   %1 = extractvalue { i32, %struct.Shape* } %this, 1
-  %2 = bitcast %struct.Shape* %1 to %struct.C*
-  %3 = call i32 @C.id(%struct.C* %2, i32 %$a0)
+  %2 = bitcast %struct.Shape* %1 to %struct.A*
+  %3 = call i32 @A.id(%struct.A* %2, i32 %$a0)
   ret i32 %3
 
 sw.case.1:
   %4 = extractvalue { i32, %struct.Shape* } %this, 1
-  %5 = bitcast %struct.Shape* %4 to %struct.A*
-  %6 = call i32 @A.id(%struct.A* %5, i32 %$a0)
+  %5 = bitcast %struct.Shape* %4 to %struct.B*
+  %6 = call i32 @B.id(%struct.B* %5, i32 %$a0)
   ret i32 %6
 
 sw.default:
   %7 = extractvalue { i32, %struct.Shape* } %this, 1
-  %8 = bitcast %struct.Shape* %7 to %struct.B*
-  %9 = call i32 @B.id(%struct.B* %8, i32 %$a0)
+  %8 = bitcast %struct.Shape* %7 to %struct.C*
+  %9 = call i32 @C.id(%struct.C* %8, i32 %$a0)
   ret i32 %9
 }
 

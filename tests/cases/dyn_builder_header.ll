@@ -86,7 +86,7 @@ if.then:
   %2 = getelementptr inbounds %struct.Count, %struct.Count* %1, i32 0, i32 0
   store i32 0, i32* %2, align 4
   %3 = bitcast %struct.Count* %1 to %struct.Sink*
-  %4 = insertvalue { i32, %struct.Sink* } undef, i32 1, 0
+  %4 = insertvalue { i32, %struct.Sink* } undef, i32 2, 0
   %5 = insertvalue { i32, %struct.Sink* } %4, %struct.Sink* %3, 1
   ret { i32, %struct.Sink* } %5
 
@@ -95,7 +95,7 @@ if.end:
   %7 = bitcast i8* %6 to %struct.Text*
   call void @Text.constructor(%struct.Text* %7, i8* %s)
   %8 = bitcast %struct.Text* %7 to %struct.Sink*
-  %9 = insertvalue { i32, %struct.Sink* } undef, i32 2, 0
+  %9 = insertvalue { i32, %struct.Sink* } undef, i32 1, 0
   %10 = insertvalue { i32, %struct.Sink* } %9, %struct.Sink* %8, 1
   ret { i32, %struct.Sink* } %10
 }
@@ -170,14 +170,14 @@ entry:
 
 sw.case:
   %1 = extractvalue { i32, %struct.Sink* } %this, 1
-  %2 = bitcast %struct.Sink* %1 to %struct.Count*
-  %3 = call i32 @Count.add(%struct.Count* %2, i8* %$a0)
+  %2 = bitcast %struct.Sink* %1 to %struct.Text*
+  %3 = call i32 @Text.add(%struct.Text* %2, i8* %$a0)
   ret i32 %3
 
 sw.default:
   %4 = extractvalue { i32, %struct.Sink* } %this, 1
-  %5 = bitcast %struct.Sink* %4 to %struct.Text*
-  %6 = call i32 @Text.add(%struct.Text* %5, i8* %$a0)
+  %5 = bitcast %struct.Sink* %4 to %struct.Count*
+  %6 = call i32 @Count.add(%struct.Count* %5, i8* %$a0)
   ret i32 %6
 }
 

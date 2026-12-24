@@ -1179,9 +1179,10 @@ export class TypeTable {
 
   /**
    * Adds class `cls` to `Dyn<iface>`'s set. The set is kept in the order the
-   * classes were declared, as a hand-written `kind` numbers them, so neither a
-   * tag nor the order of a dispatcher's arms depends on which conversion the
-   * checker met first. A class's tag is final once every body has checked.
+   * classes were declared, as a hand-written `kind` numbers them, with generic
+   * instances after them in the order they were made, so neither a tag nor the
+   * order of a dispatcher's arms depends on which conversion the checker met
+   * first. A class's tag is final once every body has checked.
    */
   addDynMember(iface: i32, cls: i32): void {
     let at = this.dynIfaces.indexOf(iface)

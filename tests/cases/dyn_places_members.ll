@@ -115,7 +115,7 @@ define internal noundef i32 @Visitor.id(%struct.Visitor* noundef nonnull readonl
 entry:
   %B.obj = alloca %struct.B, align 8
   %0 = bitcast %struct.B* %B.obj to %struct.Shape*
-  %1 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %1 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
   %2 = insertvalue { i32, %struct.Shape* } %1, %struct.Shape* %0, 1
   %3 = call i32 @Visitor.see(%struct.Visitor* %this, { i32, %struct.Shape* } %2)
   %4 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %3, i32 %k)
@@ -149,7 +149,7 @@ entry:
   %0 = getelementptr inbounds %struct.Holder, %struct.Holder* %this, i32 0, i32 1
   store i32 0, i32* %0, align 4, !tbaa !4
   %1 = bitcast %struct.C* %C.obj to %struct.Shape*
-  %2 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %2 = insertvalue { i32, %struct.Shape* } undef, i32 4, 0
   %3 = insertvalue { i32, %struct.Shape* } %2, %struct.Shape* %1, 1
   %4 = call i32 @measure({ i32, %struct.Shape* } %3)
   %5 = getelementptr inbounds %struct.Holder, %struct.Holder* %this, i32 0, i32 0
@@ -194,7 +194,7 @@ entry:
   %0 = call i8* @nish_alloc_struct(i64 0)
   %1 = bitcast i8* %0 to %struct.A*
   %2 = bitcast %struct.A* %1 to %struct.Shape*
-  %3 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %3 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %4 = insertvalue { i32, %struct.Shape* } %3, %struct.Shape* %2, 1
   store { i32, %struct.Shape* } %4, { i32, %struct.Shape* }* %s.addr, align 8
   store i32 0, i32* %sum.addr, align 4
@@ -226,7 +226,7 @@ if.then:
   %16 = call i8* @nish_alloc_struct(i64 0)
   %17 = bitcast i8* %16 to %struct.B*
   %18 = bitcast %struct.B* %17 to %struct.Shape*
-  %19 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %19 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
   %20 = insertvalue { i32, %struct.Shape* } %19, %struct.Shape* %18, 1
   store { i32, %struct.Shape* } %20, { i32, %struct.Shape* }* %s.addr, align 8
   br label %if.end
@@ -240,7 +240,7 @@ if.then.1:
   %23 = call i8* @nish_alloc_struct(i64 0)
   %24 = bitcast i8* %23 to %struct.C*
   %25 = bitcast %struct.C* %24 to %struct.Shape*
-  %26 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %26 = insertvalue { i32, %struct.Shape* } undef, i32 4, 0
   %27 = insertvalue { i32, %struct.Shape* } %26, %struct.Shape* %25, 1
   store { i32, %struct.Shape* } %27, { i32, %struct.Shape* }* %t.addr, align 8
   %28 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %t.addr, align 8
@@ -281,7 +281,7 @@ entry:
 
 sw.case:
   %0 = bitcast %struct.E* %E.obj to %struct.Shape*
-  %1 = insertvalue { i32, %struct.Shape* } undef, i32 4, 0
+  %1 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
   %2 = insertvalue { i32, %struct.Shape* } %1, %struct.Shape* %0, 1
   store { i32, %struct.Shape* } %2, { i32, %struct.Shape* }* %s.addr, align 8
   %3 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %s.addr, align 8
@@ -294,7 +294,7 @@ sw.default:
 
 cond.true:
   %6 = bitcast %struct.A* %A.obj to %struct.Shape*
-  %7 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %7 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %8 = insertvalue { i32, %struct.Shape* } %7, %struct.Shape* %6, 1
   br label %cond.end
 
@@ -344,7 +344,7 @@ entry:
   %4 = call i8* @nish_str_concat(i8* %3, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
   %5 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
   %6 = bitcast %struct.A* %A.obj to %struct.Shape*
-  %7 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %7 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %8 = insertvalue { i32, %struct.Shape* } %7, %struct.Shape* %6, 1
   %9 = call i32 @Holder.add$i32(%struct.Holder* %5, { i32, %struct.Shape* } %8, i32 1)
   %10 = call i8* @nish_str_from_i32(i32 %9)
@@ -352,19 +352,19 @@ entry:
   %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
   %13 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
   %14 = bitcast %struct.B* %B.obj to %struct.Shape*
-  %15 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %15 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
   %16 = insertvalue { i32, %struct.Shape* } %15, %struct.Shape* %14, 1
   %17 = call i32 @Holder.add$str(%struct.Holder* %13, { i32, %struct.Shape* } %16, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*))
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %12, i8* %18)
   call void @nish_print(i8* %19)
   %20 = bitcast %struct.E* %E.obj to %struct.Shape*
-  %21 = insertvalue { i32, %struct.Shape* } undef, i32 4, 0
+  %21 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
   %22 = insertvalue { i32, %struct.Shape* } %21, %struct.Shape* %20, 1
   call void @Box$i32.constructor(%struct.Box$i32* %Box$i32.obj, i32 1, { i32, %struct.Shape* } %22)
   store %struct.Box$i32* %Box$i32.obj, %struct.Box$i32** %b.addr, align 8
   %23 = bitcast %struct.A* %A.obj.1 to %struct.Shape*
-  %24 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %24 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %25 = insertvalue { i32, %struct.Shape* } %24, %struct.Shape* %23, 1
   call void @Box$str.constructor(%struct.Box$str* %Box$str.obj, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*), { i32, %struct.Shape* } %25)
   store %struct.Box$str* %Box$str.obj, %struct.Box$str** %c.addr, align 8
@@ -381,7 +381,7 @@ entry:
   %36 = call i8* @nish_str_concat(i8* %35, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
   %37 = load %struct.Box$i32*, %struct.Box$i32** %b.addr, align 8
   %38 = bitcast %struct.C* %C.obj to %struct.Shape*
-  %39 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %39 = insertvalue { i32, %struct.Shape* } undef, i32 4, 0
   %40 = insertvalue { i32, %struct.Shape* } %39, %struct.Shape* %38, 1
   %41 = call i32 @Box$i32.use(%struct.Box$i32* %37, { i32, %struct.Shape* } %40)
   %42 = call i8* @nish_str_from_i32(i32 %41)
@@ -389,7 +389,7 @@ entry:
   %44 = call i8* @nish_str_concat(i8* %43, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
   %45 = load %struct.Box$str*, %struct.Box$str** %c.addr, align 8
   %46 = bitcast %struct.B* %B.obj.1 to %struct.Shape*
-  %47 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %47 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
   %48 = insertvalue { i32, %struct.Shape* } %47, %struct.Shape* %46, 1
   %49 = call i32 @Box$str.use(%struct.Box$str* %45, { i32, %struct.Shape* } %48)
   %50 = call i8* @nish_str_from_i32(i32 %49)
@@ -409,7 +409,7 @@ entry:
   %61 = insertvalue { i32, %struct.Pair* } undef, i32 1, 0
   %62 = insertvalue { i32, %struct.Pair* } %61, %struct.Pair* %60, 1
   %63 = bitcast %struct.A* %A.obj.2 to %struct.Shape*
-  %64 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %64 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %65 = insertvalue { i32, %struct.Shape* } %64, %struct.Shape* %63, 1
   %66 = call i32 @run({ i32, %struct.Pair* } %62, { i32, %struct.Shape* } %65)
   %67 = call i8* @nish_str_from_i32(i32 %66)
@@ -419,7 +419,7 @@ entry:
   %71 = insertvalue { i32, %struct.Pair* } undef, i32 2, 0
   %72 = insertvalue { i32, %struct.Pair* } %71, %struct.Pair* %70, 1
   %73 = bitcast %struct.E* %E.obj.1 to %struct.Shape*
-  %74 = insertvalue { i32, %struct.Shape* } undef, i32 4, 0
+  %74 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
   %75 = insertvalue { i32, %struct.Shape* } %74, %struct.Shape* %73, 1
   %76 = call i32 @run({ i32, %struct.Pair* } %72, { i32, %struct.Shape* } %75)
   %77 = call i8* @nish_str_from_i32(i32 %76)
@@ -544,26 +544,26 @@ entry:
 
 sw.case:
   %1 = extractvalue { i32, %struct.Shape* } %this, 1
-  %2 = bitcast %struct.Shape* %1 to %struct.B*
-  %3 = call i32 @B.id(%struct.B* %2, i32 %$a0)
+  %2 = bitcast %struct.Shape* %1 to %struct.E*
+  %3 = call i32 @E.id(%struct.E* %2, i32 %$a0)
   ret i32 %3
 
 sw.case.1:
   %4 = extractvalue { i32, %struct.Shape* } %this, 1
-  %5 = bitcast %struct.Shape* %4 to %struct.C*
-  %6 = call i32 @C.id(%struct.C* %5, i32 %$a0)
+  %5 = bitcast %struct.Shape* %4 to %struct.A*
+  %6 = call i32 @A.id(%struct.A* %5, i32 %$a0)
   ret i32 %6
 
 sw.case.2:
   %7 = extractvalue { i32, %struct.Shape* } %this, 1
-  %8 = bitcast %struct.Shape* %7 to %struct.A*
-  %9 = call i32 @A.id(%struct.A* %8, i32 %$a0)
+  %8 = bitcast %struct.Shape* %7 to %struct.B*
+  %9 = call i32 @B.id(%struct.B* %8, i32 %$a0)
   ret i32 %9
 
 sw.case.3:
   %10 = extractvalue { i32, %struct.Shape* } %this, 1
-  %11 = bitcast %struct.Shape* %10 to %struct.E*
-  %12 = call i32 @E.id(%struct.E* %11, i32 %$a0)
+  %11 = bitcast %struct.Shape* %10 to %struct.C*
+  %12 = call i32 @C.id(%struct.C* %11, i32 %$a0)
   ret i32 %12
 
 sw.default:
@@ -597,26 +597,26 @@ define internal noundef i32 @$dyn.0.Shape.id.4({ i32, %struct.Shape* } noundef %
 entry:
   %0 = extractvalue { i32, %struct.Shape* } %this, 0
   switch i32 %0, label %sw.default [
-    i32 1, label %sw.case
-    i32 2, label %sw.case.1
+    i32 2, label %sw.case
+    i32 3, label %sw.case.1
   ]
 
 sw.case:
   %1 = extractvalue { i32, %struct.Shape* } %this, 1
-  %2 = bitcast %struct.Shape* %1 to %struct.B*
-  %3 = call i32 @B.id(%struct.B* %2, i32 %$a0)
+  %2 = bitcast %struct.Shape* %1 to %struct.A*
+  %3 = call i32 @A.id(%struct.A* %2, i32 %$a0)
   ret i32 %3
 
 sw.case.1:
   %4 = extractvalue { i32, %struct.Shape* } %this, 1
-  %5 = bitcast %struct.Shape* %4 to %struct.C*
-  %6 = call i32 @C.id(%struct.C* %5, i32 %$a0)
+  %5 = bitcast %struct.Shape* %4 to %struct.B*
+  %6 = call i32 @B.id(%struct.B* %5, i32 %$a0)
   ret i32 %6
 
 sw.default:
   %7 = extractvalue { i32, %struct.Shape* } %this, 1
-  %8 = bitcast %struct.Shape* %7 to %struct.A*
-  %9 = call i32 @A.id(%struct.A* %8, i32 %$a0)
+  %8 = bitcast %struct.Shape* %7 to %struct.C*
+  %9 = call i32 @C.id(%struct.C* %8, i32 %$a0)
   ret i32 %9
 }
 
@@ -632,7 +632,7 @@ define internal noundef i32 @$dyn.0.Shape.id.6({ i32, %struct.Shape* } noundef %
 entry:
   %0 = extractvalue { i32, %struct.Shape* } %this, 0
   switch i32 %0, label %sw.default [
-    i32 3, label %sw.case
+    i32 2, label %sw.case
   ]
 
 sw.case:

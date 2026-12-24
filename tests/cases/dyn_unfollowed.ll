@@ -118,7 +118,7 @@ entry:
   %5 = call i8* @nish_alloc_struct(i64 0)
   %6 = bitcast i8* %5 to %struct.C*
   %7 = bitcast %struct.C* %6 to %struct.Shape*
-  %8 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %8 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
   %9 = insertvalue { i32, %struct.Shape* } %8, %struct.Shape* %7, 1
   %10 = call { i32, %struct.Shape* } @later({ i32, %struct.Shape* } %9)
   store { i32, %struct.Shape* } %10, { i32, %struct.Shape* }* %t.addr, align 8
@@ -161,7 +161,7 @@ entry:
   %5 = call i8* @nish_alloc_struct(i64 0)
   %6 = bitcast i8* %5 to %struct.B*
   %7 = bitcast %struct.B* %6 to %struct.Shape*
-  %8 = insertvalue { i32, %struct.Shape* } undef, i32 3, 0
+  %8 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %9 = insertvalue { i32, %struct.Shape* } %8, %struct.Shape* %7, 1
   %10 = call %struct.nish_result.dyn.$Shape.str* @held(i32 %n, { i32, %struct.Shape* } %9)
   store %struct.nish_result.dyn.$Shape.str* %10, %struct.nish_result.dyn.$Shape.str** %r.addr, align 8
@@ -263,14 +263,14 @@ sw.case:
 
 sw.case.1:
   %4 = extractvalue { i32, %struct.Shape* } %this, 1
-  %5 = bitcast %struct.Shape* %4 to %struct.C*
-  %6 = call i32 @C.id(%struct.C* %5, i32 %$a0)
+  %5 = bitcast %struct.Shape* %4 to %struct.B*
+  %6 = call i32 @B.id(%struct.B* %5, i32 %$a0)
   ret i32 %6
 
 sw.default:
   %7 = extractvalue { i32, %struct.Shape* } %this, 1
-  %8 = bitcast %struct.Shape* %7 to %struct.B*
-  %9 = call i32 @B.id(%struct.B* %8, i32 %$a0)
+  %8 = bitcast %struct.Shape* %7 to %struct.C*
+  %9 = call i32 @C.id(%struct.C* %8, i32 %$a0)
   ret i32 %9
 }
 

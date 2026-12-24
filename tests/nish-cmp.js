@@ -1484,10 +1484,10 @@ const udpBatchEcn = () => [
     why: "batch.ts is new and drives `Http3Server`, whose fields and stream types the library's `Http3Server`, `QuicStream` and `QuicStreams` changed since the reference was released, so the module lays those types out differently",
   })),
   ...byFinding(UDP_BATCH_ECN)(
-    "the module declares or calls a function that takes an `Http3Server`, whose send batch grows it from 288 bytes to 352, so its layout and `dereferenceable` counts change",
+    "the module declares or calls a function that takes an `Http3Server`, whose send batch grows it from 288 bytes to 352, so its layout and `dereferenceable` counts change, and so does its struct in a header",
     {
-      "tests/link/net_http3_file_date/main.ts": ["checks.ll", "peer.ll"],
-      "tests/link/net_http3_file_date_f64/main.ts": ["checks.ll", "peer.ll"],
+      "tests/link/net_http3_file_date/main.ts": ["checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_http3_file_date_f64/main.ts": ["checks.ll", "main.h", "peer.ll"],
       "tests/link/net_static_slow_reader/main.ts": [
         "client.ll",
         "main.ll",
