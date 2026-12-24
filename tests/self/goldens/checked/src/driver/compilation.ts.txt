@@ -28,6 +28,16 @@ function some<Node, (member) => ...>(xs: readonly Node[], pred: void): boolean -
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (member) => ... -> @declaresMethod$arrow0
+function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: dynWideSet$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: string (const)
+  callee +4:9 (via) => ... -> @dynWideSet$arrow0
 function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: evaluatedInitializer$arrow0
@@ -3771,9 +3781,12 @@ import RefModule from "../features/fnrefs/places" -> struct RefModule
 import resolveReferences from "../features/fnrefs/places" -> function @resolveReferences
 import closureCompareMessage from "../features/fnrefs/fnrefs" -> function @closureCompareMessage
 import escapeJoinMessage from "../features/fnrefs/fnrefs" -> function @escapeJoinMessage
+import keepText from "../features/fnrefs/fnrefs" -> function @keepText
 import refuseHostReferences from "../features/fnrefs/fnrefs" -> function @refuseHostReferences
 import WIDE_SET from "../features/fnrefs/fnrefs" -> const WIDE_SET
 import wideSetMessage from "../features/fnrefs/fnrefs" -> function @wideSetMessage
+import dynEscapeJoin from "../features/dyn/messages" -> function @dynEscapeJoin
+import dynWideSet from "../features/dyn/messages" -> function @dynWideSet
 import analyzeFunctions from "../analysis/attributes" -> function @analyzeFunctions
 import AnalysisUnit from "../analysis/attributes" -> struct AnalysisUnit
 import FactsTable from "../analysis/attributes" -> struct FactsTable
@@ -5799,7 +5812,7 @@ function Compilation.checkParallel(this: Compilation): void -> @Compilation.chec
 function Compilation.checkReferenceSites(this: Compilation, facts: FactsTable): void -> @Compilation.checkReferenceSites [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
-  calls: DiagnosticSink.report DiagnosticSink.reportPerformance FactsTable.get FunctionFacts.pointerParam FunctionSig.writtenArity StringSet.has TypeTable.isMaybe TypeTable.isNullable TypeTable.isPointer TypeTable.isRegion TypeTable.isResult TypeTable.isVector escapeJoinMessage nish_panic_index nish_panic_overflow passedOnlyTo readsStoredValue wideSetMessage
+  calls: DiagnosticSink.report DiagnosticSink.reportPerformance FactsTable.get FunctionFacts.pointerParam FunctionSig.writtenArity StringSet.has TypeTable.isMaybe TypeTable.isNullable TypeTable.isPointer TypeTable.isRegion TypeTable.isResult TypeTable.isVector TypeTable.typeName dynEscapeJoin dynWideSet escapeJoinMessage keepText nish_panic_index nish_panic_overflow nish_str_eq passedOnlyTo readsStoredValue wideSetMessage
   pointer this: size=328 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 FactsTable.get#0
   stackSites=1 stackLocals=0
@@ -5807,46 +5820,54 @@ function Compilation.checkReferenceSites(this: Compilation, facts: FactsTable): 
   local +1:13 program: CheckedProgram (const)
   local +2:11 s: i32 (let)
   local +4:15 call: Node (const)
-  local +5:15 members: FunctionSig[] (const)
-  local +6:15 via: string[] (const)
-  local +7:15 shown: string (const)
-  local +8:13 atNode: Node (let)
-  local +9:13 atSource: SourceFile (let)
-  local +14:15 arity: i32 (const)
-  callee +14:44 FunctionSig.writtenArity -> @FunctionSig.writtenArity
-  local +15:13 refused: boolean (let)
-  local +16:13 i: i32 (let)
-  local +22:17 type: i32 (const)
-  local +23:17 t: TypeTable (const)
-  local +24:17 placed: boolean (const)
-  callee +25:13 TypeTable.isPointer -> @TypeTable.isPointer
-  callee +26:13 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +27:13 TypeTable.isResult -> @TypeTable.isResult
-  callee +28:13 TypeTable.isMaybe -> @TypeTable.isMaybe
-  callee +29:13 TypeTable.isRegion -> @TypeTable.isRegion
-  callee +30:13 TypeTable.isVector -> @TypeTable.isVector
-  local +31:15 keeper: i32 (let)
-  local +32:15 other: i32 (let)
-  local +33:15 keeperSig: FunctionSig | null (let)
-  local +34:15 otherSig: FunctionSig | null (let)
-  local +37:17 judged: FunctionSig[] (const)
-  callee +37:52 readsStoredValue -> @readsStoredValue
-  local +38:15 k: i32 (let)
-  local +39:22 member: FunctionSig (const)
-  local +44:19 f: FunctionFacts | null (const)
-  callee +44:23 FactsTable.get -> @FactsTable.get
-  local +45:19 name: string (const)
-  local +46:19 pointer: PointerParamFacts | null (const)
-  callee +46:55 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
-  local +47:19 keeps: boolean (const)
-  callee +47:80 StringSet.has -> @StringSet.has
-  local +58:19 message: string (const)
-  callee +58:29 escapeJoinMessage -> @escapeJoinMessage
-  callee +63:15 passedOnlyTo -> @passedOnlyTo
-  callee +63:28 FactsTable.get -> @FactsTable.get
-  callee +66:13 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +72:11 DiagnosticSink.reportPerformance -> @DiagnosticSink.reportPerformance
-  callee +76:13 wideSetMessage -> @wideSetMessage
+  local +5:15 dispatcher: FunctionSig (const)
+  local +6:15 members: FunctionSig[] (const)
+  local +8:15 dyn: string (const)
+  callee +8:48 TypeTable.typeName -> @TypeTable.typeName
+  local +9:15 via: string[] (const)
+  local +10:15 shown: string (const)
+  local +11:13 atNode: Node (let)
+  local +12:13 atSource: SourceFile (let)
+  local +17:15 arity: i32 (const)
+  callee +17:44 FunctionSig.writtenArity -> @FunctionSig.writtenArity
+  local +18:13 refused: boolean (let)
+  local +19:13 i: i32 (let)
+  local +25:17 type: i32 (const)
+  local +26:17 t: TypeTable (const)
+  local +27:17 placed: boolean (const)
+  callee +28:13 TypeTable.isPointer -> @TypeTable.isPointer
+  callee +29:13 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +30:13 TypeTable.isResult -> @TypeTable.isResult
+  callee +31:13 TypeTable.isMaybe -> @TypeTable.isMaybe
+  callee +32:13 TypeTable.isRegion -> @TypeTable.isRegion
+  callee +33:13 TypeTable.isVector -> @TypeTable.isVector
+  local +34:15 keeper: i32 (let)
+  local +35:15 other: i32 (let)
+  local +36:15 keeperSig: FunctionSig | null (let)
+  local +37:15 otherSig: FunctionSig | null (let)
+  local +40:17 judged: FunctionSig[] (const)
+  callee +40:52 readsStoredValue -> @readsStoredValue
+  local +41:15 k: i32 (let)
+  local +42:22 member: FunctionSig (const)
+  local +47:19 f: FunctionFacts | null (const)
+  callee +47:23 FactsTable.get -> @FactsTable.get
+  local +48:19 name: string (const)
+  local +49:19 pointer: PointerParamFacts | null (const)
+  callee +49:55 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
+  local +50:19 keeps: boolean (const)
+  callee +50:80 StringSet.has -> @StringSet.has
+  local +61:19 param: string (const)
+  local +62:19 passedTo: string (const)
+  callee +62:30 passedOnlyTo -> @passedOnlyTo
+  callee +62:43 FactsTable.get -> @FactsTable.get
+  local +63:19 message: string (const)
+  callee +65:19 dynEscapeJoin -> @dynEscapeJoin
+  callee +69:21 keepText -> @keepText
+  callee +74:19 escapeJoinMessage -> @escapeJoinMessage
+  callee +82:13 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +88:11 DiagnosticSink.reportPerformance -> @DiagnosticSink.reportPerformance
+  callee +93:17 dynWideSet -> @dynWideSet
+  callee +94:17 wideSetMessage -> @wideSetMessage
 function Compilation.checkBuilders(this: Compilation, facts: FactsTable): void -> @Compilation.checkBuilders [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via builderFindings

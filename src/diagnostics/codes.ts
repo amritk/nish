@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1118
+export const RULE_COUNT: i32 = 1120
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1209,6 +1209,8 @@ const diagnosticRules = (): string[] => [
   "NL2744",
   "` cannot give a type to what it initialises: TypeScript would infer `",
   "NL2530",
+  "`, which does not, so whichever class runs, the call would allocate `",
+  "NL2926",
   "`: a `declare class` embedded in its object is written field by field",
   "NL2745",
   ">` is an empty range: the lower bound is greater than the upper bound",
@@ -2269,6 +2271,8 @@ const performanceRules = (): string[] => [
   "NL9017",
   "` once, bind it to a `const` and test that with `!== undefined`, which narrows it to the value",
   "NL9022",
+  " classes, more than eight, so it branches on a `switch` of them where a direct call would not",
+  "NL9031",
   "` to walk it once and drop it: do both steps in one `for...of` loop that pushes each result",
   "NL9024",
   "keeps an allocation on every call and runs on every pass of a loop that releases nothing",

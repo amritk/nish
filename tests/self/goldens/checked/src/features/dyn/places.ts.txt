@@ -60,6 +60,16 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
+function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: dynWideSet$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: string (const)
+  callee +4:9 (via) => ... -> @dynWideSet$arrow0
 function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: evaluatedInitializer$arrow0
@@ -3755,7 +3765,6 @@ import Local from "../../checker/symbols" -> struct Local
 import STORAGE_PARAM from "../../checker/symbols" -> const STORAGE_PARAM
 import TypeTable from "../../checker/types" -> struct TypeTable
 import StringMap from "../../support/map" -> struct StringMap
-import StringSet from "../../support/map" -> struct StringSet
 import Node from "../../syntax/nodes" -> struct Node
 import copiedBody from "../fnrefs/places" -> function @copiedBody
 import RefModule from "../fnrefs/places" -> struct RefModule
@@ -3780,7 +3789,7 @@ struct DynFunction (class) size=40 align=8
   constructor -> @DynFunction.constructor
   method widen -> @DynFunction.widen
   method param -> @DynFunction.param
-struct DynPlaces (class) size=160 align=8 exported
+struct DynPlaces (class) size=152 align=8 exported
   field table: TypeTable index=0 offset=0
   field functions: DynFunction[] index=1 offset=8
   field byName: StringMap index=2 offset=16
@@ -3792,16 +3801,15 @@ struct DynPlaces (class) size=160 align=8 exported
   field tables: FunctionSig | null[][] index=8 offset=64
   field receivers: DynPlace[] index=9 offset=72
   field sites: StringMap index=10 offset=80
-  field counted: StringSet index=11 offset=88
-  field lost: boolean index=12 offset=96
-  field types: i32[] index=13 offset=104
-  field coercions: i32[] index=14 offset=112
-  field nodeLocals: Local | null[] index=15 offset=120
-  field callees: FunctionSig | null[] index=16 offset=128
-  field tableAt: i32 index=17 offset=136
-  field sig: FunctionSig | null index=18 offset=144
-  field module: i32 index=19 offset=152
-  field narrowing: boolean index=20 offset=156
+  field lost: boolean index=11 offset=88
+  field types: i32[] index=12 offset=96
+  field coercions: i32[] index=13 offset=104
+  field nodeLocals: Local | null[] index=14 offset=112
+  field callees: FunctionSig | null[] index=15 offset=120
+  field tableAt: i32 index=16 offset=128
+  field sig: FunctionSig | null index=17 offset=136
+  field module: i32 index=18 offset=144
+  field narrowing: boolean index=19 offset=148
   constructor -> @DynPlaces.constructor
   method ifaceOf -> @DynPlaces.ifaceOf
   method functionOf -> @DynPlaces.functionOf
@@ -3815,7 +3823,6 @@ struct DynPlaces (class) size=160 align=8 exported
   method returned -> @DynPlaces.returned
   method tableIndex -> @DynPlaces.tableIndex
   method enter -> @DynPlaces.enter
-  method walkModule -> @DynPlaces.walkModule
   method walkFunction -> @DynPlaces.walkFunction
   method widenParams -> @DynPlaces.widenParams
   method settleParams -> @DynPlaces.settleParams
@@ -3873,19 +3880,18 @@ function DynFunction.param(this: DynFunction, index: i32): DynPlace | null -> @D
 function DynPlaces.constructor(this: DynPlaces, table: TypeTable, first: CheckedProgram): void -> @DynPlaces.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: table
-  calls: StringMap.constructor StringSet.constructor nish_alloc_struct
-  pointer this: size=160 writesThrough=true captured=false
+  calls: StringMap.constructor nish_alloc_struct
+  pointer this: size=152 writesThrough=true captured=false
   pointer table: size=200 writesThrough=true captured=true
   pointer first: size=1080 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:19 new StringMap -> @StringMap.constructor
   callee +8:18 new StringMap -> @StringMap.constructor
-  callee +9:20 new StringSet -> @StringSet.constructor
 function DynPlaces.ifaceOf(this: DynPlaces, type: i32): i32 -> @DynPlaces.ifaceOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.dynInterface TypeTable.isDyn
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:25 TypeTable.isDyn -> @TypeTable.isDyn
   callee +0:50 TypeTable.dynInterface -> @TypeTable.dynInterface
@@ -3893,7 +3899,7 @@ function DynPlaces.functionOf(this: DynPlaces, sig: FunctionSig | null): DynFunc
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: DynFunction.constructor DynPlace.constructor DynPlaces.ifaceOf StringMap.get StringMap.set nish_alloc_struct nish_array_grow nish_panic_index
-  pointer this: size=160 writesThrough=false captured=false passedTo=DynPlaces.ifaceOf#0 DynPlaces.ifaceOf#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=DynPlaces.ifaceOf#0 DynPlaces.ifaceOf#0
   pointer sig: size=352 writesThrough=true captured=true passedTo=DynFunction.constructor#1
   stackSites=0 stackLocals=0
   local -24:9 at: i32 (let)
@@ -3913,7 +3919,7 @@ function DynPlaces.returnsOf(this: DynPlaces, sig: FunctionSig | null): DynPlace
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DynPlaces.functionOf
   calls: DynPlaces.functionOf
-  pointer this: size=160 writesThrough=false captured=false passedTo=DynPlaces.functionOf#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=DynPlaces.functionOf#0
   pointer sig: size=352 writesThrough=true captured=true passedTo=DynPlaces.functionOf#1
   stackSites=0 stackLocals=0
   local +0:11 owner: DynFunction | null (const)
@@ -3923,7 +3929,7 @@ function DynPlaces.localPlace(this: DynPlaces, local: Local, iface: i32): DynPla
   sharedWrite: +0:7
   escaping: iface local
   calls: DynFunction.param DynPlace.constructor DynPlaces.functionOf nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.functionOf#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=DynPlaces.functionOf#0
   pointer local: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -22:9 source: Local (let)
@@ -3943,14 +3949,14 @@ function DynPlaces.copy(this: DynPlaces, from: DynPlace, into: DynPlace): void -
   sharedWrite: +0:5
   escaping: from into
   calls: nish_array_grow
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   pointer from: size=32 writesThrough=true captured=true
   pointer into: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function DynPlaces.localIface(this: DynPlaces, node: Node): i32 -> @DynPlaces.localIface [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: DynPlaces.ifaceOf nish_panic_index
-  pointer this: size=160 writesThrough=false captured=false passedTo=DynPlaces.ifaceOf#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=DynPlaces.ifaceOf#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 local: Local | null (const)
@@ -3959,7 +3965,7 @@ function DynPlaces.flow(this: DynPlaces, node: Node, place: DynPlace): void -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: DynPlace.add DynPlaces.copy DynPlaces.flow DynPlaces.ifaceOf DynPlaces.localIface DynPlaces.localPlace DynPlaces.returnsOf TypeTable.dynMembersOf nish_panic_index
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.ifaceOf#0 DynPlaces.flow#0 DynPlaces.flow#0 DynPlaces.flow#0 DynPlaces.localIface#0 DynPlaces.copy#0 DynPlaces.localPlace#0 DynPlaces.returnsOf#0 DynPlaces.copy#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=DynPlaces.ifaceOf#0 DynPlaces.flow#0 DynPlaces.flow#0 DynPlaces.flow#0 DynPlaces.localIface#0 DynPlaces.copy#0 DynPlaces.localPlace#0 DynPlaces.returnsOf#0 DynPlaces.copy#0
   pointer node: size=40 writesThrough=true captured=true passedTo=DynPlace.add#2 DynPlaces.localIface#1
   pointer place: size=32 writesThrough=true captured=true passedTo=DynPlace.add#0 DynPlaces.flow#2 DynPlaces.flow#2 DynPlaces.flow#2 DynPlaces.copy#2 DynPlaces.copy#2
   stackSites=0 stackLocals=0
@@ -3979,28 +3985,27 @@ function DynPlaces.flow(this: DynPlaces, node: Node, place: DynPlace): void -> @
   callee +23:11 DynPlaces.copy -> @DynPlaces.copy
 function DynPlaces.scanArgs(this: DynPlaces, node: Node, given: Node): void -> @DynPlaces.scanArgs [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: DynPlaces.flow DynPlaces.functionOf StringSet.add nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.functionOf#0 DynPlaces.flow#0
+  sharedWrite: +0:5
+  calls: DynPlaces.flow DynPlaces.functionOf nish_panic_index nish_panic_overflow nish_str_eq
+  pointer this: size=152 writesThrough=true captured=false passedTo=DynPlaces.functionOf#0 DynPlaces.flow#0
   pointer node: size=40 writesThrough=false captured=false
   pointer given: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -5:11 owner: DynFunction | null (const)
-  callee -5:19 DynPlaces.functionOf -> @DynPlaces.functionOf
-  callee -1:9 StringSet.add -> @StringSet.add
-  local +2:11 args: Node[] (const)
-  local +4:11 self: i32 (const)
-  local +5:9 k: i32 (let)
-  local +7:13 at: i32 (const)
-  local +8:13 place: DynPlace (const)
-  local +9:11 written: boolean (let)
-  local +10:11 i: i32 (let)
-  callee +17:9 DynPlaces.flow -> @DynPlaces.flow
+  local -4:11 owner: DynFunction | null (const)
+  callee -4:19 DynPlaces.functionOf -> @DynPlaces.functionOf
+  local +1:11 args: Node[] (const)
+  local +3:11 self: i32 (const)
+  local +4:9 k: i32 (let)
+  local +6:13 at: i32 (const)
+  local +7:13 place: DynPlace (const)
+  local +8:11 written: boolean (let)
+  local +9:11 i: i32 (let)
+  callee +16:9 DynPlaces.flow -> @DynPlaces.flow
 function DynPlaces.walk(this: DynPlaces, node: Node): void -> @DynPlaces.walk [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: DynPlace.constructor DynPlaces.flow DynPlaces.ifaceOf DynPlaces.localIface DynPlaces.localPlace DynPlaces.returned DynPlaces.scanArgs DynPlaces.walk StringMap.set isStore nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.localIface#0 DynPlaces.localPlace#0 DynPlaces.localIface#0 DynPlaces.flow#0 DynPlaces.localIface#0 DynPlaces.flow#0 DynPlaces.localPlace#0 DynPlaces.localIface#0 DynPlaces.returned#0 DynPlaces.scanArgs#0 DynPlaces.scanArgs#0 DynPlaces.ifaceOf#0 DynPlaces.flow#0 DynPlaces.walk#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=DynPlaces.localIface#0 DynPlaces.localPlace#0 DynPlaces.localIface#0 DynPlaces.flow#0 DynPlaces.localIface#0 DynPlaces.flow#0 DynPlaces.localPlace#0 DynPlaces.localIface#0 DynPlaces.returned#0 DynPlaces.scanArgs#0 DynPlaces.scanArgs#0 DynPlaces.ifaceOf#0 DynPlaces.flow#0 DynPlaces.walk#0
   pointer node: size=40 writesThrough=false captured=false passedTo=DynPlaces.localIface#1 DynPlaces.localIface#1 DynPlaces.scanArgs#1 DynPlaces.scanArgs#1
   stackSites=0 stackLocals=0
   local -4:15 local: Local | null (const)
@@ -4032,7 +4037,7 @@ function DynPlaces.returned(this: DynPlaces, value: Node): void -> @DynPlaces.re
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DynPlaces.returnsOf
   calls: DynPlaces.flow DynPlaces.returnsOf
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.returnsOf#0 DynPlaces.flow#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=DynPlaces.returnsOf#0 DynPlaces.flow#0
   pointer value: size=40 writesThrough=true captured=true passedTo=DynPlaces.flow#1
   stackSites=0 stackLocals=0
   local +0:11 returns: DynPlace | null (const)
@@ -4043,37 +4048,27 @@ function DynPlaces.tableIndex(this: DynPlaces, callees: FunctionSig | null[]): i
   sharedWrite: +0:5
   escaping: callees
   calls: nish_array_grow
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   pointer callees: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -7:9 i: i32 (let)
-function DynPlaces.enter(this: DynPlaces, program: CheckedProgram, module: i32, sig: FunctionSig | null): void -> @DynPlaces.enter [exported method]
+function DynPlaces.enter(this: DynPlaces, program: CheckedProgram, module: i32, sig: FunctionSig): void -> @DynPlaces.enter [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: module sig
   calls: DynPlaces.tableIndex copiedBody
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.tableIndex#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=DynPlaces.tableIndex#0
   pointer program: size=1080 writesThrough=false captured=false
   pointer sig: size=352 writesThrough=true captured=true passedTo=copiedBody#0
   stackSites=0 stackLocals=0
-  callee +2:39 copiedBody -> @copiedBody
+  callee +2:23 copiedBody -> @copiedBody
   local +3:11 instance: Instantiation | null (const)
   callee +15:20 DynPlaces.tableIndex -> @DynPlaces.tableIndex
-function DynPlaces.walkModule(this: DynPlaces, file: Node): void -> @DynPlaces.walkModule [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via DynPlaces.walk
-  calls: DynPlaces.walk nish_panic_index
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.walk#0
-  pointer file: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:16 decl: Node (const)
-  local +2:20 member: Node (const)
-  callee +4:13 DynPlaces.walk -> @DynPlaces.walk
 function DynPlaces.walkFunction(this: DynPlaces, sig: FunctionSig): void -> @DynPlaces.walkFunction [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: DynPlaces.returned DynPlaces.returnsOf DynPlaces.walk FunctionSig.body
-  pointer this: size=160 writesThrough=true captured=false passedTo=DynPlaces.returnsOf#0 DynPlaces.returned#0 DynPlaces.walk#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=DynPlaces.returnsOf#0 DynPlaces.returned#0 DynPlaces.walk#0
   pointer sig: size=352 writesThrough=true captured=true passedTo=FunctionSig.body#0 DynPlaces.returnsOf#1
   stackSites=0 stackLocals=0
   local -6:11 body: Node | null (const)
@@ -4086,7 +4081,7 @@ function DynPlaces.widenParams(this: DynPlaces, sig: FunctionSig): void -> @DynP
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DynPlaces.functionOf
   calls: DynFunction.widen DynPlaces.functionOf
-  pointer this: size=160 writesThrough=false captured=false passedTo=DynPlaces.functionOf#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=DynPlaces.functionOf#0
   pointer sig: size=352 writesThrough=true captured=true passedTo=DynPlaces.functionOf#1
   stackSites=0 stackLocals=0
   local +0:11 owner: DynFunction | null (const)
@@ -4095,8 +4090,8 @@ function DynPlaces.widenParams(this: DynPlaces, sig: FunctionSig): void -> @DynP
 function DynPlaces.settleParams(this: DynPlaces): void -> @DynPlaces.settleParams [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: DynPlaces.functionOf StringMap.get copiedBody nish_panic_index nish_panic_overflow nish_str_eq
-  pointer this: size=160 writesThrough=false captured=false passedTo=DynPlaces.functionOf#0
+  calls: DynPlaces.functionOf StringMap.get nish_panic_index nish_panic_overflow
+  pointer this: size=152 writesThrough=false captured=false passedTo=DynPlaces.functionOf#0
   stackSites=0 stackLocals=0
   local -4:16 callees: FunctionSig | null[] (const)
   local -3:18 sig: FunctionSig | null (const)
@@ -4106,15 +4101,14 @@ function DynPlaces.settleParams(this: DynPlaces): void -> @DynPlaces.settleParam
   local +6:13 owner: DynFunction (const)
   local +7:13 sig: FunctionSig (const)
   local +8:13 known: boolean (const)
-  callee +12:10 copiedBody -> @copiedBody
-  local +15:13 alone: boolean (const)
-  callee +15:45 StringMap.get -> @StringMap.get
-  local +16:18 place: DynPlace (const)
+  local +10:13 alone: boolean (const)
+  callee +10:45 StringMap.get -> @StringMap.get
+  local +11:18 place: DynPlace (const)
 function DynPlaces.solve(this: DynPlaces): void -> @DynPlaces.solve [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DynPlace.union
   calls: DynPlace.union nish_panic_index
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 moved: boolean (let)
   local +3:11 e: i32 (let)
@@ -4123,7 +4117,7 @@ function DynPlaces.receiver(this: DynPlaces, callees: FunctionSig | null[], call
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DynPlaces.tableIndex
   calls: DynPlace.narrow DynPlaces.tableIndex StringMap.get nish_panic_index nish_str_concat nish_str_from_i32
-  pointer this: size=160 writesThrough=false captured=false passedTo=DynPlaces.tableIndex#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=DynPlaces.tableIndex#0
   pointer callees: size=0 writesThrough=true captured=true passedTo=DynPlaces.tableIndex#1
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4132,9 +4126,9 @@ function DynPlaces.receiver(this: DynPlaces, callees: FunctionSig | null[], call
   callee +0:34 DynPlaces.tableIndex -> @DynPlaces.tableIndex
   callee +1:33 DynPlace.narrow -> @DynPlace.narrow
 function walkDynPlaces(table: TypeTable, modules: RefModule[]): DynPlaces -> @walkDynPlaces [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=160
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=152
   sharedWrite: via DynPlaces.enter
-  calls: DynPlaces.constructor DynPlaces.enter DynPlaces.walkFunction DynPlaces.walkModule DynPlaces.widenParams FunctionSig.definedIn nish_alloc_struct nish_panic_index
+  calls: DynPlaces.constructor DynPlaces.enter DynPlaces.walkFunction DynPlaces.widenParams FunctionSig.definedIn nish_alloc_struct nish_panic_index
   pointer table: size=200 writesThrough=true captured=true passedTo=DynPlaces.constructor#1
   pointer modules: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4142,11 +4136,9 @@ function walkDynPlaces(table: TypeTable, modules: RefModule[]): DynPlaces -> @wa
   callee +0:18 new DynPlaces -> @DynPlaces.constructor
   local +1:7 m: i32 (let)
   local +3:11 program: CheckedProgram (const)
-  callee +4:5 DynPlaces.enter -> @DynPlaces.enter
-  callee +5:5 DynPlaces.walkModule -> @DynPlaces.walkModule
-  local +6:16 sig: FunctionSig (const)
-  callee +8:11 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +9:9 DynPlaces.enter -> @DynPlaces.enter
-  callee +10:9 DynPlaces.walkFunction -> @DynPlaces.walkFunction
-  local +13:16 sig: FunctionSig | null (const)
-  callee +15:9 DynPlaces.widenParams -> @DynPlaces.widenParams
+  local +4:16 sig: FunctionSig (const)
+  callee +6:11 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +7:9 DynPlaces.enter -> @DynPlaces.enter
+  callee +8:9 DynPlaces.walkFunction -> @DynPlaces.walkFunction
+  local +11:16 sig: FunctionSig | null (const)
+  callee +13:9 DynPlaces.widenParams -> @DynPlaces.widenParams

@@ -1144,11 +1144,11 @@ export const emitStrictEquality = (emitter: Emitter, expr: Node): string => {
     )
     return negate ? emitter.fn.emitValue(`xor i1 ${eq}, true`) : eq
   }
-  // `T | null` compares against the literal `null` by pointer; the checker
-  // allows nothing else.
   if (emitter.table.isDyn(type)) {
     return emitDynEquality(emitter, type, lhs, rhs, negate)
   }
+  // `T | null` compares against the literal `null` by pointer; the checker
+  // allows nothing else.
   let opcode = negate ? "icmp ne" : "icmp eq"
   if (emitter.table.fnRefWidth(type) > 0) {
     // WP93 S4: a closure is null when its tag is 0, and the checker lets a

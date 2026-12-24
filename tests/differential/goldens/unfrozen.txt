@@ -324,9 +324,12 @@ cases/dyn_argument_kept added after R6: no rewriter to freeze it with
 cases/dyn_async added after R6: no rewriter to freeze it with
 cases/dyn_eq added after R6: no rewriter to freeze it with
 cases/dyn_eq_one added after R6: no rewriter to freeze it with
+cases/dyn_member_direct added after R6: no rewriter to freeze it with
 cases/dyn_places added after R6: no rewriter to freeze it with
 cases/dyn_places_members added after R6: no rewriter to freeze it with
 cases/dyn_receiver_kept added after R6: no rewriter to freeze it with
+cases/dyn_shared_instance added after R6: no rewriter to freeze it with
+cases/dyn_unfollowed added after R6: no rewriter to freeze it with
 cases/entry_shebang added after R6: no rewriter to freeze it with
 cases/enum_loop_for_update added after R6: no rewriter to freeze it with
 cases/enum_loop_held_several added after R6: no rewriter to freeze it with

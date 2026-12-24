@@ -2,6 +2,8 @@
 // place for their wording, because `src/diagnostics/codes.ts` matches each
 // on a fixed fragment and the guide quotes them.
 
+import { StringSet } from "../../support/map"
+
 /** `Dyn` written with no type argument or with more than one. */
 export const DYN_ARITY: string =
   "`Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>`"
@@ -39,3 +41,33 @@ export const dynAcrossAbi = (what: string, shown: string): string =>
 /** A field read on a `Dyn<I>`: only `I`'s methods are reachable through it. */
 export const dynFieldMessage = (shown: string, name: string): string =>
   `a \`${shown}\` has no field \`${name}\` to read: call one of its interface's methods instead`
+
+/**
+ * The escape-join refusal for a `Dyn<I>` call (§2.5): its set holds `keeper`'s
+ * class, whose method keeps `param`, and `other`'s, whose method does not.
+ * `keeps` is `keepText`'s account of what the keeper does, `via` the
+ * conversion that brought its class to the call.
+ */
+export const dynEscapeJoin = (
+  method: string,
+  shown: string,
+  keeper: string,
+  keeps: string,
+  other: string,
+  param: string,
+  via: string
+): string =>
+  `this call of \`${method}\` through \`${shown}\` can reach \`${keeper}\`, which ${keeps}, and ` +
+  `\`${other}\`, which does not, so whichever class runs, the call would allocate \`${param}\` in the arena; ` +
+  `\`${keeper}\` is in the set through ${via}: call \`${keeper}\` on its own class, or keep that class out of ` +
+  "the `Dyn` this call reads"
+
+/** The warning for a `Dyn<I>` call that passes eight classes (§2.7), naming the conversions that widened it. */
+export const dynWideSet = (method: string, shown: string, count: i32, vias: string[]): string => {
+  const seen = new StringSet()
+  const named = vias.filter((via) => seen.add(via))
+  return (
+    `this call of \`${method}\` through \`${shown}\` can reach ${count} classes, more than eight, so it ` +
+    `branches on a \`switch\` of them where a direct call would not; they came in through ${named.join(", ")}`
+  )
+}

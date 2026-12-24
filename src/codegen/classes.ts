@@ -11,7 +11,9 @@
 // `implements` is the only widening (WP25): `%struct.Square` lists `Shape`'s
 // fields first, so every `Shape` operation works on a `Square` object through
 // one `bitcast`. There is no inheritance and no vtable — a method call
-// resolves to the method of the receiver's own type.
+// resolves to the method of the receiver's own type. A call on a `Dyn<I>` is no
+// exception here: the callee the checker recorded is its dispatcher, an ordinary
+// function that `src/features/dyn` synthesised.
 //
 // The member dispatch that stage0's `src/` spreads over three tables keyed by the
 // receiver's type kind is the `if` chain in `emitPropertyAccess` and

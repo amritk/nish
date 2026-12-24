@@ -17,7 +17,7 @@
 import { CheckedProgram, FunctionSig } from "../../checker/program"
 import { Local, STORAGE_PARAM } from "../../checker/symbols"
 import { TypeTable } from "../../checker/types"
-import { StringMap, StringSet } from "../../support/map"
+import { StringMap } from "../../support/map"
 import { Node, NodeKind } from "../../syntax/nodes"
 import { copiedBody, RefModule } from "../fnrefs/places"
 
@@ -125,11 +125,9 @@ export class DynPlaces {
   /** Each dispatched call's receiver, and its index by `table.node`. */
   receivers: DynPlace[]
   sites: StringMap
-  /** The calls already counted, `table.node`: a body two walks reach is still one entry. */
-  counted: StringSet
   /** Set when a write went to a place the pass could not name: then no place is narrow. */
   lost: boolean
-  // The body being walked: its tables, its function (null for a module's own code) and its module.
+  // The body being walked: its tables, its function and its module.
   types: i32[]
   coercions: i32[]
   nodeLocals: (Local | null)[]
@@ -138,9 +136,9 @@ export class DynPlaces {
   sig: FunctionSig | null
   module: i32
   /**
-   * Whether the places of this body may be narrow. Not in an instantiation
-   * made for a function reference: `shareSetInstances` may later keep one such
-   * body for several, whose places differ.
+   * Whether a call in this body may be narrow. Not in an instantiation made
+   * for a function reference: `shareSetInstances` may later keep one such body
+   * for several, whose calls differ. The stores in it are each instance's own.
    */
   narrowing: boolean
 
@@ -156,7 +154,6 @@ export class DynPlaces {
     this.tables = []
     this.receivers = []
     this.sites = new StringMap()
-    this.counted = new StringSet()
     this.lost = false
     this.types = first.nodeTypes
     this.coercions = first.nodeCoercions
@@ -318,9 +315,7 @@ export class DynPlaces {
     if (owner === null) {
       return
     }
-    if (this.counted.add(`${this.tableAt}.${node.id}`)) {
-      owner.walked = owner.walked + 1
-    }
+    owner.walked = owner.walked + 1
     const args = given.children
     // A method's or constructor's `this` is its parameter 0.
     const self = owner.sig.paramNames.length > 0 && owner.sig.paramNames[0] === "this" ? 1 : 0
@@ -354,7 +349,7 @@ export class DynPlaces {
         // A `for...of` head has no initialiser, so what it binds stays wide.
         if (local !== null && this.localIface(node) >= 0 && node.children[2].kind !== NodeKind.Empty) {
           const place = this.localPlace(local, this.localIface(node))
-          place.known = this.narrowing
+          place.known = true
           this.flow(node.children[2], place)
         }
         break
@@ -421,11 +416,11 @@ export class DynPlaces {
     return i
   }
 
-  enter(program: CheckedProgram, module: i32, sig: FunctionSig | null): void {
+  enter(program: CheckedProgram, module: i32, sig: FunctionSig): void {
     this.module = module
     this.sig = sig
-    this.narrowing = sig === null || !copiedBody(sig)
-    const instance = sig?.instance ?? null
+    this.narrowing = !copiedBody(sig)
+    const instance = sig.instance
     if (instance !== null) {
       this.types = instance.nodeTypes
       this.coercions = instance.nodeCoercions
@@ -440,19 +435,6 @@ export class DynPlaces {
     this.tableAt = this.tableIndex(this.callees)
   }
 
-  /** A module's own code: its classes' field initialisers. A module constant calls nothing. */
-  walkModule(file: Node): void {
-    for (const decl of file.children) {
-      if (decl.kind === NodeKind.Class) {
-        for (const member of decl.children[3].children) {
-          if (member.kind === NodeKind.Field) {
-            this.walk(member.children[2])
-          }
-        }
-      }
-    }
-  }
-
   walkFunction(sig: FunctionSig): void {
     const body = sig.body()
     if (body === null) {
@@ -460,7 +442,7 @@ export class DynPlaces {
     }
     const returns = this.returnsOf(sig)
     if (returns !== null) {
-      returns.known = this.narrowing
+      returns.known = true
     }
     if (body.kind !== NodeKind.Block) {
       this.returned(body)
@@ -490,12 +472,7 @@ export class DynPlaces {
     while (f < this.functions.length) {
       const owner = this.functions[f]
       const sig = owner.sig
-      const known =
-        owner.recorded > 0 &&
-        owner.recorded === owner.walked &&
-        !sig.lifted &&
-        !copiedBody(sig) &&
-        sig.name !== ""
+      const known = owner.recorded > 0 && owner.recorded === owner.walked
       // Two signatures of one symbol are one body, called through both.
       const alone = this.sameName[f] < 0 && this.byName.get(sig.name, -1) === f
       for (const place of owner.places) {
@@ -535,8 +512,6 @@ export const walkDynPlaces = (table: TypeTable, modules: RefModule[]): DynPlaces
   let m = 0
   while (m < modules.length) {
     const program = modules[m].program
-    places.enter(program, m, null)
-    places.walkModule(modules[m].file)
     for (const sig of program.functions) {
       // A function is walked by the module that defines it, in its own tables.
       if (sig.definedIn(program.source) && !sig.dispatcher) {

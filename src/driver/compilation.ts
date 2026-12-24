@@ -58,10 +58,12 @@ import { RefModule, resolveReferences } from "../features/fnrefs/places"
 import {
   closureCompareMessage,
   escapeJoinMessage,
+  keepText,
   refuseHostReferences,
   WIDE_SET,
   wideSetMessage,
 } from "../features/fnrefs/fnrefs"
+import { dynEscapeJoin, dynWideSet } from "../features/dyn/messages"
 import {
   analyzeFunctions,
   AnalysisUnit,
@@ -3782,7 +3784,10 @@ export class Compilation {
       let s = 0
       while (s < program.refSites.length) {
         const call = program.refSites[s]
-        const members = program.refSiteDispatchers[s].refMembers
+        const dispatcher = program.refSiteDispatchers[s]
+        const members = dispatcher.refMembers
+        // A `Dyn<I>` call is named by its method and its type, not as a function value.
+        const dyn = dispatcher.dynDispatcher ? this.table.typeName(dispatcher.paramTypes[0]) : ""
         const via = program.refSiteVia[s]
         const shown = program.refSiteShown[s]
         let atNode = call
@@ -3835,14 +3840,27 @@ export class Compilation {
             k = k + 1
           }
           if (keeperSig !== null && otherSig !== null && keeper >= 0 && keeper < via.length) {
-            const message = escapeJoinMessage(
-              shown,
-              keeperSig.sourceName,
-              otherSig.sourceName,
-              keeperSig.paramNames[i],
-              passedOnlyTo(facts.get(keeperSig.name), keeperSig.paramNames[i]),
-              via[keeper]
-            )
+            const param = keeperSig.paramNames[i]
+            const passedTo = passedOnlyTo(facts.get(keeperSig.name), param)
+            const message =
+              dyn !== ""
+                ? dynEscapeJoin(
+                    call.children[0].text,
+                    dyn,
+                    keeperSig.sourceName,
+                    keepText(param, passedTo),
+                    otherSig.sourceName,
+                    param,
+                    via[keeper]
+                  )
+                : escapeJoinMessage(
+                    shown,
+                    keeperSig.sourceName,
+                    otherSig.sourceName,
+                    param,
+                    passedTo,
+                    via[keeper]
+                  )
             this.sink.report(atSource, atNode.start, atNode.end, message)
             refused = true
           }
@@ -3853,7 +3871,9 @@ export class Compilation {
             atSource,
             atNode.start,
             atNode.end,
-            wideSetMessage(shown, members.length, via)
+            dyn !== ""
+              ? dynWideSet(call.children[0].text, dyn, members.length, via)
+              : wideSetMessage(shown, members.length, via)
           )
         }
         s = s + 1

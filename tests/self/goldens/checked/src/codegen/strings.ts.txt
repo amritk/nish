@@ -68,6 +68,16 @@ function map<CaptureSlot, i32, (slot) => ...>(xs: readonly CaptureSlot[], f: voi
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (slot) => ... -> @capturedHolder$arrow0
+function filter<string, (via) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.17.dynWideSet$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: dynWideSet$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: string (const)
+  callee +4:9 (via) => ... -> @dynWideSet$arrow0
 function every<Node, (arg) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.every$$Node$fn.27.evaluatedInitializer$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: evaluatedInitializer$arrow0
@@ -4606,8 +4616,8 @@ function emitStrictEquality(emitter: Emitter, expr: Node): string -> @emitStrict
   callee +5:16 IRFunction.emitValue -> @IRFunction.emitValue
   callee +6:26 Emitter.useRuntime -> @Emitter.useRuntime
   callee +8:21 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +12:7 TypeTable.isDyn -> @TypeTable.isDyn
-  callee +13:12 emitDynEquality -> @emitDynEquality
+  callee +10:7 TypeTable.isDyn -> @TypeTable.isDyn
+  callee +11:12 emitDynEquality -> @emitDynEquality
   local +15:7 opcode: string (let)
   callee +16:7 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
   local +19:11 left: string (const)

@@ -35453,6 +35453,33 @@ const DECLARED = [
     changelog: "gzip header and text replacement cost",
     why: "a case new in this change: it sets `decodeContent` on `HttpOptions`, which the reference's nish/net/fetch does not have, so only the candidate compiles it",
   },
+  // WP60 S2: every program that imports `Dyn`, from `nish:dyn`, a module new in this change.
+  ...[
+    "docs/cookbook/dyn-dispatch.ts",
+    "tests/cases/dbg_dyn.ts",
+    "tests/cases/dyn_argument_kept.ts",
+    "tests/cases/dyn_async.ts",
+    "tests/cases/dyn_builder_header.ts",
+    "tests/cases/dyn_call.ts",
+    "tests/cases/dyn_eq.ts",
+    "tests/cases/dyn_eq_one.ts",
+    "tests/cases/dyn_escape_a.ts",
+    "tests/cases/dyn_escape_c.ts",
+    "tests/cases/dyn_escape_elsewhere.ts",
+    "tests/cases/dyn_member_direct.ts",
+    "tests/cases/dyn_places.ts",
+    "tests/cases/dyn_places_members.ts",
+    "tests/cases/dyn_receiver_kept.ts",
+    "tests/cases/dyn_return.ts",
+    "tests/cases/dyn_set_of_one.ts",
+    "tests/cases/dyn_shared_instance.ts",
+    "tests/cases/dyn_unfollowed.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "Dyn of an interface in locals, parameters, returns and calls",
+    why: "a program new in this change: it imports `nish:dyn`, a module the reference does not have, so only the candidate compiles it",
+  })),
   // std/regex.ts: `Regex.vm` takes the end the search found as its last parameter, where the reference's takes a boolean,
   // and `Regex` counts its visits, so the class has one more field and `addThread` writes it.
   {

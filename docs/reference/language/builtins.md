@@ -34,6 +34,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:async`](../nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](../nish-simd.md) | sixteen-byte vectors |
 | [`nish:panic`](../nish-panic.md) | a panic for misuse, allowed by default |
+| [`nish:dyn`](../nish-dyn.md) | `Dyn<I>`, a class instance chosen at run time |
 
 **[`nish:fs`](../nish-fs.md)** exports `readFileSync`,
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,

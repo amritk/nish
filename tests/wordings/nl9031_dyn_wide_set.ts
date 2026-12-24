@@ -1,4 +1,4 @@
-// NL9017: a call through a `Dyn<I>` whose set holds more than eight classes
+// NL9031: a call through a `Dyn<I>` whose set holds more than eight classes
 // chooses among them at run time where a direct call would not.
 import { Dyn } from "nish:dyn";
 
