@@ -2,7 +2,7 @@
 
 A Nish module in a page keeps its state in its own memory. The page can call
 the module to read that state, but nothing tells it when a call has changed
-it. The `store` option of [`nish/vite`](interop.md#in-a-browser) does: it makes
+it. The `store` option of [`nish/vite`](interop.md#building-with-vite) does: it makes
 the module a store that a page subscribes to, and React, Vue, Solid and Svelte
 each render from it.
 
@@ -30,7 +30,7 @@ export const increment = (): void => {
 ```
 
 Name it in `entries`, as for any module `nish/vite` builds
-([one Nish file each](interop.md#in-a-browser)), and again under `store`:
+([one Nish file each](interop.md#building-with-vite)), and again under `store`:
 
 ```js vite.config.js
 import nish from "nish/vite";
@@ -77,9 +77,12 @@ anything. The list is required, and may be empty.
 
 **The plugin believes the list.** It does not check that a listed export only
 reads. If you list one that writes, its calls change the state and tell
-nobody, and the page goes stale with no error. When you are not sure, leave the
-export out: the cost is a render that was not needed, or an error that names
-the export.
+nobody, and the page goes stale with no error.
+
+**Read the store in a render only through `useNish`, `createNish` or Svelte's
+`derived`**, as the sections below do. An export missing from `readOnly` counts
+as a write, and a render that calls one directly can fail with an error from
+the framework, or render without end.
 
 ## React
 
@@ -101,8 +104,8 @@ time. A server render reads the store as it is at that moment.
 
 ## Vue
 
-`nish/vue` works with Vue 3. `useNish` returns a read-only ref. Call it in a
-component's setup:
+`nish/vue` works with Vue 3. `useNish` returns a ref, which its type
+makes read-only: do not assign to it. Call it in a component's setup:
 
 ```vue src/Counter.vue
 <script setup>
@@ -173,6 +176,10 @@ Svelte needs no binding: the store follows Svelte's own store contract, so
 <button onclick={() => counter.increment()}>{$count}</button>
 ```
 
+Do not write `{$counter.count()}` in the markup. If `count` is missing from
+`readOnly`, that is a write during a render, and Svelte 5 can stop with its own
+`state_unsafe_mutation` error, which does not name the export.
+
 ## TypeScript
 
 TypeScript reads `counter.ts` itself, which has no default export. In a
@@ -190,8 +197,10 @@ Pass `counter` to `useNish` or `createNish` as above.
 ## Rules
 
 - **A subscriber only reads.** While subscribers are being told of a change, a
-  call to an export that writes throws. So does a call to one from the
-  function you give `useNish` or `createNish`.
+  call to an export that writes throws, and the write does not happen.
+- **The function you give `useNish` or `createNish` only reads.** If it calls an
+  export that writes, the binding throws, but the write may already have
+  happened.
 - **Only calls to exports are seen.** A write through a view of the module's
   memory tells nobody.
 - **A write that throws still tells.** The subscribers run, and then the error
@@ -245,8 +254,8 @@ counts as a write:
 nish/vite: `increment` was called while the store's subscribers were being told of a change. If it only reads, name it in the entry's `readOnly`; if it writes, call it after they return.
 ```
 
-The function given to `useNish` or `createNish` did. The first word names your
-binding:
+The function given to `useNish` or `createNish` called one, and the call may
+already have run. The first word names your binding:
 
 ```log
 nish/react: `read` called an export that counts as a write. Name the exports it calls in the entry's `readOnly`.
