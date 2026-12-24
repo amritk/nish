@@ -360,11 +360,13 @@ emit-ts differential holds that subset to the same lines. The reference for each
 **A dotted type is a class.** `let d: Temporal.PlainDate` names the class
 `PlainDate`, in an annotation, a parameter, a return type or an array's element
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
-two spellings are the same type. A class name is still program-wide, so a
-program that declares its own `PlainDate` and uses the global does not compile:
-the error is that `PlainDate` is declared in two packages, and it points at
-`std/temporal.ts`'s declaration, not the program's, as it does for a program
-that imports `nish/temporal`.
+two spellings are the same type. A module that declares a private `PlainDate` of
+its own keeps it, and `Temporal.PlainDate` is still the library's
+(`tests/link/temporal_global_own_class`). An *exported* one, or any under
+`--no-strict-exports`, does not compile beside the global: the error is that
+`PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
+declaration, not the program's, as it does for a program that imports
+`nish/temporal`.
 
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
@@ -5035,10 +5037,11 @@ and every decision below are [wp32-map.md](https://github.com/amritk/nish/blob/m
   `Map` refuses a type parameter of that name with
   `` `Map` is generic: it must be written with its type arguments ``
   (`tests/cases/reject_map_type_param_beside_global`), where `tsc` would
-  shadow it. A class name is program-wide, though, so a
-  program in which one module declares `Map` and another names the global is
-  refused at the declaration:
-  `` `Map` is declared here and main.ts uses the global `Map`; a class or interface name is program-wide, so one program cannot have both ``
+  shadow it. A module may keep a private `Map` while another names the global
+  (`tests/link/map_private_beside_global`). An exported one, or any under
+  `--no-strict-exports`, would share the global's symbol and is refused at the
+  declaration:
+  `` `Map` is declared here and main.ts uses the global `Map`; only a private class or interface, under `--strict-exports`, may share a global one's name ``
   (`tests/link/map_clash`, NL3030).
 - **Interop**: `--emit-header` declares an instance as an opaque struct,
   `typedef struct nish_gen_Map_str_i32 nish_gen_Map_str_i32;`, so a C host can

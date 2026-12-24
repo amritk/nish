@@ -931,7 +931,7 @@ class CalleeEffects {
       const coerced = coercions[call.id]
       const type = coerced >= 0 ? coerced : types[call.id]
       if (type >= 0 && this.table.isStruct(type)) {
-        const info = this.program.struct(this.table.nameOf(type))
+        const info = this.program.structByType(type)
         if (info !== null) {
           sig = info.ctor
         }
