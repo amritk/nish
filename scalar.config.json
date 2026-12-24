@@ -1490,6 +1490,21 @@
                           ]
                         }
                       },
+                      "/json-recover": {
+                        "type": "page",
+                        "title": "json-recover",
+                        "filepath": "docs/reference/json-recover.md",
+                        "head": {
+                          "title": "json-recover · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-recover" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-recover"
+                            }
+                          ]
+                        }
+                      },
                       "/json-tokenizer": {
                         "type": "page",
                         "title": "json-tokenizer",

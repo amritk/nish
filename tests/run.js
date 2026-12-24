@@ -72864,6 +72864,187 @@ if (selects("gfx-page-scope")) {
   }
 }
 
+// What a golden cannot show of `nish/json-recover`: its errors and its partial
+// trees come from jsonc-parser. Every error and every value of
+// `tests/json-recover/` has to be what jsonc-parser 2.2 made of the document,
+// driven as `@stoplight/json` drives it, with comments accepted and refused,
+// natively, under Node and in the `--emit-ts` output.
+// `scripts/gen-json-recover.mjs` recorded those, so nothing here installs a
+// parser.
+if (selects("std_json_recover")) {
+  const at = (name) => pathToFileURL(path.join(root, "tests", "json-recover", name)).href
+  const { documents } = await import(at("corpus.mjs"))
+  const { MODES, asEmitted, documentArguments, readFixture, recoverProblems } = await import(at("compare.mjs"))
+  const fixture = path.join(root, "tests", "json-recover", "recovered.json")
+  const recorded = readFixture(fs.existsSync(fixture) ? fs.readFileSync(fixture, "utf8") : "")
+  const entry = path.join(linkDir, "std_json_recover", "reference.ts")
+  const outDir = path.join(buildDir, "link", "std_json_recover_reference") + path.sep
+  fs.rmSync(outDir, { recursive: true, force: true })
+  const args = documentArguments(recorded)
+  const held = (where, run, answers = recorded) => {
+    for (const mode of MODES) {
+      const ran = run([mode, ...args])
+      const problems = ran.status === 0 ? recoverProblems(documents, answers, mode, ran.stdout) : [shown(ran)]
+      check(
+        `link/std_json_recover: every error and value read from tests/json-recover, ${mode === "strict" ? "comments refused" : "comments accepted"}, is jsonc-parser's, ${where}`,
+        problems.length === 0,
+        problems.join("\n")
+      )
+    }
+  }
+  // `-e` has no script path, and `process.argv[0]` is one: the entry stands in.
+  held("under Node", (given) => runUnderPrelude(entry, [entry, ...given], "main", { timeout: 60_000 }))
+  if (HAS_CLANG) {
+    const app = path.join(outDir, "app")
+    const built = spawnNish([entry, "-o", outDir, "--link", app, ...linkProfile("std_json_recover")], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300_000,
+    })
+    held("natively", (given) =>
+      built.status === 0 ? spawnSync(app, given, { encoding: "utf8", timeout: 60_000 }) : built
+    )
+  } else {
+    skip("skipped: link/std_json_recover: no clang, so reference.ts is not built natively")
+  }
+  // The `--emit-ts` output reads a string as text, not as one unit per byte, so
+  // a byte that goes through a string there has to be part of a whole character.
+  const emitted = spawnNish([entry, "--emit-ts", path.join(outDir, "ts"), ...linkProfile("std_json_recover")], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  held(
+    "in the --emit-ts output",
+    (given) =>
+      emitted.status === 0
+        ? spawnSync("node", [...emitTsNodeFlags, path.join(outDir, "ts", "entry.ts"), ...given], {
+            encoding: "utf8",
+            timeout: 60_000,
+          })
+        : emitted,
+    asEmitted(recorded)
+  )
+  // The documents whose answer is known to differ from jsonc-parser's as it
+  // stands are recorded with the difference, so there have to be some.
+  for (const kind of ["quirk", "past"]) {
+    check(
+      `link/std_json_recover: the corpus holds documents marked ${kind}`,
+      recorded.documents.some((one) => one[kind] === true)
+    )
+  }
+  // The comparison has to be able to fail: each of these is one thing wrong
+  // with an otherwise right run, and the message that must name it.
+  const one = {
+    name: "one",
+    text: '{"é":[1,]}//',
+    errors: [["ValueExpected", 8, 1]],
+    strict: [
+      ["ValueExpected", 8, 1],
+      ["InvalidCommentToken", 10, 2],
+    ],
+    rows: [
+      [[], 0, 10, "{"],
+      [["é"], 5, 9, "[", 1, 4],
+      [["é", 0], 6, 7, "n1"],
+    ],
+  }
+  const right = "document tree\nerror ValueExpected 9 10\n$ { 0 11\n$/kc3a9 [ 6 10 1 5\n$/kc3a9/i0 n1 7 8\n"
+  const compared = (output, { of = [one], recorded: against = of, mode = "comments" } = {}) =>
+    recoverProblems(of, { documents: against }, mode, output).join("\n")
+  const stale = "recovered.json is not of corpus.mjs's documents: run node scripts/gen-json-recover.mjs"
+  const unreadable = (text) =>
+    recoverProblems([one], readFixture(text), "comments", "document none\n").join("\n").split("\n")[0]
+  const strictRight = right.replace("9 10\n", "9 10\nerror InvalidCommentToken 11 13\n")
+  const wrong = [
+    ["a right run", compared(right), ""],
+    ["a right run with comments refused", compared(strictRight, { mode: "strict" }), ""],
+    [
+      "a comment not reported",
+      compared(right, { mode: "strict" }),
+      'one: Nish "$ { 0 10", jsonc-parser "error InvalidCommentToken 10 12"',
+    ],
+    [
+      "an error at another place",
+      compared(right.replace("9 10", "8 10")),
+      'one: Nish "error ValueExpected 7 9", jsonc-parser "error ValueExpected 8 9"',
+    ],
+    [
+      "another error",
+      compared(right.replace("ValueExpected", "CommaExpected")),
+      'one: Nish "error CommaExpected 8 9", jsonc-parser "error ValueExpected 8 9"',
+    ],
+    [
+      "an error not reported",
+      compared(right.replace("error ValueExpected 9 10\n", "")),
+      'one: Nish "$ { 0 10", jsonc-parser "error ValueExpected 8 9"',
+    ],
+    [
+      "a run that ends at the first error",
+      compared("document tree\nerror ValueExpected 9 10\n"),
+      'one: Nish "nothing", jsonc-parser "$ { 0 10"',
+    ],
+    [
+      "a key at another place",
+      compared(right.replace(" 1 5", " 2 5")),
+      'one: Nish "$/kc3a9 [ 5 9 2 4", jsonc-parser "$/kc3a9 [ 5 9 1 4"',
+    ],
+    [
+      "an offset inside a character",
+      compared(right.replace(" 1 5", " 3 5")),
+      'one: Nish "$/kc3a9 [ 5 9 byte-3-inside-a-character 4", jsonc-parser "$/kc3a9 [ 5 9 1 4"',
+    ],
+    [
+      "another value",
+      compared(right.replace("n1", "n2")),
+      'one: Nish "$/kc3a9/i0 n2 6 7", jsonc-parser "$/kc3a9/i0 n1 6 7"',
+    ],
+    ["a number written another way", compared(right.replace("n1", "n1.0")), ""],
+    [
+      "a value not printed",
+      compared(right.replace("$/kc3a9/i0 n1 7 8\n", "")),
+      'one: Nish "nothing", jsonc-parser "$/kc3a9/i0 n1 6 7"',
+    ],
+    [
+      "a value not recorded",
+      compared(`${right}$/i0 n1 7 8\n`),
+      'one: Nish "$/i0 n1 6 7", jsonc-parser "nothing"',
+    ],
+    [
+      "a refused document",
+      compared("document -67\n").split("\n")[0],
+      'one: Nish "-67", jsonc-parser "tree"',
+    ],
+    [
+      "a document not printed",
+      compared(""),
+      '0 documents printed, 1 recorded\none: Nish "nothing", jsonc-parser "tree"',
+    ],
+    ["an empty corpus and fixture", compared("", { of: [] }), stale],
+    ["a fixture of another corpus", compared("", { recorded: [] }), stale],
+    ["a fixture that is missing", unreadable(""), stale],
+    ["a fixture with no documents", unreadable("{}"), stale],
+    ["a fixture whose document has no rows", unreadable('{"documents":[{"name":"one","text":"1"}]}'), stale],
+    [
+      "a fixture with an error that is not a list",
+      unreadable('{"documents":[{"name":"one","text":"1","errors":[null],"rows":[]}]}'),
+      stale,
+    ],
+    [
+      "a character of two units",
+      compared("document tree\n$ sf09f9880 0 6\n", {
+        of: [{ name: "two", text: '"\u{1f600}"', errors: [], rows: [[[], 0, 4, "s\u{1f600}"]] }],
+      }),
+      "",
+    ],
+  ].filter(([, got, want]) => got !== want)
+  check(
+    "link/std_json_recover: the comparison with jsonc-parser reports a moved, missing, extra or other error or value, a refused document and an empty or unreadable fixture",
+    wrong.length === 0,
+    wrong.map(([what, got, want]) => `${what}\n  want ${want}\n  got  ${got}`).join("\n")
+  )
+}
+
 // --- the credential store on a macOS Keychain (WP77 S2) ---
 // CI's `macos-keychain` job runs this section and fails on any SKIP. The
 // keychain is a file of the check's own, named by path in every command, so
