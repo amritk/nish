@@ -3443,7 +3443,7 @@ function JwtVerifier.verify(this: JwtVerifier, key: JwtKey, src: u8[], off: i32,
   sharedWrite: via nish.JwtVerifier.clearClaims
   escaping: now off
   calls: nish.JwtVerifier.checkClaims nish.JwtVerifier.checkHeader nish.JwtVerifier.clearClaims nish.hmacKeyedVerify nish.jwtClamp nish.jwtDecode nish.jwtIsHmac nish.jwtSignatureSize nish.jwtVerifyPublic
-  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JwtVerifier.clearClaims#0 nish.JwtVerifier.checkHeader#0 nish.JwtVerifier.checkClaims#0
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JwtVerifier.clearClaims#0 nish.JwtVerifier.checkHeader#0 nish.JwtVerifier.checkClaims#0 nish.JwtVerifier.clearClaims#0
   pointer key: size=40 writesThrough=false captured=false passedTo=nish.JwtVerifier.checkHeader#1 nish.jwtSignatureSize#0 nish.jwtVerifyPublic#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.jwtDecode#0 nish.jwtDecode#0 nish.hmacKeyedVerify#1 nish.jwtVerifyPublic#1 nish.jwtDecode#0
   stackSites=0 stackLocals=0
@@ -3471,8 +3471,10 @@ function JwtVerifier.verify(this: JwtVerifier, key: JwtKey, src: u8[], off: i32,
   local +56:11 claims: u8[] (const)
   local +57:11 claimsLen: i32 (const)
   callee +57:28 jwtDecode -> @nish.jwtDecode
-  callee +66:12 JwtVerifier.checkClaims -> @nish.JwtVerifier.checkClaims
-  callee +66:40 jwtClamp -> @nish.jwtClamp
+  local +66:11 code: i32 (const)
+  callee +66:23 JwtVerifier.checkClaims -> @nish.JwtVerifier.checkClaims
+  callee +66:51 jwtClamp -> @nish.jwtClamp
+  callee +68:7 JwtVerifier.clearClaims -> @nish.JwtVerifier.clearClaims
 function JwtVerifier.checkHeader(this: JwtVerifier, key: JwtKey, len: i32): i32 -> @nish.JwtVerifier.checkHeader [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JwtJson.reset

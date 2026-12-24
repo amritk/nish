@@ -819,7 +819,7 @@ class PgConfig
 | `minIterations: i32` | The fewest SCRAM iterations accepted; 4096 is PostgreSQL's default and RFC 7677's floor. |
 | `options: string` | The startup `options` parameter (`-c name=value ...`); empty sends none. |
 | `pack: boolean` | Read by `PgPool` only: whether `dispatch()` packs requests onto the first ready connection with room, filling it to `maxInFlight` before the next, rather than spreading them over every connection, fewest in flight first. Fewer connections in use send fuller writes, fewer packets, which pays on a lossy link to the server; a connection is still wanted only once every ready one is full. |
-| `tls: i32` | Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE` or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target, and a target made from a URL may ask for at least one of them (`PgTarget.tls`). |
+| `tls: i32` | Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE` or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. The carrier refuses a value below the target's own minimum, `PgTarget.tls`, set by a URL's `sslmode`. |
 | `tlsRootsPath: string` | Read by the carrier only, under `PG_TLS_VERIFY_FULL`: a PEM file of the roots to trust; empty means the system's store. |
 | `tlsServerName: string` | Read by the carrier only: the name the server's certificate must carry, and the SNI sent; empty means the target's host. |
 | `user: string` | The role to connect as; required. |

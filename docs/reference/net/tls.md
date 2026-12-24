@@ -203,9 +203,9 @@ resumes with a session ticket in `psk_dhe_ke` mode (RFC 8446 §2.2, §4.2.11)
 and issues one after each handshake. The ticket keys and the strike register
 are the program's, lent to each call and never kept: a ClientHello that
 offers a ticket stops at `TLS_STATE_WAIT_TICKET`, and `resume` reads the
-identities in the client's order, verifies the binder of the one it selects,
-records its id, and answers a resumed flight — or a full handshake when no
-identity can be used (`docs/security/tls.md`, "Resumption").
+first `TLS_SERVER_MAX_IDENTITIES` identities in the client's order, verifies
+the binder of the one it selects, records its id, and answers a resumed flight,
+or a full handshake when none can be used (`docs/security/tls.md`, "Resumption").
 
 Once connected, `issue` writes one NewSessionTicket at the Application level.
 Sealing draws the ticket's nonce and `issue` the `ticket_age_add` from the
