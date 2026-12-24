@@ -123,6 +123,7 @@ import {
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
 import { blockingStdio } from "./stdio.js"
+import { placeOf, suiteSource, suiteStatements } from "./suite-source.js"
 const require = createRequire(import.meta.url)
 
 // Before the first line is printed: a non-blocking pipe queues what the
@@ -131,6 +132,8 @@ const require = createRequire(import.meta.url)
 blockingStdio()
 
 const root = path.resolve(import.meta.dirname, "..")
+/** The suite's own source, for the checks that read it (`tests/suite-source.js`). */
+const SUITE = suiteSource(root)
 /**
  * Every module of the compiler, as a path under `src/` with `/` separators
  * (`checker/checker.ts`), sorted. `src/` is grouped into domain folders, so a
@@ -1717,8 +1720,8 @@ if (SHARD === 1) {
 // names a case's `.ll` under `buildDir` (the accessors above are handed it as
 // `dir`); a section that compiles a case itself writes it under a name of its own.
 if (SHARD === 1) {
-  const source = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8").split("\n")
-  const byHand = source.flatMap((line, at) => {
+  const lines = SUITE.files.flatMap(({ name, text }) => text.split("\n").map((line, at) => ({ line, place: `${name}:${at + 1}` })))
+  const byHand = lines.flatMap(({ line, place }) => {
     // A file name that is one computed value plus `.ll` (whatever the value
     // is called) may be a case's, so it counts; a literal counts when it
     // names a case.
@@ -1726,7 +1729,7 @@ if (SHARD === 1) {
     const literal = [...line.matchAll(/path\.join\(buildDir, "([a-z0-9_]+)\.ll"\)/g)].some(([, name]) =>
       fs.existsSync(path.join(casesDir, `${name}.ts`))
     )
-    return computed || literal ? [{ line: at + 1, text: line.trim() }] : []
+    return computed || literal ? [{ place, text: line.trim() }] : []
   })
   // runCase's output and perf_clamp_quiet's own compile: each names exactly
   // one site.
@@ -1736,7 +1739,7 @@ if (SHARD === 1) {
   check(
     `cases: every later reader of a golden case's .ll goes through caseLl (${byHand.length} sites allowed by name)`,
     stray.length === 0 && counts.every((n) => n === 1),
-    stray.map(({ line, text }) => `tests/run.js:${line}: ${text}`).join("\n") ||
+    stray.map(({ place, text }) => `${place}: ${text}`).join("\n") ||
       allowed.map((start, i) => `${counts[i]}x ${start}`).join("\n")
   )
 }
@@ -37802,7 +37805,7 @@ if (dealtHere("releaseChecks")) {
         JSON.stringify(withAllowPanics(without, optOutRun)) === JSON.stringify(["run", "examples/term-probe.ts", ALLOW_PANICS]),
       JSON.stringify(unchanged.filter((args) => withAllowPanics(listing, args) !== args)) + JSON.stringify(added)
     )
-    // Every compile in this file goes through the helper (or `panicScope`, the
+    // Every compile in the suite goes through the helper (or `panicScope`, the
     // link harness's wrapper that keeps a `strict` program strict), or says on
     // the line directly above why it stays strict: a raw compile of a case would build
     // it strict the day the default flips. A call counts as a compile when it
@@ -37811,7 +37814,6 @@ if (dealtHere("releaseChecks")) {
     // any other program, under any variable name, with a compile's arguments
     // (a `.ts` file, `-o` or `--link`). The tools the suite drives that are not
     // a Nish compiler (node, the shell, clang and LLVM, git, ...) are not.
-    const self = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
     const anyCall = /\b(?:spawnSync|spawnAsync|execFileSync|execFile|spawn)\(/g
     const isCompiler = /^(?:NISH|compiler|"nish")$/
     const notACompiler =
@@ -37819,26 +37821,26 @@ if (dealtHere("releaseChecks")) {
     const compileShape = /\.ts["`'\]]|"--link"|"-o"/
     // A call's arguments, to its closing parenthesis, split at its top-level
     // commas; a quoted string is opaque, so a bracket inside one is not counted.
-    const callArgs = (from) => {
+    const callArgs = (source, from) => {
       const parts = []
       let depth = 0
       let start = from
-      for (let i = from; i < self.length && i < from + 4000; i++) {
-        const c = self[i]
+      for (let i = from; i < source.length && i < from + 4000; i++) {
+        const c = source[i]
         if (c === '"' || c === "'" || c === "`") {
-          for (i++; i < self.length && self[i] !== c; i++) {
-            if (self[i] === "\\") i++
+          for (i++; i < source.length && source[i] !== c; i++) {
+            if (source[i] === "\\") i++
           }
         } else if (c === "(" || c === "[" || c === "{") {
           depth++
         } else if (c === ")" || c === "]" || c === "}") {
           if (depth === 0) {
-            parts.push(self.slice(start, i).trim())
+            parts.push(source.slice(start, i).trim())
             return parts
           }
           depth--
         } else if (c === "," && depth === 0) {
-          parts.push(self.slice(start, i).trim())
+          parts.push(source.slice(start, i).trim())
           start = i + 1
         }
       }
@@ -37846,21 +37848,22 @@ if (dealtHere("releaseChecks")) {
     }
     const unrouted = []
     let strictCalls = 0
-    for (const m of self.matchAll(anyCall)) {
-      const [first = "", second = ""] = callArgs(m.index + m[0].length)
+    const calls = SUITE.files.flatMap(({ name, text }) => [...text.matchAll(anyCall)].map((m) => ({ m, name, text })))
+    for (const { m, name, text } of calls) {
+      const [first = "", second = ""] = callArgs(text, m.index + m[0].length)
       const compiles = isCompiler.test(first) || (!notACompiler.test(first) && compileShape.test(second))
       if (!compiles || second.startsWith("withAllowPanics(") || second.startsWith("panicScope(")) {
         continue
       }
-      const before = self.slice(0, m.index).split("\n")
+      const before = text.slice(0, m.index).split("\n")
       if (/\/\/ strict: \S/.test(`${before.at(-2)}\n${before.at(-1)}`)) {
         strictCalls++
       } else {
-        unrouted.push(`tests/run.js:${before.length} ${first}`)
+        unrouted.push(`${name}:${before.length} ${first}`)
       }
     }
     check(
-      "allow-panics: every compile in tests/run.js, under any variable name, goes through withAllowPanics or says why it stays strict",
+      "allow-panics: every compile in the suite, under any variable name, goes through withAllowPanics or says why it stays strict",
       strictCalls > 0 && unrouted.length === 0,
       `route these through spawnNish or withAllowPanics, or mark one \`// strict: <why>\` on the line directly above:\n${unrouted.join("\n")}`
     )
@@ -55808,7 +55811,8 @@ if (SHARD > 1) {
 }
 
 /**
- * What is wrong with the way the text of this file deals its sections: each
+ * What is wrong with the way the suite's source deals its sections, given its
+ * top-level statements in run order (`suiteStatements`): each
  * line names a section that would run in no shard or in more than one. Every
  * shard's run is green when a section is in none of them, so the text is the
  * only place to see it. A section is a top-level statement that is not a
@@ -55839,23 +55843,21 @@ if (SHARD > 1) {
  *
  * `early` holds the problems before the delegation, `late` the rest.
  */
-const dealProblems = (text) => {
+const dealProblems = (statements) => {
   const ts = require("typescript")
-  const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
   const late = []
   const early = []
-  const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
   const conjuncts = (node) => {
     const inner = ts.skipParentheses(node)
     return ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
       ? [...conjuncts(inner.left), ...conjuncts(inner.right)]
       : [inner]
   }
-  const isDealt = (node) => ts.isCallExpression(node) && node.expression.getText(file) === "dealtHere"
+  const isDealt = (node) => ts.isCallExpression(node) && node.expression.getText() === "dealtHere"
   const isDeclaration = (node) =>
     ts.isVariableStatement(node) || ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isImportDeclaration(node)
 
-  const isCheck = (node) => ts.isCallExpression(node) && ["check", "skip"].includes(node.expression.getText(file))
+  const isCheck = (node) => ts.isCallExpression(node) && ["check", "skip"].includes(node.expression.getText())
   /** A name in an expression, so not `env.SHARD` or the key of `{ SHARD: "1/9" }`. */
   const isRead = (node, names) =>
     ts.isIdentifier(node) &&
@@ -55878,23 +55880,23 @@ const dealProblems = (text) => {
   }
 
   const tableOf = (name) =>
-    file.statements
+    statements
       .filter(ts.isVariableStatement)
       .flatMap((s) => [...s.declarationList.declarations])
-      .find((d) => d.name.getText(file) === name)?.initializer?.properties ?? []
+      .find((d) => d.name.getText() === name)?.initializer?.properties ?? []
   const keys = new Map()
   const names = new Set()
   for (const entry of tableOf("DEALT_SECTIONS")) {
-    const key = entry.name.getText(file)
-    const name = entry.initializer.properties.find((p) => p.name.getText(file) === "name")?.initializer.getText(file)
+    const key = entry.name.getText()
+    const name = entry.initializer.properties.find((p) => p.name.getText() === "name")?.initializer.getText()
     if (keys.has(key) || names.has(name)) {
-      late.push(`${at(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
+      late.push(`${placeOf(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
     }
     keys.set(key, 0)
     names.add(name)
   }
 
-  const ifOn = (condition) => file.statements.findIndex((s) => ts.isIfStatement(s) && s.expression.getText(file) === condition)
+  const ifOn = (condition) => statements.findIndex((s) => ts.isIfStatement(s) && s.expression.getText() === condition)
   const from = ifOn("irDelegated > 0")
   const stop = ifOn("SHARD > 1")
   if (keys.size === 0 || from < 0 || stop < from) {
@@ -55902,17 +55904,17 @@ const dealProblems = (text) => {
   }
 
   const everyShard = tableOf("EVERY_SHARD").map((entry) => {
-    const field = (name) => entry.initializer.properties.find((p) => p.name.getText(file) === name)?.initializer
-    return { entry, gate: field("gate")?.text, seconds: Number(field("seconds")?.getText(file)), sections: [] }
+    const field = (name) => entry.initializer.properties.find((p) => p.name.getText() === name)?.initializer
+    return { entry, gate: field("gate")?.text, seconds: Number(field("seconds")?.getText()), sections: [] }
   })
   const isShardOne = (statement) =>
     ts.isIfStatement(statement) &&
     statement.elseStatement === undefined &&
-    conjuncts(statement.expression).some((c) => c.getText(file) === "SHARD === 1")
+    conjuncts(statement.expression).some((c) => c.getText() === "SHARD === 1")
   /** What says when a section runs: an `if` or a loop up to its body, any other statement whole. */
   const headerOf = (statement) => {
     const body = statement.thenStatement ?? statement.statement
-    return body === undefined ? statement.getText(file) : text.slice(statement.getStart(file), body.getStart(file))
+    return body === undefined ? statement.getText() : statement.getSourceFile().text.slice(statement.getStart(), body.getStart())
   }
   /**
    * The top-level functions that call `check` or `skip`, or another of them.
@@ -55922,17 +55924,17 @@ const dealProblems = (text) => {
   const checkers = new Set()
   const makesCheck = (node) =>
     isCheck(node) || (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && checkers.has(node.expression.text))
-  const functions = file.statements
+  const functions = statements
     .flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : [s]))
     .filter((d) => ts.isFunctionDeclaration(d) || (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(d.initializer)))
   for (let known = -1; known < checkers.size; ) {
     known = checkers.size
     for (const declared of functions) {
-      const name = declared.name.getText(file)
+      const name = declared.name.getText()
       walk(declared, (node) => name !== "reportCase" && makesCheck(node) && checkers.add(name))
     }
   }
-  for (const statement of file.statements.slice(0, from)) {
+  for (const statement of statements.slice(0, from)) {
     const declares = isDeclaration(statement)
     const checks = []
     walk(statement, (node) => makesCheck(node) && checks.push(node), declares ? isNamedFunction : undefined)
@@ -55940,7 +55942,7 @@ const dealProblems = (text) => {
       continue
     }
     if (declares) {
-      early.push(`${at(checks[0])}: a check in a declaration every shard reaches, so all of them run it`)
+      early.push(`${placeOf(checks[0])}: a check in a declaration every shard reaches, so all of them run it`)
       continue
     }
     if (isShardOne(statement) || (ts.isIfStatement(statement) && conjuncts(statement.expression).some(isDealt))) {
@@ -55949,27 +55951,27 @@ const dealProblems = (text) => {
     const header = headerOf(statement)
     const naming = everyShard.filter(({ gate }) => gate && header.includes(gate))
     for (const { sections } of naming) {
-      sections.push(at(statement))
+      sections.push(placeOf(statement))
     }
     if (naming.length !== 1) {
       early.push(
-        `${at(statement)}: a section before the link programs that every shard runs, and ${naming.length} EVERY_SHARD entries name it: deal it in DEALT_SECTIONS, or name it once with its cost if it is cheap`
+        `${placeOf(statement)}: a section before the link programs that every shard runs, and ${naming.length} EVERY_SHARD entries name it: deal it in DEALT_SECTIONS, or name it once with its cost if it is cheap`
       )
     }
   }
   for (const { entry, seconds, sections } of everyShard) {
-    const key = entry.name.getText(file)
+    const key = entry.name.getText()
     if (sections.length !== 1) {
-      early.push(`${at(entry)}: EVERY_SHARD's ${key} names ${sections.length} sections, not one: ${sections.join(", ")}`)
+      early.push(`${placeOf(entry)}: EVERY_SHARD's ${key} names ${sections.length} sections, not one: ${sections.join(", ")}`)
     }
     if (!(seconds <= EVERY_SHARD_SECONDS)) {
-      early.push(`${at(entry)}: EVERY_SHARD's ${key} costs ${seconds} s in each shard, over ${EVERY_SHARD_SECONDS}: deal it`)
+      early.push(`${placeOf(entry)}: EVERY_SHARD's ${key} costs ${seconds} s in each shard, over ${EVERY_SHARD_SECONDS}: deal it`)
     }
   }
 
   const allowed = new Set()
   const bodies = new Map()
-  for (const [i, statement] of file.statements.entries()) {
+  for (const [i, statement] of statements.entries()) {
     const dealt = ts.isIfStatement(statement) ? conjuncts(statement.expression).filter(isDealt) : []
     // The statement before the stop is the loop that delegates the dealt sections.
     const isDelegation = i === from || i === stop - 1 || i === stop
@@ -55977,19 +55979,19 @@ const dealProblems = (text) => {
       const key = dealt[0].arguments[0]?.text
       allowed.add(dealt[0])
       if (!keys.has(key)) {
-        late.push(`${at(statement)}: dealtHere names no key of DEALT_SECTIONS`)
+        late.push(`${placeOf(statement)}: dealtHere names no key of DEALT_SECTIONS`)
       } else if (i > stop) {
-        late.push(`${at(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
+        late.push(`${placeOf(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
       } else {
         keys.set(key, keys.get(key) + 1)
       }
     } else if (i > from && i < stop && !isDelegation && !isDeclaration(statement)) {
-      late.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
+      late.push(`${placeOf(statement)}: a section every shard reaches is not dealt, so all of them run it`)
     }
     if (isDelegation || (i > from && i < stop && isDeclaration(statement))) {
       const report = (node) => {
         if (isCheck(node)) {
-          late.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
+          late.push(`${placeOf(node)}: a check every shard reaches is not dealt, so all of them run it`)
         }
       }
       walk(statement, report, isNamedFunction)
@@ -55998,16 +56000,16 @@ const dealProblems = (text) => {
       const shardNames = i > stop ? ["SHARD"] : ["SHARD", "sectionShard"]
       walk(statement, (node) => {
         if (isRead(node, shardNames)) {
-          late.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
+          late.push(`${placeOf(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
         }
       })
     }
     if (i > from && ts.isIfStatement(statement)) {
-      const body = statement.thenStatement.getText(file)
+      const body = statement.thenStatement.getText()
       if (bodies.has(body)) {
-        late.push(`${at(statement)}: the same section as ${bodies.get(body)}`)
+        late.push(`${placeOf(statement)}: the same section as ${bodies.get(body)}`)
       }
-      bodies.set(body, at(statement))
+      bodies.set(body, placeOf(statement))
     }
   }
   for (const [key, blocks] of keys) {
@@ -56015,11 +56017,13 @@ const dealProblems = (text) => {
       late.push(`${key} is dealt and delegated, and no section before the stop runs it`)
     }
   }
-  walk(file, (node) => {
-    if (isDealt(node) && !allowed.has(node)) {
-      late.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
-    }
-  })
+  for (const statement of statements) {
+    walk(statement, (node) => {
+      if (isDealt(node) && !allowed.has(node)) {
+        late.push(`${placeOf(node)}: dealtHere is not one plain condition of a top-level if`)
+      }
+    })
+  }
   return { early, late }
 }
 
@@ -56032,10 +56036,10 @@ const dealProblems = (text) => {
 // every case that must run everything is pinned, and so is the replay of
 // recorded merged pull requests.
 if (selects("ci-scope", "ci.yml")) {
-  // Every section runs in exactly one shard, read from this file's text and
+  // Every section runs in exactly one shard, read from the suite's source and
   // from the deal this run made.
   {
-    const { early, late } = dealProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+    const { early, late } = dealProblems(SUITE.statements)
     check("the shards' deal: every section after the link programs runs in one shard", late.length === 0, late.join("\n"))
     check(
       "the shards' deal: every section before the link programs is dealt, or is a cheap one EVERY_SHARD names",
@@ -56055,8 +56059,22 @@ if (selects("ci-scope", "ci.yml")) {
     const split = "if (irDelegated > 0) { delegate() }\n"
     const left = "if (wanted) { three() }\n"
     const whole = table() + split + blockA + blockB + stop + left
+    /** `whole`, its calls written by `calls`, with `body` in a group function of a file of its own. */
+    const moved = (calls, body = blockA) => [
+      { name: "tests/run.js", text: `import { aSections } from "./suite/a.js"\n${calls(whole)}` },
+      { name: "tests/suite/a.js", text: `export const aSections = async () => {\n${body}}\n` },
+    ]
+    const callA = "await aSections()\n"
     const sound = [
       ["the file as it is", whole],
+      ["a group in a file of its own", moved((text) => text.replace(blockA, callA))],
+      [
+        "the table in a file of its own",
+        [
+          { name: "tests/run.js", text: `import { DEALT_SECTIONS } from "./suite/harness.js"\n${whole.replace(table(), "")}` },
+          { name: "tests/suite/harness.js", text: `export ${table()}` },
+        ],
+      ],
       ["a named helper that checks", whole.replace(blockB, `const helper = () => { check("c", true) }\n${blockB}`)],
       ["a property called SHARD", whole.replace("two()", 'two({ SHARD: "1/9" }, process.env.SHARD)')],
     ]
@@ -56082,11 +56100,18 @@ if (selects("ci-scope", "ci.yml")) {
       ["a group that asks for another's shard", whole.replace("two()", 'if (sectionShard("a") === 1) { two() }')],
       ["a check in the stop", whole.replace("summarise()", 'check("c", true); summarise()')],
       ["a file with no stop", whole.replace("SHARD > 1", "SHARD > 2")],
+      ["a moved group nothing calls", moved((text) => text.replace(blockA, ""))],
+      ["a moved group called after the stop", moved((text) => text.replace(blockA, "") + callA)],
+      ["a moved group called twice", moved((text) => text.replace(blockA, callA + callA))],
+      ["a moved group that is not dealt", moved((text) => text.replace(blockB, callA + blockB), "if (wanted) { four() }\n")],
     ]
+    /** A specimen's statements: it is the text of `tests/run.js`, or the suite's files. */
+    const statementsOf = (specimen) =>
+      suiteStatements(typeof specimen === "string" ? [{ name: "tests/run.js", text: specimen }] : specimen)
     /** What each specimen gets wrong: a sound one's problems, and the unsound ones that have none of `kind`. */
     const misread = (soundFiles, unsound, kind) => {
-      const missed = unsound.filter(([, text]) => dealProblems(text)[kind].length === 0).map(([name]) => `not seen: ${name}`)
-      const refused = soundFiles.flatMap(([name, text]) => Object.values(dealProblems(text)).flat().map((p) => `${name}: ${p}`))
+      const missed = unsound.filter(([, text]) => dealProblems(statementsOf(text))[kind].length === 0).map(([name]) => `not seen: ${name}`)
+      const refused = soundFiles.flatMap(([name, text]) => Object.values(dealProblems(statementsOf(text))).flat().map((p) => `${name}: ${p}`))
       return [...refused, ...missed]
     }
     const wrongLate = misread(sound, wrong, "late")
@@ -56260,13 +56285,12 @@ if (selects("ci-scope", "ci.yml")) {
     JSON.stringify({ jobCases, readJobs, askedFor, notMerge, refused, noJobs })
   )
   // Every job a lane names is one changedJobs can find in ci.yml itself, and
-  // every filter FOCUS runs is a word some section of this file selects on.
+  // every filter FOCUS runs is a word some section of the suite selects on.
   const unread_ = ciScope.LANES.flatMap((l) => l.jobs).filter(
     (j) => ciScope.changedJobs({ before: ciYmlText.replace(`\n  ${j}:\n`, `\n  ${j}:\n    x: 1\n`), after: ciYmlText, paths: [CI_YML] }).join() !== j
   )
-  const runText = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
   // Three spellings: `selects("a", "b")`, `"a".includes(only)` and a list's `.some(`.
-  const sectionWords = runText
+  const sectionWords = SUITE.text
     .split("\n")
     .filter((l) => /^ *if \((?:selects\(|!only \|\| )/.test(l))
     .flatMap((l) => [...l.matchAll(/"([^"]+)"/g)].map((w) => w[1]))
@@ -56424,14 +56448,15 @@ if (selects("ci-scope", "ci.yml")) {
         f !== "scripts/ci-scope.mjs" &&
         fs.existsSync(path.join(root, f))
     )
-  // Comments are prose, not reads; tests/run.js's own ci-scope block names
+  // Comments are prose, not reads; the suite's own ci-scope block names
   // the paths as changes to decide about, and ci-scope.mjs defines the list.
+  const ownBlock = SUITE.statements.find((s) => s.expression?.getText() === 'selects("ci-scope", "ci.yml")')
+  const ownFile = ownBlock.getSourceFile()
   const codeLines = (f) => {
-    let text = fs.readFileSync(path.join(root, f), "latin1")
-    if (f === "tests/run.js") {
-      const start = text.indexOf('if (selects("ci-scope", "ci.yml")) {')
-      text = text.slice(0, start) + text.slice(text.indexOf("\n}\n", start))
-    }
+    const text =
+      f === ownFile.fileName
+        ? ownFile.text.slice(0, ownBlock.getStart()) + ownFile.text.slice(ownBlock.getEnd())
+        : fs.readFileSync(path.join(root, f), "latin1")
     return text.split("\n").filter((line) => !/^\s*(\/\/|#|\*|\/\*)/.test(line))
   }
   const notes = fs
@@ -56457,7 +56482,9 @@ if (selects("ci-scope", "ci.yml")) {
   const DOCS_DIR = /["'`]docs\/?["'`](?!\s*,\s*["'`])|(^|[^\w.-])docs\/\*(?!\.mjs)/
   const ROOT_WALK =
     /readdirSync\(\s*root\s*[,)]|["'`]ls-files["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|["'`]ls-files["'`],\s*["'`]--cached[^\]]*--exclude-standard["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|walk\w*\(\s*["'`]{2}\s*\)|\bfind \. /
-  // Each listing that reads no note, by file and the text of its line.
+  // Each listing that reads no note, by file and the text of its line. One of
+  // `tests/run.js` may stand in any of the suite's files.
+  const suiteNames = new Set(SUITE.files.map(({ name }) => name))
   const notReads = [
     ["bench/worker.mjs", 'flag("docs", 1000)', "a flag's name"],
     ["docs/check-links.mjs", 'listMarkdown(path.join(root, "docs"))', "lint's link check, which runs on every pull request"],
@@ -56494,7 +56521,9 @@ if (selects("ci-scope", "ci.yml")) {
       if (f.startsWith("tests/link/") || !(DOCS_DIR.test(line) || ROOT_WALK.test(line))) {
         continue
       }
-      const known = notReads.findIndex(([file, text]) => file === f && line.includes(text))
+      const known = notReads.findIndex(
+        ([file, text]) => (file === f || (file === "tests/run.js" && suiteNames.has(f))) && line.includes(text)
+      )
       if (known === -1) {
         listings.push(`${f}: ${line.trim()}`)
       } else {
@@ -57041,17 +57070,15 @@ if (selects("verify-memo")) {
   // text shows it: the run opens one, at the top level, under a name nothing
   // else takes. This section opens its own and is left out.
   const ts = require("typescript")
-  const memoProblems = (text) => {
-    const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-    const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
+  const memoProblems = (statements) => {
     const isMemo = (node) =>
       ts.isVariableDeclaration(node) &&
-      node.name.getText(file) === "linkVerifier" &&
+      node.name.getText() === "linkVerifier" &&
       (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
-      node.parent.parent.parent === file &&
+      statements.includes(node.parent.parent) &&
       node.initializer !== undefined &&
       ts.isCallExpression(node.initializer) &&
-      node.initializer.expression.getText(file) === "openVerifier"
+      node.initializer.expression.getText() === "openVerifier"
     const problems = []
     let memos = 0
     const visit = (node) => {
@@ -57060,24 +57087,24 @@ if (selects("verify-memo")) {
         return
       }
       if (ts.isIdentifier(node) && node.text === "openVerifier") {
-        problems.push(`${at(node)}: a second use of openVerifier`)
+        problems.push(`${placeOf(node)}: a second use of openVerifier`)
       }
       const isUse = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && node.parent.name.text === "verify"
       if (ts.isIdentifier(node) && node.text === "linkVerifier" && !isUse) {
-        problems.push(`${at(node)}: linkVerifier is more than asked to verify, so it may be another memo`)
+        problems.push(`${placeOf(node)}: linkVerifier is more than asked to verify, so it may be another memo`)
       }
       ts.forEachChild(node, visit)
     }
-    for (const statement of file.statements) {
-      const isThisSection = ts.isIfStatement(statement) && statement.expression.getText(file) === 'selects("verify-memo")'
-      const isImport = ts.isImportDeclaration(statement) && !statement.getText(file).includes(" as ")
+    for (const statement of statements) {
+      const isThisSection = ts.isIfStatement(statement) && statement.expression.getText() === 'selects("verify-memo")'
+      const isImport = ts.isImportDeclaration(statement) && !statement.getText().includes(" as ")
       if (!isThisSection && !isImport) {
         visit(statement)
       }
     }
     return memos === 1 ? problems : [...problems, `${memos} top-level const linkVerifier = openVerifier(...), not one`]
   }
-  const wiring = memoProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+  const wiring = memoProblems(SUITE.statements)
   check("verify-memo: the link programs of a run share one memo, opened once for all of them", wiring.length === 0, wiring.join("\n"))
   const memo = "const linkVerifier = openVerifier({ run })\n"
   const program = (body) => `const runLinkProgram = async (name) => {\n${body}  await linkVerifier.verify(name)\n}\n`
@@ -57091,11 +57118,17 @@ if (selects("verify-memo")) {
     ["a function that opens a memo", program("").replace("linkVerifier.", "linkVerifier().") + "const linkVerifier = () => openVerifier({ run })\n"],
     ["an import under another name", 'import { openVerifier as open } from "./verify-memo.js"\n' + wired],
   ]
-  const unseen = perProgram.filter(([, text]) => memoProblems(text).length === 0).map(([name]) => `not seen: ${name}`)
+  const problemsOf = (text) => memoProblems(suiteStatements([{ name: "tests/run.js", text }]))
+  const moved = suiteStatements([
+    { name: "tests/run.js", text: `import { linkVerifier } from "./suite/harness.js"\n${program("")}` },
+    { name: "tests/suite/harness.js", text: `export ${memo}` },
+  ])
+  const wrongly = [...problemsOf(wired), ...memoProblems(moved)]
+  const unseen = perProgram.filter(([, text]) => problemsOf(text).length === 0).map(([name]) => `not seen: ${name}`)
   check(
     `verify-memo: one shared memo has no problem and each of ${perProgram.length} ways to give a program its own does`,
-    memoProblems(wired).length === 0 && unseen.length === 0,
-    [...memoProblems(wired), ...unseen].join("\n")
+    wrongly.length === 0 && unseen.length === 0,
+    [...wrongly, ...unseen].join("\n")
   )
 }
 
@@ -57922,8 +57955,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   // Test step's one `if:` is the `focus` gate (a dispatched run has every
   // shard and no focus), and the flag is honoured on a `pull_request` event alone.
   {
-    const runSrc = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
-    const honoured = /^const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
+    const honoured = /^(?:export )?const DELEGATE_BENCH_TIMING =\n(?:.*\n){0,3}?.*process\.env\.GITHUB_EVENT_NAME === "pull_request"$/m
     const testStep = stepsOf(testJob).find((st) => /npm test -- /.test(st)) ?? ""
     check(
       "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them in the Release PR's dispatched run",
@@ -57940,7 +57972,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
             !/^ {8}continue-on-error:/m.test(testStep) &&
             [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() ===
               "needs.scope.outputs.focus == ''" &&
-            honoured.test(runSrc))),
+            honoured.test(SUITE.text))),
       `Test step:\n${testStep || "(not found)"}`
     )
   }
@@ -58925,13 +58957,15 @@ if (!only || "speed-link".includes(only)) {
         )
       )
   )
-  const self = fs.readFileSync(import.meta.filename, "utf8").split("\n")
-  self.forEach((line, i) => {
-    const program = line.match(/"tests\/link\/(\w+)\/main\.ts"/)
-    if (program && self.slice(i, i + 15).some((next) => next.includes('"opt", ["-O2"'))) {
-      wiped.add(program[1])
+  for (const { text } of SUITE.files) {
+    const lines = text.split("\n")
+    for (const [i, line] of lines.entries()) {
+      const program = line.match(/"tests\/link\/(\w+)\/main\.ts"/)
+      if (program && lines.slice(i, i + 15).some((next) => next.includes('"opt", ["-O2"'))) {
+        wiped.add(program[1])
+      }
     }
-  })
+  }
   const unmarked = linkTests.filter((name) => {
     if (SPEED_LINK.has(name)) {
       return false
