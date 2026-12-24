@@ -856,11 +856,11 @@ that is read neither way. Their constant time rests on review.
   loops run for a length. (`ct_asm_k1_ct` reads copies of their cores:
   `timingSafeEqual`'s loop unrolled at 32 and 48 bytes, and
   `timingSafeEqualAt`'s at a 16-byte window.)
-- **`std/crypto/base64url.ts`**: `base64urlEncode`, `base64urlDecode`: their
-  length-driven loops, the decoder's store guard and the encoder's string
-  building. (`ct_asm_k1_base64url` reads `base64urlCharOf` and
-  `base64urlSextetOf` verbatim, and one encode group and one decode group, as
-  copies.)
+- **`std/crypto/base64url.ts`**: `base64urlEncode`, `base64urlDecode`,
+  `base64StdPadEncodeRange`, `base64StdPadDecodeRange`: their length-driven
+  loops, the decoders' store guards and the encoder's string building.
+  (`ct_asm_k1_base64url` reads `base64urlCharOf` and `base64urlSextetOf`
+  verbatim, and one encode group and one decode group, as copies.)
 - **`std/crypto/hmac.ts`**: `hmacPadInto`, `hmacPadBlock`, `hmacCheckKey`,
   `hmacPadsSha256`/`384`/`512`, `hmacKeySha256`/`384`/`512`, `hmacSha256`,
   `hmacSha384`, `hmacSha512`, their `*Secret` forms, `hmacSha256Verify`,
