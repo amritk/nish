@@ -3276,6 +3276,7 @@ import http2WriteSettings from "nish/net/http2-frame" -> function @nish.http2Wri
 import http2WriteSettingsAck from "nish/net/http2-frame" -> function @nish.http2WriteSettingsAck
 import Array.prototype.sliceAll from "nish/array" -> generic function sliceAll
 const EXCHANGES: i32 = 32
+const ROUND_SUM: i32 = 31843
 struct Tally (class) size=32 align=8
   field responses: i32 index=0 offset=0 initialized
   field trailers: i32 index=1 offset=4 initialized
