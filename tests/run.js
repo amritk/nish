@@ -18309,11 +18309,11 @@ export const main = (): i32 => {
         greets(own, `darwin ${process.arch}`),
         detail(own)
       )
-      const only = (arch, not) =>
+      const holdsOnly = (arch, not) =>
         holds(`recipe-macos/download-${arch}/hello`, arch) && !holds(`recipe-macos/download-${arch}/hello`, not)
       check(
         "cross_link: each of the release guide's macOS binaries holds its own architecture alone",
-        only("x86_64", "arm64") && only("arm64", "x86_64")
+        holdsOnly("x86_64", "arm64") && holdsOnly("arm64", "x86_64")
       )
       const joined = recipeUniversal()
       const universal = recipeRun("macos", "./dist/macos-universal/hello")
@@ -18371,6 +18371,45 @@ esac`
         "cross_link: the release guide's universal binary is archived from both builds, and the sums list it (stand-in nish and lipo)",
         joined.ok && inside.stdout === triples.stdout,
         `${joined.detail}\n${detail(inside)}`
+      )
+    }
+    // CI's `examples` job reads the release example's stdout pin for x86-64 Linux
+    // alone, so scripts/smoke.sh runs here as each host: a stand-in `uname`, and
+    // a stand-in `nish` whose binary prints what the example does there.
+    const smokeDir = path.join(crossDir, "smoke")
+    for (const from of ["scripts/smoke.sh", "scripts/nish-compiler.sh", "examples/release-binaries", "tests/smoke"]) {
+      fs.cpSync(path.join(root, from), path.join(smokeDir, from), { recursive: true })
+    }
+    const smokeTools = {
+      uname: 'echo "$SMOKE_UNAME"',
+      nish: `printf '#!/bin/sh\\necho "hello from %s"\\n' "$SMOKE_MACHINE" > "$3" && chmod +x "$3"`,
+    }
+    fs.mkdirSync(path.join(smokeDir, "bin"))
+    for (const [name, script] of Object.entries(smokeTools)) {
+      fs.writeFileSync(path.join(smokeDir, "bin", name), `#!/bin/sh\n${script}\n`, { mode: 0o755 })
+    }
+    for (const [uname, machine] of [
+      ["Linux x86_64", "linux x64"],
+      ["Linux aarch64", "linux arm64"],
+      ["Darwin arm64", "darwin arm64"],
+      ["Darwin x86_64", "darwin x64"],
+    ]) {
+      const smoked = spawnSync("bash", ["scripts/smoke.sh"], {
+        cwd: smokeDir,
+        encoding: "utf8",
+        env: env({
+          PATH: `${path.join(smokeDir, "bin")}${path.delimiter}${process.env.PATH}`,
+          NISH: path.join(smokeDir, "bin", "nish"),
+          CC: "unused",
+          SMOKE_UPDATE: "",
+          SMOKE_UNAME: uname,
+          SMOKE_MACHINE: machine,
+        }),
+      })
+      check(
+        `cross_link: scripts/smoke.sh finds the release example's stdout pin on ${uname} (stand-in uname and nish)`,
+        smoked.status === 0 && smoked.stdout.includes("smoke: 1 program(s) built"),
+        detail(smoked)
       )
     }
     const noSysroot = link("no-sysroot", ["--target", other], { NISH_SYSROOT: "" })

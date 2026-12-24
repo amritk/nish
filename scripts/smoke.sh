@@ -20,8 +20,8 @@
 # same from a terminal as in CI. A run of the default examples/ also compares
 # each program's stdout with its pin, tests/smoke/<name>.stdout, so an example
 # whose output changes fails here. A program that prints its platform also has
-# tests/smoke/<name>.<uname -s>-<uname -m>.stdout for a host whose output is not
-# the plain pin's, and that host reads it instead. `SMOKE_UPDATE=1
+# tests/smoke/<name>.<host>.stdout for a host whose output is not the plain
+# pin's (linux-arm64, darwin-arm64, darwin-x64), and that host reads it instead. `SMOKE_UPDATE=1
 # scripts/smoke.sh` rewrites the pins this host reads from this run instead
 # (read the diff). The script exits non-zero if
 # any program fails to compile, link, run with the expected status, or print
@@ -37,7 +37,8 @@ pins=
 if [ "$examples" = examples ]; then
   pins=tests/smoke
 fi
-host=$(uname -s)-$(uname -m)
+# The host as a pin's name spells it, in process.platform's and process.arch's words.
+host=$(uname -sm | tr '[:upper:] ' '[:lower:]-' | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/')
 mkdir -p "$out"
 
 # shellcheck source=scripts/nish-compiler.sh

@@ -107,8 +107,8 @@ a size table. A program must exit 0 unless it carries `// smoke: exit <n>`;
 extra compiler flags, and `// smoke: skip <reason>` leaves out a file that
 declares `main` but is not a native program (a browser page's entry).
 Each program's stdout must match its pin, `tests/smoke/<name>.stdout`, or
-`tests/smoke/<name>.<uname -s>-<uname -m>.stdout` on a host that has one, so an
-example whose output changes fails; `SMOKE_UPDATE=1 npm run smoke` rewrites
+`tests/smoke/<name>.<host>.stdout` on a host that has one (`linux-arm64`,
+`darwin-arm64`, `darwin-x64`), so an example whose output changes fails; `SMOKE_UPDATE=1 npm run smoke` rewrites
 the pins that host reads from the run. CI's `examples` job runs it with
 `NISH=build/nish`.
 `release.yml` separately smoke-tests each unpacked tarball: `--version`, then
