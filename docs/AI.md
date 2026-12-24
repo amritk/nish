@@ -2210,8 +2210,7 @@ export const main = (): i32 => {
 - Anything exported may be renamed on import, classes and interfaces included:
   `import { Point as P }`. Only `P` is bound; a private class of the module may
   be called `Point`, except under `--no-strict-exports`. C headers and symbols
-  still say `Point`, and so does a message that names a value's type; one that
-  quotes the source says `P`.
+  still say `Point`. An error message may say either.
 - Import cycles are allowed; a shared dependency is compiled once.
 - **An exported function name is unique across the whole program**; two
   modules may each keep a *private* function or generic of one name (its

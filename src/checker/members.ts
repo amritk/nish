@@ -949,19 +949,29 @@ const hasMethods = (info: StructInfo): boolean =>
   info.methodSigs.length > 0 || info.methodTemplateList.length > 0
 
 /**
- * What this module writes for a class or interface: the local name when an
- * import renamed it (`import { Point as P }`), the declared one otherwise. A
- * message that suggests code uses it, because `Point` may be unbound here, or
- * another class.
+ * `name`, a class's or interface's name in a message, as this module writes
+ * it: under the local name when an `as` renamed the import
+ * (`import { Point as P }`), unchanged otherwise. Code a message suggests uses
+ * it, because `Point` may be unbound here, or another class. An import the
+ * compiler added, as `Temporal.PlainDate` is, has no specifier of its own
+ * (`node` is `decl`) and is not a rename.
  */
-const localTypeName = (ctx: CheckContext, info: StructInfo): string => {
+const localTypeName = (ctx: CheckContext, info: StructInfo, name: string): string => {
+  const instance = info.instance
   for (const imp of ctx.program.imports) {
+    if (imp.localName === imp.importedName || imp.node === imp.decl) {
+      continue
+    }
     const struct = imp.struct
     if (struct !== null && struct === info) {
       return imp.localName
     }
+    const template = imp.structTemplate
+    if (template !== null && instance !== null && template === instance.template) {
+      return imp.localName + name.slice(name.indexOf("<"))
+    }
   }
-  return ctx.table.plainTypeName(info.type)
+  return name
 }
 
 /** NL2556: an object literal typed as a class with methods; `written` is `localTypeName`. */
@@ -975,17 +985,17 @@ const classLiteralMessage = (name: string, written: string): string =>
  */
 const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string => {
   const name = ctx.table.typeName(info.type)
-  let found = -1
+  let maker = "a class"
   for (const cls of ctx.program.structList) {
     if (cls.kind === STRUCT_CLASS && cls.implementsInfos.indexOf(info) >= 0) {
-      found = cls.type
+      const made = localTypeName(ctx, cls, ctx.table.typeName(cls.type))
+      maker = `\`new ${made}(...)\` for a class`
       break
     }
   }
-  const maker = found < 0 ? "a class" : `\`new ${ctx.table.typeName(found)}(...)\` for a class`
   return (
     `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
-    `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${name}\``
+    `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${localTypeName(ctx, info, name)}\``
   )
 }
 
@@ -1260,10 +1270,8 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
   if (info.kind === STRUCT_CLASS && hasMethods(info) && !isThreadsStruct(info)) {
-    return ctx.errorType(
-      expr,
-      classLiteralMessage(ctx.table.plainTypeName(info.type), localTypeName(ctx, info))
-    )
+    const name = ctx.table.plainTypeName(info.type)
+    return ctx.errorType(expr, classLiteralMessage(name, localTypeName(ctx, info, name)))
   }
   // WP60: an interface that declares methods is made only by `new` of a class
   // that implements it, for the reason above: a literal has no methods to run.

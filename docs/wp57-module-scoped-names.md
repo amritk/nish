@@ -580,7 +580,7 @@ name. A language change of its own, with LANGUAGE.md, AI.md and the guide's
 
 - **The refusal is gone and its number, NL2120, is retired**
   (`tests/wordings/unreachable.txt`). `bindStructImport` binds the struct under
-  the local name only, so the declared name is unbound, or the module's own.
+  the local name only, so the import does not bind the declared name.
 - **A provisional type is spelled from the exported name.** Signatures are
   collected before imports are bound, so `resolveReference`
   (`src/checker/annotations.ts`) names an imported type before its struct is

@@ -118,8 +118,7 @@ export const main = (): i32 => {
 This prints `wide 3`. `Corner` is `geometry.ts`'s `Point`, so it can be passed
 to `width`. The import binds only `Corner`, so `Point` here is `main.ts`'s own
 class. A generated C header still calls the imported class `Point`. An error
-message may use either name: `Corner` where it quotes your code, `Point` where
-it names a value's type.
+message may use either name.
 
 ## Names across the program
 

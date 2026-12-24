@@ -3502,14 +3502,12 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
     `class_import_rename_unbound_type`), the importing module's own private
     `Point` (`class_import_rename_private`), or something else imported as
     `Point` (`class_import_rename_swap`).
-  - The local name of a class or interface is refused when the module declares
-    a class, an interface or a function of that name that is not generic
-    (`class_import_rename_taken`), and when another import has already given
-    the name to a class or an interface (`class_import_rename_twice`).
-  - A diagnostic that names a value's type uses the declared name; one that
-    quotes the name the program wrote uses the local one. For an object
-    literal typed as a class with methods, NL2556 names the class as declared
-    and suggests `new` with the local name (`class_import_rename_literal`).
+  - A local name should be one that nothing else in the module has. One that is
+    also the name of a class the module declares
+    (`class_import_rename_taken`), or two classes imported under one name
+    (`class_import_rename_twice`), are refused when the classes are not
+    generic. Not every other clash is reported.
+  - A diagnostic may use either name.
   - The rename changes neither the C header nor the `.d.ts`. `--emit-ts` writes
     the import with its `as`.
 - Importing a name the module declares but does not export, or does not
