@@ -398,6 +398,30 @@ export const LANES = [
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },
+  {
+    name: "cross_macos",
+    jobs: ["cross-macos"],
+    names: ["cross link (macos-latest)"],
+    // An estimate until a run records the job: a seed fetch, the stage1
+    // link, and one SQLite program linked for each macOS architecture.
+    minutes: 4,
+    // The one job that links a Mach-O for the other macOS architecture, so a
+    // pull request that changes the cross link, or a runtime unit that picks
+    // a CPU kernel for the target, still runs it.
+    pullRequests: false,
+    pullRequestPaths: [
+      "scripts/build.sh",
+      "src/compile.ts",
+      "runtime/runtime-sha256.c",
+      "runtime/runtime-aes.c",
+      "runtime/runtime-checksum.c",
+      "runtime/runtime-chacha20.c",
+    ],
+    // tests/run.js "cross_link"; tests/run.js imports bench/*.mjs before any section runs.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
 ]
 
 /** Why a pull request turns a `pullRequests: false` lane off. */
