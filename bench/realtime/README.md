@@ -649,7 +649,9 @@ share. The worker layout is not in the repository. The latency rows raced it at
 S7's pull request ([#4005](https://github.com/amritk/nish/pull/4005)) and not of
 `main`. `node bench/realtime/run.mjs --only latency`, and `--only start`, time
 the page layout on the commit that adds this section, at the harness's own frame
-counts. The same commands at those two commits time both layouts.
+counts. To time both layouts, run `--only latency` at `544901b39` and
+`--only start` at `f5d5f7799`: the bench rows for the worker are in those
+commits and not on `main`.
 
 | Metric | Layout | Median | A | A′ | Band |
 | --- | --- | --- | --- | --- | --- |
@@ -699,10 +701,10 @@ candidate.
 - The start rows were measured on a later version of the worker than the
   latency rows, with sound added.
 
-Every line above that has a latency budget is over it, the page's included. S9
-set none for the idle page's frame interval. The reason is in "What S5's scene
-does to the latency rows". The page's rows here are the newest baseline for
-them, with the frame interval at the shorter counts.
+Every row of the first table that has a latency budget is over it, the page's
+included, for the reason in "What S5's scene does to the latency rows". S9 set
+no budget for the idle page's frame interval. The page's rows in that table are
+the newest baseline for them, with the frame interval at the shorter counts.
 
 **What would reopen it.** A page whose host serves these files cacheable, with a
 first-paint budget that says so before the race, or a smaller page half. Giving
