@@ -130,7 +130,7 @@ class Http2CleartextServer
 | `fd(slot: i32): i32` | The descriptor of `slot`, for `pollAdd`. |
 | `flush(slot: i32): i32` | Writes what `slot`'s connection holds to the socket, as far as the socket takes it, and answers the interest. Nothing is written while the preface is not whole. A socket that fails ends the connection. |
 | `holds(slot: i32): boolean` | Whether `slot` holds a connection. |
-| `next(slot: i32): i32` | Reads `slot`'s socket into its connection, as far as the connection has room, and answers the connection's next event. A slot whose preface is not whole reads that first and answers `H2_NEED_MORE` while it waits. |
+| `next(slot: i32): i32` | Reads `slot`'s socket into its connection, as far as the connection has room, and answers the connection's next event. A slot whose preface is not whole reads that first and answers `H2_NEED_MORE` while it waits. Once a read comes back shorter than its room, no call reads again until one has answered `H2_NEED_MORE` or `readable` is called: call until then, and what came meanwhile is reported by the next `pollWait`. |
 | `prefaced(slot: i32): boolean` | Whether `slot` has read its whole connection preface, so its connection is running. |
 | `readable(slot: i32): i32` | The socket of `slot` is readable: while the preface is not whole, reads it (and closes the slot at a byte that differs); then sends what HTTP/2 has to send. Once the preface is whole, `next` reads the socket. |
 | `rest(slot: i32): void` | Gives back the buffers `slot`'s connection holds and has emptied, so an idle slot holds none. |
