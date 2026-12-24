@@ -439,6 +439,46 @@ licence's section 4 asks of a modified file.
 Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_jwt_wycheproof/LICENSE-wycheproof.
 ```
 
+### `tests/link/crypto_mldsa/LICENSE-wycheproof`
+
+More of [Project Wycheproof](https://github.com/C2SP/wycheproof)'s test
+vectors, under the same Apache License, Version 2.0, with its own copy of the
+licence text beside them. `wycheproof.ts` in
+[`tests/link/crypto_mldsa/`](tests/link/crypto_mldsa/) holds the ML-DSA-65
+verification cases, and `sample.ts` the first of them, rewritten from upstream's
+JSON as Nish source by `generate.mjs` beside them; each names the upstream file
+and commit it was taken from and says what was changed, as the licence's section
+4 asks of a modified file. `specs/fips204-mldsa.md` carries some of the same
+cases as rows, which `specs/fips204-mldsa.xml`, `contracts/fips204-mldsa.json`
+and `test/spec/fips204-mldsa.ts` repeat.
+
+```notice
+Test vectors from Project Wycheproof (https://github.com/C2SP/wycheproof). Copyright 2016-2026 The Wycheproof Authors. Used under the Apache License, Version 2.0; see tests/link/crypto_mldsa/LICENSE-wycheproof.
+```
+
+### `tests/link/crypto_mldsa/LICENSE-acvp`
+
+Test vectors from the [ACVP server](https://github.com/usnistgov/ACVP-Server)
+of the National Institute of Standards and Technology, at commit
+`3adf0837732eab0f801b387692b2db2166687208`. That repository has no licence
+file: its terms are the License section of its `README.md`, and they are NIST's
+own, not a named licence. They ask for the notice below to be kept whole, for
+NIST to be named as the source, and for a changed copy to say when and how it
+was changed. `acvp.ts` in
+[`tests/link/crypto_mldsa/`](tests/link/crypto_mldsa/) does all three: it holds
+one test group of ML-DSA-65 verification cases, rewritten from NIST's JSON as
+Nish source by `generate.mjs` beside it. `specs/fips204-mldsa.md` carries two
+of the same cases as rows, which `specs/fips204-mldsa.xml`,
+`contracts/fips204-mldsa.json` and `test/spec/fips204-mldsa.ts` repeat.
+
+```notice
+NIST-developed software is provided by NIST as a public service. You may use, copy, and distribute copies of the software in any medium, provided that you keep intact this entire notice. You may improve, modify, and create derivative works of the software or any portion of the software, and you may copy and distribute such modifications or works. Modified works should carry a notice stating that you changed the software and should note the date and nature of any such change. Please explicitly acknowledge the National Institute of Standards and Technology as the source of the software.
+
+NIST-developed software is expressly provided "AS IS." NIST MAKES NO WARRANTY OF ANY KIND, EXPRESS, IMPLIED, IN FACT, OR ARISING BY OPERATION OF LAW, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTY OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AND DATA ACCURACY. NIST NEITHER REPRESENTS NOR WARRANTS THAT THE OPERATION OF THE SOFTWARE WILL BE UNINTERRUPTED OR ERROR-FREE, OR THAT ANY DEFECTS WILL BE CORRECTED. NIST DOES NOT WARRANT OR MAKE ANY REPRESENTATIONS REGARDING THE USE OF THE SOFTWARE OR THE RESULTS THEREOF, INCLUDING BUT NOT LIMITED TO THE CORRECTNESS, ACCURACY, RELIABILITY, OR USEFULNESS OF THE SOFTWARE.
+
+You are solely responsible for determining the appropriateness of using and distributing the software and you assume all risks associated with its use, including but not limited to the risks and costs of program errors, compliance with applicable laws, damage to or loss of data, programs or equipment, and the unavailability or interruption of operation. This software is not intended to be used in any situation where a failure could cause risk of injury or damage to property. The software developed by NIST employees is not subject to copyright protection within the United States.
+```
+
 ### `std/crypto/LICENSE-crypt_blowfish`
 
 [crypt_blowfish](https://www.openwall.com/crypt/) 1.3, written by Solar
@@ -804,6 +844,9 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/link/crypto_wycheproof_rsa/pkcs1v15_8192.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all the cases of `rsa_signature_8192_sha256_test.json`, `_sha384_test.json` and `_sha512_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_rsa/LICENSE-wycheproof` |
 | `tests/link/crypto_wycheproof_rsa/pss.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: all the cases of the eight `rsa_pss_<bits>_<hash>_mgf1_<salt>_test.json` files and 18 of the 150 of `rsa_pss_misc_test.json`, as Nish source | Apache-2.0 | `tests/link/crypto_wycheproof_rsa/LICENSE-wycheproof` |
 | `tests/link/crypto_rsa_sign/vectors.ts` | Wycheproof `testvectors_v1/` at `3fa63dd`: the keys and some valid cases of the first two groups of `rsa_pkcs1_2048_test.json`, `_3072_test.json` and `_4096_test.json`, as Nish source, with RSA-PSS signatures computed under those keys | Apache-2.0 | `tests/link/crypto_rsa_sign/LICENSE-wycheproof` |
+| `tests/link/crypto_mldsa/acvp.ts` | ACVP-Server `gen-val/json-files/ML-DSA-sigVer-FIPS204/internalProjection.json` at `3adf083`: the 15 cases of test group 3, as Nish source | NIST's own terms | `tests/link/crypto_mldsa/LICENSE-acvp` |
+| `tests/link/crypto_mldsa/sample.ts` | Wycheproof `testvectors_v1/mldsa_65_verify_test.json` at `cb2308f`: the key, message and signature of tcId 1, as Nish source | Apache-2.0 | `tests/link/crypto_mldsa/LICENSE-wycheproof` |
+| `tests/link/crypto_mldsa/wycheproof.ts` | Wycheproof `testvectors_v1/mldsa_65_verify_test.json` at `cb2308f`: all 210 cases, as Nish source | Apache-2.0 | `tests/link/crypto_mldsa/LICENSE-wycheproof` |
 | `tests/link/crypto_pki_limbo/cases.ts` | x509-limbo `limbo.json` at `1080e565`: the 670 server-authentication cases `generate.mjs` keeps, without their descriptions, keys and metadata, as Nish source | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/link/crypto_pki_limbo/certs.ts` | x509-limbo `limbo.json` at `1080e565`: every certificate those cases name, once each, as base64 DER | Apache-2.0 | `tests/link/crypto_pki_limbo/LICENSE-x509-limbo` |
 | `tests/json-suite/test-parsing.txt` | JSONTestSuite `test_parsing/` at `1ef36fa`: all 318 files (95 `y_`, 188 `n_`, 35 `i_`), packed one per line by `tests/json-suite/pack.js`, each byte outside `!` to `~` and each `%` written as `%XX` | MIT | `tests/json-suite/LICENSE-jsontestsuite` |
