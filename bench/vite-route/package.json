@@ -1,0 +1,11 @@
+{
+  "name": "nish-bench-vite-route",
+  "private": true,
+  "type": "module",
+  "description": "The pinned packages bench/vite-route/run.mjs installs; no part of the nish package.",
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.5"
+  }
+}

@@ -204,6 +204,25 @@ in the first place, so Nish deliberately has no such bridge. The
 supported direction is the reverse: Node does I/O, HTTP, and npm; Nish
 does math, parsing, data transforms, and hot loops; they meet once per batch.
 
+### Can Nish render my React, Vue or Svelte components?
+
+No, and it is not planned: no component rendering, server rendering or
+hydration in Nish, and no JSX or single-file components. A component is a
+program for its framework's own runtime (its reactivity, its hooks, its
+hydration format), and that runtime is JavaScript. To render one, Nish would
+have to run it, which is the bridge the answer above rules out.
+
+Also not planned: Next.js, webpack, Turbopack or Rspack, streaming request or
+response bodies through the route adapter, an HTML-escaping module in `std/`, a
+plugin per framework, a CLI flag that builds a Node addon, and LLVM inside the
+npm package.
+
+Let the framework render, and import Nish from the component: `nish/vite`
+compiles a Nish module to wasm for the page. Answering a framework's server
+routes from Nish, and a store that tells a component when a module's state
+changed, are designed and not built yet
+([WP97](wp97-web-frameworks.md)).
+
 ### What does an error look like?
 
 Every rejection is one line `file:line:col: error: message` followed by the
