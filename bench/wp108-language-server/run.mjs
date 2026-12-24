@@ -81,20 +81,29 @@ build(`${here}/captures.ts`, "captures")
 copyFileSync(`${out}/arena`, `${out}/arena2`)
 copyFileSync(`${out}/region`, `${out}/region2`)
 
+const lang = readFileSync(`${here}/lang.ts`, "utf8")
+/** Builds `server` as `name`, with `ownText` replaced by `ownText`'s text here. */
+const buildCopying = (server, name, ownText, imports = "") => {
+  rmSync(`${out}/${name}-src`, { recursive: true, force: true })
+  cpSync(here, `${out}/${name}-src`, { recursive: true })
+  const changed = lang.replace(/const ownText = \(s: string\): string => \{[\s\S]*?\n\}\n/, ownText)
+  if (changed === lang) {
+    throw new Error("lang.ts has no ownText to replace")
+  }
+  writeFileSync(`${out}/${name}-src/lang.ts`, imports + changed)
+  build(`${out}/${name}-src/${server}.ts`, name)
+}
 // The arena server with `ownText` as the copy NL2610 refuses in a region: one
 // `slice`, which is what a region would run if it were accepted.
-rmSync(`${out}/slice`, { recursive: true, force: true })
-cpSync(here, `${out}/slice`, { recursive: true })
-const lang = readFileSync(`${here}/lang.ts`, "utf8")
-const sliced = lang.replace(
-  /const ownText = \(s: string\): string => \{[\s\S]*?\n\}\n/,
-  "const ownText = (s: string): string => s.slice(0, s.length)\n"
+buildCopying("server-arena", "arena-slice", "const ownText = (s: string): string => s.slice(0, s.length)\n")
+// The region server with the copy a region accepts since 0.75.0: a helper that
+// answers a builder's text.
+buildCopying(
+  "server-region",
+  "region-builder",
+  "const ownText = (s: string): string => {\n  const b = builder()\n  b.append(s)\n  return b.toString()\n}\n",
+  'import { builder } from "nish:string"\n'
 )
-if (sliced === lang) {
-  throw new Error("lang.ts has no ownText to replace")
-}
-writeFileSync(`${out}/slice/lang.ts`, sliced)
-build(`${out}/slice/server-arena.ts`, "arena-slice")
 
 if (args.includes("--instructions")) {
   const count = async (v, edits) => {
@@ -110,7 +119,7 @@ if (args.includes("--instructions")) {
     return Number(stderr.match(/Collected : (\d+)/)[1])
   }
   console.log("| server | instructions an edit and its ten queries, millions |\n| --- | ---: |")
-  for (const v of ["arena", "arena-slice", "one-region", "region"]) {
+  for (const v of ["arena", "arena-slice", "one-region", "region", "region-builder"]) {
     // Opening the files is in both runs, so the difference is 90 edits alone.
     const [few, many] = await Promise.all([count(v, 10), count(v, 100)])
     console.log(`| ${v} | ${((many - few) / 90 / 1e6).toFixed(2)} |`)

@@ -1,7 +1,7 @@
 ---
 name: WP108 — what a long-lived, compiler-shaped program needs
 priority: 380
-overview: A language server is practical in Nish today, and the probe in bench/wp108-language-server holds 200 files flat over 40,000 edits. Three things made it harder than it should be. One region a file, the natural design, holds about 27 times the memory of a region a lifetime. An ordinary closure handler crossing modules hits compiler bugs. And no built-in string copy counts as a copy inside a region. Document the first, fix the second, and make one small checker change for the third
+overview: A language server is practical in Nish today, and the probe in bench/wp108-language-server holds 200 files flat over 40,000 edits. Three things made it harder than it should be. One region a file, the natural design, holds about 27 times the memory of a region a lifetime. An ordinary closure handler crossing modules hits compiler bugs. And the ordinary string copies do not count as copies inside a region. Document the first, fix the second, and make one small checker change for the third
 stages:
   - id: s1-lifetimes
     title: WP108 S1 — a region for each lifetime, documented and soaked
@@ -35,13 +35,10 @@ stages:
         content: Take issue 3507 in the same PR if the cause is shared, or leave it to its own issue and say so in the PR body — see S2 The third crash
         status: pending
   - id: s3-diagnostics
-    title: WP108 S3 — two diagnostics that say the wrong thing
-    goal: A region arrow that reads a local reports a code of its own under --json, and an enter whose arrow answers nothing is reported at the call, in words that name the rewrite
-    verification: node tests/run.js region_reject_arrow_local and node tests/run.js region_reject_void_answer pass, node scripts/gen-diagnostic-codes.mjs --check exits 0, and no positive case's IR or diagnostics move
+    title: WP108 S3 — a diagnostic that points at the wrong file
+    goal: An enter whose arrow answers nothing is reported at the call, in words that name the rewrite
+    verification: node tests/run.js region_reject_void_answer passes, node scripts/gen-diagnostic-codes.mjs --check exits 0, and no positive case's IR or diagnostics move
     todos:
-      - id: s3-code
-        content: Register the fragment of regionCapturedMessage (src/checker/generics.ts) under the next free NL2xxx code and correct the NL2335 row in docs/LANGUAGE.md — see S3
-        status: pending
       - id: s3-void
         content: Refuse a void f at the enter or enterWith call under a new code whose message says to answer a number, in place of NL2183 inside std/region.ts — see S3
         status: pending
@@ -165,19 +162,14 @@ The bench's `refusals.mjs` fails once these build. Move both programs out of
 
 ## S3
 
-- **The code.** [`refused/arrow-local.ts`](../../bench/wp108-language-server/refused/arrow-local.ts)
-  reports `NL0000` under `--json`, while `docs/LANGUAGE.md` says NL2335. NL2335's
-  fragment is `expose`'s wording, and the registry holds one fragment for each
-  code, so the region wording takes a code of its own.
-- **The void answer.** [`refused/void-callback.ts`](../../bench/wp108-language-server/refused/void-callback.ts)
-  reports "Cannot declare a variable of type void" inside `std/region.ts`, a file
-  the author did not write. It should name the call and say to answer a number.
-  It stays refused: NL2611 already lists what `enter` answers, and accepting
-  `void` would add a second way to write `return 0`.
+[`refused/void-callback.ts`](../../bench/wp108-language-server/refused/void-callback.ts)
+reports "Cannot declare a variable of type void" inside `std/region.ts`, a file
+the author did not write. It should name the call and say to answer a number.
+It stays refused: NL2611 already lists what `enter` answers, and accepting
+`void` would add a second way to write `return 0`.
 
-**Negative tests:** both are negatives, `region_reject_arrow_local` and
-`region_reject_void_answer`, in `tests/link` with an `expected.err` and an
-`expected.json` that pins the code.
+**Negative test:** `region_reject_void_answer`, in `tests/link` with an
+`expected.err` and an `expected.json` that pins the code.
 
 ## S4 The audit
 
@@ -218,7 +210,7 @@ needs it for a copy.
 NL2610 ends "copy it into memory the region allocates instead". Followed today,
 with `slice`, `+` or a template, that leads to the same error. The message names
 a copy that compiles: `slice` under option 1, a helper that answers
-`String.fromBytes` under options 2 and 3.
+`String.fromBytes` or a builder's text under options 2 and 3.
 
 ## S4 The gate
 
@@ -238,7 +230,9 @@ Which strings built inside a region may that region keep?
    programs does not move, and it replaces a slower copy that is legal now.
 2. **Only `String.fromBytes`, written in place.** The smallest rule, but a string
    still goes to bytes and back, so the 20% stays.
-3. **Nothing.** Correct the message and document the helper.
+3. **Nothing.** Correct the message and document the helper. The shortest one
+   answers a `nish:string` builder's text, and costs more than the byte loop:
+   5.67 M instructions an edit against 4.36 M.
 
 Default if skipped: option 1.
 
@@ -248,7 +242,7 @@ Default if skipped: option 1.
 | --- | --- | --- |
 | a fifth capture | NL2886 | capture an object that holds the values |
 | a stored closure that assigns a `let` | NL2889, NL2890 | a field of a captured object |
-| a region arrow that reads a local | S3's code | `regionWith`'s or `enterWith`'s argument |
+| a region arrow that reads a local | NL2335 | `regionWith`'s or `enterWith`'s argument |
 | a second argument to `enterWith` | arity | an object, or a field of the first argument |
 | an `f` that answers nothing | S3's code | answer a number |
 | a string or object out of a region | NL2611 | write into a buffer made outside |

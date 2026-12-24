@@ -1,5 +1,5 @@
-// expect: NL0000
-// NL2335 in docs/LANGUAGE.md, which --json reports with no code. An arrow given to a region reads no local: `at` has to be the one argument, or a field of it.
+// expect: NL2335
+// An arrow given to a region reads no local: `at` has to be the one argument, or a field of it.
 import { enter, region } from "nish:region"
 
 class Doc {

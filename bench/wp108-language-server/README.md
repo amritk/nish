@@ -97,3 +97,8 @@ timing):
 | arena-slice | 3.44 |
 | one-region | 4.30 |
 | region | 4.36 |
+| region-builder | 5.67 |
+
+The first four were counted on `a1421c30`. `region-builder` copies with a helper
+that answers a `nish:string` builder's text, which `a1421c30` did not have, and was
+counted on `a2510b0a`; there the first four count 4.28, 3.44, 4.29 and 4.36.

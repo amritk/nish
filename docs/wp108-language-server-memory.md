@@ -62,8 +62,8 @@ only an edit of that same file, one in 200, frees it.
 | --- | --- | --- | --- |
 | 1 | One region a file is the natural design, and it is wrong | 1,388 MB against 50.5 MB at 8,000 edits | documented pattern, and a soak test (S1) |
 | 2 | Closures crossing modules hit compiler bugs | a valid program does not build: exit 3 or 70 | fix the bugs; no language change (S2) |
-| 3 | No built-in string copy counts as a copy (NL2610) | the byte loop that replaces `slice` is 0.84 M of an edit's 4.28 M instructions, 20% | small checker change (S4, `needs-decision`) |
-| 4 | Three diagnostics mislead | code only | fix the text and the code (S3, S4) |
+| 3 | The ordinary string copies do not count as copies (NL2610) | the byte loop that replaces `slice` is 0.84 M of an edit's 4.28 M instructions, 20% | small checker change (S4, `needs-decision`) |
+| 4 | Two diagnostics mislead | code only | fix the text (S3, S4) |
 | 5 | The rest of §4 | code only, or nothing | leave alone, or a line in the guide |
 
 ### 2.1 Lifetimes, not files
@@ -114,7 +114,12 @@ helper that answers any of them
 (`copy-from-bytes.ts`). What is accepted is a *helper* that answers
 `String.fromBytes`
 ([`accepted/copy.ts`](../bench/wp108-language-server/accepted/copy.ts)), so a
-string goes to bytes and back, one byte at a time.
+string goes to bytes and back, one byte at a time. Since `a1421c30`, a helper that
+answers a [`nish:string` builder](LANGUAGE.md#builders-nishstring)'s text is
+accepted too
+([`accepted/copy-builder.ts`](../bench/wp108-language-server/accepted/copy-builder.ts)).
+It is shorter to write and slower to run: 5.67 M instructions an edit on the
+region server, against 4.36 M with the byte loop.
 
 The cost is 0.84 million instructions an edit: callgrind counts 4.28 M for the
 arena server and 3.44 M for the same server copying with `slice`. In wall time
@@ -131,7 +136,7 @@ answer is the region's. The rule does not know it.
 | --- | --- |
 | The four-capture cap (NL2886) | Not a gap. One captured object costs 0.56 ns a call against 0.58 ns for four captures, inside the spread, and both allocate nothing (0 bytes of arena moved). It becomes one only through §2.2's bug |
 | Stored closures that need changing state (NL2889, NL2890) | Not a gap. State goes in a captured object ([`accepted/handler-state.ts`](../bench/wp108-language-server/accepted/handler-state.ts)); a call that writes a count takes 0.96 ns |
-| Region arrows that capture nothing (NL2335) | A nuisance. The value goes through `enterWith`, one only, so a second becomes a field of the first (`Request.searching`) and one resolve became two functions. Its `--json` code is wrong (S3) |
+| Region arrows that capture nothing (NL2335) | A nuisance. The value goes through `enterWith`, one only, so a second becomes a field of the first (`Request.searching`) and one resolve became two functions. Its `--json` code was wrong when the probe was written; [#3864](https://github.com/amritk/nish/pull/3864) fixed it |
 | Strings shared between files (NL2610) | A gap, §2.3. Interning across regions stays refused ([`refused/interner.ts`](../bench/wp108-language-server/refused/interner.ts)), and the probe does not need it: 200 files with their own copies hold 30 MB |
 | Results leave a region as numbers only (NL2611) | Not a gap. A position packs into an `i64`, and text is written into a buffer made outside ([`refused/answer-text.ts`](../bench/wp108-language-server/refused/answer-text.ts) is the refusal). An answer cannot grow an outer array (NL2615), so the buffer needs a fixed size |
 | References between files freed at different times (NL2609) | Not a gap. A file and a position replace the pointer, and a stale handle stops the program. A lookup through a handle is most of a query, and ten queries take 46 µs |
@@ -151,7 +156,7 @@ Each row has its smallest program, checked by
 | NL2615 | `child-fill` | `accepted/two-regions.ts` | a second handle a file | S1 |
 | NL2614 | `builder` | an empty root, then `enterWith` ([`accepted/builder.ts`](../bench/wp108-language-server/accepted/builder.ts)) | one function | S1, a guide line |
 | NL2615 | `copy-in-callee` | the callee answers the string | none | S1, a guide line |
-| NL0000 | `arrow-local` | `enterWith`'s argument | plumbing | S3, the code only |
+| NL2335 | `arrow-local` | `enterWith`'s argument | plumbing | leave alone |
 | NL2183 | `void-callback` | answer `0` | 7 `return 0` lines in `server-region.ts` | S3, the message only |
 | NL2424 | `scratch` | a region for the scratch | one function | leave alone |
 | NL2609 | `cross-file` | a file and a position | a lookup | leave alone |
