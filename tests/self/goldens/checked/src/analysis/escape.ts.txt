@@ -3719,6 +3719,7 @@ import AnalysisUnit from "./attributes" -> struct AnalysisUnit
 import CallSite from "./attributes" -> struct CallSite
 import FactsTable from "./attributes" -> struct FactsTable
 import FunctionFacts from "./attributes" -> struct FunctionFacts
+import handsOnValue from "./attributes" -> function @handsOnValue
 import isFreshArrayLocal from "./attributes" -> function @isFreshArrayLocal
 import isJoinedParts from "./attributes" -> function @isJoinedParts
 import LoopScope from "./attributes" -> struct LoopScope
@@ -3741,6 +3742,7 @@ import isJoinCall from "../codegen/util" -> function @isJoinCall
 import isPushCall from "../codegen/util" -> function @isPushCall
 import isStringAllocCall from "../codegen/util" -> function @isStringAllocCall
 import isTemplateExpression from "../codegen/util" -> function @isTemplateExpression
+import methodReceiver from "../codegen/util" -> function @methodReceiver
 import storesInlineElements from "../codegen/util" -> function @storesInlineElements
 import unwrapParens from "../codegen/util" -> function @unwrapParens
 import unwrapStringPassthrough from "../codegen/util" -> function @unwrapStringPassthrough
@@ -3920,7 +3922,6 @@ struct PassWalk (class) size=80 align=8
   method refuseCarriedStores -> @PassWalk.refuseCarriedStores
   method isOld -> @PassWalk.isOld
   method answersNewArgument -> @PassWalk.answersNewArgument
-  method outlivesCall -> @PassWalk.outlivesCall
   method answersInRegister -> @PassWalk.answersInRegister
   method visitCallee -> @PassWalk.visitCallee
   method visitPush -> @PassWalk.visitPush
@@ -4026,6 +4027,16 @@ function FlowTarget.constructor(this: FlowTarget, local: Local | null, isReturn:
   pointer this: size=24 writesThrough=true captured=false
   pointer local: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
+function outlivesCall(g: FunctionFacts | null, index: i32): boolean -> @outlivesCall
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index
+  calls: FunctionFacts.pointerParam StringSet.has nish_panic_index
+  pointer g: size=520 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
+  stackSites=0 stackLocals=0
+  local +0:9 name: string (const)
+  local +1:9 pointer: PointerParamFacts | null (const)
+  callee +1:19 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
+  callee +2:48 StringSet.has -> @StringSet.has
 function EscapeAnalysis.constructor(this: EscapeAnalysis, unit: AnalysisUnit, table: TypeTable, facts: FactsTable, opts: Options, nodeCount: i32, sig: FunctionSig, returnsByValueResult: boolean): void -> @EscapeAnalysis.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: facts nodeCount opts returnsByValueResult sig table unit
@@ -4246,7 +4257,7 @@ function EscapeAnalysis.payloadRead(this: EscapeAnalysis, node: Node): Node | nu
 function EscapeAnalysis.flowTarget(this: EscapeAnalysis, expr: Node): FlowTarget -> @EscapeAnalysis.flowTarget [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: expr
-  calls: EscapeAnalysis.payloadRead FlowTarget.constructor ParentTable.parentOf nish_alloc_struct nish_panic_index nish_str_eq storesInlineElements yieldsInteriorPointer
+  calls: EscapeAnalysis.payloadRead FlowTarget.constructor ParentTable.parentOf handsOnValue nish_alloc_struct nish_panic_index storesInlineElements yieldsInteriorPointer
   pointer this: size=152 writesThrough=false captured=false passedTo=EscapeAnalysis.payloadRead#0
   pointer expr: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4255,33 +4266,30 @@ function EscapeAnalysis.flowTarget(this: EscapeAnalysis, expr: Node): FlowTarget
   local +4:13 parent: Node | null (const)
   callee +4:22 ParentTable.parentOf -> @ParentTable.parentOf
   callee +6:16 new FlowTarget -> @FlowTarget.constructor
-  local +17:13 payload: Node | null (const)
-  callee +17:23 EscapeAnalysis.payloadRead -> @EscapeAnalysis.payloadRead
-  callee +28:26 yieldsInteriorPointer -> @yieldsInteriorPointer
-  callee +36:26 storesInlineElements -> @storesInlineElements
-  callee +38:16 new FlowTarget -> @FlowTarget.constructor
-  callee +44:16 new FlowTarget -> @FlowTarget.constructor
-  callee +47:16 new FlowTarget -> @FlowTarget.constructor
-  callee +57:16 new FlowTarget -> @FlowTarget.constructor
-  local +59:13 neither: FlowTarget (const)
-  callee +59:23 new FlowTarget -> @FlowTarget.constructor
+  callee +9:11 handsOnValue -> @handsOnValue
+  local +13:13 payload: Node | null (const)
+  callee +13:23 EscapeAnalysis.payloadRead -> @EscapeAnalysis.payloadRead
+  callee +24:26 yieldsInteriorPointer -> @yieldsInteriorPointer
+  callee +32:26 storesInlineElements -> @storesInlineElements
+  callee +34:16 new FlowTarget -> @FlowTarget.constructor
+  callee +40:16 new FlowTarget -> @FlowTarget.constructor
+  callee +43:16 new FlowTarget -> @FlowTarget.constructor
+  callee +53:16 new FlowTarget -> @FlowTarget.constructor
+  local +55:13 neither: FlowTarget (const)
+  callee +55:23 new FlowTarget -> @FlowTarget.constructor
 function EscapeAnalysis.calleeCaptures(this: EscapeAnalysis, callee: FunctionSig, index: i32): boolean -> @EscapeAnalysis.calleeCaptures [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
-  calls: FactsTable.get FunctionFacts.pointerParam StringSet.has nish_panic_index
+  calls: FactsTable.get outlivesCall
   pointer this: size=152 writesThrough=false captured=false
   pointer callee: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 g: FunctionFacts | null (const)
-  callee +0:15 FactsTable.get -> @FactsTable.get
-  local +4:11 name: string (const)
-  local +5:11 pointer: PointerParamFacts | null (const)
-  callee +5:21 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
-  callee +6:50 StringSet.has -> @StringSet.has
+  callee +0:12 outlivesCall -> @outlivesCall
+  callee +0:25 FactsTable.get -> @FactsTable.get
 function EscapeAnalysis.spawnCaptures(this: EscapeAnalysis, callee: FunctionSig, index: i32): boolean -> @EscapeAnalysis.spawnCaptures [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: index
-  calls: FactsTable.get FunctionFacts.pointerParam PointerParamFacts.handedOn StringSet.has nish_arena_mark nish_arena_release nish_panic_index
+  calls: FactsTable.get FunctionFacts.pointerParam PointerParamFacts.handedOn nish_arena_mark nish_arena_release nish_panic_index outlivesCall
   pointer this: size=152 writesThrough=false captured=false
   pointer callee: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4292,28 +4300,24 @@ function EscapeAnalysis.spawnCaptures(this: EscapeAnalysis, callee: FunctionSig,
   local +8:11 handed: boolean[] (const)
   callee +8:20 PointerParamFacts.handedOn -> @PointerParamFacts.handedOn
   local +9:9 i: i32 (let)
-  local +15:13 target: FunctionFacts | null (const)
-  callee +15:22 FactsTable.get -> @FactsTable.get
-  local +19:13 at: i32 (const)
-  local +23:13 name: string (const)
-  local +24:13 kept: PointerParamFacts | null (const)
-  callee +24:20 FunctionFacts.pointerParam -> @FunctionFacts.pointerParam
-  callee +25:43 StringSet.has -> @StringSet.has
+  callee +15:11 outlivesCall -> @outlivesCall
+  callee +15:24 FactsTable.get -> @FactsTable.get
 function EscapeAnalysis.assignedLocal(this: EscapeAnalysis, expr: Node): Local | null -> @EscapeAnalysis.assignedLocal [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: expr
-  calls: EscapeAnalysis.payloadRead ParentTable.parentOf isAssignmentOperator nish_panic_index nish_str_eq yieldsInteriorPointer
+  calls: EscapeAnalysis.payloadRead ParentTable.parentOf handsOnValue isAssignmentOperator nish_panic_index yieldsInteriorPointer
   pointer this: size=152 writesThrough=false captured=false passedTo=EscapeAnalysis.payloadRead#0
   pointer expr: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:9 node: Node (let)
   local +2:13 parent: Node | null (const)
   callee +2:22 ParentTable.parentOf -> @ParentTable.parentOf
-  callee +12:28 yieldsInteriorPointer -> @yieldsInteriorPointer
-  local +17:13 payload: Node | null (const)
-  callee +17:23 EscapeAnalysis.payloadRead -> @EscapeAnalysis.payloadRead
-  callee +25:10 isAssignmentOperator -> @isAssignmentOperator
-  local +30:13 target: Local | null (const)
+  callee +7:9 handsOnValue -> @handsOnValue
+  callee +10:28 yieldsInteriorPointer -> @yieldsInteriorPointer
+  local +15:13 payload: Node | null (const)
+  callee +15:23 EscapeAnalysis.payloadRead -> @EscapeAnalysis.payloadRead
+  callee +23:10 isAssignmentOperator -> @isAssignmentOperator
+  local +28:13 target: Local | null (const)
 function EscapeAnalysis.useOutcome(this: EscapeAnalysis, expr: Node, visiting: Local[]): Outcome -> @EscapeAnalysis.useOutcome [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via classifyUse
@@ -4440,40 +4444,38 @@ function EscapeAnalysis.freshArrayLocal(this: EscapeAnalysis, receiver: Node): L
   callee +2:59 EscapeAnalysis.declarationOf -> @EscapeAnalysis.declarationOf
 function EscapeAnalysis.storedIntoReturnedArray(this: EscapeAnalysis, expr: Node, visiting: Local[]): Outcome | null -> @EscapeAnalysis.storedIntoReturnedArray [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   escaping: expr
-  calls: EscapeAnalysis.freshArrayLocal EscapeAnalysis.isCaptured EscapeAnalysis.isCarrierUse EscapeAnalysis.localOutcome EscapeAnalysis.refsOf EscapeAnalysis.standsAlone EscapeAnalysis.storedIntoChunkDst Outcome.constructor ParentTable.parentOf TypeTable.refOf TypeTable.stripNull isPushCall llvm.smin.i32 nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq unwrapParens
-  pointer this: size=152 writesThrough=true captured=false passedTo=EscapeAnalysis.standsAlone#0 EscapeAnalysis.freshArrayLocal#0 EscapeAnalysis.storedIntoChunkDst#0 EscapeAnalysis.isCaptured#0 EscapeAnalysis.refsOf#0 EscapeAnalysis.isCarrierUse#0 EscapeAnalysis.localOutcome#0
+  calls: EscapeAnalysis.freshArrayLocal EscapeAnalysis.isCaptured EscapeAnalysis.isCarrierUse EscapeAnalysis.localOutcome EscapeAnalysis.memoised EscapeAnalysis.refsOf EscapeAnalysis.standsAlone EscapeAnalysis.storedIntoChunkDst Outcome.constructor ParentTable.parentOf TypeTable.refOf TypeTable.stripNull isPushCall nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq unwrapParens
+  pointer this: size=152 writesThrough=true captured=false passedTo=EscapeAnalysis.standsAlone#0 EscapeAnalysis.freshArrayLocal#0 EscapeAnalysis.storedIntoChunkDst#0 EscapeAnalysis.isCaptured#0 EscapeAnalysis.refsOf#0 EscapeAnalysis.isCarrierUse#0 EscapeAnalysis.localOutcome#0 EscapeAnalysis.memoised#0
   pointer expr: size=40 writesThrough=true captured=true
   pointer visiting: size=0 writesThrough=true captured=false passedTo=EscapeAnalysis.localOutcome#2
   stackSites=0 stackLocals=0
-  local -47:11 program: CheckedProgram (const)
-  local -46:9 node: Node (let)
-  local -45:9 parent: Node | null (let)
-  callee -45:18 ParentTable.parentOf -> @ParentTable.parentOf
-  callee -42:16 ParentTable.parentOf -> @ParentTable.parentOf
-  local -37:9 receiver: Node | null (let)
-  local -32:13 target: Node (const)
-  callee -32:22 unwrapParens -> @unwrapParens
-  callee -31:45 EscapeAnalysis.standsAlone -> @EscapeAnalysis.standsAlone
-  local -27:13 call: Node | null (const)
-  callee -27:20 ParentTable.parentOf -> @ParentTable.parentOf
-  callee -26:28 isPushCall -> @isPushCall
-  local -22:11 v: Local | null (const)
-  callee -22:56 EscapeAnalysis.freshArrayLocal -> @EscapeAnalysis.freshArrayLocal
-  callee -20:14 EscapeAnalysis.storedIntoChunkDst -> @EscapeAnalysis.storedIntoChunkDst
-  callee -12:23 TypeTable.stripNull -> @TypeTable.stripNull
-  callee -12:44 TypeTable.refOf -> @TypeTable.refOf
-  callee -12:86 EscapeAnalysis.isCaptured -> @EscapeAnalysis.isCaptured
-  local -9:16 ref: Node (const)
-  callee -9:23 EscapeAnalysis.refsOf -> @EscapeAnalysis.refsOf
-  callee -8:12 EscapeAnalysis.isCarrierUse -> @EscapeAnalysis.isCarrierUse
-  local -2:11 depth: i32 (const)
-  local -1:11 outer: i32 (const)
-  local +1:11 outcome: Outcome (const)
-  callee +1:21 EscapeAnalysis.localOutcome -> @EscapeAnalysis.localOutcome
-  local +2:11 partial: boolean (const)
-  callee +12:12 new Outcome -> @Outcome.constructor
+  local -50:11 program: CheckedProgram (const)
+  local -49:9 node: Node (let)
+  local -48:9 parent: Node | null (let)
+  callee -48:18 ParentTable.parentOf -> @ParentTable.parentOf
+  callee -45:16 ParentTable.parentOf -> @ParentTable.parentOf
+  local -40:9 receiver: Node | null (let)
+  local -35:13 target: Node (const)
+  callee -35:22 unwrapParens -> @unwrapParens
+  callee -34:45 EscapeAnalysis.standsAlone -> @EscapeAnalysis.standsAlone
+  local -30:13 call: Node | null (const)
+  callee -30:20 ParentTable.parentOf -> @ParentTable.parentOf
+  callee -29:28 isPushCall -> @isPushCall
+  local -25:11 v: Local | null (const)
+  callee -25:56 EscapeAnalysis.freshArrayLocal -> @EscapeAnalysis.freshArrayLocal
+  callee -23:14 EscapeAnalysis.storedIntoChunkDst -> @EscapeAnalysis.storedIntoChunkDst
+  callee -15:23 TypeTable.stripNull -> @TypeTable.stripNull
+  callee -15:44 TypeTable.refOf -> @TypeTable.refOf
+  callee -15:86 EscapeAnalysis.isCaptured -> @EscapeAnalysis.isCaptured
+  local -12:16 ref: Node (const)
+  callee -12:23 EscapeAnalysis.refsOf -> @EscapeAnalysis.refsOf
+  callee -11:12 EscapeAnalysis.isCarrierUse -> @EscapeAnalysis.isCarrierUse
+  local -5:11 outcome: Outcome (const)
+  callee -5:21 EscapeAnalysis.localOutcome -> @EscapeAnalysis.localOutcome
+  callee -4:9 EscapeAnalysis.memoised -> @EscapeAnalysis.memoised
+  callee +4:12 new Outcome -> @Outcome.constructor
 function EscapeAnalysis.storedIntoChunkDst(this: EscapeAnalysis, store: Node, receiver: Node): Outcome | null -> @EscapeAnalysis.storedIntoChunkDst [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5071,30 +5073,21 @@ function PassWalk.isOld(this: PassWalk, expr: Node): boolean -> @PassWalk.isOld 
   callee +52:64 PassWalk.answersNewArgument -> @PassWalk.answersNewArgument
 function PassWalk.answersNewArgument(this: PassWalk, call: Node, callee: FunctionSig, g: FunctionFacts): boolean -> @PassWalk.answersNewArgument [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: PassWalk.isOld PassWalk.outlivesCall nish_panic_index nish_panic_overflow
-  pointer this: size=80 writesThrough=false captured=false passedTo=PassWalk.outlivesCall#0 PassWalk.isOld#0 PassWalk.outlivesCall#0 PassWalk.isOld#0
-  pointer call: size=40 writesThrough=false captured=false
+  calls: PassWalk.isOld methodReceiver nish_panic_index nish_panic_overflow outlivesCall
+  pointer this: size=80 writesThrough=false captured=false passedTo=PassWalk.isOld#0 PassWalk.isOld#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0 PassWalk.isOld#1
   pointer callee: size=336 writesThrough=false captured=false
-  pointer g: size=520 writesThrough=false captured=false passedTo=PassWalk.outlivesCall#1 PassWalk.outlivesCall#1
+  pointer g: size=520 writesThrough=false captured=false passedTo=outlivesCall#0 outlivesCall#0
   stackSites=0 stackLocals=0
   local +0:11 method: boolean (const)
-  local +2:13 held: Node (const)
-  callee +3:45 PassWalk.outlivesCall -> @PassWalk.outlivesCall
-  callee +3:73 PassWalk.isOld -> @PassWalk.isOld
+  local +2:13 receiver: Node | null (const)
+  callee +2:24 methodReceiver -> @methodReceiver
+  callee +3:33 outlivesCall -> @outlivesCall
+  callee +3:56 PassWalk.isOld -> @PassWalk.isOld
   local +7:9 at: i32 (let)
   local +8:16 arg: Node (const)
-  callee +9:11 PassWalk.outlivesCall -> @PassWalk.outlivesCall
-  callee +9:40 PassWalk.isOld -> @PassWalk.isOld
-function PassWalk.outlivesCall(this: PassWalk, g: FunctionFacts, index: i32): boolean -> @PassWalk.outlivesCall [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: index
-  calls: FunctionFacts.pointerParamAt StringSet.has
-  pointer this: size=80 writesThrough=false captured=false
-  pointer g: size=520 writesThrough=false captured=false passedTo=FunctionFacts.pointerParamAt#0
-  stackSites=0 stackLocals=0
-  local +0:11 pointer: PointerParamFacts | null (const)
-  callee +0:21 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  callee +4:57 StringSet.has -> @StringSet.has
+  callee +9:11 outlivesCall -> @outlivesCall
+  callee +9:35 PassWalk.isOld -> @PassWalk.isOld
 function PassWalk.answersInRegister(this: PassWalk, expr: Node): boolean -> @PassWalk.answersInRegister [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.resultAbi TypeTable.passesResultByValue nish_panic_index unwrapParens
