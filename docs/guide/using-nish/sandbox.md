@@ -59,11 +59,12 @@ Each capability `main` does not reach is withheld:
 <a id="when-main-calls-c"></a>
 **When `main` calls C.** The compiler cannot see what C code does. So when
 `main` calls C (`ffi`), each of these four that the program's allow list names
-counts as reached, everywhere on this page, with the directory the list gives
-it if it gives one. The list is `--allow`, or `allow` under
-`nish.capabilities` in the root `package.json`; with both, a capability counts
-only when both name it, and one that is denied never counts. When `main` does
-not call C, naming a capability in the list does not make it reached.
+counts as reached, everywhere on this page. It is held to the directories the
+list gives it, unless the list also names it without one. The list is
+`--allow`, or `allow` under `nish.capabilities` in the root `package.json`;
+with both, a capability counts only when both name it, and one that is denied
+never counts. When `main` does not call C, naming a capability in the list
+does not make it reached.
 
 Reaching `process.spawn` grants back executing, reading and device `ioctl`s
 on every file beneath `/`, since a child has to load its program and
