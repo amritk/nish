@@ -3283,7 +3283,7 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
     return new CrossLink(
       "",
       "",
-      `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR`
+      `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR. A GitHub Actions macOS runner can build it: https://nishlang.com/using-nish/releasing-binaries`
     )
   }
   const windows = target === WINDOWS_TRIPLE
