@@ -8760,11 +8760,14 @@ the runtime and the program together on every link.
 [#907](https://github.com/amritk/nish/pull/907) timed a link with the runtime
 as native objects instead, but recorded no gate for it. This section runs the
 gates for that option alone, with thin LTO, and with `--lto-partitions`.
-**None of the three replaces what `main` ships.** Each links faster, and each
-makes at least 62 of the 102 counted programs execute more instructions.
+**None of the three replaces what `main` ships.** Each has a faster median
+link, and each makes at least 62 of the 102 counted programs execute more
+instructions.
 
 `main` is `efa6a132`. The other sides are that commit with the patch at the end
-of this section, which is not in the tree:
+of this section, which is not in the tree. `NISH_LTO_EXP` picks the side: unset
+or `main`, `native`, `native-thin` or `native-parts`. The runtime cache's key
+does not include it, so each side ran with its own `XDG_CACHE_HOME`:
 
 | side | runtime | program | partitions |
 | --- | --- | --- | --- |
@@ -8801,9 +8804,14 @@ band, and 1.24x warm, past it, though its slowest warm link overlaps `main`'s
 range. Native + thin is 2.26x cold and 2.49x warm, and native + partitions
 1.54x and 1.59x, all past the band.
 
+#907's own cold medians, from an older commit in another container and so not
+comparable with this table, were 11.47 s for its base, 9.77 s native, 5.10 s
+native + thin and 7.47 s native + partitions.
+
 ### The gates
 
-One pass of each gate for each side, in the same container:
+One pass of each gate for each side, on the same machine as the link table. The
+counts are therefore one round, with no spread:
 
 | gate | `main` | native | native + thin | native + partitions |
 | --- | ---: | ---: | ---: | ---: |
@@ -8819,13 +8827,13 @@ One pass of each gate for each side, in the same container:
 
 - **size-report** does not tell the options apart. Its program, `add`, calls
   nothing in the runtime, and every row it printed was the same on all four
-  sides. The size difference is in the link table: 12.5% to 13.0% smaller.
+  sides. The link table's last column is the only size evidence here.
 - **instructions** exits 1 on every side, `main` included, because the pins
-  were counted on another machine. The rows to read are the ones against `main`
-  in the same container. They cover 102 programs. The 103rd row,
-  `self-compile`, runs the same compiler binary on every side. 21 of the
-  programs, counted a second time on each side in unstripped builds, gave the
-  same counts exactly.
+  were counted on another machine. So compare each side with `main`, counted in
+  the same container: the rows "above", "below" and "within" do. They
+  cover 102 programs. The 103rd row, `self-compile`, runs the same compiler
+  binary on every side. 21 of the programs, counted a second time on each side in
+  unstripped builds, gave the same counts exactly.
 - **performance** passes on every side but does not test the option. The seed
   links the compiler under test with its own packaged `build.sh`, and the
   suite links its programs with `clang -O2`, so no link in it reads the patch.
@@ -8834,7 +8842,8 @@ One pass of each gate for each side, in the same container:
 
 Cachegrind instructions for the whole program, then for one function that carries
 a large part of the change, on unstripped builds. 0 means the function was
-inlined away:
+inlined away. These are `node bench/run.mjs --instructions --only <programs>`,
+with `strip_flag` in the patched `scripts/build.sh` emptied for this run only:
 
 | program | side | whole program, `main` | whole program, side | function | `main` | side |
 | --- | --- | ---: | ---: | --- | ---: | ---: |
@@ -8866,11 +8875,7 @@ loop is shorter without the runtime's bitcode was not looked into.
 - Run time. The gates count instructions, and no program was timed.
 - Any link but `net_relay_f64`'s.
 
-For comparison only, #907's own medians, from an older commit in another
-container and so not comparable with the tables above: cold link 11.47 s for its
-base, 9.77 s native, 5.10 s native + thin and 7.47 s native + partitions.
-
-<details><summary>The patch, against <code>scripts/build.sh</code> at <code>efa6a132</code>; <code>NISH_LTO_EXP</code> picks the side</summary>
+<details><summary>The patch, against <code>scripts/build.sh</code> at <code>efa6a132</code></summary>
 
 ```diff
 diff --git a/scripts/build.sh b/scripts/build.sh
