@@ -1,11 +1,12 @@
 # WP68: Shared libraries, layered like atomic design
 
-**Status: proposed, design only.** Nothing under `std/`, `src/` or
-`runtime/` changes here. Under `tests/`, only the generated goldens of the
-`bench/wp68-*` programs (`tests/self/goldens/checked/`) and their `DECLARED`
-entries in `tests/nish-cmp.js` change. The stages are in §11 and on
-[its open-work issue](https://github.com/amritk/nish/issues/1868). Six decisions wait on
-the owner (§9).
+**Status: signed off, none of S2 to S9 has landed.** S1, this note with its
+survey and benches, landed in `ba537505` (#1779), and §12 checks it against
+`main`. Part of the decimal cluster is shared already: `std/json.ts` writes
+its integers through `putDecimalI32` and `putDecimalI64` in `std/bytes.ts`
+(#2686). The stages are in §11 and on
+[its open-work issue](https://github.com/amritk/nish/issues/1868). The owner
+has answered all six decisions (§9).
 
 Every claim about today's code is anchored at commit `0eefa5e9`, on `main`.
 `main` has moved since. At `ce9bfd3a` the survey finds 87 sites and 1,193
@@ -16,7 +17,7 @@ same counts, but some sites have moved lines (in `std/net/postgres.ts`, for
 one), so rerun the survey for today's.
 The survey (§3) is `node bench/wp68-survey.mjs`, rerunnable on any commit.
 The benchmarks (§4) are `bench/wp68-*.ts`, with the bench code at commit
-`38031fa9`. They were built with the 0.42.0 compiler, the last release when
+`ba537505`. They were built with the 0.42.0 compiler, the last release when
 they ran (`build/seed`; 0.43.0 has shipped since), run on x86-64 Linux (4 cores, Intel Xeon @ 2.10GHz), and
 pinned to one core with `taskset -c 2`.
 
@@ -54,8 +55,8 @@ and §4 measure:
   - on big-endian loads, the shift form is 1.5 times `std/bytes.ts`
     `getU32BE`, which multiplies in the top byte. That is the load alone, and
     it is the load the libraries run most: `getI32BE` wraps it, and the
-    postgres decoders call that per array word, per `int4` value and, in
-    `postgres-async.ts`, per message. No program-level
+    postgres decoders call that per array word and per `int4` value (and, at
+    `0eefa5e9`, `postgres-async.ts` per message). No program-level
     gain is measured; `bench/pg-decode` decides it (§4.2);
   - on JSON strings, `jsonWriterPutRuns` is 1.8 to 4.8 times the
     byte-by-byte quoter for strings of 16 bytes or more with 1 byte in 256
@@ -172,18 +173,19 @@ At `0eefa5e9` it found 86 sites and 1,181 lines in eight clusters:
 | `grow`: byte-buffer grow and reserve | 8 | 122 | **Diverge on policy.** Some double from 64 bytes with a 1 GiB cap. Some grow to exactly the size asked for. The `http1` copies also compact live bytes to the front. `quicFrameGrow` calls `quicPacketGrow` rather than copying it. |
 | `fnv`: FNV-1a 32-bit hash | 5 | 17 | **Agree** on the hash. The callers differ in what they hash: a `string` by its `charCodeAt` values in `src/support/map.ts` (UTF-8 bytes in a native build, UTF-16 code units only under Node), and bytes in the `std/` copies. |
 
-The sites, at `0eefa5e9`:
+The sites, with their lines at `0eefa5e9`. The `src/` paths are today's: #3529
+moved those files into folders, so `src/support/map.ts` was `src/map.ts` then.
 
 - **hex**:
   - std/crypto/jwt.ts:622, std/crypto/pki.ts:344, std/json.ts:353
   - std/math.ts:1221, std/net/dns-config.ts:224, std/net/http1-codec.ts:1615
-  - std/net/router.ts:1585 (`routerHex`), std/net/tls/codec.ts:1258, std/net/url.ts:127
+  - std/net/router.ts:1081 (`routerHex`), std/net/tls/codec.ts:1258, std/net/url.ts:127
   - std/regex.ts:378, std/term-pixels.ts:143, std/yaml-json.ts:1190
   - std/yaml.ts:1136, src/checker/constants.ts:168 (inline), src/emit-ts/strings.ts:152
   - added after `0eefa5e9`: src/tools/c-import/cjson.ts:33 (`jsonHexValue`, at `ce9bfd3a`)
 - **be-load**:
   - std/compress/zlib.ts:183, std/crypto/aes.ts:567, std/crypto/bcrypt.ts:310
-  - std/crypto/chacha20poly1305.ts:398, std/crypto/p256.ts:4407, std/crypto/sha1.ts:51
+  - std/crypto/chacha20poly1305.ts:398, std/crypto/p256.ts:4407, std/crypto/sha1.ts:39
   - std/net/http1-server.ts:356, std/net/http2-frame.ts:260, std/net/postgres-async.ts:2210
   - std/net/postgres.ts:1749 and :1983, std/net/tls.ts:2403
   - std/net/tls/codec.ts:926, std/net/websocket.ts:432 and :566
@@ -197,7 +199,7 @@ The sites, at `0eefa5e9`:
   - std/json-tokenizer.ts:525, std/json.ts:864, :1696 and :1833
   - src/support/ice.ts:152, src/support/strings.ts:133 (`jsonQuote`) and :144 (`addJsonQuoted`)
 - **utf8**:
-  - std/bytes.ts:764
+  - std/bytes.ts:569
   - std/crypto/jwt.ts:636 and :650, std/crypto/x509.ts:1116
   - std/json-tokenizer.ts:458, :498 and :509, std/json.ts:394, :408 and :422
   - std/net/url.ts:531, std/net/websocket.ts:164, :188 and :233
@@ -213,7 +215,7 @@ The sites, at `0eefa5e9`:
   - std/net/quic-frame.ts:713, std/net/quic-packet.ts:479
   - std/net/serve.ts:811, std/net/websocket.ts:378
 - **fnv**:
-  - std/net/postgres.ts:4247 (inline), std/net/router.ts:1377 (`routerHashWith`)
+  - std/net/postgres.ts:4247 (inline), std/net/router.ts:937 (`routerHashWith`)
   - std/net/tls/ticket.ts:613 (inline), std/yaml.ts:4595 (the prime alone)
   - src/support/map.ts:34
 
@@ -257,9 +259,12 @@ and exits 1 if a build fails, a program exits non-zero, or the checksums
 differ. After each run it prints a WARN line for every side whose ratio is no
 further from 1 than the twin's. Pass a bench's name to run it alone, for
 example `hex` or `utf8`. The figures below are the range over the two runs of
-one invocation of that command, with the bench code at commit `38031fa9`
-(the commit after it changes one comment in `bench/wp68-be-load.ts` and
-reflows one line of `bench/wp68-decimal.ts`; no code changes). A side is called faster or slower only when its ratio is outside
+one invocation of that command, with the bench code at commit `ba537505`.
+The run itself used a commit of #1779's branch that the squash merge dropped;
+`ba537505` differs from it by one comment in `bench/wp68-be-load.ts` and one
+reflowed line of `bench/wp68-decimal.ts`, with no code change. Later commits
+add sides to `bench/wp68-decimal.ts`, so rerun these tables at `ba537505`. A
+side is called faster or slower only when its ratio is outside
 the twin's band in both runs, and no side the run WARNs about is called a
 gain.
 
@@ -297,12 +302,14 @@ where every branch is predicted, the table gains nothing measurable over
 | `wide`, `http2FrameU32` in `i64` | 0.641–0.651 | 1% slower than `shifts` in run 1, 3% faster in run 2, both inside the twin's band: no difference |
 
 The 1.5x is the load alone. `getU32BE` is the load the libraries run most.
-Its direct caller outside `std/bytes.ts` is `std/net/dns-message.ts:539`, a
-TTL once per resource record. It also runs through `getI32BE`, which wraps
-it. `std/net/postgres.ts` calls `getI32BE` per array header word and
+At `0eefa5e9` its direct caller outside `std/bytes.ts` was
+`std/net/dns-message.ts:539`, a TTL once per resource record, and it also ran
+through `getI32BE`, which wraps it. There, `std/net/postgres.ts` called `getI32BE` per array header word and
 element length, per `int4` value and per RowDescription column; its
-per-message and per-column-value lengths are the inline loads at `:1749`
-and `:1983` (`:1793` and `:2027` at `ce9bfd3a`). `postgres-async.ts` calls it per message length.
+per-message and per-column-value lengths were the inline loads at `:1749`
+and `:1983` (`:1793` and `:2027` at `ce9bfd3a`). `postgres-async.ts` called it per message length.
+On `main` neither `dns-message.ts` nor `postgres-async.ts` calls either
+function any more (§11, "Since the survey").
 `bench/pg-decode`'s `rows` case runs the array path. Its README estimates the loads at 14% of
 `rows 100` and a fast path at about -8% (`bench/pg-decode/README.md`, item 3),
 counted in instructions, not timed. That is the README's estimate, not a
@@ -338,7 +345,10 @@ the count, which is the one thing that copy does, `template` is `` `${v}` `` and
 `pairs` and `pairs64` write two digits a step from a table (candidates).
 The `json` and `json64` sides pass the cursor in and return it, so they drop
 the `w.buf` and `w.end` loads and stores the shipped writers make on each
-call; their ratios time the digit loop alone. The status input is the codes
+call; their ratios time the digit loop alone. The non-negative and signed
+inputs draw each value's length at random, so a branch on the length
+mispredicts: the worst case for a branchy digit count. The status input is
+the codes
 an HTTP server writes: three digits, 100 to 599.
 
 | Input | Side | x first | Reading |
@@ -443,7 +453,7 @@ where its shape looks like a timed side's.
 | Cluster | Timed (side) | Not timed | What callers pass |
 | --- | --- | --- | --- |
 | `hex` | `http1HexValue` (`chainA`), `hexDigit` in `std/math.ts` (`lower`), `manifestHexDigit` in `src/driver/manifest.ts` (`mask`) | `jwtHexValue`, `pkiHexDigit`, `jsonHexDigit`, `dnsHexValue`, `routerHex`, `tlsHexNibble`, `urlHexValue`, `regexHexValue`, `pixelsHex`, `yamlJsonHexValue`, `yamlHexValue`, `escapeDigit` in `src/emit-ts/strings.ts`, and the inline decoder at `src/checker/constants.ts:168` | A `u8` widened to `i32` or -1: `jwtHexValue`, `dnsHexValue`, `http1HexValue`, `routerHex`, `urlHexValue` (the byte inputs). A `charCodeAt` value, a byte natively (`charCodeAt(i)` answers the byte at `i`, `docs/LANGUAGE.md`) and a UTF-16 code unit, which can be 256 or more, only under Node: `pkiHexDigit`, `jsonHexDigit`, `hexDigit`, `tlsHexNibble`, `regexHexValue`, `yamlJsonHexValue` and `yamlHexValue` (both also -1), `escapeDigit`, `manifestHexDigit`, `src/checker/constants.ts:168` (the code-unit input). A `string`: `pixelsHex` |
-| `be-load` | `getU32BE` (`bytesA`), `sha1LoadWord` (`shifts`), `http2FrameU32` (`wide`) | `p256LoadWord`, `bcryptSaltWords`, and the inline loads in zlib, http1-server, tls/codec and `websocket.ts:432`; `aesLoad32`, which is `sha1LoadWord` with its shift counts written as `toU32(24)`; the inline `i32` loads that sign-extend the top byte (at `0eefa5e9`: `postgres.ts:1749` and `:1983`, `postgres-async.ts:2210`, `websocket.ts:566`; and the two frame-length loads WP81 S1 added to `postgres-async.ts`); `tls.ts:2403`, an `i64` load narrowed by `toU32`. `poly1305Le64` is little-endian and not a copy | `getU32BE`: directly, `dns-message.ts:539`, once per resource record; through `getI32BE`, the postgres decoders, per array word, `int4` value and (in `postgres-async.ts`) message, which `bench/pg-decode` runs. The others: bytes of a frame, block or key, in their own module |
+| `be-load` | `getU32BE` (`bytesA`), `sha1LoadWord` (`shifts`), `http2FrameU32` (`wide`) | `p256LoadWord`, `bcryptSaltWords`, and the inline loads in zlib, http1-server, tls/codec and `websocket.ts:432`; `aesLoad32`, which is `sha1LoadWord` with its shift counts written as `toU32(24)`; the inline `i32` loads that sign-extend the top byte (at `0eefa5e9`: `postgres.ts:1749` and `:1983`, `postgres-async.ts:2210`, `websocket.ts:566`; and the two frame-length loads WP81 S1 added to `postgres-async.ts`); `tls.ts:2403`, an `i64` load narrowed by `toU32`. `poly1305Le64` is little-endian and not a copy | `getU32BE`, at `0eefa5e9`: directly, `dns-message.ts:539`, once per resource record; through `getI32BE`, the postgres decoders, per array word, `int4` value and (in `postgres-async.ts`) message. On `main` only `postgres.ts` is left, through `getI32BE`, which `bench/pg-decode` runs. The others: bytes of a frame, block or key, in their own module |
 | `decimal` | every site: `http1PutDecimal` and `http1DecimalDigits` (`http1A`), `pgPutDecimal` and `pgDecimalLength` (`pg`, `pgA`), `jsonWriterPutDigits` (`json`), `jsonWriterPutDigits64` (`json64`), `http1ClientPutDecimal` and its count (`client`), `httpDecimalDigits` (`compress`) | `jsonWriterPutDigits` on negative values and with its suffix | Non-negative `i32`: the `http1` writers and `httpDecimalDigits`. Non-negative `i64`: `http1ClientPutDecimal`. Signed `i32` and a suffix: `jsonWriterPutDigits`. Signed `i64`: `jsonWriterPutDigits64`, `pgPutDecimal` |
 | `json-escape` | the `jsonWriterPutString` byte loop (`byteA`), `jsonWriterPutRuns` (`runs`), `addJsonQuoted` (`builder`) | `jsonTokShortEscape` and `jsonShortEscape`, the escape tables inside the byte loops; `jsonQuote`, a wrapper over `addJsonQuoted`; the inline quoter in `src/support/ice.ts` `internalErrorFor` | Bytes in `std/`; a `string` in `src/` |
 | `utf8` | `urlIsUtf8` (`urlA`), `jsonTokUtf8Length` (`jsonTokLoop`, and after `skipJsonText` in `kernel`). `bytesWalk` is a driver the bench wrote around a copy of `bytesUtf8Length`, not the shipped walk | The validators `websocketUtf8Run` and `websocketIsUtf8` (resumable), `x509IsUtf8Name` (also refuses NUL), `termUtf8At` (replaces bad input with U+FFFD), `src/features/json/typed.ts` `jsonIsUtf8` (over a `string`), and `JwtJson.utf8Tail` (`std/crypto/jwt.ts:999`, a private method, which §3's survey does not count). The encoders `jwtUtf8Width`, `jwtUtf8Byte`, `jsonTokUtf8Width`, `jsonTokUtf8Byte`, `jsonUtf8`, `jsonUtf8Width`, `jsonUtf8Byte`, `regexPushUtf8`, `termPushUtf8` and `src/syntax/lexer.ts` `utf8Encode`. `websocketUtf8Reset` is a name match, not a copy | Bytes, as a range or a stream, in `std/`; a `string` or a code point in `src/` |
@@ -530,8 +540,9 @@ organisms import within their tier.**
   example imports another example's module.
 
 Keeping atoms and molecules apart from their own tier means neither tier has
-an internal order to maintain. D5 decides whether to allow an atom that needs
-another atom, or a molecule that needs another molecule.
+an internal order to maintain. The owner accepted this with D5 (§9): an atom
+that needs another atom, or a molecule that needs another molecule, is not
+allowed.
 
 **How the rule is enforced (D5).** Biome already refuses imports that cross
 into test code. Its `noRestrictedImports` takes a per-glob override, so the
@@ -663,26 +674,45 @@ the point of sharing.
 
 ## 9. Decisions for the owner
 
+The owner has answered all six. Each answer is under its question, with its
+date and the issue that records it.
+
 - **D1, the directory and the names.** `std/atoms/` and `std/molecules/`,
   imported as `nish/atoms/hex`, with `std/bytes.ts` counted as an atom file
   where it is. Organisms stay where they are and pages are `src/`. The
   alternative is one `std/internal/` directory with the tier in the file name
   (`atom-hex.ts`), which is shorter but hides the rule from the path.
   **Recommended:** the two directories.
+  **Decided 2026-11-22** ([#1879](https://github.com/amritk/nish/issues/1879)): as
+  recommended, `std/atoms/` and `std/molecules/`. Confirmed 2026-12-21.
 - **D2, public or internal.** Tag the atoms and molecules `@internal`, so they
   stay out of the reference and out of the semver promise. Make one public
   only when a user program asks for it, through its own PR. A user can still
   import an `@internal` module. The tag only means it is not promised.
   `std/bytes.ts` stays public. **Recommended:** internal.
+  **Decided 2026-11-22** (#1879): as recommended, `@internal`. Confirmed
+  2026-12-21.
 - **D3, whether `src/` imports the lower tiers directly.** If it does, the
   compiler shares the fastest copy, but every atom is then under the freeze.
   If it does not, `src/` keeps its copies and the tiers can use new constructs
   as soon as they land. **Recommended:** directly, with every atom and
   molecule within the freeze.
+  **Decided 2026-11-22** (#1879): as recommended. `src/` imports the tiers
+  directly, and the atoms fall under the rolling freeze. Confirmed 2026-12-21.
 - **D4, divergent copies.** Unify where every caller of a divergent copy is
   shown to give the same answer through the shared one. Otherwise keep the
   difference as a second, named atom, for example `hexValueTrusted` beside
   `hexValue`. Never widen a lenient copy silently. **Recommended:** as stated.
+  The owner's answers name two stages.
+  **Decided for S5, `json-escape`, 2026-11-22, restated 2026-12-21**
+  ([#1965](https://github.com/amritk/nish/issues/1965)): as recommended. Copies merge only where their callers agree on the contract, shown by a test
+  that their output is identical. A helper that differs stays a second, named
+  atom.
+  **Decided for S8, `grow`** ([#1972](https://github.com/amritk/nish/issues/1972)):
+  on 2026-11-22, merge the copies a test proves the same and keep the others
+  as named variants; on 2026-12-21, one shared grow, whose policy is chosen by measured time and peak memory across the callers'
+  benches. It is adopted only where neither rises; elsewhere the copy stays as
+  a named variant.
 - **D5, enforcement.** Use `noRestrictedImports` overrides in `biome.json`
   (§5) rather than a new script, with a fixture that shows the rule fires.
   Pages (`src/**`, `examples/**`) get no new block and keep importing each
@@ -692,12 +722,26 @@ the point of sharing.
   Also decide whether an atom may import another atom, and a molecule another
   molecule. **Recommended:** biome; atoms import nothing, and molecules import
   atoms only.
+  **Decided 2026-11-22** (#1879): as recommended, Biome
+  `noRestrictedImports`. Confirmed 2026-12-21.
 - **D6, crypto.** A table lookup indexed by a secret byte is a cache-timing
   channel, so constant-time crypto code keeps its arithmetic copies.
   `tests/ct-asm.js` does not pin any of these loads or decoders today, so a
   stage that moves one adds a `ct-asm` spec for it. The shared hex table is
   for non-secret input only. **Recommended:** as stated, with each crypto
   caller's input recorded as secret or public in its stage.
+  **Decided 2026-11-22 and 2026-12-21** ([#1963](https://github.com/amritk/nish/issues/1963)):
+  a big-endian load that reads secret input stays local, in its constant-time
+  form, beside its wipe rules. Only loads of public input move to the shared one, which is
+  `getU32BE` rewritten in place as the shift form, after its Postgres callers
+  are timed in `bench/pg-decode`. For hex, **decided 2026-12-21** (#1879):
+  `jwtHexValue`, `pkiHexDigit` and `tlsHexNibble` stay on arithmetic, off the
+  shared table, until their input is recorded as public.
+
+One further answer settles S3's design. **Decided 2026-12-21**
+([#1895](https://github.com/amritk/nish/issues/1895)): `http1PutDecimal`,
+`http1ClientPutDecimal` and `pgPutDecimal` move onto the shipped `putDecimalI32` and `putDecimalI64`, and S3 adds no new
+decimal writer.
 
 ## 10. Security
 
@@ -739,12 +783,12 @@ cluster, and every stage has the same parts:
 | | Cluster | Baseline | Optimisation, measured gain | Non-regression benches | Depends on |
 | --- | --- | --- | --- | --- | --- |
 | S2 | hex, and the tier directories, the biome rule and its fixture | `lower` (`std/math.ts` `hexDigit`); `manifestHexDigit` on random hex | `table` on `u8` input: 4.8–4.9x `lower` on mixed bytes, 5.6–5.7x `manifestHexDigit` on random hex, none established on digits. `guarded` on `i32` code units: 1.5x `lower` | `bench/json-tokenizer` (runs `jsonTokHexDigit` on its `\u` escapes). No existing bench runs `http1HexValue` or `urlHexValue`: `bench/http1-parse` links both, but its input has no chunked body and no `%` escape, so S2 adds such a case before it gates them | D1, D2, D5 |
-| S3 | decimal | `http1PutDecimal` on non-negative values, `jsonWriterPutDigits64` on signed ones | `pairs`: 4% on values of 1 to 10 digits, 5% on three-digit status codes; none on signed ones. The `integer<1, 20>` count is not measured | `bench/http1-request` (`http1PutDecimal`, `http1DecimalDigits`, and `jsonWriterPutDigits` through `w.i32`), `bench/pg-decode` `params` (`pgPutDecimal`) | S2 |
+| S3 | decimal | `http1PutDecimal` on non-negative values, `jsonWriterPutDigits64` on signed ones | `pairs`: 4% on values of 1 to 10 digits, 5% on three-digit status codes; none on signed ones. S3 adds no new writer: the copies move onto `putDecimalI32` and `putDecimalI64` (§9, #1895). The `integer<1, 20>` count is not measured | `bench/http1-request` (`http1PutDecimal`, `http1DecimalDigits`, and `jsonWriterPutDigits` through `w.i32`), `bench/pg-decode` `params` (`pgPutDecimal`) | S2 |
 | S4 | be-load | `shifts` (`sha1LoadWord`), the form every surveyed site has | none established: `wide` is the same speed. In the micro-bench the shift form is 1.5x `getU32BE`, if the Node answer holds; what that is worth to `getI32BE`'s postgres callers is not timed | `bench/pg-decode` `rows`, which runs `getI32BE` | S2, D6 |
 | S5 | json-escape | `jsonWriterPutRuns` on strings of 16 bytes or more, the byte loop below, as `jsonWriterPutBytes` already does | none claimed: byte callers already switch at 16. Open: a density switch, and runs for `jsonWriterPutString` over a `string`, neither measured | `bench/json-writer` (`jsonWriterPutString`), `bench/http1-request`'s JSON cases (`jsonWriterPutBytes` through `stringBytes`, and `jsonWriterPutString`) | S2, D4 |
 | S6 | utf8 | the tokenizer's kernel path, `skipJsonText` and then `jsonTokUtf8Length` | none measured. `wordSkip` is slower on both inputs; the table walk is not measured | `bench/json-tokenizer` runs `skipJsonText`, but its body is ASCII: its `\u` escapes are escape text, not non-ASCII bytes, so it never reaches `jsonTokUtf8Length`, and S6 adds a non-ASCII body before it gates on it. `bench/jwt-verify` links only the encoders and `JwtJson.utf8Tail`, which its ASCII tokens do not run, so S6 adds non-ASCII claims before it gates on it | S2, S5 |
 | S7 | digit | the one shape every copy has | none: one shape. Not yet measured | `bench/json-tokenizer` (`jsonTokIsDigit` on its numbers), `bench/lexer.ts` (`src/syntax/lexer.ts` `isDigit`) | S2 |
-| S8 | grow | not yet measured; the copies differ in policy | none proposed. Which policy the shared copy keeps is a D4 question | `bench/http1-request`, `bench/http1-conn`, whose hot loops mostly take `http1Reserve`'s early return when the buffer has room, not its grow body. No existing bench grows a buffer in `handler.ts`, `serve.ts`, `websocket.ts`, `quic-packet.ts` or `http1-client-codec.ts`, so S8 adds inputs that grow before it gates those | S2 |
+| S8 | grow | not yet measured; the copies differ in policy | none proposed. D4 (§9, #1972) settles how the policy is picked: by measured time and peak memory across the callers' benches, with a peak-memory check that S8 adds | `bench/http1-request`, `bench/http1-conn`, whose hot loops mostly take `http1Reserve`'s early return when the buffer has room, not its grow body. No existing bench grows a buffer in `handler.ts`, `serve.ts`, `websocket.ts`, `quic-packet.ts` or `http1-client-codec.ts`, so S8 adds inputs that grow before it gates those | S2 |
 | S9 | fnv | the one loop every copy has | none: one shape. Not yet measured | `bench/router.ts` (`routerHashWith`). No existing bench runs `src/support/map.ts` `fnv1a`: `bench/map-vs-stringmap.ts` times a private copy of it, which a shared copy does not change. S9 adds one before it gates on it | S2 |
 
 **Since the survey (checked at the plan review, 2026-12-21).** The survey's
@@ -762,6 +806,9 @@ names are as of `0eefa5e9`; on `main` some have moved:
   still an FNV-1a copy before it moves it.
 - **Big-endian load:** `sha1LoadWord` is not a function. The load is inline
   in `std/crypto/sha1.ts`'s message schedule.
+  `std/net/postgres-async.ts` now reads its frame lengths inline and no longer calls `getI32BE`, and
+  `std/net/dns-message.ts` no longer calls `getU32BE`. `getI32BE`'s remaining
+  `std/net/` caller is `std/net/postgres.ts`.
 
 digit, grow and fnv each get their own stage, rather than one shared stage,
 because each touches different modules and records its own measurement. For
@@ -783,3 +830,293 @@ follow-up here.
   that function is rewritten in place.
 - Sharing code between `runtime/*.c` and Nish.
 - A tier above pages.
+
+## 12. S1 acceptance
+
+This section checks S1 against `main` at `9f95a1da`, on 2026-12-22. The
+proposal ran under [#1773](https://github.com/amritk/nish/issues/1773), whose ten criteria were
+never checked, because the run stopped before #1779 merged as `ba537505`.
+
+### The ten criteria
+
+#1773 calls the note WP67. That number was taken by
+[wp67-error-causes.md](wp67-error-causes.md), so its `wp67-*` files are
+`wp68-*` here.
+
+| # | Criterion | Verdict | Evidence |
+| --- | --- | --- | --- |
+| 1 | A survey of at least six clusters, with every site, its lines and whether the copies diverge | **MET** | §3.2 has eight clusters. `node bench/wp68-survey.mjs` on the tree at `0eefa5e9` prints the same 86 sites and 1,181 lines, cluster by cluster. Of the 86 listed sites, 73 matched as written, 9 differed only by a `src/` folder that moved later, and 4 had a line number that later edits had moved off `0eefa5e9`, put back with this section |
+| 2 | The method is stated and re-runnable, and every figure can be reproduced from committed code | **MET**, with a fix made here | §3.1 and §4.1 give both commands, and both exit 0 on `main`. The figures named `38031fa9`, a branch commit the squash merge dropped; they now name `ba537505` |
+| 3 | The tiers, where each lives and an enforceable import rule | **MET** | §5 defines them, and D5 (§9) settles Biome's `noRestrictedImports`. The rule itself lands with S2: neither `std/atoms/` nor `std/molecules/` exists yet |
+| 4 | Per cluster the fastest copy is measured and named, clusters are ranked by gain, and each gate is a measured result | **PARTIAL** | Five clusters are measured (§4.2) and ranked (§4.4). `digit`, `grow` and `fnv` are not, so S7, S8 and S9 each measure their baseline first (§11) |
+| 5 | The modern form per cluster, bounded by the seed freeze, with blocked clusters marked | **MET** | §7 |
+| 6 | S2 onwards, one cluster a stage, each with its sites, baseline, optimisation, modern form, acceptance test and non-regression measurement | **PARTIAL** | §11 gives S2 to S6 all six. S7, S8 and S9 have no measured baseline, the gap criterion 4 records |
+| 7 | The constraints: seed freeze, public `std/` surface, IR moves, goldens, size, wasm, security records | **MET** | §8 and §10 |
+| 8 | The owner's decisions are listed | **MET** | §9 lists D1 to D6, all answered since |
+| 9 | The roadmap page, index row, master plan row, docs index row and route | **MET** at the merge | `ba537505` added all five. #1998 later replaced `docs/roadmap/` with issues and plan files, which removed the page, its index row and its route. The rows in `MASTER_PLAN.md` and `docs/README.md` remain, and `node docs/check-links.mjs` passes |
+| 10 | Nothing under `std/`, `src/`, `tests/` or `runtime/` changes | **PARTIAL** | Nothing under `std/`, `src/` or `runtime/` changed. Under `tests/`, `tests/nish-cmp.js` gained `DECLARED` entries and six goldens were generated for the new bench modules. CI needs both, and #1773's log records the exception |
+
+### The last review's findings
+
+The last review of #1779 read `f22c4224` and left six blocking findings. Each
+was checked at the merged head, `14b4ed61`, and on `main`.
+
+| # | Finding | Merged head | Now |
+| --- | --- | --- | --- |
+| 1 | `getU32BE` was called cold, though Postgres reads through it by way of `getI32BE` | fixed | §1, §4 and S4 say so, and S4 is gated on `bench/pg-decode` `rows` |
+| 2 | The `json-escape` gain was claimed for callers that already copy runs | fixed | §4 says no shipped caller gains |
+| 3 | The hex gate, `bench/http1-parse`, has no chunked or `%` input | fixed in the text | The bench still has neither. S2 adds them before it gates on it (§6, §11) |
+| 4 | `bytesWalk` was presented as shipped code | fixed | §4.2 says this bench wrote that driver |
+| 5 | The decimal gain was measured only on random lengths | fixed: a three-digit status input was added | §4.2 now also says that the other inputs' lengths are random |
+| 6 | The figures named no commit | **still held**: they named `38031fa9`, which `main` cannot reach | fixed here: `ba537505` |
+
+### What has moved since
+
+`main` has more duplication than the survey found. The same command counts
+113 sites and 1,554 lines at `9f95a1da`:
+
+| Cluster | `0eefa5e9`, sites / lines | `9f95a1da`, sites / lines |
+| --- | ---: | ---: |
+| `hex` | 15 / 136 | 19 / 173 |
+| `digit` | 9 / 9 | 12 / 12 |
+| `decimal` | 8 / 159 | 7 / 127 |
+| `json-escape` | 7 / 239 | 8 / 283 |
+| `be-load` | 15 / 59 | 31 / 181 |
+| `utf8` | 19 / 440 | 20 / 522 |
+| `fnv` | 5 / 17 | 5 / 17 |
+| `grow` | 8 / 122 | 11 / 239 |
+
+The survey matches names and shapes, so a stage reads each new site before it
+counts it as a copy. `grow`, for one, now matches `entriesThatGrow` in
+`src/analysis/ranges.ts`, which grows no buffer.
+
+The benches still build and run on `main`, and in every run the sides'
+checksums agree. One result bears on S3. In two runs with the 0.74.0 seed,
+`putDecimalI32`, the writer S3 moves `http1PutDecimal` onto, was slower than
+`http1PutDecimal`: by 17–18% on non-negative values, and by 3–4% on status
+codes, where the noise band is as wide. Two runs in a shared container are a
+warning, not a baseline, so S3 times the two before it moves that caller.
+
+## 13. Result: S3, the decimal writer
+
+The last three decimal writers are gone. `http1PutDecimal`,
+`http1ClientPutDecimal` and `pgPutDecimal` are now `nish/bytes`
+`putDecimalI32` and `putDecimalI64`, which write two digits a step from one
+table. No writer was added and no public API changed.
+
+The callers map the writer's -1 (the number does not fit, nothing written) to
+their own answer. The two HTTP heads return `HTTP1_NO_ROOM`; they count the
+head's size before they write it, so no input reaches that return. Postgres's
+`putDecimal` grows its output buffer and writes again.
+
+The digit counts stay where they are. `http1DecimalDigits`, `http1ClientDigits`
+and `httpDecimalDigits` (`std/net/http-compress.ts`) size a buffer before
+anything is written, and `pgDecimalLength` sizes the growth. `nish/bytes`
+exports no count, and exporting one would be a new public function.
+
+The shared writer changed too: its last one or two digits no longer go through
+a `% 100` that was there only to prove a table index.
+
+### The writer alone
+
+`bench/wp68-decimal.ts`, 11 interleaved rounds under `taskset -c 2` on an
+Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), median ns a value with the
+min-max spread. The removed copies, and the shared writer as it was, are the
+bench's own transcriptions from `9f95a1da`; `putDecimalI32` and
+`putDecimalI64` are the shipped functions, at the commit that adds this
+section. Each band is a byte-identical twin's distance from the row's old copy.
+
+```
+build/nish bench/wp68-decimal.ts --link build/wp68-decimal --profile speed --allow-panics
+taskset -c 2 build/wp68-decimal
+```
+
+| Input | Old copy | Shared writer before | Shared writer now | Now against the old copy | Band |
+| --- | --- | --- | --- | ---: | ---: |
+| `i32`, 1 to 10 digits | `http1PutDecimal` 17.6 (16.74-19.76) | 21.48 (20.8-22.33) | 21.18 (20.09-22.6) | **1.203x, slower** | 2.0% |
+| `i32`, 100 to 599 | `http1PutDecimal` 5.09 (4.71-6.43) | 6.33 (5.97-7.31) | 4.93 (4.46-5.94) | 0.967x | 0.1% |
+| `i64`, signed, 1 to 19 digits | `pgPutDecimal` 40.14 (38.77-44.68) | 39.79 (38.58-42.42) | 32.48 (31.56-34.68) | 0.809x | 4.2% |
+| `i64`, not negative, 1 to 19 digits | `http1ClientPutDecimal` 34.18 (33.55-38.84) | not timed | 27.95 (27.62-31.24) | 0.818x | 0.5% |
+
+The first row is slower than the copy it replaces, by about 3.6 ns a number,
+and why is not established. Under callgrind (`--branch-sim=yes`) that input
+costs `http1PutDecimal` 118.63 instructions, 11.96 conditional branches and
+2.084 simulated mispredicts a value, and `putDecimalI32` 97.26, 17.74 and
+1.847: more branches, but fewer instructions and mispredicts. The input draws
+each length at random. `http1PutDecimal`'s one caller writes one
+`Content-Length` a response, so the gate is that caller's bench.
+
+### The callers
+
+Each caller's bench, against `std/` at `9f95a1da` with the same compiler, on
+the same machine and CPU. A positive percentage means the base is slower.
+
+**Postgres** (`bench/pg-decode`, `params`, 12 rounds) is faster:
+1.8% on 1 key, 5.6% on 20 and 5.4% on 100, with bands of 0.3% to 0.8%. The
+tables are in [its README](../bench/pg-decode/README.md#result-putdecimal-on-nishbytes).
+
+**HTTP/1 server** (`bench/http1-request/run.mjs --base 9f95a1da`, 16 rounds)
+does the same work, and no gain is claimed. Instructions an iteration
+(`--instructions`) are equal within 0.25% in all 14 cases, while the times
+scatter both ways:
+
+| Case | nish ns (spread) | base ns (spread) | base vs nish | Bands, nish / base | nish instr | base instr |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| browser | 536.3 (521.3-648.2) | 538.7 (526.7-597.9) | +0.4% | ±0.3% / ±0.2% | 8,188 | 8,184 |
+| api | 517.7 (476.4-838.3) | 532.5 (489.4-802.8) | +2.9% | ±0.9% / ±4.1% | 6,833 | 6,830 |
+| short | 398.1 (195.0-469.0) | 333.9 (193.7-463.1) | -16.1% | ±2.5% / ±10.9% | 2,994 | 3,001 |
+| get | 399.4 (351.8-565.5) | 415.9 (361.5-555.1) | +4.1% | ±4.4% / ±4.2% | 5,241 | 5,240 |
+| fields0 | 214.7 (194.6-357.3) | 210.0 (193.9-463.7) | -2.2% | ±0.6% / ±2.3% | 3,013 | 3,020 |
+| fields4 | 364.5 (308.9-643.8) | 370.1 (312.4-643.1) | +1.5% | ±0.3% / ±5.6% | 4,562 | 4,565 |
+| fields10 | 498.8 (485.6-697.1) | 499.7 (486.5-624.2) | +0.2% | ±1.0% / ±2.3% | 6,966 | 6,963 |
+| pipelined | 1023.1 (968.2-1257.6) | 989.0 (953.0-1313.5) | -3.3% | ±2.6% / ±2.4% | 14,521 | 14,522 |
+| split | 568.5 (547.5-709.7) | 574.4 (550.7-883.5) | +1.0% | ±1.1% / ±1.4% | 8,530 | 8,522 |
+| json1k | 1415.8 (1347.3-2101.9) | 1394.4 (1341.2-1893.1) | -1.5% | ±0.9% / ±0.7% | 19,938 | 19,942 |
+| json4k | 4176.2 (3939.7-5228.6) | 4135.5 (4029.6-4635.0) | -1.0% | ±1.8% / ±0.5% | 67,677 | 67,678 |
+| json16k | 15841.6 (15183.9-18459.5) | 16647.6 (15098.5-28934.4) | +5.1% | ±3.0% / ±3.7% | 266,602 | 266,610 |
+| json40k | 39042.6 (36763.4-44202.8) | 39643.0 (37138.8-42926.7) | +1.5% | ±0.2% / ±3.0% | 664,207 | 664,073 |
+| varied | 966.1 (886.5-1256.2) | 901.2 (850.5-1106.9) | -6.7% | ±0.5% / ±2.4% | 11,738 | 11,725 |
+
+Six medians are slower than the base's: `short`, `fields0`, `pipelined`,
+`json1k`, `json4k` and `varied`. Four of them were run again, 32 rounds:
+
+| Case | nish ns (spread) | base ns (spread) | base vs nish | Bands, nish / base |
+| --- | --- | --- | ---: | --- |
+| short | 206.1 (193.0-353.3) | 203.9 (191.3-428.8) | -1.0% | ±0.6% / ±0.2% |
+| fields0 | 224.1 (195.2-497.0) | 220.0 (193.2-353.2) | -1.9% | ±2.9% / ±1.7% |
+| json1k | 1466.7 (1346.8-2826.2) | 1515.5 (1305.8-2695.0) | +3.3% | ±13.9% / ±6.3% |
+| varied | 1066.4 (877.3-1997.4) | 1098.2 (861.5-2068.1) | +3.0% | ±0.4% / ±1.4% |
+
+`varied` turned round, `fields0` and `json1k` stay inside a band, and `short`
+fell from 16.1% to 1.0%, still past its bands of 0.6% and 0.2%. The counts show
+no more work in it: 2,994 instructions against 3,001, and 21.96 simulated
+mispredicts against 24.04. `varied` has 105.3 simulated mispredicts against
+96.6. `json4k` is inside its nish band. `pipelined`, 3.3% against bands of 2.6%
+and 2.4%, was not run again: 14,521 instructions against 14,522.
+
+**HTTP/1 client.** No bench runs `http1WriteRequestHead`, so its caller's cost
+is not measured; the fourth row of the first table is its writer alone.
+
+## 14. Result: S4, the big-endian load
+
+`nish/bytes` `getU32BE` is now the shift form: its top byte is shifted in
+instead of multiplied in. No new function was added, and no public API
+changed. One inline copy, zlib's, now calls it. Three more were tried and kept
+their own load.
+
+It answers the same under Node for a value with bit 31 set, because it ends in
+`>>> 0`. `tests/link/wp68_be_load` prints the same twelve values natively and
+under Node, and the Node side fails without the `>>> 0`.
+
+The survey (`node bench/wp68-survey.mjs be-load`) goes from 31 sites and 181
+lines at `7b5228dc` to 31 sites and 187 lines: zlib's one-line copy is gone,
+and `getU32BE` itself, seven lines, now matches the pattern the survey looks
+for. That is one copy fewer.
+
+### Why `getU32BE` was slower
+
+§4.2 left this open. In `bench/wp68-be-load.ts`'s loop, LLVM turns each shift
+side (`shifts`, `wide`) into one 4-byte load and a `bswap`. Each multiply side
+(`bytesA`, `bytesB`) stays four byte loads, the top one shifted by 24, with the
+last OR done in 64 bits. That is what the linked binary shows; which LLVM pass
+misses it was not traced.
+
+### The Postgres callers
+
+They gain nothing. `getI32BE` is `getU32BE` and a conversion, and
+`std/net/postgres.ts` calls it for the array's header words and element
+lengths, which the `rows` cases read. In that program the old and the new
+build have 50 `bswap`s each, and their instruction counts are within one of
+each other.
+
+Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), `--cpu x86-64`, 12 interleaved
+rounds under `taskset -c 2`. `base` is `std/` at `7b5228dc`, built by the same
+compiler; `nish` is the commit that adds this section. The band is the median
+of a byte-identical copy against `nish`'s, and a change inside it is noise.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --base 7b5228dc --case rows --rounds 12
+node bench/pg-decode/run.mjs --base 7b5228dc --case rows --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band |
+| --- | --- | --- | --- | --- |
+| rows 1 | 171.0 (152.6-258.3) | 174.6 (151.7-232.5) | +2.1% | ±7.7% |
+| rows 20 | 964.8 (907.0-1505.2) | 997.6 (917.4-1694.3) | +3.4% | ±7.6% |
+| rows 100 | 7328.8 (6104.2-7385.2) | 7334.2 (6734.5-7539.6) | +0.1% | ±0.1% |
+
+Instructions an operation:
+
+| case | nish | base |
+| --- | --- | --- |
+| rows 1 | 2,900 | 2,900 |
+| rows 20 | 21,879 | 21,879 |
+| rows 100 | 100,551 | 100,550 |
+
+### The moved caller
+
+The same machine and columns, 30 interleaved rounds under `taskset -c 2`.
+`ws` and `h2` run the same code on both sides here, so their rows show what
+the binary's layout alone does.
+
+```bash
+taskset -c 2 node bench/pg-decode/run.mjs --loads --base 7b5228dc --rounds 30
+node bench/pg-decode/run.mjs --loads --base 7b5228dc --callgrind
+```
+
+| case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band | instructions, nish / base |
+| --- | --- | --- | --- | --- | --- |
+| zlib (60 B) | 114.4 (112.7-162.4) | 114.9 (113.2-164.7) | +0.5% | ±0.1% | 1,855 / 1,871 |
+| ws (60 B), unchanged | 56.5 (55.2-85.5) | 55.2 (54.1-77.4) | -2.3% | ±0.4% | 1,020 / 1,020 |
+| h2 (13 B), unchanged | 7.8 (7.2-13.8) | 7.8 (7.2-13.9) | +0.5% | ±1.4% | 174 / 174 |
+
+`zlib` is not slower, which is what the move needed. No gain is claimed for
+it: `ws` moves further than that on layout alone.
+
+### Tried and kept local
+
+The rule for this stage was that a caller slower than its band does not move.
+These runs were made on the branch with the named loads calling `getU32BE`, so
+`main` reruns them only after making that edit again; `--loads` keeps the `ws`
+and `h2` kernels for it.
+
+| Loads moved | Rounds | case | nish ns/op (spread) | base ns/op (spread) | base vs nish | band | instructions, nish / base |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| sha1, zlib, ws, h2 | 18 | sha1 (60 B) | 695.7 (650.3-897.3) | 732.0 (625.6-877.8) | +5.2% | ±9.1% | 6,499 / 6,369 |
+| | | ws (60 B) | 57.6 (54.8-76.7) | 59.2 (55.0-81.1) | +2.9% | ±2.2% | 1,020 / 1,010 |
+| | | h2 (13 B) | 8.3 (6.9-11.6) | 8.4 (7.0-12.0) | +0.8% | ±1.9% | 160 / 160 |
+| zlib, ws, h2 | 18 | ws (60 B) | 55.0 (54.4-63.7) | 54.7 (54.0-62.0) | -0.6% | ±0.6% | 1,026 / 1,020 |
+| | | h2 (13 B) | 7.3 (7.3-7.9) | 7.2 (7.2-7.8) | -1.3% | ±0.0% | 176 / 174 |
+| zlib, ws | 30 | ws (60 B) | 57.5 (55.8-81.0) | 56.7 (54.1-80.5) | -1.4% | ±0.9% | not counted |
+
+`h2` and `ws` were each slower than their band in one run and not in another,
+and `ws`'s times are no larger than what layout does to it. The instruction
+counts decided it: moving `ws` added work in both builds counted, and moving
+`h2` added it in one and saved none in the other. `--profile speed` leaves
+`getU32BE` a function of its own there, so the caller pays a call where its own
+load is one `bswap`, and Nish has no way to ask for the inlining. SHA-1 ran
+2.0% more instructions, because its schedule loop then tests `getU32BE`'s
+window once a word.
+
+### What moved, and why its input is public
+
+No load of secret input moved, so no `tests/ct-asm.js` spec changes.
+
+| Load | What it reads |
+| --- | --- |
+| `std/compress/zlib.ts` `ZlibDecompressor.decompress` | The stream's Adler-32 trailer |
+
+### What kept its own form
+
+| Load | Why |
+| --- | --- |
+| `std/crypto/sha1.ts` `sha1Compress`, the message schedule | Its input is public: the key a WebSocket client sends in its handshake, then RFC 6455's fixed GUID ([`docs/security/README.md`](security/README.md)). It stays because no `std/crypto` module may link `nish/bytes`' scan kernels (BYTES-2 in [`docs/security/bytes.md`](security/bytes.md)), and it ran more instructions when moved |
+| `std/net/http2-frame.ts` `http2FrameU32`, `std/net/websocket.ts` `websocketUnmaskInto` (the mask key) | Public input. Kept for speed; see "Tried and kept local" |
+| `std/crypto/aes.ts` `aesLoad32`, `bcrypt.ts` `bcryptSaltWords`, `p256.ts` (8 loads), `chacha20poly1305.ts` `poly1305Le64`, `sha3.ts`, `sha512.ts` | Not S4's to move: they read key material or a hash's message, which may be secret. The last three are also 64-bit loads |
+| `std/crypto/sha256.ts` `sha256Compress` (16 loads) | Not S4's to move, for the same reason: HMAC and HKDF hash keys through it. Each word is also written low byte first, because the other order keeps LLVM from making it one load and a byte swap (the comment above the loads) |
+| `std/crypto/p256.ts` `p256Word` | Not S4's to move: `p256ShaCompress` calls it on the RFC 6979 nonce's hash input, which holds the private key. It also takes four bytes, not an array and an offset |
+| `std/temporal-tzif.ts` `tzifBe32` | Public input, a time zone file. It reads a byte past the end of the file as 0, where `getU32BE` panics, and the module is outside S4's files |
+| `std/net/tls.ts` (`ageAdd`) | The ticket's `ticket_age_add`, which a server sends only encrypted; treated as secret |
+| `std/net/grpc.ts` (the message prefix), `std/net/dns-message.ts` (the TTL), `std/net/websocket.ts` (the 64-bit length) | They read at `at + 1`, `fixed + 4` and `at + 6`. The guard above each does not prove `getU32BE`'s window at a derived offset, so a move needs a second test whose failing return no input reaches |
+| `std/net/http1-server.ts` | Its buffer is a `readonly u8[]`, and `getU32BE` takes a `u8[]` |
+| `std/net/postgres.ts` (4), `std/net/postgres-async.ts` (5) | Inline on purpose, already in the shift form. The rule was to move them only if `bench/pg-decode` accepted it, and it shows nothing to gain |

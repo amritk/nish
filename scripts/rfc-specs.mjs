@@ -40,7 +40,7 @@
 // --update-baseline is the one way to drop one, and it runs only on the pinned
 // set, so what it keeps is a subset of what was pinned. A citation is an implementation unless a line lists it, so a new module
 // that implements an RFC fails until its spec lands. A covered or no longer
-// cited pair fails while it is still listed. CLAUDE.md, "Definition of done",
+// cited pair fails while it is still listed. `.claude/architecture.md`
 // has the rule; contracts/README.md has the spec-first walk.
 import crypto from "node:crypto"
 import fs from "node:fs"

@@ -442,18 +442,19 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the eighty programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 102 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`) and forty-one programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and sixty-three programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
-`std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
+`std-net-dns-message`, `std-net-http2-frame`, `std-net-http2-client`, `std-net-static`,
+`std-net-quic-streams`, `pg-codec` and `pg-carrier`
 for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
 `std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
@@ -466,15 +467,23 @@ a browser game draws and plays through, `std-temporal-arith`, `std-temporal-form
 `std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
-`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
+`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-collate` for
+`nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
 from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
 class record's array fields written as JSON through a byte buffer held in a field, `std-bytes-index-of-byte` for
 `indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
-`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `await-all-nowait` for an `awaitAll` whose members never wait; `--only std` names them, and the pool is pinned to one thread
+`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `std-net-multipart-random` for a `MultipartWriter` on boundaries drawn at random, `std-signals` for `nish/signals` under a 64-row list, `std-ui-node` for `nish/ui/node` and `nish/ui/dirty` under a page of 64 bound rows,
+`std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
+`await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
+
+`std-credential` reads files the harness makes: its row's
+`fixture` in `run.mjs` plants the store in the run's directory and adds
+`XDG_CONFIG_HOME=/proc/self/cwd` to the pinned environment. It counts reads
+only, because `set` and `delete` draw a random token.
 
 **The compiler's own speed is a row.** `self-compile` counts the compiler under
 test (`--compiler`, `build/nish` by default; `node tests/run.js instructions`
@@ -1149,6 +1158,8 @@ scenario. Throughput is unchanged at 256 connections (−0.5% and +1.8% over
 seven rounds, against +2.2% and −3.7% for a byte-identical copy) and up
 12.7% at 4,096 (copy +2.6%), where the slots no longer touch 4,096 cold
 buffers. `net_http1_server` runs its whole plain section on one buffer.
+
+**Behind Vite.** [`vite-route/`](vite-route/README.md) times a server route answered by a Nish addon against the same route in JavaScript.
 
 **Against other servers.** [`http-twins/`](http-twins/README.md) holds ten
 servers that answer what this one answers, byte for byte, on other runtimes:
@@ -3825,6 +3836,10 @@ suite.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
+- `realtime/`: the budgets a realtime 3D page and its server are held to, one
+  row each, timed together with a noise band
+  (`node bench/realtime/run.mjs [--only <group or row>] [--gpu]`). Rows and
+  results in [realtime/README.md](realtime/README.md).
 - `gfx-raytrace/`: the ray tracer demo's samples (WP101 S4,
   `examples/gfx/demos/raytrace-kernel.ts`) traced into the bench's own
   accumulator with nothing presented, so no GPU is needed, at 640x360,
@@ -3978,6 +3993,10 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+- `wasm-simd128.mjs`: the committed kernels as WASI modules with and without
+  `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
+  sides' sizes. It needs `WASI_SYSROOT`. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
 
 ## The interleaved verdict table
 

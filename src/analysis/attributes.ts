@@ -37,7 +37,18 @@
 //     tree has none. The walks are otherwise the same walks.
 
 import { WIPE_MEMSET } from "../features/secret/emit"
+import { isDitToggle } from "../features/simd/kernels"
 import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import {
+  BUILDER_CLEAR,
+  BUILDER_OPEN,
+  BUILDER_TEXT_OF,
+  builderRoleIn,
+  isAppendedTemplate,
+  isAppendOfText,
+  isBuilderIntrinsic,
+  mayKeepBuilder,
+} from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
@@ -51,6 +62,7 @@ import {
   identifierBuiltinCalleesNamed,
   isSpawnCall,
   panicTailCallees,
+  readCBytesChecked,
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
@@ -397,12 +409,15 @@ export class LoopScope {
    * has none to give back.
    */
   allocates: boolean
+  /** WP56: a pass calls a function that makes builders, so its bracket releases the builder stack too. */
+  makesBuilders: boolean
 
   constructor(loop: Node, body: Node) {
     this.loop = loop
     this.body = body
     this.scoped = false
     this.allocates = false
+    this.makesBuilders = false
     this.why = 0
     this.at = null
     this.name = ""
@@ -1009,6 +1024,19 @@ export class FunctionFacts {
    */
   usesRegion: boolean
   /**
+   * WP56: calls `nish:string`'s `builder()`, directly or through a callee
+   * (fixpoint): it may leave a builder on the thread's stack. What puts the
+   * stack's bracket beside an arena scope's, and what refuses the call in a
+   * parallel body or a task.
+   */
+  makesBuilders: boolean
+  /**
+   * WP56: the function lets go of the builders it made at every exit
+   * (`settleBuilderScopes`): beside its arena scope, or on its own where the
+   * caller is a host, which has no scope to do it.
+   */
+  builderScope: boolean
+  /**
    * WP49 stage 5, part 3: spawns a task with an object or array it shares,
    * directly or through a callee (fixpoint). The task holds it past the call
    * and past the spawner's return, in the executor's queue, which is a root
@@ -1219,6 +1247,8 @@ export class FunctionFacts {
     this.readsArenaState = false
     this.opensArena = false
     this.usesRegion = false
+    this.makesBuilders = false
+    this.builderScope = false
     this.feedsTasks = false
     this.callSites = []
     this.escapingNodes = []
@@ -1307,14 +1337,26 @@ export class FunctionFacts {
     return node.id < this.stackSites.length && this.stackSites[node.id]
   }
 
-  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
-  scopesPass(body: Node): boolean {
+  /** What was decided about the passes of the loop whose body is `body`, or null when it is no loop's. */
+  passScope(body: Node): LoopScope | null {
     for (const scope of this.loopScopes) {
       if (scope.body === body) {
-        return scope.scoped
+        return scope
       }
     }
-    return false
+    return null
+  }
+
+  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
+  scopesPass(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.scoped
+  }
+
+  /** WP56: a pass of `body` makes builders, so its bracket releases the builder stack too. */
+  passMakesBuilders(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.makesBuilders
   }
 
   scopesAnyPass(): boolean {
@@ -1706,7 +1748,7 @@ const isInlineField = (program: CheckedProgram, table: TypeTable, access: Node):
   if (!table.isStruct(t)) {
     return false
   }
-  const info = program.struct(table.nameOf(t))
+  const info = program.structByType(t)
   if (info === null) {
     return false
   }
@@ -1782,6 +1824,11 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
         isSpawnedTask(unit, owner)
       ) {
         return use(USE_ESCAPE)
+      }
+      // WP56: an append copies its text's bytes, where any other function is
+      // taken to keep a string it is handed.
+      if (at === 1 && isAppendOfText(program, callee)) {
+        return use(USE_READ)
       }
       return argumentUse(callee, at)
     }
@@ -2203,7 +2250,7 @@ export const constructorOf = (program: CheckedProgram, table: TypeTable, type: i
   if (type < 0 || !table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info === null ? null : info.ctor
 }
 
@@ -2236,7 +2283,7 @@ const structSize = (program: CheckedProgram, table: TypeTable, opts: Options, ty
   if (!table.isStruct(type)) {
     return 0
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info === null ? 0 : info.size
 }
 
@@ -2267,7 +2314,7 @@ const pointerAlign = (program: CheckedProgram, table: TypeTable, type: i32): i32
   // An interface a compact class implements may name that class's block.
   const bare = table.stripNull(type)
   if (table.isStruct(bare)) {
-    const view = program.struct(table.nameOf(bare))
+    const view = program.structByType(bare)
     if (view !== null && view.compactImplementer) {
       return 4
     }
@@ -2284,7 +2331,7 @@ const compactStruct = (program: CheckedProgram, table: TypeTable, type: i32): St
   if (!table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.compact ? info : null
 }
 
@@ -2912,9 +2959,7 @@ class FactCollector {
 
   /** Whether `type` is an instance of the global `Map` or `Set`. */
   isCollectionType(type: i32): boolean {
-    const info: StructInfo | null = this.table.isStruct(type)
-      ? this.unit.program.struct(this.table.nameOf(type))
-      : null
+    const info: StructInfo | null = this.table.isStruct(type) ? this.unit.program.structByType(type) : null
     return info !== null && isCollectionStruct(info)
   }
 
@@ -3083,7 +3128,7 @@ class FactCollector {
     const made = intrinsicType(program, init)
     const ctor = constructorOf(program, this.table, made)
     if (ctor === null) {
-      const info = program.struct(this.table.nameOf(made))
+      const info = program.structByType(made)
       if (info !== null && this.noteImplicitInit(key, info)) {
         return
       }
@@ -3202,7 +3247,7 @@ class FactCollector {
       if (ctor !== null) {
         ctors.push(ctor.name)
       } else {
-        const info = program.struct(table.nameOf(made))
+        const info = program.structByType(made)
         if (info === null || !implicitCtors(info, ctors, 0)) {
           return false
         }
@@ -3994,6 +4039,11 @@ class FactCollector {
    * anything.
    */
   typesMeet(a: i32, b: i32): boolean {
+    // Two values of one type meet at that type, unless it holds no memory at
+    // all: neither side's reachable types need collecting.
+    if (a === b && a >= 0) {
+      return !this.isPlainValue(this.table.stripNull(a))
+    }
     const left: i32[] = []
     const right: i32[] = []
     if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {
@@ -4028,7 +4078,7 @@ class FactCollector {
     if (kind !== K_STRUCT || this.isCollectionType(f)) {
       return false
     }
-    const info: StructInfo | null = this.unit.program.struct(table.nameOf(f))
+    const info: StructInfo | null = this.unit.program.structByType(f)
     if (info === null) {
       return false
     }
@@ -4536,7 +4586,7 @@ class FactCollector {
       this.facts.readsMemory = true // `.length` loads the header through the string pointer
       return
     }
-    if (isTemplateExpression(node)) {
+    if (isTemplateExpression(node) && !isAppendedTemplate(program, this.unit.parents, node)) {
       const parts = templateParts(node)
       if (parts.length > 1) {
         this.facts.callees.add("nish_str_concat")
@@ -4623,7 +4673,7 @@ class FactCollector {
         this.noteCall(node, ctor)
       } else {
         // No constructor: the initializers run here (`constructObject`).
-        const info = program.struct(table.nameOf(type))
+        const info = program.structByType(type)
         if (info !== null) {
           this.noteInitializers(info, node)
         }
@@ -4969,13 +5019,18 @@ class FactCollector {
    * drop the check, and a range check (`String.fromBytes`, `writeBytes`, a
    * `nish:net` window) exactly when it proved the range, the fact
    * `emitFromBytes` and `emitNetCall` read, so the table and the IR agree.
+   * `readCBytes` checks its count as `new Array` does (`emitReadCBytes`), so it
+   * is no site where `newArrayLengthChecked` says there is no check.
    * Their callee lists keep `nish_panic_slice` either way, which costs a
    * proven call's caller nothing but `willreturn`.
    */
   noteBuiltinSite(call: Node, name: string): void {
     const kind = builtinPanicKind(name)
+    if (kind === PANIC_ARRAY_LENGTH && !readCBytesChecked(this.unit.program, this.table, this.opts, call)) {
+      return
+    }
     if (kind >= 0) {
-      const checked = isSimdAccess(name) || kind === PANIC_SLICE
+      const checked = isSimdAccess(name) || kind === PANIC_SLICE || kind === PANIC_ARRAY_LENGTH
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
     }
   }
@@ -5063,7 +5118,9 @@ class FactCollector {
     // `uncheckedSet` the store `xs[i] = v` is (`collectArrayFacts`), less the
     // bounds check, so neither lists `nish_panic_index`. The store's receiver
     // is a shared write above, through its `w`. `readCString` reads C's bytes
-    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2).
+    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2),
+    // `readCBytes` the count it is given, and `writeCBytes` stores through a
+    // pointer no parameter describes (WP99 S3).
     const name = builtinNameOf(this.unit.program, node)
     // `nish:simd`'s load reads elements and its store writes them, as an
     // element access does, through a bounds check (`isSimdAccess`).
@@ -5072,11 +5129,12 @@ class FactCollector {
       name === "uncheckedGet" ||
       name === "readCString" ||
       name === "readStruct" ||
+      name === "readCBytes" ||
       name === "cErrno" ||
       isSimdLoad(name)
     ) {
       this.facts.readsMemory = true
-    } else if (name === "uncheckedSet" || name === "store") {
+    } else if (name === "uncheckedSet" || name === "store" || name === "writeCBytes") {
       this.facts.effect = EFFECT_WRITE
     } else if (name === "spawnPiped" || name === "spawnPipedWithin") {
       // The runtime appends to `stdout` and `stderr` as `push` does, moving
@@ -5249,6 +5307,12 @@ const collectStatedFacts = (
     return facts
   }
 
+  // WP56: one of `nish:string`'s intrinsics, whose body the emitter writes.
+  if (isBuilderIntrinsic(program, sig)) {
+    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig)))
+    return facts
+  }
+
   // One of `std/sync/shm.ts`'s window intrinsics, whose body the emitter writes.
   if (isShmWindowIntrinsic(program, sig)) {
     applyStance(facts, markShmWindow(facts))
@@ -5398,6 +5462,9 @@ const collectStatedFacts = (
   }
   if (isLockMethod(sig)) {
     applyStance(facts, markLock(facts))
+  }
+  if (isDitToggle(program, sig)) {
+    applyStance(facts, markDit(facts))
   }
 
   facts.readsArenaState = facts.callees.has("nish_arena_mark") || facts.callees.has("nish_arena_used")
@@ -5593,11 +5660,13 @@ const needsStance = (program: CheckedProgram, sig: FunctionSig): boolean =>
   isChannelSend(sig) ||
   isAtomicMethod(sig) ||
   isRegionIntrinsic(program, sig) ||
+  isBuilderIntrinsic(program, sig) ||
   isShmWindowIntrinsic(program, sig) ||
   isRegionEntry(sig) ||
   isSpawnEntry(sig) ||
   isMapRoute(sig) ||
   secretRoleOf(sig) === SECRET_WIPE ||
+  isDitToggle(program, sig) ||
   isLockMethod(sig)
 
 /**
@@ -5759,6 +5828,24 @@ const markLock = (facts: FunctionFacts): BodilessStance => {
 }
 
 /**
+ * `nish/crypto/ct`'s `ditEnter` and `ditLeave`: the source bodies are empty,
+ * and the emitter writes the real ones, a call that turns the thread's
+ * PSTATE.DIT on and a call that puts it back (`src/codegen/emit.ts`).
+ * Facts read off the empty bodies would call both `readnone`, and LLVM would
+ * drop the pair, merge two of them, or move reads of the caller's memory out. So
+ * the instance says it writes, which its caller inherits. The bit is the
+ * thread's own: the write is not a shared one, and a task may make it. The
+ * runtime callee is not named, because `expose` refuses a function that reaches
+ * one it does not list, and this one takes nothing out: it reads no operand but
+ * the answer `ditEnter` gave.
+ */
+const markDit = (facts: FunctionFacts): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
+  return new BodilessStance(statesNothing(), statesNothing(), false)
+}
+
+/**
  * WP29 P3: a `Channel`'s `send`. The source body is Node's, a `push` onto the
  * channel's queue, and the emitter writes the real one, which widens the value
  * into a slot and hands it to `nish_channel_send` with the address of the
@@ -5827,6 +5914,36 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
   facts.writesElsewhere = true
   const each = new ParamStance(STANCE_WRITES_NONE, STANCE_KEEPS_PAST, false)
   return new BodilessStance(each, each, false)
+}
+
+/**
+ * WP56: one of `nish:string`'s intrinsics (`src/features/builder/emit.ts`). Each
+ * source body is a call of itself, so nothing is read off it: the instance
+ * says what its one runtime call does. All but `textOf` write the builder and
+ * the block it owns, and no pointer is kept: a string's bytes are copied. The
+ * thread's builder stack is allocator state, as the arena is, and counts as no
+ * shared write. `textOf` writes only the string it answers, a fresh one. A
+ * growth can end the program (`nish_oom`), so only `clearIn`, one store,
+ * surely returns.
+ */
+const markBuilderIntrinsic = (facts: FunctionFacts, role: i32): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
+  facts.willReturn = role === BUILDER_CLEAR
+  if (role === BUILDER_OPEN) {
+    facts.makesBuilders = true
+  }
+  if (role === BUILDER_TEXT_OF) {
+    facts.allocates = true
+    facts.allocatesItself = true
+    facts.returnsAllocation = true
+    return new BodilessStance(statesNothing(), statesNothing(), false)
+  }
+  return new BodilessStance(
+    new ParamStance(STANCE_WRITES_DEEP, STANCE_KEEPS_NONE, false),
+    statesNothing(),
+    false
+  )
 }
 
 /**
@@ -6163,6 +6280,7 @@ export const analyzeFunctions = (
       }
     }
   }
+  settleBuilderScopes(units, table, facts)
   for (const f of facts.list) {
     // Both are `willreturn` and the function already writes (it allocates),
     // so nothing else moves. A scoped pass reads its mark inline and calls
@@ -6173,8 +6291,51 @@ export const analyzeFunctions = (
     if (f.arenaScope || f.scopesAnyPass()) {
       f.callees.add("nish_arena_release")
     }
+    if (f.builderScope || (f.makesBuilders && f.scopesAnyPass())) {
+      f.callees.add("nish_builders_release")
+    }
   }
   return facts
+}
+
+/**
+ * WP56: which functions let go of their own builders. One with an arena scope
+ * does it as it rewinds. One that answers a `string` has no such scope and
+ * leaves its builders to its caller's, but the N-API shim and a C host bracket
+ * an exported call with `nish_arena_mark` and `nish_arena_release` alone, which
+ * free no block, so every call would leak one. An exported function a host is
+ * described therefore frees them itself, where it is `contained`: nothing it
+ * allocated is reachable once it returns except through its answer. A function
+ * whose answer may keep a builder, a closure that captured one included, is
+ * left out: `refuseBuilders` in `src/interop/abi.ts` refuses an exported one,
+ * but `described` is set on a module's private functions too, and one of those
+ * may give its caller the builder it made.
+ */
+const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
+  let made = false
+  for (const f of facts.list) {
+    f.builderScope = f.arenaScope && f.makesBuilders
+    made = made || f.makesBuilders
+  }
+  if (!made || !table.hostCallsExports) {
+    return
+  }
+  const programs = units.map((unit) => unit.program)
+  for (const unit of units) {
+    for (const sig of unit.program.functions) {
+      const f = facts.get(sig.name)
+      if (
+        f !== null &&
+        f.makesBuilders &&
+        f.contained &&
+        sig.described &&
+        !sig.suspends() &&
+        !mayKeepBuilder(programs, table, sig.returnType)
+      ) {
+        f.builderScope = true
+      }
+    }
+  }
 }
 
 /**
@@ -7139,6 +7300,10 @@ const propagateCallee = (
     }
     if (calleeFacts.usesRegion && !f.usesRegion) {
       f.usesRegion = true
+      changed = true
+    }
+    if (calleeFacts.makesBuilders && !f.makesBuilders) {
+      f.makesBuilders = true
       changed = true
     }
     if (calleeFacts.feedsTasks && !f.feedsTasks) {

@@ -1,0 +1,11 @@
+valid {"cents":0.01,"tenth":0.1}
+# cents
+valid {"cents":4.35,"tenth":0.1}
+valid {"cents":19.99,"tenth":0.1}
+valid {"cents":1e30,"tenth":0.1}
+multipleOf 9 {"cents":0.015,"tenth":0.1}
+# tenth
+valid {"cents":0.01,"tenth":0.3}
+valid {"cents":0.01,"tenth":0.10000000000000000001}
+minimum 22 {"cents":0.01,"tenth":0.09999999999999999999}
+maximum 22 {"cents":0.01,"tenth":0.30000000000000000001}

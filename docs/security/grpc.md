@@ -19,8 +19,8 @@ calls and at `002673c` for streaming ones, and cites functions rather than
 lines.
 
 **Result.** No request a peer sends makes the module panic, read outside the
-request's head or body, or allocate in proportion to the request beyond
-`maxMessage` per open call (GR-7). A request
+request's head or body, or keep a message buffer longer than `maxMessage`
+for any request the server holds, open or idle (GR-7). A request
 off HTTP/2 is answered 505. A `content-type` other than `application/grpc` or
 `application/grpc+proto` is answered 415. A malformed `grpc-timeout` (not 1 to
 8 ASCII digits followed by one of `H M S m u n`) is `INTERNAL`. A call
@@ -31,10 +31,11 @@ these is answered before the program sees the call. A program's
 `grpc-message` is percent-encoded, so no byte of it can end its field. On a
 streaming call `next` answers the same framing faults, a message the client's
 stream ends inside, a deadline passed mid-stream and a client that hung up,
-each without handing the program a message. One Medium finding was fixed
-and is counted: GR-5, a slot every Trailers-Only answer kept until its
-connection closed (on `main` before this change). Five properties are
-recorded as accepted (GR-1 to GR-4, GR-7).
+each without handing the program a message. Two Medium findings were fixed
+and are counted: GR-5, a slot every Trailers-Only answer kept until its
+connection closed, and GR-7, a message buffer past 64 KiB that was allocated
+again for each call (each on `main` before its fix). Four properties are
+recorded as accepted (GR-1 to GR-4).
 
 ## Scope
 
@@ -89,11 +90,12 @@ calls on one connection makes the module:
 | GR-3 | None (a property) | `GrpcServer.only` | The Trailers-Only HEADERS frame carries `content-length: 0` beside `content-type` and `grpc-status`, which the façade adds to every HTTP/2 head whose body length it knows. A server that advertises HTTP/3 also adds `alt-svc` to it over TLS, as it does to every head there. | **Accepted, not counted.** gRPC's Trailers-Only form names the fields it needs and does not forbid others. Pinned by each Trailers-Only check, which matches `content-type=application/grpc grpc-status=<s> content-length=0`. |
 | GR-4 | None (a property) | `GrpcServer.call` | A call without `te: trailers` is answered. The match on `content-type` is exact, so a value with parameters or in another case is answered 415. | **Accepted, not counted.** `te` tells proxies the client reads trailers; the server sends them either way. gRPC defines no `content-type` parameters. Pinned by "content-type text/plain: 415" and "content-type application/grpc+json: 415". |
 | GR-5 | Medium (denial of service) | `GrpcServer.only` | A Trailers-Only answer (every error without a message, from `call` and from the program's `fail`) was sent with `HttpServer.start` and never handed back with `end`. The head ends the stream, but the façade kept the request, and with it one of the connection's stream slots (at most 100, fewer for a small `requests`), until the connection closed. After that many such answers every later call on the connection was refused with `RST_STREAM REFUSED_STREAM`, so a peer sending malformed calls, or a client meeting ordinary `NOT_FOUND`s, wedged its own connection and held the server's request slots. | **Fixed** (c8321737): `only` calls `end` after `start`, whether the head went or the stream closed first. Pinned by "Trailers-Only over TLS: 150 calls on one connection, each NOT_FOUND, none refused" and its h2c twin, which failed before the fix, and by the interop job's 300 Missing calls on one ghz connection. The bug was on `main` (`2354c33`). |
-| GR-7 | None (a property) | `GrpcServer.next`, `grow`, `over` | A message that does not fit in the body piece at hand is copied into a buffer of the call's own. The buffer grows as the message's bytes arrive, from 1 KiB (`GRPC_GROW_FROM`), doubling and capped at the length the prefix declares, so a peer is held to about twice the bytes it has sent; a body that has already ended short of the declared length is answered `INTERNAL` before anything is allocated for the message. A peer that sends a message's bytes slowly can still make the server hold up to `maxMessage` bytes for as long as the call is open. The buffer is kept for the slot's next call when it is at most 64 KiB (`GRPC_KEEP`) and dropped when the call ends otherwise. | **Accepted, not counted.** The memory is bounded by `maxMessage` times the calls open at once, which the program sets (`maxMessage`, the server's `requests`). A program serving untrusted streaming clients sets `maxMessage` to the largest message its methods read. A call held this way still ends at its deadline when the program checks `expired`. `link/net_grpc_buffer` pins the growth and the keep: "a 600-byte message split on a fresh buffer: a buffer of 600, not 1024" fails without the cap at the declared length, "the next 600-byte message reads the cancelled call's buffer: 4096, doubled to the 3000 bytes that came, not the 50000 declared" without the doubling, "a buffer of GRPC_KEEP bytes is kept" when the keep is made strict, and "a buffer past GRPC_KEEP is let go" without the drop. |
+| GR-7 | Medium (denial of service) | `GrpcServer.next`, `grow`, `over` | A message that does not fit in the body piece at hand is copied into a buffer that belongs to the request index. A buffer past 64 KiB was dropped when its call ended, and the next such call on that index allocated another. The server's arena takes no block back before the server goes, so memory grew with the number of calls rather than with the calls open at once. | **Fixed**: `over` leaves the buffer with the index for its next call, whatever its size, and `grow` at least doubles a buffer it replaces, from 1 KiB (`GRPC_GROW_FROM`) and capped at `maxMessage`, so the buffers one index is ever given add up to a small multiple of `maxMessage`. An idle index now keeps a buffer of up to `maxMessage` bytes until the server goes, whose array may reserve about twice its length. A buffer belongs to an index, whichever call used it, so what a server holds is bounded by `maxMessage` times its `requests` (and the outgrown buffers), not by the large messages in flight at one moment; the program sets both, and one serving untrusted streaming clients sets `maxMessage` to the largest message its methods read. `messageBytes` answers the whole buffer: past `messageEnd` it holds what earlier calls on the index left, as a buffer of up to 64 KiB did before, and its doc comment says to read only the message's range. Growth follows the bytes that arrive, not the length the prefix declares. `link/net_grpc_buffer` pins each part. The keep: "the next 600-byte message reads the 131072-byte buffer the call before it left" and "calls of 102400 bytes: the resident set rose by at most 16384 KiB", over 300 calls on one connection, both failed before the fix. The doubling: "a 65537-byte message split: the buffer doubled, not one byte longer" and "calls from 70000 bytes, each a byte longer: the resident set rose by at most 16384 KiB" fail when growth stops at the declared length, with the keep in place. The cap: "a 131073-byte message split: a buffer of maxMessage, 200000, not double". Growth by arrival: "the next 600-byte message reads the cancelled call's buffer: 4096, doubled to the 3000 bytes that came, not the 50000 declared". |
 
 GR-5 is counted, as Medium: it let a peer deny service by exhausting a
-connection's stream slots. GR-1 to GR-4 and GR-7 are properties and are not
-counted.
+connection's stream slots. GR-7 is counted, as Medium: it let a peer grow the
+server's memory with each call it made. GR-1 to GR-4 are properties and are
+not counted.
 
 ## Properties verified
 
@@ -298,8 +300,8 @@ with a test leaf.
 - ghz's 300 Missing calls, one at a time on one connection, are all
   `NotFound` and none is refused: GR-5's pin against a stock client.
 
-The job runs on every push to `main` and on a pull request that changes a
-file the server reads (see `docs/wp10-ci.md`, "Scoped lanes"). These checks
+The job runs on the Release PR and the release, and on a pull request labelled
+`ci:interop` that changes a file the server reads (see `docs/wp10-ci.md`, "Scoped lanes"). These checks
 call no fault path: every framing, content-type and malformed-timeout case is
 pinned by `net_grpc` alone.
 
@@ -320,5 +322,8 @@ pinned by `net_grpc` alone.
   nothing for GR-7's buffer is read from the code; the wire answer is
   pinned ("a maxMessage-long message the stream ends inside after 2 bytes:
   grpc-status 13").
+- `link/net_grpc_buffer` measures one request index. That each index keeps
+  its own buffer, so a server's total is a multiple of `requests`, is read
+  from the code.
 - No check calls `reply` or `fail` twice on one call, or `fail` after
   `reply`.

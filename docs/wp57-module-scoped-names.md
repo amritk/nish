@@ -1,12 +1,13 @@
 # WP57: Module-scoped names
 
 **Status: S1 built (#1812); S2 decided, keep refusing (§6); S3 split into
-five stages, S3a built (#1840), S3b built (#3543) (§7, §8).** Two modules may
-each keep a private function or generic template of one name: a clashing one's symbol is
+five stages, S3a built (#1840), S3b built (#3543), S3c built, S3d built (§7,
+§8).** Two
+modules may each keep a private function or generic template of one name: a clashing one's symbol is
 qualified by its module path (§4), as
 [LANGUAGE.md](LANGUAGE.md#export-and-import) states. Exported names stay
-unique across their package, by decision (§6). Class and interface names are
-still unique across the program until S3d. Where this note and LANGUAGE.md
+unique across their package, by decision (§6). Since S3d a private class or
+interface is qualified the same way. Where this note and LANGUAGE.md
 disagree, LANGUAGE.md wins. The stages are in §8 and on
 [its open-work issue](https://github.com/amritk/nish/issues/1871).
 
@@ -91,7 +92,7 @@ function-instantiation path), and each reads its prefix off the template's
 home program. An instantiation of an *exported* template is exported itself
 (`sig.exported = template.exported`), so it is on the C surface.
 
-**Class and interface names are program-wide for a deeper reason.**
+**Class and interface names were program-wide for a deeper reason** (until S3d).
 `%struct.<name>` is a module-level LLVM type, and the type table identifies a
 struct by its name (`TypeTable.names`, `src/checker/types.ts`). So two packages that
 declare `Node` would share one layout. `declaredStructs` and
@@ -483,18 +484,31 @@ any program's IR or sidecars; its one declared one, `std_relative_import`'s
 exit, comes from the base build's second copy of `std/`, and the two
 compilers write that program byte for byte alike.
 
-**S3c: member symbols from the owner's symbol.** The three member sites above
+**S3c: member symbols from the owner's symbol.** The member sites above
 build `<owner symbol>.<name>`; displays keep the source name. Files:
 `structs.ts`, `generics.ts`. Depends on S3a; after S3b, to keep each diff to one
 kind of site. Release note: `refactor(codegen): spell a member's symbol from its
 owner's symbol`.
 
+*As built:* four sites read the owner's symbol: a method, an interface's
+method signature and a constructor in `structs.ts`, and a generic method's
+instantiation in `generics.ts`. Every later step (the package prefix, an
+instantiation's suffix, an arrow's name) works on the symbol these mint.
+The sites were enumerated from the source. A build that interned every declared
+struct's symbol as `pq$.<name>` then compiled itself and ran
+`node tests/run.js link`. 14 checks failed, each because it looks for a
+member's or a struct's bare name in the IR, and all 14 pass once the prefix is
+stripped from what that build writes. That run cannot by itself show a missed
+site: one that still minted from the source name would give a member's `define`
+and its calls the same unprefixed name, and they would link.
+
 **S3d: qualify a clashing private class or interface.** A private class or
-interface whose source name clashes across same-prefix peers, under
-`--strict-exports`, gets `<package prefix><module qualifier>$.<name>`, and its
+interface whose source name any other module of the program declares, a
+dependency's included, under `--strict-exports`, gets `<package prefix><module qualifier>$.<name>`, and its
 instantiations `a$.Box$i32`. One predicate decides it, the way
 `qualifiesClashing` does for functions, but earlier: a struct's symbol and
-its members' symbols are minted in pass 1 (`src/checker/structs.ts:1239`, `:1335`), so
+its members' symbols are minted in pass 1 (`src/checker/structs.ts:1308`,
+`:1350`, `:1687`), so
 S1's placement (`qualifyClashingSymbols`, `src/driver/compilation.ts:1899`, before
 `bindImports`) is too late for them. The decision runs once every module has
 declared its class and interface names (`declareNames`, pass 1a) and before
@@ -520,12 +534,47 @@ the stage users see, so it lands with LANGUAGE.md, AI.md, ARCHITECTURE.md, the
 guide and a `docs/reference/` regeneration. Release note: `feat(checker): two
 modules may each keep a private class or interface of one name`.
 
+*As built:*
+
+- **Every root is loaded before pass 1.** `loadAll` (`src/driver/compilation.ts`)
+  discovers every root's modules, then `qualifyClashingStructs`
+  (`src/checker/checker.ts`) decides which private classes and interfaces
+  clash, then pass 1 runs. The other way, a provisional private key and the
+  symbol spelled later, would have had members mint symbols from a name that
+  was about to change. Each root's diagnostics are held and reported in the
+  order loading the roots one after another gave.
+- **The peers are the whole program's**, not one package's, because a struct's
+  symbol carried no package prefix. A qualified one does:
+  `dep.index$.Node`.
+- **A struct found from a type is `structByType(type)`**, never
+  `struct(nameOf(type))`: the name of another module's `Node` finds the
+  asking module's own, a wrong layout with no error. `node tests/run.js
+  class-private` fails when `src/` spells the old form again.
+- **A mismatch between two types of one name says which module the foreign one
+  is from**: `expected RouteSeal (std/net/router.ts), got RouteSeal`.
+- **`cStructName` writes the `$.` of a qualifier as `_1`**, which nothing else
+  spells, so `a$.Node` and an instantiation `a<Node>` have different C names
+  and no collision in the `cStructName` spelling is left to refuse.
+- **`class_clash_fields` and `iface_clash_private` stay negative tests**: the
+  pair builds, and what is refused is passing one's value as the other's.
+  Every other private pair turned positive.
+- **`new C()` for a class never imported** finds a `C` a value of which reached
+  the module only by its bare symbol: an exported one, or a private one whose
+  name clashes with nothing. A qualified private one is unknown
+  (`class_private_new_unimported`).
+- **Three programs that built before have a symbol respelled**, because their
+  modules already shared a name the old checks let through: a generic class
+  beside a plain one or instantiated at other arguments
+  (`package_generic_class`, `builder_export_hidden`), and a program's own
+  private `Map` beside the one `std/map` exports (`map_own_class`). Only the
+  spelling of the private one's symbols moves.
+
 **S3e: rename a class or interface on import.** The refusal at
 `checker.ts:1974` goes and `class_import_rename` turns positive: the local
 name is a binding, the symbol is unchanged. Files: `checker.ts`. Depends on
-S3a; independent of S3b to S3d. A language change of its own, with
-LANGUAGE.md, AI.md and the guide's "cannot be renamed on import". Release
-note: `feat(checker): a class or interface may be renamed on import`.
+S3a, and on S3d, which moves the lookups that find a struct by its exported
+name. A language change of its own, with LANGUAGE.md, AI.md and the guide's
+"cannot be renamed on import". Release note: `feat(checker): a class or interface may be renamed on import`.
 
 ## 8. Stages
 
@@ -535,11 +584,12 @@ note: `feat(checker): a class or interface may be renamed on import`.
 | S2 | Exported names that clash inside one package (§6) | Decided: keep refusing; nothing to build |
 | S3a | A struct's symbol in the type table, equal to its source name (§7b) | Built (#1840) |
 | S3b | Structs spelled by their symbol in the IR (§7b) | Built (#3543) |
-| S3c | Member symbols spelled from their owner's symbol (§7b) | Proposed |
-| S3d | A clashing private class or interface qualified by its module (§7b) | Proposed |
+| S3c | Member symbols spelled from their owner's symbol (§7b) | Built |
+| S3d | A clashing private class or interface qualified by its module (§7b) | Built |
 | S3e | A class or interface renamed on import (§7b) | Proposed |
 
-Order: S3a, S3b, S3c, S3d. S3e needs only S3a.
+Order: S3a, S3b, S3c, S3d, S3e. S3e's refusal needs only S3a, but its by-name
+lookups are S3d's to move.
 
 **S1's gate**, met in #1812: §4d's tests, nish-cmp with no diff for programs
 the seed compiles, and `node tests/run.js wasi` and `performance` passing.

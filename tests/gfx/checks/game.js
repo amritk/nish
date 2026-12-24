@@ -520,6 +520,7 @@ const typeChecks = ({ check, shown, root, buildDir }) => {
   fs.mkdirSync(dir, { recursive: true })
   fs.copyFileSync(path.join(root, "runtime", "page-gfx.d.ts"), path.join(dir, "nish-page-gfx.d.mts"))
   fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-parts.d.ts"), path.join(dir, "page-parts.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [

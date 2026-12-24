@@ -184,6 +184,12 @@ const HPACK_EOS: i32 = 256
 /** The longest code, in bits. */
 const HPACK_HUFFMAN_MAX_BITS: i32 = 30
 
+/** The most fields an `HpackRepeat` keeps; the rest of a longer block is encoded each time. */
+const HPACK_REPEAT_FIELDS: i32 = 64
+
+/** The most octets of names and values an `HpackRepeat` keeps, which bounds what a connection holds. */
+const HPACK_REPEAT_OCTETS: i32 = 1024
+
 /**
  * Appendix A's names, by index. A `switch` rather than a table because a
  * module constant cannot be an array
@@ -378,6 +384,14 @@ const hpackEmpty = (bytes: u8[]): void => {
   }
 }
 
+/** Shortens `bytes` to its first `kept`, zeroing what it drops, since the storage stays. */
+const shortenZeroed = (bytes: u8[], kept: i32): void => {
+  bytes.fill(0, kept)
+  while (toI32(bytes.length) > 0 && toI32(bytes.length) > kept) {
+    bytes.pop()
+  }
+}
+
 /** Whether `bytes` spell the ASCII string `text`. */
 const hpackSameAsText = (bytes: u8[], text: string): boolean => {
   const n: i32 = toI32(bytes.length)
@@ -392,6 +406,17 @@ const hpackSameAsText = (bytes: u8[], text: string): boolean => {
     }
   }
   return true
+}
+
+/** The lowest static table index whose entry has `name`, or 0 when none does. */
+const staticNamed = (name: u8[]): i32 => {
+  for (let k: u32 = 1; k <= toU32(HPACK_STATIC_LENGTH); k += 1) {
+    const i: i32 = toI32(k)
+    if (hpackSameAsText(name, hpackStaticName(i))) {
+      return i
+    }
+  }
+  return 0
 }
 
 /** Whether `bytes` hold the same octets as `store[at, at + n)`, a window inside `store`. */
@@ -447,7 +472,9 @@ const hpackWindowEnd = (buf: u8[], off: i32, len: i32): i32 => {
  * of the length before, shifted left by the difference. So the first code of
  * each length and how many codes it has say which `L`-bit integers are codes,
  * and a list of the symbols in code order, with where each length starts in
- * it, turns such a code into its symbol: decoding needs no tree.
+ * it, turns such a code into its symbol: decoding needs no tree. The codes of
+ * eight bits or fewer, which are the ones text is mostly made of, are answered
+ * from a table of every octet that can start with one.
  */
 export class HpackHuffman {
   /**
@@ -461,7 +488,10 @@ export class HpackHuffman {
    */
   lengths: i32[]
   /**
-   * The symbols in code order.
+   * Two tables in one, so that the second takes no memory of its own: the low 16 bits of entry `i` are the
+   * `i`th symbol in code order, and the high 16 bits, for `i` below 256, are the symbol whose code the octet
+   * `i` starts with and that code's length, as `length << 8 | symbol`, or 0 when the code is longer than
+   * eight bits.
    * @internal Read by `hpackHuffmanDecode`; not for callers.
    */
   symbols: i32[]
@@ -559,6 +589,26 @@ export class HpackHuffman {
       code = (code + count) << 1
       rank = end
     }
+    // A code of `len` bits starts the `2^(8 - len)` octets from the code itself, moved to the top. Unsigned:
+    // the shift is at most three and the run at most eight octets, so neither sum can wrap. The code tells
+    // its octets from every other code's, so each entry's high bits are set once.
+    for (
+      let sym: i32 = 0;
+      sym < 256 && sym < toI32(this.lengths.length) && sym < toI32(this.codes.length);
+      sym += 1
+    ) {
+      const len: i32 = this.lengths[sym]
+      if (len >= 5 && len <= 8) {
+        const spare: u32 = toU32(8 - len)
+        const start: u32 = toU32(this.codes[sym]) << spare
+        for (let k: u32 = 0; k < toU32(1) << spare; k += 1) {
+          const at: u32 = start + k
+          if (at < 256 && at < toU32(this.symbols.length)) {
+            this.symbols[at] = this.symbols[at] | (((len << 8) | sym) << 16)
+          }
+        }
+      }
+    }
   }
 }
 
@@ -605,8 +655,8 @@ export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i3
  * Appends `src[off, off + len)` Huffman-coded to `out`, padded to a byte
  * with the most significant bits of EOS, which are all ones (§5.2).
  *
- * The accumulator holds fewer than eight waiting bits between symbols, and a
- * code is at most 30, so it never needs more than 37 bits.
+ * The accumulator holds fewer than thirty-two waiting bits between symbols,
+ * and a code is at most 30, so it never needs more than 62 bits.
  * A table cut short (only by writing its internal fields) ends the coding at
  * the first octet it has no code for.
  * @param h The code to encode with.
@@ -640,8 +690,10 @@ export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i3
  * @param out Where the coded bytes go, appended after what it holds.
  */
 export const hpackHuffmanAppend = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void => {
+  // Bits already written stay above the waiting ones: every read below masks them off, and the shifts
+  // push them out of the top.
   let acc: u64 = 0
-  // Unsigned: fewer than eight waiting bits plus one code of at most 31, so it never wraps.
+  // Unsigned: fewer than thirty-two waiting bits plus one code of at most 31, so it never wraps.
   let bits: u32 = 0
   const end: i64 = toI64(off) + toI64(len)
   for (let i: i32 = off; i >= 0 && toI64(i) < end && i < toI32(src.length); i += 1) {
@@ -652,11 +704,18 @@ export const hpackHuffmanAppend = (h: HpackHuffman, src: u8[], off: i32, len: i3
     const n: u32 = toU32(h.lengths[sym] & 31)
     acc = (acc << toU64(n)) | toU64(h.codes[sym])
     bits += n
-    while (bits >= 8) {
-      bits -= 8
-      out.push(toU8((acc >> toU64(bits)) & toU64(255)))
+    if (bits >= 32) {
+      bits -= 32
+      const four: u64 = acc >> toU64(bits)
+      out.push(toU8((four >> toU64(24)) & toU64(255)))
+      out.push(toU8((four >> toU64(16)) & toU64(255)))
+      out.push(toU8((four >> toU64(8)) & toU64(255)))
+      out.push(toU8(four & toU64(255)))
     }
-    acc = acc & ((toU64(1) << toU64(bits)) - toU64(1))
+  }
+  while (bits >= 8) {
+    bits -= 8
+    out.push(toU8((acc >> toU64(bits)) & toU64(255)))
   }
   if (bits > 0) {
     const pad: u32 = 8 - bits
@@ -668,8 +727,9 @@ export const hpackHuffmanAppend = (h: HpackHuffman, src: u8[], off: i32, len: i3
  * Appends the Huffman decoding of `src[off, off + len)` to `out`, and answers
  * `HPACK_OK`, `HPACK_ERR_HUFFMAN_EOS` or `HPACK_ERR_HUFFMAN_PADDING`.
  *
- * It reads one bit at a time, and after each one asks whether the bits since
- * the last symbol are a code of their length. Because the code is complete,
+ * It looks up the next eight bits, which hold a whole code for every symbol
+ * whose code is that short; for the others it asks of each longer length in
+ * turn whether that many bits are a code. Because the code is complete,
  * thirty bits always are. What is left when the input ends is padding, which
  * §5.2 requires to be a prefix of EOS — all ones — and shorter than a byte.
  * `out` keeps what was decoded before an error; a caller discards it.
@@ -691,53 +751,68 @@ export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i3
   if (off < 0 || len < 0 || off > toI32(src.length) || len > toI32(src.length) - off) {
     return HPACK_ERR_WINDOW
   }
-  // Unsigned, and `bits` never passes 30: the code is complete, so thirty bits always end a symbol,
-  // and the row test below gives up before a 31st.
-  let code: u32 = 0
+  // The bits read and not yet decoded are the low `bits` of `acc`; what is above them is spent, and every
+  // read masks it off.
+  let acc: u64 = 0
+  // Unsigned: a refill stops at 56 or more and adds eight at a time, so it never passes 63, and a symbol
+  // takes no more than it holds.
   let bits: u32 = 0
   const end: i64 = toI64(off) + toI64(len)
-  for (let i: i32 = off; i >= 0 && toI64(i) < end && i < toI32(src.length); i += 1) {
-    const byte: u32 = toU32(src[i])
-    for (let k: u32 = 8; k > 0; k -= 1) {
-      code = (code << 1) | ((byte >> (k - 1)) & 1)
-      bits += 1
-      const row: i32 = toI32(bits)
-      if (row > HPACK_HUFFMAN_MAX_BITS) {
+  let i: i32 = off
+  while (true) {
+    while (bits < 56 && i >= 0 && toI64(i) < end && i < toI32(src.length)) {
+      acc = (acc << toU64(8)) | toU64(src[i])
+      bits += 8
+      i += 1
+    }
+    let row: u32 = 5
+    if (bits >= 8) {
+      const next: u32 = toU32((acc >> toU64(bits - 8)) & toU64(255))
+      const found: u32 = next < toU32(h.symbols.length) ? toU32(h.symbols[next]) >> 16 : 0
+      if (found !== 0) {
+        bits -= found >> 8
+        out.push(toU8(found & 255))
+        continue
+      }
+      row = 9
+    }
+    // No code of eight bits or fewer, or fewer than eight bits left: each longer length is tried in turn.
+    let sym: i32 = -1
+    while (row <= bits) {
+      if (
+        row > toU32(HPACK_HUFFMAN_MAX_BITS) ||
+        row >= toU32(h.firstCode.length) ||
+        row >= toU32(h.countAt.length) ||
+        row >= toU32(h.baseRank.length)
+      ) {
         return HPACK_ERR_HUFFMAN_PADDING
       }
-      // No code is shorter than five bits, so the tables are read only from there on.
-      if (row >= 5) {
-        if (
-          row >= toI32(h.firstCode.length) ||
-          row >= toI32(h.countAt.length) ||
-          row >= toI32(h.baseRank.length)
-        ) {
+      const code: u32 = toU32((acc >> toU64(bits - row)) & ((toU64(1) << toU64(row)) - toU64(1)))
+      // The difference is taken in `i64`, where it cannot overflow: the code is under 2^30 and every
+      // table entry an `i32`. Past the test `at` is in `[0, 2^31)`, which `toU32` keeps whole, and the
+      // slot is `u32` like the rank it starts from; a slot outside `symbols` matches no code.
+      const at: i64 = toI64(code) - toI64(h.firstCode[row])
+      if (at >= 0 && at < toI64(h.countAt[row])) {
+        const slot: u32 = h.baseRank[row] + toU32(at)
+        if (slot >= toU32(h.symbols.length)) {
           return HPACK_ERR_HUFFMAN_PADDING
         }
-        // The difference is taken in `i64`, where it cannot overflow: the code is under 2^30 and every
-        // table entry an `i32`. Past the test `at` is in `[0, 2^31)`, which `toU32` keeps whole, and the
-        // slot is `u32` like the rank it starts from; a slot outside `symbols` matches no code.
-        const at: i64 = toI64(code) - toI64(h.firstCode[row])
-        if (at >= 0 && at < toI64(h.countAt[row])) {
-          const slot: u32 = h.baseRank[row] + toU32(at)
-          if (slot >= toU32(h.symbols.length)) {
-            return HPACK_ERR_HUFFMAN_PADDING
-          }
-          const sym: i32 = h.symbols[slot]
-          if (sym === HPACK_EOS) {
-            return HPACK_ERR_HUFFMAN_EOS
-          }
-          out.push(toU8(sym))
-          code = 0
-          bits = 0
-        }
+        sym = h.symbols[slot] & 65535
+        break
       }
+      row += 1
     }
+    if (sym < 0) {
+      // Thirty bits always end a symbol, so this is the end of the input: what is left is padding.
+      const ones: u64 = (toU64(1) << toU64(bits)) - toU64(1)
+      return bits > 7 || (acc & ones) !== ones ? HPACK_ERR_HUFFMAN_PADDING : HPACK_OK
+    }
+    if (sym === HPACK_EOS) {
+      return HPACK_ERR_HUFFMAN_EOS
+    }
+    out.push(toU8(sym))
+    bits -= row
   }
-  if (bits > 7 || code !== (toU32(1) << bits) - 1) {
-    return HPACK_ERR_HUFFMAN_PADDING
-  }
-  return HPACK_OK
 }
 
 /**
@@ -1863,13 +1938,15 @@ export class HpackEncoder {
   /**
    * The index of an entry holding both `name` and `value`, or 0 when neither
    * table has one. The static table is searched first, then the dynamic one
-   * from the newest entry.
+   * from the newest entry. `first` is `staticNamed(name)`: Appendix A
+   * keeps the entries of one name together, so only that run can match.
    */
-  private findField(name: u8[], value: u8[]): i32 {
-    for (let k: u32 = 1; k <= toU32(HPACK_STATIC_LENGTH); k += 1) {
-      const i: i32 = toI32(k)
-      if (hpackSameAsText(name, hpackStaticName(i)) && hpackSameAsText(value, hpackStaticValue(i))) {
-        return i
+  private findField(first: i32, name: u8[], value: u8[]): i32 {
+    if (first > 0) {
+      for (let i: i32 = first; i <= 61 && hpackSameAsText(name, hpackStaticName(i)); i += 1) {
+        if (hpackSameAsText(value, hpackStaticValue(i))) {
+          return i
+        }
       }
     }
     // The dynamic table holds at most `maxSize / 32` entries, under 2^26, so the literal cap never stops
@@ -1888,14 +1965,8 @@ export class HpackEncoder {
     return 0
   }
 
-  /** The lowest index whose entry has `name`, or 0 when neither table has one. */
-  private findName(name: u8[]): i32 {
-    for (let k: u32 = 1; k <= toU32(HPACK_STATIC_LENGTH); k += 1) {
-      const i: i32 = toI32(k)
-      if (hpackSameAsText(name, hpackStaticName(i))) {
-        return i
-      }
-    }
+  /** The lowest index whose dynamic entry has `name`, or 0 when none does. */
+  private findDynamicName(name: u8[]): i32 {
     // The literal cap and the 61 are as in `findField`.
     const n: i32 = this.table.count()
     for (let i: i32 = 1; i <= n && i < 1073741824; i += 1) {
@@ -1928,14 +1999,15 @@ export class HpackEncoder {
       hpackEncodeInteger(out, 32, 5, this.table.maxSize)
       this.owedMinimum = -1
     }
+    const named: i32 = staticNamed(name)
     if (indexing !== HPACK_INDEX_NEVER) {
-      const full: i32 = this.findField(name, value)
+      const full: i32 = this.findField(named, name, value)
       if (full > 0) {
         hpackEncodeInteger(out, 128, 7, full)
         return
       }
     }
-    const nameIndex: i32 = this.findName(name)
+    const nameIndex: i32 = named > 0 ? named : this.findDynamicName(name)
     switch (indexing) {
       case HPACK_INDEX_INCREMENTAL:
         hpackEncodeInteger(out, 64, 6, nameIndex)
@@ -1953,5 +2025,142 @@ export class HpackEncoder {
     if (indexing === HPACK_INDEX_INCREMENTAL) {
       this.table.add(name, value)
     }
+  }
+}
+
+/**
+ * The header block a connection sent last and the fields it came from, so
+ * that a block repeating them is not encoded again.
+ *
+ * It is only for an encoder that never sends `HPACK_INDEX_INCREMENTAL`: its
+ * dynamic table stays empty, so a field's bytes depend on nothing but the
+ * field. The caller asks `holds` of each field in turn, `cut`s the block to
+ * the leading ones that match, then encodes the rest onto `block`, calling
+ * `keep` after each. A field with a never-indexed value ends what is kept, by
+ * `stop`, so such a value is never compared with what a later response says.
+ */
+export class HpackRepeat {
+  /**
+   * The block: the fields kept, then those encoded after `stop` or past the caps.
+   * @internal Filled and sent by `nish/net/http2`; not for callers.
+   */
+  block: u8[]
+  /** Each kept field's name and value, end to end. */
+  private octets: u8[]
+  /** Where each kept field's name ends in `octets`. */
+  private nameEnds: i32[]
+  /** Where each kept field's value ends in `octets`, which is where the next name starts. */
+  private valueEnds: i32[]
+  /** Where each kept field's encoding ends in `block`. */
+  private blockEnds: i32[]
+  /** Whether `keep` still keeps: false once a field was passed over, since only a prefix can repeat. */
+  private open: boolean
+
+  /**
+   * Holds nothing.
+   * @internal Built by `Http2Connection`; not for callers.
+   */
+  constructor() {
+    this.block = []
+    this.octets = []
+    this.nameEnds = []
+    this.valueEnds = []
+    this.blockEnds = []
+    this.open = true
+  }
+
+  /**
+   * Whether field `i` of the block kept is `name` with `value`.
+   * @internal Called by `Http2Connection`; not for callers.
+   * @param i The field's place in the block, from 0.
+   * @param name The name to compare; only read.
+   * @param value The value to compare; only read.
+   * @returns False for a place past the fields kept.
+   */
+  holds(i: u32, name: u8[], value: u8[]): boolean {
+    if (i >= toU32(this.nameEnds.length) || i >= toU32(this.valueEnds.length)) {
+      return false
+    }
+    const before: u32 = i > 0 ? i - 1 : 0
+    const start: i32 = i > 0 && before < toU32(this.valueEnds.length) ? this.valueEnds[before] : 0
+    const middle: i32 = this.nameEnds[i]
+    return (
+      toI64(middle) - toI64(start) === toI64(name.length) &&
+      toI64(this.valueEnds[i]) - toI64(middle) === toI64(value.length) &&
+      hpackSameAsWindow(name, this.octets, start, toI32(name.length)) &&
+      hpackSameAsWindow(value, this.octets, middle, toI32(value.length))
+    )
+  }
+
+  /**
+   * Shortens the block to its first `fields` fields, ready for the next to be
+   * encoded onto it. What it drops is zeroed.
+   * @internal Called by `Http2Connection`; not for callers.
+   * @param fields How many leading fields to leave; more than are kept leaves what is kept.
+   */
+  cut(fields: u32): void {
+    this.leave(fields)
+    const last: i32 = toI32(this.valueEnds.length) - 1
+    const octets: i32 = last >= 0 && last < toI32(this.valueEnds.length) ? this.valueEnds[last] : 0
+    shortenZeroed(this.octets, octets)
+    const encoded: i32 = last >= 0 && last < toI32(this.blockEnds.length) ? this.blockEnds[last] : 0
+    shortenZeroed(this.block, encoded)
+    this.open = true
+  }
+
+  /**
+   * Keeps the field just encoded at the end of `block`, unless the caps are
+   * reached: 64 fields, and 1,024 octets of names and values.
+   * @internal Called by `Http2Connection`; not for callers.
+   * @param name The field's name, copied.
+   * @param value The field's value, copied.
+   */
+  keep(name: u8[], value: u8[]): void {
+    const size: i64 = toI64(this.octets.length) + toI64(name.length) + toI64(value.length)
+    if (
+      !this.open ||
+      size > toI64(HPACK_REPEAT_OCTETS) ||
+      toI32(this.nameEnds.length) >= HPACK_REPEAT_FIELDS
+    ) {
+      this.open = false
+      return
+    }
+    const from: i32 = 0
+    hpackAppend(this.octets, name, from, toI32(name.length))
+    this.nameEnds.push(toI32(this.octets.length))
+    hpackAppend(this.octets, value, from, toI32(value.length))
+    this.valueEnds.push(toI32(this.octets.length))
+    this.blockEnds.push(toI32(this.block.length))
+  }
+
+  /** Drops the ends of every field after the first `fields`. */
+  private leave(fields: u32): void {
+    while (toI32(this.nameEnds.length) > 0 && toU32(this.nameEnds.length) > fields) {
+      this.nameEnds.pop()
+    }
+    while (toI32(this.valueEnds.length) > 0 && toU32(this.valueEnds.length) > fields) {
+      this.valueEnds.pop()
+    }
+    while (toI32(this.blockEnds.length) > 0 && toU32(this.blockEnds.length) > fields) {
+      this.blockEnds.pop()
+    }
+  }
+
+  /**
+   * Keeps no field after the ones kept so far, until the next `cut`.
+   * @internal Called by `Http2Connection`; not for callers.
+   */
+  stop(): void {
+    this.open = false
+  }
+
+  /**
+   * Keeps no field at all, leaving `block` to be sent; the next `cut` empties it.
+   * @internal Called by `Http2Connection`; not for callers.
+   */
+  forget(): void {
+    shortenZeroed(this.octets, 0)
+    this.leave(toU32(0))
+    this.open = false
   }
 }

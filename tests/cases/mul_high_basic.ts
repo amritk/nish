@@ -40,6 +40,14 @@ export const main = (): i32 => {
   show(top, toU64(2))
   show(all, toU64(2))
   show(all, all)
+  // Low halves all ones. wasm32's middle column, which adds one cross product
+  // whole, reaches its largest value, 2^64 - 2, on (2^33 - 1, 2^64 - 1).
+  const ones33: u64 = (one << toU64(33)) - one
+  show(k32 - one, all)
+  show(all, k32 - one)
+  show(ones33, all)
+  show(all, ones33)
+  show(ones33, ones33)
 
   let x: u64 = (toU64(20529) << toU64(42)) | toU64(1234567)
   let fold: u64 = zero

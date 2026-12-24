@@ -1,0 +1,1 @@
+schema: refused/optional-unmet-items.json: #/properties/a: an optional field whose initial value is not valid (minItems 1) has no typed-JSON form: a missing key would decode to it; list it in `required` or allow `null`

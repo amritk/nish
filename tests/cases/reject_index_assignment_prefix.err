@@ -1,0 +1,1 @@
+reject_index_assignment_prefix.ts:5:13: error: Element access requires a numeric index

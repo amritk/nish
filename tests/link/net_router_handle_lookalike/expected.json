@@ -1,0 +1,1 @@
+{"file":"tests/link/net_router_handle_lookalike/main.ts","line":22,"column":47,"endLine":22,"endColumn":62,"severity":"error","code":"NL2117","doc":"docs/reference/diagnostics/nl2xxx.md#nl2117","message":"Argument 1 of `new RouteHandle`: expected RouteSeal (std/net/router.ts), got RouteSeal"}
