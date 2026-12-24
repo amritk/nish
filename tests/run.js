@@ -5494,11 +5494,13 @@ if (dealtHere("fnref")) {
     edit(fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8"))
       .replace(`while (i < ${bound})`, `while (i < ${bound * times})`)
       .replaceAll("new P(i)", "new P(i % 8)")
-  const measured = (few, many) => rssBuilt.status === 0 && few.kb > 0 && many.kb > 0
-  const grew = (few, many) => many.kb - few.kb >= 128
-  const peaks = (few, many) =>
-    `peak ${few.kb} KB and ${many.kb} KB\n${rssBuilt.stderr}${few.detail}\n${many.detail}`
-  const flat = (label, few, many) => check(label, measured(few, many) && !grew(few, many), peaks(few, many))
+  // `leaks` turns the check round for the controls below, which must grow.
+  const flat = (label, few, many, leaks = false) =>
+    check(
+      label,
+      rssBuilt.status === 0 && few.kb > 0 && many.kb > 0 && (many.kb - few.kb >= 128) === leaks,
+      `peak ${few.kb} KB and ${many.kb} KB\n${rssBuilt.stderr}${few.detail}\n${many.detail}`
+    )
   flat(
     "fnref_place_set: 10x the loop peaks where 1x does",
     peakOf("place_set_1x", scaled("fnref_place_set", 9, 1000)),
@@ -5531,13 +5533,13 @@ if (dealtHere("fnref")) {
   // so a reading a few pages short would fail it by chance.
   const leaky = (every) => (t) =>
     t.replace("    i = i + 1", `    if (i % ${every} === 0) sum = sum + keepIt(new P(i), k)\n    i = i + 1`)
+  if (!steady) skip("fnref_place_set, a leak on 1 pass in 4: `setarch -R taskset` does not run here")
   for (const every of steady ? [1, 4] : [1]) {
-    const few = peakOf(`place_set_leak${every}_1x`, scaled("fnref_place_set", 9, 1000, leaky(every)))
-    const many = peakOf(`place_set_leak${every}_10x`, scaled("fnref_place_set", 9, 10000, leaky(every)))
-    check(
+    flat(
       `fnref_place_set: a leak on 1 pass in ${every} is reported as growing`,
-      measured(few, many) && grew(few, many),
-      peaks(few, many)
+      peakOf(`place_set_leak${every}_1x`, scaled("fnref_place_set", 9, 1000, leaky(every))),
+      peakOf(`place_set_leak${every}_10x`, scaled("fnref_place_set", 9, 10000, leaky(every))),
+      true
     )
   }
   const ran = (status, stdout) => ({ status, stdout, stderr: "" })
