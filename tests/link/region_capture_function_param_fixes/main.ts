@@ -4,7 +4,7 @@
 // Each answer the message covers, a number, a `boolean` and an `enum`, is kept
 // in the region, which is what refuses any other type.
 import { enter, enterWith, free, regionWith } from "nish:region"
-import { writeOut } from "nish:io"
+import { write } from "nish:io"
 
 enum Color {
   Red,
@@ -46,7 +46,7 @@ const throughRegion = (n: i32, size: (n: i32) => i32, test: (n: i32) => boolean,
   const kept: i32 = enter(item, (root: Item): i32 => root.size)
   const on: boolean = enter(flag, (root: Flag): boolean => root.on)
   const green: boolean = enter(shade, (root: Shade): boolean => root.color === Color.Green)
-  writeOut(`regionWith ${kept} ${on} ${green}\n`)
+  write(`regionWith ${kept} ${on} ${green}\n`)
   free(item)
   free(flag)
   free(shade)
@@ -70,7 +70,7 @@ const throughEnter = (n: i32, size: (n: i32) => i32, test: (n: i32) => boolean, 
   const kept: i32 = enter(item, (root: Item): i32 => root.size)
   const big: boolean = enter(item, (root: Item): boolean => root.big)
   const green: boolean = enter(item, (root: Item): boolean => root.color === Color.Green)
-  writeOut(`enterWith ${kept} ${big} ${green}\n`)
+  write(`enterWith ${kept} ${big} ${green}\n`)
   free(item)
 }
 
