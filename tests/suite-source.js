@@ -33,13 +33,15 @@ const suiteFiles = (root) => {
  * The suite's top-level statements in the order a run reaches them, as
  * TypeScript syntax nodes: those of `files[0]`, with a module of `files` it
  * imports read in place of the import, once, and the body of a group function
- * read in place of its call, `await netTcpSections()`. A node's own file is
- * `node.getSourceFile()`.
+ * read in place of its call, `netTcpSections()` or the same awaited. A node's
+ * own file is `node.getSourceFile()`.
  *
- * The function a call was read in place of is left out where it is declared,
- * so no statement is in the list twice. One that no call names stays, and so
- * does a call this cannot follow, which leaves its sections in a declaration
- * for `dealProblems` to refuse.
+ * A group function is one whose name ends in `Sections`, as
+ * `scripts/split-suite.mjs` names them: `summarise` is called with nothing
+ * too, and holds no section. The function a call was read in place of is left
+ * out where it is declared, so no statement is in the list twice. One that no
+ * call names stays, and so does a call this cannot follow, which leaves its
+ * sections in a declaration for `dealProblems` to refuse.
  */
 export const suiteStatements = (files) => {
   const ts = require("typescript")
@@ -75,11 +77,14 @@ export const suiteStatements = (files) => {
     }
   }
   const groupCalled = (statement) => {
-    if (!ts.isExpressionStatement(statement) || !ts.isAwaitExpression(statement.expression)) {
+    if (!ts.isExpressionStatement(statement)) {
       return undefined
     }
-    const call = statement.expression.expression
-    return ts.isCallExpression(call) && call.arguments.length === 0
+    const { expression } = statement
+    const call = ts.isAwaitExpression(expression) ? expression.expression : expression
+    return ts.isCallExpression(call) &&
+      call.arguments.length === 0 &&
+      /Sections$/.test(call.expression.getText())
       ? groups.get(call.expression.getText())
       : undefined
   }

@@ -457,6 +457,45 @@ const has = (tool) => spawnSync("which", [tool]).status === 0
 const HAS_LLVM_AS = has("llvm-as")
 const HAS_CLANG = has("clang")
 
+/** The callback that is asked for and has nothing to do. */
+const doNothing = () => {
+  // An event or an output this check does not read.
+}
+
+/**
+ * `record` with each key in the snake case a wire format, a tool or a lane is
+ * named in: `mergedAt` as `merged_at`. Only its own keys, not those of its
+ * values.
+ *
+ * @param {Record<string, unknown>} record
+ * @returns {Record<string, unknown>}
+ */
+const snakeKeys = (record) =>
+  Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), value])
+  )
+
+/**
+ * Whether `dir` holds wasi-libc's `libc.a`, in `lib/` or a `lib/wasm32-wasi*`
+ * directory (the package's `wasm32-wasi`, wasi-sdk's `wasm32-wasip1`).
+ *
+ * @param {string} dir
+ * @returns {boolean}
+ */
+const hasWasiLibc = (dir) => {
+  const lib = path.join(dir, "lib")
+  if (!fs.existsSync(lib)) {
+    return false
+  }
+  return [
+    lib,
+    ...fs
+      .readdirSync(lib)
+      .filter((name) => name.startsWith("wasm32-wasi"))
+      .map((name) => path.join(lib, name)),
+  ].some((d) => fs.existsSync(path.join(d, "libc.a")))
+}
+
 /**
  * The WASI sysroot the `wasi` profile links against, or undefined: wasi-sdk's,
  * or the wasi-libc package's (`WASI_SYSROOT=/usr` on Debian and Ubuntu, which
@@ -476,27 +515,6 @@ const WASI_SYSROOT = [
   "/opt/wasi-sdk/share/wasi-sysroot",
   "/usr/share/wasi-sysroot",
 ].find((d) => d && hasWasiLibc(d))
-
-/**
- * Whether `dir` holds wasi-libc's `libc.a`, in `lib/` or a `lib/wasm32-wasi*`
- * directory (the package's `wasm32-wasi`, wasi-sdk's `wasm32-wasip1`).
- *
- * @param {string} dir
- * @returns {boolean}
- */
-function hasWasiLibc(dir) {
-  const lib = path.join(dir, "lib")
-  if (!fs.existsSync(lib)) {
-    return false
-  }
-  return [
-    lib,
-    ...fs
-      .readdirSync(lib)
-      .filter((name) => name.startsWith("wasm32-wasi"))
-      .map((name) => path.join(lib, name)),
-  ].some((d) => fs.existsSync(path.join(d, "libc.a")))
-}
 
 /** `-g` end to end: the linked binary is read with the dumper when there is one. */
 const HAS_LLVM_DWARFDUMP = has("llvm-dwarfdump")
@@ -721,12 +739,12 @@ const STD_WASM_ARGS = ["--target", "wasm32", ...STD_HOST_MODULES.flatMap((host) 
  * for a Windows twin (compiled, never linked: only the windows section's
  * runner has mingw-w64), and none for a native module.
  */
-const stdTargetArgs = (module) =>
-  stdWasmOnly(module)
-    ? STD_WASM_ARGS
-    : module.endsWith(STD_WINDOWS_TWIN_SUFFIX)
-      ? ["--target", "x86_64-w64-windows-gnu"]
-      : []
+const stdTargetArgs = (module) => {
+  if (stdWasmOnly(module)) {
+    return STD_WASM_ARGS
+  }
+  return module.endsWith(STD_WINDOWS_TWIN_SUFFIX) ? ["--target", "x86_64-w64-windows-gnu"] : []
+}
 
 /** Whether `module` builds for one target only, and so always through an importer. */
 const stdTargetOnly = (module) => stdTargetArgs(module).length > 0
@@ -984,7 +1002,7 @@ const caseShard = (() => {
   }
   const exists = (name, ext) => fs.existsSync(path.join(casesDir, `${name}.${ext}`))
   const kindOf = (name) =>
-    exists(name, "err") ? "err" : exists(name, "stdout") ? "stdout" : exists(name, "out") ? "linked" : "compiled"
+    ["err", "stdout"].find((ext) => exists(name, ext)) ?? (exists(name, "out") ? "linked" : "compiled")
   const byKind = Map.groupBy(selectedCases, kindOf)
   const specimens = [false, true]
     .map((threads) => (byKind.get("linked") ?? []).find((name) => caseArgs(name).includes("--threads") === threads))
@@ -992,7 +1010,7 @@ const caseShard = (() => {
   const shardOf = new Map(specimens.map((name) => [name, 1]))
   for (const group of byKind.values()) {
     let next = 0
-    for (const name of group.filter((name) => !shardOf.has(name))) {
+    for (const name of group.filter((other) => !shardOf.has(other))) {
       shardOf.set(name, (next % SHARDS) + 1)
       next++
     }
@@ -1038,8 +1056,8 @@ const makeFileFixtures = (dir, { large }) => {
   const kind = (file, test) => fs.existsSync(file) && test(fs.lstatSync(file))
   const hasFifo = kind(fifo, (st) => st.isFIFO())
   const hasSock = kind(sock, (st) => st.isSocket())
-  const outcome = (has, file, result) =>
-    `${has ? "made" : `missing ${file} (${Buffer.byteLength(file)} bytes)`}; ` +
+  const outcome = (holds, file, result) =>
+    `${holds ? "made" : `missing ${file} (${Buffer.byteLength(file)} bytes)`}; ` +
     `exit ${result.status ?? result.signal ?? result.error?.message}${result.stderr ? `: ${result.stderr.trim()}` : ""}`
   return {
     ok: hasFifo && hasSock,
@@ -1558,9 +1576,13 @@ const reportCase = ({ steps }) => {
 // Each case is reported as soon as every case before it has been, so the log
 // moves while the corpus runs and a slow case is still named where it sits.
 const caseRuns = new Array(selectedCases.length).fill(null)
+// Section A's compile of each case the filter selected, `null` for one dealt
+// to another shard: what `caseReaders` below starts from.
+const caseCompiles = new Map()
 let reported = 0
 await pool(selectedCases, defaultJobs(), async (name, at) => {
   caseRuns[at] = await runCase(name)
+  caseCompiles.set(name, caseRuns[at].compiled)
   while (reported < caseRuns.length && caseRuns[reported] !== null) {
     reportCase(caseRuns[reported])
     reported++
@@ -1622,17 +1644,17 @@ if (!only || "native run limit".includes(only)) {
  * a rejection, or a dump flag whose golden is the compiler's stdout.
  */
 const caseReaders = ({ made, dir, compile, writesNone, lost }) => {
-  const reported = new Set()
+  const reportedSites = new Set()
   const llPath = (name) => path.join(dir, `${name}.ll`)
   const compileOf = (name) => {
     if (!made.has(name)) {
       return null
     }
     const ll = llPath(name)
-    if (made.get(name) === null || (!writesNone(name) && !fs.existsSync(ll) && !reported.has(name))) {
+    if (made.get(name) === null || (!writesNone(name) && !fs.existsSync(ll) && !reportedSites.has(name))) {
       made.set(name, compile(name, ll))
       if (!writesNone(name) && !fs.existsSync(ll)) {
-        reported.add(name)
+        reportedSites.add(name)
         lost(name, made.get(name))
       }
     }
@@ -1652,7 +1674,7 @@ const caseReaders = ({ made, dir, compile, writesNone, lost }) => {
  * had not been built.
  */
 const { compileOf: caseCompile, llOf: caseLl } = caseReaders({
-  made: new Map(selectedCases.map((name, at) => [name, caseRuns[at].compiled])),
+  made: caseCompiles,
   dir: buildDir,
   compile: (name, ll) => spawnNish([path.join(casesDir, `${name}.ts`), "-o", ll, ...caseArgs(name)], { cwd: root }),
   writesNone: (name) => ["err", "stdout"].some((ext) => fs.existsSync(path.join(casesDir, `${name}.${ext}`))),
@@ -2454,20 +2476,21 @@ if (SHARD === 1 && selects("panics", "deny_panics")) {
   const rows = new Map(
     [...section.matchAll(/^\| `([a-z-]+)` \| ([^|]+?) \| [^|]+ \|$/gm)].map((m) => [m[1], m[2]])
   )
+  const saidIn = (cell) => {
+    if (cell === undefined) {
+      return "missing"
+    }
+    if (cell === "yes" || cell === "no") {
+      return cell
+    }
+    return cell.startsWith("yes, but not under `--deny-misuse`") ? "mixed" : `unreadable (${cell})`
+  }
   const wrong = []
   for (const [name, set] of answers) {
     const cell = rows.get(name)
-    const want = set.size === 2 ? "mixed" : set.has(true) ? "yes" : "no"
-    const said =
-      cell === undefined
-        ? "missing"
-        : cell === "yes"
-          ? "yes"
-          : cell === "no"
-            ? "no"
-            : cell.startsWith("yes, but not under `--deny-misuse`")
-              ? "mixed"
-              : `unreadable (${cell})`
+    const sole = set.has(true) ? "yes" : "no"
+    const want = set.size === 2 ? "mixed" : sole
+    const said = saidIn(cell)
     if (said !== want) wrong.push(`${name}: the checker answers ${want}, the table ${said}`)
   }
   for (const name of rows.keys()) {
@@ -3639,10 +3662,15 @@ if (dealtHere("termIo")) {
     const STEP_GAP_MS = 250
     // The cells `out` leaves on the screen by its `n`th frame (`CSI 5 n`): plays
     // cursor moves, SGR and text, starts afresh at each `?1049h`, skips the rest.
+    const escByte = "\u001b"
+    const TOKENS = new RegExp(
+      String.raw`${escByte}\[([0-9;?>$]*)([A-Za-z@])|${escByte}[P_\]][^${escByte}]*${escByte}\\|${escByte}.|([^${escByte}]+)`,
+      "gs"
+    )
     const wallCells = (out, n) => {
       const cells = new Map()
       let [row, col, sgr, seen] = [1, 1, "", 0]
-      for (const m of out.matchAll(/\x1b\[([0-9;?>$]*)([A-Za-z@])|\x1b[P_\]][^\x1b]*\x1b\\|\x1b.|([^\x1b]+)/gs)) {
+      for (const m of out.matchAll(TOKENS)) {
         if (m[3] !== undefined) {
           for (const ch of m[3].replaceAll("\n", "")) cells.set(`${row};${col++}`, sgr + ch)
         } else if (m[2] === "H") {
@@ -3784,12 +3812,14 @@ if (dealtHere("termWasi")) {
               encoding: "utf8",
             })
           : built
+      let what = "reads piped stdin and answers -25 for the terminal, as natively"
+      if (name === "term_wait0") {
+        what = "waitStdin(0) sees bytes already piped"
+      } else if (name === "term_restore") {
+        what = 'setTerminalRestore answers -25, 0 for "" and -7 past the cap, as natively off a terminal'
+      }
       check(
-        name === "term_wait0"
-          ? `${name}: under the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) waitStdin(0) sees bytes already piped`
-          : name === "term_restore"
-          ? `${name}: under the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) setTerminalRestore answers -25, 0 for "" and -7 past the cap, as natively off a terminal`
-          : `${name}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) reads piped stdin and answers -25 for the terminal, as natively`,
+        `${name}: under the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) ${what}`,
         built.status === 0 && ran.status === 0 && ran.stdout === want,
         shown(ran)
       )
@@ -4499,8 +4529,8 @@ if (dealtHere("fileWasi")) {
   // `writeFileSync` hand them on as `readFileSync` does; the mode writers have
   // no file modes to apply there and answer ENOSYS (52) before they open, as
   // their twins do, so nothing is created and the lock reads back as missing.
-  const WASI_OUT = {
-    file_result_forms: [
+  const WASI_OUT = snakeKeys({
+    fileResultForms: [
       "bytes written: true",
       "bytes read: 256 same true from 0x80 128 churn 64",
       "mode written: false",
@@ -4513,7 +4543,7 @@ if (dealtHere("fileWasi")) {
       "missing writeFileSync mode: 52",
       "missing createFileSync: 52",
     ].join("\n"),
-  }
+  })
   if (WASI_SYSROOT && has("wasm-ld")) {
     const fileDir = path.join(buildDir, "file-wasi")
     fs.rmSync(fileDir, { recursive: true, force: true })
@@ -5200,11 +5230,11 @@ if (!only || "net_loop".includes(only)) {
 if (dealtHere("fnref")) {
   const fnrefDir = path.join(buildDir, "fnref-debug")
   fs.mkdirSync(fnrefDir, { recursive: true })
-  const cases = fs
+  const pairCases = fs
     .readdirSync(casesDir)
     .filter((f) => /^fnref_.*\.ts$/.test(f))
     .map((f) => f.slice(0, -3))
-  for (const name of cases) {
+  for (const name of pairCases) {
     const want = fs.readFileSync(path.join(casesDir, `${name}.out`), "utf8")
     const exe = path.join(fnrefDir, name)
     const linked = spawnNish([path.join(casesDir, `${name}.ts`), "--link", exe, "--profile", "debug"], {
@@ -5221,7 +5251,7 @@ if (dealtHere("fnref")) {
     { cwd: root, encoding: "utf8" }
   )
   const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
-  const tags = /define internal [^@]*@\$ref\.0\.fr1\.i32\.i32\.0\([^]*?switch i32 %\$t, label %ref\.outside \[ i32 (\d+), label %ref\.inside i32 (\d+),/.exec(ir)
+  const tags = /define internal [^@]*@\$ref\.0\.fr1\.i32\.i32\.0\([\s\S]*?switch i32 %\$t, label %ref\.outside \[ i32 (\d+), label %ref\.inside i32 (\d+),/.exec(ir)
   const single = /call i32 @(\$ref\.0\.fr1\.i32\.i32\.1)\(i32 (%\d+), i32 3\)/.exec(ir)
   check(
     "fnref_debug_check: the debug dispatchers check their tags, by a switch and by a compare",
@@ -6464,7 +6494,7 @@ if (dealtHere("tlsClient")) {
     // its second certificate, the P-384 leaf, and refuse any other name with
     // unrecognized_name (112): the scheme says the name was sent and matched.
     const sni = ["-tls1_3", "-servername", "localhost", "-servername_fatal", "-cert2", "p384.pem", "-key2", "p384.key"]
-    const cases = [
+    const boundCases = [
       ["TLS_AES_128_GCM_SHA256", "p256", ["-tls1_3", "-ciphersuites", "TLS_AES_128_GCM_SHA256"], "localhost", "-", "x25519",
         "open suite 4865 group 29 retried false scheme 1027 alpn -"],
       ["TLS_AES_256_GCM_SHA384", "p256", ["-tls1_3", "-ciphersuites", "TLS_AES_256_GCM_SHA384"], "localhost", "-", "x25519",
@@ -6506,7 +6536,7 @@ if (dealtHere("tlsClient")) {
       ["TLS 1.2 only", "p256", ["-tls1_2"], "localhost", "-", "x25519",
         "failed 70 suite 0 group 29 retried false scheme 0 alpn -"],
     ]
-    for (const [what, leaf, server, name, alpn, groups, want] of cases) {
+    for (const [what, leaf, server, name, alpn, groups, want] of boundCases) {
       const got = await handshake(leaf, server, "connect", [name, alpn, groups])
       check(
         `net_tls_client_tcp: openssl s_server, ${what}: the handshake ends as it should`,
@@ -6830,7 +6860,7 @@ if (dealtHere("tlsClient")) {
       const listener = net.createServer((sock) => {
         let buf = Buffer.alloc(0)
         let sslRequest = mode === "postgres"
-        sock.on("error", () => {})
+        sock.on("error", doNothing)
         sock.on("data", (chunk) => {
           buf = Buffer.concat([buf, chunk])
           if (sslRequest && buf.length >= 8) {
@@ -6846,7 +6876,7 @@ if (dealtHere("tlsClient")) {
       })
       await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve))
       const args = [String(listener.address().port)]
-      const probe = spawn(mode === "postgres" ? pgExe : exe, mode === "postgres" ? args : [mode, ...args], { cwd: dir, env: { ...process.env, HTTPS_PROXY: "", https_proxy: "" }, stdio: "ignore" })
+      const probe = spawn(mode === "postgres" ? pgExe : exe, mode === "postgres" ? args : [mode, ...args], { cwd: dir, env: { ...process.env, HTTPS_PROXY: "", ...snakeKeys({ httpsProxy: "" }) }, stdio: "ignore" })
       const killer = setTimeout(() => probe.kill("SIGKILL"), 30000)
       const status = await new Promise((resolve) => probe.on("close", (code) => resolve(code)))
       clearTimeout(killer)
@@ -6873,7 +6903,7 @@ if (dealtHere("tlsClient")) {
 // offset or to the buffer, or a call that may grow or shrink the buffer,
 // between the guard and the read, since each of those drops the fact. `net_window_guarded_len` is the golden.
 if (!only || "net_window_ bounds".includes(only)) {
-  const windowRead = (name, guard, between, low = "off < 0 || ") => {
+  const windowRead = (name, test, between, low = "off < 0 || ") => {
     const src = path.join(buildDir, `net_window_${name}.ts`)
     fs.writeFileSync(
       src,
@@ -6885,7 +6915,7 @@ if (!only || "net_window_ bounds".includes(only)) {
         "  let buf = src;",
         "  let off = at;",
         "  let len = want;",
-        `  if (${low}off > buf.length || len < 0${guard}) {`,
+        `  if (${low}off > buf.length || len < 0${test}) {`,
         "    return -1;",
         "  }",
         `  ${between}`,
@@ -8626,7 +8656,7 @@ if (dealtHere("performance")) {
   const charTopLl = path.join(buildDir, "deny_panics_charcode_top.ll")
   const charTop = spawnNish([charTopSrc, "-o", charTopLl, "--deny-panics"], { cwd: root, encoding: "utf8" })
   const charTopIr = charTop.status === 0 ? fs.readFileSync(charTopLl, "utf8") : ""
-  const charTopNext = /define[^\n]*@next\([^]*?\n}\n/.exec(charTopIr)?.[0] ?? ""
+  const charTopNext = /define[^\n]*@next\([\s\S]*?\n}\n/.exec(charTopIr)?.[0] ?? ""
   check(
     "deny-panics: `charCodeAt(i) + 1` checks under --deny-panics as an `add nsw` with no overflow check",
     charTop.status === 0 &&
@@ -8767,7 +8797,7 @@ if (dealtHere("performance")) {
   const gateResults = await pool(gateRuns, defaultJobs(), async ({ source, mode }) => {
     const out = path.join(buildDir, "perf_gate", mode, source.replace(/[/.]/g, "_"))
     const target = stdTargetArgs(source)
-    const compile = (entry) =>
+    const compileEntry = (entry) =>
       spawnAsync(
         NISH,
         withAllowPanics(NISH, [entry, ...optOutArgs(source), ...target, "-o", `${out}/`, "--number-mode", mode, "--json"]),
@@ -8775,14 +8805,14 @@ if (dealtHere("performance")) {
       )
     if (stdTargetOnly(source)) {
       fs.mkdirSync(out, { recursive: true })
-      return compile(stdImporter(source, path.join(out, "importer.ts")))
+      return compileEntry(stdImporter(source, path.join(out, "importer.ts")))
     }
-    const direct = await compile(source)
-    if (!source.startsWith("std/") || !refusedOnlyAsRoot(direct)) {
-      return direct
+    const directly = await compileEntry(source)
+    if (!source.startsWith("std/") || !refusedOnlyAsRoot(directly)) {
+      return directly
     }
     fs.mkdirSync(out, { recursive: true })
-    return compile(stdImporter(source, path.join(out, "importer.ts")))
+    return compileEntry(stdImporter(source, path.join(out, "importer.ts")))
   })
   for (const [at, { source, mode }] of gateRuns.entries()) {
     const result = gateResults[at]
@@ -9328,7 +9358,7 @@ if (dealtHere("stdPanics")) {
   const entries =
     residual.length > 0
       ? residual
-      : Object.entries(fixtureSites).map(([fn, kinds]) => ({ module: fixtureModule, function: fn, sites: kinds }))
+      : Object.entries(fixtureSites).map(([fn, siteKinds]) => ({ module: fixtureModule, function: fn, sites: siteKinds }))
   const extra = entries.length > 0 ? { module: entries[0].module, function: entries[0].function, kind: "index" } : null
   check(
     `std-panics: the residual comparison fails on one site its entries do not list`,
@@ -9536,8 +9566,8 @@ if (dealtHere("stdPanics")) {
     const failedUnlisted = wrappers
       .filter((w) => !measured(w) && !unmeasured.has(w.module))
       .map((w) => {
-        const runs = ["open", "closed"].map((mode) => built[builds.findIndex((b) => b.at === w.at && b.mode === mode)])
-        return `${w.module}: ${runs.map((r) => `exit ${r.status}`).join(", ")}\n${runs.map((r) => `${r.stderr}${r.stdout}`).join("")}`
+        const modeRuns = ["open", "closed"].map((mode) => built[builds.findIndex((b) => b.at === w.at && b.mode === mode)])
+        return `${w.module}: ${modeRuns.map((r) => `exit ${r.status}`).join(", ")}\n${modeRuns.map((r) => `${r.stderr}${r.stdout}`).join("")}`
       })
     const listedMeasured = wrappers.filter((w) => measured(w) && unmeasured.has(w.module)).map((w) => w.module)
     const listedGone = [...unmeasured.keys()].filter((module) => !modules.includes(module))
@@ -9592,13 +9622,13 @@ if (dealtHere("stdPanics")) {
     const overCeiling = first === undefined ? null : { ...measuredCounts, [first.module]: { ...measuredCounts[first.module], [first.kind]: measuredCounts[first.module][first.kind] + 1 } }
     const fabricated = (module) => ({ key: `${module}:1:1:index`, module, function: "fabricated", kind: first?.kind ?? "index" })
     const exact = panicCountDrift(measuredCounts, closedSites)
-    const extra = first === undefined ? null : panicCountDrift(measuredCounts, [...closedSites, fabricated(first.module)])
+    const extraDrift = first === undefined ? null : panicCountDrift(measuredCounts, [...closedSites, fabricated(first.module)])
     const newModule = panicCountDrift(measuredCounts, [...closedSites, fabricated("std/fabricated.ts")])
     const over = overCeiling === null ? null : panicCountDrift(overCeiling, closedSites)
     check(
       `std-panics: the closed-world count fails on one fabricated extra site, on a first site in a module, and on a ceiling one higher than the code has`,
       exact.rises.length + exact.fresh.length + exact.falls.length === 0 &&
-        extra?.rises.length === 1 &&
+        extraDrift?.rises.length === 1 &&
         newModule.fresh.length === 1 &&
         over?.falls.length === 1,
       "panicCountDrift did not report a fabricated rise, first site or over-listed ceiling"
@@ -9680,21 +9710,21 @@ if (dealtHere("downstreamReport")) {
   // position, so a call's key carries its callee and route as well.
   const key = (site, kind, fn, callee, via) =>
     `${site} ${kind} ${fn}${callee === undefined ? "" : ` -> ${callee}`}${via === undefined ? "" : ` via ${via}`}`
-  const reported = []
+  const reportedCounts = []
   if (fs.existsSync(report)) {
     for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
       for (const site of fn.panics) {
         if (fn.module.startsWith("std/") && open(site)) {
-          reported.push(key(`${fn.module}:${site.line}:${site.column}`, site.kind, fn.name, site.callee, site.via))
+          reportedCounts.push(key(`${fn.module}:${site.line}:${site.column}`, site.kind, fn.name, site.callee, site.via))
         }
       }
     }
   }
-  const sites = new Set(reported)
+  const sites = new Set(reportedCounts)
   const entries = JSON.parse(fs.readFileSync(path.join(root, "tests", "downstream-report", "known.json"), "utf8")).open
   const known = entries.map((e) => key(e.site, e.kind, e.function, e.callee, e.via))
   const twice = (keys) => keys.filter((k, i) => keys.indexOf(k) !== i)
-  const duplicated = [...twice(reported).map((k) => `report: ${k}`), ...twice(known).map((k) => `known.json: ${k}`)]
+  const duplicated = [...twice(reportedCounts).map((k) => `report: ${k}`), ...twice(known).map((k) => `known.json: ${k}`)]
   // Each entry names who clears it, and an unowned one says why none does.
   const unowned = entries
     .filter((e) => !["#2493", "#2500", "#2501", "unowned"].includes(e.owner) || (e.owner === "unowned" && !e.reason))
@@ -10089,7 +10119,8 @@ if (dealtHere("emitTs")) {
       const errFile = path.join(dir, `${name}.err`)
       const wantErr = fs.existsSync(errFile) ? fs.readFileSync(errFile, "utf8") : null
       const codeFile = path.join(dir, `${name}.code`)
-      const wantStatus = fs.existsSync(codeFile) ? Number(fs.readFileSync(codeFile, "utf8")) : wantErr === null ? 0 : 1
+      const noFileStatus = wantErr === null ? 0 : 1
+      const wantStatus = fs.existsSync(codeFile) ? Number(fs.readFileSync(codeFile, "utf8")) : noFileStatus
       const ends = (r) => r.status === wantStatus && r.stdout === want && (wantErr === null || r.stderr === wantErr)
       const node = spawnSync("node", [...emitTsNodeFlags, path.join(out, "entry.ts")], { cwd: root, encoding: "utf8" })
       check(
@@ -11253,8 +11284,8 @@ const runLinkProgram = async (name) => {
     const wasmModules = w.status === 0 ? fs.readdirSync(wasmDir).filter((f) => f.endsWith(".ll")) : []
     const rejected = []
     for (const f of HAS_LLVM_AS ? wasmModules : []) {
-      const verdict = await linkVerifier.verify(path.join(wasmDir, f))
-      for (const result of [verdict.as, verdict.opt]) {
+      const verified = await linkVerifier.verify(path.join(wasmDir, f))
+      for (const result of [verified.as, verified.opt]) {
         if (result !== null && result.status !== 0) {
           rejected.push(`${f}: ${result.stderr}`)
         }
@@ -11862,7 +11893,7 @@ if (dealtHere("selfHosting")) {
       const line = releaseYmlLines[i].trim()
       if (releaseYmlLines[i - 1].trim() !== assign) faults.push(`the line before it is not ${assign}: ${line}`)
       if (!line.endsWith(" $std; do")) faults.push(`it does not loop over $std: ${line}`)
-      for (const t of line.split(/\s+/).filter((t) => /^std\/.*\.ts$/.test(t))) {
+      for (const t of line.split(/\s+/).filter((word) => /^std\/.*\.ts$/.test(word))) {
         faults.push(`it spells ${t} by hand: ${line}`)
       }
     }
@@ -13536,7 +13567,7 @@ if (dealtHere("cryptoBench")) {
       edit(path.join(dir, "curves"))
       return dir
     }
-    const validateCopy = (dir, only) =>
+    const validateCopy = (dir, onlyCurve) =>
       spawnSync(
         "node",
         [
@@ -13546,7 +13577,7 @@ if (dealtHere("cryptoBench")) {
           "--families",
           dir,
           "--only",
-          only,
+          onlyCurve,
           "--no-go",
           "--no-rust",
           "--no-node",
@@ -13555,7 +13586,7 @@ if (dealtHere("cryptoBench")) {
         { cwd: root, encoding: "utf8" }
       )
     const clean = validateCopy(
-      copyCurves("clean", () => {}),
+      copyCurves("clean", doNothing),
       "x25519"
     )
     const altered = validateCopy(
@@ -13595,9 +13626,9 @@ if (dealtHere("cryptoBench")) {
       edit(spec)
       fs.writeFileSync(file, `${JSON.stringify(spec, null, 2)}\n`)
     }
-    const pairedLine = (verdict) =>
+    const pairedLine = (pairVerdict) =>
       new RegExp(
-        `^${verdict} curves openssl-portable: \\d+\\.\\d{3}x the time of openssl at [\\w-]+@\\d+, slower in \\d+ of \\d+ paired rounds `,
+        `^${pairVerdict} curves openssl-portable: \\d+\\.\\d{3}x the time of openssl at [\\w-]+@\\d+, slower in \\d+ of \\d+ paired rounds `,
         "m"
       )
     const paired = [
@@ -14006,12 +14037,12 @@ if (dealtHere("nishRunner")) {
     encoding: "utf8",
     timeout: 300000,
   })
-  const cases = list("pop").filter((line) => line.startsWith("case "))
-  const untimed = cases.filter((line) => !new RegExp(`^TIME  case/${line.slice(5)} \\d+ ms$`, "m").test(timed.stdout))
+  const popCases = list("pop").filter((line) => line.startsWith("case "))
+  const untimed = popCases.filter((line) => !new RegExp(`^TIME  case/${line.slice(5)} \\d+ ms$`, "m").test(timed.stdout))
   check(
     "the Nish runner prints a `TIME  case/<name> <ms> ms` line for each golden case it runs",
-    cases.length > 0 && untimed.length === 0,
-    `${cases.length} cases, without a line: ${untimed.join(", ")}`
+    popCases.length > 0 && untimed.length === 0,
+    `${popCases.length} cases, without a line: ${untimed.join(", ")}`
   )
 }
 
@@ -15124,8 +15155,8 @@ if (dealtHere("bench") && (!only || "instruction-raises".includes(only))) {
   const compareScript = path.join(root, "scripts", "instruction-raises.mjs")
   // CI sets GITHUB_STEP_SUMMARY for the test job, so only the check that reads
   // the summary passes one through.
-  const compare = (base, head, env = { ...process.env, GITHUB_STEP_SUMMARY: "" }) =>
-    spawnSync("node", [compareScript, base, head], { cwd: root, encoding: "utf8", env })
+  const compare = (baseFile, head, env = { ...process.env, GITHUB_STEP_SUMMARY: "" }) =>
+    spawnSync("node", [compareScript, baseFile, head], { cwd: root, encoding: "utf8", env })
   const fixture = (name) => path.join(fixtures, `${name}.json`)
   const base = fixture("base")
   const row = (out, name) => out.split("\n").find((l) => l.startsWith(`| ${name} |`)) ?? ""
@@ -15463,8 +15494,8 @@ if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
     "loop-push": "for (const x of xs) { out.push(x * 2) }",
     "hand-builtin": "const plantedPut = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
   }
-  const keep = (file, plant) => {
-    const at = path.join(dir, file)
+  const keep = (fileName, plant) => {
+    const at = path.join(dir, fileName)
     const before = fs.readFileSync(at)
     plant(at)
     const run = scanCopy()
@@ -15472,18 +15503,18 @@ if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
     return run
   }
   const families = path.join(dir, "docs", "wp95-adoption.md")
-  const planted = Object.entries(sites).map(([rule, site]) => {
+  const planted = Object.entries(sites).map(([ruleName, site]) => {
     const docs = fs.readFileSync(families)
-    if (rule === "kind-consts") {
+    if (ruleName === "kind-consts") {
       fs.writeFileSync(families, docs.toString().replace("<!-- kind-consts:end -->", `${host} PLANTKIND_\n<!-- kind-consts:end -->`))
     }
     const run = keep(host, (at) => fs.appendFileSync(at, `\n${site}\n`))
     fs.writeFileSync(families, docs)
-    return { rule, run }
+    return { rule: ruleName, run }
   })
   check(
     `wp95-gates: scripts/old-idioms.mjs --root fails on a site of each rule planted in ${host}, naming rule and file, and passes the unplanted copy`,
-    same.status === 0 && planted.every(({ rule, run }) => run.status === 1 && run.stderr.includes(`  ${rule} ${host}: `)),
+    same.status === 0 && planted.every(({ rule: ruleName, run }) => run.status === 1 && run.stderr.includes(`  ${ruleName} ${host}: `)),
     [same, ...planted.map(({ run }) => run)].map(shown).join("\n")
   )
   // A removed baseline line is a file above it; a raised one, a stage that forgot to lower it.
@@ -15645,10 +15676,10 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
    * repeated, unknown or stale exemption line, and each `required` module that
    * is not reached. Empty when the rule holds.
    */
-  const coverageProblems = ({ modules, entries, exempt, reach, required }) => {
+  const coverageProblems = ({ modules: coveredModules, entries: entryPrograms, exempt: exemptions, reach, required }) => {
     const reached = new Set()
     const problems = []
-    for (const entry of entries) {
+    for (const entry of entryPrograms) {
       const got = reach(entry)
       if (got instanceof Set) {
         for (const m of got) {
@@ -15658,9 +15689,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
         problems.push(`${entry.entry}: a counted program's entry ${got.error}`)
       }
     }
-    const known = new Set(modules)
+    const known = new Set(coveredModules)
     const listed = new Map()
-    exempt.split("\n").forEach((line, i) => {
+    exemptions.split("\n").forEach((line, i) => {
       if (line.trim() === "" || line.startsWith("#")) {
         return
       }
@@ -15685,7 +15716,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
         problems.push(`${module}: no counted program reaches it, and an exemption does not stand in for one`)
       }
     }
-    for (const module of modules) {
+    for (const module of coveredModules) {
       if (!reached.has(module) && !listed.has(module) && !required.includes(module)) {
         problems.push(`${module}: no counted program reaches it, and bench/instructions-exempt.txt does not list it`)
       }
@@ -15700,11 +15731,11 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
     "bench/p.ts": new Set(["std/a.ts", "std/regex.ts", "std/collections.ts"]),
     "bench/gone.ts": { error: "does not compile: no such file" },
   }
-  const fixture = (exempt, entries = ["bench/p.ts"]) =>
+  const fixture = (exemptRows, entryRows = ["bench/p.ts"]) =>
     coverageProblems({
       modules: ["std/a.ts", "std/b.ts", "std/c.ts", "std/regex.ts", "std/collections.ts"],
-      exempt,
-      entries: entries.map((entry) => ({ entry, args: [] })),
+      exempt: exemptRows,
+      entries: entryRows.map((entry) => ({ entry, args: [] })),
       reach: ({ entry }) => fixtureReach[entry],
       required: COVERAGE_REQUIRED,
     })
@@ -15764,7 +15795,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   let entries = []
   try {
     entries = JSON.parse(listedEntries.stdout)
-  } catch {}
+  } catch {
+    // Not JSON: the check below fails on what stayed empty.
+  }
   check(
     "instruction-coverage: bench/run.mjs --entries names every program bench/instructions.json counts",
     listedEntries.status === 0 &&
@@ -18552,7 +18585,7 @@ if (dealtHere("sqliteLink")) {
     const boot = spawnSync(wineboot, ["--init"], { env: winEnv, stdio: "ignore" })
     const wine = "wine"
     const kept = spawn(wine, ["cmd.exe"], { env: winEnv, stdio: ["pipe", "ignore", "ignore"] })
-    kept.stdin.on("error", () => {})
+    kept.stdin.on("error", doNothing)
     const keptExit = new Promise((resolve) => {
       kept.once("error", resolve)
       kept.once("close", resolve)
@@ -19113,7 +19146,8 @@ if (dealtHere("fileServer")) {
             at.last = Date.now()
             socket.write(`${method} / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`)
           })
-          socket.on("data", (chunk) => {
+          socket.on("data", (received) => {
+            let chunk = received
             at.last = Date.now()
             if (!inBody) {
               head = Buffer.concat([head, chunk])
@@ -19174,9 +19208,9 @@ if (dealtHere("fileServer")) {
   // the codec refuses, then a GET on a fresh connection, and stops the whole
   // group (a prefork supervisor and its workers). `port` null reads it from
   // the `http://127.0.0.1:<port>/` line the example prints.
-  const badThenGood = (exe, args, env, port) =>
+  const badThenGood = (program, args, env, port) =>
     new Promise((resolve) => {
-      const server = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env }, detached: true })
+      const server = spawn(program, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env }, detached: true })
       let out = ""
       let settled = false
       const finish = (r) => {
@@ -19338,7 +19372,7 @@ if (dealtHere("unboundedPass")) {
           /:\d+:\d+: performance: this loop keeps what each pass/.test(l) &&
           l.includes("nothing bounds how many passes")
       )
-  const caseCompile = (out, extra) =>
+  const compileCase = (out, extra) =>
     spawnNish(
       [path.join(casesDir, "perf_arena_unbounded_pass.ts"), "-o", path.join(srvDir, out), ...extra],
       {
@@ -19347,8 +19381,8 @@ if (dealtHere("unboundedPass")) {
       }
     )
 
-  const plain = caseCompile("plain.ll", [])
-  const js = caseCompile("json.ll", ["--json"])
+  const plain = compileCase("plain.ll", [])
+  const js = compileCase("json.ll", ["--json"])
   const objects = js.stdout
     .trim()
     .split("\n")
@@ -19368,7 +19402,7 @@ if (dealtHere("unboundedPass")) {
       objects.map((o) => `${o.line}:${o.column}`).join(",") === "33:3,49:5,61:3,74:3,84:3,97:3,105:3,117:3,134:3,149:3,165:3,181:3,196:10,209:3,228:3,242:3,254:3,271:5,285:5",
     shown(js)
   )
-  const off = caseCompile("off.ll", ["--no-warn-performance"])
+  const off = compileCase("off.ll", ["--no-warn-performance"])
   check(
     "nl9018: --no-warn-performance silences it and leaves the IR byte-identical",
     plain.status === 0 &&
@@ -21002,7 +21036,7 @@ if (dealtHere("cryptoChecks")) {
         .filter(([name, sigs]) => [...sigs].sort().join("\n") !== [...nish.get(name)].sort().join("\n"))
         .map(([name, sigs]) => `${name}: core.d.ts ${[...sigs].join(" / ")}, nish.d.ts ${[...nish.get(name)].join(" / ")}`)
     const coreFunctions = new Map()
-    for (const f of fs.readdirSync(coreDir).filter((f) => f.endsWith(".d.ts"))) {
+    for (const f of fs.readdirSync(coreDir).filter((name) => name.endsWith(".d.ts"))) {
       for (const [name, sigs] of functionsOf(f, fs.readFileSync(path.join(coreDir, f), "utf8"))) coreFunctions.set(name, sigs)
     }
     const nishFunctions = functionsOf("nish.d.ts", fs.readFileSync(path.join(runtimeDir, "nish.d.ts"), "utf8"))
@@ -23007,7 +23041,7 @@ if (dealtHere("arrayChecks")) {
     if (!fs.existsSync(stack)) {
       skip("destructure_stack: no .ll was built for it")
     } else {
-      const sum = /^define [^\n]*@sum\([^]*?^\}/m.exec(fs.readFileSync(stack, "utf8"))
+      const sum = /^define [^\n]*@sum\([\s\S]*?^\}/m.exec(fs.readFileSync(stack, "utf8"))
       const text = sum ? sum[0] : ""
       check(
         "destructure_stack: sum allocates its Point with alloca and calls no arena or heap allocator",
@@ -23107,8 +23141,15 @@ if (dealtHere("arrayChecks")) {
       fs.mkdirSync(dir, { recursive: true })
       const src = path.join(dir, "main.ts")
       const ll = path.join(dir, "main.ll")
-      const cls = (b) =>
-        b >= 48 && b < 58 ? 1 : (b >= 65 && b < 91) || (b >= 97 && b < 123) ? 2 : (b >= 9 && b <= 13) || b === 32 ? 3 : 0
+      const cls = (b) => {
+        if (b >= 48 && b < 58) {
+          return 1
+        }
+        if ((b >= 65 && b < 91) || (b >= 97 && b < 123)) {
+          return 2
+        }
+        return (b >= 9 && b <= 13) || b === 32 ? 3 : 0
+      }
       const entries = Array.from({ length: 256 }, (_, b) => cls(b)).join(", ")
       fs.writeFileSync(src, `const CLASS: readonly u8[] = [${entries}]\nexport const classOf = (c: u8): u8 => CLASS[c]\n`)
       const built = spawnNish([src, "-o", ll], { cwd: root, encoding: "utf8" })
@@ -25254,9 +25295,9 @@ if (dealtHere("arrayChecks")) {
         if (side === "reference" && hasLoop) {
           return { refused: "reference-loop", detail: "the reference build has a rec.head loop", runs: [] }
         }
-        const linked = linkNative(base, `${base}.ll`)
-        if (linked.status !== 0) {
-          return { refused: "build", detail: `${side} link: ${linked.stderr}`, runs: [] }
+        const nativeLink = linkNative(base, `${base}.ll`)
+        if (nativeLink.status !== 0) {
+          return { refused: "build", detail: `${side} link: ${nativeLink.stderr}`, runs: [] }
         }
         exes.push(base)
       }
@@ -25761,7 +25802,7 @@ if (dealtHere("runtimeChecks")) {
       )
       return { exe, ok: cc.status === 0, stderr: cc.stderr }
     }
-    const shown = (built, run) => built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+    const bothShown = (built, run) => built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
     for (const [name, flags] of [
       ["range_test", []],
       ["range_test_threads", ["-DNISH_THREADS=1", "-pthread"]],
@@ -25772,13 +25813,13 @@ if (dealtHere("runtimeChecks")) {
       check(
         `${label}: chunks of 2 MiB or less are power-of-two classes in the range past its first 64 bytes, a freed chunk is reused, larger ones are malloc's, and regions, keep and the cross copies work, and an array past 64 KB grows without reallocating a range chunk`,
         run !== null && run.status === 0 && run.stdout === "range ok\n",
-        shown(built, run)
+        bothShown(built, run)
       )
       const skewed = built.ok ? spawnSync(built.exe, ["misaligned"], { encoding: "utf8" }) : null
       check(
         `${label}: from an offset 4 past an 8-byte boundary, the struct and text bumps, an array grow in place and by a copy, nish_cross_in, keep and region adopt each hand out an 8-aligned block`,
         skewed !== null && skewed.status === 0 && skewed.stdout === "misaligned ok\n",
-        shown(built, skewed)
+        bothShown(built, skewed)
       )
       if (process.platform === "linux") {
         const busy = built.ok
@@ -25787,13 +25828,13 @@ if (dealtHere("runtimeChecks")) {
         check(
           `${label}: a busy fixed address exits 1 before main runs`,
           busy !== null && busy.status === 1 && busy.stdout === "",
-          shown(built, busy)
+          bothShown(built, busy)
         )
         const free = built.ok ? spawnSync(built.exe, ["busy"], { encoding: "utf8" }) : null
         check(
           `${label}: without the address taken first, the same mode reaches main`,
           free !== null && free.status === 0 && free.stdout === "reached\n",
-          shown(built, free)
+          bothShown(built, free)
         )
       }
     }
@@ -25802,14 +25843,14 @@ if (dealtHere("runtimeChecks")) {
     check(
       "the compact-class range: a used-up range exits 1 rather than handing out a chunk past its end",
       exhausted !== null && exhausted.status === 1 && !exhausted.stdout.includes("reached"),
-      shown(small, exhausted)
+      bothShown(small, exhausted)
     )
     const smallDebug = rangeBuild("range_test_exhaust_debug", ["-DNISH_RANGE_TEST_SIZE=1048576", "-DNISH_ARENA_DEBUG=1"])
     const exhaustedDebug = smallDebug.ok ? spawnSync(smallDebug.exe, ["exhaust"], { encoding: "utf8" }) : null
     check(
       "the debug arena with the compact-class range: a used-up range exits 1 rather than handing out a chunk past its end",
       exhaustedDebug !== null && exhaustedDebug.status === 1 && !exhaustedDebug.stdout.includes("reached"),
-      shown(smallDebug, exhaustedDebug)
+      bothShown(smallDebug, exhaustedDebug)
     )
 
     const rangeDir = path.join(buildDir, "arena-range")
@@ -26327,8 +26368,8 @@ if (dealtHere("runtimeChecks")) {
       // `check` ends in `quit 0` or `quit 1`; the `quit 3` after it is reached
       // only when it stopped short of its verdict, so that fails the check too.
       /** gdb on `exe` with the printers loaded, then `check`. */
-      const gdb = (check) =>
-        spawnSync("gdb", ["-batch", "-nx", "-x", path.join(root, "tools", "gdb", "ref32.py"), "-x", check, "-ex", "quit 3", exe], {
+      const gdb = (checkName) =>
+        spawnSync("gdb", ["-batch", "-nx", "-x", path.join(root, "tools", "gdb", "ref32.py"), "-x", checkName, "-ex", "quit 3", exe], {
           encoding: "utf8",
           timeout: 60000,
         })
@@ -26392,7 +26433,7 @@ if (dealtHere("runtimeChecks")) {
       // The last command exits 3, so a script that never reaches its verdict
       // (an import that fails, a module that raises) fails the check too.
       /** lldb on `exe` with the printers loaded, then `check`. */
-      const lldb = (check) =>
+      const lldb = (checkName) =>
         spawnSync(
           "lldb",
           [
@@ -26401,7 +26442,7 @@ if (dealtHere("runtimeChecks")) {
             "-o",
             `command script import ${path.join(root, "tools", "lldb", "ref32.py")}`,
             "-o",
-            `command script import ${check}`,
+            `command script import ${checkName}`,
             "-o",
             "script import os; os._exit(3)",
             exe,
@@ -26669,9 +26710,9 @@ int main(void) {
 }
 `
         )
-        const exe = path.join(buildDir, "ring-decode-test")
-        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-uring.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
-        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
+        const decodeExe = path.join(buildDir, "ring-decode-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-uring.c", "-Iruntime", "-o", decodeExe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(decodeExe, [], { encoding: "utf8" }) : null
         check(
           "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a handle naming a ring with no table is refused, a stale generation is refused, a handle is refused once its slot is reused, closed or lingering or its set dies, and G is 1,024 (64 at 20,000 and 65,536 slots)",
           run !== null && run.status === 0 && run.stdout === "ok\n",
@@ -26751,13 +26792,13 @@ int main(void) {
 }
 `
           )
-          const exe = path.join(buildDir, "huge-asan-test")
+          const hugeExe = path.join(buildDir, "huge-asan-test")
           const built = spawnSync(
             "clang",
-            ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O1", "-g", "-Wno-unused-function", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", src, "-Iruntime", "-o", exe],
+            ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O1", "-g", "-Wno-unused-function", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", src, "-Iruntime", "-o", hugeExe],
             { cwd: root, encoding: "utf8", timeout: 120_000 }
           )
-          const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000 }) : null
+          const run = built.status === 0 ? spawnSync(hugeExe, [], { encoding: "utf8", timeout: 60_000 }) : null
           check(
             "uring: nish_huge_alloc's tables under and over 2 MiB, and a wide ring's buffers and slot records and a 1,000-slot ring's calloc'd records, and records of 1 to 3 slots aligned by hand, all 128-aligned, are written whole and freed clean under ASan and UBSan",
             run !== null && run.status === 0 && run.stdout === "ok\n",
@@ -26825,9 +26866,9 @@ int main(void) {
 }
 `
         )
-        const exe = path.join(buildDir, "ring-idle-test")
-        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", "-finstrument-functions", src, "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
-        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
+        const idleExe = path.join(buildDir, "ring-idle-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", "-finstrument-functions", src, "-Iruntime", "-o", idleExe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(idleExe, [], { encoding: "utf8", timeout: 60000 }) : null
         if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: an idle set's wait of timeout 0: ${run.stdout.trim()}`)
         else
           check(
@@ -26917,9 +26958,9 @@ int main(void) {
 }
 `
         )
-        const exe = path.join(buildDir, "ring-poolcap-test")
-        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
-        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        const poolExe = path.join(buildDir, "ring-poolcap-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", poolExe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(poolExe, [], { encoding: "utf8", timeout: 120000 }) : null
         if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
         else
           check(
@@ -27008,9 +27049,9 @@ int main(void) {
 }
 `
         )
-        const exe = path.join(buildDir, "ring-poolcap-late-test")
-        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
-        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        const lateExe = path.join(buildDir, "ring-poolcap-late-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", lateExe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(lateExe, [], { encoding: "utf8", timeout: 120000 }) : null
         if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: a send completing after its close: ${run.stdout.trim()}`)
         else
           check(
@@ -27103,8 +27144,9 @@ int main(void) {
       const hasEntry = /\bexport\s+(?:(?:async\s+)?function\s+main\b|const\s+main\s*=)/.test(fs.readFileSync(src, "utf8"))
       const defines = ["-DNISH_ARENA_DEBUG=1", ...(args.includes("--threads") ? ["-DNISH_THREADS=1"] : [])]
       const exe = path.join(debugDir, name)
+      const fallback = hasEntry ? null : DRIVER_C
       const linked = linkNative(exe, ll, {
-        driver: fs.existsSync(own) ? own : hasEntry ? null : DRIVER_C,
+        driver: fs.existsSync(own) ? own : fallback,
         defines,
         libm: true,
       })
@@ -27473,7 +27515,8 @@ int main(void) {
       const offsets = []
       const sizes = []
       for (const type of types) {
-        const bytes = type === "i64" ? 8 : type.endsWith("*") ? ptr : 0
+        const pointerBytes = type.endsWith("*") ? ptr : 0
+        const bytes = type === "i64" ? 8 : pointerBytes
         if (bytes === 0) return null
         at = Math.ceil(at / bytes) * bytes
         offsets.push(at)
@@ -27819,7 +27862,7 @@ int main(void) {
             cwd: root,
             stdio: "pipe",
           })
-          const want = fs
+          const wantLines = fs
             .readdirSync(referenceDir)
             .sort()
             .map((file) => [file, fs.readFileSync(path.join(referenceDir, file), "utf8")])
@@ -27831,15 +27874,15 @@ int main(void) {
           const parts = String(run.stdout).split(/^; ---- out\/(.*) ----\n/m)
           const got =
             parts.length === 1
-              ? [[want.length === 1 ? want[0][0] : "", parts[0]]]
+              ? [[wantLines.length === 1 ? wantLines[0][0] : "", parts[0]]]
               : parts
                   .slice(1)
-                  .reduce((pairs, part, i) => (i % 2 === 0 ? [...pairs, [part]] : (pairs.at(-1).push(part), pairs)), [])
+                  .flatMap((_part, i, all) => (i % 2 === 0 ? [all.slice(i, i + 2)] : []))
                   .sort((a, b) => (a[0] < b[0] ? -1 : 1))
           check(
             `web: nish.wasm with std/ read by web/modules.mjs emits the native compiler's IR for examples/${name}.ts, every module byte for byte`,
-            run.status === 0 && JSON.stringify(got) === JSON.stringify(want),
-            `${String(run.stderr)}\nnative wrote ${want.map(([file]) => file).join(", ")}; the worker ${got.map(([file]) => file).join(", ")}`
+            run.status === 0 && JSON.stringify(got) === JSON.stringify(wantLines),
+            `${String(run.stderr)}\nnative wrote ${wantLines.map(([file]) => file).join(", ")}; the worker ${got.map(([file]) => file).join(", ")}`
           )
         }
       }
@@ -28006,14 +28049,16 @@ if (dealtHere("simd")) {
           { cwd: root, encoding: "utf8", timeout: 120_000 }
         )
         const r = found === 1 && cc.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120_000 }) : null
+        let detail = `byte-runs passed the mutant (status ${r?.status}${r?.error ? `, ${r.error}` : ""}): ${String(r?.stdout ?? "").slice(0, 300)}`
+        if (found !== 1) {
+          detail = `the mutant's text occurs ${found} times in runtime/runtime-bytes.c, not once: ${from}`
+        } else if (cc.status !== 0) {
+          detail = `${cc.stderr}${cc.error ?? ""}`
+        }
         check(
           `simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`,
           r !== null && r.status !== 0 && r.error === undefined,
-          found !== 1
-            ? `the mutant's text occurs ${found} times in runtime/runtime-bytes.c, not once: ${from}`
-            : cc.status !== 0
-              ? `${cc.stderr}${cc.error ?? ""}`
-              : `byte-runs passed the mutant (status ${r?.status}${r?.error ? `, ${r.error}` : ""}): ${String(r?.stdout ?? "").slice(0, 300)}`
+          detail
         )
       })
     }
@@ -28064,7 +28109,8 @@ if (dealtHere("simd")) {
     // `nish_sha256_hw` under each `NISH_SHA256`. As with AES, /proc/cpuinfo's word
     // decides whether the line must name each path.
     const shaSaid = agree(`sha256 native ${process.arch}`, [], path.join(simdDir, "sha256"), native, "tests/simd/sha256.c")
-    const wantSha = cpuHasSha ? (process.arch === "x64" ? "sha-ni" : "armv8-sha2") : null
+    const archSha = process.arch === "x64" ? "sha-ni" : "armv8-sha2"
+    const wantSha = cpuHasSha ? archSha : null
     /** Whether the summary line names `name` among the paths it ran, before any SKIPPED note. */
     const shaRanPath = (name) => new RegExp(`cases agree across (?:[\\w-]+ and )*${name}(?: and [\\w-]+)*[ ;]`).test(shaSaid)
     if (wantSha === null) {
@@ -28800,9 +28846,12 @@ if (dealtHere("simd")) {
       const whole = (operand) => {
         let m = /^%[xyz]mm(\d+)$/.exec(operand) ?? /^[vqdsh](\d+)(\.\w+)?$/.exec(operand)
         if (m !== null) return `v${m[1]}`
-        if ((m = /^%r(\d+)[dwb]?$/.exec(operand)) !== null) return `r${m[1]}`
-        if ((m = /^%[re]?(a|b|c|d|si|di|bp|sp)[xlh]?$/.exec(operand)) !== null) return x86Names[m[1]]
-        if ((m = /^[xw](\d+)$/.exec(operand)) !== null) return `x${m[1]}`
+        m = /^%r(\d+)[dwb]?$/.exec(operand)
+        if (m !== null) return `r${m[1]}`
+        m = /^%[re]?(a|b|c|d|si|di|bp|sp)[xlh]?$/.exec(operand)
+        if (m !== null) return x86Names[m[1]]
+        m = /^[xw](\d+)$/.exec(operand)
+        if (m !== null) return `x${m[1]}`
         return null
       }
       const callerSaved = new Set(["rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11"])
@@ -28812,8 +28861,10 @@ if (dealtHere("simd")) {
         if (line === "vzeroall") return Array.from({ length: 16 }, (_, i) => `v${i}`)
         let m = /^pxor\s+(%xmm\d+), (%xmm\d+)$/.exec(line) ?? /^xorl\s+(%\w+), (%\w+)$/.exec(line)
         if (m !== null && m[1] === m[2]) return [whole(m[1])]
-        if ((m = /^movi\s+(v\d+)\.16b, #0$/.exec(line)) !== null) return [m[1]]
-        if ((m = /^mov\s+(x\d+), xzr$/.exec(line)) !== null) return [m[1]]
+        m = /^movi\s+(v\d+)\.16b, #0$/.exec(line)
+        if (m !== null) return [m[1]]
+        m = /^mov\s+(x\d+), xzr$/.exec(line)
+        if (m !== null) return [m[1]]
         return null
       }
       const epilogue = /^(popq\s|vzeroupper$|add\s+sp, sp, #|addq\s+\$\d+, %rsp$|ldp\s+x(19|2\d|30), x(2\d|30), \[sp|ldr\s+x(19|2\d|30), \[sp)/
@@ -28828,7 +28879,8 @@ if (dealtHere("simd")) {
       const vectorStore = (line, bases) => {
         let m = /^v?mov\w*\s+%([xy])mm\d+, (-?\d*)\(%rsp\)$/.exec(line)
         if (m !== null) return Array.from({ length: m[1] === "y" ? 4 : 2 }, (_, i) => Number(m[2] || 0) + 8 * i)
-        if ((m = /^str\s+q\d+, \[sp(?:, #(\d+))?\]$/.exec(line)) !== null) return [0, 8].map((i) => Number(m[1] ?? 0) + i)
+        m = /^str\s+q\d+, \[sp(?:, #(\d+))?\]$/.exec(line)
+        if (m !== null) return [0, 8].map((i) => Number(m[1] ?? 0) + i)
         // Any other vector store to the stack or the frame (a pair, an unscaled or indexed offset, a
         // register that points into the frame) is read as a spill no wipe reaches.
         if (/^(v?mov\w*\s+%[xy]mm\d+, .*\(%r[sb]p(,[^)]*)?\)|st(r|p|ur)\s+[qd]\d+, .*\[(sp|x29)\b)/.test(line)) return [Number.NaN]
@@ -28839,7 +28891,8 @@ if (dealtHere("simd")) {
       const zeroStore = (line) => {
         let m = /^movq\s+\$0, (-?\d*)\(%rsp\)$/.exec(line) ?? /^str\s+xzr, \[sp(?:, #(\d+))?\]$/.exec(line)
         if (m !== null) return [Number(m[1] || 0)]
-        if ((m = /^stp\s+xzr, xzr, \[sp(?:, #(\d+))?\]$/.exec(line)) !== null) return [0, 8].map((i) => Number(m[1] ?? 0) + i)
+        m = /^stp\s+xzr, xzr, \[sp(?:, #(\d+))?\]$/.exec(line)
+        if (m !== null) return [0, 8].map((i) => Number(m[1] ?? 0) + i)
         return null
       }
       /** What is wrong with each kernel of `file` on `target`, by name: an empty list when it clears. */
@@ -29101,16 +29154,16 @@ if (dealtHere("simd")) {
             skip(`runtime-sha256/runtime-aes hidden headers: this clang cannot compile for ${triple}: ${hidden.cc.stderr.trim().split("\n")[0]}`)
             continue
           }
-          const shown = symbols(file, triple, [], path.join(dir, `${base}-${triple}.o`))
+          const shownSymbols = symbols(file, triple, [], path.join(dir, `${base}-${triple}.o`))
           check(
             `${base}.c for ${triple} with the intrinsic headers hidden is the stub, ${stub.join(", ")} and nothing it asks for, where the same build with them selects the kernel`,
             hidden.ok &&
               hidden.defined.join(" ") === stub.join(" ") &&
               hidden.undef.length === 0 &&
-              shown.ok &&
-              shown.defined.includes(probe),
+              shownSymbols.ok &&
+              shownSymbols.defined.includes(probe),
             `hidden: ${hidden.cc.stderr}defined ${hidden.defined.join(" ")}; undefined ${hidden.undef.join(" ")}\n` +
-              `shown: ${shown.cc.stderr}defined ${shown.defined.join(" ")}`
+              `shown: ${shownSymbols.cc.stderr}defined ${shownSymbols.defined.join(" ")}`
           )
         }
       }
@@ -30589,26 +30642,26 @@ if (dealtHere("simd")) {
           ? 0
           : `${linked.stdout}${linked.stderr}`.split("\n").filter((l) => /definition of nish_crc32_hw/.test(l))
               .length
-      const cases = [
+      const crcCases = [
         [0, 3],
         [9, 7],
         [100, 11],
         [5000, 13],
       ]
-      const want = cases.map(([n, seed]) =>
-        zlib.crc32(Buffer.from(Array.from({ length: n }, (_, i) => (i * seed + (i >> 3)) & 255)))
+      const want = crcCases.map(([n, start]) =>
+        zlib.crc32(Buffer.from(Array.from({ length: n }, (_, i) => (i * start + (i >> 3)) & 255)))
       )
       let got = []
       let trapped = ""
       if (linked !== null && linked.status === 0) {
         try {
-          const env = {
-            nish_str_concat: () => {
+          const env = snakeKeys({
+            nishStrConcat: () => {
               throw new Error("a window panicked")
             },
-          }
+          })
           const instance = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(wasm)), { env })
-          got = cases.map(([n, seed]) => Number(instance.exports.crcOf(n, seed)))
+          got = crcCases.map(([n, start]) => Number(instance.exports.crcOf(n, start)))
         } catch (e) {
           trapped = `the module trapped: ${e}\n`
         }
@@ -33308,7 +33361,7 @@ export const main = (): i32 => {
           atMax.stdout === "9223372036854775807\n" &&
           atMin.status === 0 &&
           atMin.stdout === "-9223372036854775808\n",
-        [sq46341, sq46342, below, atMax, atMin].map((r) => (r ? `${r.status}: ${r.stdout}${r.stderr}` : "not built")).join("\n")
+        [sq46341, sq46342, below, atMax, atMin].map((one) => (one ? `${one.status}: ${one.stdout}${one.stderr}` : "not built")).join("\n")
       )
       const refusals = arraysCc.status === 0 ? ["sumI32", "squares", "sumI64"].map((arm) => spawnSync(arraysExe, [arm], { encoding: "utf8" })) : []
       const [sumI32Err, squaresErr, sumI64Err] = refusals
@@ -33321,7 +33374,7 @@ export const main = (): i32 => {
           squaresErr.stderr === "squares: n must be in 0..46341\n" &&
           sumI64Err.status === 1 &&
           sumI64Err.stderr === "sumI64: the sum overflows i64\n",
-        refusals.map((r) => `${r.status}: ${r.stdout}${r.stderr}`).join("\n")
+        refusals.map((one) => `${one.status}: ${one.stdout}${one.stderr}`).join("\n")
       )
     }
     if (arrays.status === 0 && (has("wasm-ld") || hasNodeHeaders)) {
@@ -33890,6 +33943,8 @@ export const main = (): i32 => {
     // agent's or a CI's, cannot decide the answer; a run that unsets `NO_COLOR`
     // or `NISH_AGENT` sets whatever comes after them itself.
     const ESC = "\u001b["
+    const CSI = ESC.replace("[", "\\[")
+    const sgr = new RegExp(`${CSI}[0-9;]*m`, "g")
     const plainEnv = { NO_COLOR: "", FORCE_COLOR: "", CLICOLOR_FORCE: "", CLICOLOR: "", NISH_AGENT: "0" }
     const noInputs = run([], plainEnv)
     check(
@@ -33990,13 +34045,13 @@ export const main = (): i32 => {
     check("--help: every line fits in 80 columns", wide.length === 0, wide.join("\n"))
     // The colours are the theme's: the eight basic SGR colours every theme
     // redefines, never a fixed 256-palette or RGB tone that ignores it.
-    const fixedTone = /\u001b\[(?:[0-9;]*;)?(?:38|48|9[0-7]|10[0-7])[;m]/
+    const fixedTone = new RegExp(`${CSI}(?:[0-9;]*;)?(?:38|48|9[0-7]|10[0-7])[;m]`)
     const forced = run(["--help"], { ...plainEnv, FORCE_COLOR: "1", TERM: "xterm-256color" })
     check(
       "--help with FORCE_COLOR=1: coloured, and the same text under the escapes",
       forced.status === 0 &&
         forced.stdout.includes(`${ESC}1;35m`) &&
-        forced.stdout.replace(/\u001b\[[0-9;]*m/g, "") === help.stdout,
+        forced.stdout.replace(sgr, "") === help.stdout,
       JSON.stringify(forced.stdout.slice(0, 200))
     )
     check(
@@ -34050,7 +34105,7 @@ export const main = (): i32 => {
         themed.status === 0 &&
           themed.stdout.includes(`${ESC}36m`) &&
           !fixedTone.test(themed.stdout) &&
-          themed.stdout.replace(/\u001b\[[0-9;]*m/g, "").trimEnd() === help.stdout.trimEnd(),
+          themed.stdout.replace(sgr, "").trimEnd() === help.stdout.trimEnd(),
         JSON.stringify(themed.stdout.slice(0, 200))
       )
       // The failsafe: a TERM whose terminfo declares no colours gets the
@@ -34061,8 +34116,8 @@ export const main = (): i32 => {
         mono.status === 0 &&
           mono.stdout.includes(`${ESC}1m`) &&
           mono.stdout.includes(`${ESC}4m`) &&
-          !/\u001b\[(?:[0-9;]*;)?(?:3[0-9]|4[0-9]|9[0-7]|10[0-7]|2)[;m]/.test(mono.stdout) &&
-          mono.stdout.replace(/\u001b\[[0-9;]*m/g, "").trimEnd() === help.stdout.trimEnd(),
+          !new RegExp(`${CSI}(?:[0-9;]*;)?(?:3[0-9]|4[0-9]|9[0-7]|10[0-7]|2)[;m]`).test(mono.stdout) &&
+          mono.stdout.replace(sgr, "").trimEnd() === help.stdout.trimEnd(),
         JSON.stringify(mono.stdout.slice(0, 200))
       )
       // The probe runs `tput` by absolute path: one first on `PATH`, as a
@@ -36713,7 +36768,7 @@ export const main = (): i32 => {
     fs.rmSync(work, { recursive: true, force: true })
     fs.mkdirSync(work, { recursive: true })
     const nish = (args, cwd = root) => spawnNish(args, { cwd, encoding: "utf8" })
-    const shown = (r) => `exit ${r.status}\n${r.stderr}${r.stdout}`
+    const shownRun = (r) => `exit ${r.status}\n${r.stderr}${r.stdout}`
     const smoke = path.join(casesDir, "add_plain.ts")
     /** One compile of `source` to `work/<name>.ll`: the run, and the IR it wrote (empty when it wrote none). */
     const built = (name, source, flags, cwd = root) => {
@@ -36735,12 +36790,12 @@ export const main = (): i32 => {
     check(
       "compat: a bare `--compat` builds, marks the module `!nish.compat` and makes a bare `number` the double",
       bare.r.status === 0 && markOf(bare.ir) === "f64" && bare.ir.includes("double @add(double noundef %a"),
-      shown(bare.r) + bare.ir
+      shownRun(bare.r) + bare.ir
     )
     check(
       "compat: a strict build carries no `!nish.compat`, and its `number` is the 32-bit integer",
       strict.r.status === 0 && !strict.ir.includes("nish.compat") && strict.ir.includes("i32 @add(i32 noundef %a"),
-      shown(strict.r) + strict.ir
+      shownRun(strict.r) + strict.ir
     )
     for (const [flag, name] of [
       ["--compat=async", "async"],
@@ -36755,7 +36810,7 @@ export const main = (): i32 => {
             `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, \`date\`, and a bare \`--compat\` allows every one`
           ) &&
           refused.ir === "",
-        shown(refused.r)
+        shownRun(refused.r)
       )
     }
 
@@ -36771,7 +36826,7 @@ export const main = (): i32 => {
         checkedCompat.stdout.startsWith("compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n") &&
         checkedPinned.stdout === `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n${checkedStrict.stdout}` &&
         !checkedStrict.stdout.includes("compat "),
-      shown(checkedCompat) + shown(checkedPinned)
+      shownRun(checkedCompat) + shownRun(checkedPinned)
     )
 
     // The number: f64 is implied, a named mode wins wherever it is written, and
@@ -36788,7 +36843,7 @@ export const main = (): i32 => {
         pinned.ir.includes("i32 @add(i32 noundef %a") &&
         pinnedFirst.r.status === 0 &&
         pinnedFirst.ir === pinned.ir,
-      shown(pinned.r) + shown(pinnedFirst.r)
+      shownRun(pinned.r) + shownRun(pinnedFirst.r)
     )
     const noteObjects = pinnedJson.r.stdout.split("\n").filter((line) => line.includes('"code":"NL9020"'))
     check(
@@ -36800,7 +36855,7 @@ export const main = (): i32 => {
         pinnedQuiet.r.status === 0 &&
         !pinnedQuiet.r.stderr.includes(NOTE) &&
         pinnedQuiet.ir === pinned.ir,
-      shown(pinned.r) + shown(pinnedJson.r) + shown(pinnedQuiet.r)
+      shownRun(pinned.r) + shownRun(pinnedJson.r) + shownRun(pinnedQuiet.r)
     )
     check(
       "compat: the dialect's own number draws no note, implied or named",
@@ -36809,7 +36864,7 @@ export const main = (): i32 => {
         !double.r.stderr.includes(NOTE) &&
         !bare.r.stderr.includes(NOTE) &&
         !strict.r.stderr.includes(NOTE),
-      shown(double.r) + shown(bare.r)
+      shownRun(double.r) + shownRun(bare.r)
     )
     // WP28 S5: a bare `number` in `main`'s return type is the double under the
     // dialect, and is refused by the rule `--number-mode f64` already has, in
@@ -36827,7 +36882,7 @@ export const main = (): i32 => {
         underDouble.stdout.includes('"code":"NL2140"') &&
         underCompat.stdout === underDouble.stdout &&
         underCompat.stderr === underDouble.stderr,
-      shown(underDouble) + shown(underCompat)
+      shownRun(underDouble) + shownRun(underCompat)
     )
 
     // The manifest: `nish.compat` in the root package, found from the entry.
@@ -36843,7 +36898,7 @@ export const main = (): i32 => {
     }
     const HALF_DOUBLE = "double @half(double noundef %n)"
     /** A module's IR without the name of the package directory it was built from. */
-    const anywhere = (built, name) => built.ir.replaceAll(name, "ROOT")
+    const anywhere = (output, name) => output.ir.replaceAll(name, "ROOT")
     const rootAll = built("root-all", packageWith("root-all", { compat: true }), [])
     const rootNone = built("root-none", packageWith("root-none", { compat: [] }), [])
     const rootStrict = built("root-strict", packageWith("root-strict", null), [])
@@ -36856,7 +36911,7 @@ export const main = (): i32 => {
         rootNone.r.status === 0 &&
         markOf(rootNone.ir) === "f64" &&
         rootNone.ir.includes(HALF_DOUBLE),
-      shown(rootAll.r) + shown(rootNone.r)
+      shownRun(rootAll.r) + shownRun(rootNone.r)
     )
     check(
       "compat: a root manifest without `nish.compat` builds the strict dialect",
@@ -36865,7 +36920,7 @@ export const main = (): i32 => {
         rootOther.r.status === 0 &&
         !rootOther.ir.includes("nish.compat") &&
         anywhere(rootOther, "root-other") === anywhere(rootStrict, "root-strict"),
-      shown(rootStrict.r) + shown(rootOther.r)
+      shownRun(rootStrict.r) + shownRun(rootOther.r)
     )
     const rootPinned = built("root-pinned", path.join(work, "root-all", "src", "main.ts"), ["--number-mode", "i32"])
     check(
@@ -36874,7 +36929,7 @@ export const main = (): i32 => {
         markOf(rootPinned.ir) === "i32" &&
         rootPinned.ir.includes("i32 @half(i32 noundef %n)") &&
         rootPinned.r.stderr.includes(NOTE),
-      shown(rootPinned.r)
+      shownRun(rootPinned.r)
     )
     // The flag is the build's own word and the manifest is the package's: a
     // flag on a strict root builds the dialect, as NL3057's message promises.
@@ -36882,14 +36937,14 @@ export const main = (): i32 => {
     check(
       "compat: `--compat` on a root whose manifest asks for nothing builds what the manifest's `true` builds",
       flagged.r.status === 0 && anywhere(flagged, "root-strict") === anywhere(rootAll, "root-all"),
-      shown(flagged.r)
+      shownRun(flagged.r)
     )
 
     // The ceiling and the mark, over a program of several modules: every
     // module carries the mark, the dependency's as well as the root's.
-    const modulesOf = (name, program, flags) => {
+    const modulesOf = (name, source, flags) => {
       const dir = path.join(work, name)
-      const r = nish([path.join(linkDir, program, "main.ts"), "-o", `${dir}${path.sep}`, ...flags])
+      const r = nish([path.join(linkDir, source, "main.ts"), "-o", `${dir}${path.sep}`, ...flags])
       const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".ll")) : []
       return { r, marks: files.map((f) => markOf(fs.readFileSync(path.join(dir, f), "utf8"))) }
     }
@@ -36897,21 +36952,21 @@ export const main = (): i32 => {
     check(
       "compat: every module of a compat build carries `!nish.compat`, a dependency's as well as the root's",
       program.r.status === 0 && program.marks.length >= 2 && program.marks.every((mark) => mark === "f64"),
-      shown(program.r) + JSON.stringify(program.marks)
+      shownRun(program.r) + JSON.stringify(program.marks)
     )
     const lifted = modulesOf("lifted", "compat_ceiling_dialect", ["--compat"])
     const featureLifted = modulesOf("feature-lifted", "compat_ceiling_feature", ["--compat"])
     check(
       "compat: a dependency the root's manifest refuses (NL3057) builds when the build itself passes `--compat`",
       lifted.r.status === 0 && lifted.marks.length >= 2 && lifted.marks.every((mark) => mark === "f64"),
-      shown(lifted.r) + JSON.stringify(lifted.marks)
+      shownRun(lifted.r) + JSON.stringify(lifted.marks)
     )
     check(
       "compat: `--compat` allows every feature this compiler has built, and a dependency that asks for another is still refused",
       featureLifted.r.status === 1 &&
         featureLifted.r.stderr.includes("asks for the compatibility feature `async`") &&
         featureLifted.marks.length === 0,
-      shown(featureLifted.r)
+      shownRun(featureLifted.r)
     )
 
     // `--help` groups the flags by what they are an axis of, and the dialect
@@ -36945,9 +37000,9 @@ export const main = (): i32 => {
     // about what follows. An index read inside the skipped call is not taken as
     // checked for the read after it: the second read keeps its bounds check
     // and panics on its own.
-    const skipped = path.join(work, "skipped_link.ts")
+    const skippedLink = path.join(work, "skipped_link.ts")
     fs.writeFileSync(
-      skipped,
+      skippedLink,
       `class Sink {
   total: number = 0
   take(v: number): void {
@@ -36966,7 +37021,7 @@ export const main = (): void => {
 `
     )
     const skippedExe = path.join(work, "skipped_link")
-    const skippedBuild = nish([skipped, "--compat=optional-chaining", "--link", skippedExe])
+    const skippedBuild = nish([skippedLink, "--compat=optional-chaining", "--link", skippedExe])
     const skippedRun = skippedBuild.status === 0 ? spawnSync(skippedExe, [], { encoding: "utf8" }) : skippedBuild
     check(
       "compat: an index read inside a link `?.` skips leaves the next read of the same index bounds-checked",
@@ -36974,7 +37029,7 @@ export const main = (): void => {
         skippedRun.status === 1 &&
         skippedRun.stdout === "" &&
         skippedRun.stderr.includes("index out of range: 7 >= 3"),
-      shown(skippedBuild) + shown(skippedRun)
+      shownRun(skippedBuild) + shownRun(skippedRun)
     )
     // `--emit-ts` writes an element read inside a `?.` chain back as written:
     // its receiver may be missing, and the bounds-checked helper would read
@@ -37015,7 +37070,7 @@ export const main = (): void => {
     check(
       "compat: `--emit-ts` leaves an element read inside a `?.` chain to the chain, so Node skips it on a missing link",
       chainedEmit.status === 0 && chainedRun.status === 0 && chainedRun.stdout === "1\n",
-      shown(chainedEmit) + shown(chainedRun)
+      shownRun(chainedEmit) + shownRun(chainedRun)
     )
     // WP28 C1: the wrappers `optional-params` builds in front of a function
     // with a default that is not a constant are not written: the TypeScript
@@ -37044,7 +37099,7 @@ export const main = (): void => {
         liftedText.includes("height: number = tick(counter, \"height\")") &&
         liftedRun.status === 0 &&
         liftedRun.stdout === fs.readFileSync(path.join(root, "tests/cases/compat_optional_params.out"), "utf8"),
-      shown(liftedEmit) + shown(liftedRun)
+      shownRun(liftedEmit) + shownRun(liftedRun)
     )
     // Strict `--emit-ts` keeps its checked element read inside a chain, byte
     // for byte: only a build that admits `optional-chaining` leaves it to the
@@ -37092,7 +37147,7 @@ export const main = (): void => {
         strictLine.line === "export const first = (g: Grid | null): number => idx(g?.rows, 0).n ?? -1" &&
         compatLine.r.status === 0 &&
         compatLine.line === "export const first = (g: Grid | null): number => g?.rows[0].n ?? -1",
-      shown(strictLine.r) + shown(compatLine.r) + `${strictLine.line}\n${compatLine.line}\n`
+      shownRun(strictLine.r) + shownRun(compatLine.r) + `${strictLine.line}\n${compatLine.line}\n`
     )
     const placed = [
       ["--compat", "Dialect"],
@@ -37327,14 +37382,14 @@ process.exitCode = r.status ?? 1
     ]) {
       const honest = erasure(tamperer, filter)
       const tampered = erasure(tamperer, filter, { COMPAT_TAMPER: mode })
-      const shown = tampered.stderr.split("\n")
+      const shownLines = tampered.stderr.split("\n")
       check(
         `compat-erasure: the runner fails on ${phrase} under \`--compat\`, and shows both answers`,
         honest.status === 0 &&
           tampered.status === 1 &&
           tampered.stderr.includes(caught) &&
-          shown.some((line) => line.startsWith("  without: ") && !line.includes(tamperedLine)) &&
-          shown.some((line) => line.startsWith("  with:    ") && line.includes(tamperedLine)) &&
+          shownLines.some((line) => line.startsWith("  without: ") && !line.includes(tamperedLine)) &&
+          shownLines.some((line) => line.startsWith("  with:    ") && line.includes(tamperedLine)) &&
           !tampered.stdout.includes("byte-identical"),
         `honest: exit ${honest.status}\n${honest.stderr}tampered: exit ${tampered.status}\n${tampered.stderr}`
       )
@@ -38537,14 +38592,14 @@ if (dealtHere("releaseChecks")) {
         stray.run.status === 0 && stray.misplaced.length === 1,
         `${stray.run.status} ${JSON.stringify(stray.misplaced)}`
       )
-      const escape = compileProgram(
+      const outside = compileProgram(
         programsOf(markedSnippets(page.replace("```ts geometry.ts", "```ts ../geometry.ts")))[0],
         "file_fences_escape"
       )
       check(
         "docs: a file= path outside the program's directory is reported",
-        escape.misplaced.length === 1,
-        JSON.stringify(escape.misplaced)
+        outside.misplaced.length === 1,
+        JSON.stringify(outside.misplaced)
       )
       const loneJson = compileProgram(
         programsOf(markedSnippets('## Alone\n<!-- nish:ok -->\n```json\n{"name": "hash"}\n```'))[0],
@@ -39770,10 +39825,10 @@ if (dealtHere("releaseChecks")) {
       const ask = (dir, answers = {}) => {
         const asked = []
         const run = review(dir, {
-          write: () => {},
-          ask: async (_question, name) => {
+          write: doNothing,
+          ask: (_question, name) => {
             asked.push(name)
-            return answers[name] ?? null
+            return Promise.resolve(answers[name] ?? null)
           },
         })
         return run.then((r) => ({ ...r, asked }))
@@ -39958,12 +40013,12 @@ if (dealtHere("releaseChecks")) {
       fs.appendFileSync(path.join(changingSkills, "md", "SKILL.md"), "\nallowed-tools: Bash\n")
       const mdAsked = []
       await review(changing, {
-        write: () => {},
-        ask: async (_question, name) => {
+        write: doNothing,
+        ask: (_question, name) => {
           mdAsked.push(name)
-          throw new Error("interrupted")
+          return Promise.reject(new Error("interrupted"))
         },
-      }).catch(() => {})
+      }).catch(doNothing)
       check(
         "a recorded, linked skill whose SKILL.md changed is asked about again, and an unchanged one is not",
         mdAsked.join(" ") === "md" && linkedTo(changing, "md", "nish") && recordedNames() === "md other",
@@ -40109,10 +40164,8 @@ if (dealtHere("releaseChecks")) {
       let rejected = false
       try {
         await review(interrupted, {
-          write: () => {},
-          ask: async () => {
-            throw new Error("interrupted")
-          },
+          write: doNothing,
+          ask: () => Promise.reject(new Error("interrupted")),
         })
       } catch {
         rejected = true
@@ -40137,16 +40190,16 @@ if (dealtHere("releaseChecks")) {
         path.join(hostile, "node_modules", hostilePkg, "package.json"),
         JSON.stringify({ name: "e", version: "1.0.0\u001b]0;t\u0007\u202e\u200b", exports: { ".": { nish: "./e.ts" } } })
       )
-      const shown = spawnSync(process.execPath, [skillsBin, "--dir", hostile], { encoding: "buffer" })
-      const hidden = ["\u009b", "\u200b", "\u2800", "\ufe0f", "\u202e"].map((c) => Buffer.from(c))
+      const hostileShown = spawnSync(process.execPath, [skillsBin, "--dir", hostile], { encoding: "buffer" })
+      const hidden = ["\u009b", "\u200b", "\u2800", "\ufe0f", "\u202e"].map((char) => Buffer.from(char))
       check(
         "a package name, version and description holding ESC, BEL, a C1 CSI and invisible characters reach stdout with none of them",
-        shown.status === 0 &&
-          shown.stdout.includes(Buffer.from("evil from @h/e")) &&
-          !shown.stdout.includes(0x1b) &&
-          !shown.stdout.includes(0x07) &&
-          hidden.every((b) => !shown.stdout.includes(b)),
-        shown.stderr.toString()
+        hostileShown.status === 0 &&
+          hostileShown.stdout.includes(Buffer.from("evil from @h/e")) &&
+          !hostileShown.stdout.includes(0x1b) &&
+          !hostileShown.stdout.includes(0x07) &&
+          hidden.every((bytes) => !hostileShown.stdout.includes(bytes)),
+        hostileShown.stderr.toString()
       )
 
       // Padding keys: fourteen long unknown keys before `allowed-tools` cannot push it,
@@ -40159,9 +40212,9 @@ if (dealtHere("releaseChecks")) {
         write: (t) => {
           paddedShown += t
         },
-        ask: async () => {
+        ask: () => {
           paddedSeen = paddedShown
-          return null
+          return Promise.resolve(null)
         },
       })
       const paddedCli = linkSkillsCli(["--dir", padded], skillsRoot)
@@ -40187,9 +40240,9 @@ if (dealtHere("releaseChecks")) {
         write: (t) => {
           readsShown += t
         },
-        ask: async () => {
+        ask: () => {
           readsSeen = readsShown
-          return null
+          return Promise.resolve(null)
         },
       })
       const readsLines = (readsSeen ?? "").split("\n").map((line) => line.trim())
@@ -40226,9 +40279,9 @@ if (dealtHere("releaseChecks")) {
         [
           "nish",
           {},
-          ["\u0085", " ", " "].map((c, i) => [
+          ["\u0085", " ", " "].map((char, i) => [
             `break-${i}`,
-            `---\nname: break-${i}\ndescription: d${c}allowed-tools: Bash\n---\n`,
+            `---\nname: break-${i}\ndescription: d${char}allowed-tools: Bash\n---\n`,
           ]),
         ],
       ])
@@ -40388,11 +40441,11 @@ if (dealtHere("releaseChecks")) {
       fs.mkdirSync(path.join(storedModules, ".store"))
       fs.renameSync(path.join(storedModules, "nish"), path.join(storedModules, ".store", "nish"))
       fs.symlinkSync(path.join(".store", "nish"), path.join(storedModules, "nish"))
-      await review(stored, { yes: true, write: () => {} })
+      await review(stored, { yes: true, write: doNothing })
       const storedEntry = path.join(stored, ".claude", "skills", "writing-nish")
       fs.unlinkSync(storedEntry)
       fs.symlinkSync(path.join("..", "..", "node_modules", ".store", "nish", "skills", "writing-nish"), storedEntry)
-      const storedRun = await review(stored, { yes: true, write: () => {} })
+      const storedRun = await review(stored, { yes: true, write: doNothing })
       check(
         "a link naming an accepted skill by its real path is kept, not rewritten",
         storedRun.result !== null &&
@@ -40404,7 +40457,7 @@ if (dealtHere("releaseChecks")) {
 
       // clean replaces one character of each invisible class it names, and keeps printable text.
       const invisible = ["\ue000", "\u0378", "\u2028", "\u034f", "\u3164", "\u{e0100}", "\u180b", "\u180f", "\u17b4"]
-      const cleaned = invisible.map((c) => clean(`a${c}b`))
+      const cleaned = invisible.map((char) => clean(`a${char}b`))
       check(
         "clean replaces a private-use, unassigned, line-separator, grapheme-joiner, Hangul-filler, variation-selector and Khmer-vowel character, and keeps the rest",
         cleaned.every((t) => t === "a?b") && clean("caf\u00e9 \u65e5\u672c") === "caf\u00e9 \u65e5\u672c",
@@ -40418,7 +40471,7 @@ if (dealtHere("releaseChecks")) {
       const plantTarget = path.join(skillsRoot, `plant-target-${fixtures}`)
       fs.writeFileSync(plantTarget, "untouched\n")
       fs.symlinkSync(plantTarget, path.join(plantedSkills, `.nish-skills.json.${process.pid}.tmp`))
-      await review(planted, { yes: true, write: () => {} })
+      await review(planted, { yes: true, write: doNothing })
       const plantedRecord = lstatOf(path.join(plantedSkills, ".nish-skills.json"))
       check(
         "a link planted at the record's temporary name leaves its target untouched, and the record is still written",
@@ -40437,7 +40490,7 @@ if (dealtHere("releaseChecks")) {
       fs.writeFileSync(path.join(tempDir, "keep.txt"), "kept\n")
       let dirAtTempError = null
       try {
-        await review(dirAtTemp, { yes: true, write: () => {} })
+        await review(dirAtTemp, { yes: true, write: doNothing })
       } catch (err) {
         dirAtTempError = err
       }
@@ -40457,7 +40510,7 @@ if (dealtHere("releaseChecks")) {
       fs.mkdirSync(path.join(dirAtRecordSkills, ".nish-skills.json", "inner"), { recursive: true })
       let dirAtRecordError = null
       try {
-        await review(dirAtRecord, { yes: true, write: () => {} })
+        await review(dirAtRecord, { yes: true, write: doNothing })
       } catch (err) {
         dirAtRecordError = err
       }
@@ -40606,7 +40659,7 @@ if (dealtHere("releaseChecks")) {
 
       // The win32 shape, a link to the absolute path, is the linker's own too.
       const d = project([nishPkg])
-      const silent = { yes: true, write: () => {}, platform: "win32" }
+      const silent = { yes: true, write: doNothing, platform: "win32" }
       await review(d, silent)
       const junction = path.join(d, ".claude", "skills", "writing-nish")
       const junctionTarget = lstatOf(junction)?.isSymbolicLink() ? fs.readlinkSync(junction) : ""
@@ -40731,7 +40784,7 @@ if (dealtHere("releaseChecks")) {
       )
       const stranger = project([])
       for (const [what, extra] of [
-        ["a global install (npm_config_global=true)", { INIT_CWD: e, npm_config_global: "true" }],
+        ["a global install (npm_config_global=true)", { INIT_CWD: e, ...snakeKeys({ npmConfigGlobal: "true" }) }],
         ["NISH_NO_SKILLS=1", { INIT_CWD: e, NISH_NO_SKILLS: "1" }],
         ["INIT_CWD naming a project this copy is not installed in (npx's cache)", { INIT_CWD: stranger }],
         ["no INIT_CWD", {}],
@@ -40956,16 +41009,16 @@ if (dealtHere("releaseChecks")) {
     const LOCK = releaseLock.LOCK_LABEL
     const [oldHead, newHead, oldBase] = ["a".repeat(40), "b".repeat(40), "e".repeat(40)]
     const contents = (value) => ({ content: Buffer.from(JSON.stringify(value)).toString("base64") })
-    const fakeGithub = ({ locked = false, head = oldHead, base = oldBase, runs = [], closed = "", on = () => {} } = {}) => {
+    const fakeGithub = ({ locked = false, head = oldHead, base = oldBase, runs: runList = [], closed: closedBy = "", on = doNothing } = {}) => {
       const gh = { head, labels: locked ? [LOCK] : [], calls: [], comments: 0 }
       const pull = () => ({
         number: 7,
         state: "open",
         head: { sha: gh.head },
         labels: gh.labels.map((name) => ({ name })),
-        merged_at: null,
+        ...snakeKeys({ mergedAt: null }),
       })
-      gh.api = async (method, route, body) => {
+      const answer = (method, route, body) => {
         gh.calls.push(`${method} ${route.replace(`/repos/${repo}`, "")}`)
         on(gh, method, route)
         if (route.endsWith("/labels") && method === "POST") {
@@ -40979,18 +41032,20 @@ if (dealtHere("releaseChecks")) {
         } else if (route.includes("/contents/changelog/0.2.0.json?")) {
           return contents({ range: { to: oldBase.slice(0, 9) } })
         } else if (route.includes("/compare/main...")) {
-          return { merge_base_commit: { sha: base } }
+          return snakeKeys({ mergeBaseCommit: { sha: base } })
         } else if (route.includes("/pulls?state=closed")) {
-          return [{ ...pull(), merged_at: "2026-01-01", merge_commit_sha: closed }]
+          return [{ ...pull(), ...snakeKeys({ mergedAt: "2026-01-01", mergeCommitSha: closedBy }) }]
         } else if (route.includes("/pulls?")) {
           return [pull()]
         } else if (route.includes("/pulls/")) {
           return pull()
         } else if (route.includes("/actions/runs?")) {
-          return { workflow_runs: runs }
+          return snakeKeys({ workflowRuns: runList })
         }
         return null
       }
+      // Asynchronous, so that what `on` throws is a rejection, as a failed request is.
+      gh.api = async (...request) => await answer(...request)
       gh.deletedRuns = () => gh.calls.flatMap((c) => /^DELETE \/actions\/runs\/(\d+)$/.exec(c)?.[1] ?? [])
       gh.dispatched = () =>
         gh.calls.flatMap((c) => /^POST \/actions\/workflows\/(.*)\/dispatches$/.exec(c)?.[1] ?? [])
@@ -41024,7 +41079,7 @@ if (dealtHere("releaseChecks")) {
       ],
     }
     const misread = Object.entries(decisions)
-      .filter(([, [event, want]]) => releaseLock.decide(event) !== want)
+      .filter(([, [trigger, want]]) => releaseLock.decide(trigger) !== want)
       .map(([what]) => what)
     check(
       "release-lock: an approval or the label by hand locks, a person's push only re-tests a locked PR, and nothing a workflow does locks or unlocks",
@@ -41096,8 +41151,7 @@ if (dealtHere("releaseChecks")) {
     const held = (id, file, sha, from = repo) => ({
       id,
       path: `.github/workflows/${file}`,
-      head_sha: sha,
-      head_repository: { full_name: from },
+      ...snakeKeys({ headSha: sha, headRepository: snakeKeys({ fullName: from }) }),
     })
     const runs = [
       held(1, "release-lock.yml", newHead),
@@ -41120,8 +41174,8 @@ if (dealtHere("releaseChecks")) {
     )
 
     const closed = [
-      { number: 8, merged_at: null, merge_commit_sha: "c".repeat(40), head: { sha: newHead } },
-      { number: 7, merged_at: "2026-01-01", merge_commit_sha: "c".repeat(40), head: { sha: oldHead } },
+      { number: 8, ...snakeKeys({ mergedAt: null, mergeCommitSha: "c".repeat(40) }), head: { sha: newHead } },
+      { number: 7, ...snakeKeys({ mergedAt: "2026-01-01", mergeCommitSha: "c".repeat(40) }), head: { sha: oldHead } },
     ]
     const found = await releaseLock.releaseCommit(async () => closed, repo, "c".repeat(40))
     const missing = await releaseLock.releaseCommit(async () => closed, repo, "d".repeat(40)).catch((e) => e.message)
@@ -41169,7 +41223,7 @@ if (dealtHere("releaseChecks")) {
       for (const name of ["GH_TOKEN", "NO_PROXY", "no_proxy", ...Object.keys(values)]) {
         delete env[name]
       }
-      Object.assign(env, { NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" })
+      Object.assign(env, { NO_PROXY: "127.0.0.1", ...snakeKeys({ noProxy: "127.0.0.1" }) })
       for (const name of names) {
         env[name] = name === "GH_TOKEN" ? "t" : (values[name] ?? "")
       }
@@ -44043,6 +44097,9 @@ if (dealtHere("runCache")) {
       const oidcDir = path.join(buildDir, "oidc")
       fs.rmSync(oidcDir, { recursive: true, force: true })
       fs.mkdirSync(oidcDir, { recursive: true })
+      /** A discovery document as a provider serves it. */
+      const oidcDoc = (fields) => JSON.stringify(snakeKeys(fields))
+
       // Keys, JWK Sets and tokens, signed by node:crypto for `issuer`.
       const oidcFixtures = (issuer) => {
           const b64 = (b) => Buffer.from(b).toString("base64url")
@@ -44056,9 +44113,9 @@ if (dealtHere("runCache")) {
           const small = pair("rsa", { modulusLength: 1024 })
           const pub = (k, extra) => ({ ...k.publicKey.export({ format: "jwk" }), ...extra })
           const priv = (k, extra) => ({ ...k.privateKey.export({ format: "jwk" }), ...extra })
-          const sign = (alg, key, header, claims) => {
+          const sign = (alg, key, header, payload) => {
             const h = b64(JSON.stringify({ alg, typ: "JWT", ...header }))
-            const p = b64(JSON.stringify(claims))
+            const p = b64(JSON.stringify(payload))
             const data = Buffer.from(`${h}.${p}`)
             const bits = { RS256: "sha256", RS384: "sha384", RS512: "sha512", ES256: "sha256", ES384: "sha384" }
             let sig
@@ -44096,11 +44153,11 @@ if (dealtHere("runCache")) {
             octSecret: set({ kty: "oct", kid: "o", k: b64("secret") }, pub(ed, { kid: "ed" })),
             private: set(priv(p256, { kid: "p256" })),
             privateRsa: set(pub(rsa, { kid: "a" }), { ...pub(rsa, { kid: "b" }), p: "AQAB" }),
-            private_q: set({ ...pub(rsa, { kid: "x" }), q: "AQAB" }),
-            private_dp: set({ ...pub(rsa, { kid: "x" }), dp: "AQAB" }),
-            private_dq: set({ ...pub(rsa, { kid: "x" }), dq: "AQAB" }),
-            private_qi: set({ ...pub(rsa, { kid: "x" }), qi: "AQAB" }),
-            private_oth: set({ ...pub(rsa, { kid: "x" }), oth: [] }),
+            privateQ: set({ ...pub(rsa, { kid: "x" }), q: "AQAB" }),
+            privateDp: set({ ...pub(rsa, { kid: "x" }), dp: "AQAB" }),
+            privateDq: set({ ...pub(rsa, { kid: "x" }), dq: "AQAB" }),
+            privateQi: set({ ...pub(rsa, { kid: "x" }), qi: "AQAB" }),
+            privateOth: set({ ...pub(rsa, { kid: "x" }), oth: [] }),
             // The alg names the other type, and the entry also carries that type's material.
             algEsOnRsaWithEc: set({ ...pub(p256, {}), ...pub(rsa, { kid: "x", alg: "ES256" }) }),
             algRsaOnEcWithRsa: set({ ...pub(rsa, {}), ...pub(p256, { kid: "x", alg: "RS256" }) }),
@@ -44215,24 +44272,24 @@ if (dealtHere("runCache")) {
             numKid: sign("RS256", rsaKey, { kid: 7 }, good),
             emptyKid: sign("RS256", rsaKey, { kid: "" }, good),
           }
-          const disc = (extra) => JSON.stringify({ issuer, jwks_uri: "https://keys.example/jwks", ...extra })
+          const disc = (extra) => oidcDoc({ issuer, jwksUri: "https://keys.example/jwks", ...extra })
           const discovery = {
             ok: disc({}),
             slash: disc({ issuer: `${issuer}/` }),
             case: disc({ issuer: issuer.toUpperCase() }),
-            httpJwks: disc({ jwks_uri: "http://keys.example/jwks" }),
-            loopJwks: disc({ jwks_uri: "http://127.0.0.1:9/jwks" }),
-            httpIssuer: JSON.stringify({ issuer: "http://127.0.0.1:8080", jwks_uri: "http://127.0.0.1:9/jwks" }),
-            httpIssuerRemoteJwks: JSON.stringify({ issuer: "http://127.0.0.1:8080", jwks_uri: "http://keys.example/jwks" }),
-            userJwks: disc({ jwks_uri: "https://u:p@keys.example/jwks" }),
-            userOnlyJwks: disc({ jwks_uri: "https://u@keys.example/jwks" }),
-            passOnlyJwks: disc({ jwks_uri: "https://:p@keys.example/jwks" }),
-            emptyHostJwks: disc({ jwks_uri: "https:///jwks" }),
-            notUrlJwks: disc({ jwks_uri: "keys" }),
-            noJwks: JSON.stringify({ issuer }),
-            numIssuer: JSON.stringify({ issuer: 1, jwks_uri: "https://keys.example/jwks" }),
+            httpJwks: disc({ jwksUri: "http://keys.example/jwks" }),
+            loopJwks: disc({ jwksUri: "http://127.0.0.1:9/jwks" }),
+            httpIssuer: oidcDoc({ issuer: "http://127.0.0.1:8080", jwksUri: "http://127.0.0.1:9/jwks" }),
+            httpIssuerRemoteJwks: oidcDoc({ issuer: "http://127.0.0.1:8080", jwksUri: "http://keys.example/jwks" }),
+            userJwks: disc({ jwksUri: "https://u:p@keys.example/jwks" }),
+            userOnlyJwks: disc({ jwksUri: "https://u@keys.example/jwks" }),
+            passOnlyJwks: disc({ jwksUri: "https://:p@keys.example/jwks" }),
+            emptyHostJwks: disc({ jwksUri: "https:///jwks" }),
+            notUrlJwks: disc({ jwksUri: "keys" }),
+            noJwks: oidcDoc({ issuer }),
+            numIssuer: oidcDoc({ issuer: 1, jwksUri: "https://keys.example/jwks" }),
             array: "[]",
-            upperHttpIssuer: JSON.stringify({ issuer: "HTTP://127.0.0.1:8080", jwks_uri: "http://127.0.0.1:9/jwks" }),
+            upperHttpIssuer: oidcDoc({ issuer: "HTTP://127.0.0.1:8080", jwksUri: "http://127.0.0.1:9/jwks" }),
           }
           return { NOW, docs, tokens, discovery }
       }
@@ -44360,11 +44417,11 @@ if (dealtHere("runCache")) {
           t.eqI32("oct with k refused", jwks(doc_octSecret), OIDC_ERR_PRIVATE)
           t.eqI32("private EC key refused", jwks(doc_private), OIDC_ERR_PRIVATE)
           t.eqI32("private RSA member refused", jwks(doc_privateRsa), OIDC_ERR_PRIVATE)
-          t.eqI32("private RSA member q refused", jwks(doc_private_q), OIDC_ERR_PRIVATE)
-          t.eqI32("private RSA member dp refused", jwks(doc_private_dp), OIDC_ERR_PRIVATE)
-          t.eqI32("private RSA member dq refused", jwks(doc_private_dq), OIDC_ERR_PRIVATE)
-          t.eqI32("private RSA member qi refused", jwks(doc_private_qi), OIDC_ERR_PRIVATE)
-          t.eqI32("private RSA member oth refused", jwks(doc_private_oth), OIDC_ERR_PRIVATE)
+          t.eqI32("private RSA member q refused", jwks(doc_privateQ), OIDC_ERR_PRIVATE)
+          t.eqI32("private RSA member dp refused", jwks(doc_privateDp), OIDC_ERR_PRIVATE)
+          t.eqI32("private RSA member dq refused", jwks(doc_privateDq), OIDC_ERR_PRIVATE)
+          t.eqI32("private RSA member qi refused", jwks(doc_privateQi), OIDC_ERR_PRIVATE)
+          t.eqI32("private RSA member oth refused", jwks(doc_privateOth), OIDC_ERR_PRIVATE)
           t.eqI32("ES256 on an RSA key carrying P-256 coordinates refused", jwks(doc_algEsOnRsaWithEc), OIDC_ERR_KEY)
           t.eqI32("RS256 on a P-256 key carrying an RSA modulus refused", jwks(doc_algRsaOnEcWithRsa), OIDC_ERR_KEY)
           t.eqI32("RS256 on an EC key refused", jwks(doc_algRsaOnEc), OIDC_ERR_KEY)
@@ -44605,7 +44662,7 @@ if (dealtHere("runCache")) {
         `
           fs.writeFileSync(file, src)
       }
-      const failures = (r) =>
+      const failureLines = (r) =>
         `exit ${r.status}${r.error ? ` (${r.error.message})` : ""}\n${(r.stdout || "").split("\n").filter((l) => !l.startsWith("PASS")).join("\n")}${r.stderr || ""}`
       const memory = path.join(oidcDir, "memory.ts")
       oidcProbe(memory, oidcFixtures("https://idp.example/tenant"), "https://idp.example/tenant")
@@ -44613,7 +44670,7 @@ if (dealtHere("runCache")) {
       check(
         "std/net/oidc: discovery, the key set, rotation and verification, in memory",
         mem.status === 0 && mem.stdout.includes(" 0 failed"),
-        failures(mem),
+        failureLines(mem),
       )
       // The loopback round trip: discovery, refresh and verify over real HTTP.
       const served = path.join(oidcDir, "served")
@@ -44676,17 +44733,17 @@ server.listen(0, "127.0.0.1", () =>
           const fx = oidcFixtures(`${base}/good`)
           const put = (route, body) => fs.writeFileSync(path.join(served, route.replace(/[^a-z]/g, "_")), body)
           const wk = "/.well-known/openid-configuration"
-          put(`/good${wk}`, JSON.stringify({ issuer: `${base}/good`, jwks_uri: `${base}/good/jwks` }))
+          put(`/good${wk}`, oidcDoc({ issuer: `${base}/good`, jwksUri: `${base}/good/jwks` }))
           put("/good/jwks", fx.docs.all)
-          put(`/big${wk}`, JSON.stringify({ issuer: `${base}/big`, jwks_uri: `${base}/good/jwks`, pad: "x".repeat(70000) }))
-          put(`/redir${wk}`, JSON.stringify({ issuer: `${base}/redir`, jwks_uri: `${base}/redir/jwks` }))
-          put(`/bigkeys${wk}`, JSON.stringify({ issuer: `${base}/bigkeys`, jwks_uri: `${base}/bigkeys/jwks` }))
+          put(`/big${wk}`, oidcDoc({ issuer: `${base}/big`, jwksUri: `${base}/good/jwks`, pad: "x".repeat(70000) }))
+          put(`/redir${wk}`, oidcDoc({ issuer: `${base}/redir`, jwksUri: `${base}/redir/jwks` }))
+          put(`/bigkeys${wk}`, oidcDoc({ issuer: `${base}/bigkeys`, jwksUri: `${base}/bigkeys/jwks` }))
           put("/bigkeys/jwks", fx.docs.big)
-          put(`/flaky${wk}`, JSON.stringify({ issuer: `${base}/flaky`, jwks_uri: `${base}/flaky/jwks` }))
+          put(`/flaky${wk}`, oidcDoc({ issuer: `${base}/flaky`, jwksUri: `${base}/flaky/jwks` }))
           put("/flaky/jwks", fx.docs.all)
-          put(`/other${wk}`, JSON.stringify({ issuer: `${base}/good`, jwks_uri: `${base}/good/jwks` }))
+          put(`/other${wk}`, oidcDoc({ issuer: `${base}/good`, jwksUri: `${base}/good/jwks` }))
           // Another origin for the same server, its second port: fetched under the outbound policy, which refuses loopback.
-          put(`/cross${wk}`, JSON.stringify({ issuer: `${base}/cross`, jwks_uri: `http://127.0.0.1:${otherPort}/good/jwks` }))
+          put(`/cross${wk}`, oidcDoc({ issuer: `${base}/cross`, jwksUri: `http://127.0.0.1:${otherPort}/good/jwks` }))
           const loopback = path.join(oidcDir, "loopback.ts")
           fs.writeFileSync(
             loopback,
@@ -44762,7 +44819,7 @@ server.listen(0, "127.0.0.1", () =>
           check(
             "std/net/oidc: discovery, refresh and verify over loopback http",
             lr.status === 0 && lr.stdout.includes(" 0 failed"),
-            failures(lr),
+            failureLines(lr),
           )
         }
       } finally {
@@ -45200,11 +45257,11 @@ export const main = (): number => {
           const lines = (out) => out.split("\n").filter((l) => l === notice).length
           plant(Date.now())
           const quiet = tty("--version", { NISH_NO_UPDATE_CHECK: "1" })
-          const shown = tty("--version")
+          const versionShown = tty("--version")
           check(
             "update notice: nish --version on a terminal prints the line once, exit unchanged",
-            shown.status === 0 && lines(shown.out) === 1 && shown.out.replace(`${notice}\n`, "") === quiet.out,
-            JSON.stringify(shown),
+            versionShown.status === 0 && lines(versionShown.out) === 1 && versionShown.out.replace(`${notice}\n`, "") === quiet.out,
+            JSON.stringify(versionShown),
           )
           const compiled = tty(`${hello} -o ${path.join(upDir, "hello.ll")}`)
           check("update notice: a compile on a terminal prints the line once", compiled.status === 0 && lines(compiled.out) === 1, JSON.stringify(compiled))
@@ -45384,7 +45441,7 @@ export const main = (): number => {
               if (asOther) privileged(["chown", "-R", "65534", cacheHome])
               for (const mode of [0o755, 0o777]) {
                 plant(Date.now())
-                const before = fs.readFileSync(cacheFile, "utf8")
+                const cacheBefore = fs.readFileSync(cacheFile, "utf8")
                 fs.chmodSync(dir, mode)
                 privileged(["chown", asOther ? "0" : "65534", dir])
                 if (asOther) privileged(["chown", "65534", cacheFile])
@@ -45393,7 +45450,7 @@ export const main = (): number => {
                   const after = fs.readFileSync(cacheFile, "utf8")
                   check(
                     `update notice: a private cache in a ${mode.toString(8)} directory owned by another user is not believed or rewritten`,
-                    r.status === 0 && lines(r.out) === 0 && after === before,
+                    r.status === 0 && lines(r.out) === 0 && after === cacheBefore,
                     `${JSON.stringify(r)}; cache ${JSON.stringify(after)}`,
                   )
                 } finally {
@@ -45536,7 +45593,12 @@ if (!only || "net_http_server_deep".includes(only)) {
 // raise, so the section skips there. The verdict is the program's exit status
 // and its line, never a message of bash's.
 /** The hard descriptor limit `ulimit -H -n` reported, Infinity for unlimited, 0 when it was not read. */
-const hardNofile = (hard) => (hard === null || hard.status !== 0 ? 0 : hard.stdout.trim() === "unlimited" ? Infinity : Number(hard.stdout))
+const hardNofile = (hard) => {
+  if (hard === null || hard.status !== 0) {
+    return 0
+  }
+  return hard.stdout.trim() === "unlimited" ? Number.POSITIVE_INFINITY : Number(hard.stdout)
+}
 if (!only || "net_fd_limit".includes(only)) {
   const hard = process.platform === "win32" ? null : spawnSync("bash", ["-c", "ulimit -H -n"], { encoding: "utf8" })
   const room = hardNofile(hard)
@@ -45837,7 +45899,7 @@ server.on("exit", (code, sig) => {
         }
         const esig = enters("signal")
         const eend = enters("close")
-        const sums = (e, stats) => e !== null && stats !== null && e[0] === stats[6] && e[1] + e[2] + e[3] + e[4] + e[5] === e[0]
+        const sums = (e, counts) => e !== null && counts !== null && e[0] === counts[6] && e[1] + e[2] + e[3] + e[4] + e[5] === e[0]
         // runtime-net.c sleeps only in direct waits, never in epoll, so every
         // sleep is a wait and none a wake; the label each other cause takes is
         // pinned by uring-test.c's `enters` mode.
@@ -46130,7 +46192,7 @@ server.on("exit", (code, sig) => {
     // armed on the old pipe; `reusefile` closes it with fileClose, the other
     // closer that takes a program's number (NURING-49). 5 says the socket took
     // another number.
-    const cases = [
+    const modeCases = [
       ["apart", "net_ring: pollWaitBatch on a loop no ring source joined answers as pollWait does, not at its maxWaitMs", "apart: "],
       ["reuse", "net_ring: a socket on a closed signalFd()'s number is reported, not taken for the ring's watch", "reuse: "],
       [
@@ -46139,17 +46201,17 @@ server.on("exit", (code, sig) => {
         "reuse: ",
       ],
     ]
-    for (const [mode, name, line] of cases) {
-      const r = bb.exe === null ? null : spawnSync(bb.exe, [mode], { encoding: "utf8", timeout: 60000 })
-      if (r !== null && r.status === 2) {
+    for (const [mode, name, line] of modeCases) {
+      const ran = bb.exe === null ? null : spawnSync(bb.exe, [mode], { encoding: "utf8", timeout: 60000 })
+      if (ran !== null && ran.status === 2) {
         skip(`${name}: the kernel refused rings`)
-      } else if (r !== null && r.status === 5) {
+      } else if (ran !== null && ran.status === 5) {
         skip(`${name}: the socket did not take the closed number`)
       } else {
         check(
           name,
-          r !== null && r.status === 0 && r.stdout.includes(line),
-          r === null ? `does not build\n${shown(bb.c)}` : `signal ${r.signal}\n${shown(r)}`
+          ran !== null && ran.status === 0 && ran.stdout.includes(line),
+          ran === null ? `does not build\n${shown(bb.c)}` : `signal ${ran.signal}\n${shown(ran)}`
         )
       }
     }
@@ -46166,17 +46228,17 @@ server.on("exit", (code, sig) => {
     {
       const name =
         "net_ring: on a loop of ring slots, a UDP socket and signalFd(), a datagram and a SIGTERM reach a pollWaitBatch loop within twice maxWaitMs (NURING-46)"
-      const r = bb.exe === null ? null : spawnSync(bb.exe, ["mixed"], { encoding: "utf8", timeout: 60000 })
-      if (r !== null && r.status === 2) {
+      const ran = bb.exe === null ? null : spawnSync(bb.exe, ["mixed"], { encoding: "utf8", timeout: 60000 })
+      if (ran !== null && ran.status === 2) {
         skip(`${name}: the kernel refused rings`)
       } else {
         check(
           name,
-          r !== null &&
-            r.status === 0 &&
-            r.stdout.includes("mixed: a datagram sent 100 ms into a 400 ms window was reported after ") &&
-            r.stdout.includes("mixed: a SIGTERM sent 300 ms into a 600 ms window was reported after "),
-          r === null ? `does not build\n${shown(bb.c)}` : `signal ${r.signal}\n${shown(r)}`
+          ran !== null &&
+            ran.status === 0 &&
+            ran.stdout.includes("mixed: a datagram sent 100 ms into a 400 ms window was reported after ") &&
+            ran.stdout.includes("mixed: a SIGTERM sent 300 ms into a 600 ms window was reported after "),
+          ran === null ? `does not build\n${shown(bb.c)}` : `signal ${ran.signal}\n${shown(ran)}`
         )
       }
     }
@@ -46193,16 +46255,16 @@ server.on("exit", (code, sig) => {
     // 6,006 ms.
     {
       const name = "net_ring: with io_uring_setup refused, pollWaitBatch on a ring listener answers as pollWait does, not at its maxWaitMs"
-      const r = d === null || d.status !== 0 || bb.exe === null ? null : spawnSync(deny, [bb.exe, "refused"], { encoding: "utf8", timeout: 60000 })
+      const ran = d === null || d.status !== 0 || bb.exe === null ? null : spawnSync(deny, [bb.exe, "refused"], { encoding: "utf8", timeout: 60000 })
       if (!known) {
         skip(`${name}: deny.c names io_uring_setup on x86_64 and aarch64 only, not ${process.arch}`)
-      } else if (r !== null && r.status === 3) {
+      } else if (ran !== null && ran.status === 3) {
         skip(`${name}: the kernel takes no seccomp filter`)
       } else {
         check(
           name,
-          r !== null && r.status === 0 && r.stdout.includes("refused: two waits for 8 on a descriptor listener answered an accept and a byte in "),
-          r === null ? `does not build\n${shown(bb.exe === null ? bb.c : d)}` : `signal ${r.signal}\n${shown(r)}`
+          ran !== null && ran.status === 0 && ran.stdout.includes("refused: two waits for 8 on a descriptor listener answered an accept and a byte in "),
+          ran === null ? `does not build\n${shown(bb.exe === null ? bb.c : d)}` : `signal ${ran.signal}\n${shown(ran)}`
         )
       }
     }
@@ -46232,18 +46294,18 @@ server.on("exit", (code, sig) => {
       const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+) .* taskrun_stale=(\d+)$/gm)].map((m) =>
         m.slice(1).map(Number)
       )
-      const [a, b] = lines.length === 2 ? lines : [null, null]
+      const [a, second] = lines.length === 2 ? lines : [null, null]
       check(
         tkName,
         tk !== null &&
           tk.status === 0 &&
           tk.stdout.includes("trickle: one wait for 16 took 16 bytes") &&
           a !== null &&
-          b[1] - a[1] === 1 &&
-          b[2] - a[2] >= 1 &&
-          b[2] - a[2] <= 8 &&
-          b[0] - a[0] - (b[3] - a[3]) < 50 &&
-          b[3] - a[3] < 100,
+          second[1] - a[1] === 1 &&
+          second[2] - a[2] >= 1 &&
+          second[2] - a[2] <= 8 &&
+          second[0] - a[0] - (second[3] - a[3]) < 50 &&
+          second[3] - a[3] < 100,
         tk === null ? `does not build\n${shown(bb.c)}` : `signal ${tk.signal}\n${shown(tk)}`
       )
     }
@@ -46260,16 +46322,16 @@ server.on("exit", (code, sig) => {
       const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
-      const [a, b] = lines.length === 2 ? lines : [null, null]
+      const [a, second] = lines.length === 2 ? lines : [null, null]
       check(
         ufName,
         uf !== null &&
           uf.status === 0 &&
           uf.stdout.includes("unfilled: one wait for 16 took 1 byte and slept out its 400 ms") &&
           a !== null &&
-          b[0] - a[0] === 1 &&
-          b[1] - a[1] >= 6 &&
-          b[1] - a[1] <= 8,
+          second[0] - a[0] === 1 &&
+          second[1] - a[1] >= 6 &&
+          second[1] - a[1] <= 8,
         uf === null ? `does not build\n${shown(bb.c)}` : `signal ${uf.signal}\n${shown(uf)}`
       )
     }
@@ -46283,16 +46345,16 @@ server.on("exit", (code, sig) => {
     // byte for byte alike (the Date header aside).
     const fc = build("net_ring_batch", "facade.ts", ["--allow-panics"])
     const fcRun = (mode) => (fc.exe === null ? null : spawnSync(fc.exe, [mode], { encoding: "utf8", timeout: 60000 }))
-    const fcWhy = (r) => (r === null ? `does not build\n${shown(fc.c)}` : `signal ${r.signal}\n${shown(r)}`)
+    const fcWhy = (run) => (run === null ? `does not build\n${shown(fc.c)}` : `signal ${run.signal}\n${shown(run)}`)
     for (const [mode, want] of [
       ["minzero", "HttpServer: limits.minEvents 0 is outside 1 to 65536"],
       ["waitus", "HttpServer: limits.maxWaitUs 1000001 is outside 0 to 1000000"],
     ]) {
-      const r = fcRun(mode)
+      const run = fcRun(mode)
       check(
         `net_ring: an HttpServer refuses ${mode === "minzero" ? "limits.minEvents = 0" : "limits.maxWaitUs = 1000001"} with httpServerLimit's message`,
-        r !== null && r.status === 1 && r.stderr.trim() === want,
-        fcWhy(r)
+        run !== null && run.status === 1 && run.stderr.trim() === want,
+        fcWhy(run)
       )
     }
     // `queued`: a wait with requests already queued (timeout 0) does not hold
@@ -46316,7 +46378,7 @@ server.on("exit", (code, sig) => {
     if ((fcPlain !== null && fcPlain.status === 2) || (fcBatch !== null && fcBatch.status === 2)) {
       skip(`${fcName}: the kernel refused rings`)
     } else {
-      const norm = (r) => (r === null ? null : r.stdout.replace(/Date: [^\\]*\\r/, "Date: X\\r"))
+      const norm = (run) => (run === null ? null : run.stdout.replace(/Date: [^\\]*\\r/, "Date: X\\r"))
       check(
         fcName,
         fcPlain !== null &&
@@ -46520,11 +46582,11 @@ if (!only || "handler-ring sends".includes(only)) {
   const err = path.join(dir, "server.err")
   const sig = (port, sends) =>
     `uring-stats signal port=${port} sends=${sends} pool_new=3 pool_held=1 pool_cached=2 live=9 slots=16 enters=7 windows=1 window_waits=0 nobufs=0 parked=0 parked_peak=0 parked_rearms=0 taskrun_stale=0\n`
-  const run = (mark, ta, tb, line, text) => {
+  const run = (mark, ta, tb, lineAt, text) => {
     fs.writeFileSync(err, text)
     const r = spawnSync(
       "awk",
-      ["-v", `mark=${mark}`, "-v", `ta=${ta}`, "-v", `tb=${tb}`, "-v", `line=${line}`, "-f", awk, err],
+      ["-v", `mark=${mark}`, "-v", `ta=${ta}`, "-v", `tb=${tb}`, "-v", `line=${lineAt}`, "-f", awk, err],
       { encoding: "utf8" }
     )
     return r.status === 0 ? r.stdout.trim() : `exit ${r.status}: ${r.stderr}`
@@ -46769,7 +46831,7 @@ if (!only || "sandbox dependency grants".includes(only)) {
       const realOnPath = (name) => {
         const found = (process.env.PATH ?? "")
           .split(path.delimiter)
-          .map((dir) => path.join(dir === "" ? "." : dir, name))
+          .map((folder) => path.join(folder === "" ? "." : folder, name))
           .find((file) => {
             try {
               fs.accessSync(file, fs.constants.X_OK)
@@ -46993,17 +47055,17 @@ if (!only || "sandbox dependency grants".includes(only)) {
           run(hAllow, ["sync", helper, "--listener", String(flags)]),
           run(hOpen, ["sync", helper, "--listener", String(flags)]),
         ])
-        const judged = listeners.filter(([, , plain]) => plain.status === 0 && plain.stdout === "0\n")
+        const judged = listeners.filter(([, , plainRun]) => plainRun.status === 0 && plainRun.stdout === "0\n")
         if (judged.length === 0 || judged[0][0] !== 8) {
           skip(
-            `sandbox dependency grants: this machine installs no seccomp listener without --sandbox either (${listeners.map(([flags, , plain]) => `${flags}: ${plain.stdout.trim()}`).join(", ")}); the refusal of a second listener is not checked`
+            `sandbox dependency grants: this machine installs no seccomp listener without --sandbox either (${listeners.map(([flags, , plainRun]) => `${flags}: ${plainRun.stdout.trim()}`).join(", ")}); the refusal of a second listener is not checked`
           )
         } else {
           check(
             "sandbox dependency grants: a granted program cannot install a seccomp listener of its own (SBX-1)",
             judged.every(([, held]) => held.status === 0 && held.signal === null && held.stdout === "16\n"),
             listeners
-              .map(([flags, held, plain]) => `flags ${flags}\n${said(held)}\n--- without --sandbox\n${said(plain)}`)
+              .map(([flags, held, plainRun]) => `flags ${flags}\n${said(held)}\n--- without --sandbox\n${said(plainRun)}`)
               .join("\n")
           )
         }
@@ -47587,32 +47649,32 @@ if (!only || "wasm-host".includes(only)) {
           const sections = WebAssembly.Module.customSections(new WebAssembly.Module(fs.readFileSync(file)), "name")
           if (sections.length === 0) return null
           const bytes = new Uint8Array(sections[0])
-          let at = 0
+          let offset = 0
           const leb = () => {
             let value = 0
             let shift = 0
             let byte
             do {
-              byte = bytes[at++]
+              byte = bytes[offset++]
               value |= (byte & 0x7f) << shift
               shift += 7
             } while (byte & 0x80)
             return value >>> 0
           }
           const names = []
-          while (at < bytes.length) {
-            const id = bytes[at++]
+          while (offset < bytes.length) {
+            const id = bytes[offset++]
             const size = leb()
-            const end = at + size
+            const end = offset + size
             if (id === 1) {
               for (let count = leb(); count > 0; count--) {
                 leb()
                 const length = leb()
-                names.push(Buffer.from(bytes.subarray(at, at + length)).toString("utf8"))
-                at += length
+                names.push(Buffer.from(bytes.subarray(offset, offset + length)).toString("utf8"))
+                offset += length
               }
             }
-            at = end
+            offset = end
           }
           return names
         }
@@ -49350,8 +49412,8 @@ if (!only || "deterministic".includes(only)) {
       "",
     ].join("\n")
   )
-  const compile = (flags, out) =>
-    spawnNish([at("main.ts"), ...flags, "-o", at(out)], { cwd: root, encoding: "utf8" })
+  const compile = (flags, outFile) =>
+    spawnNish([at("main.ts"), ...flags, "-o", at(outFile)], { cwd: root, encoding: "utf8" })
   const routed = ["sinF64", "cosF64", "expF64", "logF64", "powF64", "fmodF64", "quietBitsF64", "quietBitsF32"]
   const on = compile(["--deterministic"], "on.ll")
   const onIr = on.status === 0 ? fs.readFileSync(at("on.ll"), "utf8") : ""
@@ -49928,11 +49990,11 @@ if (!only || "host-import".includes(only)) {
       shown(denied)
     )
     const report = path.join(scratch, "caps.json")
-    const reported = spawnNish([...program, "--emit-capabilities", report, "-o", path.join(scratch, "caps.ll")], {
+    const capsRun = spawnNish([...program, "--emit-capabilities", report, "-o", path.join(scratch, "caps.ll")], {
       cwd: root,
       encoding: "utf8",
     })
-    const caps = reported.status === 0 ? JSON.parse(fs.readFileSync(report, "utf8")) : null
+    const caps = capsRun.status === 0 ? JSON.parse(fs.readFileSync(report, "utf8")) : null
     const callers =
       caps === null
         ? []
@@ -49946,15 +50008,15 @@ if (!only || "host-import".includes(only)) {
         rI32 !== undefined &&
         rI32.capabilities.includes("ffi") &&
         rI32.witnesses.ffi.some((w) => w.calls === "hI32"),
-      reported.status === 0 ? JSON.stringify(rI32) : shown(reported)
+      capsRun.status === 0 ? JSON.stringify(rI32) : shown(capsRun)
     )
 
     // The reader: a byte order mark an editor saved keeps the first export,
     // and a brace in a type parameter's constraint is a type, not a body, so
     // the parser refuses it and quotes the page's own text: the body on the
     // same line, which the parse saw blanked, included.
-    const read = (name, hostText) => {
-      fs.writeFileSync(path.join(scratch, `${name}.host.ts`), hostText)
+    const read = (name, hostSource) => {
+      fs.writeFileSync(path.join(scratch, `${name}.host.ts`), hostSource)
       fs.writeFileSync(
         path.join(scratch, `${name}.ts`),
         `import { first } from "./${name}.host"\nexport const f = (): i32 => {\n  return first(1)\n};\n`
@@ -51472,8 +51534,8 @@ if (!only || "game-page".includes(only)) {
     // The count is pinned, as page-frame's is: a check that goes missing is caught.
     const GAME_PAGE_CHECKS = 76
     /** Runs tests/game-page/check.mjs over the build in `dir`: its result lines, and whether all of them ran. */
-    const runChecks = (dir) => {
-      const res = spawnSync(process.execPath, [path.join(root, "tests", "game-page", "check.mjs"), dir], {
+    const runChecks = (checksDir) => {
+      const res = spawnSync(process.execPath, [path.join(root, "tests", "game-page", "check.mjs"), checksDir], {
         cwd: root,
         encoding: "utf8",
       })
@@ -52063,7 +52125,7 @@ if (!only || "wasm-size".includes(only)) {
     const stubCalls = () => (fs.existsSync(stubLog) ? fs.readFileSync(stubLog, "utf8").split("\n").filter(Boolean) : [])
     // A directory of symlinks to everything in `from` but what `skip` names; false
     // when `from` cannot be listed (searchable but not readable), with no mirror made.
-    const mirror = (from, to, skip) => {
+    const mirror = (from, to, skips) => {
       const source = path.resolve(from)
       let names
       try {
@@ -52074,7 +52136,7 @@ if (!only || "wasm-size".includes(only)) {
       fs.rmSync(to, { recursive: true, force: true })
       fs.mkdirSync(to, { recursive: true })
       for (const name of names) {
-        if (!skip.includes(name)) fs.symlinkSync(path.join(source, name), path.join(to, name))
+        if (!skips.includes(name)) fs.symlinkSync(path.join(source, name), path.join(to, name))
       }
       return true
     }
@@ -52136,14 +52198,16 @@ if (!only || "wasm-size".includes(only)) {
               [src, ...optOutArgs(src), "--target", "wasm32", "--host", hostModule, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", `${lls}/`],
               { cwd: root, encoding: "utf8" }
             )
-      const ll = lls === null ? wasmHostCompile(dir, stem) : compiled.status === 0 ? lls : null
+      const compiledTo = compiled?.status === 0 ? lls : null
+      const ll = lls === null ? wasmHostCompile(dir, stem) : compiledTo
       const modules = (from) =>
         fs
           .readdirSync(from)
           .filter((f) => f.endsWith(".ll"))
           .sort()
           .map((f) => path.join(from, f))
-      const sources = ll === null ? [] : lls === null ? [ll] : modules(lls)
+      const written = () => (lls === null ? [ll] : modules(lls))
+      const sources = ll === null ? [] : written()
       const inputs = runtime ? [...sources, "runtime/runtime-wasm.c"] : sources
       // A row with `memory` links with `--memory`, as the page it measures ships.
       const memoryFlags = memory === undefined ? [] : ["--memory", String(memory)]
@@ -52468,14 +52532,14 @@ if (!only || "runtime-budget".includes(only) || "wp7".includes(only)) {
         const sz = cc.status === 0 ? spawnSync(LLVM_SIZE, ["-A", obj], { encoding: "utf8" }) : null
         const code = /^CODE\s+(\d+)/m.exec(sz?.stdout ?? "")
         const bytes = code === null ? null : Number(code[1])
+        const misfit =
+          bytes === null
+            ? `no CODE section in ${LLVM_SIZE} -A:\n${sz?.stdout ?? ""}${sz?.stderr ?? ""}`
+            : `CODE ${bytes} over the ${budget} byte budget: raise its row in WASM_THREADS_CODE_BUDGETS (tests/runtime-budgets.js) and docs/wp7-runtime.md with the measurement, or shrink the addition`
         check(
           `${src.replace(/^runtime\//, "")} for wasm32 with threads: CODE at -Oz fits the ${budget} byte budget`,
           bytes !== null && bytes <= budget,
-          cc.status !== 0
-            ? shown(cc)
-            : bytes === null
-              ? `no CODE section in ${LLVM_SIZE} -A:\n${sz?.stdout ?? ""}${sz?.stderr ?? ""}`
-              : `CODE ${bytes} over the ${budget} byte budget: raise its row in WASM_THREADS_CODE_BUDGETS (tests/runtime-budgets.js) and docs/wp7-runtime.md with the measurement, or shrink the addition`
+          cc.status !== 0 ? shown(cc) : misfit
         )
       }
     }
@@ -52741,7 +52805,7 @@ if (!only || "runtime-parallel".includes(only)) {
       // and is refused all the same, and `//` makes the path absolute. The
       // count is the affinity mask's, and 1 without that part, so a host whose
       // mask holds one CPU cannot tell them apart and skips.
-      const escape = (line, run) =>
+      const escapeTo = (cgroupLine, run) =>
         spawnSync(
           "unshare",
           [
@@ -52755,25 +52819,25 @@ if (!only || "runtime-parallel".includes(only)) {
               "printf '%s\\n' 'max 100000' > /sys/fs/cgroup/cpu.max",
               "printf '%s\\n' '100000 100000' > /sys/fs/cgroup/esc/cpu.max",
               "printf '%s\\n' '100000 100000' > /sys/fs/esc/cpu.max",
-              `printf '%s\\n' '${line}' > /sys/fs/line`,
+              `printf '%s\\n' '${cgroupLine}' > /sys/fs/line`,
               'mount --bind /sys/fs/line "/proc/$$/cgroup"',
               run,
             ].join("\n"),
           ],
           { encoding: "utf8", env: envWithThreads(null), timeout: 30_000 }
         )
-      if (!has("unshare") || allowed.length < 2 || escape("0::/", "true").status !== 0) {
+      if (!has("unshare") || allowed.length < 2 || escapeTo("0::/", "true").status !== 0) {
         skip(
           "runtime-parallel: unshare -rm cannot mount over /sys/fs and /proc/self/cgroup here, or the affinity mask holds one CPU: the cgroup path's guard is not checked"
         )
       } else {
-        for (const line of ["0::/../esc", "0::/./esc", "0:://sys/fs/esc"]) {
-          const r = escape(line, `exec '${countExe}'`)
-          const got = r.status === 0 ? Number(r.stdout.trim()) : `exit ${r.status}: ${r.stderr.trim()}`
+        for (const cgroupLine of ["0::/../esc", "0::/./esc", "0:://sys/fs/esc"]) {
+          const r = escapeTo(cgroupLine, `exec '${countExe}'`)
+          const answer = r.status === 0 ? Number(r.stdout.trim()) : `exit ${r.status}: ${r.stderr.trim()}`
           check(
-            `runtime-parallel: nish_cpu_count() reads no cpu.max the cgroup path guard refuses, for a cgroup path of \`${line}\``,
-            got === allowed.length,
-            `want ${allowed.length}, got ${got}`
+            `runtime-parallel: nish_cpu_count() reads no cpu.max the cgroup path guard refuses, for a cgroup path of \`${cgroupLine}\``,
+            answer === allowed.length,
+            `want ${allowed.length}, got ${answer}`
           )
         }
       }
@@ -53074,7 +53138,7 @@ if (!only || "pgo".includes(only)) {
       ["merge", "-o", profile, ...raws.map((f) => path.join(runs, f))],
       { encoding: "utf8", timeout: 120000 }
     )
-    const shown = spawnSync(path.join(tools, "llvm-profdata"), ["show", "--all-functions", profile], {
+    const profileShown = spawnSync(path.join(tools, "llvm-profdata"), ["show", "--all-functions", profile], {
       encoding: "utf8",
       timeout: 120000,
     })
@@ -53087,9 +53151,9 @@ if (!only || "pgo".includes(only)) {
         ranInstr.stdout === ranPlain.stdout &&
         raws.length === 1 &&
         merged.status === 0 &&
-        /^\s+sqlite3_\w+:$/m.test(shown.stdout) &&
-        /^\s+nish_str_\w+:$/m.test(shown.stdout),
-      `${ranPlain.status} ${JSON.stringify(ranPlain.stdout)} ${ranInstr.status} ${JSON.stringify(ranInstr.stdout)} ${raws.join(",")} ${merged.stderr} ${shown.stderr}`
+        /^\s+sqlite3_\w+:$/m.test(profileShown.stdout) &&
+        /^\s+nish_str_\w+:$/m.test(profileShown.stdout),
+      `${ranPlain.status} ${JSON.stringify(ranPlain.stdout)} ${ranInstr.status} ${JSON.stringify(ranInstr.stdout)} ${raws.join(",")} ${merged.stderr} ${profileShown.stderr}`
     )
     // Relative to a working directory that is neither the checkout nor
     // runtime/sqlite/, which build.sh compiles SQLite from inside.
@@ -54709,16 +54773,16 @@ if (selects("fault-eval")) {
         "",
       ].join("\n")
     )
-    const cases = [
+    const rewriteCases = [
       ["Slots", "slots", ["1", "2", "0", "-4", "1024", "1025", "7", "-2147483647", "2147483647"]],
       ["Arity", "arity", ['"/users/:id"', '"/users"', '"/:a/:b"', '""', '":"', '"/x/:y/z"']],
       ["Flag", "flag", ["true", "false"]],
       ["Wide", "wide", ["0", "999", "1000", "-1000", "-999"]],
     ]
-    const probe = ['import { ' + cases.map(([g]) => `check${g}`).sort().join(", ") + ' } from "./checks"', "export const main = (): i32 => {"]
+    const probe = ['import { ' + rewriteCases.map(([g]) => `check${g}`).sort().join(", ") + ' } from "./checks"', "export const main = (): i32 => {"]
     const main = ["export const main = (): i32 => {"]
     const sites = []
-    for (const [guardName, f, literals] of cases) {
+    for (const [guardName, f, literals] of rewriteCases) {
       for (const literal of literals) {
         probe.push(`  check${guardName}(${literal})`)
         main.push(`  console.log(\`[\${${f}Fault(${literal})}]\`)`)
@@ -54727,7 +54791,7 @@ if (selects("fault-eval")) {
     }
     probe.push("  return 0", "}", "")
     main.push("  return 0", "}")
-    const imports = cases.map(([, f]) => `${f}Fault`).sort()
+    const imports = rewriteCases.map(([, f]) => `${f}Fault`).sort()
     fs.writeFileSync(
       path.join(dir, "main.ts"),
       [`import { ${imports.join(", ")} } from "./checks"`, ...main, ""].join("\n")
@@ -54750,7 +54814,7 @@ if (selects("fault-eval")) {
         named.set(Number(m[1]), m[2])
       }
       const passing = at.filter((site) => site.answer === "[]")
-      const kept = probe.filter((line, i) => !at.some((site) => site.line === i + 1 && site.answer !== "[]"))
+      const kept = probe.filter((_line, i) => !at.some((site) => site.line === i + 1 && site.answer !== "[]"))
       fs.writeFileSync(path.join(dir, "passing.ts"), kept.join("\n"))
       const listFile = path.join(dir, "panics.json")
       const proved = spawnNish([path.join(dir, "passing.ts"), "--emit-panics", listFile, "-o", path.join(dir, "passing") + "/"], {
@@ -54910,7 +54974,7 @@ if (selects("fault-eval")) {
       // Only the driver may declare `main`, so a copied entry's is dropped, up
       // to its closing brace at the start of a line: the calls it makes are
       // the ones under test, and one the compiler refuses would refuse the copy.
-      fs.writeFileSync(copy, fs.readFileSync(copy, "utf8").replace(/^export const main = [^]*?^\};?$/m, ""))
+      fs.writeFileSync(copy, fs.readFileSync(copy, "utf8").replace(/^export const main = [\s\S]*?^\};?$/m, ""))
       fs.appendFileSync(copy, group.map((r, k) => `\nexport const faultEvalProbe${k} = (): string => ${r.function}(${r.argument})\n`).join(""))
       const driver = path.join(path.dirname(copy), "fault_eval_driver.ts")
       fs.writeFileSync(
@@ -54924,15 +54988,16 @@ if (selects("fault-eval")) {
           "",
         ].join("\n")
       )
-      const exe = path.join(tree, "driver")
+      const driverExe = path.join(tree, "driver")
       const mode = group[0].f64 ? ["--number-mode", "f64"] : []
-      const built = await spawnAsync(NISH, withAllowPanics(NISH, [driver, "--link", exe, ...mode]), { cwd: root, encoding: "utf8" })
-      const ran = built.status === 0 ? await spawnAsync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
-      const printed = (ran?.stdout ?? "").split(/^\[fault-eval \d+\]\n/m).slice(1).map((t) => t.replace(/\n$/, ""))
+      const driverBuilt = await spawnAsync(NISH, withAllowPanics(NISH, [driver, "--link", driverExe, ...mode]), { cwd: root, encoding: "utf8" })
+      const driverRan = driverBuilt.status === 0 ? await spawnAsync(driverExe, [], { encoding: "utf8", timeout: 60000 }) : null
+      const printed = (driverRan?.stdout ?? "").split(/^\[fault-eval \d+\]\n/m).slice(1).map((t) => t.replace(/\n$/, ""))
+      const failure = driverBuilt.status !== 0 ? driverBuilt : driverRan
       return group.map((record, k) => ({
         record,
         native: printed[k],
-        why: built.status !== 0 ? shown(built) : ran.status !== 0 ? shown(ran) : "",
+        why: failure.status !== 0 ? shown(failure) : "",
       }))
     })
     const compared = results.flat()
@@ -55859,9 +55924,9 @@ const dealProblems = (statements) => {
 
   const isCheck = (node) => ts.isCallExpression(node) && ["check", "skip"].includes(node.expression.getText())
   /** A name in an expression, so not `env.SHARD` or the key of `{ SHARD: "1/9" }`. */
-  const isRead = (node, names) =>
+  const isRead = (node, readNames) =>
     ts.isIdentifier(node) &&
-    names.includes(node.text) &&
+    readNames.includes(node.text) &&
     !((ts.isPropertyAssignment(node.parent) || ts.isPropertyAccessExpression(node.parent)) && node.parent.name === node)
   /** A function given a name, which runs where it is called: a callback runs where it stands. */
   const isNamedFunction = (node) =>
@@ -55872,10 +55937,10 @@ const dealProblems = (statements) => {
       ts.isVariableDeclaration(node.parent) ||
       ts.isPropertyAssignment(node.parent))
   /** Calls `act` on each node under `node`, less what is under one `skipped` accepts. */
-  const walk = (node, act, skipped = () => false) => {
-    if (!skipped(node)) {
+  const walk = (node, act, skips = () => false) => {
+    if (!skips(node)) {
       act(node)
-      ts.forEachChild(node, (child) => walk(child, act, skipped))
+      ts.forEachChild(node, (child) => walk(child, act, skips))
     }
   }
 
@@ -56068,6 +56133,7 @@ if (selects("ci-scope", "ci.yml")) {
     const sound = [
       ["the file as it is", whole],
       ["a group in a file of its own", moved((text) => text.replace(blockA, callA))],
+      ["a group in a file of its own that nothing awaits", moved((text) => text.replace(blockA, "aSections()\n"))],
       [
         "the table in a file of its own",
         [
@@ -56251,14 +56317,14 @@ if (selects("ci-scope", "ci.yml")) {
   ].filter(([, got, want]) => got !== want)
   // The two copies are the merge commit's and its first parent's.
   const asked = []
-  const api = (parents, status = 200) => async (url) => {
+  const api = (parents, status = 200) => (url) => {
     asked.push(url.replace("https://api.github.com/repos/o/r/", ""))
-    return {
+    return Promise.resolve({
       ok: status === 200,
       status,
       json: async () => ({ parents }),
       text: async () => (url.endsWith("=base") ? wf() : wf({ two: "echo 2" })),
-    }
+    })
   }
   const fetchedJobs = (parents, status) =>
     ciScope
@@ -56286,7 +56352,7 @@ if (selects("ci-scope", "ci.yml")) {
   )
   // Every job a lane names is one changedJobs can find in ci.yml itself, and
   // every filter FOCUS runs is a word some section of the suite selects on.
-  const unread_ = ciScope.LANES.flatMap((l) => l.jobs).filter(
+  const unreadJobs = ciScope.LANES.flatMap((l) => l.jobs).filter(
     (j) => ciScope.changedJobs({ before: ciYmlText.replace(`\n  ${j}:\n`, `\n  ${j}:\n    x: 1\n`), after: ciYmlText, paths: [CI_YML] }).join() !== j
   )
   // Three spellings: `selects("a", "b")`, `"a".includes(only)` and a list's `.some(`.
@@ -56297,23 +56363,23 @@ if (selects("ci-scope", "ci.yml")) {
   const noSection = ciScope.FOCUS.filter((f) => !sectionWords.some((w) => w.includes(f)))
   check(
     "ci-scope: every lane's jobs are found in ci.yml when edited, and every FOCUS filter selects a section",
-    unread_.length === 0 && noSection.length === 0,
-    `not found: ${unread_.join(", ") || "none"}; no section: ${noSection.join(", ") || "none"}`
+    unreadJobs.length === 0 && noSection.length === 0,
+    `not found: ${unreadJobs.join(", ") || "none"}; no section: ${noSection.join(", ") || "none"}`
   )
   // The deferral is the rule, not the read set: the deferred lanes' read
   // sets still name their reads (the command list below holds them). A
   // deferred lane runs on a pull request that changes one of its own paths,
   // the platform code or server exchange no other job runs.
   const srcByReads = ciScope.byReadSet({ event: "pull_request", files: [{ path: "src/compile.ts", status: "modified" }] })
-  const ownPath = {
+  const ownPath = snakeKeys({
     simd: on(["runtime/runtime-simd.c"]),
-    sha256_macos: on(["runtime/runtime-sha256.c"]),
+    sha256Macos: on(["runtime/runtime-sha256.c"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx: on(["tests/gfx/sprite-pixels.mjs"]),
-    gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
-    gfx_windows: on(["runtime/gfx/nish-gfx.c"]),
+    gfxMacos: on(["runtime/gfx/nish-gfx.c"]),
+    gfxWindows: on(["runtime/gfx/nish-gfx.c"]),
     windows: on(["tests/link/windows_paths/main.ts"]),
-  }
+  })
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
   const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
@@ -56522,7 +56588,7 @@ if (selects("ci-scope", "ci.yml")) {
         continue
       }
       const known = notReads.findIndex(
-        ([file, text]) => (file === f || (file === "tests/run.js" && suiteNames.has(f))) && line.includes(text)
+        ([file, wanted]) => (file === f || (file === "tests/run.js" && suiteNames.has(f))) && line.includes(wanted)
       )
       if (known === -1) {
         listings.push(`${f}: ${line.trim()}`)
@@ -56569,13 +56635,13 @@ if (selects("ci-scope", "ci.yml")) {
   // The jobs that do not wait for `scope`, and `scope` itself.
   const unscoped = ["scope", "lint", "runner", "runtime-net", "ci-gate"]
   const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
-  const skippedBy = (outputs) => {
+  const skippedBy = (given) => {
     const off = []
     for (const job of scopedJobs) {
       const { cond, needs } = jobHead(job)
       const js = cond
         .replace(/!cancelled\(\)/g, "true")
-        .replace(/needs\.scope\.outputs\.([a-z0-9_]+)/g, (_, name) => JSON.stringify(outputs[name] ?? ""))
+        .replace(/needs\.scope\.outputs\.([a-z0-9_]+)/g, (_, name) => JSON.stringify(given[name] ?? ""))
         .replace(/needs\.seeds\.outputs\.[a-z_]+/g, '"[1]"')
       const runs = new Function(`return ${js}`)()
       if (!runs || (!cond.includes("!cancelled()") && needs.some((n) => off.includes(n)))) {
@@ -56591,7 +56657,7 @@ if (selects("ci-scope", "ci.yml")) {
     "everything on": everyOutput,
     "no output": {},
     "everything off": Object.fromEntries(Object.keys(everyOutput).map((k) => [k, offValue(k)])),
-    "the seed lanes off": { ...everyOutput, bootstrap: "false", nish_cmp: "false", elision: "false" },
+    "the seed lanes off": { ...everyOutput, ...snakeKeys({ bootstrap: "false", nishCmp: "false", elision: "false" }) },
     ...Object.fromEntries(Object.keys(everyOutput).map((k) => [`${k} off`, { ...everyOutput, [k]: offValue(k) }])),
   }
   const ifMisses = Object.entries(outputSets)
@@ -56641,13 +56707,13 @@ if (selects("ci-scope", "ci.yml")) {
   )
   const focusRun = (words) => {
     fs.rmSync(path.join(focusDir, "asked"), { force: true })
-    const ran = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", focusScript], {
+    const focusRan = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", focusScript], {
       cwd: focusDir,
       encoding: "utf8",
       env: { ...process.env, PATH: `${focusDir}:${process.env.PATH}`, FOCUS: words, RUNNER_TEMP: focusDir },
     })
-    const asked = fs.existsSync(path.join(focusDir, "asked")) ? fs.readFileSync(path.join(focusDir, "asked"), "utf8").trim() : ""
-    return `${ran.status === 0 ? "green" : "red"} ${asked.split("\n").join(" ")}`
+    const focusAsked = fs.existsSync(path.join(focusDir, "asked")) ? fs.readFileSync(path.join(focusDir, "asked"), "utf8").trim() : ""
+    return `${focusRan.status === 0 ? "green" : "red"} ${focusAsked.split("\n").join(" ")}`
   }
   const focusRuns = [focusRun("a b.yml c"), focusRun("a bad"), focusRun("a none")]
   fs.rmSync(focusDir, { recursive: true, force: true })
@@ -56671,18 +56737,18 @@ if (selects("ci-scope", "ci.yml")) {
     const output = path.join(scopeDir, "output.txt")
     fs.writeFileSync(list, files.join("\n"))
     fs.writeFileSync(output, "")
-    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
+    const scopeRan = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
       encoding: "utf8",
       timeout: 60000,
       env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
     })
-    return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
+    return { ran: scopeRan, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
   }
   const suiteOf = (files, event) => {
-    const { ran, lines } = runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
+    const { ran: eventRan, lines } = runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
     const outputs = Object.fromEntries(lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))
     const { shards, focus, examples } = outputs
-    return { said: `${ran.status} ${shards} ${focus} ${examples}`, off: ciScope.unselected(outputs), rows: outputs.rows }
+    return { said: `${eventRan.status} ${shards} ${focus} ${examples}`, off: ciScope.unselected(outputs), rows: outputs.rows }
   }
   const releaseYml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
   const releaseOn = /^on:\n((?: .*\n|\n)+)/m.exec(releaseYml)?.[1] ?? ""
@@ -56725,12 +56791,12 @@ if (selects("ci-scope", "ci.yml")) {
   )
 
   const ok = { result: "success" }
-  const skipped = { result: "skipped" }
-  const scoped = (outputs) => ({ result: "success", outputs })
+  const skippedJob = { result: "skipped" }
+  const scoped = (given) => ({ result: "success", outputs: given })
   check(
     "ci-scope: the gate passes only when every job succeeded or was skipped by its own if:",
-    ciScope.gate({ scope: ok, a: ok, b: skipped }, ["b"]).length === 0 &&
-      ciScope.gate({ scope: ok, a: ok, b: skipped }, []).length === 1 &&
+    ciScope.gate({ scope: ok, a: ok, b: skippedJob }, ["b"]).length === 0 &&
+      ciScope.gate({ scope: ok, a: ok, b: skippedJob }, []).length === 1 &&
       ciScope.gate({ scope: ok, a: { result: "failure" } }, []).length === 1 &&
       ciScope.gate({ scope: ok, a: { result: "cancelled" } }, ["a"]).length === 1 &&
       ciScope.gate({ scope: ok, a: {} }, []).length === 1 &&
@@ -56739,26 +56805,26 @@ if (selects("ci-scope", "ci.yml")) {
     "a gate verdict differs"
   )
   const gateCases = {
-    "an unselected job skipped": [{ scope: scoped({ gfx: "false" }), gfx: skipped }, ""],
+    "an unselected job skipped": [{ scope: scoped({ gfx: "false" }), gfx: skippedJob }, ""],
     "a selected job skipped": [
-      { scope: scoped({ gfx: "true" }), gfx: skipped },
+      { scope: scoped({ gfx: "true" }), gfx: skippedJob },
       "gfx: skipped, but this run selected it",
     ],
     "an unselected job that ran": [
       { scope: scoped({ gfx: "false" }), gfx: ok },
       "gfx: success, but this run did not select it",
     ],
-    "no shard selected": [{ scope: scoped({ shards: "[]" }), test: skipped }, ""],
+    "no shard selected": [{ scope: scoped({ shards: "[]" }), test: skippedJob }, ""],
     "one shard selected and none created": [
-      { scope: scoped({ shards: "[1]" }), test: skipped },
+      { scope: scoped({ shards: "[1]" }), test: skippedJob },
       "test: skipped, but this run selected it",
     ],
-    "outputs missing": [{ scope: ok, test: skipped }, "test: skipped, but this run selected it"],
+    "outputs missing": [{ scope: ok, test: skippedJob }, "test: skipped, but this run selected it"],
     "scope failed": [
-      { scope: { result: "failure" }, test: skipped, gfx: skipped },
+      { scope: { result: "failure" }, test: skippedJob, gfx: skippedJob },
       "scope: failure, so what this run needed is unknown",
     ],
-    "scope skipped": [{ scope: skipped, test: skipped }, "scope: skipped, so what this run needed is unknown"],
+    "scope skipped": [{ scope: skippedJob, test: skippedJob }, "scope: skipped, so what this run needed is unknown"],
     "scope missing": [{ test: ok }, "scope: no result, so what this run needed is unknown"],
   }
   const gateMisses = Object.entries(gateCases)
@@ -56821,14 +56887,14 @@ if (selects("ci-scope", "ci.yml")) {
   // The file list: a short page ends it; a 30th full page means the API cut
   // it off, which runs everything.
   const pages = (sizes) => {
-    const asked = []
-    const get = async (url) => {
+    const askedUrls = []
+    const get = (url) => {
       const page = Number(new URL(url).searchParams.get("page"))
-      asked.push(page)
+      askedUrls.push(page)
       const n = sizes[page - 1] ?? 0
-      return { ok: true, json: async () => Array.from({ length: n }, (_, i) => ({ filename: `docs/${page}-${i}.md`, status: "modified" })) }
+      return Promise.resolve({ ok: true, json: async () => Array.from({ length: n }, (_, i) => ({ filename: `docs/${page}-${i}.md`, status: "modified" })) })
     }
-    return ciScope.fetchFiles("o/r", "1", "t", get).then((r) => ({ ...r, asked }))
+    return ciScope.fetchFiles("o/r", "1", "t", get).then((r) => ({ ...r, asked: askedUrls }))
   }
   const [thirty, short, failed] = await Promise.all([
     pages(Array(30).fill(100)),
@@ -57000,7 +57066,7 @@ if (selects("verify-memo")) {
       `link/p${i}: llvm-as accepts module.ll`,
       `link/p${i}: opt -passes=verify accepts module.ll`,
     ])
-  const passes = ({ checks }, n) =>
+  const passCount = ({ checks }, n) =>
     JSON.stringify(checks.map((c) => c.map(([label]) => label))) === JSON.stringify(labels(n)) &&
     checks.flat().every(([, ok]) => ok)
 
@@ -57008,13 +57074,13 @@ if (selects("verify-memo")) {
   const sideBySide = await verifyAll("side-by-side", [good, good], 2, accepts)
   check(
     "verify-memo: two programs that emit the same module start llvm-as and opt once each, in turn or side by side, and each prints both checks",
-    [inTurn, sideBySide].every((r) => r.spawns.length === 2 && passes(r, 2)),
+    [inTurn, sideBySide].every((r) => r.spawns.length === 2 && passCount(r, 2)),
     JSON.stringify([inTurn, sideBySide], null, 2)
   )
   const oneByte = await verifyAll("one-byte", [good, good.replace("i32 0", "i32 1")], 1, accepts)
   check(
     "verify-memo: a module one byte different, under the same file name, starts both tools again",
-    oneByte.spawns.length === 4 && passes(oneByte, 2),
+    oneByte.spawns.length === 4 && passCount(oneByte, 2),
     JSON.stringify(oneByte, null, 2)
   )
 
@@ -57029,10 +57095,10 @@ if (selects("verify-memo")) {
     JSON.stringify(refused, null, 2)
   )
   const seen = new Set()
-  const diesOnce = async (cmd) => {
+  const diesOnce = (cmd) => {
     const first = !seen.has(cmd)
     seen.add(cmd)
-    return { status: first ? null : 0, stdout: "", stderr: "" }
+    return Promise.resolve({ status: first ? null : 0, stdout: "", stderr: "" })
   }
   const died = await verifyAll("died", [good, good, good], 1, diesOnce)
   check(
@@ -57181,15 +57247,15 @@ if (selects("link-results", "ci.yml")) {
     ],
     irDelegated: false,
   }
-  const open = (base = key(), never = []) => lr.openLinkResults({ file: results, base, never, now, top })
+  const open = (fileBase = key(), never = []) => lr.openLinkResults({ file: results, base: fileBase, never, now, top })
   const write = (record = passing, name = "prog", dir = outDir) => {
     const c = open()
     const why = c.keep(name, record, dir)
     c.save()
     return why
   }
-  const read = (base = key()) => {
-    const c = open(base)
+  const read = (fileBase = key()) => {
+    const c = open(fileBase)
     const hit = c.lookup("prog")
     c.save()
     return hit
@@ -57413,7 +57479,7 @@ if (selects("workflow-permissions", "release.yml", "ci.yml", "interop.yml")) {
     }
     const inline = lines[at].slice(indent + "permissions:".length).replace(/#.*/, "").trim()
     if (inline !== "") {
-      return new Map([["*", inline === "write-all" ? "write" : inline === "read-all" ? "read" : "none"]])
+      return new Map([["*", { "write-all": "write", "read-all": "read" }[inline] ?? "none"]])
     }
     const out = new Map()
     for (const l of lines.slice(at + 1)) {
@@ -57581,7 +57647,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     "std/term.ts",
     "runtime/nish.d.ts",
   ]
-  const laneCommands = {
+  const laneCommands = snakeKeys({
     bootstrap: {
       "bash scripts/bootstrap.sh --verify": [
         "scripts/bootstrap.sh",
@@ -57603,7 +57669,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/link/caps_lock_growth/main.ts",
       ],
     },
-    nish_cmp: {
+    nishCmp: {
       "node tests/nish-cmp.js": [
         "tests/nish-cmp.js",
         "tests/pool.js",
@@ -57647,7 +57713,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "bench/chacha20.mjs",
       ],
     },
-    sha256_macos: {
+    sha256Macos: {
       "compiler-cache": compilerCache,
       "clang tests/simd/sha256.c, sha256-calls.c": [
         "tests/simd/sha256.c",
@@ -57741,7 +57807,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "examples/ui/hud.ts",
       ],
     },    // The same three commands on the Metal row.
-    gfx_macos: {
+    gfxMacos: {
       "compiler-cache": compilerCache,
       "sh scripts/fetch-gfx.sh": ["scripts/fetch-gfx.sh"],
       'node tests/run.js "gfx checks"': [
@@ -57808,7 +57874,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ],
     },
     // The Windows row: a cross-link on ubuntu, then a readback on windows-latest.
-    gfx_windows: {
+    gfxWindows: {
       "compiler-cache": compilerCache,
       "sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu": ["scripts/fetch-gfx.sh"],
       'node tests/run.js "gfx windows"': [
@@ -57847,7 +57913,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ],
       "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
     },
-    ref32_macos: {
+    ref32Macos: {
       "compiler-cache": compilerCache,
       // The section links tests/cases/compact_list.ts with -g and imports
       // tools/lldb/ref32.py into lldb (and tools/gdb/ref32.py where gdb is).
@@ -57858,7 +57924,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tools/gdb/ref32.py",
       ],
     },
-  }
+  })
   // tests/run.js imports the two CI scripts for the checks of the ci.yml
   // sections, which FOCUS runs for a change to them; no lane's section calls
   // either.
@@ -58080,7 +58146,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       }
       let depth = 0
       for (let i = start; i < run.length; i++) {
-        depth += run[i] === "{" ? 1 : run[i] === "}" ? -1 : 0
+        if (run[i] === "{") {
+          depth += 1
+        } else if (run[i] === "}") {
+          depth -= 1
+        }
         if (run[i] === "}" && depth === 0) {
           return run.slice(start, i + 1)
         }
@@ -58275,14 +58345,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   aptMutants.push({
     guard: "the worst case fits the build step's limit",
     docker: dockerfile,
-    yml: interopYml.replace(/(\n  build:\n(?: {4}.*\n)*? {4}timeout-minutes: )15\n/, "$1" + "10\n"),
+    yml: interopYml.replace(/(\n {2}build:\n(?: {4}.*\n)*? {4}timeout-minutes: )15\n/, (_text, head) => `${head}10\n`),
   })
   aptMutants.push({
     guard: "the worst case fits the build step's limit",
     docker: dockerfile.replace("step's 600,", "step's 540,"),
     yml: interopYml.replace(
       /(- name: Build tests\/interop\/server\.dockerfile\n {8}timeout-minutes: )10\n/,
-      "$1" + "9\n"
+      (_text, head) => `${head}9\n`
     ),
   })
   const aptAccepted = aptMutants.filter(
@@ -58583,24 +58653,26 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     id: 7,
     path: ".github/workflows/ci.yml",
     event: "workflow_dispatch",
-    head_branch: "release/next",
+    ...snakeKeys({
+      headBranch: "release/next",
+      headRepository: snakeKeys({ fullName: repo }),
+      headSha: sha("a"),
+    }),
     status: "completed",
     conclusion: "success",
-    repository: { full_name: repo },
-    head_repository: { full_name: repo },
-    head_sha: sha("a"),
+    repository: snakeKeys({ fullName: repo }),
   }
   const refused = {
     "a pull_request run": { event: "pull_request" },
     "a push run": { event: "push" },
-    "a run on main": { head_branch: "main" },
+    "a run on main": snakeKeys({ headBranch: "main" }),
     "a failed run": { conclusion: "failure" },
     "a cancelled run": { conclusion: "cancelled" },
     "a run still going": { status: "in_progress", conclusion: null },
-    "a fork's run": { head_repository: { full_name: "someone/nish" } },
-    "another repository's run": { repository: { full_name: "someone/nish" } },
+    "a fork's run": snakeKeys({ headRepository: snakeKeys({ fullName: "someone/nish" }) }),
+    "another repository's run": { repository: snakeKeys({ fullName: "someone/nish" }) },
     "another workflow's run": { path: ".github/workflows/interop.yml" },
-    "a run with no commit": { head_sha: "abc" },
+    "a run with no commit": snakeKeys({ headSha: "abc" }),
   }
   const wrongly = Object.entries(refused)
     .filter(([, change]) => ciVerdict.eligible({ ...good, ...change }, repo))
@@ -58613,10 +58685,10 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
   const trees = { [sha("a")]: sha("1"), [sha("b")]: sha("2"), [sha("c")]: sha("2") }
   const treeOf = async (commit) => trees[commit] ?? ""
   const runs = [
-    { ...good, id: 1, head_sha: sha("a") },
-    { ...good, id: 2, head_sha: sha("b"), conclusion: "failure" },
-    { ...good, id: 3, head_sha: sha("b"), head_repository: { full_name: "someone/nish" } },
-    { ...good, id: 4, head_sha: sha("c") },
+    { ...good, id: 1, ...snakeKeys({ headSha: sha("a") }) },
+    { ...good, id: 2, ...snakeKeys({ headSha: sha("b") }), conclusion: "failure" },
+    { ...good, id: 3, ...snakeKeys({ headSha: sha("b"), headRepository: snakeKeys({ fullName: "someone/nish" }) }) },
+    { ...good, id: 4, ...snakeKeys({ headSha: sha("c") }) },
   ]
   const picked = await ciVerdict.pickRun({ runs, repo, tree: sha("2"), treeOf })
   const none = await ciVerdict.pickRun({ runs, repo, tree: sha("3"), treeOf })
@@ -58630,16 +58702,16 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
   // release merge make: it asks the API for the commit's tree and the green
   // dispatched runs on release/next, and throws rather than answer on bad input.
   const asked = []
-  const fakeApi = async (url) => {
+  const fakeApi = (url) => {
     asked.push(url)
     const commit = /\/git\/commits\/([0-9a-f]{40})$/.exec(url)?.[1]
     if (commit === sha("d")) {
-      return { tree: { sha: sha("2") } }
+      return Promise.resolve({ tree: { sha: sha("2") } })
     }
     if (commit !== undefined) {
-      return { tree: { sha: trees[commit] ?? "" } }
+      return Promise.resolve({ tree: { sha: trees[commit] ?? "" } })
     }
-    return { workflow_runs: runs }
+    return Promise.resolve(snakeKeys({ workflowRuns: runs }))
   }
   const found = await ciVerdict.findTestedRun({ repo, sha: sha("d"), token: "t", api: "https://api.test", get: fakeApi })
   const listUrl = asked.find((u) => u.includes("/actions/workflows/ci.yml/runs?"))
@@ -59874,7 +59946,7 @@ if (!only || "sandbox".includes(only)) {
       ["best-effort", "--sandbox=best-effort"],
     ]) {
       const ring = build(`ring-${mode}`, "ring", [flag], hooks)
-      const net = build(`net-${mode}`, "net", [flag], hooks)
+      const netBuild = build(`net-${mode}`, "net", [flag], hooks)
       const both = build(`ringspawn-${mode}`, "ringspawn", [flag], hooks)
       const none = built.get(`none-${mode}`)
       for (const [op, why] of [
@@ -59895,7 +59967,7 @@ if (!only || "sandbox".includes(only)) {
       // on any other, or with no ring made, the filter kills it.
       for (const [exe, why] of [
         [ring, "io_uring_enter from ffi with net on a descriptor that is no premade ring dies of SIGSYS"],
-        [net, "io_uring_enter from ffi with net and no ring premade dies of SIGSYS"],
+        [netBuild, "io_uring_enter from ffi with net and no ring premade dies of SIGSYS"],
       ]) {
         const r = run(exe, ["io_uring_enter"])
         check(`sandbox: ${why} (${mode})`, killed(r) && r.stdout === "io_uring_enter: start\n", said(r))
@@ -59913,7 +59985,7 @@ if (!only || "sandbox".includes(only)) {
         said(probe)
       )
       const noneCount = run(none, ["ring-count"])
-      const netCount = run(net, ["ring-count"])
+      const netCount = run(netBuild, ["ring-count"])
       check(
         `sandbox: a main without net, or with net and never the ring bit, makes no ring (${mode})`,
         noneCount !== null && noneCount.stdout === "ring-count: 0\n" && netCount !== null && netCount.stdout === "ring-count: 0\n",
@@ -60275,14 +60347,14 @@ if (!only || "sandbox".includes(only)) {
       // through `..`, one relative to the compiler's working directory and a
       // symbolic link to a directory each name the target itself, in the
       // constant and in the rule, so a read through the link is granted.
-      const target = scopeDir("scope-target", "t.txt")
-      const targetReal = fs.realpathSync(target)
+      const linkTarget = scopeDir("scope-target", "t.txt")
+      const targetReal = fs.realpathSync(linkTarget)
       const targetConst = targetReal.replace(/\\/g, "\\5C").replace(/"/g, "\\22")
       const link = path.join(W, "scope-link")
-      fs.symlinkSync(target, link)
+      fs.symlinkSync(linkTarget, link)
       for (const [form, scope] of [
         ["`..`", path.join(inside, "..", "scope-target")],
-        ["relative", path.relative(root, target)],
+        ["relative", path.relative(root, linkTarget)],
         ["symlinked", link],
       ]) {
         const name = `read-canon-${form.replace(/`/g, "").replace(".", "dot")}`
@@ -60587,12 +60659,12 @@ if (!only || "sandbox".includes(only)) {
     // Past 65 CPUs the quota sits above the pool's own cap (NISH_PAR_MAX, 64),
     // which would decide the count instead.
     if (cpus < 3 || cpus > 65 || userCgroup === null || userCgroup.status !== 0) {
-      const why =
-        cpus < 3
-          ? `${cpus} CPUs leave no quota below the count`
-          : cpus > 65
-            ? `${cpus} CPUs put the quota above the pool's cap of 64`
-            : "no mount namespace with a cgroup tmpfs"
+      let why = "no mount namespace with a cgroup tmpfs"
+      if (cpus < 3) {
+        why = `${cpus} CPUs leave no quota below the count`
+      } else if (cpus > 65) {
+        why = `${cpus} CPUs put the quota above the pool's cap of 64`
+      }
       skip(`sandbox: ${why}; the primed CPU count was not checked`)
     } else {
       const ceiling = cpus - 1
@@ -60887,8 +60959,8 @@ if (!only || "net_static".includes(only) || "http-app".includes(only)) {
           gz.status === 200 && gz.head.includes("content-encoding: gzip\r\n") && gz.body.toString() === css,
           said(gz)
         )
-        const escape = get(p, "/static/escape.txt")
-        check("net_static app: a symbolic link out of the directory is 404", escape.status === 404 && !escape.body.toString().includes("beside the scope"), said(escape))
+        const escaped = get(p, "/static/escape.txt")
+        check("net_static app: a symbolic link out of the directory is 404", escaped.status === 404 && !escaped.body.toString().includes("beside the scope"), said(escaped))
         const dots = get(p, "/static/../beside/secret.txt")
         check("net_static app: a `..` sent as it is is 404", dots.status === 404 && !dots.body.toString().includes("beside the scope"), said(dots))
         // #2399: the example builds with no panic site, so a request line the
@@ -61203,12 +61275,12 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
         },
       )
       const found = diagnosticsOf(r.stdout).filter(
-        (d) => d.severity === "performance",
+        (finding) => finding.severity === "performance",
       )
       return {
         r,
         found,
-        line: found.map((d) => `${d.code}@${d.line}`).join(" "),
+        line: found.map((finding) => `${finding.code}@${finding.line}`).join(" "),
       }
     }
     const optimised = (name) => {
@@ -61267,6 +61339,12 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
       if (has("opt") && w.r.status === 0 && s.r.status === 0) {
         const wo = optimised(warned)
         const so = optimised(rewrite)
+        const shape = (found, vector) => {
+          if (!found) {
+            return "missing"
+          }
+          return vector ? "vector" : "scalar"
+        }
         const kept = scalar.map((fn) => ({ fn, w: wo(fn), s: so(fn) }))
         check(
           `${warned}: after opt -O2 no warned loop holds a vector, and each of ${rewrite}'s rewrites does`,
@@ -61274,15 +61352,15 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
           kept
             .map(
               (k) =>
-                `${k.fn}: warned ${k.w.body === "" ? "missing" : k.w.vector ? "vector" : "scalar"}, rewrite ${k.s.vector ? "vector" : "scalar"}${k.w.error}${k.s.error}`,
+                `${k.fn}: warned ${shape(k.w.body !== "", k.w.vector)}, rewrite ${shape(true, k.s.vector)}${k.w.error}${k.s.error}`,
             )
             .join("\n"),
         )
       } else {
         skip(`${warned}: the -O2 IR of the warned loops and ${rewrite} (needs opt and both compiles)`)
       }
-      const outs = [warned, rewrite].map((n) =>
-        fs.readFileSync(path.join(casesDir, `${n}.out`), "utf8"),
+      const outs = [warned, rewrite].map((part) =>
+        fs.readFileSync(path.join(casesDir, `${part}.out`), "utf8"),
       )
       check(
         `${warned}: the warned loops and ${rewrite}'s rewrites print the same .out`,
@@ -61365,7 +61443,7 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
         timeout: 120_000,
         maxBuffer: 64 * 1024 * 1024,
       })
-      const read = (fn) => {
+      const readBody = (fn) => {
         const body = o.status === 0 ? (o.stdout.match(new RegExp(`\\ndefine[^\\n]*@${fn}\\([\\s\\S]*?\\n}`))?.[0] ?? "") : ""
         return {
           fn,
@@ -61374,15 +61452,21 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
           panics: (body.match(/call[^\n]*panic/g) ?? []).length,
         }
       }
-      const kept = RECOMMENDED.map(read)
-      const replaced = REPLACED.map(read)
+      const shape = (found, vector) => {
+        if (!found) {
+          return "missing"
+        }
+        return vector ? "vector" : "scalar"
+      }
+      const kept = RECOMMENDED.map(readBody)
+      const replaced = REPLACED.map(readBody)
       check(
         "reduce-recipe: after opt -O2 each recommended loop holds a vector and no panic call, and each form it replaces holds no vector",
         marked === kernels.length &&
           kept.every((k) => k.found && k.vector && k.panics === 0) &&
           replaced.every((k) => k.found && !k.vector),
         `${o.stderr ?? ""}marked ${marked} of ${kernels.length} noinline\n${[...kept, ...replaced]
-          .map((k) => `${k.fn}: ${k.found ? (k.vector ? "vector" : "scalar") : "missing"}, ${k.panics} panic calls`)
+          .map((k) => `${k.fn}: ${shape(k.found, k.vector)}, ${k.panics} panic calls`)
           .join("\n")}`,
       )
     }
@@ -61601,8 +61685,8 @@ export const main = (): number => {
     const EFBIG = -os.constants.errno.EFBIG
     const modeOf = (p) => (fs.statSync(p).mode & 0o7777).toString(8)
     for (const [side, argvOf] of sides) {
-      const run = (op, at, umask = "022", pre = "") => {
-        const [cmd, args] = argvOf(umask, op, at, pre)
+      const run = (op, place, umask = "022", pre = "") => {
+        const [cmd, args] = argvOf(umask, op, place, pre)
         const r = spawnSync(cmd, args, { cwd: dir, encoding: "utf8" })
         return `exit ${r.status} ${r.stdout.trim()}${r.stderr}`
       }
@@ -63059,7 +63143,7 @@ if (!only || "json_f64_seam".includes(only)) {
   })
   const jsonLl = path.join(outDir, "json.ll")
   const ir = built.status === 0 ? fs.readFileSync(jsonLl, "utf8") : ""
-  const writer = ir.match(/^define [^\n]*@nish\.jsonWriterPutF64\([^]*?^}/m)?.[0] ?? ""
+  const writer = ir.match(/^define [^\n]*@nish\.jsonWriterPutF64\([\s\S]*?^}/m)?.[0] ?? ""
   check(
     "json_f64_seam: std/json's jsonWriterPutF64 calls nish_json_put_f64 on the buffer and builds no string",
     built.status === 0 &&
@@ -63127,7 +63211,7 @@ if (!only || "json_string_seam".includes(only)) {
   })
   const jsonLl = path.join(outDir, "json.ll")
   const ir = built.status === 0 ? fs.readFileSync(jsonLl, "utf8") : ""
-  const put = ir.match(/^define [^\n]*@nish\.jsonPutString\([^]*?^}/m)?.[0] ?? ""
+  const put = ir.match(/^define [^\n]*@nish\.jsonPutString\([\s\S]*?^}/m)?.[0] ?? ""
   check(
     "json_string_seam: std/json's jsonPutString calls nish_json_put_string and not its walk",
     built.status === 0 &&
@@ -63970,14 +64054,11 @@ if (!only || "std_temporal_zoned".includes(only)) {
       ? spawnSync(exe, [], { encoding: "utf8", env: { ...process.env, TZDIR: path.join(caseDir, "zoneinfo") } })
       : null
   const want = fs.readFileSync(path.join(caseDir, "expected.out"), "utf8")
+  const absent = fixture ? `no such binary: ${exe}` : "no such fixture: tests/link/std_temporal_zoned"
   check(
     "link/std_temporal_zoned: with TZDIR at the vendored zoneinfo/, the program prints expected.out",
     run !== null && run.status === 0 && run.stdout === want,
-    run !== null
-      ? `exit ${run.status}\n${run.stderr}\n${run.stdout}`
-      : fixture
-        ? `no such binary: ${exe}`
-        : "no such fixture: tests/link/std_temporal_zoned"
+    run !== null ? `exit ${run.status}\n${run.stderr}\n${run.stdout}` : absent
   )
 }
 
@@ -64176,7 +64257,7 @@ if (!only || "std_temporal_now".includes(only)) {
   // A zone name answers its zone; null marks a form that falls through to the
   // fallback, named as such so the check's name does not move with the host.
   // The fourth field is the zoneinfo directory the case runs against.
-  const cases = [
+  const dateCases = [
     ["TZ unset", undefined, null, zoneinfo],
     ["TZ=America/New_York", "America/New_York", "America/New_York", zoneinfo],
     ["TZ=:Europe/Berlin", ":Europe/Berlin", "Europe/Berlin", zoneinfo],
@@ -64193,7 +64274,7 @@ if (!only || "std_temporal_now".includes(only)) {
     ["TZ=-05:00", "-05:00", null, zoneinfo],
     ["TZ=Nowhere/Zone", "Nowhere/Zone", null, zoneinfo],
   ]
-  for (const [label, tz, zone, tzdir] of cases) {
+  for (const [label, tz, zone, tzdir] of dateCases) {
     const want = zone ?? fallback(tzdir)
     const env = { ...process.env, TZDIR: tzdir }
     delete env.TZ
@@ -64226,7 +64307,7 @@ if (!only || "std_temporal_now".includes(only)) {
   // The Now functions read the clock once and place it in the zone: each
   // answer lies between the wall clock before and after the run, as +05:30
   // spells it.
-  const at530 = (ms) => new Date(ms + 330 * 60000).toISOString().slice(0, 23)
+  const at530 = (epochMs) => new Date(epochMs + 330 * 60000).toISOString().slice(0, 23)
   const lo = at530(before)
   const hi = at530(after + 1)
   const ms = Number(out[2])
@@ -65157,11 +65238,11 @@ if (selects("arrow-corpus")) {
       const text = fs.readFileSync(path.join(base, file), "utf8")
       if (!/\bfunction\b/.test(text)) return false
       try {
-        const { changed, skipped } = arrowify(text, file)
+        const { changed, skipped: left } = arrowify(text, file)
         const lines = text.split("\n")
         return (
           changed > 0 ||
-          skipped.some((s) => s.reason.startsWith("no body") && !/;\s*$/.test(lines[s.line - 1] ?? ""))
+          left.some((s) => s.reason.startsWith("no body") && !/;\s*$/.test(lines[s.line - 1] ?? ""))
         )
       } catch {
         return true
@@ -67078,11 +67159,16 @@ if (!only || "schema".includes(only)) {
   // pointer with its row's reason. The table is written out here, not read
   // from the note, so moving a keyword between src/tools/schema's lists fails
   // this check.
+  // Keywords no name in this suite is spelled like.
+  const REF = "$ref"
+  const DEFS = "$defs"
+  const ID = "$id"
+  const COMMENT = "$comment"
   const string = { type: "string" }
   const list = { type: "array", items: string }
   const record = { type: "object", additionalProperties: string }
   const tagged = {
-    oneOf: [{ $ref: "#/$defs/Cat" }, { $ref: "#/$defs/Dog" }],
+    oneOf: [{ [REF]: "#/$defs/Cat" }, { [REF]: "#/$defs/Dog" }],
     discriminator: { propertyName: "kind" },
   }
   const keywordTable = {
@@ -67101,13 +67187,13 @@ if (!only || "schema".includes(only)) {
       readOnly: { ...string, readOnly: true },
       writeOnly: { ...string, writeOnly: true },
       default: { ...string, default: "x" },
-      $comment: { ...string, $comment: "c" },
+      [COMMENT]: { ...string, [COMMENT]: "c" },
       externalDocs: { ...string, externalDocs: { url: "https://example.com" } },
       xml: { ...string, xml: { name: "x" } },
       contentEncoding: { ...string, contentEncoding: "base64" },
       contentMediaType: { ...string, contentMediaType: "text/plain" },
       "x-vendor": { ...string, "x-vendor": true },
-      $ref: { $ref: "#/$defs/Cat" },
+      [REF]: { [REF]: "#/$defs/Cat" },
       oneOf: { oneOf: [string, { type: "null" }] },
       anyOf: { anyOf: [string, { type: "null" }] },
       allOf: { allOf: [{ type: "object", properties: { b: string } }, { type: "object", properties: { c: string } }] },
@@ -67153,13 +67239,21 @@ if (!only || "schema".includes(only)) {
     fs.rmSync(path.join(schemaDir, "keyword.ts"), { force: true })
     fs.writeFileSync(
       path.join(schemaDir, "keyword.json"),
-      JSON.stringify({ type: "object", properties: { a: nested }, required: ["a"], $defs: { Cat: branch("cat"), Dog: branch("dog") } })
+      JSON.stringify({ type: "object", properties: { a: nested }, required: ["a"], [DEFS]: Object.fromEntries([
+        ["Cat", branch("cat")],
+        ["Dog", branch("dog")],
+      ]) })
     )
     return schema(["keyword.json", "-o", "keyword.ts"])
   }
   for (const [row, keys] of Object.entries(keywordTable)) {
     for (const key of Array.isArray(keys) ? keys : Object.keys(keys)) {
-      const nested = row === "read" ? keys[key] : row === "checked" ? keys[key][0] : { type: "string", [key]: true }
+      let nested = { type: "string", [key]: true }
+      if (row === "read") {
+        nested = keys[key]
+      } else if (row === "checked") {
+        nested = keys[key][0]
+      }
       const run = keywordRun(nested)
       const said = run.stderr ?? ""
       let ok = false
@@ -67225,8 +67319,8 @@ if (!only || "schema".includes(only)) {
   // Determinism: the same command writes the same bytes, and the header
   // names the schema by its file name alone, not the path it was given by.
   fs.copyFileSync(path.join(fixtures, "basic.json"), path.join(schemaDir, "det.json"))
-  const det = (input, out) => {
-    const run = schema([input, "-o", out])
+  const det = (source, out) => {
+    const run = schema([source, "-o", out])
     const file = path.join(schemaDir, out)
     return { run, text: run.status === 0 && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null }
   }
@@ -67322,8 +67416,8 @@ if (!only || "schema".includes(only)) {
   fs.writeFileSync(
     input,
     JSON.stringify({
-      $id: "https://example.com/a\nexport const injected = 1\r//",
-      $comment: "one\rexport const twice = 2\u2028three",
+      [ID]: "https://example.com/a\nexport const injected = 1\r//",
+      [COMMENT]: "one\rexport const twice = 2\u2028three",
       type: "object",
       properties: {},
     })
@@ -67905,10 +67999,10 @@ export const waiting = (): i32 => {
       )
       // The function section (id 3) holds one entry per function the module defines.
       const defined = (() => {
-        const leb = (at) => {
+        const leb = (start) => {
           let value = 0
           let shift = 0
-          let i = at
+          let i = start
           for (;;) {
             const b = bytes[i++]
             value |= (b & 0x7f) << shift
@@ -68281,7 +68375,9 @@ if (!only || "json_tok_lanes".includes(only)) {
     const expected = (window) => {
       try {
         return `${walk(JSON.parse(fatal.decode(window)), []).join(" ")} END`
-      } catch {}
+      } catch {
+        // The walk below says where it stops being JSON.
+      }
       let p = window.indexOf(0x22) + 1
       while (p < window.length) {
         const b = window[p]
@@ -68293,7 +68389,7 @@ if (!only || "json_tok_lanes".includes(only)) {
         } else if (b < 0x20) {
           return `CONTROL@${p}`
         } else if (b >= 0x80) {
-          const n = b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : 2
+          const n = [0xf0, 0xe0].filter((lead) => b >= lead).length + 2
           try {
             fatal.decode(window.subarray(p, p + n))
           } catch {
@@ -68313,8 +68409,9 @@ if (!only || "json_tok_lanes".includes(only)) {
       const [docHex, endText, ...words] = line.split(" ")
       const want = expected(Buffer.from(docHex, "hex").subarray(0, Number(endText)))
       const got = words.join(" ")
-      const verdict = words.at(-1)
-      const ok = want === null ? verdict !== "END" : want.endsWith(" END") ? got === want : verdict === want
+      const lastWord = words.at(-1)
+      const lastOk = want === null ? lastWord !== "END" : lastWord === want
+      const ok = want?.endsWith(" END") ? got === want : lastOk
       if (want === null || !want.endsWith(" END")) {
         refused += 1
       }
@@ -68739,11 +68836,11 @@ if (!only || "playground-llvm".includes(only)) {
     ["no wasi-sdk checksum", (t) => t.replace("sha256sum -c", "true")],
     [
       "a second target",
-      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)-DLLVM_TARGETS_TO_BUILD=WebAssembly/, "$1-DLLVM_TARGETS_TO_BUILD=WebAssembly;X86"),
+      (t) => t.replace(/(-B "\$work\/wasm"[\s\S]*?)-DLLVM_TARGETS_TO_BUILD=WebAssembly/, "$1-DLLVM_TARGETS_TO_BUILD=WebAssembly;X86"),
     ],
     [
       "no target restriction on the cross build",
-      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)\s*-DLLVM_TARGETS_TO_BUILD=WebAssembly \\\n/, "$1\n"),
+      (t) => t.replace(/(-B "\$work\/wasm"[\s\S]*?)\s*-DLLVM_TARGETS_TO_BUILD=WebAssembly \\\n/, "$1\n"),
     ],
     ["all targets on tablegen", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_TARGETS_TO_BUILD=all")],
     ["an experimental target", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=X \\\n  -DLLVM_TARGETS_TO_BUILD=WebAssembly")],
@@ -68965,21 +69062,21 @@ if (!only || "playground".includes(only)) {
       }
       // Both sides name a package's text by its name, so two versions of one
       // would be served a single text.
-      for (const name of new Set(installed.filter((entry, i) => installed.indexOf(entry) !== i))) {
-        problems.push(`the lockfile installs ${name} twice, and only one of its texts is served`)
+      for (const repeated of new Set(installed.filter((entry, i) => installed.indexOf(entry) !== i))) {
+        problems.push(`the lockfile installs ${repeated} twice, and only one of its texts is served`)
       }
       // A package's own text, or the copy here of one that carries none.
-      for (const name of new Set([...installed, ...nested])) {
-        const own = name === "@yowasp/clang" ? "llvm/LICENSE-yowasp-clang.txt" : `node_modules/${name}/LICENSE`
-        const at = `npm/${name}.txt`
-        owe(name, at, path.join(playground, fs.existsSync(path.join(playground, own)) ? own : `licenses/${at}`))
+      for (const unique of new Set([...installed, ...nested])) {
+        const own = unique === "@yowasp/clang" ? "llvm/LICENSE-yowasp-clang.txt" : `node_modules/${unique}/LICENSE`
+        const at = `npm/${unique}.txt`
+        owe(unique, at, path.join(playground, fs.existsSync(path.join(playground, own)) ? own : `licenses/${at}`))
       }
       const ours = fs.readdirSync(path.join(playground, "licenses"), { recursive: true }).filter((file) => file.endsWith(".txt"))
       for (const file of ours) {
         owe(file, file, path.join(playground, "licenses", file))
       }
-      for (const file of ["std", "runtime"].flatMap((dir) =>
-        fs.readdirSync(path.join(root, dir), { recursive: true }).map((entry) => `${dir}/${entry}`)
+      for (const file of ["std", "runtime"].flatMap((folder) =>
+        fs.readdirSync(path.join(root, folder), { recursive: true }).map((entry) => `${folder}/${entry}`)
       )) {
         if (path.basename(file).startsWith("LICENSE-")) {
           owe(file, `${file}.txt`, path.join(root, file))
@@ -69178,11 +69275,12 @@ if (!only || "playground".includes(only)) {
       const got = results.find((result) => result.name === program.name)
       const own = path.join(dir, program.name.replace(/[/.]/g, "_"))
       fs.mkdirSync(own, { recursive: true })
+      const single = program.name.startsWith("examples/")
+        ? path.join(root, "playground", program.name)
+        : path.join(corpus, `${program.name}.ts`)
       const entry = fs.existsSync(path.join(corpus, program.name))
         ? path.join(corpus, program.name, "main.ts")
-        : program.name.startsWith("examples/")
-          ? path.join(root, "playground", program.name)
-          : path.join(corpus, `${program.name}.ts`)
+        : single
       // Linked as `main`, so its argv[0] is the pipeline's: the entry's name.
       const reference = spawnNish(
         [entry, "--profile", "wasi", ...PAGE_FLAGS, ...program.args, "--link", path.join(own, "main")],
@@ -69963,7 +70061,7 @@ if (!only || "closure_escape".includes(only)) {
       return `failed: ${shown(built)}`
     }
     const ir = fs.readFileSync(ll, "utf8")
-    return /^define [^\n]*@hold\([^]*?^\}/m.exec(ir)?.[0] ?? `no \`define\` of @hold in ${ll}`
+    return /^define [^\n]*@hold\([\s\S]*?^\}/m.exec(ir)?.[0] ?? `no \`define\` of @hold in ${ll}`
   }
   const stackP = /alloca %struct\.P\b(?!\*)/
   const stored = "  h.g = (): i32 => p.v;\n"
@@ -70115,11 +70213,11 @@ if (!only || "wp92-signals".includes(only)) {
   }
   const programs = [...sketches, ...memory, readCost]
   const at = path.join(root, "docs", "wp92-signals")
-  const onDisk = [at, path.join(at, "text-memory"), path.join(at, "read-cost")].flatMap((dir) =>
+  const onDisk = [at, path.join(at, "text-memory"), path.join(at, "read-cost")].flatMap((folder) =>
     fs
-      .readdirSync(dir)
+      .readdirSync(folder)
       .filter((name) => name.endsWith(".ts"))
-      .map((name) => path.join(dir, name))
+      .map((name) => path.join(folder, name))
   )
   check(
     "wp92-signals: every program in docs/wp92-signals/, its text-memory/ and its read-cost/ is run here",
@@ -70576,7 +70674,7 @@ if (!only || "tfb_lock_stress".includes(only)) {
     id: "echo 1000",
     nproc: 'echo "$FAKE_CPUS"',
     initdb: 'mkdir -p "$2"',
-    pg_ctl: '[ "$3" != -l ] || : >"$4"',
+    ...snakeKeys({ pgCtl: '[ "$3" != -l ] || : >"$4"' }),
     postgres: "echo postgres 0 16",
     // $2 is the cluster's directory. The provoked deadlock fails one session of two.
     psql: 'case $(cat) in *"id = 2;"*pg_sleep*) for _ in $(seq "$FAKE_PROVOKED"); do echo "40P01:ERROR:  deadlock detected" >>"$2/log"; done ;; esac',
@@ -70624,7 +70722,7 @@ while :; do sleep 0.05; done`,
   const db = ["--only", "db-entry"]
   const twin = ["--only", "async-db"]
   const line = "2xx=100 non2xx=0 socket_errors=0 log_40P01=0"
-  const cases = [
+  const ditCases = [
     ["passes when both entries answered and neither deadlocked", {}, [], 0, `db-entry: ${line} entry_40P01=- lock_waits=0 connections=2\nasync-db: ${line} entry_40P01=0 lock_waits=0 connections=2\n`],
     ["fails on a deadlock in the log", { FAKE_DEADLOCKS: "1" }, db, 1, "log_40P01=1 "],
     ["fails on a deadlock an entry counted", { FAKE_COUNTED: "1" }, twin, 1, "entry_40P01=2 "],
@@ -70644,7 +70742,7 @@ while :; do sleep 0.05; done`,
     ["exits 2 on a duration that is not a number", {}, ["--duration", "1s"], 2, "--duration takes a positive whole number, not '1s'"],
     ["exits 2 on an unknown entry", {}, ["--only", "db"], 2, "--only takes db-entry or async-db, not 'db'"],
   ]
-  for (const [what, fakes, args, status, text] of cases) {
+  for (const [what, fakes, args, status, text] of ditCases) {
     const ran = stress(fakes, args)
     check(
       `tfb_lock_stress: ${what}`,
@@ -70724,7 +70822,8 @@ if (!only || "crypto_dit".includes(only)) {
     const ON = " DIT on \\|t\\| |"
     const cpu = fs.readFileSync("/proc/cpuinfo", "utf8")
     const hostHasDit = /^Features\s*:.*\bdit\b/m.test(cpu)
-    const host = process.arch !== "arm64" ? UNSUPPORTED : hostHasDit ? BOTH : ABSENT
+    const armHost = hostHasDit ? BOTH : ABSENT
+    const host = process.arch !== "arm64" ? UNSUPPORTED : armHost
     says("a timing run says whether this machine's DIT was on", timing([]), host, `${AA}${host === BOTH ? ON : ""}`)
 
     // The same script with every driver an AArch64 binary under qemu-user, whose
@@ -70799,7 +70898,7 @@ if (!only || "crypto_dit toggle".includes(only)) {
      f25519Invert f25519Swap f25519Decode f25519Encode`.split(/\s+/)
   )
   /** Adds every function and method `text` declares to `functions`, a method as `Class.member`. */
-  const readInto = (functions, file, text) => {
+  const readInto = (found, file, text) => {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
     const marked = (node, kind) => (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind)
     for (const statement of source.statements) {
@@ -70808,13 +70907,13 @@ if (!only || "crypto_dit toggle".includes(only)) {
         for (const member of statement.members) {
           if (ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member)) {
             const name = `${statement.name.text}.${member.name?.text ?? "constructor"}`
-            functions.set(name, { file, body: member.body, open: exported && !marked(member, ts.SyntaxKind.PrivateKeyword) })
+            found.set(name, { file, body: member.body, open: exported && !marked(member, ts.SyntaxKind.PrivateKeyword) })
           }
         }
       } else if (ts.isVariableStatement(statement)) {
         for (const { name, initializer } of statement.declarationList.declarations) {
           if (initializer !== undefined && ts.isArrowFunction(initializer)) {
-            functions.set(name.text, { file, body: initializer.body, open: exported })
+            found.set(name.text, { file, body: initializer.body, open: exported })
           }
         }
       }
@@ -70898,15 +70997,15 @@ if (!only || "crypto_dit toggle".includes(only)) {
    * `*`, `/` and `%` included, comparison or logical) and no branch is reported, because
    * the length tests use them: one of those on a secret would pass.
    */
-  const outside = (functions, name, strict = !DIT_HANDS.has(name), seen = new Set()) => {
+  const outside = (table, name, strict = !DIT_HANDS.has(name), seen = new Set()) => {
     if (seen.has(name)) {
       return []
     }
     seen.add(name)
-    const { body } = functions.get(name)
+    const { body } = table.get(name)
     const enter = enterOf(body)
     const found = []
-    const meant = (callee) => [...functions.keys()].filter(
+    const meant = (callee) => [...table.keys()].filter(
       (key) => key === callee || key === `${callee}.constructor` || key.endsWith(`.${callee}`)
     )
     const follow = (callee) => {
@@ -70914,8 +71013,8 @@ if (!only || "crypto_dit toggle".includes(only)) {
         found.push(callee)
       } else if (listed(callee) || DIT_PLAIN.has(callee)) {
         return
-      } else if (enterOf(functions.get(callee).body) < 0) {
-        found.push(...outside(functions, callee, strict, seen))
+      } else if (enterOf(table.get(callee).body) < 0) {
+        found.push(...outside(table, callee, strict, seen))
       } else if (strict) {
         found.push(`${callee}, which has a pair`)
       }
@@ -70946,7 +71045,7 @@ if (!only || "crypto_dit toggle".includes(only)) {
     ;(enter < 0 ? [body] : body.statements.slice(0, enter)).forEach(visit)
     return found.map((rest) => `${name} > ${rest}`)
   }
-  const open = [...functions].filter(([name, { open }]) => open && !TOGGLE.has(name)).map(([name]) => name)
+  const open = [...functions].filter(([name, { open: opens }]) => opens && !TOGGLE.has(name)).map(([name]) => name)
   const uncovered = open.filter((name) => !listed(name)).flatMap((name) => outside(functions, name))
   const stale = [
     ...[...DIT_PUBLIC, ...DIT_MOVES, ...DIT_PIECES].filter((name) => !open.includes(name) || toggles(name)),
@@ -71076,7 +71175,7 @@ export const main = (): number => {
     // The calls and byte loads in the order they are written, one letter each: E, L and r.
     const order = (body) =>
       [...body.matchAll(/@nish_dit_(enter|leave)\(|\bload (?:<\d+ x )?i8\b/g)]
-        .map(([, half]) => (half === undefined ? "r" : half === "enter" ? "E" : "L"))
+        .map(([, half]) => ({ enter: "E", leave: "L" })[half] ?? "r")
         .join("")
         .replace(/r+/g, "r")
     const bodies = [...text.matchAll(/^define[^\n]*@([\w.$"]+)\([\s\S]*?^\}/gm)].map(([body, name]) => [name, order(body)])
@@ -72121,7 +72220,7 @@ if (selects("realtime-bench")) {
   const [first, second] = timed.map((titles) => titles.slice(1).map((title, i) => `${titles[i]} > ${title}`))
   check(
     "realtime-bench: no row is timed after the same row in two rounds running",
-    first.length >= 2 && second.length === first.length && !first.some((pair) => second.includes(pair)),
+    first.length >= 2 && second.length === first.length && !first.some((other) => second.includes(other)),
     shown(good)
   )
 
@@ -72166,11 +72265,11 @@ if (selects("realtime-bench")) {
     shown(bad)
   )
 
-  const only = bench("--rows", fixture("good"), "--only", "server", "--quick")
+  const onlyServer = bench("--rows", fixture("good"), "--only", "server", "--quick")
   check(
     "realtime-bench: --only runs one group, and --quick reaches the row",
-    only.status === 0 && prints(only, "- Race, left: ran left quickly") && !only.stdout.includes("Counter"),
-    shown(only)
+    onlyServer.status === 0 && prints(onlyServer, "- Race, left: ran left quickly") && !onlyServer.stdout.includes("Counter"),
+    shown(onlyServer)
   )
   for (const [label, args] of [
     ["an --only that names nothing", ["--only", "nothing"]],
@@ -72179,7 +72278,7 @@ if (selects("realtime-bench")) {
     ["--rounds 0", ["--rounds", "0"]],
     ["--rounds 0 beside --quick", ["--quick", "--rounds", "0"]],
     ["a flag given twice", ["--only", "server", "--only", "counter"]],
-  ].map(([label, args, rows = fixture("good")]) => [label, ["--rows", rows, ...args]])) {
+  ].map(([flagLabel, flagArgs, rows = fixture("good")]) => [flagLabel, ["--rows", rows, ...flagArgs]])) {
     const refused = bench(...args)
     check(`realtime-bench: ${label} exits 2`, refused.status === 2 && refused.stdout === "" && !refused.stderr.includes("undefined"), shown(refused))
   }
@@ -72192,38 +72291,38 @@ if (selects("realtime-bench")) {
       page.status === 0 && prints(page, "| Isolated | files | 2 files | 2 (2 to 2) | 2 (2 to 2) | 0 | 2 files |  |"),
       shown(page)
     )
-    const broken = bench("--rows", fixture("page-errors"), "--rounds", "1")
+    const brokenRun = bench("--rows", fixture("page-errors"), "--rounds", "1")
     check(
       "realtime-bench: a row whose page throws, on its thread or in a worker, fails by name",
-      broken.status === 1 &&
+      brokenRun.status === 1 &&
         prints(
-          broken,
+          brokenRun,
           "| Fine | time | 1 ms | 1 (1 to 1) | 1 (1 to 1) | 0 | 5 ms |  |",
           "- Frame: the page threw: the frame broke",
           "- Worker: the page threw: the worker broke"
         ),
-      shown(broken)
+      shown(brokenRun)
     )
     check(
       "realtime-bench: a row whose worker does not load fails by name, whichever thread started it",
       prints(
-        broken,
+        brokenRun,
         "- Unparsable: the page logged an error: the worker ./unparsable.js did not start",
         "- No such export: the page logged an error: the worker ./no-such-export.mjs did not start",
         "- Bad import: the page logged an error: the worker ./imports-unparsable.mjs did not start",
         "- Nested: the page logged an error: the worker ./unparsable.js did not start"
       ),
-      shown(broken)
+      shown(brokenRun)
     )
     check(
       "realtime-bench: a row whose page logs an error, or that WebGPU refuses something, fails by name",
-      prints(broken, "- Logged: the page logged an error: Error: the frame broke, and was caught") &&
-        broken.stdout.includes("- Refused buffer: the page logged an error: uncaught WebGPU error: "),
-      shown(broken)
+      prints(brokenRun, "- Logged: the page logged an error: Error: the frame broke, and was caught") &&
+        brokenRun.stdout.includes("- Refused buffer: the page logged an error: uncaught WebGPU error: "),
+      shown(brokenRun)
     )
     check(
       "realtime-bench: a row whose page asks for a file that is not there fails by name",
-      broken.stdout
+      brokenRun.stdout
         .split("\n")
         .some(
           (line) =>
@@ -72231,7 +72330,7 @@ if (selects("realtime-bench")) {
             !line.includes("Failed to load resource") &&
             ["/none.png", "/a%", "/%00"].every((url) => line.includes(`the page asked for ${url}, which is not there`))
         ),
-      shown(broken)
+      shown(brokenRun)
     )
     // The second open is at its first await when the session closes, and must
     // take down the server it is about to get. A turn of the event loop between
@@ -72368,8 +72467,8 @@ if (selects("net-server-capabilities")) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
     fs.writeFileSync(path.join(dir, rel), text)
   }
-  const serves = {
-    HttpServer: [
+  const serves = [
+    ["HttpServer", [
       'import { HttpServer, HttpServerLimits } from "nish/net/http-server"',
       'import { Router, RouterLimits } from "nish/net/router"',
       "",
@@ -72383,8 +72482,8 @@ if (selects("net-server-capabilities")) {
       "  return server.connections()",
       "}",
       "",
-    ],
-    HttpHandler: [
+    ]],
+    ["HttpHandler", [
       'import { HandlerLimits, HttpHandler } from "nish/net/handler"',
       'import { Router, RouterLimits } from "nish/net/router"',
       "",
@@ -72399,9 +72498,9 @@ if (selects("net-server-capabilities")) {
       "  return handler.connections()",
       "}",
       "",
-    ],
-  }
-  for (const [name, lines] of Object.entries(serves)) {
+    ]],
+  ]
+  for (const [name, lines] of serves) {
     const served = name.toLowerCase()
     put(`${served}/node_modules/${served}/package.json`, `${JSON.stringify({ name: served, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } })}\n`)
     put(`${served}/node_modules/${served}/index.ts`, lines.join("\n"))
