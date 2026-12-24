@@ -217,6 +217,8 @@ const testSeeds = (t: Suite): void => {
   let overWall: i32 = 0
   let outside: i32 = 0
   let shaken: i32 = 0
+  let flat: i32 = 0
+  let fellOut: i32 = 0
   let late: i32 = 0
   let standing: i32 = 0
   let left: i32 = 0
@@ -237,6 +239,13 @@ const testSeeds = (t: Suite): void => {
         }
         if (ball.x < 2.0 || ball.x > 318.0) {
           outside++
+        }
+        // A path is steepened from 0.2 of the speed at the least, which is 0.196 once it is scaled back.
+        if (steps < 324 && ball.vy * ball.vy < 0.036 * (ball.vx * ball.vx + ball.vy * ball.vy)) {
+          flat++
+        }
+        if (steps === 380 && ball.y > 180.0) {
+          fellOut++
         }
       }
       if (intro.shake < 0.0 || intro.shake > 5.0) {
@@ -267,6 +276,8 @@ const testSeeds = (t: Suite): void => {
   t.eqI32("no brick of the title's wall ever breaks", titleBroken, 0)
   t.eqI32("no ball goes over the title's wall", overWall, 0)
   t.eqI32("no ball leaves by the sides", outside, 0)
+  t.eqI32("no ball skims flat along a row", flat, 0)
+  t.ok("the balls fall through the floor at the end", fellOut > SEEDS)
   t.eqI32("the shake never passes 5", shaken, 0)
   t.eqI32("the bricks are broken by 2.6 s and their pieces gone by 3.25 s", late, 0)
   t.eqI32("no lower brick is left", standing, 0)
@@ -365,6 +376,60 @@ const testSame = (t: Suite): void => {
   t.eqI32("and break the same bricks on the same steps", differ, 0)
 }
 
+/** An intro 0.25 s into the shockwave with only that, the title's wall and the background left to draw. */
+const bare = (effects: i32): BreakIntro => {
+  const intro = newBreakIntro(toI64(5))
+  runOut(intro, 288)
+  intro.effects = effects
+  intro.ballCount = 0
+  intro.chips.clear()
+  intro.sparks.clear()
+  intro.shakeX = 0.0
+  intro.shakeY = 0.0
+  for (let i: i32 = TITLE_BRICKS; i < intro.brokenAt.length; i++) {
+    intro.brokenAt[i] = 0
+  }
+  return intro
+}
+
+/** How many pixels each moving thing alone changes, in order: a ball, a brick's flash, its chips and its sparks. */
+const changedBy = (effects: i32): i32[] => {
+  const intro = bare(effects)
+  const none = frameOf(intro)
+  const counts: i32[] = []
+  intro.ballCount = 1
+  counts.push(differing(frameOf(intro), none))
+  intro.ballCount = 0
+  intro.brokenAt[200] = 288
+  counts.push(differing(frameOf(intro), none))
+  intro.brokenAt[200] = 0
+  const full = newBreakIntro(toI64(5))
+  runOut(full, 288)
+  intro.chips = full.chips
+  counts.push(differing(frameOf(intro), none))
+  intro.chips = newBreakIntro(toI64(5)).chips
+  intro.sparks = full.sparks
+  counts.push(differing(frameOf(intro), none))
+  return counts
+}
+
+/** What each effects setting draws: low keeps the balls, flashes, chips and ring, and drops the glows, trails and sparks. */
+const testEffects = (t: Suite): void => {
+  const low = changedBy(0)
+  const high = changedBy(1)
+  t.ok("a ball at low effects is a disc and no more", low[0] > 0 && low[0] <= 36)
+  t.ok("and glows with a streak at high", high[0] > 100)
+  t.ok("a broken brick at low effects flashes in its own cell", low[1] > 0 && low[1] <= 20 * 8)
+  t.ok("and glows past it at high", high[1] > 20 * 8)
+  t.ok("chips fly at low effects", low[2] > 0)
+  t.ok("and at high", high[2] > 0)
+  t.eqI32("no spark is drawn at low effects", low[3], 0)
+  t.ok("sparks fly at high", high[3] > 0)
+  // The shockwave has gone 140 units from (150, 178), so it crosses this row at x 249 and has left x 200 behind.
+  const pixels = frameOf(bare(0)).pixelData()
+  t.ok("the shockwave is drawn at low effects", pixels[79 * 320 + 249] !== pixels[79 * 320 + 200])
+}
+
 /** Every size of framebuffer, at both effects settings, through a whole run; and steps past the end. */
 const testDraw = (t: Suite): void => {
   const tiny = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
@@ -400,6 +465,7 @@ export const main = (): number => {
   testSeeds(t)
   testSounds(t)
   testSame(t)
+  testEffects(t)
   testDraw(t)
   return t.done()
 }

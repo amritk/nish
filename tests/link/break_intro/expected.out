@@ -22,6 +22,8 @@ PASS  and leave some for it
 PASS  no brick of the title's wall ever breaks
 PASS  no ball goes over the title's wall
 PASS  no ball leaves by the sides
+PASS  no ball skims flat along a row
+PASS  the balls fall through the floor at the end
 PASS  the shake never passes 5
 PASS  the bricks are broken by 2.6 s and their pieces gone by 3.25 s
 PASS  no lower brick is left
@@ -42,9 +44,18 @@ PASS  another seed draws others
 PASS  the shake moves the title's wall
 PASS  low effects leave it still
 PASS  and break the same bricks on the same steps
+PASS  a ball at low effects is a disc and no more
+PASS  and glows with a streak at high
+PASS  a broken brick at low effects flashes in its own cell
+PASS  and glows past it at high
+PASS  chips fly at low effects
+PASS  and at high
+PASS  no spark is drawn at low effects
+PASS  sparks fly at high
+PASS  the shockwave is drawn at low effects
 PASS  a whole run draws at 1 by 1, 3 by 200, empty and 960 by 540 without a panic
 PASS  the intro reaches its end
 PASS  a step past the end is still done
 PASS  and asks for no sound
 PASS  and holds the last frame
-break-intro: 49 passed, 0 failed, 0 skipped
+break-intro: 60 passed, 0 failed, 0 skipped
