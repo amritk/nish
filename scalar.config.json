@@ -153,6 +153,16 @@
                   ]
                 }
               },
+              "/dynamic-dispatch": {
+                "type": "page",
+                "title": "Dynamic dispatch",
+                "filepath": "docs/guide/language/dynamic-dispatch.md",
+                "head": {
+                  "title": "Dynamic dispatch · Nish",
+                  "meta": [{ "property": "og:title", "content": "Dynamic dispatch" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/language/dynamic-dispatch" }]
+                }
+              },
               "/destructuring": {
                 "type": "page",
                 "title": "Destructuring",

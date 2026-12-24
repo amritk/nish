@@ -151,6 +151,7 @@ To try a program of your own without installing anything, open
   [functions](language/functions.md), [control flow](language/control-flow.md),
   [arrays and strings](language/arrays-and-strings.md),
   [classes and interfaces](language/classes-and-interfaces.md),
+  [dynamic dispatch](language/dynamic-dispatch.md),
   [destructuring](language/destructuring.md),
   [discriminated unions](language/unions.md),
   [errors and `Result`](language/errors.md),

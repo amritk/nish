@@ -452,6 +452,9 @@ interface Shape {
 export const measure = (s: Shape): i32 => s.area();
 ```
 
+When the class is only known at run time, write `Dyn<Shape>` instead of
+`Shape`: see [Dynamic dispatch](dynamic-dispatch.md).
+
 A signature is plain: no `get`/`set`, `static`, `readonly`, `?` or type
 parameters of its own. `nish --emit-ts` prints it unchanged, since it is
 already TypeScript.
@@ -459,7 +462,7 @@ already TypeScript.
 ## Why there is no inheritance
 
 `class B extends A` and `super` are refused in every form. Without
-inheritance, a method call always names exactly one function, so the
+inheritance, a method call on a class names exactly one function, so the
 compiler calls it directly — or inlines it — and an object needs no vtable
 or type tag. It also means no hidden behaviour: what a method does is
 written in its own class.
@@ -471,6 +474,8 @@ What `extends` usually buys you has a direct replacement:
 - **Shared behaviour** — a top-level function over the interface, like
   `area` above, or a method signature each class defines, called through
   `<T extends Shape>`.
+- **One variable that may hold any of several classes** —
+  [`Dyn<Shape>`](dynamic-dispatch.md), which picks the method at run time.
 - **Shared code with a different type inside** — a generic class or function;
   see [Generics](generics.md).
 

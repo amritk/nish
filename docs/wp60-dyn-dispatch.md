@@ -32,6 +32,16 @@ since WP51, an array of function references indexed by `kind`.
 > NL2908, a code of its own rather than a widened NL2556. Where this note says
 > NL2048, NL2774, NL2778, NL2780 or NL2556 for a stage 1 refusal, read those.
 
+> **As shipped, stage 2.** The codes are the next free ones when it landed:
+> the escape join is NL2926 (for NL2771), a `Dyn<I>` across C or a host
+> signature NL2924 (NL2772), a class that does not declare `implements I`
+> NL2921 (NL2773), `Dyn` of an interface with no method NL2920 and of anything
+> but one type argument NL2919 (both NL2775), a conversion from a plain `I` or
+> to another interface's `Dyn` NL2922 (NL2776), a stored `Dyn<I>` NL2923
+> (NL2779) and the wide set NL9031 (NL9020). A field read through a `Dyn<I>` is
+> NL2925, which this note did not propose. Where this note says one of the
+> bracketed numbers, read the other. What else differs is in §9, stage 2.
+
 This note asks whether Nish can admit the thing those programs are spelling —
 a value whose static type is an interface with methods, and a call that runs
 the method of whichever class the value holds — without paying what dynamic
@@ -1622,6 +1632,30 @@ widening); NL2048 is retired.
 
 **Stage 2: `Dyn<I>` in locals, parameters, returns and calls. Gated on the
 stage 2 gate (§8).**
+
+As shipped, the codes are those the head of this note lists, and six things
+differ from the design or settle what it left open:
+
+- **A set of one in a program that converts several classes keeps the pair.**
+  A tag is a class's number among all the classes the program converts to that
+  interface, and the set a dispatcher switches over is its place's own. When
+  the program converts one class to `Dyn<I>`, there is no tag, no dispatcher,
+  and the call is direct, as §2.3 says. When it converts several and one class
+  reaches a place, the value there is still the pair and the call goes to a
+  dispatcher with one arm, which holds the direct call.
+- **A store the pass does not follow widens the place** to every class the
+  program converts to that interface. It never narrows it, so the cost is a
+  longer `switch`, and the debug tag check is the backstop.
+- **The escape join has its own last clause**, the question §2.5 left open: the
+  remedy names the keeping method called on its own class, or that class kept
+  out of the `Dyn` the call reads.
+- **The dispatcher is recorded as a method of its interface**, with the `Dyn`
+  as `this`, so every pass that numbers a method's receiver and arguments
+  numbers a dispatcher's the same way.
+- **A parameter is one `{ i32, %struct.I* }`**, as a return is, where §2.3's
+  table has two parameters.
+- **`Dyn<I> | null` is refused** until stage 3, which lists it, so tag 0 names
+  nothing yet.
 
 - Rule: `nish:dyn`, the conversion, the call, `===`; per-place sets, one
   dispatcher per (module, set, method); the escape-join refusal; the debug tag

@@ -3728,7 +3728,7 @@ class Point {
   (`reject_cls_super`). A class is never a subtype of another class, so
   a method call names exactly one symbol unless its receiver is a
   [`Dyn<I>`](#dynamic-dispatch-dyni), whose call is a switch on a tag over
-  the classes the program converts to it, never a vtable. The widening `extends` used to provide is
+  the classes that reach it, never a vtable. The widening `extends` used to provide is
   `implements`, below: repeat the fields you were going to inherit as the
   class's first fields and name an interface that declares them. Shared
   behaviour is a free function over that interface.
@@ -7750,26 +7750,48 @@ areaOf(s);
   `tests/link/dyn_not_implemented`).
 - **A call is one switch on the tag.** `s.area()` calls
   `$dyn.<n>.Shape.area.<k>`, a dispatcher that switches on the tag with a
-  direct call of each member's `area` and the last member as its `default`
+  direct call of each class's `area` and the last class as its `default`
   arm, so LLVM can inline each arm as it does a direct call
   (`tests/cases/dyn_call`, `dyn_return`, `tests/link/dyn_imported_iface`).
-  The members are the classes the program converts to `Dyn<Shape>`, not
-  every class that implements it. A program that converts only `Square` has
-  a set of one: `Dyn<Shape>` is then `%struct.Square*` with no tag, and the
-  call is the direct call of `@Square.area`, byte for byte the IR of the
-  program that names `Square` (`dyn_set_of_one`, `dyn_set_of_one_direct`).
-  A set past eight members is warning NL9017, a choice at run time where a
-  direct call makes none (`tests/wordings/nl9017_dyn_wide_set`). Under
-  `--profile debug` each dispatcher first checks the tag is one of its set's
-  and panics with `` a `Dyn<Shape>` holds a class outside its place's set ``
-  otherwise; the speed profile emits no check (`tests/run.js`, "dyn_debug").
+  A method call on a class instance is still a direct call, `Dyn` elsewhere or
+  not (`dyn_member_direct`).
+- **The set is the place's.** The classes a dispatcher switches over are the
+  ones the program puts in the value it is called on, not every class that
+  implements the interface: a local holds what its initialiser and its
+  assignments give it, a parameter what the calls pass, a return what the body
+  returns (`dyn_places`, `dyn_places_members`, `tests/run.js` "dyn_modules").
+  Where the value came by a way the compiler does not follow (a `Result`'s
+  `value`, an `await`, a parameter of a function also used as a value), the set
+  is every class the program converts to `Dyn<Shape>` (`dyn_unfollowed`,
+  `dyn_async`), and one function body that serves two function arguments takes
+  the classes of both (`dyn_shared_instance`).
+- **A program that converts one class pays nothing.** When `Square` is the only
+  class converted to `Dyn<Shape>`, `Dyn<Shape>` is `%struct.Square*` with no
+  tag, and the call is the direct call of `@Square.area`, byte for byte the IR
+  of the program that names `Square` (`dyn_set_of_one`,
+  `dyn_set_of_one_direct`, `dyn_eq_one`). A place with one class in a program
+  that converts several has a dispatcher with one arm and no `switch`.
+- **More than eight classes at one call is warning NL9031**, a choice at run
+  time where a direct call makes none (`tests/wordings/nl9031_dyn_wide_set`).
+- **The debug profile checks the tag.** Under `--profile debug` each dispatcher
+  first checks that the tag is one of its set's and panics with
+  `` a `Dyn<Shape>` holds a class outside its place's set `` otherwise. No
+  program should reach it; the speed profile emits no check (`tests/run.js`,
+  "dyn_debug").
 - **`===` is identity**: two `Dyn<Shape>` values are equal when they hold
   the same object; the tag follows from the object (`dyn_eq`).
 - **The arena sees every member.** An argument the dispatcher hands on is
   kept wherever one member keeps it, so a loop that passes a fresh object to
   a `Dyn` call stays on the stack only when no member of the set keeps it
-  (`dyn_escape_a`, `dyn_escape_c`); when one does, the call is NL2736, naming
-  the member that keeps it (`reject_dyn_escape_join`).
+  (`dyn_escape_a`, `dyn_escape_c`, `dyn_escape_elsewhere`). When one member
+  keeps it and another does not, the call would allocate for both, so it is
+  refused:
+  `` this call of `read` through `Dyn<Reader>` can reach `Keeps.read`, which keeps `p`, and `Reads.read`, which does not, so whichever class runs, the call would allocate `p` in the arena; ... ``
+  (NL2926; `reject_dyn_escape_join`, `tests/link/dyn_escape_join`). When every
+  member keeps it, the call compiles and the object is in the arena, as for a
+  direct call (`dyn_argument_kept`; `dyn_receiver_kept` for the receiver).
+- **A task cannot be given one**: `spawn` refuses a `Dyn` argument as it does
+  any object of the spawner's region (`reject_dyn_spawn`).
 - **`Dyn<I>` takes one interface that declares a method.** Any other
   argument count is
   `` `Dyn` takes exactly one type argument, an interface that declares a method, e.g. `Dyn<Shape>` ``
@@ -10828,6 +10850,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:async`](reference/nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](reference/nish-simd.md) | sixteen-byte vectors |
 | [`nish:panic`](reference/nish-panic.md) | a panic for misuse, allowed by default |
+| [`nish:dyn`](reference/nish-dyn.md) | `Dyn<I>`, a class instance chosen at run time |
 
 **[`nish:fs`](reference/nish-fs.md)** exports `readFileSync`,
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
