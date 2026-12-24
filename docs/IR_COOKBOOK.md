@@ -17102,8 +17102,15 @@ import is called, the module holds `at + n` against the array's length.
 Both are zero-extended and added in `i64`, so `at = 0xFFFFFFF0, n = 0x20`
 sums to `0x100000010` and fails, where a 32-bit sum would wrap to 16 and pass
 (`docs/security/wasm-host.md`, WH-1). A failure is a `panic` with the
-message naming the parameters; the operand is then the array's data pointer,
-which the loader turns into an index into its whole-memory view.
+message naming the parameters.
+
+This is a two-memory module, the default, so the program's call reaches the
+import through `__wrap_scale`: it hands the page an address in memory 1, the
+exported `memory`, which the loader turns into an index into its view of all of
+it. A window in module storage is lent where the storage's copy already lies;
+any other is copied into the exchange area before the import runs and copied
+back after it. Compiled with `--memories 1` there is no wrapper, and
+the operand is the array's own data pointer.
 
 The host module, [`docs/cookbook/host/scale.ts`](cookbook/host/scale.ts), is
 the page's: `scale(xs, at, n)` doubles the `n` elements of `xs` from `at`.
