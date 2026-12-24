@@ -3,7 +3,7 @@
 // 1.3 on the third, with the RSA-2048 pair HttpArena mounts, HTTP/2 over TLS
 // and HTTP/3 on the fourth, under the same pair, and a WebSocket echo on the
 // main port's `/ws`, under
-// `nish/net/prefork` with one worker a core, each pinned to its CPU, the
+// `nish/net/prefork` with one worker a core, none pinned to a CPU, the
 // kernel's hash spreading every port's connections over all of them.
 // Every body is built for its request: nothing is precomputed or cached by
 // URL, as HttpArena's standard mode asks. See README.md for the routes.
@@ -39,7 +39,7 @@ import { TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 } from "nish/net/tls/codec"
 import { WS_CLOSE_INTERNAL_ERROR, WS_CLOSE_NORMAL, WS_OP_CONTINUATION } from "nish/net/websocket"
 import { Secret, wipe } from "nish:secret"
 import { netLocalPort, tcpListenFlags, udpBind } from "nish:net"
-import { availableParallelism, getenv, platform, setCpuAffinity, signalFd } from "nish:process"
+import { getenv, signalFd } from "nish:process"
 import { ArenaDb } from "./db"
 
 // The routes, in the order they are added.
@@ -859,8 +859,8 @@ const arenaArg = (args: string[], k: i32, fallback: string): string =>
  * `MIN_SLOTS` each and HTTP/3 `H3_SLOTS`. With more than one
  * worker, `nish/net/prefork` binds one `SO_REUSEPORT` listener a
  * worker on the main port (the h2c port when the main port is -1); the other ports are
- * plain `SO_REUSEPORT` sockets each worker binds itself. On Linux worker `k`
- * pins itself to CPU `k`, and more workers than CPUs are refused. A certificate or key
+ * plain `SO_REUSEPORT` sockets each worker binds itself. No worker
+ * is pinned to a CPU. A certificate or key
  * that cannot be read or parsed leaves both TLS ports unbound, logged, and the
  * rest served; HTTP/3 alone is left off, logged, when its keys cannot be
  * drawn. Each serving process calls `listening(worker, port, h2cPort,
@@ -904,23 +904,13 @@ export const arenaMain = (
     config.listenHost = host
     config.listenBacklog = BACKLOG
     config.listenFlags = NODELAY
-    // `config.pin` would also steer by CPU: a client's connections arrive on the
-    // CPUs its own packets do, which can be fewer than the workers, and whole
-    // workers sat idle. `config.steer` turns that off, but the released compiler
-    // nish.dockerfile installs has no such field, so each worker pins itself.
-    const pin: boolean = platform === "linux"
-    const cpus: i32 = pin && preforkIndex(args) < 0 ? availableParallelism() : workers
-    if (workers > cpus) {
-      console.log(`${workers} workers on ${cpus} CPUs: each needs its own`)
-      return 1
-    }
+    // No worker is pinned. A pinned worker whose CPU another process is using
+    // waits for it while other CPUs sit idle: beside a load generator on the same
+    // CPUs that cost request rate, and tail latency at 40,000 requests a second.
+    // `config.pin` would also steer by CPU, which leaves whole workers idle.
     worker = preforkWith(args, config)
     if (worker < 0) {
       return worker === -1 ? 0 : 1
-    }
-    const pinned: i32 = pin ? setCpuAffinity(worker) : 0
-    if (pinned < 0) {
-      console.log(`worker ${worker} runs unpinned (${pinned})`)
     }
     listener = preforkListener(args)
   } else {
