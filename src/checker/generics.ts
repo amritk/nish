@@ -3072,17 +3072,18 @@ const regionFunctionMessage = (name: string, rest: string): string =>
  * What to do about `name`, bound to `fn`, instead of using it in a region
  * arrow. Only a direct call has a fix, and only where its answer is copied
  * into the region: region memory may not keep outer memory. A nested arrow is
- * told of none, because the arrow around it cannot call `name` either, and nor
- * is a generic function's, because the diagnostic stands for every
- * instantiation and another's answer may not be copied.
+ * told of none, because the arrow around it cannot call `name` either. Nor is a
+ * generic function's: `fn` is this instantiation's, so an answer written `T`
+ * cannot be told from one written `i32`, and the diagnostic stands for every
+ * instantiation, where another `T` may not be copied.
  */
 const regionFunctionRemedy = (ctx: CheckContext, name: string, fn: FunctionSig, called: boolean): string => {
   const answer = ctx.table.baseOf(fn.returnType)
   const copied = isNumeric(answer) || answer === T_BOOL || ctx.table.isEnum(answer)
   return called && copied && ctx.arrowFns.length === 1 && ctx.typeBindings.size() === 0
     ? `a call of \`${name}\` can be made outside the arrow instead, when its arguments exist there and it makes no ` +
-        "child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument; any other use of " +
-        `\`${name}\` has to stay outside the arrow`
+        "child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument, in one object with whatever " +
+        `is handed in there already; any other use of \`${name}\` has to stay outside the arrow`
     : `whatever uses \`${name}\` has to be done in the function it belongs to, outside the arrow`
 }
 

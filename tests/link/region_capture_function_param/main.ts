@@ -4,6 +4,7 @@
 // fix, which `tests/link/region_capture_function_param_fixes` compiles: every
 // other use, and every use in a nested arrow, is told there is none.
 import { child, childWith, enter, enterWith, region, regionWith } from "nish:region"
+import { Secret, expose, secret, wipe } from "nish:secret"
 
 class Item {
   size: i32
@@ -100,6 +101,16 @@ const values = (size: i32, f: (n: i32) => i32): void => {
   }
 }
 
+// An arrow given to `expose` captures nothing either, and keeps its own message.
+const bytes = (): u8[] => [1, 2]
+const exposed = (key: Secret<u8[]>, f: (n: i32) => i32): void => {
+  const a = expose(key, (b: u8[]): i32 => f(b.length))
+  const c = expose(key, (b: u8[]): i32 => {
+    f++
+    return b.length
+  })
+}
+
 export const main = (): void => {
   called(twice)
   copied(even, paint)
@@ -109,4 +120,7 @@ export const main = (): void => {
   generic(twice)
   generic(word)
   values(1, twice)
+  const key = secret(bytes())
+  exposed(key, twice)
+  wipe(key)
 }

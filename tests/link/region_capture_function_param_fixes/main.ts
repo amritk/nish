@@ -3,7 +3,7 @@
 // arrow, and its answer handed in as `regionWith`'s or `enterWith`'s argument.
 // Each answer the message covers, a number, a `boolean` and an `enum`, is kept
 // in the region, which is what refuses any other type.
-import { enter, enterWith, free, regionWith } from "nish:region"
+import { enter, enterWith, free, region, regionWith } from "nish:region"
 import { write } from "nish:io"
 import { Color, isBig, paint, twice } from "./answers"
 
@@ -27,6 +27,16 @@ class Flag {
   on: boolean
   constructor(on: boolean) {
     this.on = on
+  }
+}
+
+/** What `together` hands in: a value the arrow took already, and the answer. */
+class Both {
+  name: string
+  size: i32
+  constructor(name: string, size: i32) {
+    this.name = name
+    this.size = size
   }
 }
 
@@ -63,10 +73,31 @@ const throughEnter = (n: i32, size: (n: i32) => i32, test: (n: i32) => boolean, 
   free(item)
 }
 
+/** The one argument is taken by `name`, so the answer goes in with it. */
+const together = (name: string, size: (n: i32) => i32): void => {
+  const item = regionWith(new Both(name, size(name.length)), (both: Both): Item => new Item(both.size + both.name.length))
+  write(`together ${enter(item, (root: Item): i32 => root.size)}\n`)
+  free(item)
+}
+
+/** A local of the arrow's own that has a function parameter's name is assigned as any local is. */
+const shadowed = (size: (n: i32) => i32): void => {
+  const item = region((): Item => {
+    let size = 0
+    size++
+    size = size + 1
+    return new Item(size)
+  })
+  write(`shadowed ${enter(item, (root: Item): i32 => root.size)} ${size(1)}\n`)
+  free(item)
+}
+
 export const main = (): i32 => {
   throughRegion(21, twice, isBig, paint)
   throughRegion(3, twice, isBig, paint)
   throughEnter(21, twice, isBig, paint)
   throughEnter(3, twice, isBig, paint)
+  together("four", twice)
+  shadowed(twice)
   return 0
 }
