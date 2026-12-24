@@ -8781,11 +8781,11 @@ forces it on.
 ### Link time
 
 Seconds for `nish --link --profile speed` of `tests/link/net_relay_f64`, 5
-interleaved rounds with the order changed each round, median (min to max). Cold starts
-with an empty runtime cache; warm has the runtime's objects cached. Intel Xeon
-at 2.30GHz (`lscpu` names no model number), 4 CPUs in a shared container, all
-four used by the link and so not pinned; clang and lld 18.1.3. Every binary
-gave the expected output and exit code:
+interleaved rounds with the order changed each round, median (min to max). Cold
+starts with an empty runtime cache; warm has the runtime's objects cached.
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs in a shared container, not pinned
+because a link uses all four; clang and lld 18.1.3. Every binary gave the
+expected output and exit code:
 
 | side | cold s | warm s | binary, bytes |
 | --- | ---: | ---: | ---: |
@@ -8832,10 +8832,11 @@ One pass of each gate for each side, in the same container:
 
 ### Where the instructions go
 
-Cachegrind instructions for the whole program, then for the function that moved
-most, on unstripped builds. 0 means the function was inlined away:
+Cachegrind instructions for the whole program, then for one function that carries
+a large part of the change, on unstripped builds. 0 means the function was
+inlined away:
 
-| program | side | whole program, `main` | whole program, side | what moved | `main` | side |
+| program | side | whole program, `main` | whole program, side | function | `main` | side |
 | --- | --- | ---: | ---: | --- | ---: | ---: |
 | `builder-loop` | native | 62,358,936 | 98,385,308 (+57.8%) | `nish_str_from_i32` | 0 | 16,286,151 |
 | `std-date` | native | 141,710,238 | 197,522,021 (+39.4%) | `nish_str_from_i32` | 0 | 31,744,000 |
