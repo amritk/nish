@@ -1528,10 +1528,12 @@ case "$profile" in
     # every value through memory 1. Linked with one, its exports would lend
     # into a memory the page does not read, so
     # the link refuses. A module compiled without the flag and linked with it
-    # is warned about, not refused: its loader was written for one memory and
-    # reads a returned value's address in memory 1, so the page gets wrong
-    # bytes but still cannot reach memory 0, and a module whose exports return
-    # no array or string links and runs as before.
+    # is warned about, not refused: its loader was written for one memory, so
+    # it reads a returned value's address in memory 1, and it writes an array
+    # argument there for an export that reads memory 0 (or throws, where the
+    # link left out the arena it calls). The page gets wrong answers but still
+    # cannot reach memory 0, and a module whose exports neither take nor return
+    # an array or a string links and runs as before.
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         *.ll)
@@ -1541,7 +1543,7 @@ case "$profile" in
               exit 2
             fi
           elif [ "$wasm_memories" = 2 ] && grep -q '^define ' "$i"; then
-            echo "warning: $i was compiled for one memory but is linked with two: the values its exports return will not cross to the page; compile it with --target wasm32 (or --memories 2), or link it with --memories 1" >&2
+            echo "warning: $i was compiled for one memory but is linked with two: the arrays its exports take, and the arrays and strings they return, will not cross between it and the page; compile it with --target wasm32 (or --memories 2), or link it with --memories 1" >&2
           fi ;;
       esac
     done

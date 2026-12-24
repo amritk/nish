@@ -1906,14 +1906,20 @@ export const WASM_THREADS_CODE_FLAGS = [
  * loader is 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight
  * module-storage views and the two host imports that take a string.
  *
+ * tests/wasm-memories/encoded.ts is the row of a program over a standard module
+ * (`modules`: one `.ll` each, linked together, WP59 S3, measured 2026-12-24). Its
+ * one export takes and returns a number, while `nish/base64` exports functions
+ * over strings and arrays, which the page never sees, so no crossing helper may be
+ * linked for them.
+ *
  * A row's own `wasm`, `loader` and `inline` are of the `--memories 1` build, the
  * Safari fallback (WP59 S3). Its `two` holds the same three files of the default
  * two-memory build a page ships, compiled and linked with no `--memories`,
  * measured 2026-12-21 at the bytes each ceiling states. The `.wasm` grows by the
  * runtime's crossing entry points (WASM_TWO_MEMORY_OVERHEAD below), the loader by
  * the copies through memory 1 (raw, over the row's one-memory ceiling: add 0,
- * results -7, arrays +704, label +750, the wasm-arena client +381), and the inline
- * module by the larger `.wasm` it carries. `crosses` says whether a string, an
+ * results -7, arrays +704, label +750, encoded 0, the wasm-arena client +381), and
+ * the inline module by the larger `.wasm` it carries. `crosses` says whether a string, an
  * array or module storage crosses to the page, which picks the overhead ceiling
  * below: stated here, not read from the link, so that a link that wrongly takes in
  * the crossing runtime fails.
@@ -1961,6 +1967,16 @@ export const WASM_HOST_SIZE_BUDGETS = [
     two: { wasm: [14191, 12451, 11811], loader: [4306, 1692, 1474], inline: [49832, 16627, 14425] },
   },
   {
+    src: "tests/wasm-memories/encoded.ts",
+    modules: true,
+    crosses: false,
+    runtime: false,
+    wasm: [699, 460, 436],
+    loader: [1660, 736, 623],
+    inline: [2227, 691, 631],
+    two: { wasm: [1161, 700, 663], loader: [1660, 736, 623], inline: [3628, 988, 895] },
+  },
+  {
     src: "examples/wasm-arena/client.ts",
     host: "examples/wasm-arena/host.ts",
     crosses: true,
@@ -1983,9 +1999,10 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * exchange allocator, nish_alloc_array_from, nish_export_out, nish_string_out,
  * nish_mirror_in and the host-import text path. Measured at this commit's
  * two-memory link, raw `.wasm` bytes over the `--memories 1` build: add +309,
- * results +309, arrays +1492, label +1145, wasm-arena client +2127. The owner
- * accepted this ceiling for a module that crosses values (#1953, 2026-12-22):
- * shrink the crossing to fit it, and raise it only on a new decision there.
+ * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +2127.
+ * The owner accepted this ceiling for a module that crosses values (#1953,
+ * 2026-12-22): shrink the crossing to fit it, and raise it only on a new decision
+ * there.
  */
 export const WASM_TWO_MEMORY_OVERHEAD = 2200
 

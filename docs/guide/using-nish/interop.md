@@ -148,8 +148,8 @@ profile instead. It exports your exported functions, `memory`, and the
 runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
-others), and has the arena's without naming the runtime when an export takes or
-returns a string or an array, or takes a ranged integer. The
+others), and one whose loader calls the arena's entry points has those without
+naming the runtime. The
 one-memory module (`--memories 1`, below) is smaller than the `wasm` profile's
 (`examples/arrays.ts`: 3,148 bytes down to 2,249); the default two-memory
 module carries the code that copies each value across memories, about 1.5 KB
@@ -204,7 +204,8 @@ refuses IR compiled for two memories with exit 2 when it is asked for one
 the IR: IR compiled for one memory, such as the `stats.ll` a host
 `--emit-dts` compile writes above, links one, with no warning, and a link
 that asks for two with `--memories 2` or `NISH_WASM_MEMORIES=2` warns
-about it.
+about it: neither an array argument nor a returned array or string crosses
+between that module and the page.
 The stack is a fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`,
 `build.sh` runs `wasm-opt -Oz --strip-target-features` on the module (`-O2`
 under `--opt speed`, below; `examples/arrays.ts`, one memory: 2,249 bytes

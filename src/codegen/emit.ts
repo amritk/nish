@@ -414,6 +414,10 @@ const lentElemSize = (table: TypeTable, t: i32): i32 => {
   }
 }
 
+/** Whether `t` is an array the page has no typed array for (`boolean[]`, `string[]`). */
+const unviewable = (table: TypeTable, t: i32): boolean =>
+  table.kindOf(t) === K_ARRAY && lentElemSize(table, t) === 0
+
 export class Emitter {
   program: CheckedProgram
   table: TypeTable
@@ -2014,22 +2018,49 @@ export class Emitter {
   }
 
   /**
+   * WP59 S3: whether the loader lists `sig`: a function the build describes to
+   * its host (`FunctionSig.described`: the root package's own, so no std or
+   * dependency function) that is an external symbol (every one under
+   * `--no-strict-exports`: `privateAbi`), as `externalFunctions` in
+   * `src/interop/abi.ts` lists them.
+   */
+  listedToPage(sig: FunctionSig): boolean {
+    return sig.described && !privateAbi(this.opts, sig.exported)
+  }
+
+  /**
+   * WP59 S3: whether the loader may carry `sig` to the page. A string argument
+   * or an array the page has no typed array for keeps a function off the
+   * bridge (`wasmSkipReason` in `src/interop/wasm.ts`), so none of its values
+   * cross. This may let through a signature the loader skips (a class), which
+   * costs only its helpers' bytes; it must never stop one the loader carries,
+   * which would break the page.
+   */
+  bridgesPage(sig: FunctionSig): boolean {
+    const { table } = this
+    return (
+      this.listedToPage(sig) &&
+      !sig.paramTypes.some((type) => type === T_STRING || unviewable(table, type)) &&
+      !unviewable(table, sig.returnType)
+    )
+  }
+
+  /**
    * WP59 S3: the runtime's crossing helpers the loader calls for this module's
    * exports, which `scripts/build.sh` exports and no others, so a module whose
    * exports take and return only numbers links none of their code: a typed
    * array argument is copied in (`nish_alloc_array_from`) and back
    * (`nish_export_out`), a typed array result copied out (`nish_export_out`)
-   * and a string result too (`nish_string_out`). The same signatures the
-   * loader reads (every function under `--no-strict-exports`: `privateAbi`;
-   * `wasmReturned`, `arrayIn` in `src/interop/wasm.ts`); a
-   * signature the loader skips only costs its helper's bytes.
+   * and a string result too (`nish_string_out`). Only what the loader bridges
+   * counts (`bridgesPage`): a std module's own exports name no helper in a
+   * page that imports it.
    */
   crossingHelpers(): string[] {
     let argIn = false
     let arrayOut = false
     let stringOut = false
     for (const sig of this.program.functions) {
-      if (privateAbi(this.opts, sig.exported) || !sig.definedIn(this.program.source) || sig.foreign()) {
+      if (!this.bridgesPage(sig)) {
         continue
       }
       for (const type of sig.paramTypes) {
@@ -2071,25 +2102,24 @@ export class Emitter {
    * calls the runtime, which links it as one that is named.
    */
   exportTakesRange(): boolean {
-    const { opts, table, program } = this
-    const source = program.source
-    return program.functions.some(
-      (sig) =>
-        !privateAbi(opts, sig.exported) && sig.definedIn(source) && !sig.foreign() && takesRange(table, sig)
-    )
+    for (const sig of this.program.functions) {
+      if (this.listedToPage(sig) && takesRange(this.table, sig)) {
+        return true
+      }
+    }
+    return false
   }
 
   /**
    * WP59 S2: an export that hands the page a string or a typed array names
-   * the value to the runtime as it returns (as does any function the loader
-   * describes, `privateAbi`), so `nish_string_out` and
-   * `nish_export_out` copy out that value and refuse any other pointer the
-   * page passes them. Only in a page module over two memories (`crossesPage`),
+   * the value to the runtime as it returns (`bridgesPage`), so
+   * `nish_string_out` and `nish_export_out` copy out that value and refuse any
+   * other pointer the page passes them. Only in a page module over two memories (`crossesPage`),
    * whose runtime is `runtime-wasm.c`. It comes after a `tail`
    * call, which only hints the call may be the last.
    */
   lendResult(sig: FunctionSig, type: i32, result: string): void {
-    if (privateAbi(this.opts, sig.exported) || !crossesPage(this.opts)) {
+    if (!crossesPage(this.opts) || !this.bridgesPage(sig)) {
       return
     }
     let elem = 0

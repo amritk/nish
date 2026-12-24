@@ -542,8 +542,11 @@ Module size, bytes of `.wasm`:
 A module that crosses no value (graph.ts exports no storage to the page
 and takes and returns numbers) links only the page helpers and memory 1's
 declaration, +545 bytes, inside the +1 KiB budget. The `wasm-size` rows of
-`tests/run.js` measure +309 for each of the two others of that kind, add and
-results. A module that crosses values links the exchange area, the lend
+`tests/run.js` measure +309 for add and for results, and +462 for encoded,
+whose number export calls `nish/base64`. A standard module's own string and
+array functions link none of the crossing runtime: the compiler marks its
+helpers only for the exports the loader carries to the page (before that rule,
+encoded was +1,456). A module that crosses values links the exchange area, the lend
 records, the mirror copies and the host-import wrappers: the sweep, which
 wraps one host import, is +1,402, and the `wasm-size` rows measure +1,145
 (label), +1,492 (arrays) and +2,127 (the wasm-arena client, which crosses

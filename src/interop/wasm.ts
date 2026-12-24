@@ -178,7 +178,8 @@ const wasmCrosses = (table: TypeTable, t: i32, position: i32): boolean =>
  * argument stopped it rather than the blanket sentence this used to be (and
  * that the N-API shim still writes for its own skips). `--emit-dts` writes it
  * as a comment and the loader omits exactly the same functions, because both
- * ask this.
+ * ask this. A type this starts to carry must also pass `Emitter.bridgesPage`,
+ * or a two-memory module lacks the helper the loader calls (WP59 S3).
  */
 export const wasmSkipReason = (table: TypeTable, sig: FunctionSig, vectored: StringSet): string => {
   if (sig.name === "main") {

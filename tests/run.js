@@ -48345,7 +48345,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         markedPlain.status === 2 &&
           markedPlain.stderr.includes("compile it with --memories 1, or link it with --profile wasm-host and the same setting") &&
           plainMarked.status === 0 &&
-          plainMarked.stderr.includes("the values its exports return will not cross to the page"),
+          plainMarked.stderr.includes("the arrays its exports take, and the arrays and strings they return, will not cross between it and the page"),
         `${shown(markedPlain)}\n${shown(plainMarked)}`
       )
     }
@@ -49291,19 +49291,38 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         "const { loadSync } = await import(`./${stem}.mjs`)",
         "const host = { tick: (n) => n + 1 }",
         "const page = loadSync(readFileSync(new URL(`./${stem}.wasm`, import.meta.url)), { host })",
-        "const given = args.map((a) => (a.startsWith('[') ? new Uint8Array(JSON.parse(a)) : Number(a)))",
+        "const given = args.map((a) => (a.startsWith('[') ? new Uint8Array(JSON.parse(a)) : a.startsWith('i32[') ? new Int32Array(JSON.parse(a.slice(3))) : Number(a)))",
         "// Twice: the second call runs on the arena the first one released.",
         "const answers = [page[name](...given), page[name](...given)]",
         "console.log(JSON.stringify(answers.map((v) => (ArrayBuffer.isView(v) ? [...v] : v))))",
         "",
       ].join("\n")
     )
-    for (const [stem, source, call, want, arena, flags = []] of [
-      ["text", 'export const greet = (): string => "hello"\n', ["greet"], '["hello","hello"]', true],
-      ["bytes", "export const first = (xs: u8[]): i32 => (xs.length > 0 ? toI32(xs[0]) : -1)\n", ["first", "[7,8]"], "[7,7]", true],
-      ["table", "export const three = (): i32[] => [1, 2, 3]\n", ["three"], "[[1,2,3],[1,2,3]]", true],
-      ["number", "export const same = (n: i32): i32 => n\n", ["same", "5"], "[5,5]", false],
-      // No value crosses in the last three: a guarded loader (module storage or a host import)
+    // `crosses` says the same of the crossing runtime (the exchange area): only a string or an
+    // array the loader carries, or a storage array the page views, links it.
+    fs.writeFileSync(path.join(bareDir, "shout.ts"), 'export const shout = (n: i32): string => (n > 0 ? "HEY" : "hey")\n')
+    fs.writeFileSync(path.join(bareDir, "total.ts"), 'import { wrappingAdd } from "nish:unsafe"\n\nexport const total = (xs: i32[]): i32 => {\n  let sum = 0\n  for (const x of xs) {\n    sum = wrappingAdd(sum, x)\n  }\n  return sum\n}\n')
+    for (const [stem, source, call, want, { arena, crosses }, flags = []] of [
+      ["text", 'export const greet = (): string => "hello"\n', ["greet"], '["hello","hello"]', { arena: true, crosses: true }],
+      ["bytes", "export const first = (xs: u8[]): i32 => (xs.length > 0 ? toI32(xs[0]) : -1)\n", ["first", "[7,8]"], "[7,7]", { arena: true, crosses: true }],
+      ["table", "export const three = (): i32[] => [1, 2, 3]\n", ["three"], "[[1,2,3],[1,2,3]]", { arena: true, crosses: true }],
+      ["number", "export const same = (n: i32): i32 => n\n", ["same", "5"], "[5,5]", { arena: false, crosses: false }],
+      // The loader carries what a module the entry imports exports too.
+      ["nested", 'import { shout } from "./shout.ts"\nexport const size = (n: i32): i32 => shout(n).length\n', ["shout", "1"], '["HEY","HEY"]', { arena: true, crosses: true }],
+      ["summed", 'import { total } from "./total.ts"\nexport const three = (): i32 => total([1, 2])\n', ["total", "i32[1,2,3]"], "[6,6]", { arena: true, crosses: true }],
+      // It carries neither a standard module's exports nor an export whose signature it
+      // skips (a string argument, an array with no typed array), so neither links a helper
+      // (`library` has the arena because `base64Encode` allocates in it).
+      ["library", 'import { base64Encode } from "nish/base64"\nexport const size = (n: i32): i32 => {\n  const text = base64Encode([1, 2, 3])\n  return text === null ? 0 : text.length + (n % 2)\n}\n', ["size", "3"], "[5,5]", { arena: true, crosses: false }, ["--allow-panics"]],
+      [
+        "skipped",
+        "export const same = (n: i32): i32 => n\nexport const len = (s: string): i32 => s.length\nexport const up = (s: string): string => s\nexport const flags = (xs: boolean[]): i32 => xs.length\nexport const both = (xs: i32[], s: string): i32 => xs.length\n",
+        ["same", "5"],
+        "[5,5]",
+        { arena: false, crosses: false },
+      ],
+      // The loader carries no string or array in the last four; `store`, a mirrored storage
+      // array, links the crossing runtime for its copy. A guarded loader (module storage or a host import)
       // brackets every call once an export takes a ranged integer (its range check) or the
       // module has root storage (its keep, whose call links the runtime by itself).
       [
@@ -49311,7 +49330,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         "const store: i32[] = new Array<i32>(4)\nexport const digit = (n: integer<0, 9>): i32 => {\n  store[n % 4] = n\n  return n + 1\n}\n",
         ["digit", "3"],
         "[4,4]",
-        true,
+        { arena: true, crosses: true },
         ["--allow-panics"],
       ],
       [
@@ -49319,7 +49338,7 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         "class Link {\n  next: Link | null = null\n}\nconst head = new Array<Link | null>(1)\nexport const push = (n: i32): i32 => {\n  const link = new Link()\n  link.next = head[0]\n  head[0] = link\n  let count = n\n  let at: Link | null = head[0]\n  while (at !== null) {\n    count = count + 1\n    at = at.next\n  }\n  return count\n}\n",
         ["push", "3"],
         "[4,5]",
-        true,
+        { arena: true, crosses: false },
         ["--allow-panics"],
       ],
       [
@@ -49327,23 +49346,36 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         'import { tick } from "./host/ticker.ts"\nexport const go = (n: integer<0, 9>): i32 => tick(n)\n',
         ["go", "3"],
         "[4,4]",
-        true,
+        { arena: true, crosses: false },
         ["--allow-panics", "--host", path.join(bareDir, "host", "ticker.ts")],
+      ],
+      // The loader counts the range of an export it does not carry (`len`).
+      [
+        "unlisted",
+        "const store: i32[] = new Array<i32>(4)\nexport const len = (s: string, n: integer<0, 9>): i32 => s.length + n\nexport const put = (n: i32): i32 => {\n  store[0] = n\n  return store[0]\n}\n",
+        ["put", "3"],
+        "[3,3]",
+        { arena: true, crosses: true },
+        ["--allow-panics"],
       ],
     ]) {
       const file = (ext) => path.join(bareDir, `${stem}.${ext}`)
       const env = { ...process.env, NISH_WASM_MEMORIES: "" }
       fs.writeFileSync(file("ts"), source)
-      const compiled = spawnNish([file("ts"), "--target", "wasm32", ...flags, "--emit-dts", file("d.ts"), "-o", file("ll")], { cwd: root, encoding: "utf8", env })
+      // One .ll per module: a program that imports one is several.
+      const out = file("out")
+      fs.rmSync(out, { recursive: true, force: true })
+      const compiled = spawnNish([file("ts"), "--target", "wasm32", ...flags, "--emit-dts", file("d.ts"), "-o", `${out}/`], { cwd: root, encoding: "utf8", env })
       const linked =
         compiled.status === 0
-          ? wasmHostLink([file("ll")], ["-o", file("wasm"), "--profile", "wasm-host"], env)
+          ? wasmHostLink(fs.readdirSync(out).filter((f) => f.endsWith(".ll")).map((f) => path.join(out, f)), ["-o", file("wasm"), "--profile", "wasm-host"], env)
           : compiled
       const ran = linked.status === 0 ? spawnSync(process.execPath, [path.join(bareDir, "drive.mjs"), stem, ...call], { encoding: "utf8", timeout: 60000 }) : linked
       const names = linked.status === 0 ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(file("wasm")))).map((e) => e.name) : []
       check(
-        `wasm-memories: a default link that names no runtime answers ${call[0]} through the loader, ${arena ? "with" : "without"} the arena's mark and release`,
-        ran.status === 0 && ran.stdout.trim() === want && ["nish_arena_mark", "nish_arena_release"].every((name) => names.includes(name) === arena),
+        `wasm-memories: a default link that names no runtime answers ${call[0]} through the loader, ${arena ? "with" : "without"} the arena's mark and release and ${crosses ? "with" : "without"} the crossing runtime`,
+        ran.status === 0 && ran.stdout.trim() === want && ["nish_arena_mark", "nish_arena_release"].every((name) => names.includes(name) === arena) &&
+          names.includes("nish_exchange") === crosses,
         `${shown(ran)}\nexports: ${names.join(", ")}`
       )
     }
@@ -52892,14 +52924,15 @@ if (!only || "wasm-size".includes(only)) {
         ).stderr
       )
     let checkedSwitch = false
-    for (const { src, runtime, host: hostModule, memory, crosses, ...ceilings } of WASM_HOST_SIZE_BUDGETS) {
+    for (const { src, runtime, host: hostModule, modules: several = false, memory, crosses, ...ceilings } of WASM_HOST_SIZE_BUDGETS) {
       const stem = path.basename(src, ".ts")
       // The directory outlives a run: a sidecar an older build left must not pass for this one's.
       fs.rmSync(path.join(dir, `${stem}.wasm.sites.json`), { force: true })
       fs.rmSync(stubLog, { force: true })
-      // A row with a host module is a program of several modules (examples/wasm-arena):
-      // one .ll each, linked together as build.mjs links them.
-      const lls = hostModule === undefined ? null : path.join(dir, `${stem}-ll`)
+      // A row with a host module (examples/wasm-arena) or `modules` is a program of
+      // several modules: one .ll each, linked together as build.mjs links them.
+      const hostArgs = hostModule === undefined ? [] : ["--host", hostModule]
+      const lls = several || hostModule !== undefined ? path.join(dir, `${stem}-ll`) : null
       if (lls !== null) {
         fs.rmSync(lls, { recursive: true, force: true })
       }
@@ -52907,7 +52940,7 @@ if (!only || "wasm-size".includes(only)) {
         lls === null
           ? null
           : spawnNish(
-              [src, ...optOutArgs(src), "--target", "wasm32", "--memories", "1", "--host", hostModule, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", `${lls}/`],
+              [src, ...optOutArgs(src), "--target", "wasm32", "--memories", "1", ...hostArgs, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", `${lls}/`],
               { cwd: root, encoding: "utf8", timeout: 120000 }
             )
       // The ceilings and main's digests are of the one-memory module (the Safari
@@ -52960,7 +52993,7 @@ if (!only || "wasm-size".includes(only)) {
         fs.rmSync(twoDir, { recursive: true, force: true })
         fs.mkdirSync(twoDir, { recursive: true })
         const twoCompiled = spawnNish(
-          [src, ...optOutArgs(src), "--target", "wasm32", ...(hostModule === undefined ? [] : ["--host", hostModule]), "--emit-dts", path.join(twoDir, `${stem}.d.ts`), "-o", `${twoDir}/out/`],
+          [src, ...optOutArgs(src), "--target", "wasm32", ...hostArgs, "--emit-dts", path.join(twoDir, `${stem}.d.ts`), "-o", `${twoDir}/out/`],
           { cwd: root, encoding: "utf8", timeout: 120000 }
         )
         const twoInputs = twoCompiled.status === 0 ? [...modules(path.join(twoDir, "out")), ...(runtime ? ["runtime/runtime-wasm.c"] : [])] : []
@@ -53030,7 +53063,7 @@ if (!only || "wasm-size".includes(only)) {
         }
       }
       if (lls !== null) {
-        // The plain-bytes and no-imports checks below are of a program with no host module.
+        // The plain-bytes and no-imports checks below are of a program of one module.
         continue
       }
       const bareLinks = !clangFindsWasmOpt(ll)
