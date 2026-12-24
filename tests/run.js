@@ -64014,6 +64014,8 @@ export const main = (): number => {
     ["copyText", ["wordAt", "trySetU32LE"]],
     ["putPlain", ["wordAt", "wordEscapes", "trySetU32LE"]],
     ["putEscaped", ["wordAt", "wordEscapes", "trySetU32LE"]],
+    ["JsonWriter.keyQuoted", ["copyText"]],
+    ["jsonWriterPutText", ["copyText"]],
   ]) {
     const start = jsonIr.split("\n").findIndex((l) => l.startsWith("define ") && l.includes(` @nish.${fn}(`))
     const lines = start < 0 ? [] : jsonIr.split("\n").slice(start)
@@ -64023,6 +64025,100 @@ export const main = (): number => {
       `link/std_json_writer_plain: @nish.${fn} calls ${wants.join(", ")}`,
       body !== "" && missing.length === 0,
       `missing: ${missing.join(", ") || "none"}\n${built.stderr}\n${body}`
+    )
+  }
+
+  // `putPlain` and `putI32` turn work down to a slower function that writes the
+  // same bytes, so a guard that turns everything down changes no output either.
+  // Here both slower functions trap: a plain string, a plain key and an integer
+  // of one to three digits must reach neither, and the two runs that ask for
+  // one must die, which is what says the traps are in place.
+  const trapDir = path.join(buildDir, "json_writer_traps")
+  fs.mkdirSync(trapDir, { recursive: true })
+  const trapEntry = path.join(trapDir, "short_cuts.ts")
+  fs.writeFileSync(
+    trapEntry,
+    `import { JsonWriter } from "nish/json"
+export const main = (): number => {
+  const w = new JsonWriter(new Array<u8>(256), 0)
+  w.beginArray()
+  for (const s of ["", "a", "abc", "abcd", "abcdefg", "abcdefgh", "abcdefghijklm"]) {
+    w.string(s)
+  }
+  for (const v of [0, 9, 10, 99, 100, 999]) {
+    w.i32(v)
+  }
+  w.beginObject()
+  w.key("id")
+  w.i32(7)
+  w.key("message")
+  w.string("plain")
+  w.endObject()
+  if (process.argv.length > 1) {
+    if (process.argv[1] === "integer") {
+      w.i32(1000)
+    } else {
+      w.string("a\\nb")
+    }
+  }
+  w.endArray()
+  console.log(String.fromBytes(w.buf, 0, w.end))
+  return 0
+}
+`
+  )
+  const trapBuilt = spawnNish([trapEntry, "-o", trapDir + path.sep], { cwd: root, encoding: "utf8" })
+  let trapped = 0
+  for (const [file, fn] of trapBuilt.status === 0
+    ? [
+        ["json.ll", "putEscaped"],
+        ["bytes.ll", "putDecimalI32"],
+      ]
+    : []) {
+    const ll = path.join(trapDir, file)
+    const lines = fs.readFileSync(ll, "utf8").split("\n")
+    const at = lines.findIndex((l) => l.startsWith("define ") && l.includes(` @nish.${fn}(`))
+    if (at >= 0 && lines[at + 1] === "entry:") {
+      lines.splice(at + 2, 0, "  call void @llvm.trap()")
+      lines.push("declare void @llvm.trap()", "")
+      fs.writeFileSync(ll, lines.join("\n"))
+      trapped++
+    }
+  }
+  const trapExe = path.join(trapDir, "short_cuts")
+  const trapLinked = spawnSync(
+    "bash",
+    [
+      path.join(root, "scripts", "build.sh"),
+      ...fs
+        .readdirSync(trapDir)
+        .filter((f) => f.endsWith(".ll"))
+        .map((f) => path.join(trapDir, f)),
+      path.join(root, "runtime", "runtime.c"),
+      "-o",
+      trapExe,
+      "--profile",
+      "debug",
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  const trapRun = (args) => spawnSync(trapExe, args, { encoding: "utf8" })
+  const shortCuts = trapRun([])
+  check(
+    "link/std_json_writer_plain: plain strings, plain keys and one to three digits take the short cuts",
+    trapped === 2 &&
+      trapLinked.status === 0 &&
+      shortCuts.status === 0 &&
+      shortCuts.stdout ===
+        '["","a","abc","abcd","abcdefg","abcdefgh","abcdefghijklm",0,9,10,99,100,999,{"id":7,"message":"plain"}]\n',
+    `${trapped} traps\n${trapBuilt.stderr}\n${trapLinked.stderr}\n${shown(shortCuts)}`
+  )
+  for (const slow of ["integer", "string"]) {
+    const died = trapRun([slow])
+    check(
+      `link/std_json_writer_plain: the trap in the slower ${slow} path is in place`,
+      died.signal !== null && died.stdout === "",
+      `signal ${died.signal}\n${shown(died)}`
     )
   }
 }
