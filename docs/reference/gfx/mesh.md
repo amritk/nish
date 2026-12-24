@@ -256,7 +256,8 @@ no vertex stride, or a vertex entry with no name; or, for its depth, a
 `depthFormat` with a `depth`, an unknown depth format or compare, a slope
 bias that is not a finite `f32`, a compare, write or bias with no
 `depthFormat`, no `fragment` and no depth, or `GFX_FORMAT_NONE` with a
-`fragment`
+`fragment`; or `samples` other than 1 or 4, or other than 1 with
+`GFX_FORMAT_WINDOW`
 
 </scalar-field>
 
@@ -285,9 +286,10 @@ class GfxShaderDesc
 | `depthCompare: i32` | The compare that keeps a fragment, a `GFX_COMPARE_*` value. |
 | `depthFormat: i32` | The depth format of the targets it draws into, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`; 0 leaves the depth to `depth`. `depthCompare`, `depthWrite`, `depthBias` and `depthBiasSlope` need one: without it, a value other than their default is refused. |
 | `depthWrite: boolean` | Whether a kept fragment's depth becomes the target's. |
-| `format: i32` | The format of the targets it draws into, as `gfxShader` takes it, or `GFX_FORMAT_NONE` for targets with no colour, which takes a shader with no `fragment`. |
+| `format: i32` | The format of the targets it draws into, as `gfxShader` takes it, `GFX_FORMAT_WINDOW` for the window, or `GFX_FORMAT_NONE` for targets with no colour, which takes a shader with no `fragment`. |
 | `fragment: string` | The name of the `@fragment` entry, or "" for a shader that draws depth only: it writes the target's depth and leaves its colour as it was. |
 | `instanceStride: i32` | The bytes from one instance to the next, a multiple of 4, or 0 for no instance records. |
+| `samples: i32` | The samples of the targets it draws into, 1 or 4: `GfxTargetDesc.samples`. A shader of `GFX_FORMAT_WINDOW` leaves it at 1 and draws with `App.windowSamples`. |
 | `vertex: string` | The name of the `@vertex` entry. |
 | `vertexStride: i32` | The bytes from one vertex to the next, a multiple of 4, or 0 for a shader `gfxDraw` draws. |
 | `wgsl: string` | The WGSL source. Shaders of one source share its bytes and its module. |
