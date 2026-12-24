@@ -35444,6 +35444,75 @@ const DECLARED = [
     }
   ),
   ...[
+    "caps_same_name_nested",
+    "caps_same_name_relative",
+    "caps_same_name_unresolved",
+    "link_same_name_nested",
+    // Compared only under --no-sidecars.
+    "link_same_name_relative",
+    "link_same_name_unresolved",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a granted name, which the seed gives the grant of the first",
+  })),
+  {
+    program: "tests/link/caps_same_name_lock/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a second package of a name, which the seed holds to the lockfile row of the first",
+  },
+  {
+    program: "tests/link/caps_same_name_sibling/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the case has a workspace package reached by a relative path, whose modules the seed takes for the root package's",
+  },
+  ...[
+    "caps_same_name_narrow_lock",
+    "caps_same_name_path_key",
+    "caps_same_name_sandbox",
+    "link_same_name_path_key",
+    // Compared only under --no-sidecars.
+    "link_same_name_alias",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by a name its manifest does not give, and the seed looks for the manifest's",
+  })),
+  ...["caps_same_name_shared_narrow", "caps_same_name_shared_value"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a package uses a module that is in no package, which the seed takes for the root package's",
+  })),
+  ...["caps_same_name_inside_other", "caps_same_name_link_into"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "one package loads another's file by a relative path or a link, and the seed takes the file for the root package's",
+  })),
+  {
+    program: "tests/link/caps_same_name_linked_path/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "a linked package has its own copy of a granted name, which the seed gives the grant of the root's",
+  },
+  {
+    program: "tests/link/caps_same_name_alias/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the root grants the package by the name it is installed under, and the seed looks for the name in its manifest",
+  },
+  {
+    program: "tests/link/caps_same_name_lock_row/main.ts",
+    file: "exit",
+    changelog: "grants follow the package directory",
+    why: "the lockfile has a row for each of two packages of one name, and the seed reads one row per name",
+  },
+  ...[
     ["src/compile.ts", "constraints.ll"],
     ["src/compile.ts", "json-number.ll"],
     ["src/compile.ts", "json-pointer.ll"],
