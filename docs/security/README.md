@@ -54,7 +54,7 @@ the record that found it. The notes below the table name each such finding.
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/features/secret/secret.ts`; `Compilation.checkSecrets` in `src/driver/compilation.ts`; the field rule's `src/checker/structs.ts`, `src/checker/members.ts`, `src/interop/header.ts`, `src/analysis/attributes.ts`, `src/diagnostics/codes.ts` and `src/checker/types.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 |
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 1 / 4 ³² |
-| Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 6 | 0 / 0 / 1 / 0 ¹⁴ |
+| Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 7 | 0 / 0 / 1 / 0 ¹⁴ |
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
 | Browser host | [runtime-browser.md](runtime-browser.md) | `runtime/browser.mjs`, `runtime/browser.d.ts`, `runtime/core/host.mjs` | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 0 ¹⁵ |
@@ -360,10 +360,9 @@ the record that found it. The notes below the table name each such finding.
     counted, as SC-17 is not.
 14. REGEX-4 (Medium), iterating matches in time quadratic in the subject when
     a preferred branch reads to the end before a short one wins, is accepted,
-    with the reason in its record, and is not counted: one search is linear
-    by the audit, and the docs now say iterating may not be. The open 1 is
-    REGEX-9, the fuzz target's timeouts, which leaves open whether a search
-    can be slower than linear.
+    with the reason in its record, and is not counted: one search is linear,
+    and the docs now say iterating may not be. The open 1 is REGEX-9, the
+    fuzz target's timeouts, whose time goes to that iteration.
 15. BROWSER-2 (Low), the module's state outliving a `NishExit`, and BROWSER-4
     (Low), a lone surrogate the core reads as U+FFFD, are accepted, with the
     reason in their record, and are not counted. The guide says what a
@@ -786,7 +785,7 @@ only.
 | --- | --- | --- | --- | --- |
 | CAPS-19 | Medium | `src/capabilities/capabilities.ts` (`refuseNarrowGrants`), the sandbox's seccomp filter | A `net=<host>` grant binds only literal hosts: a host computed at run time is not checked, with or without `--sandbox` | — |
 | PKI-17 | Medium | `std/crypto/pki.ts` | Revocation is not checked: no CRL, OCSP or stapled response is read, so a revoked certificate chains until it expires | — |
-| REGEX-9 | Medium, until a cause is known | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; no cause is established | — |
+| REGEX-9 | Medium | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; the time goes to iterating every match (REGEX-4), not to one search | — |
 | SQL-11 | Medium | `runtime/sqlite/sqlite3.c` (`sqlite3ExprCodeGeneratedColumn`; `flattenSubquery`, `substExpr`) | The expression depth limit is checked on each expression as written; one SQLite builds out of several is not bounded and can overflow the stack, which ends a native process and can corrupt a wasi module's memory | — |
 | HTTPSRV-38 | Medium | `std/net/http-server.ts` (`h3Expire`) | An HTTP/3 response waiting for its client's window has no deadline but QUIC's `maxIdleTimeout`, so it holds its request until the connection ends | — |
 | STATIC-17 | Medium | `std/net/static.ts` (`serve`, `serveHandler`, `tryServeHandler`) | A pooled request keeps the largest body buffer it has had, so memory after many large files can approach the pool times the largest of them | — |
