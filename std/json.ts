@@ -1825,8 +1825,7 @@ const wordAt = (s: string, k: i32): u32 => {
 }
 
 /** The byte of `s` at `k`, or 0, which `wordEscapes` finds, past either end. */
-const byteAt = (s: string, k: i32): u32 =>
-  k >= 0 && k < toI32(s.length) ? toU32(toU8(s.charCodeAt(k))) : 0
+const byteAt = (s: string, k: i32): u32 => (k >= 0 && k < toI32(s.length) ? toU32(toU8(s.charCodeAt(k))) : 0)
 
 /**
  * Nonzero when one of the four bytes of `x` needs an escape, so 0 is
