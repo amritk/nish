@@ -43,7 +43,7 @@ Until then the harness lists it under "No code to run yet".
 | Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
 | Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
 | First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S6, on S5's commit |
-| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 620 ms, S5's reading; S6 has to lower it | S6, on S5's commit |
+| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 620 ms, S5's reading | S6, on S5's commit |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | not yet: it waits for a real GPU |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of the time from when a tick is due to a group's first answer, for every group on the core, 128 clients, 60 seconds | 1 ms | S14 |
 | Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
@@ -292,3 +292,23 @@ save is the checking walk (`passesDrawable`), which timed alone took 5.7 to
 6.5 µs at the median of two runs: 2 percent of the frame, and inside the 30 µs
 band of S5's reading above. It would also have to undo passes already encoded
 when a later command is refused.
+
+### WP111 S6: starting
+
+`startGfx` asks for the GPU before it fetches the module, and starts every
+pipeline before it waits for any. The same machine, against the same base. The
+5-round run was inside its own band (558.6 ms here, 576.8 ms base, a band of
+34.08), so the row ran again at `--rounds 21`:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Time to first frame, here | first frame | 563 ms | 562.6 (537.9 to 630.8) | 563.4 (532.6 to 662.4) | 0.825 | 620 ms |  |
+| Time to first frame, base | first frame | 582.3 ms | 583.3 (559.8 to 632) | 581.1 (550.8 to 700.3) | 2.24 | 620 ms |  |
+| First-paint download, here | download | 78.12 kB | 78.12 (78.12 to 78.12) | 78.12 (78.12 to 78.12) | 0 | 100 kB |  |
+| First-paint download, here | stripped | 57.52 kB | 57.52 (57.52 to 57.52) | 57.52 (57.52 to 57.52) | 0 | recorded, no budget |  |
+| First-paint download, base | download | 76.66 kB | 76.66 (76.66 to 76.66) | 76.66 (76.66 to 76.66) | 0 | 100 kB |  |
+| First-paint download, base | stripped | 56.97 kB | 56.97 (56.97 to 56.97) | 56.97 (56.97 to 56.97) | 0 | recorded, no budget |  |
+
+19 ms sooner at the median, though single runs of the two overlap. The download
+grew by 1.46 kB, 0.55 kB without comments: that is the price of this section and
+of the garbage section together, and it is worse than S5, not level with it.

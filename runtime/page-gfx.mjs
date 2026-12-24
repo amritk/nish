@@ -1084,6 +1084,39 @@ const passTargets = (s) => {
 };
 
 /**
+ * `code`'s shader module, and `error`: what its compiler said, "" for nothing,
+ * which never rejects. Asked once a module, as Chromium never answers a second
+ * ask.
+ */
+const compiledModule = (device, code) => {
+  const module = device.createShaderModule({ code });
+  const error = Promise.resolve(module.getCompilationInfo?.()).then(
+    (info) => info?.messages?.find((m) => m.type === "error")?.message ?? "",
+    (e) => String(e?.message ?? e),
+  );
+  return { module, error };
+};
+
+/**
+ * Waits for one shader's pipelines, `making`, its module `compiled` and its
+ * error scope: the pipelines and `why` one failed, "" when none did. The first
+ * reason is given of `why` already known, the compiler's, a pipeline's and the
+ * scope's, as the compiler's names the line.
+ */
+const settledBuild = async (scope, compiled, making, why) => {
+  const [scoped, error, ...results] = await Promise.all([
+    scope,
+    compiled?.error ?? "",
+    ...making.map((p) => p.then((made) => ({ made }), (e) => ({ failed: String(e?.message ?? e) || "the shader did not build" }))),
+  ]);
+  const refused = results.find((r) => r.failed !== undefined)?.failed ?? "";
+  return {
+    made: results.map((r) => r.made),
+    why: why || error || refused || (scoped === null ? "" : String(scoped.message) || "the shader did not build"),
+  };
+};
+
+/**
  * Compiles each shader `setup` declared into a pipeline of the pass layout,
  * and records in the module's storage whether it built and, for one that
  * did not, the first bytes of why: gfxPassShaderBuilt. A WGSL error is the
@@ -1102,14 +1135,12 @@ const passTargets = (s) => {
  * @returns each shader's pipelines by depth format, 0 for none, or null for a dead one
  */
 const buildPassShaders = async (device, storage, layout, meshes, window) => {
-  let s = storage();
+  const s = storage();
   const modules = new Map();
   const n = Math.min(
     PASS_MAX_SHADERS,
     Math.max(0, s.GFX_PASS_STATE[PASS_SHADERS]),
   );
-  const pipelines = [];
-  const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   // Targets are declared before the first frame, so one answer holds for
   // every shader.
@@ -1119,8 +1150,10 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
     if (PASS_DEPTH_FORMATS[depth] !== undefined) depths.add(depth);
   }
   let noColor = null;
-  for (let id = 0; id < n; id++) {
-    s = storage();
+  // Runs to its first await for every shader before any answers, so the browser
+  // compiles them side by side. No await parts a push of the error scope from
+  // its pop, or a scope would catch another shader's error.
+  const build = async (id) => {
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
     const blend = passBlend(s.GFX_PASS_SHADERS[at + 4]);
@@ -1131,7 +1164,8 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
     );
     const inWindow = format === PASS_FORMAT_WINDOW;
     const count = inWindow ? window.samples : ownSamples;
-    let pipeline = null;
+    let compiled = null;
+    let making = [];
     let why = "";
     device.pushErrorScope("validation");
     try {
@@ -1142,69 +1176,51 @@ const buildPassShaders = async (device, storage, layout, meshes, window) => {
         const code = decoder.decode(
           Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
         );
-        const made = device.createShaderModule({ code });
-        // Asked once a module: Chromium never answers a second ask.
-        const info = await made.getCompilationInfo?.();
-        modules.set(source, {
-          module: made,
-          error: info?.messages?.find((m) => m.type === "error")?.message ?? "",
+        modules.set(source, compiledModule(device, code));
+      }
+      compiled = modules.get(source);
+      const { module } = compiled;
+      const color = { format: inWindow ? window.format : passFormat(format, true) };
+      let stage = { module, entryPoint: fragment, targets: [blend === null ? color : { ...color, blend }] };
+      if (format === PASS_FORMAT_NONE) {
+        stage = undefined;
+      } else if (fragment === null) {
+        noColor ??= device.createShaderModule({ code: PASS_NO_COLOR_WGSL });
+        stage = { module: noColor, entryPoint: "f", targets: [{ ...color, writeMask: 0 }] };
+      }
+      const wanted = inWindow ? [window.depth] : [...depths];
+      making = (own === 0 ? wanted : [own]).map(async (depth) => {
+        // A format or a compare that is none of the module's has no name
+        // here, which createRenderPipeline refuses: the shader is dead.
+        const depthStencil = {
+          format: PASS_DEPTH_FORMATS[depth] ?? "",
+          depthCompare: own === 0 ? "always" : (PASS_COMPARES[compare] ?? ""),
+          depthWriteEnabled: own !== 0 && write === 1,
+          depthBias: own === 0 ? 0 : bias,
+          depthBiasSlopeScale: own === 0 ? 0 : new Float32Array(Int32Array.of(slope).buffer)[0],
+        };
+        const pipeline = await device.createRenderPipelineAsync({
+          layout,
+          vertex: { module, entryPoint: vertex, buffers },
+          primitive: { topology: "triangle-list", frontFace: "ccw", cullMode },
+          ...(stage && { fragment: stage }),
+          ...(depth !== 0 && { depthStencil }),
+          ...(count !== 1 && { multisample: { count } }),
         });
-      }
-      const { module, error } = modules.get(source);
-      why = error;
-      if (why === "") {
-        const color = { format: inWindow ? window.format : passFormat(format, true) };
-        let stage = { module, entryPoint: fragment, targets: [blend === null ? color : { ...color, blend }] };
-        if (format === PASS_FORMAT_NONE) {
-          stage = undefined;
-        } else if (fragment === null) {
-          noColor ??= device.createShaderModule({ code: PASS_NO_COLOR_WGSL });
-          stage = { module: noColor, entryPoint: "f", targets: [{ ...color, writeMask: 0 }] };
-        }
-        pipeline = new Map();
-        const wanted = inWindow ? [window.depth] : depths;
-        for (const depth of own === 0 ? wanted : [own]) {
-          // A format or a compare that is none of the module's has no name
-          // here, which createRenderPipeline refuses: the shader is dead.
-          const depthStencil = {
-            format: PASS_DEPTH_FORMATS[depth] ?? "",
-            depthCompare: own === 0 ? "always" : (PASS_COMPARES[compare] ?? ""),
-            depthWriteEnabled: own !== 0 && write === 1,
-            depthBias: own === 0 ? 0 : bias,
-            depthBiasSlopeScale: own === 0 ? 0 : new Float32Array(Int32Array.of(slope).buffer)[0],
-          };
-          pipeline.set(
-            depth,
-            await device.createRenderPipelineAsync({
-              layout,
-              vertex: { module, entryPoint: vertex, buffers },
-              primitive: { topology: "triangle-list", frontFace: "ccw", cullMode },
-              ...(stage && { fragment: stage }),
-              ...(depth !== 0 && { depthStencil }),
-              ...(count !== 1 && { multisample: { count } }),
-            }),
-          );
-        }
-      }
+        return [depth, pipeline];
+      });
     } catch (e) {
       why = String(e?.message ?? e);
-      pipeline = null;
     }
-    const scoped = await device.popErrorScope();
-    if (scoped !== null) {
-      why = why === "" ? String(scoped.message) : why;
-      pipeline = null;
-    }
-    if (pipeline === null && why === "") {
-      why = "the shader did not build";
-    }
-    pipelines.push(pipeline);
-    s = storage();
-    s.GFX_PASS_SHADERS[at + 3] =
+    const { made, why: failed } = await settledBuild(device.popErrorScope(), compiled, making, why);
+    const pipeline = failed === "" ? new Map(made) : null;
+    const after = storage();
+    after.GFX_PASS_SHADERS[at + 3] =
       pipeline === null ? PASS_SHADER_DEAD : PASS_SHADER_BUILT;
-    passErrorWrite(s.GFX_PASS_SHADER_ERRORS, id, pipeline === null ? why : "");
-  }
-  return pipelines;
+    passErrorWrite(after.GFX_PASS_SHADER_ERRORS, id, failed);
+    return pipeline;
+  };
+  return Promise.all(Array.from({ length: n }, (_, id) => build(id)));
 };
 
 /**
@@ -1287,8 +1303,7 @@ const buildPassStorages = async (device, storage, usage) => {
       }
     }
   }
-  const oom = await device.popErrorScope();
-  const invalid = await device.popErrorScope();
+  const [oom, invalid] = await Promise.all([device.popErrorScope(), device.popErrorScope()]);
   if (!ok || oom !== null || invalid !== null) {
     for (const b of made) {
       b.destroy();
@@ -1307,14 +1322,13 @@ const buildPassStorages = async (device, storage, usage) => {
  * @returns each compute shader's `{ pipeline, group }`, or null for a dead one
  */
 const buildPassComputes = async (device, storage, storages, uniforms, stage) => {
-  let s = storage();
+  const s = storage();
   const n = Math.min(
     PASS_MAX_COMPUTES,
     Math.max(0, s.GFX_PASS_STATE[PASS_COMPUTES]),
   );
-  const out = [];
   if (n === 0) {
-    return out;
+    return [];
   }
   const decoder = new TextDecoder();
   let layout = null;
@@ -1337,62 +1351,53 @@ const buildPassComputes = async (device, storage, storages, uniforms, stage) => 
     groupLayout = device.createBindGroupLayout({ entries });
     layout = device.createPipelineLayout({ bindGroupLayouts: [groupLayout] });
   }
-  for (let id = 0; id < n; id++) {
-    s = storage();
+  // As buildPassShaders': every one started before any answers.
+  const build = async (id) => {
     const at = id * PASS_COMPUTE_INTS;
     const [start, entryAt, end] = s.GFX_PASS_COMPUTES.subarray(at, at + 3);
     const bytes = (from, to) =>
       decoder.decode(Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(from, to)));
-    const code = bytes(start, entryAt);
-    const entryPoint = bytes(entryAt, end);
     let made = null;
-    let why = layout === null ? PASS_COMPUTE_NO_STORAGE : "";
+    let why = PASS_COMPUTE_NO_STORAGE;
     if (layout !== null) {
+      why = "";
+      let compiled = null;
+      let making = [];
       device.pushErrorScope("validation");
       try {
-        const module = device.createShaderModule({ code });
-        const info = await module.getCompilationInfo?.();
-        why = info?.messages?.find((m) => m.type === "error")?.message ?? "";
-        if (why === "") {
-          const pipeline = await device.createComputePipelineAsync({
-            layout,
-            compute: { module, entryPoint },
-          });
-          const group = device.createBindGroup({
-            layout: groupLayout,
-            entries: [
-              ...storages.map((buffer, binding) => ({
-                binding,
-                resource: { buffer },
-              })),
-              {
-                binding: PASS_COMPUTE_UNIFORM_BINDING,
-                resource: { buffer: uniforms, size: PASS_UNIFORM_FLOATS * 4 },
-              },
-            ],
-          });
-          made = { pipeline, group };
-        }
+        compiled = compiledModule(device, bytes(start, entryAt));
+        const compute = { module: compiled.module, entryPoint: bytes(entryAt, end) };
+        making = [(async () => device.createComputePipelineAsync({ layout, compute }))()];
+        // Every one is of the same buffers and layout, so it is made whether or
+        // not the pipeline builds.
+        const group = device.createBindGroup({
+          layout: groupLayout,
+          entries: [
+            ...storages.map((buffer, binding) => ({
+              binding,
+              resource: { buffer },
+            })),
+            {
+              binding: PASS_COMPUTE_UNIFORM_BINDING,
+              resource: { buffer: uniforms, size: PASS_UNIFORM_FLOATS * 4 },
+            },
+          ],
+        });
+        made = { pipeline: null, group };
       } catch (e) {
         why = String(e?.message ?? e);
-        made = null;
       }
-      const scoped = await device.popErrorScope();
-      if (scoped !== null) {
-        why = why === "" ? String(scoped.message) : why;
-        made = null;
-      }
-      if (made === null && why === "") {
-        why = "the compute shader did not build";
-      }
+      const built = await settledBuild(device.popErrorScope(), compiled, making, why);
+      why = built.why;
+      made = why === "" ? { ...made, pipeline: built.made[0] } : null;
     }
-    out.push(made);
-    s = storage();
-    s.GFX_PASS_COMPUTES[at + 3] =
+    const after = storage();
+    after.GFX_PASS_COMPUTES[at + 3] =
       made === null ? PASS_SHADER_DEAD : PASS_SHADER_BUILT;
-    passErrorWrite(s.GFX_PASS_COMPUTE_ERRORS, id, made === null ? why : "");
-  }
-  return out;
+    passErrorWrite(after.GFX_PASS_COMPUTE_ERRORS, id, why);
+    return made;
+  };
+  return Promise.all(Array.from({ length: n }, (_, id) => build(id)));
 };
 
 /**
@@ -1781,7 +1786,6 @@ export const createGfxPasses = async ({
       bindGroupLayouts: [groupLayout],
     });
     const drawnWindow = { ...window, format: windowFormat };
-    const shaders = await buildPassShaders(device, storage, layout, meshes, drawnWindow);
     const uniforms = device.createBuffer({
       size: PASS_MAX_DRAWS * PASS_SLOT_BYTES,
       usage: usage.UNIFORM | usage.COPY_DST,
@@ -1797,15 +1801,15 @@ export const createGfxPasses = async ({
       usage: usage.STORAGE,
     });
     made.push(storagePlaceholder);
-    const storages = await buildPassStorages(device, storage, usage);
-    made.push(...storages);
-    const computes = await buildPassComputes(
-      device,
-      storage,
-      storages,
-      uniforms,
-      stage,
-    );
+    let storages = [];
+    const [shaders, computes] = await Promise.all([
+      buildPassShaders(device, storage, layout, meshes, drawnWindow),
+      buildPassStorages(device, storage, usage).then((buffers) => {
+        storages = buffers;
+        made.push(...storages);
+        return buildPassComputes(device, storage, storages, uniforms, stage);
+      }),
+    ]);
     const linear = device.createSampler({
       magFilter: "linear",
       minFilter: "linear",
@@ -3372,14 +3376,15 @@ export const gfxBrowserOf = (userAgent) => {
  * browser would change that. Both
  * startGfx and gfxSupport ask through here, so a page's check and its start
  * cannot disagree about what counts as support. A request that throws counts
- * as one that answered nothing.
+ * as one that answered nothing. `powerPreference` is WebGPU's: of two GPUs, a
+ * game wants the fast one unless its page says otherwise.
  */
-const requestGpu = async (gpu, secure) => {
+const requestGpu = async (gpu, secure, powerPreference = "high-performance") => {
   if (typeof gpu?.requestAdapter !== "function") {
     return { adapter: null, device: null, reason: secure ? "no-webgpu" : "insecure" };
   }
   const adapter = await Promise.resolve()
-    .then(() => gpu.requestAdapter())
+    .then(() => gpu.requestAdapter({ powerPreference }))
     .catch(() => null);
   if (adapter == null) {
     return { adapter: null, device: null, reason: "no-adapter" };
@@ -3420,13 +3425,17 @@ const audioFor = async (game, Context) => {
  * destroys the device. A page calls it once at load to say why before the
  * viewer clicks, rather than after a module has downloaded for nothing.
  *
- * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`
+ * @param options - `gpu` for `navigator.gpu`, `userAgent` for `navigator.userAgent`, `secure` for `isSecureContext`, `powerPreference` as startGfx takes it
  * @returns `ok`, the `reason` when not ("insecure", "no-webgpu", "no-adapter" or "no-device"), the adapter's name when it is, and the viewer's `advice`
  */
 export const gfxSupport = async (options = {}) => {
   const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
   const userAgent = options.userAgent ?? globalThis.navigator?.userAgent ?? "";
-  const { adapter, device, reason } = await requestGpu(gpu, options.secure ?? globalThis.isSecureContext !== false);
+  const { adapter, device, reason } = await requestGpu(
+    gpu,
+    options.secure ?? globalThis.isSecureContext !== false,
+    options.powerPreference,
+  );
   if (reason !== "") {
     return { ok: false, reason, adapter: null, advice: await adviceFor(reason, userAgent) };
   }
@@ -3436,7 +3445,8 @@ export const gfxSupport = async (options = {}) => {
 
 /**
  * Loads the nish/gfx game at `wasmUrl`, runs its `start`, and runs its loop
- * on `canvas`.
+ * on `canvas`. The GPU is asked for as the module loads, and a load that fails
+ * destroys the device it answers with.
  *
  * The module is instantiated by its generated loader: `options.loader`, the
  * module at `options.loaderUrl`, or the `.mjs` beside the `.wasm`. It must
@@ -3457,10 +3467,25 @@ export const gfxSupport = async (options = {}) => {
  *
  * @param canvas - the canvas to draw on
  * @param wasmUrl - the module's URL, read against the page's base URL
- * @param options - the loader, its imports, the GPU, the workers, the error callback
+ * @param options - the loader, its imports, the GPU and which of two, the workers, the error callback
  * @returns the running game
  */
 export const startGfx = async (canvas, wasmUrl, options = {}) => {
+  const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
+  // Asked for while the module downloads, and never rejects.
+  const asked = requestGpu(gpu, globalThis.isSecureContext !== false, options.powerPreference);
+  try {
+    return await startAsked(canvas, wasmUrl, options, gpu, asked);
+  } catch (e) {
+    // No game holds the device, which may not have arrived yet. The page hears
+    // of the error now, not when it does.
+    asked.then(({ device }) => device?.destroy());
+    throw e;
+  }
+};
+
+/** startGfx's work, on the adapter and device already `asked` of `gpu`, which startGfx destroys if this rejects. */
+const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   const base = globalThis.document?.baseURI ?? globalThis.location?.href;
   const url = new URL(String(wasmUrl), base);
   const loaderHref =
@@ -3535,8 +3560,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     ending();
     throw new TypeError("nish/page/gfx: `start` returned without calling runApp");
   }
-  const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
-  const { adapter, device, reason } = await requestGpu(gpu, globalThis.isSecureContext !== false);
+  const { adapter, device, reason } = await asked;
   const adapterName = adapterNameOf(adapter?.info);
   if (device === null) {
     ending();
@@ -3548,8 +3572,6 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     e.advice = await adviceFor(reason, globalThis.navigator?.userAgent ?? "");
     throw e;
   }
-  // A throw from here to the renderer leaves no game to stop: the device
-  // it would have destroyed is destroyed before the error goes on.
   let audio;
   let renderer;
   let context;
@@ -3595,7 +3617,6 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
       divisor: settings.divisor,
     });
   } catch (e) {
-    device.destroy();
     ending();
     throw e;
   }

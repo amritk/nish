@@ -1672,6 +1672,11 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
 
+On a machine with two GPUs, `startGfx` asks for the fast one. A page whose
+game would rather spare the battery says so with
+`startGfx(canvas, url, { powerPreference: "low-power" })`. Either is a
+request, which the browser may answer with the other GPU.
+
 ### When the browser cannot run it
 
 A game in a page needs WebGPU, and not every browser that visits has it.

@@ -887,8 +887,8 @@ const WINDOW_MUTANTS = [
   },
   {
     guard: "a window pipeline's one depth",
-    was: "const wanted = inWindow ? [window.depth] : depths;",
-    to: "const wanted = depths;",
+    was: "const wanted = inWindow ? [window.depth] : [...depths];",
+    to: "const wanted = [...depths];",
     page: "window",
     field: "pipelines",
   },
