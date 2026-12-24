@@ -49582,9 +49582,9 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
     // The top of the range links: 4095 MiB of exchange and arrays.ts's data fit
     // wasm32's 4 GiB (65536 pages), so runtime/wasm-memories.mjs declares memory 1
     // and the module validates; allocating it is the engine's call, so it is not run.
-    const top = link("arrays.two-xtop.wasm", ["--exchange", "4095"], "2")
-    const topValid = top.status === 0 && WebAssembly.validate(fs.readFileSync(path.join(dir, "arrays.two-xtop.wasm")))
-    check("wasm-memories: --exchange 4095, the top of the range, links a valid module", topValid, shown(top))
+    const biggest = link("arrays.two-xtop.wasm", ["--exchange", "4095"], "2")
+    const topValid = biggest.status === 0 && WebAssembly.validate(fs.readFileSync(path.join(dir, "arrays.two-xtop.wasm")))
+    check("wasm-memories: --exchange 4095, the top of the range, links a valid module", topValid, shown(biggest))
     for (const [flags, memories, pattern, what] of [
       [["--exchange", "0"], "2", /--exchange takes a whole number of MiB from 1 to 4095/, "--exchange 0"],
       [["--exchange", "4096"], "2", /--exchange takes a whole number of MiB from 1 to 4095/, "--exchange 4096"],
