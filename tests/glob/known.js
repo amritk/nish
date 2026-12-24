@@ -51,12 +51,17 @@ export const KNOWN_MATCHES = [
   {
     dialects: ["fast"],
     why: "upstream loses quoted text before a `**`, between two stars and before a range, and is left with the wildcard alone; here the text is matched",
-    patterns: [...'"a"** *"b"* *""* **"/"* "a"{1..3}'.split(" ")],
+    patterns: [...'"a"** *"b"* *""* **"/"* **"\\/"* a/**"\\/"* "a"{1..3}'.split(" ")],
   },
   {
     dialects: ["fast"],
     why: "upstream writes the `**` after an empty pair of quotes without the guard that keeps a path of dots alone out, so `.` and `..` match",
-    patterns: ['""**?'],
+    patterns: ['""**?', '""***'],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream loses the star behind a quoted slash where text and a star stand before the quotes, so only a path that ends in the slash matches",
+    patterns: ['x*"/"*', 'x**"\\/"*'],
   },
   {
     dialects: ["fast"],
@@ -80,7 +85,7 @@ export const KNOWN_MATCHES = [
   {
     dialects: ["fast"],
     why: "upstream passes a backslash on to its regular expression: `\\d` is any digit, `\\w` any word character and `\\b` the edge of a word there, and the letters `d`, `w` and `b` here",
-    patterns: ["\\d", "\\w", "\\b"],
+    patterns: ["\\d", "\\w", "\\b", '"\\b"'],
   },
   {
     dialects: ["fast"],

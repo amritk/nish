@@ -32,6 +32,8 @@ export const PATHS = [
   "./",
   // Quotes that a pattern may drop, and the groups that upstream reads as text.
   ...'a" a"" a"b" "a a"x aaa a/x/y a/" .a" a.b" +(a|aa) +(+(a)) *(+(a)) +(a|a)'.split(" "),
+  // Text behind the slash that `x*"/"*` quotes.
+  "x/a",
 ]
 
 /** Patterns chosen for what they say, each construct at least once. */
@@ -101,6 +103,8 @@ export const PATTERNS = [
   // An escaped quote does not end quoted text, an escape there is a piece of its
   // own, and an empty quote leaves the dot before it to start a range.
   ...'"\\"** ""**"\\a" {a."".c}'.split(" "),
+  // A quoted slash between stars, and three stars behind an empty quote.
+  ...'""*** "\\b" **"\\/"* x**"\\/"* x*"/"* a/**"\\/"*'.split(" "),
   // An escaped slash is a slash to what stands beside it.
   ..."a\\/** {a,b}\\/** a\\/* **\\/a **\\/* a\\/**/b a/**\\/b !a\\/** \\/a a\\/ a\\.b a\\;".split(" "),
   // An escaped star before a wildcard.
