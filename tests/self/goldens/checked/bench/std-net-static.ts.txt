@@ -45537,7 +45537,7 @@ function HttpServer.listenHttp1(this: HttpServer, fd: i32, config: Http1Config, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fd slots
-  calls: nish.Http1Server.constructor nish.HttpServer.checkHttp1 nish.HttpServer.clearHttp2 nish_alloc_struct nish_panic nish_panic_overflow nish_poll_add
+  calls: nish.Http1Server.constructor nish.HttpServer.checkHttp1 nish.HttpServer.clearHttp2 nish_alloc_struct nish_panic nish_poll_add
   pointer this: size=632 writesThrough=true captured=false passedTo=nish.HttpServer.checkHttp1#0 nish.HttpServer.clearHttp2#0
   pointer config: size=48 writesThrough=true captured=false passedTo=nish.HttpServer.checkHttp1#2 nish.Http1Server.constructor#1
   pointer h2c: size=48 writesThrough=true captured=true passedTo=nish.HttpServer.clearHttp2#3
@@ -45549,7 +45549,7 @@ function HttpServer.listenHttp1Tls(this: HttpServer, fd: i32, tls: TlsServerConf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fd slots
-  calls: nish.Http1TlsServer.constructor nish.HttpServer.checkHttp1 nish_alloc_struct nish_panic nish_panic_overflow nish_poll_add
+  calls: nish.Http1TlsServer.constructor nish.HttpServer.checkHttp1 nish_alloc_struct nish_panic nish_poll_add
   pointer this: size=632 writesThrough=true captured=false passedTo=nish.HttpServer.checkHttp1#0
   pointer tls: size=40 writesThrough=true captured=true passedTo=nish.Http1TlsServer.constructor#1
   pointer config: size=48 writesThrough=true captured=true passedTo=nish.HttpServer.checkHttp1#2 nish.Http1TlsServer.constructor#2
@@ -45560,10 +45560,12 @@ function HttpServer.checkHttp1(this: HttpServer, name: string, config: Http1Conf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=632 writesThrough=false captured=false
+  pointer this: size=632 writesThrough=true captured=false
   pointer config: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -20:11 head: i64 (const)
+  local -23:11 head: i64 (const)
+  local -7:11 max: i32 (const)
+  local -6:11 given: i32 (const)
 function HttpServer.listenH2c(this: HttpServer, fd: i32, config: Http2Config, slots: i32): void -> @nish.HttpServer.listenH2c [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

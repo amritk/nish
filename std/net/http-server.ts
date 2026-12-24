@@ -44,9 +44,9 @@
  * none: it reaches clients through a proxy, and would name the backend's port.
  *
  * **One HTTP/2 slot space.** The TLS and the cleartext HTTP/2 carriers share
- * the stream tables: each listener's slots follow the other's, so every
- * HTTP/2 path below names a slot of either and the carrier is looked up once,
- * in the `h2Holds` family.
+ * the stream tables: the TLS carrier's slots take the even indexes and the
+ * cleartext one's the odd, so every HTTP/2 path below names a slot of either
+ * and the carrier is looked up once, in the `h2Holds` family.
  *
  * **One send for a turn's answers.** An HTTP/1.1 or HTTP/2 answer is sent as
  * it ends when its connection is owed nothing more, and any output is sent
@@ -1457,7 +1457,6 @@ export class HttpServer {
     }
     this.h1 = new Http1Server(config, fd, slots)
     this.h1Fd = fd
-    this.h1Given += slots
     this.h1Output = config.outputSize
     this.h1Sniffs = h2c !== null
     pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H1_LISTENER)
@@ -1485,7 +1484,6 @@ export class HttpServer {
     this.h1Tls = new Http1TlsServer(tls, config, fd, slots)
     this.h1TlsIdle = toI64(config.idleTimeout) * HTTP_SERVER_NANOS_PER_MS
     this.h1TlsFd = fd
-    this.h1Given += slots
     this.h1TlsOutput = config.outputSize
     pollAdd(this.loop, fd, H1_WANT_READ, HTTP_SERVER_H1_TLS_LISTENER)
   }
@@ -1493,8 +1491,8 @@ export class HttpServer {
   /**
    * Panics, naming `name`, when `config` would let in a head past
    * `limits.maxHead` or more fields than `limits.maxFields`, on fewer than
-   * one slot, or on more than the HTTP/1.1 tokens hold; then sets
-   * `config.maxBody` to `limits.maxBody`.
+   * one slot, or on more than the HTTP/1.1 tokens hold; then counts the
+   * slots as given and sets `config.maxBody` to `limits.maxBody`.
    */
   private checkHttp1(name: string, config: Http1Config, slots: i32): void {
     const head: i64 = toI64(config.maxTarget) + toI64(config.maxHeaderBytes) + HTTP_SERVER_H1_LINE_OVERHEAD
@@ -1512,11 +1510,15 @@ export class HttpServer {
       panic(`HttpServer.${name}: slots ${slots} is below 1`)
     }
     // A slot's record index is its poll token, which must stay below the HTTP/2 tokens.
-    if (toI64(this.h1Given) + toI64(slots) > toI64(HTTP_SERVER_H1_SLOTS)) {
+    // `given` is always 0 to that bound: testing both, and `slots` alone, bounds the sums for the prover.
+    const max: i32 = HTTP_SERVER_H1_SLOTS
+    const given: i32 = this.h1Given
+    if (given < 0 || given > max || slots > max || given + slots > max) {
       panic(
-        `HttpServer.${name}: slots ${slots} and the ${this.h1Given} HTTP/1.1 slots listened before are more than 1048576`
+        `HttpServer.${name}: slots ${slots} and the ${given} HTTP/1.1 slots listened before are more than 1048576`
       )
     }
+    this.h1Given = given + slots
     config.maxBody = this.maxBody
   }
 

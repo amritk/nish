@@ -118,6 +118,10 @@ idle. Steered, a connection went to the worker numbered like the CPU it arrived
 on, and a load generator busy on few CPUs left the other workers idle.
 A cleartext slot gets its arrays when it takes its first connection, so one
 never used has none. The h2c-only process on 8082 keeps 16,384 slots.
+That holds for the `std/` in this repository. `nish.dockerfile` installs Nish
+0.74.0, whose HTTP server still builds every slot and request at listen, so
+HttpArena's image holds that memory until `NISH_VERSION` names a release with
+slots made on first use.
 
 h2c by preface on 8080 shares the HTTP/1.1 slots. A slot gets its 24-byte
 preface buffer on its first sniff and its HTTP/2 stream table only once those
