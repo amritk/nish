@@ -58144,7 +58144,6 @@ if (selects("ci-receipt", "ci.yml")) {
     "scripts/ci-local.mjs",
     "scripts/ci-scope.mjs",
     ".github/workflows/ci.yml",
-    "tests/run.js",
     "tests/pool.js",
     "tests/self/seed.js",
     "package.json",
@@ -58154,15 +58153,19 @@ if (selects("ci-receipt", "ci.yml")) {
     const { pullRequestPaths, jobs } = ciScope.LANES.find((l) => l.name === name)
     return [pullRequestPaths[0].replace("**", "x.ts").replace("*", "x"), jobs[0]]
   })
-  const covered = [
+  const voidedWrongly = (voids) =>
+    voids.flatMap(([p, why]) =>
+      [[{ path: "src/checker/x.ts" }, { path: p }], [{ path: "docs/new.md", previous: p }]].flatMap((files) => {
+        const { rest, note } = judged({ files })
+        return rest === null && note.startsWith(`receipt ignored: ${why}`) ? [] : [`${p}: ${note}`]
+      })
+    )
+  const covered = voidedWrongly([
     ...runningFiles.map((p) => [p, `the change touches ${p}, which the suite's own running depends on`]),
     ...platformFiles.map(([p]) => [p, `the change touches ${p}, a file of the platform job`]),
-  ].flatMap(([p, why]) =>
-    [[{ path: "src/checker/x.ts" }, { path: p }], [{ path: "docs/new.md", previous: p }]].flatMap((files) => {
-      const { rest, note } = judged({ files })
-      return rest === null && note.startsWith(`receipt ignored: ${why}`) ? [] : [`${p}: ${note}`]
-    })
-  )
+  ])
+  const suiteVoid = voidedWrongly([["tests/run.js", "the change touches tests/run.js, which holds the suite's harness beside its sections"]])
+  check("ci-receipt: a change to, or a move of, tests/run.js voids it, by a refusal of its own", suiteVoid.length === 0, suiteVoid.join("\n"))
   const absent = ciScope.RECEIPT_VOIDS.filter((p) => !p.includes("*") && !p.startsWith("tests/suite/") && !fs.existsSync(path.join(root, p)))
   check(
     `ci-receipt: a change to, or a move of, any of ${runningFiles.length} files the suite runs by or of ${platformFiles.length} platform jobs' files voids it`,

@@ -435,7 +435,9 @@ says why, when:
 - `node=` is older than `engines` in `package.json` allows;
 - the change touches a file the suite's own running depends on
   (`RECEIPT_VOIDS` in `scripts/ci-scope.mjs`: this command, `ci-scope.mjs`,
-  `ci.yml`, `tests/run.js`, the harness and the lockfile among them);
+  `ci.yml`, the harness files and the lockfile among them);
+- the change touches `tests/run.js`, which holds the suite's harness beside its
+  sections;
 - the change touches a file of a job on another platform (the
   `pullRequestPaths` of `PLATFORM_LANES` there);
 - the head commit or the changed files could not be read.

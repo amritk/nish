@@ -1159,7 +1159,8 @@ export const shardsFor = (suite) => {
 export const TRAILER = "Checked-Locally"
 
 /**
- * The files the suite's own running depends on. A change to one voids a
+ * The files the suite's own running depends on, less `tests/run.js`, which
+ * `voidedBy` refuses by a rule of its own. A change to one voids a
  * receipt: what ran on the author's machine and what CI would run differ by
  * the change itself. A split-out section file (`tests/suite/<area>.js`) is not
  * one, or no change to a test could carry a receipt.
@@ -1174,7 +1175,6 @@ export const RECEIPT_VOIDS = [
   ".github/apt-mirror.sh",
   "package.json",
   "package-lock.json",
-  "tests/run.js",
   "tests/suite/harness.js",
   "tests/pool.js",
   "tests/link-results.js",
@@ -1207,6 +1207,10 @@ export const voidedBy = (files) => {
   for (const p of files.flatMap((f) => [f.path, f.previous].filter(Boolean))) {
     if (matches(p, RECEIPT_VOIDS)) {
       return `the change touches ${p}, which the suite's own running depends on`
+    }
+    // Apart from the list, since most of the file is sections and not harness.
+    if (p === "tests/run.js") {
+      return "the change touches tests/run.js, which holds the suite's harness beside its sections"
     }
     const lane = LANES.find((l) => PLATFORM_LANES.includes(l.name) && matches(p, l.pullRequestPaths ?? []))
     if (lane) {
