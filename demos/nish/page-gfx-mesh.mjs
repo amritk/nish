@@ -28,7 +28,7 @@ const MAX_INSTANCES = 4194304;
 const CULL_MODES = ["none", "back", "front"];
 // A row of GFX_PASS_SHADERS: the cull mode, the two entry point names'
 // places in GFX_PASS_SHADER_BYTES, the two strides and the attribute count.
-const SHADER_INTS = 18;
+const SHADER_INTS = 19;
 const SHADER_CULL = 6;
 const SHADER_ENTRIES = 7;
 const SHADER_LAYOUT = 11;
