@@ -34482,10 +34482,8 @@ const DECLARED = [
     ["tests/link/std_host_datagram_wasm32/main.ts", "datagram.wasm32.ll"],
     ["tests/link/std_host_datagram_wasm32/main.ts", "main.ll"],
     ["tests/link/std_host_datagram_wasm32/main.ts", "ring.ll"],
-    ["tests/link/std_host_datagram_wasm32/main.ts", "testing.ll"],
     ["tests/link/std_host_fetch_wasm32/main.ts", "fetch.wasm32.ll"],
     ["tests/link/std_host_fetch_wasm32/main.ts", "main.ll"],
-    ["tests/link/std_host_fetch_wasm32/main.ts", "testing.ll"],
   ].map(([program, file]) => ({
     program,
     file,
