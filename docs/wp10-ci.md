@@ -196,7 +196,7 @@ release, which run every lane and every row. `ci:full` and NISH_CI_SCOPE=full
 run it on the pull request too, and so does each case the script fails closed
 on: an edit to the lane's own job in `ci.yml`, to an action that job uses or to
 a top-level key every job shares (`env`), a deleted file that is not one of
-CI's own, a rename across the lane's read set, and a file list that is empty,
+CI's own, a rename across any lane's read set, and a file list that is empty,
 truncated or has a status the script does not know. The cost is when a failure in deferred code
 shows: at the Release PR, where it blocks the release
 ([wp12](wp12-release.md#release-procedure)).

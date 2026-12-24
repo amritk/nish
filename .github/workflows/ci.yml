@@ -2228,7 +2228,7 @@ jobs:
   # a pull request that only edits code does not run it. `ci:full` runs it, and
   # so does what scripts/ci-scope.mjs fails closed on: an edit to this job, to
   # an action it uses or to the top-level `env`, a deleted file, a rename across
-  # its read set, or a file list the script cannot read.
+  # any lane's read set, or a file list the script cannot read.
   cross-macos:
     name: cross link (macos-latest)
     needs: scope

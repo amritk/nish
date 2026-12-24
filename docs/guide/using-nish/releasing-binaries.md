@@ -191,14 +191,20 @@ readelf -V hello | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1
 `nish` has no musl target and links no static binary, so this recipe makes
 nothing for Alpine Linux.
 
+## Which macOS versions it runs on
+
+The macOS binaries are built for the macOS version of the runner's SDK, and an
+older macOS may not run them. `macos-latest` moves to a newer version over time.
+
 ## One file for both Macs
 
 `lipo` joins the two macOS binaries into a universal one, which runs on either
-kind of Mac. Add this to the end of the `macos` job's `Build` step, and archive
-`hello-universal` as well:
+kind of Mac. Add these lines to the `macos` job's `Archive` step, before
+`cd release`, so that the list of sums covers the new archive too:
 
 ```sh
 lipo -create -output hello-universal dist/macos-x86_64/hello dist/macos-arm64/hello
+tar -czf release/hello-macos-universal.tar.gz hello-universal
 ```
 
 The workflow does not sign the macOS binaries with a Developer ID or notarize
