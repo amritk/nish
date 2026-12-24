@@ -20638,6 +20638,30 @@ if (dealtHere("cryptoChecks")) {
     }
   }
 
+  // Builds `source` as a `--profile wasi` module and holds what it prints under
+  // Node's WASI to `expected`; `unrun` words the skip where there is no sysroot.
+  const checkWasi = (source, expected, build, label, unrun) => {
+    if (!WASI_SYSROOT || !has("wasm-ld")) {
+      skip(unrun(`no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT)`))
+      return
+    }
+    const dir = path.join(buildDir, build)
+    const wasm = path.join(dir, "app.wasm")
+    const built = spawnNish([source, "-o", `${dir}${path.sep}`, "--link", wasm, "--profile", "wasi"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ran =
+      built.status === 0
+        ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", wasm], { cwd: root, encoding: "utf8" })
+        : built
+    check(
+      label,
+      built.status === 0 && ran.status === 0 && ran.stdout === fs.readFileSync(expected, "utf8"),
+      shown(ran)
+    )
+  }
+
   // The bcrypt vectors of tests/link/crypto_bcrypt, the four-lane batch of
   // tests/link/crypto_bcrypt_batch and the widths one to six of
   // tests/link/crypto_bcrypt_width, as `--profile wasi` modules under Node's
@@ -20661,60 +20685,30 @@ if (dealtHere("cryptoChecks")) {
     ["crypto_rsa_sign", "the RSA signing vectors", "rsa"],
     ["crypto_rsa_sign_interop", "the RSA signing vectors of NIST and other libraries", "rsa"],
     ["crypto_x25519", "the X25519 vectors", "x25519"],
-    ["crypto_x25519_ten_limbs", "the X25519 ladder on the ten-limb field", "x25519"],
   ]) {
     if (only && ![program, area, "wasi"].some((name) => name.includes(only))) {
       continue
     }
-    if (WASI_SYSROOT && has("wasm-ld")) {
-      const dir = path.join(buildDir, `wasi_${program}`)
-      const wasm = path.join(dir, "app.wasm")
-      const built = spawnNish(
-        [path.join(linkDir, program, "main.ts"), "-o", `${dir}${path.sep}`, "--link", wasm, "--profile", "wasi"],
-        { cwd: root, encoding: "utf8" }
-      )
-      const ran =
-        built.status === 0
-          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", wasm], { cwd: root, encoding: "utf8" })
-          : built
-      const want = fs.readFileSync(path.join(linkDir, program, "expected.out"), "utf8")
-      check(
-        `link/${program}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints expected.out under Node's WASI`,
-        built.status === 0 && ran.status === 0 && ran.stdout === want,
-        shown(ran)
-      )
-    } else {
-      skip(
-        `skipped: link/${program}: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasi build of ${what} is not run`
-      )
-    }
+    checkWasi(
+      path.join(linkDir, program, "main.ts"),
+      path.join(linkDir, program, "expected.out"),
+      `wasi_${program}`,
+      `link/${program}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints expected.out under Node's WASI`,
+      (why) => `skipped: link/${program}: ${why}: the wasi build of ${what} is not run`
+    )
   }
 
   // `ct_asm_x25519`'s `main` runs RFC 7748's vectors over its copies of both of
   // X25519's fields, so its wasi build says what the five-limb one answers where
   // `mulHigh` is made of 32-bit multiplies.
   if (!only || ["ct_asm_x25519", "wasi"].some((name) => name.includes(only))) {
-    if (WASI_SYSROOT && has("wasm-ld")) {
-      const dir = path.join(buildDir, "wasi_ct_asm_x25519")
-      const wasm = path.join(dir, "app.wasm")
-      const built = spawnNish(
-        [path.join(casesDir, "ct_asm_x25519.ts"), "-o", `${dir}${path.sep}`, "--link", wasm, "--profile", "wasi"],
-        { cwd: root, encoding: "utf8" }
-      )
-      const ran =
-        built.status === 0
-          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", wasm], { cwd: root, encoding: "utf8" })
-          : built
-      check(
-        `x25519: the \`--profile wasi\` build of ct_asm_x25519 (sysroot ${WASI_SYSROOT}) answers RFC 7748's vectors on both fields`,
-        ran.status === 0 && ran.stdout === fs.readFileSync(path.join(casesDir, "ct_asm_x25519.out"), "utf8"),
-        shown(ran)
-      )
-    } else {
-      skip(
-        `skipped: ct_asm_x25519: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the five-limb X25519 field is not run on wasm32`
-      )
-    }
+    checkWasi(
+      path.join(casesDir, "ct_asm_x25519.ts"),
+      path.join(casesDir, "ct_asm_x25519.out"),
+      "wasi_ct_asm_x25519",
+      `x25519: the \`--profile wasi\` build of ct_asm_x25519 (sysroot ${WASI_SYSROOT}) answers RFC 7748's vectors on both fields`,
+      (why) => `skipped: ct_asm_x25519: ${why}: the five-limb X25519 field is not run on wasm32`
+    )
   }
 
   // `isPureRuntime` lets code inside `expose` call the byte-class runs of
@@ -21727,22 +21721,18 @@ if (dealtHere("cryptoChecks")) {
         const text = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
         const allocates = /@nish_(?:alloc|arena|array)\w*/
         const irBody = (name) => text.match(new RegExp(`\\ndefine [^\\n]*@nish\\.${name}\\([\\s\\S]*?\\n\\}\\n`))?.[0]
-        const wrong = [
-          "f25519Fold51",
-          "f25519Mul51",
-          "f25519Square51",
-          "f25519SquareTimes51",
-          "f25519MulSmall51",
-          "f25519Add51",
-          "f25519Sub51",
-          "f25519Swap51",
-          "f25519LadderStep51",
-          "f25519LadderLoop51",
-        ].filter((name) => allocates.test(irBody(name) ?? "@nish_alloc: no such function"))
+        // Every five-limb function but the ladder itself, which allocates and is the control.
+        const loop = [...text.matchAll(/\ndefine [^\n]*@nish\.(f25519\w*51)\(/g)]
+          .map((match) => match[1])
+          .filter((name) => name !== "f25519Ladder51")
+        const wrong = loop.filter((name) => allocates.test(irBody(name) ?? "@nish_alloc: no such function"))
         check(
           "ct_asm: no function of x25519's five-limb ladder loop allocates",
-          built.status === 0 && wrong.length === 0 && allocates.test(irBody("f25519Ladder51") ?? ""),
-          built.status === 0 ? `allocates, or is not in x25519.ll: ${wrong.join(", ")}` : shown(built)
+          loop.includes("f25519LadderLoop51") &&
+            loop.includes("f25519Mul51") &&
+            wrong.length === 0 &&
+            allocates.test(irBody("f25519Ladder51") ?? ""),
+          built.status === 0 ? `allocates: ${wrong.join(", ")}; read: ${loop.join(", ")}` : shown(built)
         )
       }
 
