@@ -12,6 +12,13 @@ class Item {
   }
 }
 
+class Box<T> {
+  value: T
+  constructor(value: T) {
+    this.value = value
+  }
+}
+
 enum Color {
   Red,
   Green,
@@ -77,6 +84,12 @@ const kept = (nothing: (n: i32) => void, object: (n: i32) => Item, text: (n: i32
   const c = region((): Item => new Item(text(1).length))
 }
 
+// A generic function: the fix would compile for the first instantiation, which
+// answers a number, and not for the second, whose string the box would keep.
+const generic = <T>(f: (n: i32) => T): void => {
+  const a = region((): Box<T> => new Box<T>(f(1)))
+}
+
 // An ordinary parameter, and a local that shadows a function parameter, are
 // values and keep the message that says how a value comes in.
 const values = (size: i32, f: (n: i32) => i32): void => {
@@ -93,5 +106,7 @@ export const main = (): void => {
   nested(twice)
   used(twice)
   kept(ignore, item, word)
+  generic(twice)
+  generic(word)
   values(1, twice)
 }
