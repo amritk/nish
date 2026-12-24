@@ -1699,7 +1699,8 @@ export class SchemaGen {
         if (key === "oneOf" || key === "anyOf") {
           step = "keep one of them"
         } else if (key === "required") {
-          step = "list each name beside the `properties` that declare it, in the branch or in the schema its `$ref` names"
+          step =
+            "list each name beside the `properties` that declare it, in the branch or in the schema its `$ref` names"
         } else if (key === "additionalProperties") {
           step = "delete it, or write the branches as one schema"
         }

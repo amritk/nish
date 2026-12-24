@@ -35370,6 +35370,13 @@ const DECLARED = [
     changelog: "end a regex search's group pass where the match ends",
     why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
   })),
+  // WP62 S5 (#3610, #1971): the two new cases that decode a class compile nish/regex whole as well.
+  ...["tests/link/json_constraint_number_no_panic/main.ts", "tests/link/schema_presence/main.ts"].map((program) => ({
+    program,
+    file: "regex.ll",
+    changelog: "end a regex search's group pass where the match ends",
+    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+  })),
 ]
 
 /**
