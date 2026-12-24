@@ -53,17 +53,17 @@ rule.
 
 | Job | Runner | What it does |
 | --- | --- | --- |
-| `test (ubuntu-latest, shard <i>/9)` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `valgrind`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | `npm ci`, the seed (`scripts/fetch-seed.sh`), `npm test -- --seed build/seed/bin/nish --delegate-fixed-point --delegate-sanitizers --delegate-bench-timing --shard <i>/9` ([shards](#shards-and-time-limits)), then, in shard 2 only, the steps that read the `simd` group's drivers and kernel lines, and in shard 1 only the stage1 the suite built kept as `build/nish` and used for `bench/crc32.mjs --check` and `bench/adler32.mjs --check` |
-| `examples` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | beside the shards, with the compiler from their cache key (linked here on a miss, saved only by shard 1): `scripts/smoke.sh` over every example with a `main`, `docs/cookbook/regen.sh --check`, and the size report in the job summary. They ran after the suite in shard 1 until #1797, about 80 s on the critical path of every run. It runs when the whole suite does |
+| `test (ubuntu-latest, shard <i>/9)` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `valgrind`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | one row per shard in `scope`'s `shards` output: nine, shard 1 alone or none ([scoped lanes](#scoped-lanes)). `npm ci`, the seed (`scripts/fetch-seed.sh`), `npm test -- --seed build/seed/bin/nish --delegate-fixed-point --delegate-sanitizers --delegate-bench-timing --shard <i>/9` ([shards](#shards-and-time-limits)), then, in shard 2 only, the steps that read the `simd` group's drivers and kernel lines, and in shard 1 only the stage1 the suite built kept as `build/nish` and used for `bench/crc32.mjs --check` and `bench/adler32.mjs --check` |
+| `examples` | Ubuntu, LLVM 18 from apt (`clang-18 lld-18 llvm-18`, `wasi-libc`, `libclang-rt-18-dev-wasm32`) | beside the shards, with the compiler from their cache key (linked here on a miss, saved only by shard 1): `scripts/smoke.sh` over every example with a `main`, `docs/cookbook/regen.sh --check`, and the size report in the job summary. They ran after the suite in shard 1 until #1797, about 80 s on the critical path of every run. Created when the whole suite runs ([scoped lanes](#scoped-lanes)) |
 | `test (macos-latest)` | — | **commented out** of the matrix, on four named checks (below). `bootstrap` has had darwin rows since the 0.4.0 seeds, `runtime-net` runs the network runtime on a mac; `nish-cmp` is Linux-only |
-| `seeds` | Ubuntu | runs `.github/seed-matrix.sh`: asks the newest release which seed assets it carries and emits the `bootstrap` and `nish-cmp` matrices. Red only when a seed that is due is missing |
-| `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — the only check of WP19's rolling freeze — then `tests/nish/cli.ts` against the stage2 it built. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
-| `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Skipped by its lane on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
+| `seeds` | Ubuntu | runs `.github/seed-matrix.sh`: asks the newest release which seed assets it carries and emits the `bootstrap` and `nish-cmp` matrices. Red only when a seed that is due is missing. Created only when `bootstrap` or a `nish-cmp` job is selected |
+| `bootstrap (<asset>)` | the row's `runner` from `.github/seed-targets.json` | `NISH_BOOTSTRAP=<seed> scripts/bootstrap.sh --verify` — the only check of WP19's rolling freeze — then `tests/nish/cli.ts` against the stage2 it built. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
+| `nish-cmp (<asset>)` | the row's `runner` | WP19 G2.1: `tests/nish-cmp.js` compiles the corpus with the last release and with HEAD and requires every byte to match, then `tests/differential/fuzz.js --stage1` does the same for 200 random programs and `--emit-ts` holds them to the TypeScript round trip. Rows only for the Linux (`ubuntu-*`) seeds, and none until the newest release is at or after `cmpSince`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
+| `nish-cmp elision (<asset>)` | the row's `runner` | `tests/differential/soundness.js`: the same candidate, linked by the same seed, builds the corpus and 600 generated programs with and without every proof-backed elision, and both must print and exit alike (the generated ones under ASan too). It ran after the byte compare in `nish-cmp` until that job was among the last to finish (330 s of compare and 221 s of elision); beside it, each is about half. Same rows and gating as `nish-cmp`. Not created on a pull request that does not need it ([scoped lanes](#scoped-lanes)) |
 | `runner (shard <i>/6)` | Ubuntu, LLVM 18 | **only on the release**: on the Release PR (`release/next`) and on the `v*` tag, where `release.yml`'s `ci` job calls this workflow and `release` needs it, unless the Release PR's dispatched run already tested the tag's tree ([The release reuses the Release PR's run](#the-release-reuses-the-release-prs-run)). It took about 36 runner-minutes a push ([run 44224030613](https://github.com/amritk/nish/actions/runs/44224030613)) for assertions the `test` job makes too; on a push the harness itself is held by the `nishRunner` section's `pop` run. It builds the compiler from the seed and runs a sixth of the golden corpus through `tests/nish/run.ts`, the harness written in Nish, one process per core (`build/nish-runner --shard <i>/6`, whose `--jobs` defaults to the core count up to 8: four on a hosted runner), linking each `tests/link` program under the profile `tests/run.js` gives it (`tests/speed-link.txt`). A regression in the runner, or in `readdirSync` / `spawnSyncTo` / `monotonicNanos`, fails only here: on the Release PR's run, before the tag is cut (the run `release-lock.yml` dispatches at `release/next` once the Release PR is approved), and otherwise first at the tag |
 | `runtime-net (macos-latest, shard <i>/3)` | macOS (AArch64), LLVM 18 from Homebrew (`llvm@18`) | #358: `runtime/runtime-net.c`'s Darwin branch (kqueue, `SO_NOSIGPIPE`, errno translated to Linux's numbers), run. In shard 1, `node tests/run.js runtime_test` compiles `tests/runtime-test.c` with every runtime source under `-std=c11 -Wall -Wextra -Werror -O2` and runs it, plain and with `-DNISH_THREADS=1 -pthread`; then, in every shard, `node tests/run.js net_ --shard <i>/3 --delegate-ir-checks` ([shards](#shards-and-time-limits)), which links and runs each program and delegates the checks of its compile (goldens, `llvm-as`, `opt`, declares, `--emit-panics`, rejections) to `test`, which makes them on Linux. Each run's summary line and every skip, with its reason, go to the job summary |
-| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which [scoped lanes](#scoped-lanes) this run needs and writes one `<lane>=true\|false` output per lane |
-| `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless each one succeeded or was skipped by its own `if:` ([below](#scoped-lanes)) |
+| `scope` | Ubuntu | `node scripts/ci-scope.mjs`: decides which jobs this run needs ([scoped lanes](#scoped-lanes)) and writes one `<lane>=true\|false` output per lane, `examples`, `rows`, the `shards` list and shard 1's `focus` |
+| `ci-gate` | Ubuntu | `if: always()`, needs every other job: `node scripts/ci-scope.mjs --gate` fails unless `scope` succeeded, each job it selected succeeded and every other one was skipped ([below](#scoped-lanes)) |
 | `lint` | Ubuntu | `npm ls --package-lock-only`, `npm run check` (`tsc`, once a push: it ran in all eight `test` shards before), `npm run lint` (filenames and Biome), `npm run lint:dead` (knip), `shellcheck -S warning` over the repository's shell scripts, and `node docs/check-links.mjs` |
 
 Every job that compiles anything compiles with `src/`, built from the seed:
@@ -117,13 +117,36 @@ compiler and some test trees. Those jobs are now **lanes**. The `scope` job runs
 from the API and writes `<lane>=true|false` and a one-line `why=`: the reason
 every lane runs (a `ci:full` label, a deleted file, a path that changes what CI
 runs, ...), else `lanes off: <names>; ...` naming each lane that is off, else
-`every lane reads a changed path`. A lane job `needs: scope` and gates
-every work step on `needs.scope.outputs.<lane> != 'false'`, so an empty or missing
-output runs it. If `scope` itself fails, GitHub skips the jobs that need it, and
-`ci-gate` fails on that. When the lane is off, the job's first step writes why to the job
-summary, and the job still reports success under its usual name, so no required
-check goes missing. A lane that is off runs on `ubuntu-latest` for those few
-seconds, whatever runner its rows would otherwise take.
+`every lane reads a changed path`. The same line is in that job's summary.
+
+**A job a run does not need is never created.** Every job but `lint`,
+`runner`, `runtime-net` and `ci-gate` has `needs: scope` and an `if:` on what
+`scope` wrote, so GitHub skips it before it takes a machine:
+
+| Job | Its `if:` reads |
+| --- | --- |
+| a lane's job | `needs.scope.outputs.<lane> != 'false'` |
+| `test` | `shards != '[]'`, since GitHub refuses an empty matrix; its matrix is `fromJSON(needs.scope.outputs.shards)` |
+| `examples` | `examples != 'false'` |
+| `seeds` | that `bootstrap`, `nish_cmp` or `elision` is on |
+| `bootstrap`, `nish-cmp`, `nish-cmp-elision` | their lane, and that `seeds` found a row for them |
+| `windows-native` | the `windows` lane, which `scope` writes as `false` unless the whole suite runs: the job runs the programs one of its shards linked |
+
+A lane's empty or missing output runs it, and a missing `shards` fails the
+run. If `scope` itself fails, GitHub skips the jobs that need it, and
+`ci-gate` fails on that. No step and no `runs-on` asks again whether its job
+was selected; the steps of `test` read only `focus`. `node tests/run.js
+ci-scope` evaluates every one of those `if:`s with each output off in turn and
+requires the jobs they skip to be the ones `unselected`, which the gate reads,
+names.
+
+Until 2026-12-24 each of these jobs started a machine, wrote why it had
+nothing to do and reported green, and the shards decided for themselves with
+no `needs: scope`. A job that needs another is created only once that one
+ends, so on a full queue the shards now wait for `scope`'s own runner first:
+in run 46097423926 that wait was 12 minutes. Most pull requests need few of
+the machines, and a job that is never created leaves its machine to one that
+is, which is the better trade.
 
 | Lane | Jobs | Runs when a changed path is under |
 | --- | --- | --- |
@@ -137,28 +160,30 @@ seconds, whatever runner its rows would otherwise take.
 | `gfx_macos` | `gfx-macos` | the same as `gfx`; 4.5 runner-minutes on that run |
 | `gfx_windows` | `gfx-windows-link`, `gfx-windows` | the same as `gfx` (the first job cross-links on ubuntu, the second reads the frames back on `windows-latest`); `minutes: 8` is an estimate until a run records the pair |
 | `windows` | `windows-native` | the same as `sha256_macos`: the `test` shard that runs the `tests/run.js windows` section uploads the `.exe` files it links and a manifest of them, and this job runs each on `windows-latest` by its exit status, building nothing and checking nothing out there, since Git for Windows refuses the tree's reserved name `tests/link/ffi_nul_guarded/nul.ts`: the artifact carries `tests/cases` and the fixtures the programs read (`tests/windows/run-manifest.mjs`); its 4 runner-minutes is an estimate, not a measured run |
+| `macos_keychain` | `macos-keychain` | the same as `sha256_macos` (the `tests/run.js credential-keychain` section builds `tests/link/std_credential_keychain` and drives it against a keychain file it makes, through `/usr/bin/security`); its 3 runner-minutes is an estimate, not a measured run |
 | `ref32_macos` | `ref32-macos` | the same as `sha256_macos`, and `tools/lldb/`, `tools/gdb/` (the `tests/run.js compact debugger` section links `tests/cases/compact_list.ts` with `-g` for `aarch64-apple-darwin`, whose compact links are based, and walks them in Xcode's lldb with `tools/lldb/ref32.py`; a second run with `NISH_REF32_SHAPE=zero` must fail that walk); its 3 runner-minutes is an estimate, not a measured run |
 
-**Deferred lanes.** Eight of those lanes run code no other job runs:
+**Deferred lanes.** Nine of those lanes run code no other job runs:
 `simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths
 and of `std/crypto` under Valgrind on aarch64 (`tests/ct-memcheck.js`),
 `sha256_macos` of runtime-sha256.c's Apple detection, `gfx` of the native
 graphics runtime on Linux, `gfx_macos` of the Cocoa and Metal link,
 `gfx_windows` of the mingw-w64 link and DX12, `windows` of the linked `.exe`
 files on Windows itself (the `test` shards still link them and run them under
-Wine),
+Wine), `macos_keychain` of `nish/credential`'s Keychain backend,
 `ref32_macos` of the based ref32 decode in a debugger, and `postgres` of a live server, which a recorded
 exchange can disagree with. Each is `pullRequests: false` in
 `scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
 their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
-debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
+credential store with its base64 and `runtime-os.c`, which starts its process,
+the debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
 It also defers the other platforms' rows of `bootstrap` and
 `nish-cmp-elision`: `scope` writes `rows=native`, and those two jobs take
 only the `seeds` job's x86_64-linux row (`rows_native`, `cmp_native`), so
 their aarch64-linux rows are not in the pull request's run at all. A
-deferred lane's job still reports under its name, its steps skipped, with
-the reason in its summary. `nish-cmp` keeps every row: its aarch64-linux row
+deferred lane's job is not created, and `scope`'s summary gives the reason.
+`nish-cmp` keeps every row: its aarch64-linux row
 failed alone on two of the recorded pull requests (#1658, #1714), each a
 difference that pull request had to declare.
 
@@ -180,9 +205,9 @@ lane's allowlist of paths it does not read (`docs/`, `web/`, `skills/`,
 `.claude/`, the top-level prose files and the other lanes' test trees), and
 the read set wins over the allowlist. A path on neither list turns every lane
 on. Each list was read from the code of every command the lane runs, composite
-actions included (`node tests/run.js ci-scope` pins a file per command, 33
-commands across the eleven lanes, the compiler-cache action counted once for
-each of the eight lanes that run it). That check proves only that a change to a
+actions included (`node tests/run.js ci-scope` pins a file per command, 35
+commands across the twelve lanes, the compiler-cache action counted once for
+each of the nine lanes that run it). That check proves only that a change to a
 listed file turns its lane on: it cannot find a read nobody listed. Some were also traced with `strace -f` on
 x86_64 Linux: the compiler-cache key, the `nish-cli` build and run,
 `soundness.js`, the `simd`, `float-corpus`, `sha256_hw` and five kernel
@@ -226,8 +251,9 @@ suite never reads and this page now runs:
   for every job that uses it. An edit to the `seeds` job, or to a
   `.github/seed-*` file, runs the jobs that take their rows from it, every row;
 - the sections of `tests/run.js` that read these files (`FOCUS`: `ci.yml`,
-  `wp12`, `wp19` and `third-party-licence`), in shard 1 only. The other shards
-  and `examples` report green with their steps skipped.
+  `wp12`, `wp19` and `third-party-licence`), in shard 1 only: `shards` is
+  `[1]` and `focus` holds the four words. The other shards and `examples` are
+  not created.
 
 Two things that leaves to the Release PR, or to `ci:full`. An edit to the
 `test`, `examples` or `windows-native` job alone runs the focused sections and
@@ -236,19 +262,12 @@ too long to run here: the version pin and `release.yml`'s gate list in
 `selfHosting`, the lint-script pin in `wp95-gates`, the `package.json` exports
 in `page-frame` and `game-page`, and the `skills` section's.
 
-The `test` shards, `examples` and `lint` are not lanes and do not wait for
-`scope`. The shards and `examples` skip every step after their first only
-for a pull request every changed path of which is one the whole suite never
-reads (`SUITE_UNREAD` in `scripts/ci-scope.mjs`: `.claude/plans/**` and the
-top-level `docs/*.md` notes, less the ones `SUITE_READ` lists), and still
-report green under their names. Each decides that in the step
-after its checkout (`node scripts/ci-scope.mjs --suite`, which reads the
-pull request's number from the event payload and its labels and files from
-the API), and every later step is gated on it. A job-level `needs: scope`
-did the same with no runner at all, but a job that needs another is created
-only once that one ends, so on a full queue every pull request's shards
-waited for `scope`'s own runner first: in run 46097423926 `scope` waited 12
-minutes and the shards were created after it. Such a pull request runs
+The `test` shards, `examples` and `lint` are not lanes. `lint` runs on every
+run and does not wait for `scope`. `shards` is `[]` and `examples` is `false`
+only for a pull request every changed path of which is one the whole suite
+never reads (`SUITE_UNREAD` in `scripts/ci-scope.mjs`: `.claude/plans/**` and
+the top-level `docs/*.md` notes, less the ones `SUITE_READ` lists). It has no
+`test` row at all. Such a pull request runs
 `lint` (docs/check-links.mjs reads every Markdown file); one that changes
 only CI's own files besides runs the focused sections above; any other change,
 event or label runs both. A removed file, and a rename whose old path the
@@ -259,16 +278,31 @@ any tracked or untracked code file (scripts, sources, YAML, JSON,
 Dockerfiles and Makefiles; not the changelog or the backtest fixture) names a path under `.claude/plans/` outside a comment;
 if it names a top-level note `SUITE_READ` does not list (by its bare name,
 or by `docs/<name>` where another file shares the name), or `SUITE_READ`
-lists a note nothing names; if it lists `docs/` or walks the whole tree
+lists a note nothing names; or if it lists `docs/` or walks the whole tree
 outside the check's short list of recorded non-readers (each with the line
-it matches and why it reads no note); or if a step of either job after the
-decision is ungated. The rest of docs/, CLAUDE.md and most of `.claude/`
+it matches and why it reads no note). The rest of docs/, CLAUDE.md and most of `.claude/`
 stay read (the suite compiles the guide's examples and pins rules' text),
 so a change there runs it.
 
-**`ci-gate`** needs every other job, runs `if: always()`, and fails unless each
-one succeeded or was skipped by its own `if:` on this run (`runtime-net`, and
-`runner`, `bootstrap` and the `nish-cmp` jobs when their matrix is empty). That
+**`ci-gate`** needs every other job, runs `if: always()`, and compares each
+one's result with what `scope` selected, read from that job's outputs. It
+fails when:
+
+- `scope` did not succeed, since what the run needed is then unknown;
+- a selected job did not succeed, one that was skipped included (its `needs`
+  failed, or its `if:` is wrong);
+- a job that was not selected did anything but skip.
+
+A job whose `if:` reads something `scope` does not decide is listed in the
+step's `EXPECT_SKIP`: `runtime-net`, `runner` off the release, and `bootstrap`
+and the `nish-cmp` jobs when their matrix is empty. `release.yml`'s call and
+`release-lock.yml`'s dispatch select every job, and `node tests/run.js
+ci-scope` pins that.
+
+**"Every `test` shard green" means every `test` row the run created, together
+with a green `ci-gate`.** A docs-only pull request creates no row and a change
+to CI's own files creates one, so counting nine is wrong and the rows alone
+prove nothing: the gate is what fails when a selected row is missing. That
 is one check that is red whenever any selected job is. To make it the only
 required check, edit `main`'s ruleset under "Require status checks to pass":
 add `ci-gate`, then remove the per-job checks. Keep the title and body checks

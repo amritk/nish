@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Which of ci.yml's side jobs a pull request needs (docs/wp10-ci.md, "Scoped
+// Which of ci.yml's jobs a pull request needs (docs/wp10-ci.md, "Scoped
 // lanes"). A lane is a side job, or a pair of them, that reads a known set of
 // paths; the `scope` job runs this script and writes one `<lane>=true|false`
-// line per lane to $GITHUB_OUTPUT, and each lane's job skips its steps on
-// `false`. The `ci-gate` job then fails unless every selected job succeeded.
+// line per lane to $GITHUB_OUTPUT, with the `test` shards to run (`shards`, a
+// JSON list) and whether `examples` runs. Each job's own `if:` reads them, so
+// a job that is not needed never starts a machine. The `ci-gate` job then
+// fails unless every selected job succeeded and every other one was skipped.
 //
 // The rule is fail-closed: a lane is off only when *every* changed path is on
 // that lane's allowlist of paths proven not read (`inert`) and on none of the
@@ -23,26 +25,26 @@
 // A change to CI itself (`CONTROL`) is no reason to run the compiler's tests.
 // It runs `lint`, the lanes whose own job of ci.yml it changes (`changedJobs`),
 // and, in one `test` shard, the sections of tests/run.js that read those files
-// (`FOCUS`) in place of the suite.
+// (`FOCUS`, which it writes as `focus`) in place of the suite.
 //
 //   node scripts/ci-scope.mjs                     # in the `scope` job (env below)
 //   node scripts/ci-scope.mjs --files <file>      # a newline-separated path list
 //   node scripts/ci-scope.mjs --backtest [<file>] # replay merged PRs
 //
 //   node scripts/ci-scope.mjs --gate              # in the `ci-gate` job (env below)
-//   node scripts/ci-scope.mjs --suite [--files <file>]  # first step of `test` and `examples`
 //
 // The `scope` job's environment: GITHUB_EVENT_NAME, GITHUB_REPOSITORY,
 // GITHUB_TOKEN, PR_NUMBER, PR_LABELS (a JSON array of names) and
 // NISH_CI_SCOPE (the repository variable; `full` turns every lane on). The
 // labels are read again from the API, so re-running a workflow after adding
 // `ci:full` runs everything. GITHUB_SHA, the pull request's merge commit, names
-// the two copies of ci.yml `changedJobs` compares, GITHUB_HEAD_REF the Release
-// PR (which always runs everything), and SHARD the `test` shard `--suite` is
-// asked for. Lane names are output names, so they use `_`.
+// the two copies of ci.yml `changedJobs` compares, and GITHUB_HEAD_REF the
+// Release PR (which always runs everything). Lane names are output names, so
+// they use `_`.
 //
-// The `ci-gate` job's environment: NEEDS (`toJSON(needs)`) and EXPECT_SKIP (a
-// JSON array of the job ids whose own `if:` is false on this run).
+// The `ci-gate` job's environment: NEEDS (`toJSON(needs)`, whose `scope` entry
+// carries what this script wrote) and EXPECT_SKIP (a JSON array of the job ids
+// skipped on this run for a reason `scope` does not decide).
 
 import fs from "node:fs"
 import path from "node:path"
@@ -376,6 +378,29 @@ export const LANES = [
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },
   {
+    name: "macos_keychain",
+    jobs: ["macos-keychain"],
+    names: ["credentials in the macOS Keychain (macos-latest)"],
+    // An estimate until a run records the job: a seed fetch, one link and
+    // up to a minute of a locked keychain's dialog.
+    minutes: 3,
+    // The one job that runs nish/credential's Keychain backend, so a pull
+    // request that changes the store, the encoder its command line is built
+    // with, the runtime's process spawn or the program it drives still runs it.
+    pullRequests: false,
+    pullRequestPaths: [
+      "std/credential.ts",
+      "std/crypto/base64url.ts",
+      "runtime/runtime-os.c",
+      "tests/link/std_credential_keychain/**",
+    ],
+    // tests/run.js "credential-keychain" (tests/link/std_credential_keychain/main.ts);
+    // tests/run.js imports bench/*.mjs before any section runs.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
+  {
     name: "ref32_macos",
     jobs: ["ref32-macos"],
     names: ["compact links in lldb (macos-latest)"],
@@ -410,11 +435,8 @@ export const DEFERRED =
 
 /**
  * Paths the whole suite never reads. A pull request every one of whose
- * changed files is here skips every step of the `test` shards and `examples`
- * after the first (`--suite`, which each runs itself rather than waiting on
- * the `scope` job: a job that needs another is created only once that one
- * ends, and on a full queue that wait was every pull request's); `lint` still
- * runs, since docs/check-links.mjs reads every Markdown file.
+ * changed files is here creates no `test` shard and no `examples` job; `lint`
+ * still runs, since docs/check-links.mjs reads every Markdown file.
  * `node tests/run.js ci-scope` proves each entry: no code file names a path
  * under `.claude/plans/`, and no code file names a note of `docs/*.md` that
  * {@link SUITE_READ} does not list, or lists `docs/` itself.
@@ -927,29 +949,52 @@ const fetchLabels = async (repo, pr, token) => {
   return list.length >= 100 ? [...names, "ci:full"] : names
 }
 
+/** The lanes whose jobs take their matrix from the `seeds` job, which runs only for them. */
+const SEED_LANES = ["bootstrap", "nish_cmp", "elision"]
+
 /**
- * The `ci-gate` verdict: every job it needs succeeded, or was skipped by its
- * own `if:` on this run. A lane that was not selected still *succeeds*, since
- * only its steps are skipped, so a skipped lane job is a failure here.
+ * The jobs the `scope` job turned off, read back from what it wrote. Each
+ * matches the `if:` of that job in ci.yml. Only an explicit "off" counts, so
+ * an output that is missing leaves its job selected.
  *
- * @param {Record<string, {result: string}>} needs `toJSON(needs)`
- * @param {string[]} expectSkip the job ids whose own `if:` is false on this run
+ * @param {Record<string, string> | undefined} outputs the `scope` job's outputs
+ * @returns {string[]} the job ids that must not have run
+ */
+export const unselected = (outputs) => {
+  const off = (name) => outputs?.[name] === "false"
+  return [
+    ...LANES.filter((l) => off(l.name)).flatMap((l) => l.jobs),
+    ...(SEED_LANES.every(off) ? ["seeds"] : []),
+    ...(outputs?.shards === "[]" ? ["test"] : []),
+    ...(off("examples") ? ["examples"] : []),
+  ]
+}
+
+/**
+ * The `ci-gate` verdict: `scope` and every job it selected succeeded, and
+ * every other job was skipped. A selected job that is skipped means something
+ * it needs failed, or its `if:` and this script disagree; either fails.
+ *
+ * @param {Record<string, {result: string, outputs?: Record<string, string>}>} needs `toJSON(needs)`
+ * @param {string[]} expectSkip the job ids skipped on this run for a reason `scope` does not decide
  * @returns {string[]} one line per job that fails the gate; empty when it passes
  */
 export const gate = (needs, expectSkip) => {
-  const bad = []
   if (!needs || typeof needs !== "object" || Object.keys(needs).length === 0) {
     return ["no job results"]
   }
+  if (needs.scope?.result !== "success") {
+    return [`scope: ${needs.scope?.result ?? "no result"}, so what this run needed is unknown`]
+  }
+  const off = new Set([...unselected(needs.scope.outputs), ...expectSkip])
+  const bad = []
   for (const [job, v] of Object.entries(needs)) {
-    const result = v?.result
-    if (result === "success") {
-      continue
+    const result = v?.result ?? "no result"
+    if (off.has(job) && result !== "skipped") {
+      bad.push(`${job}: ${result}, but this run did not select it`)
+    } else if (!off.has(job) && result !== "success") {
+      bad.push(`${job}: ${result}${result === "skipped" ? ", but this run selected it" : ""}`)
     }
-    if (result === "skipped" && expectSkip.includes(job)) {
-      continue
-    }
-    bad.push(`${job}: ${result ?? "no result"}`)
   }
   return bad
 }
@@ -1063,6 +1108,23 @@ const backtest = (file) => {
   return misses.length === 0 ? 0 : 1
 }
 
+/** How many ways ci.yml's Test step splits the suite (`--shard N/9`). */
+const SHARDS = 9
+
+/**
+ * The `test` shards a decision runs: all of them, the first alone for the
+ * `FOCUS` sections, or none.
+ *
+ * @param {boolean | "focus"} suite `decide`'s `suite`
+ * @returns {number[]} the shard numbers
+ */
+export const shardsFor = (suite) => {
+  if (suite === "focus") {
+    return [1]
+  }
+  return suite ? Array.from({ length: SHARDS }, (_, i) => i + 1) : []
+}
+
 /**
  * Writes the decision for the `scope` job, or prints it.
  *
@@ -1070,6 +1132,11 @@ const backtest = (file) => {
  * @returns {void}
  */
 const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) => {
+  const whole = suite === true
+  const shards = shardsFor(suite)
+  // `windows-native` runs the programs a shard of the whole suite builds, and
+  // a focused run builds none.
+  const written = { ...lanes, windows: lanes.windows && whole }
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
   if (off.length > 0) {
@@ -1089,6 +1156,9 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
       `the test shards and examples skip: every changed path is one the suite never reads (${unreadWords()})`
     )
   }
+  if (lanes.windows && !whole) {
+    parts.push("windows skips all the same: it runs the programs a shard of the whole suite builds")
+  }
   // `full` alone is the reason when every lane runs; on a pull request that
   // still defers, the deferral is said too.
   let why = parts.length > 0 ? parts.join("; ") : "every lane reads a changed path"
@@ -1096,20 +1166,23 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
     why = parts.length === 0 ? full : `${full}; ${parts.join("; ")}`
   }
   const lines = [
-    ...Object.entries(lanes).map(([k, v]) => `${k}=${v}`),
+    ...Object.entries(written).map(([k, v]) => `${k}=${v}`),
     `rows=${rows}`,
-    // For the jobs that need the suite's own output: a focused run makes none.
-    `suite=${suite === true}`,
+    `shards=${JSON.stringify(shards)}`,
+    `focus=${suite === "focus" ? FOCUS.join(" ") : ""}`,
+    `examples=${whole}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
   ]
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`)
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const table = Object.entries(lanes).map(([k, v]) => `| ${k} | ${v ? "runs" : "skipped"} |`)
+    const table = Object.entries({ ...written, examples: whole }).map(
+      ([k, v]) => `| ${k} | ${v ? "runs" : "skipped"} |`
+    )
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nSeed rows: ${rows}\n`
+      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shards.join(", ") || "none"}\n\nSeed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
     )
   }
   console.log(lines.join("\n"))
@@ -1133,7 +1206,9 @@ const main = async () => {
       console.log(`ci-gate: ${line}`)
     }
     console.log(
-      bad.length === 0 ? "ci-gate: every job succeeded or was skipped by its own if:" : "ci-gate: FAILED"
+      bad.length === 0
+        ? "ci-gate: every selected job succeeded and every other was skipped"
+        : "ci-gate: FAILED"
     )
     process.exitCode = bad.length === 0 ? 0 : 1
     return
@@ -1144,24 +1219,19 @@ const main = async () => {
   } catch {
     labels = ["ci:full"] // unparseable labels: run everything
   }
-  // `--suite`: write `suite=` alone, for the first step of a job that runs
-  // the suite, and say in its summary why it skips when it does.
-  const suiteOnly = args[0] === "--suite"
-  const out = suiteOnly ? emitSuite : emit
-  const rest = suiteOnly ? args.slice(1) : args
   const base = {
     event: env.GITHUB_EVENT_NAME ?? "",
     head: env.GITHUB_HEAD_REF ?? "",
     labels,
     mode: env.NISH_CI_SCOPE ?? "",
   }
-  if (rest[0] === "--files") {
+  if (args[0] === "--files") {
     const files = fs
-      .readFileSync(rest[1], "utf8")
+      .readFileSync(args[1], "utf8")
       .split("\n")
       .filter(Boolean)
       .map((p) => ({ path: p, status: "modified" }))
-    out(decide({ ...base, event: base.event || "pull_request", files }))
+    emit(decide({ ...base, event: base.event || "pull_request", files }))
     return
   }
   let fetched = { files: null, truncated: false }
@@ -1173,7 +1243,7 @@ const main = async () => {
       base.labels = [...base.labels, ...(await fetchLabels(repo, pr, token))]
       fetched = await fetchFiles(repo, pr, token)
       const paths = fetched.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
-      if (!suiteOnly && paths.some(editsJobs)) {
+      if (paths.some(editsJobs)) {
         fetched.jobs = await fetchJobs({ repo, sha: env.GITHUB_SHA ?? "", token, paths })
       }
     } catch (err) {
@@ -1181,7 +1251,7 @@ const main = async () => {
       console.error(`ci-scope: ${err.message}; every lane runs`)
     }
   }
-  out(decide({ ...base, ...fetched }))
+  emit(decide({ ...base, ...fetched }))
 }
 
 /**
@@ -1197,34 +1267,6 @@ const payloadPr = (file) => {
   } catch {
     return ""
   }
-}
-
-/**
- * Writes `suite=`, for `--suite`, and `focus=`, the filters to run in place of
- * the suite. The first shard runs those, and every other job of the suite
- * skips; a job that skips says so in its summary.
- *
- * @param {ReturnType<typeof decide>} result the decision
- * @returns {void}
- */
-const emitSuite = ({ suite }) => {
-  const focus = suite === "focus" && process.env.SHARD === "1" ? FOCUS.join(" ") : ""
-  const runs = suite === true || focus !== ""
-  const lines = `suite=${runs}\nfocus=${focus}`
-  if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`)
-  }
-  if (suite !== true && process.env.GITHUB_STEP_SUMMARY) {
-    const why =
-      suite === "focus"
-        ? `This pull request changes only CI's own files, so the first test shard runs ${focusWords} and every other shard skips.`
-        : `Every changed path is one the suite never reads (${unreadWords()}), so every step after this one was skipped.`
-    fs.appendFileSync(
-      process.env.GITHUB_STEP_SUMMARY,
-      `### Not run: the suite\n\n${why} Add the ci:full label and use Re-run all jobs to run it.\n`
-    )
-  }
-  console.log(lines)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
