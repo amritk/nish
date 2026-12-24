@@ -196,11 +196,34 @@ const gzipWriteHeader = (out: u8[], at: i32, level: i32): i32 => {
 }
 
 /**
+ * How far `gzipReadHeader` got through the name and comment of a header whose
+ * input ended inside them, so that reading it again with more input goes on
+ * from there and looks at each of their bytes once.
+ */
+class GzipHeaderScan {
+  /** The flag of the last of the two fields to have ended: 0, 8 (FNAME) or 16 (FCOMMENT). */
+  field: i32 = 0
+  /**
+   * The first byte not yet looked at, counted from the member's first byte so
+   * that it holds when the input is moved in its buffer; 0 before the fields.
+   */
+  at: i32 = 0
+
+  /** Forgets the header read, for the next member's. */
+  reset(): void {
+    this.field = 0
+    this.at = 0
+  }
+}
+
+/**
  * Reads a member header at `src[p .. end)`: answers the index of the DEFLATE
  * stream after it, `DEFLATE_ERR_TRUNCATED` when the input ends inside it,
- * or `GZIP_ERR_HEADER`.
+ * or `GZIP_ERR_HEADER`. After `DEFLATE_ERR_TRUNCATED` the same header may be
+ * read again with more input and the same `scan`; `scan` is `reset` before
+ * each member.
  */
-const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32): i32 => {
+const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32, scan: GzipHeaderScan): i32 => {
   // Positions are added in i64 and every byte is read through `gzipByte`:
   // the callers' windows lie inside `src`, but the prover does not carry
   // that into this function. Each step is checked against `end` before it
@@ -236,8 +259,11 @@ const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32): i32 => {
     }
     q = toI32(toI64(q) + toI64(xlen) + 2)
   }
+  if (scan.at > 0) {
+    q = toI32(toI64(p) + toI64(scan.at))
+  }
   for (let field: i32 = 8; field <= 16; field += 8) {
-    if ((flags & field) !== 0) {
+    if ((flags & field) !== 0 && field > scan.field) {
       // FNAME, then FCOMMENT: zero-terminated.
       let c: i32 = gzipByte(src, q)
       while (q < end && c > 0) {
@@ -245,9 +271,12 @@ const gzipReadHeader = (crc: Crc32, src: u8[], p: i32, end: i32): i32 => {
         c = gzipByte(src, q)
       }
       if (q >= end || c < 0) {
+        scan.at = toI32(toI64(q) - toI64(p))
         return DEFLATE_ERR_TRUNCATED
       }
       q = toI32(toI64(q) + 1)
+      scan.field = field
+      scan.at = toI32(toI64(q) - toI64(p))
     }
   }
   if ((flags & 2) !== 0) {
@@ -602,11 +631,13 @@ export const gzipInto = (src: u8[], srcOff: i32, srcLen: i32, dst: u8[], dstOff:
 export class GzipDecompressor {
   private readonly inflater: Inflater
   private readonly crc: Crc32
+  private readonly scan: GzipHeaderScan
 
   /** Builds the tables. */
   constructor() {
     this.inflater = new Inflater()
     this.crc = new Crc32()
+    this.scan = new GzipHeaderScan()
   }
 
   /**
@@ -680,7 +711,8 @@ export class GzipDecompressor {
     let first: boolean = true
     while (first || p < end) {
       first = false
-      const body: i32 = gzipReadHeader(this.crc, src, p, end)
+      this.scan.reset()
+      const body: i32 = gzipReadHeader(this.crc, src, p, end, this.scan)
       if (body < 0) {
         return body
       }
@@ -1055,6 +1087,8 @@ export class GzipWriter {
 export class GzipReader {
   private readonly inflater: Inflater
   private readonly crc: Crc32
+  /** How far the member header being read has been looked at. */
+  private readonly scan: GzipHeaderScan
   /** Input not yet decoded. */
   private readonly input: u8[]
   /** The decoded window: history from `windowStart`, unread output from `readPos` to `writePos`. */
@@ -1096,6 +1130,7 @@ export class GzipReader {
     this.inflater = new Inflater()
     this.crc = new Crc32()
     this.input = new Array<u8>(GZIP_READER_INPUT)
+    this.scan = new GzipHeaderScan()
     // The window and 64 KB of output to hand out after it, as a literal the
     // prover reads.
     this.output = new Array<u8>(98304)
@@ -1116,6 +1151,7 @@ export class GzipReader {
 
   /** Begins a new body, dropping any input and output left over. */
   start(): void {
+    this.scan.reset()
     this.inStart = 0
     this.inEnd = 0
     this.readPos = 0
@@ -1257,7 +1293,7 @@ export class GzipReader {
           this.phase = 3
           return 0
         }
-        const body: i32 = gzipReadHeader(this.crc, this.input, this.inStart, this.inEnd)
+        const body: i32 = gzipReadHeader(this.crc, this.input, this.inStart, this.inEnd, this.scan)
         if (body === DEFLATE_ERR_TRUNCATED) {
           if (this.more) {
             if (this.inputRoomRaw() === 0 && this.inStart === 0) {
@@ -1271,6 +1307,7 @@ export class GzipReader {
           return body
         }
         this.inStart = body
+        this.scan.reset()
         this.inflater.reset()
         this.histStart = this.writePos
         this.checksum = 0
