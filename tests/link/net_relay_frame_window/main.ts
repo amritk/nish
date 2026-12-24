@@ -16,5 +16,8 @@ export const main = (): i32 => {
   console.log(`too long: ${relayDecode(new RelayFrame(), buf, n32(0), n32(0x7fffffff))}`);
   console.log(`an empty window: ${relayDecode(new RelayFrame(), buf, n32(8), n32(0))}`);
   console.log(`a PING cut short: ${relayDecode(new RelayFrame(), buf, n32(4), n32(4))}`);
+  const long: u8[] = new Array<u8>(32);
+  long[0] = 0x04;
+  console.log(`a PING cut short of its buffer: ${relayDecode(new RelayFrame(), long, n32(0), n32(12))}`);
   return 0;
 };

@@ -9,5 +9,8 @@ PONG before out: -1
 STATS past out: -1
 STATS before out: -1
 CLOSE past out: -1
+CLOSE past out writes nothing: 0
 CLOSE before out: -1
 CLOSE that fits: 7
+CLOSE with a reason past ASCII: -1
+CLOSE with 65536 of reason: -1

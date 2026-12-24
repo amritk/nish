@@ -1,8 +1,9 @@
 // An encoder's window outside its arrays is the program's mistake, and is
 // answered as -1, as for a frame that does not fit, nothing written: a DATA
 // payload past its buffer or before its start, and each frame at an offset
-// before `out` or too near its end. Every line reaches one guard, and
-// removing it writes outside `out`.
+// before `out` or too near its end. Removing the guard a line reaches writes
+// outside `out`. The last two lines are CLOSE reasons no frame carries: one
+// that is not ASCII, and one longer than 65,535.
 import {
   relayEncodeClose,
   relayEncodeData,
@@ -26,7 +27,14 @@ export const main = (): i32 => {
   console.log(`STATS past out: ${relayEncodeStats(out, n32(52), 1, 2, 3)}`);
   console.log(`STATS before out: ${relayEncodeStats(out, n32(-1), 1, 2, 3)}`);
   console.log(`CLOSE past out: ${relayEncodeClose(out, n32(60), n32(1000), "bye")}`);
+  console.log(`CLOSE past out writes nothing: ${out[60]}`);
   console.log(`CLOSE before out: ${relayEncodeClose(out, n32(-1), n32(1000), "bye")}`);
   console.log(`CLOSE that fits: ${relayEncodeClose(out, n32(57), n32(1000), "bye")}`);
+  console.log(`CLOSE with a reason past ASCII: ${relayEncodeClose(out, n32(0), n32(1000), "caf\u00e9")}`);
+  let long: string = "s";
+  for (let k = 0; k < 16; k++) {
+    long = long + long;
+  }
+  console.log(`CLOSE with 65536 of reason: ${relayEncodeClose(new Array<u8>(70000), n32(0), n32(1000), long)}`);
   return 0;
 };
