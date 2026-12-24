@@ -1,0 +1,110 @@
+{
+  "title": "Owner",
+  "type": "object",
+  "properties": {
+    "nullableFalse": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "nullable": false
+        }
+      ]
+    },
+    "typeObject": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "type": "object"
+        }
+      ]
+    },
+    "emptyDefs": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "$defs": {}
+        }
+      ]
+    },
+    "requiredAlready": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "required": [
+            "petType"
+          ],
+          "additionalProperties": true
+        }
+      ]
+    },
+    "itemsBeside": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        }
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "discriminatorBeside": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "breed": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "discriminator": {
+        "propertyName": "petType"
+      }
+    },
+    "discriminatorInline": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "breed": {
+              "type": "string"
+            }
+          },
+          "discriminator": {
+            "propertyName": "petType"
+          }
+        }
+      ]
+    },
+    "discriminatorBesideRef": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "discriminator": {
+            "propertyName": "petType"
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Base": {
+      "type": "object",
+      "required": [
+        "petType"
+      ],
+      "properties": {
+        "petType": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

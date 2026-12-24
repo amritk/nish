@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string"
+    },
+    "hasEmail": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "hasEmail"
+  ],
+  "title": "User"
+}
