@@ -246,7 +246,7 @@ const NATIVE_MUTANTS = [
 const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
   const at = { GFX_MESH_POOL: 64, GFX_MESH_INDICES: 128, GFX_MESH_FRAME: 256, GFX_MESH_INSTANCES: 2048 }
   const memory = { buffer: new ArrayBuffer(8192) }
-  const state = new Float64Array(26)
+  const state = new Float64Array(31)
   state.set([2, 14, 5, 64], 22)
   const table = new Int32Array(256 * 6)
   table.set([0, 8, 0, 6, 3, 0, 8, 6, 6, 3, 2, 0])
@@ -255,7 +255,7 @@ const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
   pairs.forEach((v, i) => {
     indices[i >> 1] |= v << ((i & 1) * 16)
   })
-  const shaders = new Int32Array(32 * 18)
+  const shaders = new Int32Array(32 * 19)
   shaders.set([1, 0, 0, 0, 0, 8, 16, 2], 6)
   const attributes = new Int32Array(32 * 16 * 4)
   attributes.set([0x1d, 0, 0, 0, 0x1f, 0, 1, 1])
@@ -610,7 +610,7 @@ const PAGE_MUTANTS = [
 // of a plain draw of a shader that takes meshes.
 const replayRun = (drawable, records, check) => {
   const half = (answers, takes = false) => ({ drawable: () => answers, strided: () => takes })
-  const record = (shader, instances) => [5, shader, 0, 0, -1, -1, -1, instances, -1, 0]
+  const record = (shader, instances) => [5, shader, 0, 0, -1, -1, -1, instances, -1, 0, -1]
   const answer = (command, meshes) => {
     const s = records.storageOf([records.pass(8), command], { draws: 1 })
     try {

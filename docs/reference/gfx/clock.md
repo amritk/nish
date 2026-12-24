@@ -19,12 +19,16 @@ import {
   GFX_APP_STARTED,
   GFX_APP_STEPS_PER_SECOND,
   GFX_APP_WIDTH,
+  GFX_APP_WINDOW_DEPTH,
+  GFX_APP_WINDOW_SAMPLES,
+  GFX_APP_WINDOW_SRGB,
   GFX_LONGEST_FRAME_MS,
   GFX_MAX_STEPS_PER_FRAME,
   GFX_MAX_STEPS_PER_SECOND,
   GFX_RUN_CONTINUOUS,
   GFX_RUN_WAIT_EVENTS,
   gfxTakeRedraw,
+  gfxWindowKnown,
   requestRedraw,
 } from "nish/gfx/clock";
 ```
@@ -34,6 +38,12 @@ import {
 <scalar-card title="gfx​Take​Redraw" icon="phosphor/regular/function" href="#gfxtakeredraw">
 
 Takes the ask `requestRedraw` left, for a runner.
+
+</scalar-card>
+
+<scalar-card title="gfx​Window​Known" icon="phosphor/regular/function" href="#gfxwindowknown">
+
+Whether `samples` and `depth` are ones a pass into the window can take: 1 or 4 samples, and depth 0, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`, by number, since a game with no pass of its own keeps none of that module.
 
 </scalar-card>
 
@@ -99,6 +109,34 @@ const gfxTakeRedraw: () => boolean
 <scalar-field name="returns" type="boolean">
 
 whether a redraw was asked for since the last take
+
+</scalar-field>
+
+### gfxWindowKnown
+
+Whether `samples` and `depth` are ones a pass into the window can take: 1
+or 4 samples, and depth 0, `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`,
+by number, since a game with no pass of its own keeps none of that module.
+
+```ts
+const gfxWindowKnown: (samples: i32, depth: i32) => boolean
+```
+
+<scalar-field name="samples" type="i32" required>
+
+an `App`'s `windowSamples`
+
+</scalar-field>
+
+<scalar-field name="depth" type="i32" required>
+
+its `windowDepth`
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+whether both are
 
 </scalar-field>
 
@@ -271,6 +309,30 @@ them once `start` returns. The slots are the `GFX_APP_` constants.
 `GFX_APP_WIDTH: i32`
 
 `GFX_APP`'s slot for the window's width in pixels.
+
+</scalar-card>
+
+<scalar-card title="17" icon="phosphor/regular/hash">
+
+`GFX_APP_WINDOW_DEPTH: i32`
+
+`GFX_APP`'s slot for the depth format a pass into the window tests against, 0 for none.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`GFX_APP_WINDOW_SAMPLES: i32`
+
+`GFX_APP`'s slot for the window's samples a pixel, 1 or 4.
+
+</scalar-card>
+
+<scalar-card title="18" icon="phosphor/regular/hash">
+
+`GFX_APP_WINDOW_SRGB: i32`
+
+`GFX_APP`'s slot that is 1 for a window drawn through its sRGB view.
 
 </scalar-card>
 
