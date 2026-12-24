@@ -356,7 +356,9 @@ export const main = (): i32 => {
     echo.receive(key)
   }
 
-  let due: i64 = monotonicNanos() + TICK_NS
+  // On the grid every process of the machine shares, so the groups of a layout
+  // with a process each are due at one moment, as they are inside one process.
+  let due: i64 = (monotonicNanos() / TICK_NS + 2) * TICK_NS
   let overrun: boolean = false
   for (let n: i64 = 0; n < WARM_TICKS + ticks && !overrun; n++) {
     let left: i64 = due - monotonicNanos()
