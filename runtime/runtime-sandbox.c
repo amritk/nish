@@ -943,10 +943,10 @@ void nish_sandbox(int32_t caps, int32_t mode, const char *read_dirs, const char 
   /* The filter refuses io_uring_setup unless all three are granted, so the
    * rings a ring listener takes are made now, or the ring layer is told it
    * may make none (WP63 S3). */
-  const int32_t open = CAP_BIT_NET | CAP_BIT_SPAWN | CAP_BIT_FS_WRITE;
+  const int32_t all = CAP_BIT_NET | CAP_BIT_SPAWN | CAP_BIT_FS_WRITE;
   int32_t rings[65];
   int32_t nrings = 0;
-  if ((caps & open) != open) nrings = nish_net_ring_premake(caps & CAP_BIT_NET ? net_rings : 0, rings);
+  if ((caps & all) != all) nrings = nish_net_ring_premake(caps & CAP_BIT_NET ? net_rings : 0, rings);
   nish_sb_seccomp(caps, rings, nrings);
   __atomic_store_n(&nish_sb_applied, 1, __ATOMIC_RELEASE);
 }

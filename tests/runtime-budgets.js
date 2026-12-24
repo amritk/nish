@@ -1050,6 +1050,10 @@ const RUNTIME_BYTES_TEXT_BUDGET = 5504
  * (NURING-36; 4,864 to 5,376): the `close`, `dup2` and `dup3` rows comparing the
  * descriptor argument with each ring and the keeper, `dup3`'s exception for the
  * keeper as its source, `close_range` answered ENOSYS, and the row builder they share.
+ *
+ * Measured 5,238 against 5,201 on 2026-12-24 with clang 18.1.3 on linux-x64 for the
+ * EPERM rows on `io_uring_setup` and `io_uring_register` that go with the file
+ * metadata rule (SBX-3). The ceiling stands, leaving 138.
  */
 const RUNTIME_SANDBOX_TEXT_BUDGET = 5376
 /**

@@ -6053,7 +6053,9 @@ entry:
   making, removing, renaming and linking (within one directory too) and
   truncating, and seccomp
   answers `EPERM` to `chmod`, `chown`, `utimensat`, `setxattr` and their
-  siblings, which Landlock does not decide. Without `process.spawn`,
+  siblings, which Landlock does not decide, and, with `net` and
+  `process.spawn` granted, to `io_uring_setup` and `io_uring_register`, in
+  the program and in those it starts. Without `process.spawn`,
   `execve`, `execveat`, `fork`, `vfork` and a `clone` without
   `CLONE_THREAD` kill the process, `clone3` answers `ENOSYS`, and Landlock
   withholds executing files and device `ioctl`s (ABI 5); with it, executing
@@ -6089,7 +6091,9 @@ entry:
   `main` reaching `process.spawn` keeps reading every file beneath `/`
   (`READ_FILE`, so that `exec` can load a program), scope or not; `chmod`,
   `chown`, `utimensat`, `setxattr` and their siblings still answer `EPERM`
-  inside an `fs.write` scope, since seccomp cannot read a path. A main that
+  inside an `fs.write` scope, since seccomp cannot read a path, and
+  `io_uring_setup` and `io_uring_register` are refused as they are without
+  `fs.write`. A main that
   reaches `ffi` is widened by the policy's `net`, `fs.read`, `fs.write` and
   `process.spawn` grants, a scope included, since foreign code reaches them
   without the checker seeing it. A directory cannot hold a comma.
@@ -6109,7 +6113,8 @@ entry:
   `SIGSYS`, exit status 159 from a shell. From Landlock ABI 6 a sandboxed
   process cannot signal or reach the abstract sockets of a process outside
   it.
-- **The premade rings.** With `net` granted and `process.spawn` not, a
+- **The premade rings.** With `net` granted, and `process.spawn` or
+  `fs.write` for every directory not, a
   program whose `main` reaches `tcpListenFlags` with `NET_LISTEN_RING` gets
   its rings before the filter loads: `nish.netRings` in the root
   `package.json` (an integer from 1 to 64, default 1; anything else is
@@ -6123,7 +6128,8 @@ entry:
   leaves the process on descriptors for good, which `netRingState()`
   reports. One more ring, the keeper, takes only `NOP` and is entered by
   nothing; a ring a closed listener held has the keeper put at its
-  descriptor number, so no premade ring's number is ever free. `close`,
+  descriptor number, so no premade ring's number is ever free. Without
+  `process.spawn`, `close`,
   `dup2` and `dup3` naming a ring's or the keeper's number as the descriptor
   they close or replace kill, except a `dup3` from the keeper, which is how
   the runtime puts the keeper at a freed ring's number, and `close_range`
