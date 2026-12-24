@@ -4392,7 +4392,17 @@ function hasMethods(info: StructInfo): boolean -> @hasMethods
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function classLiteralMessage(name: string): string -> @classLiteralMessage
+function localTypeName(ctx: CheckContext, info: StructInfo): string -> @localTypeName
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via TypeTable.plainTypeName
+  calls: TypeTable.plainTypeName
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 imp: ImportBinding (const)
+  local +1:11 struct: StructInfo | null (const)
+  callee +6:10 TypeTable.plainTypeName -> @TypeTable.plainTypeName
+function classLiteralMessage(name: string, written: string): string -> @classLiteralMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
@@ -4532,8 +4542,8 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   escaping: want
-  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isEntered TypeTable.isStruct TypeTable.plainTypeName TypeTable.stripNull TypeTable.typeName builderNewMessage checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage interfaceLiteralMessage isThreadsStruct namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf takesDeclaredContext
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 structOf#0 CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 interfaceLiteralMessage#0 checkSpreadSource#0 reportOverwritten#0 CheckContext.error#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 recordSpreadCopies#0
+  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isEntered TypeTable.isStruct TypeTable.plainTypeName TypeTable.stripNull TypeTable.typeName builderNewMessage checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage interfaceLiteralMessage isThreadsStruct localTypeName namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf takesDeclaredContext
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 structOf#0 CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 localTypeName#0 CheckContext.errorType#0 interfaceLiteralMessage#0 checkSpreadSource#0 reportOverwritten#0 CheckContext.error#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 recordSpreadCopies#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=hasSpread#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkSpreadSource#3 CheckContext.error#1 recordSpreadCopies#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkSpreadSource#4 checkExpression#2
   stackSites=4 stackLocals=4
@@ -4561,6 +4571,7 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   callee +42:12 CheckContext.errorType -> @CheckContext.errorType
   callee +42:32 classLiteralMessage -> @classLiteralMessage
   callee +42:52 TypeTable.plainTypeName -> @TypeTable.plainTypeName
+  callee +42:88 localTypeName -> @localTypeName
   callee +47:12 CheckContext.errorType -> @CheckContext.errorType
   callee +47:32 interfaceLiteralMessage -> @interfaceLiteralMessage
   local +51:9 seen: string[] (const)
