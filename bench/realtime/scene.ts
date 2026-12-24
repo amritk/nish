@@ -176,6 +176,7 @@ const BOX_Z = new Float64Array(450)
 const BOX_SCALE = new Float64Array(450)
 const BOX_SIN = new Float64Array(450)
 const BOX_COS = new Float64Array(450)
+const BOX_RADIUS = new Float64Array(450)
 
 // What the cull reads of them, four boxes at a time: 32 bits, and three places
 // past the last box, so the block that starts at it is whole.
@@ -255,12 +256,14 @@ const scatter = (): void => {
         BOX_SCALE[i] = scale
         BOX_SIN[i] = Math.sin(yaw)
         BOX_COS[i] = Math.cos(yaw)
+        const radius: f64 = Math.sqrt(hx * hx + hy * hy + hz * hz) * scale
+        BOX_RADIUS[i] = radius
         CULL_X[i] = toF32(BOX_X[i])
         CULL_Y[i] = toF32(BOX_Y[i])
         CULL_Z[i] = toF32(BOX_Z[i])
         // A millimetre more than it is, which is more than 32 bits round off a
         // place in this field: no box in view is ever taken for one that is not.
-        CULL_RADIUS[i] = toF32(Math.sqrt(hx * hx + hy * hy + hz * hz) * scale + 0.001)
+        CULL_RADIUS[i] = toF32(radius + 0.001)
       }
     }
   }
@@ -423,6 +426,47 @@ const boxesInView = (at: i32): i32 => {
   return bitmask(and(deep, and(le(right, across), le(up, along))))
 }
 
+/** What `boxesInView` answers, asked of one box at a time in 64 bits. */
+const boxesInViewPlain = (at: i32): i32 => {
+  let seen: i32 = 0
+  for (let lane: i32 = 0; lane < 4; lane++) {
+    const i: i32 = at + lane
+    if (i < 0 || i >= BOXES) {
+      break
+    }
+    if (inView(BOX_X[i], BOX_Y[i], BOX_Z[i], BOX_RADIUS[i])) {
+      seen = seen | (1 << lane)
+    }
+  }
+  return seen
+}
+
+/** 1 while the scene culls with `boxesInViewPlain`. */
+const PLAIN = new Int32Array(1)
+
+/** Culls with the plain loop from here on, which is the other side of the draw-data row's race. */
+export const plainCull = (): void => {
+  PLAIN[0] = 1
+}
+
+/**
+ * How many times, over `frames` frames of the camera's walk, the vector cull
+ * drops a box that the plain one keeps.
+ */
+export const cullMisses = (frames: i32): f64 => {
+  let misses: f64 = 0
+  for (let frame: i32 = 0; frame < frames; frame++) {
+    moveCamera()
+    for (let at: i32 = 0; at < BOXES; at += 4) {
+      const plain: i32 = boxesInViewPlain(at)
+      if ((plain & boxesInView(at)) !== plain) {
+        misses = misses + 1.0
+      }
+    }
+  }
+  return misses
+}
+
 /** Keeps the instances from `first` up to `end` as draw `slot`'s. */
 const keepDraw = (slot: i32, first: i32, end: i32): void => {
   if (slot < 0 || slot >= DRAWS || first < 0 || end < first) {
@@ -450,7 +494,7 @@ const writeBoxes = (): i32 => {
         break
       }
       if (lane === 0) {
-        seen = boxesInView(i)
+        seen = PLAIN[0] === 1 ? boxesInViewPlain(i) : boxesInView(i)
       }
       const x: f64 = BOX_X[i]
       const y: f64 = BOX_Y[i]

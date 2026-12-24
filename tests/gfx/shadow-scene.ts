@@ -311,11 +311,16 @@ const edge = (slot: i32, column: i32): void => {
   quad(slot, toF64(column) * 8.0 + EDGE, BAND, 8.0 - EDGE, 8.0, HALF, FULL, FULL, FULL)
 }
 
-/** Draws the three boxes into the map as the light sees them: the third is below the plane and shadows nothing. */
+/**
+ * Draws the three boxes into the map as the light sees them: the third is below
+ * the plane and shadows nothing. A second pass adds it to what the first drew,
+ * so that tests/gfx/checks/shadow.js sees two passes with no colour.
+ */
 const casters = (): void => {
   gfxPass(IDS[MAP], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
   quad(CASTER, 20.0, 4.5, 44.0, 13.5, 0.3, NONE, NONE, NONE)
   quad(CASTER, 36.0, 40.5, 24.0, 18.0, 0.45, NONE, NONE, NONE)
+  gfxPass(IDS[MAP], GFX_LOAD_KEEP, NONE, NONE, NONE, FULL)
   quad(CASTER, 84.0, 40.5, 24.0, 18.0, 0.55, NONE, NONE, NONE)
 }
 
@@ -330,9 +335,13 @@ export const shadowPost = (alpha: f64): void => {
   if (STATE[0] <= 1.0) {
     casters()
   }
-  gfxPass(IDS[ONE], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
+  // Each target clears to a colour of its own, so that
+  // tests/gfx/checks/shadow.js sees a pass that keeps another's. The grid
+  // shows neither: the edge covers the pixel it reads of the first, and the
+  // second differs from black in alpha alone.
+  gfxPass(IDS[ONE], GFX_LOAD_CLEAR, 0.25, HALF, 0.75, HALF)
   edge(FLAT_ONE, 0)
-  gfxPass(IDS[FOUR], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
+  gfxPass(IDS[FOUR], GFX_LOAD_CLEAR, NONE, NONE, NONE, 0.25)
   edge(FLAT_FOUR, 1)
   cell(FLAT_FOUR, 2, 0.4, FULL, NONE, NONE)
   cell(FLAT_FOUR, 2, 0.6, NONE, FULL, NONE)

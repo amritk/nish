@@ -147,9 +147,9 @@ const START_MUTANTS = [
     fails: "start: a pipeline that rejects gives its reason, and the compiler's comes before it",
   },
   {
-    guard: "a pipeline's own rejection",
+    guard: "a pipeline's own reason",
     was: "why: why || error || refused ||",
-    to: "why: why || error ||",
+    to: 'why: why || error || (refused && "the shader did not build") ||',
     fails: "start: a pipeline that rejects gives its reason, and the compiler's comes before it",
   },
 ]

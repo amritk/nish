@@ -27,9 +27,12 @@ export const rows = [
         "--min-semi-space-size=64",
         "--max-semi-space-size=64",
       ]
-      const ran = spawnSync(process.execPath, [...flags, child, root, folder], { encoding: "utf8" })
+      const ran = spawnSync(process.execPath, [...flags, child, root, folder], {
+        encoding: "utf8",
+        timeout: 50_000,
+      })
       if (ran.status !== 0) {
-        throw new Error(`garbage.mjs failed: ${ran.stderr}`)
+        throw new Error(`garbage.mjs failed: ${ran.error?.message ?? ran.stderr}`)
       }
       return { values: { frame: Number(ran.stdout) } }
     },

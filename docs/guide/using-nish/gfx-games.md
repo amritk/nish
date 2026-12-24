@@ -1785,12 +1785,13 @@ $ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
 ```
 
 On a test scene of 450 boxes that culls with [`nish:simd`](../language/simd.md),
-this build prepared a frame in 8.25 µs, where the default build took 10.63 µs
-(Intel Xeon at 2.10 GHz, headless Chromium). The download and the time to the
-first frame were about the same. `--cpu simd128` is the flag that makes
-`nish:simd` pay: without it the same scene, built for speed, was slower than with
-a plain loop. [The WebAssembly page](interop.md#in-a-browser) says which browsers can load
-such a module.
+this build prepared a frame in 10.05 and 8.6 µs in two runs, where the default
+build took 12.1 and 12.3 µs (Intel Xeon at 2.10 GHz, headless Chromium). The
+download grew by less than 1 kB, and the time to the first frame was about the
+same. `--cpu simd128` is the flag that makes `nish:simd` pay: without it the
+same scene, built for speed, was no faster than with a plain loop. [The
+WebAssembly page](interop.md#in-a-browser) says which browsers can load such a
+module.
 
 The page calls the module's `start` once, then its `step`, `update` and
 `draw` by their export names, at the clock described above. A `wasm32`
