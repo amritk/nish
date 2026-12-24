@@ -1795,10 +1795,19 @@ export class HttpServer {
       fired[id] = false
     }
     // A starved slot driven here may read a head, so it reads the clock of now.
-    this.turnAt = monotonicNanos()
+    let now: i64 = monotonicNanos()
+    this.turnAt = now
+    const h2: Http2TlsServer | null = this.h2
+    if (h2 !== null) {
+      h2.tick(now)
+    }
+    const worked: boolean = this.unsentCount > 0 || toI32(this.starved.length) > this.starvedHead
     this.flushUnsent()
     this.feedStarved()
-    let now: i64 = monotonicNanos()
+    if (worked) {
+      // A wait measured from before that work would end after its deadline by as long as the work took.
+      now = monotonicNanos()
+    }
     let timeout: i32 = this.queueCount > 0 ? 0 : timeoutMs
     timeout = this.restListener(this.h1Fd, HTTP_SERVER_H1_LISTENER, now, timeout)
     timeout = this.restListener(this.h2Fd, HTTP_SERVER_H2_LISTENER, now, timeout)
@@ -1820,6 +1829,9 @@ export class HttpServer {
         : pollWait(this.loop, this.readyFds, timeout)
     now = monotonicNanos()
     this.turnAt = now
+    if (h2 !== null) {
+      h2.tick(now)
+    }
     this.h3Readable = false
     const ready: i32[] = this.readyFds
     for (let k: i32 = 0; k < n; k++) {
@@ -1867,6 +1879,10 @@ export class HttpServer {
     if (now >= this.sweepAt) {
       this.sweepAt = httpServerAfter(now, HTTP_SERVER_SWEEP)
       this.expireAll(now)
+    }
+    // The program runs next, for as long as it likes: what it sends is stamped by the clock.
+    if (h2 !== null) {
+      h2.tick(0)
     }
     return this.queueCount
   }
@@ -2156,7 +2172,10 @@ export class HttpServer {
         }
       }
     }
-    this.drive(s, false)
+    // A WebSocket message is most often answered and let go within the turn,
+    // so its slot waits for the turn's flush: settled now, it would stop
+    // reading and start again, two `epoll_ctl` calls that change nothing.
+    this.drive(s, this.socketOf(s) !== null)
   }
 
   /**
@@ -2363,7 +2382,8 @@ export class HttpServer {
   /** Sends what each connection on `unsent` holds, and empties the list. */
   private flushUnsent(): void {
     const { unsent, h2Listed: listed } = this
-    // Nothing settled here lists a connection: only the program's calls do.
+    // Nothing settled here lists a connection: only the program's calls and a
+    // WebSocket's reads do.
     for (let k: i32 = 0; k < this.unsentCount && k < toI32(unsent.length); k++) {
       const token: i32 = unsent[k]
       if (token >= HTTP_SERVER_H2_BASE) {
@@ -3856,6 +3876,16 @@ export class HttpServer {
         `HttpServer.write: ${len} byte(s) is more than the ${r.left} the length the response declared leaves`
       )
     }
+    return this.writeBody(r, buf, off, len, false)
+  }
+
+  /**
+   * The body of `write`, once its checks have passed. With `ends`, `end` is
+   * the caller's next call and sends what this leaves pending: on HTTP/2 a
+   * body the output has no room for then ends on its own last DATA frame, not
+   * on an empty one after it.
+   */
+  private writeBody(r: HttpServerRequest, buf: u8[], off: i32, len: i32, ends: boolean): i32 {
     if (!this.live(r)) {
       return HANDLER_DROPPED
     }
@@ -3888,7 +3918,9 @@ export class HttpServer {
       this.abort(r)
       return HANDLER_DROPPED
     }
-    this.nudge(r)
+    if (!ends || r.kind !== HTTP_SERVER_H2) {
+      this.nudge(r)
+    }
     return HANDLER_SENT
   }
 
@@ -4092,9 +4124,11 @@ export class HttpServer {
   }
 
   /**
-   * Ends `r`'s HTTP/2 or HTTP/3 stream with an empty DATA frame: 1 when it is
-   * sent, 0 when the carrier has no room yet, -1 when the stream is gone.
-   * `carry` cannot say this, since the frame is taken as 0 bytes either way.
+   * Ends `r`'s stream with an empty DATA frame, which HTTP/3 always takes. An
+   * HTTP/2 stream takes one only when no DATA frame of its own is last in the
+   * output to carry END_STREAM: the body had none, it was flushed, or another
+   * frame followed it. 1 when sent, 0 when the carrier has no room, -1 when the
+   * stream is gone: `carry` cannot say it, the frame being 0 bytes either way.
    */
   private carryEnd(r: HttpServerRequest): i32 {
     // A local zero: the window prover reads locals, not module constants.
@@ -4188,7 +4222,13 @@ export class HttpServer {
       return HANDLER_DROPPED
     }
     if (len > 0 && status !== 204 && status !== 304) {
-      this.write(r, body, off, len)
+      if (off >= 0 && off <= toI32(body.length) - len) {
+        // `start` checked the rest of what `write` does: the owner, the state and the length.
+        this.writeBody(r, body, off, len, true)
+      } else {
+        // Panics, naming the window.
+        this.write(r, body, off, len)
+      }
     }
     return this.end(r)
   }

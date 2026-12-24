@@ -35227,6 +35227,132 @@ const DECLARED = [
     changelog: "nish schema reads x-nish and writes coerce classes with --coerce",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export; both refuse its sidecars, so only the IR-only pass (--no-sidecars) compares it",
   },
+  // WP109 S4 (#3764): `HpackHuffman` gains its first-look table and `Http2Connection` the header blocks it repeats.
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "nish/net/hpack gains the class `HpackRepeat` and `Http2Connection` holds two of them, so a module that lays out the connection or a header that names the class moves, and `HpackHuffman` fills a second table in the unused high bits of `symbols`, so a module that carries its constructor moves while its layout stays",
+    {
+      "bench/std-net-qpack.ts": ["std-net-qpack.h"],
+      "tests/link/net_http_server_flush/main.ts": ["peer.ll"],
+      "tests/link/net_http_server_h2_stall/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_websocket_batch/main.ts": ["peer.ll"],
+    }
+  ),
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "the program tests `HpackRepeat`, which the seed's nish/net/hpack does not export, so only the candidate compiles it",
+    {
+      "tests/link/net_hpack_repeat/main.ts": ["exit"],
+      "tests/link/net_hpack_repeat_f64/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "a case new in this change that imports nish/net/http2 or nish/net/http-server, and nish/bytes: the reference ships an older std/, whose HTTP/2 connection keeps no repeated header block and whose modules lack exports added since",
+    {
+      "tests/link/net_http2_end_stream/main.ts": [
+        "checks.ll",
+        "main.h",
+        "main.ll",
+        "net_http_server_flush_rig.ll",
+        "net_http_server_ws_client.ll",
+        "net_http_server_ws_rig.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+      "tests/link/net_http2_end_stream_f64/main.ts": ["bytes.ll", "checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "main.h",
+        "main.ll",
+        "net_http2_cleartext_harness.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "main.h",
+        "main.ll",
+        "net_http_server_flush_rig.ll",
+        "net_http_server_ws_client.ll",
+        "net_http_server_ws_rig.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+    }
+  ),
+  // WP109 S8 (#3844): what the small gzip encoder moved, in the new WP109 S4 programs.
+  ...[
+    ["tests/link/net_http2_end_stream/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "handler.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "ws.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream_h2c/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream_h2c/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "handler.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "ws.ll", "CALLER_LL"],
+  ].map(([program, file, why]) => ({ program, file, changelog: GZIP_SMALL, why: GZIP_SMALL_WHY[why] })),
+  // WP95 S3 (#2480), WP68 S4 (#1963) and CRYPTO S4 (#832): what those changes moved, in the new WP109 S4 programs.
+  ...byFinding("for-of in place of index loops that only read the element")(
+    "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["http2-tls.ll"],
+      "tests/link/net_http2_end_stream_held/main.ts": ["http2-tls.ll"],
+    }
+  ),
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["zlib.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": ["zlib.ll"],
+      "tests/link/net_http2_end_stream_held/main.ts": ["zlib.ll"],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http2_end_stream/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "client.ll",
+        "net_tls_record_common_bytes.ll",
+        "net_tls_record_tcp_harness.ll",
+        "p384.ll",
+        "record.ll",
+        "server.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
   // std/yaml.ts finds a repeated key in a `Set`, and an anchor or a tag handle in a `Map`, and bounds the text its aliases spell out.
   ...["main.h", "main.ll"].map((file) => ({
     program: "tests/link/std_yaml_deep_indent/main.ts",
@@ -35335,6 +35461,16 @@ const DECLARED = [
     file: "regex.ll",
     changelog: "end a regex search's group pass where the match ends",
     why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+  })),
+  // WP41 S4 (#2061): the two programs that compile `mulHigh` for wasm32.
+  ...[
+    ["tests/cases/mul_high_wasm32.ts", "mul_high_wasm32.ll"],
+    ["docs/cookbook/builtin-mul-high-wasm32.ts", "builtin-mul-high-wasm32.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a cheaper wasm32 lowering for mulHigh",
+    why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
 ]
 
