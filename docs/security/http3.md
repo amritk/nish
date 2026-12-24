@@ -49,7 +49,7 @@ closed in the carrier. H3-9, request resets the connection never counted
 | --- | --- |
 | `std/net/http3-frame.ts` | `h3ReadFrameHeader`, `h3ReadSettings` and `Http3Settings` (`take`, `unknown`), `h3ReadIdPayload`, `h3ReadVarint`, the writers (`h3PutVarint`, `h3PutFrameHeader`, `h3PutSettings`, `h3PutIdFrame`), `h3ReservedHttp2Frame`, `h3Greased` |
 | `std/net/http3.ts` | `http3ConfigFault`, `http3ShapeFault`; `Http3Connection`: `next`, `step`, `open`, `start`, `ownStream`, `uniStep`, `typed`, `controlStep`, `controlFrame`, `requestStep`, `requestFrame`, `fieldSection`, `copyFields`, `copyOf`, `ended`, `abandon`, `streamError`, `answerTooLarge`, `writable`, `drain`, `arm`, `writeHead`, `respond`, `writeTrailers`, `writeData`, `reset`, `goaway`, `restart` |
-| `std/net/http3-server.ts` | `openHttp3Server`; `Http3Server` (`receive`, `datagram`, `unowned`, `worthListening`, `takeAnswer`, `serve`, `refile`, `flush`, `release`, `tick`, `timeout`, `stop`), `Http3CidIndex`, `Http3Wheel` |
+| `std/net/http3-server.ts` | `openHttp3Server`; `Http3Server` (`receive`, `datagram`, `unowned`, `worthListening`, `takeAnswer`, `serve`, `refile`, `flush`, `queue`, `drain`, `send`, `release`, `tick`, `timeout`, `stop`), `sendBatch`, `Http3CidIndex`, `Http3Wheel` |
 | `std/net/quic-listener.ts` | `QuicListener.handleWindow` and what it answers with (`versionNegotiation`, `retry`, `retryTag`, `tokenMac`, `tokenValid`, `invalidToken`, `opens`, `statelessReset`, `randomByte`, `refill`), `QuicListenerAnswer`: for H3-3 only; the listener's rules are QUIC-4 and QUIC-5's in `docs/security/quic.md` |
 
 Out of scope: QPACK's decoder and encoder (`nish/net/qpack`), the field model
@@ -265,6 +265,29 @@ no_application_protocol (0x0178) before any HTTP/3 byte, and its slot freed
 (RFC 9114 §3.1); an Initial when every slot is taken dropped and counted; the
 datagrams of H3-3 dropped, or answered, for nothing.
 
+**One batch carries every slot's datagrams, and no slot pays for another's**
+(`tests/link/net_http3_server`, `_f64`, `batch.ts`). `flush` writes the
+datagrams of every connection that has something to send into one buffer and
+hands them to the kernel up to eight messages a call. A message the kernel refuses stops such a
+call, so what it did not take is sent one message at a time, and a refused
+message costs only its own connection: with a client the kernel will not send to
+in a slot between two others, the slot below it and the slot above it both get
+their answers in the same flush. Each datagram goes to the address of its own
+connection. When the buffer has less room left than the longest flight the pacer
+allows (eleven datagrams), it is sent and starts empty again. So where a slot
+falls in the batch never changes what it sends: no flight is cut short, which
+would leave the pacer refusing the rest until a timer. Eight clients with 14,000
+bytes each, and eight with 10,600, all get everything in one flush.
+Every datagram keeps its connection's ECT(0) mark. A CONNECTION_CLOSE queued
+behind other clients' datagrams leaves in the same flush. A flush keeps 0 bytes
+of the arena (`loopback.ts`: a handshake into a slot taken before, and a client
+taking a slot released, each keep none). Congestion control, pacing and the amplification limit count a
+datagram when the connection hands it over, as before; the second and later
+flights of one connection are sent at once and not held, and the first
+one's result is known only when the batch leaves, so a connection whose address
+the kernel refuses, or that meets a full socket, has at most one more flight
+counted as sent, and lost, than one send a flight had.
+
 The connection-ID index keeps every ID found across removals in the middle of
 probe runs, never files one twice or one over 20 bytes; the timer wheel answers
 the earliest deadline, files one past its horizon at the horizon and again when
@@ -463,11 +486,9 @@ without the sites the prover discharges:
 | `std/net/http3-server.ts` | 153 | 3 | the constructor's three fault contracts, `http3ServerCheckSize(size)`, `http3ServerCheckTimeouts(config)` and, through `new QuicListener`, `quicWorkerCheck` (a fault contract since examples-strict S8c, `quicWorkerFault` its test), each passed on to the constructor's caller; `openHttp3Server` runs `http3ServerTimeoutFault` and `http3ServerSizeFault` first and answers an `Err` for either, and does not run `quicWorkerFault`; the two runtime exits when `crypto.getRandomValues` failed are gone (H3-10) |
 
 Every `panic` left checks an argument the program passes: a stream ID, or a
-server's slot size. None is reached by a byte a peer sends. The compiler counts
-each `nish:net` call that takes a buffer range as a `slice` site, proven or
-not (`src/analysis/panics.ts`), so the server's three sends stay on the
-list. Each is given `rx` or `tx` with a range inside it, and the server's own
-guards hold that. Its two `io-exit` sites, the runtime's exit when the
+server's slot size. None is reached by a byte a peer sends. The server's
+own guards prove every range it hands `udpRecvFrom` and `udpSendTo` inside its
+buffer, as told below. Its two `io-exit` sites, the runtime's exit when the
 system could not supply random bytes, are gone: the accept draws with
 `crypto.getRandomValues` and drops the Initial when it answers `Err` (H3-10). Every other site is
 either proven or now returns a result. Where an index or a length comes from
@@ -507,9 +528,10 @@ prints -32 for a window inside its buffer and -22 for one outside it, and
 -32 for both once the guard is removed). `http3-server.ts`'s
 receive now hands `udpRecvFrom` the whole of `rx`, and its guard refuses a
 length past `rx`'s 65,536 bytes, so its range is proven; `send` hands
-`udpSendTo` only `buf[0 .. len)`, `len` checked against `buf`, and windows of it
+`udpSendTo` only `buf[at .. at + len)`, checked against `buf`, and windows of it
 its datagram loop keeps inside that range, so those are proven too and the server
-counts no `slice` site, where it counted four.
+counts no `slice` site, where it counted four. The batch's windows are checked by
+the runtime, which answers an error for one outside `buf` and never panics.
 
 Where a guard cannot fail, a comment says why: the index is below a length
 read on the line before, or the slot is one the connection numbered. Where
