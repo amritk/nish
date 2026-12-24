@@ -175,8 +175,8 @@ limits and index".
   its argument list is always `/usr/bin/security -i`: "credential-keychain: the
   only argument list the store starts is /usr/bin/security -i" and
   "credential-keychain: no process's arguments hold the secret" sample every
-  process while the store runs. The first sees a child only when a sample falls
-  within its life, so it fails unless it saw some.
+  process while the store runs, holding its child still for each sample. The
+  first fails unless some sample had a live child.
 - **`security` does not print the secret it is given**: "credential-keychain:
   security -i adds an item and prints no secret". The store zeroes both of its
   streams all the same.

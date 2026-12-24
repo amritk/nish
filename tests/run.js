@@ -72347,12 +72347,27 @@ if (selects("credential-keychain")) {
       check("credential-keychain: the item holds the prefix and the secret's base64", item.status === 0 && item.stdout === kept, shown(item))
 
       // Every process of the machine, sampled for as long as the store runs.
+      // `security` is short-lived, and ps on macOS lists the processes first
+      // and reads their arguments afterwards, so a child is often gone by then.
+      // Each sample therefore holds the store's child still (SIGSTOP), and the
+      // store runs until 20 samples had a live one, or for 60 s, which fails
+      // below when none did.
       const samples = path.join(home, "ps.txt")
-      const watched = spawnSync(
-        "bash",
-        ["-c", '"$1" churn "$2" & pid=$!; echo "$pid"; while kill -0 "$pid" 2>/dev/null; do ps -axww -o ppid=,stat=,args= >>"$3"; done; wait "$pid"', "watch", exe, keychain, samples],
-        options
-      )
+      const watch = [
+        '"$1" churn "$2" & pid=$!',
+        'echo "$pid"',
+        "live=0",
+        'while kill -0 "$pid" 2>/dev/null; do',
+        '  pkill -STOP -P "$pid"',
+        '  ps -axww -o ppid=,stat=,args= >"$3.now"',
+        '  pkill -CONT -P "$pid"',
+        '  cat "$3.now" >>"$3"',
+        '  if grep -Eq "^ *$pid +[^ ]+ +/usr/bin/security -i *$" "$3.now"; then live=$((live + 1)); fi',
+        '  if [ "$live" -ge 20 ] || [ "$SECONDS" -ge 60 ]; then : >"$2.seen"; fi',
+        "done",
+        'wait "$pid"',
+      ].join("\n")
+      const watched = spawnSync("bash", ["-c", watch, "watch", exe, keychain, samples], options)
       const rows = fs.existsSync(samples) ? fs.readFileSync(samples, "utf8").split("\n") : []
       const pid = watched.stdout.split("\n")[0]
       const children = rows

@@ -199,6 +199,16 @@ const through = (store: CredentialStore, account: string, bytes: readonly u8[]):
   return show(got) === show(bytes) ? "same" : `other: ${show(got)}`
 }
 
+/** Whether the store's detail says `security` met the deadline (-3) or a signal (128 and the signal's number). */
+const wasStopped = (detail: string): boolean => {
+  const before: string = "/usr/bin/security did not finish: status "
+  if (!detail.startsWith(before)) {
+    return false
+  }
+  const status: i32 = parseInt(detail.substring(before.length))
+  return status === -3 || status > 128
+}
+
 const keychain = (path: string): i32 => {
   const t = new Suite("credential: the Keychain")
   const store = new CredentialStore(SERVICE, CRED_BACKEND_KEYCHAIN, path)
@@ -255,7 +265,7 @@ const keychain = (path: string): i32 => {
   console.log(`      ${missing.detail()}`)
   // `security` may refuse it, or ask for one on a screen nobody sees until the
   // deadline ends it. Stopped, it may have stored the item, so the line stays.
-  const stopped: boolean = missing.detail().startsWith("/usr/bin/security did not finish: ")
+  const stopped: boolean = wasStopped(missing.detail())
   t.eqI32("lists the account only when security was stopped", toI32(missing.accounts().length), stopped ? 1 : 0)
   return t.done()
 }
@@ -267,10 +277,14 @@ const answers = (path: string): i32 => {
   return 0
 }
 
-/** Stores and reads one secret again and again, for a caller that watches the processes. */
+/**
+ * Stores and reads one secret again and again, for a caller that watches the
+ * processes and makes the file `<path>.seen` when it has seen enough. The count
+ * only ends a run whose caller is gone.
+ */
 const churn = (path: string): i32 => {
   const store = new CredentialStore("nish-churn", CRED_BACKEND_KEYCHAIN, path)
-  for (let i: i32 = 0; i < 40; i = i + 1) {
+  for (let i: i32 = 0; i < 5000 && readFileSync(`${path}.seen`).isErr(); i = i + 1) {
     const answer: string = through(store, "alice", textBytes("hunter2"))
     if (answer !== "same") {
       console.log(answer)
