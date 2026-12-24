@@ -805,6 +805,11 @@ export class SchemaGen {
     return false
   }
 
+  /** Adds one warning. Every warning goes through here, since its text can quote the schema's. */
+  warn(message: string): void {
+    this.warnings.push(plainText(message, false))
+  }
+
   /** The `--name` given for `pointer`, marked used, or "". */
   nameFor(pointer: string): string {
     if (this.options.namePointers.length === 0) {
@@ -892,7 +897,7 @@ export class SchemaGen {
       const count = this.carried.indexOf(schema.handle) < 0 ? doc.length(schema.handle) : 0
       for (let i = 0; i < count; i++) {
         if (this.dropsMember(schema.handle, i, notes, flags)) {
-          this.warnings.push(
+          this.warn(
             `${memberPointer(doc, schema.handle, i, `#${schema.pointer}`)}: it annotates no class or field, so no comment carries it`
           )
         }
@@ -1613,7 +1618,7 @@ export class SchemaGen {
   /** Warns that the `discriminator` at `v`, which an `allOf` merges, was not used. */
   warnDiscriminator(v: i32, pointer: string): void {
     if (this.doc.get(v, "discriminator") >= 0) {
-      this.warnings.push(
+      this.warn(
         `#${pointer}/discriminator: \`allOf\` merges one class, which has no variants to tell apart, so it was not used`
       )
     }
@@ -3427,11 +3432,8 @@ export class SchemaGen {
     const derived = this.derivedValue(v, pointer, t)
     if (dflt >= 0) {
       const start = derived.length > 0 ? derived : t.zero
-      this.warnings.push(
-        plainText(
-          `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}${why}; it starts at ${start}`,
-          false
-        )
+      this.warn(
+        `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}${why}; it starts at ${start}`
       )
     }
     return derived
@@ -3778,7 +3780,7 @@ const generateDefs = (gen: SchemaGen, root: i32): void => {
   const annotations = TEXT_ANNOTATIONS()
   for (let i = 0; i < doc.length(root); i++) {
     if (!memberNamed(doc, root, i, refKeys) && !memberNamed(doc, root, i, annotations)) {
-      gen.warnings.push(
+      gen.warn(
         `${memberPointer(doc, root, i, "#")}: --defs-only writes no class for the root, so this is read only where a \`$ref\` points into it`
       )
     }
