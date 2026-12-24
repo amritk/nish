@@ -944,8 +944,6 @@ export const unselected = (outputs) => {
     ...(SEED_LANES.every(off) ? ["seeds"] : []),
     ...(outputs?.shards === "[]" ? ["test"] : []),
     ...(off("examples") ? ["examples"] : []),
-    // It runs the programs a shard of the whole suite builds.
-    ...(off("suite") ? ["windows-native"] : []),
   ]
 }
 
@@ -1111,6 +1109,11 @@ export const shardsFor = (suite) => {
  * @returns {void}
  */
 const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) => {
+  const whole = suite === true
+  const shards = shardsFor(suite)
+  // `windows-native` runs the programs a shard of the whole suite builds, and
+  // a focused run builds none.
+  const written = { ...lanes, windows: lanes.windows && whole }
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
   if (off.length > 0) {
@@ -1130,7 +1133,7 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
       `the test shards and examples skip: every changed path is one the suite never reads (${unreadWords()})`
     )
   }
-  if (lanes.windows && suite !== true) {
+  if (lanes.windows && !whole) {
     parts.push("windows skips all the same: it runs the programs a shard of the whole suite builds")
   }
   // `full` alone is the reason when every lane runs; on a pull request that
@@ -1140,25 +1143,23 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) =
     why = parts.length === 0 ? full : `${full}; ${parts.join("; ")}`
   }
   const lines = [
-    ...Object.entries(lanes).map(([k, v]) => `${k}=${v}`),
+    ...Object.entries(written).map(([k, v]) => `${k}=${v}`),
     `rows=${rows}`,
-    `shards=${JSON.stringify(shardsFor(suite))}`,
+    `shards=${JSON.stringify(shards)}`,
     `focus=${suite === "focus" ? FOCUS.join(" ") : ""}`,
-    `examples=${suite === true}`,
-    // For the job that needs the whole suite's own output: a focused run makes none.
-    `suite=${suite === true}`,
+    `examples=${whole}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
   ]
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`)
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const table = Object.entries({ ...lanes, examples: suite === true }).map(
+    const table = Object.entries({ ...written, examples: whole }).map(
       ([k, v]) => `| ${k} | ${v ? "runs" : "skipped"} |`
     )
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shardsFor(suite).join(", ") || "none"}\n\nSeed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
+      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shards.join(", ") || "none"}\n\nSeed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
     )
   }
   console.log(lines.join("\n"))

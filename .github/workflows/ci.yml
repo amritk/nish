@@ -211,9 +211,6 @@ jobs:
       shards: ${{ steps.scope.outputs.shards }}
       focus: ${{ steps.scope.outputs.focus }}
       examples: ${{ steps.scope.outputs.examples }}
-      # Whether the whole suite runs, for `windows-native`, which runs what
-      # one of its shards builds.
-      suite: ${{ steps.scope.outputs.suite }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -2399,7 +2396,7 @@ jobs:
   windows-native:
     name: windows (windows-latest, native)
     needs: [scope, test]
-    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false' }}
+    if: ${{ !cancelled() && needs.scope.outputs.windows != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

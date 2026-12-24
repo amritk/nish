@@ -56537,8 +56537,7 @@ if (selects("ci-scope", "ci.yml")) {
     const needsText = /^ {4}needs: (.*)$/m.exec(text)?.[1] ?? ""
     return { cond, needs: needsText.match(/[a-z0-9-]+/g) ?? [] }
   }
-  // The jobs whose `if:` reads something `scope` does not decide: ci-gate's
-  // EXPECT_SKIP answers for them.
+  // The jobs that do not wait for `scope`, and `scope` itself.
   const unscoped = ["scope", "lint", "runner", "runtime-net", "ci-gate"]
   const scopedJobs = allJobIds.filter((j) => !unscoped.includes(j))
   const skippedBy = (outputs) => {
@@ -56556,7 +56555,7 @@ if (selects("ci-scope", "ci.yml")) {
     }
     return off.sort().join(" ")
   }
-  const everyOutput = Object.fromEntries([...lanes, "examples", "suite"].map((l) => [l, "true"]))
+  const everyOutput = Object.fromEntries([...lanes, "examples"].map((l) => [l, "true"]))
   everyOutput.shards = JSON.stringify(ciScope.shardsFor(true))
   const offValue = (name) => (name === "shards" ? "[]" : "false")
   const outputSets = {
@@ -56633,29 +56632,24 @@ if (selects("ci-scope", "ci.yml")) {
   // nothing, another runs the suite and CI's own files run FOCUS on shard 1.
   // release.yml calls ci.yml under its own events and release-lock.mjs
   // dispatches it, and each of those runs everything whatever changed.
-  const suiteDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-suite-"))
-  const suiteOf = (files, event) => {
-    const list = path.join(suiteDir, "files.txt")
-    const output = path.join(suiteDir, "output.txt")
+  const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
+  const runScope = (files, env) => {
+    const list = path.join(scopeDir, "files.txt")
+    const output = path.join(scopeDir, "output.txt")
     fs.writeFileSync(list, files.join("\n"))
     fs.writeFileSync(output, "")
     const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
       encoding: "utf8",
       timeout: 60000,
-      env: {
-        ...process.env,
-        GITHUB_EVENT_NAME: event,
-        GITHUB_HEAD_REF: "",
-        NISH_CI_SCOPE: "",
-        GITHUB_STEP_SUMMARY: "",
-        PR_LABELS: "[]",
-        GITHUB_OUTPUT: output,
-      },
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
     })
-    const lines = fs.readFileSync(output, "utf8").trim().split("\n")
+    return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
+  }
+  const suiteOf = (files, event) => {
+    const { ran, lines } = runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
     const outputs = Object.fromEntries(lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]))
-    const { shards, focus, examples, suite } = outputs
-    return { said: `${ran.status} ${shards} ${focus} ${examples} ${suite}`, off: ciScope.unselected(outputs), rows: outputs.rows }
+    const { shards, focus, examples } = outputs
+    return { said: `${ran.status} ${shards} ${focus} ${examples}`, off: ciScope.unselected(outputs), rows: outputs.rows }
   }
   const releaseYml = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8")
   const releaseOn = /^on:\n((?: .*\n|\n)+)/m.exec(releaseYml)?.[1] ?? ""
@@ -56668,18 +56662,25 @@ if (selects("ci-scope", "ci.yml")) {
     ci: suiteOf(["package.json"], "pull_request").said,
   }
   const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
-  fs.rmSync(suiteDir, { recursive: true, force: true })
   check(
     "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for another change, and shard 1 with the FOCUS filters for CI's own files",
-    written.plans === "0 []  false false" &&
-      written.src === `0 ${nine}  true true` &&
-      written.ci === `0 [1] ${ciScope.FOCUS.join(" ")} false false`,
+    written.plans === "0 []  false" &&
+      written.src === `0 ${nine}  true` &&
+      written.ci === `0 [1] ${ciScope.FOCUS.join(" ")} false`,
     JSON.stringify(written)
+  )
+  // `--files` names no ci.yml job, so every lane is selected and the suite is
+  // still the FOCUS filters: no shard builds what windows-native runs.
+  const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
+  check(
+    "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native",
+    ciYmlRun === "examples windows-native",
+    ciYmlRun
   )
   check(
     "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row",
     releaseEvents.includes("push") &&
-      Object.values(releaseRuns).every((r) => r.said === `0 ${nine}  true true` && r.off.length === 0 && r.rows === "all"),
+      Object.values(releaseRuns).every((r) => r.said === `0 ${nine}  true` && r.off.length === 0 && r.rows === "all"),
     JSON.stringify(releaseRuns)
   )
 
@@ -56747,9 +56748,9 @@ if (selects("ci-scope", "ci.yml")) {
     .map((m) => m[1])
   const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
   check(
-    "ci-scope: the scope job outputs every lane, rows, shards, focus, examples and suite, ci.yml reads no other, and ci-gate needs every job",
-    [...lanes, "rows", "shards", "focus", "examples", "suite"].every((l) => outputs.includes(l)) &&
-      outputs.length === lanes.length + 5 &&
+    "ci-scope: the scope job outputs every lane, rows, shards, focus and examples, ci.yml reads no other, and ci-gate needs every job",
+    [...lanes, "rows", "shards", "focus", "examples"].every((l) => outputs.includes(l)) &&
+      outputs.length === lanes.length + 4 &&
       read.every((u) => outputs.includes(u)) &&
       jobIds.length > 0 &&
       ungated.length === 0 &&
@@ -56815,23 +56816,11 @@ if (selects("ci-scope", "ci.yml")) {
 
   // The command line: labels it cannot parse count as `ci:full`, and the
   // reason written to GITHUB_OUTPUT stays on one line whatever a path holds.
-  const scopeDir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-scope-"))
-  const runScope = (files, env) => {
-    const list = path.join(scopeDir, "files.txt")
-    const output = path.join(scopeDir, "output.txt")
-    fs.writeFileSync(list, files.join("\n"))
-    fs.writeFileSync(output, "")
-    const ran = spawnSync(process.execPath, [path.join(root, "scripts", "ci-scope.mjs"), "--files", list], {
-      encoding: "utf8",
-      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_HEAD_REF: "", NISH_CI_SCOPE: "", GITHUB_STEP_SUMMARY: "", ...env, GITHUB_OUTPUT: output },
-    })
-    return { ran, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
-  }
   const badLabels = runScope(["docs/x.md"], { PR_LABELS: "[not json" })
   const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
   const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
   const laneLines = (lines) =>
-    lines.filter((l) => !/^(why|rows|shards|focus|examples|suite)=/.test(l))
+    lines.filter((l) => !/^(why|rows|shards|focus|examples)=/.test(l))
   const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
   check(
     "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -56843,7 +56832,7 @@ if (selects("ci-scope", "ci.yml")) {
       laneLines(goodLabels.lines).every((l) => l.endsWith("=false")) &&
       rowsOf(goodLabels) === "rows=native" &&
       carriage.ran.status === 0 &&
-      carriage.lines.length === lanes.length + 6 &&
+      carriage.lines.length === lanes.length + 5 &&
       carriage.lines.every((l) => !l.includes("\r")) &&
       carriage.lines.every(
         (l) => l.startsWith("why=") || /^(rows=(all|native)|shards=\[[\d,]*\]|focus=[a-z0-9. -]*|[a-z0-9_]+=(true|false))$/.test(l)
