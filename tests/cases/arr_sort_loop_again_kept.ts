@@ -202,6 +202,27 @@ const madeKept = (): void => {
   }
 }
 
+/** A method that answers the object it is called on. */
+class Tally {
+  low: i32
+  high: i32
+  constructor(low: i32, high: i32) {
+    this.low = low
+    this.high = high
+  }
+  self(): Tally {
+    return this
+  }
+}
+const receiverKept = (): void => {
+  let last = new Tally(0, 0)
+  for (let i = 0; i < 4; i++) {
+    const one = new Tally(i, i + 5)
+    if (i === 1) last = one.self()
+  }
+  console.log(`${last.low} ${last.high}`)
+}
+
 export const main = (): i32 => {
   conciseKept()
   assignedBackKept()
@@ -211,5 +232,6 @@ export const main = (): i32 => {
   chainedKept()
   pickedKept()
   madeKept()
+  receiverKept()
   return 0
 }

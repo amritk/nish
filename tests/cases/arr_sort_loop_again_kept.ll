@@ -1,4 +1,5 @@
 %struct.Shelf = type { %struct.nish_array* }
+%struct.Tally = type { i32, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -2406,6 +2407,81 @@ forof.end:
   ret void
 }
 
+define internal void @Tally.constructor(%struct.Tally* noundef nonnull noalias align 8 dereferenceable(8) nocapture %this, i32 noundef %low, i32 noundef %high) #2 {
+entry:
+  %0 = getelementptr inbounds %struct.Tally, %struct.Tally* %this, i32 0, i32 0
+  store i32 %low, i32* %0, align 4, !tbaa !25
+  %1 = getelementptr inbounds %struct.Tally, %struct.Tally* %this, i32 0, i32 1
+  store i32 %high, i32* %1, align 4, !tbaa !26
+  ret void
+}
+
+define internal noundef nonnull align 8 dereferenceable(8) %struct.Tally* @Tally.self(%struct.Tally* noundef nonnull align 8 dereferenceable(8) %this) #1 {
+entry:
+  ret %struct.Tally* %this
+}
+
+define internal void @receiverKept() #0 {
+entry:
+  %last.addr = alloca %struct.Tally*, align 8
+  %i.addr = alloca i32, align 4
+  %one.addr = alloca %struct.Tally*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i8* @nish_alloc_struct(i64 8)
+  %1 = bitcast i8* %0 to %struct.Tally*
+  call void @Tally.constructor(%struct.Tally* %1, i32 0, i32 0)
+  store %struct.Tally* %1, %struct.Tally** %last.addr, align 8
+  store i32 0, i32* %i.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %2 = load i32, i32* %i.addr, align 4
+  %3 = icmp slt i32 %2, 4
+  br i1 %3, label %for.body, label %for.end
+
+for.body:
+  %4 = call i8* @nish_alloc_struct(i64 8)
+  %5 = bitcast i8* %4 to %struct.Tally*
+  %6 = load i32, i32* %i.addr, align 4
+  %7 = load i32, i32* %i.addr, align 4
+  %8 = add nsw i32 %7, 5
+  call void @Tally.constructor(%struct.Tally* %5, i32 %6, i32 %8)
+  store %struct.Tally* %5, %struct.Tally** %one.addr, align 8
+  %9 = load i32, i32* %i.addr, align 4
+  %10 = icmp eq i32 %9, 1
+  br i1 %10, label %if.then, label %if.end
+
+if.then:
+  %11 = load %struct.Tally*, %struct.Tally** %one.addr, align 8
+  %12 = call %struct.Tally* @Tally.self(%struct.Tally* %11)
+  store %struct.Tally* %12, %struct.Tally** %last.addr, align 8
+  br label %if.end
+
+if.end:
+  br label %for.inc
+
+for.inc:
+  %13 = load i32, i32* %i.addr, align 4
+  %14 = add nsw i32 %13, 1
+  store i32 %14, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %15 = load %struct.Tally*, %struct.Tally** %last.addr, align 8
+  %16 = getelementptr inbounds %struct.Tally, %struct.Tally* %15, i32 0, i32 0
+  %17 = load i32, i32* %16, align 4, !tbaa !25
+  %18 = call i8* @nish_str_from_i32(i32 %17)
+  %19 = call i8* @nish_str_concat(i8* %18, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
+  %20 = load %struct.Tally*, %struct.Tally** %last.addr, align 8
+  %21 = getelementptr inbounds %struct.Tally, %struct.Tally* %20, i32 0, i32 1
+  %22 = load i32, i32* %21, align 4, !tbaa !26
+  %23 = call i8* @nish_str_from_i32(i32 %22)
+  %24 = call i8* @nish_str_concat(i8* %19, i8* %23)
+  call void @nish_print(i8* %24)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret void
+}
+
 define noundef i32 @nish_main() #0 {
 entry:
   %arena.mark = call i64 @nish_arena_mark()
@@ -2417,6 +2493,7 @@ entry:
   call void @chainedKept()
   call void @pickedKept()
   call void @madeKept()
+  call void @receiverKept()
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -19492,7 +19569,7 @@ attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!23, !24, !25, !26, !27}
+!llvm.module.flags = !{!27, !28, !29, !30, !31}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -19516,8 +19593,12 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !20 = !{}
 !21 = !{i64 24}
 !22 = !{i64 8}
-!23 = !{i32 8, !"cf-protection-branch", i32 1}
-!24 = !{i32 8, !"cf-protection-return", i32 1}
-!25 = !{i32 8, !"branch-target-enforcement", i32 1}
-!26 = !{i32 8, !"sign-return-address", i32 1}
-!27 = !{i32 4, !"probe-stack", !"inline-asm"}
+!23 = !{!"i32", !1, i64 0}
+!24 = !{!"Tally", !23, i64 0, !23, i64 4}
+!25 = !{!24, !23, i64 0}
+!26 = !{!24, !23, i64 4}
+!27 = !{i32 8, !"cf-protection-branch", i32 1}
+!28 = !{i32 8, !"cf-protection-return", i32 1}
+!29 = !{i32 8, !"branch-target-enforcement", i32 1}
+!30 = !{i32 8, !"sign-return-address", i32 1}
+!31 = !{i32 4, !"probe-stack", !"inline-asm"}
