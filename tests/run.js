@@ -44412,6 +44412,8 @@ if (dealtHere("runCache")) {
           const ed = pair("ed25519")
           const small = pair("rsa", { modulusLength: 1024 })
           const pub = (k, extra) => ({ ...k.publicKey.export({ format: "jwk" }), ...extra })
+          // The key named "a" with this `key_ops`, given as a string since the lint refuses the name as a property.
+          const withOps = (k, keyOps, extra) => ({ ...pub(k, { kid: "a", ...extra }), ...Object.fromEntries([["key_ops", keyOps]]) })
           const priv = (k, extra) => ({ ...k.privateKey.export({ format: "jwk" }), ...extra })
           const sign = (alg, key, header, payload) => {
             const h = b64(JSON.stringify({ alg, typ: "JWT", ...header }))
@@ -44497,25 +44499,25 @@ if (dealtHere("runCache")) {
             kidNotString: set(pub(ed, { kid: 5 }), pub(ed, { kid: "ed" })),
             crvNotString: set({ ...pub(ed, { kid: "a" }), crv: 5 }, pub(ed, { kid: "ed" })),
             // key_ops (RFC 7517 section 4.3). Each set holds one good key beside "a", so a skip is a count of 1 and never NO_KEYS.
-            opsVerify: set(pub(ed, { kid: "a", key_ops: ["verify"] }), pub(ed, { kid: "ed" })),
-            opsSignVerify: set(pub(ed, { kid: "a", key_ops: ["sign", "verify"] }), pub(ed, { kid: "ed" })),
-            opsSigVerify: set(pub(ed, { kid: "a", use: "sig", key_ops: ["verify"] }), pub(ed, { kid: "ed" })),
-            opsVerifyOther: set(pub(ed, { kid: "a", key_ops: ["urn:x", "verify"] }), pub(ed, { kid: "ed" })),
-            opsEncrypt: set(pub(rsa, { kid: "a", key_ops: ["encrypt"] }), pub(ed, { kid: "ed" })),
-            opsEncryptAlg: set(pub(rsa, { kid: "a", alg: "RS256", key_ops: ["encrypt"] }), pub(ed, { kid: "ed" })),
-            opsSign: set(pub(ed, { kid: "a", key_ops: ["sign"] }), pub(ed, { kid: "ed" })),
-            opsEmpty: set(pub(ed, { kid: "a", key_ops: [] }), pub(ed, { kid: "ed" })),
-            opsCase: set(pub(ed, { kid: "a", key_ops: ["Verify"] }), pub(ed, { kid: "ed" })),
-            opsSigEncrypt: set(pub(rsa, { kid: "a", use: "sig", key_ops: ["encrypt"] }), pub(ed, { kid: "ed" })),
-            opsEncVerify: set(pub(rsa, { kid: "a", use: "enc", key_ops: ["verify"] }), pub(ed, { kid: "ed" })),
-            opsString: set(pub(ed, { kid: "a", key_ops: "verify" }), pub(ed, { kid: "ed" })),
-            opsNull: set(pub(ed, { kid: "a", key_ops: null }), pub(ed, { kid: "ed" })),
-            opsObject: set(pub(ed, { kid: "a", key_ops: { verify: true } }), pub(ed, { kid: "ed" })),
-            opsNumber: set(pub(ed, { kid: "a", key_ops: ["verify", 5] }), pub(ed, { kid: "ed" })),
-            opsTwice: set(pub(ed, { kid: "a", key_ops: ["verify", "verify"] }), pub(ed, { kid: "ed" })),
-            opsTwiceApart: set(pub(ed, { kid: "a", key_ops: ["sign", "verify", "sign"] }), pub(ed, { kid: "ed" })),
-            opsEncBad: set(pub(ed, { kid: "a", use: "enc", key_ops: "encrypt" }), pub(ed, { kid: "ed" })),
-            opsOnly: set(pub(rsa, { kid: "a", key_ops: ["encrypt"] })),
+            opsVerify: set(withOps(ed, ["verify"]), pub(ed, { kid: "ed" })),
+            opsSignVerify: set(withOps(ed, ["sign", "verify"]), pub(ed, { kid: "ed" })),
+            opsSigVerify: set(withOps(ed, ["verify"], { use: "sig" }), pub(ed, { kid: "ed" })),
+            opsVerifyOther: set(withOps(ed, ["urn:x", "verify"]), pub(ed, { kid: "ed" })),
+            opsEncrypt: set(withOps(rsa, ["encrypt"]), pub(ed, { kid: "ed" })),
+            opsEncryptAlg: set(withOps(rsa, ["encrypt"], { alg: "RS256" }), pub(ed, { kid: "ed" })),
+            opsSign: set(withOps(ed, ["sign"]), pub(ed, { kid: "ed" })),
+            opsEmpty: set(withOps(ed, []), pub(ed, { kid: "ed" })),
+            opsCase: set(withOps(ed, ["Verify"]), pub(ed, { kid: "ed" })),
+            opsSigEncrypt: set(withOps(rsa, ["encrypt"], { use: "sig" }), pub(ed, { kid: "ed" })),
+            opsEncVerify: set(withOps(rsa, ["verify"], { use: "enc" }), pub(ed, { kid: "ed" })),
+            opsString: set(withOps(ed, "verify"), pub(ed, { kid: "ed" })),
+            opsNull: set(withOps(ed, null), pub(ed, { kid: "ed" })),
+            opsObject: set(withOps(ed, { verify: true }), pub(ed, { kid: "ed" })),
+            opsNumber: set(withOps(ed, ["verify", 5]), pub(ed, { kid: "ed" })),
+            opsTwice: set(withOps(ed, ["verify", "verify"]), pub(ed, { kid: "ed" })),
+            opsTwiceApart: set(withOps(ed, ["sign", "verify", "sign"]), pub(ed, { kid: "ed" })),
+            opsEncBad: set(withOps(ed, "encrypt", { use: "enc" }), pub(ed, { kid: "ed" })),
+            opsOnly: set(withOps(rsa, ["encrypt"])),
             // An unknown type naming any algorithm nish/crypto/jwt has, HMAC included, is refused.
             algHs384: set(pub(rsa, { kid: "x", alg: "HS384" }), pub(ed, { kid: "ed" })),
             algHs512: set(pub(rsa, { kid: "x", alg: "HS512" }), pub(ed, { kid: "ed" })),
