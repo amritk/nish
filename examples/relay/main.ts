@@ -1,9 +1,3 @@
-// Opt-out (`--allow-panics`): no site is relay's own. Its calls reach two in
-// `std/net` that the prover does not discharge from here: `openHttp3Server`'s
-// checked config (`http3ServerCheckTimeouts`, http3-server.ts) and the ceiling
-// of `BufferPool.take` (buffer-pool.ts), which the HTTP/3 and WebTransport
-// calls borrow through. Follow-up: clear those two, then drop the flag.
-//
 /**
  * The WebTransport relay: a game's `services/relay` (Rust, over `wtransport`
  * 0.7) written in Nish on `std/net`. Its whole job is to get game traffic off
@@ -13,7 +7,7 @@
  * about the game. README.md beside this file says what it does, how it is
  * tested, and what is still open.
  *
- *     nish --allow-panics examples/relay/main.ts --link build/relay
+ *     nish examples/relay/main.ts --link build/relay
  *     build/relay --port 4433 --secret "$(openssl rand -hex 32)" --cert-out /run/relay/relay.json
  *
  * The command line and the environment are main.rs's: `--port`
@@ -32,7 +26,6 @@
  * SIGINT and SIGTERM stop it cleanly: every session is sent CLOSE SHUTDOWN
  * and its connection closed, then the process exits 0.
  */
-// smoke: args --allow-panics
 // smoke: argv --help
 import { writeFileSync } from "nish:fs"
 import { udpBind } from "nish:net"
