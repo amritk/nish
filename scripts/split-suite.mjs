@@ -336,6 +336,7 @@ const AREAS = {
       "link-results",
       "workflow-permissions",
       "ci.yml",
+      "nish-cmp-main",
       "stdio",
       "!only",
       "speed-link",
