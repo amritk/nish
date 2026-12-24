@@ -50,7 +50,7 @@ stages:
   - id: s2-nullish
     title: WP95 S2 — `??` and `?.` in place of null-test ternaries
     goal: Every null-test ternary that picks a value or a default, and every null-guarded field read, in src/, std/, examples/ and bench/ whose shape S1 rules identical or better is written with the nullish operators `??` or `?.`.
-    verification: scripts/old-idioms.txt holds no nullish row and the rule allows none; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; node bench/run.mjs --instructions raises no row and bench/instructions.json raises gains no entry; npm run check, npm run lint, npm run lint:dead, node docs/check-links.mjs, node tests/run.js wasi, node tests/run.js performance pass. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: scripts/old-idioms.txt holds no nullish row and the rule allows none; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; node bench/run.mjs --instructions raises no row and bench/instructions.json raises gains no entry; npm run check, npm run lint, npm run lint:dead, node docs/check-links.mjs, node tests/run.js wasi, node tests/run.js performance, node tests/run.js selfhost pass. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2479
     todos:
       - id: s2-rewrite-src
@@ -65,7 +65,7 @@ stages:
   - id: s3-for-of
     title: WP95 S3 — for-of in place of index loops that only read the element
     goal: Every `for (let i = 0; i < xs.length; i++)` loop whose index is used only to read `xs[i]` is a for-of, where S1 rules it identical or better.
-    verification: scripts/old-idioms.txt holds no index-loop row; scripts/same-ir.mjs reports only identical or better functions, each changed one backed by a row whose figures fell or held, at least one fell; no instruction row rises; node tests/run.js wasi and node tests/run.js performance pass with no new NL9007 warning. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    verification: scripts/old-idioms.txt holds no index-loop row; scripts/same-ir.mjs reports only identical or better functions, each changed one backed by a row whose figures fell or held, at least one fell; no instruction row rises; node tests/run.js wasi and node tests/run.js selfhost pass with no new NL9007 warning. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2480
     todos:
       - id: s3-rewrite
@@ -239,14 +239,14 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 - Rewrite only the exact equivalent forms: `x === null ? d : x`, `x !== null ? x : d`, `x === null ? null : x.f` and the method-call form. A ternary whose two arms read different expressions, or whose test is on a different value, is not this rule.
 - An edit that moves `std/*.ts` lines regenerates the pins (`std/<file>.ts:[0-9]` in `tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/reference/diagnostics/`).
-- src/ changes also run `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`), `node tests/run.js performance`, and `NISH=build/nish bash docs/cookbook/regen.sh --check`.
+- src/ changes also run `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`), `node tests/run.js performance`, `node tests/run.js selfhost`, and `NISH=build/nish bash docs/cookbook/regen.sh --check`.
 
 ## WP95 S3 — for-of
 
 **Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `bench/instructions.json`, `tests/self/goldens/**`
 
 - Rewrite only loops whose index is used only as `xs[i]` on the array the loop bounds. Keep a loop that writes through the index, reads `xs[i ± k]`, uses `i` after the loop, or mutates `xs` in its body.
-- `src/analysis/bounds.ts` proves both forms. A loop where the for-of loses a proof that an indexed body held (an NL9007 warning in `node tests/run.js performance`) is kept.
+- `src/analysis/bounds.ts` proves both forms. A loop where the for-of loses a proof that an indexed body held (an NL9007 warning, which the ratchet in `node tests/run.js selfhost` counts) is kept.
 
 ## WP95 S4 — enums
 
