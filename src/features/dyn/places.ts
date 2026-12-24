@@ -125,16 +125,16 @@ export class DynPlaces {
   /** Each dispatched call's receiver, and its index by `table.node`. */
   receivers: DynPlace[]
   sites: StringMap
-  /** Set when a write went to a place the pass could not name: then no place is narrow. */
-  lost: boolean
   // The body being walked: its tables, its function and its module.
   types: i32[]
   coercions: i32[]
   nodeLocals: (Local | null)[]
   callees: (FunctionSig | null)[]
-  tableAt: i32
   sig: FunctionSig | null
+  tableAt: i32
   module: i32
+  /** Set when a write went to a place the pass could not name: then no place is narrow. */
+  lost: boolean
   /**
    * Whether a call in this body may be narrow. Not in an instantiation made
    * for a function reference: `shareSetInstances` may later keep one such body
@@ -154,14 +154,14 @@ export class DynPlaces {
     this.tables = []
     this.receivers = []
     this.sites = new StringMap()
-    this.lost = false
     this.types = first.nodeTypes
     this.coercions = first.nodeCoercions
     this.nodeLocals = first.nodeLocals
     this.callees = first.nodeCallees
-    this.tableAt = 0
     this.sig = null
+    this.tableAt = 0
     this.module = 0
+    this.lost = false
     this.narrowing = true
   }
 
@@ -323,14 +323,14 @@ export class DynPlaces {
     while (k < owner.params.length) {
       const at = owner.params[k] - self
       const place = owner.places[k]
-      let written = at >= 0 && at < args.length
+      let written = true
       let i = 0
       while (i < args.length) {
         // After a spread, an argument's position is not its parameter's.
         written = written && args[i].kind !== NodeKind.Spread
         i = i + 1
       }
-      if (written) {
+      if (written && at >= 0 && at < args.length) {
         this.flow(args[at], place)
       } else {
         place.wide = true

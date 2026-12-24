@@ -345,15 +345,10 @@ export const checkExpression = (ctx: CheckContext, expr: Node, scope: Scope, wan
  */
 export const recordCoercion = (ctx: CheckContext, node: Node, from: i32, want: i32): boolean => {
   if (!coercesTo(ctx, from, want)) {
-    return want >= 0 && ctx.table.isDyn(want) && refuseDynConversion(ctx, node, from, want)
+    return ctx.table.hasDyn && refuseDynConversion(ctx, node, from, want)
   }
-  if (ctx.table.isDyn(want)) {
-    // The tag is the class's place in the interface's member list (§3.2).
-    const iface = ctx.table.dynInterface(want)
-    ctx.table.addDynMember(iface, from)
-    ctx.program.dynConversions.push(node)
-    ctx.program.dynConversionClasses.push(from)
-    ctx.program.dynConversionIfaces.push(iface)
+  if (ctx.table.hasDyn) {
+    recordDynConversion(ctx, node, from, want)
   }
   // A nullable variant stays nullable as its union; everything else that
   // converts is a non-null struct, and lands on the non-null target.
@@ -363,12 +358,30 @@ export const recordCoercion = (ctx: CheckContext, node: Node, from: i32, want: i
 }
 
 /**
- * Reports a struct that cannot become the `Dyn<I>` `want`: a class that does
+ * Records `node` as a conversion of class `from` when `want` is a `Dyn<I>`:
+ * the tag is the class's place in the interface's member list (WP60 §3.2).
+ */
+const recordDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32): void => {
+  if (!ctx.table.isDyn(want)) {
+    return
+  }
+  const iface = ctx.table.dynInterface(want)
+  ctx.table.addDynMember(iface, from)
+  ctx.program.dynConversions.push(node)
+  ctx.program.dynConversionClasses.push(from)
+  ctx.program.dynConversionIfaces.push(iface)
+}
+
+/**
+ * Reports a struct that cannot become `want`, when that is a `Dyn<I>`: a class that does
  * not declare `implements I`, or a plain interface value, which names no
  * class to tag. Answers whether it reported, so the caller's general
  * mismatch is not reported over it.
  */
 const refuseDynConversion = (ctx: CheckContext, node: Node, from: i32, want: i32): boolean => {
+  if (!ctx.table.isDyn(want)) {
+    return false
+  }
   const iface = ctx.table.typeName(ctx.table.dynInterface(want))
   if (ctx.table.isDyn(from) && ctx.table.dynInterface(from) !== ctx.table.dynInterface(want)) {
     // `Dyn<J>` to `Dyn<I>`: the tag indexes `J`'s member list, which names

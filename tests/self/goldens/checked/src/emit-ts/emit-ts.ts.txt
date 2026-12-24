@@ -185,6 +185,25 @@ function map<i32, string, (tag) => ...>(xs: readonly i32[], f: void): string[] -
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @recordDynSite$arrow0
+function filter<Node, (spec) => ...>(xs: readonly Node[], pred: void): Node[] -> @nish.filter$$Node$fn.17.dynAliases$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: dynAliases$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Node[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Node (const)
+  callee +4:9 (spec) => ... -> @dynAliases$arrow0
+function map<Node, string, (spec) => ...>(xs: readonly Node[], f: void): string[] -> @nish.map$$Node$str$fn.17.dynAliases$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: dynAliases$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (spec) => ... -> @dynAliases$arrow1
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.21.refuseBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow refuseBuilders$arrow0
@@ -3967,7 +3986,7 @@ function temporalImport(out: string, outputs: string[], unit: ModuleUnit, progra
   calls: StringMap.get nish_str_concat noTemporalModule relativeSpecifier usesTemporalGlobal
   pointer outputs: size=0 writesThrough=true captured=false
   pointer unit: size=96 writesThrough=false captured=false
-  pointer program: size=1080 writesThrough=false captured=false passedTo=usesTemporalGlobal#0
+  pointer program: size=1088 writesThrough=false captured=false passedTo=usesTemporalGlobal#0
   stackSites=0 stackLocals=0
   callee +0:8 usesTemporalGlobal -> @usesTemporalGlobal
   local +3:9 target: i32 (const)

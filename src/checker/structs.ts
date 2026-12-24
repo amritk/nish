@@ -2449,18 +2449,20 @@ export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   }
   // WP60 S2: a class to `Dyn<I>` when it declares `implements I`, and a
   // `Dyn<I>` back to `I`, which drops the tag.
-  if (ctx.table.isDyn(want)) {
-    return dynMemberOf(ctx, from, want) !== null
-  }
-  if (ctx.table.isDyn(from)) {
-    // Only a `$dyn.` dispatcher's arm narrows to a member class: the tag it
-    // switched on says which class the value holds.
-    const current = ctx.current
-    const narrows =
-      current !== null &&
-      current.dynDispatcher &&
-      ctx.table.dynMembersOf(ctx.table.dynInterface(from)).indexOf(want) >= 0
-    return narrows || ctx.table.dynInterface(from) === want
+  if (ctx.table.hasDyn) {
+    if (ctx.table.isDyn(want)) {
+      return dynMemberOf(ctx, from, want) !== null
+    }
+    if (ctx.table.isDyn(from)) {
+      // Only a `$dyn.` dispatcher's arm narrows to a member class: the tag it
+      // switched on says which class the value holds.
+      const current = ctx.current
+      const narrows =
+        current !== null &&
+        current.dynDispatcher &&
+        ctx.table.dynMembersOf(ctx.table.dynInterface(from)).indexOf(want) >= 0
+      return narrows || ctx.table.dynInterface(from) === want
+    }
   }
   const target = ctx.table.stripNull(want) // a class converts to `I | null` as it does to `I`
   // A variant converts to its union, and a nullable one to the nullable

@@ -2459,6 +2459,8 @@ export class CheckedProgram {
   dynConversions: Node[]
   dynConversionClasses: i32[]
   dynConversionIfaces: i32[]
+  /** Whether the module imports `nish:dyn`, so that a type's name is looked up as `Dyn` only where it can be one. */
+  importsDyn: boolean
   /**
    * WP51: every call through a reference once it has its dispatcher, with the
    * callee as written and, beside each of the dispatcher's members, where it
@@ -2723,6 +2725,7 @@ export class CheckedProgram {
     this.dynConversions = []
     this.dynConversionClasses = []
     this.dynConversionIfaces = []
+    this.importsDyn = false
     this.refSites = []
     this.refSiteCallees = []
     this.refSiteDispatchers = []

@@ -2075,7 +2075,7 @@ export class Emitter {
       if (checkRange && !this.program.nodeProvenRange[expr.id]) {
         emitRangeEntry(this, value, from, to)
       }
-    } else if (from >= 0 && (this.table.isDyn(from) || this.table.isDyn(to))) {
+    } else if (from >= 0 && this.table.hasDyn && (this.table.isDyn(from) || this.table.isDyn(to))) {
       result = emitDynConversion(this, value, from, to)
     } else if (from >= 0) {
       result = this.fn.emitValue(`bitcast ${this.llvm(from)} ${value} to ${this.llvm(this.typeOf(expr))}`)
@@ -2319,7 +2319,7 @@ export class Emitter {
     if (this.table.isResult(this.typeOf(expr.children[0]))) {
       return emitResultProperty(this, expr, this.typeOf(expr.children[0])) // WP16
     }
-    if (this.table.isDyn(this.typeOf(expr.children[0]))) {
+    if (this.table.hasDyn && this.table.isDyn(this.typeOf(expr.children[0]))) {
       // A dispatcher's `$d.$tag`, the one member of a `Dyn<I>` (WP60 §2.3).
       return emitDynTag(this, this.emitExpression(expr.children[0]), this.typeOf(expr.children[0]))
     }

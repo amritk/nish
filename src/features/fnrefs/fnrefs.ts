@@ -625,12 +625,14 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
             ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
           }
           // WP60 S2: a `Dyn<I>`'s tag is this program's numbering too.
-          rejectDynAcrossAbi(
-            ctx,
-            sig.paramTypes[i],
-            `Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``,
-            at
-          )
+          if (table.hasDyn) {
+            rejectDynAcrossAbi(
+              ctx,
+              sig.paramTypes[i],
+              `Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``,
+              at
+            )
+          }
           classesOf(table, sig.paramTypes[i], reached)
         }
         i = i + 1
@@ -642,7 +644,9 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       if (holdsFnRef(table, sig.returnType)) {
         ctx.error(returnAt, hostReferenceMessage(`The return type of \`${sig.sourceName}\``))
       }
-      rejectDynAcrossAbi(ctx, sig.returnType, `The return of \`${sig.sourceName}\``, returnAt)
+      if (table.hasDyn) {
+        rejectDynAcrossAbi(ctx, sig.returnType, `The return of \`${sig.sourceName}\``, returnAt)
+      }
       classesOf(table, sig.returnType, reached)
     }
   }

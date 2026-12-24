@@ -710,7 +710,7 @@ const checkDynCall = (
   // table, so the call is recorded with the table its dispatcher goes in.
   const tables = ctx.program.dynCallTables
   let k = 0
-  while (k < ctx.program.dynCalls.length) {
+  while (k < ctx.program.dynCalls.length && k < tables.length) {
     if (ctx.program.dynCalls[k] === expr && tables[k] === ctx.program.nodeCallees) {
       return sig.returnType
     }

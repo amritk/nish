@@ -3812,7 +3812,7 @@ function isLengthOf(program: CheckedProgram, node: Node, buf: string): boolean -
   sharedWrite: via shadowsGuardName
   escaping: buf
   calls: nish_panic_index nish_str_eq shadowsGuardName windowIsName
-  pointer program: size=1080 writesThrough=true captured=false passedTo=shadowsGuardName#0
+  pointer program: size=1088 writesThrough=true captured=false passedTo=shadowsGuardName#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:6 windowIsName -> @windowIsName
@@ -3823,7 +3823,7 @@ function isPanicBlock(program: CheckedProgram, node: Node): boolean -> @src_cont
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via isGuardPanic
   calls: isGuardPanic nish_panic_index
-  pointer program: size=1080 writesThrough=true captured=false passedTo=isGuardPanic#0
+  pointer program: size=1088 writesThrough=true captured=false passedTo=isGuardPanic#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 stmt: Node (const)
@@ -3837,7 +3837,7 @@ function namesParam(sig: FunctionSig, name: string): boolean -> @namesParam
 function paramAt(table: TypeTable, sig: FunctionSig, name: string, type: i32): i32 -> @src_contracts_window$.paramAt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray nish_str_eq
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isArray#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isArray#0
   pointer sig: size=352 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 k: i32 (let)
@@ -3852,8 +3852,8 @@ function noteWindowGuard(program: CheckedProgram, table: TypeTable, sig: Functio
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: FunctionSig.body FunctionSig.definedIn isWindowTest namesParam nish_panic_index nish_str_eq src_contracts_window$.isLengthOf src_contracts_window$.isPanicBlock src_contracts_window$.paramAt src_contracts_window$.takesArgumentsAsWritten
-  pointer program: size=1080 writesThrough=true captured=false passedTo=src_contracts_window$.isPanicBlock#0 src_contracts_window$.isLengthOf#0
-  pointer table: size=240 writesThrough=false captured=false passedTo=src_contracts_window$.paramAt#0 src_contracts_window$.paramAt#0 src_contracts_window$.paramAt#0
+  pointer program: size=1088 writesThrough=true captured=false passedTo=src_contracts_window$.isPanicBlock#0 src_contracts_window$.isLengthOf#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=src_contracts_window$.paramAt#0 src_contracts_window$.paramAt#0 src_contracts_window$.paramAt#0
   pointer sig: size=352 writesThrough=true captured=false passedTo=FunctionSig.definedIn#0 src_contracts_window$.takesArgumentsAsWritten#0 FunctionSig.body#0 namesParam#0 src_contracts_window$.paramAt#1 src_contracts_window$.paramAt#1 src_contracts_window$.paramAt#1
   stackSites=0 stackLocals=0
   callee -78:6 FunctionSig.definedIn -> @FunctionSig.definedIn
@@ -3891,7 +3891,7 @@ function isWindowGuard(sig: FunctionSig): boolean -> @isWindowGuard [exported]
 function windowGuardNamed(program: CheckedProgram, name: string): FunctionSig | null -> @windowGuardNamed
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isWindowGuard nish_str_eq
-  pointer program: size=1080 writesThrough=false captured=false
+  pointer program: size=1088 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 found: FunctionSig | null (let)
   local +1:14 sig: FunctionSig (const)
@@ -3899,7 +3899,7 @@ function windowGuardNamed(program: CheckedProgram, name: string): FunctionSig | 
 function canForward(program: CheckedProgram, sig: FunctionSig): boolean -> @canForward
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn nish_panic_index nish_str_eq src_contracts_window$.takesArgumentsAsWritten
-  pointer program: size=1080 writesThrough=false captured=false
+  pointer program: size=1088 writesThrough=false captured=false
   pointer sig: size=352 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0 src_contracts_window$.takesArgumentsAsWritten#0
   stackSites=0 stackLocals=0
   local +0:9 method: boolean (const)
@@ -3910,8 +3910,8 @@ function noteWindowForward(program: CheckedProgram, table: TypeTable, sig: Funct
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: FunctionSig.body canForward literalValue namesParam nish_array_grow nish_panic_index nish_panic_overflow src_contracts_window$.paramAt windowGuardNamed
-  pointer program: size=1080 writesThrough=false captured=false passedTo=canForward#0 windowGuardNamed#0
-  pointer table: size=240 writesThrough=false captured=false passedTo=src_contracts_window$.paramAt#0
+  pointer program: size=1088 writesThrough=false captured=false passedTo=canForward#0 windowGuardNamed#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=src_contracts_window$.paramAt#0
   pointer sig: size=352 writesThrough=true captured=false passedTo=canForward#1 FunctionSig.body#0 namesParam#0 src_contracts_window$.paramAt#1 namesParam#0
   stackSites=0 stackLocals=0
   callee -66:8 canForward -> @canForward
@@ -3943,7 +3943,7 @@ function noteWindowContracts(programs: CheckedProgram[], table: TypeTable): void
   sharedWrite: via noteWindowGuard
   calls: noteWindowForward noteWindowGuard
   pointer programs: size=0 writesThrough=false captured=false
-  pointer table: size=240 writesThrough=false captured=false passedTo=noteWindowGuard#1 noteWindowForward#1
+  pointer table: size=248 writesThrough=false captured=false passedTo=noteWindowGuard#1 noteWindowForward#1
   stackSites=0 stackLocals=0
   local +0:14 program: CheckedProgram (const)
   local +1:16 sig: FunctionSig (const)

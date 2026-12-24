@@ -3890,8 +3890,6 @@ export class Compilation {
         const call = program.refSites[s]
         const dispatcher = program.refSiteDispatchers[s]
         const members = dispatcher.refMembers
-        // A `Dyn<I>` call is named by its method and its type, not as a function value.
-        const dyn = dispatcher.dynDispatcher ? this.table.typeName(dispatcher.paramTypes[0]) : ""
         const via = program.refSiteVia[s]
         const shown = program.refSiteShown[s]
         let atNode = call
@@ -3946,25 +3944,25 @@ export class Compilation {
           if (keeperSig !== null && otherSig !== null && keeper >= 0 && keeper < via.length) {
             const param = keeperSig.paramNames[i]
             const passedTo = passedOnlyTo(facts.get(keeperSig.name), param)
-            const message =
-              dyn !== ""
-                ? dynEscapeJoin(
-                    call.children[0].text,
-                    dyn,
-                    keeperSig.sourceName,
-                    keepText(param, passedTo),
-                    otherSig.sourceName,
-                    param,
-                    via[keeper]
-                  )
-                : escapeJoinMessage(
-                    shown,
-                    keeperSig.sourceName,
-                    otherSig.sourceName,
-                    param,
-                    passedTo,
-                    via[keeper]
-                  )
+            const message = dispatcher.dynDispatcher
+              ? dynJoinMessage(
+                  this.table,
+                  dispatcher,
+                  call,
+                  keeperSig,
+                  otherSig,
+                  param,
+                  passedTo,
+                  via[keeper]
+                )
+              : escapeJoinMessage(
+                  shown,
+                  keeperSig.sourceName,
+                  otherSig.sourceName,
+                  param,
+                  passedTo,
+                  via[keeper]
+                )
             this.sink.report(atSource, atNode.start, atNode.end, message)
             refused = true
           }
@@ -3975,8 +3973,8 @@ export class Compilation {
             atSource,
             atNode.start,
             atNode.end,
-            dyn !== ""
-              ? dynWideSet(call.children[0].text, dyn, members.length, via)
+            dispatcher.dynDispatcher
+              ? dynWideMessage(this.table, dispatcher, call, via)
               : wideSetMessage(shown, members.length, via)
           )
         }
@@ -6059,6 +6057,36 @@ const windowsBuiltinName = (program: CheckedProgram, call: Node): string => {
   }
   return ""
 }
+
+/** The escape-join refusal of a `Dyn<I>` call, which names its method and its type. */
+const dynJoinMessage = (
+  table: TypeTable,
+  dispatcher: FunctionSig,
+  call: Node,
+  keeper: FunctionSig,
+  other: FunctionSig,
+  param: string,
+  passedTo: string,
+  via: string
+): string =>
+  dynEscapeJoin(
+    call.children[0].text,
+    table.typeName(dispatcher.paramTypes[0]),
+    keeper.sourceName,
+    keepText(param, passedTo),
+    other.sourceName,
+    param,
+    via
+  )
+
+/** The wide-set warning of a `Dyn<I>` call. */
+const dynWideMessage = (table: TypeTable, dispatcher: FunctionSig, call: Node, via: string[]): string =>
+  dynWideSet(
+    call.children[0].text,
+    table.typeName(dispatcher.paramTypes[0]),
+    dispatcher.refMembers.length,
+    via
+  )
 
 /**
  * Whether written argument `i` of a call through a reference (after the

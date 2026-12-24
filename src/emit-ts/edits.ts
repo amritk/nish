@@ -1636,15 +1636,11 @@ const misuseImports = (stmt: Node, edits: Edit[]): void => {
  * `nish/runtime` declaration has to carry it.
  */
 const dynAliases = (stmt: Node): string => {
-  let text = ""
-  if (stmt.children.length > 0 && stmt.children[0].kind === NodeKind.List) {
-    for (const spec of stmt.children[0].children) {
-      if (spec.kind === NodeKind.ImportSpec) {
-        text = `${text}${text.length > 0 ? "\n" : ""}type ${spec.text}<I> = I;`
-      }
-    }
+  if (stmt.children.length === 0 || stmt.children[0].kind !== NodeKind.List) {
+    return ""
   }
-  return text
+  const specs = stmt.children[0].children.filter((spec) => spec.kind === NodeKind.ImportSpec)
+  return specs.map((spec): string => `type ${spec.text}<I> = I;`).join("\n")
 }
 
 /**

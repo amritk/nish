@@ -3821,8 +3821,8 @@ function addStringConstant(module: IRModule, index: i32, text: string): string -
 function isEnumStringCall(program: CheckedProgram, table: TypeTable, call: Node): boolean -> @isEnumStringCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.enumStrings nish_panic_index nish_str_eq
-  pointer program: size=1080 writesThrough=false captured=false
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.enumStrings#0
+  pointer program: size=1088 writesThrough=false captured=false
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.enumStrings#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -4356,7 +4356,7 @@ function stringConstructCallees(name: string, proven: boolean): string[] -> @str
 function foreignStringIsNulFree(program: CheckedProgram, arg: Node): boolean -> @foreignStringIsNulFree [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: isForeignTextShape nish_arena_mark nish_arena_release nish_panic_index nish_str_index_of nish_str_index_of_from nish_str_new unwrapBoundsParens
-  pointer program: size=1080 writesThrough=false captured=false
+  pointer program: size=1088 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   stackSites=0 stackLocals=0
   local +0:9 inner: Node (const)
@@ -4625,7 +4625,7 @@ function emitStrictEquality(emitter: Emitter, expr: Node): string -> @emitStrict
   callee +5:16 IRFunction.emitValue -> @IRFunction.emitValue
   callee +6:26 Emitter.useRuntime -> @Emitter.useRuntime
   callee +8:21 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +10:7 TypeTable.isDyn -> @TypeTable.isDyn
+  callee +10:31 TypeTable.isDyn -> @TypeTable.isDyn
   callee +11:12 emitDynEquality -> @emitDynEquality
   local +15:7 opcode: string (let)
   callee +16:7 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth

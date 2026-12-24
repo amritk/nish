@@ -3988,21 +3988,29 @@ function checkExpression(ctx: CheckContext, expr: Node, scope: Scope, want: i32)
   callee +35:7 recordCoercion -> @recordCoercion
 function recordCoercion(ctx: CheckContext, node: Node, from: i32, want: i32): boolean -> @recordCoercion [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: from node want
-  calls: TypeTable.addDynMember TypeTable.dynInterface TypeTable.isDyn TypeTable.stripNull coercesTo nish_array_grow nish_panic_index refuseDynConversion
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=coercesTo#0 refuseDynConversion#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=refuseDynConversion#1
+  sharedWrite: +0:3
+  escaping: from want
+  calls: TypeTable.stripNull coercesTo nish_panic_index recordDynConversion refuseDynConversion
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=coercesTo#0 refuseDynConversion#0 recordDynConversion#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=refuseDynConversion#1 recordDynConversion#1
   stackSites=0 stackLocals=0
-  callee -7:8 coercesTo -> @coercesTo
-  callee -6:25 TypeTable.isDyn -> @TypeTable.isDyn
-  callee -6:50 refuseDynConversion -> @refuseDynConversion
-  callee -4:7 TypeTable.isDyn -> @TypeTable.isDyn
-  local -2:11 iface: i32 (const)
-  callee -2:19 TypeTable.dynInterface -> @TypeTable.dynInterface
-  callee -1:5 TypeTable.addDynMember -> @TypeTable.addDynMember
-  callee +7:45 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +7:73 TypeTable.stripNull -> @TypeTable.stripNull
+  callee -8:8 coercesTo -> @coercesTo
+  callee -7:32 refuseDynConversion -> @refuseDynConversion
+  callee -4:5 recordDynConversion -> @recordDynConversion
+  callee +1:45 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +1:73 TypeTable.stripNull -> @TypeTable.stripNull
+function recordDynConversion(ctx: CheckContext, node: Node, from: i32, want: i32): void -> @recordDynConversion
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: from node want
+  calls: TypeTable.addDynMember TypeTable.dynInterface TypeTable.isDyn nish_array_grow
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee -5:8 TypeTable.isDyn -> @TypeTable.isDyn
+  local -2:9 iface: i32 (const)
+  callee -2:17 TypeTable.dynInterface -> @TypeTable.dynInterface
+  callee -1:3 TypeTable.addDynMember -> @TypeTable.addDynMember
 function refuseDynConversion(ctx: CheckContext, node: Node, from: i32, want: i32): boolean -> @refuseDynConversion
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4011,6 +4019,7 @@ function refuseDynConversion(ctx: CheckContext, node: Node, from: i32, want: i32
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1
   stackSites=0 stackLocals=0
+  callee -8:8 TypeTable.isDyn -> @TypeTable.isDyn
   local -5:9 iface: string (const)
   callee -5:17 TypeTable.typeName -> @TypeTable.typeName
   callee -5:36 TypeTable.dynInterface -> @TypeTable.dynInterface
@@ -4141,7 +4150,7 @@ function listIndex(set: i32): i32 -> @listIndex
 function listAt(program: CheckedProgram, at: i32): i32[] -> @listAt
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: at
-  pointer program: size=1080 writesThrough=false captured=false
+  pointer program: size=1088 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 none: i32[] (const)
 function listOfEnum(ctx: CheckContext, enumType: i32, set: i32): boolean -> @listOfEnum
@@ -5850,7 +5859,7 @@ function memoSlot(program: CheckedProgram, enumType: i32, current: i32, first: i
   sharedWrite: via growMemo
   escaping: current enumType first keep second
   calls: growMemo memoMix memoRead nish_panic_overflow
-  pointer program: size=1080 writesThrough=true captured=false passedTo=growMemo#0
+  pointer program: size=1088 writesThrough=true captured=false passedTo=growMemo#0
   stackSites=0 stackLocals=0
   callee +0:5 growMemo -> @growMemo
   local +2:9 memo: i32[] (const)
@@ -5871,7 +5880,7 @@ function growMemo(program: CheckedProgram): void -> @growMemo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: memoRead memoSlot nish_panic nish_panic_index nish_panic_overflow
-  pointer program: size=1080 writesThrough=true captured=false passedTo=memoSlot#0
+  pointer program: size=1088 writesThrough=true captured=false passedTo=memoSlot#0
   stackSites=0 stackLocals=0
   local -4:9 old: i32[] (const)
   local -3:9 slots: i32 (const)

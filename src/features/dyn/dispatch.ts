@@ -134,19 +134,19 @@ const makeDynDispatcher = (
   } else {
     const clauses: Node[] = []
     let k = 0
-    while (k < members.length) {
+    for (const tag of tags) {
       const arm = build.arm(k, arity, returnType)
-      if (k === members.length - 1) {
+      if (k === tags.length - 1) {
         clauses.push(build.node(NodeKind.Default, "", [arm]))
       } else {
         const none: Node[] = []
-        const label = build.node(NodeKind.Number, `${tags[k]}`, none)
+        const label = build.node(NodeKind.Number, `${tag}`, none)
         clauses.push(build.node(NodeKind.Case, "", [label, arm]))
       }
       k = k + 1
     }
-    const tag = build.node(NodeKind.Member, "$tag", [build.receiver()])
-    statements.push(build.node(NodeKind.Switch, "", [tag, build.node(NodeKind.List, "", clauses)]))
+    const read = build.node(NodeKind.Member, "$tag", [build.receiver()])
+    statements.push(build.node(NodeKind.Switch, "", [read, build.node(NodeKind.List, "", clauses)]))
   }
   const typeParams: Node[] = []
   const arrow = build.node(NodeKind.Arrow, "", [
@@ -208,9 +208,10 @@ const recordDynSite = (
   const args: Node[] = [callee, callee.children[0]]
   // An append to the two leading values, which no `map` spells.
   const given = call.children[1].children
-  const count = given.length
-  for (let i = 0; i < count; i = i + 1) {
+  let i = 0
+  while (i < given.length) {
     args.push(given[i])
+    i = i + 1
   }
   const list = new Node(NodeKind.List, call.start, call.end)
   list.children = args
@@ -331,15 +332,15 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
       const classes = table.dynMembersOf(iface)
       const members: FunctionSig[] = []
       const tags: i32[] = []
-      let set = ""
+      const set: string[] = []
       let k = 0
-      while (k < classes.length) {
-        const reaches = place === null || place.classes.indexOf(classes[k]) >= 0
-        const member = dynMethodOf(modules, module, classes[k], name)
+      for (const cls of classes) {
+        const reaches = place === null || place.classes.indexOf(cls) >= 0
+        const member = dynMethodOf(modules, module, cls, name)
         if (reaches && member !== null) {
           members.push(member)
           tags.push(k + 1)
-          set = `${set}.${k + 1}`
+          set.push(`${k + 1}`)
         }
         k = k + 1
       }
@@ -351,34 +352,35 @@ export const resolveDynCalls = (table: TypeTable, modules: RefModule[]): boolean
         c = c + 1
         continue
       }
-      const key = `${m}:${iface}:${name}:${set}`
-      let at = keys.get(key, -1)
-      if (at < 0) {
+      const key = `${m}:${iface}:${name}:${set.join(".")}`
+      const at = keys.get(key, -1)
+      let dispatcher: FunctionSig = members[0]
+      if (at >= 0 && at < made.length) {
+        dispatcher = made[at]
+      } else {
         for (const member of members) {
           exposeMember(module, member)
         }
         // With one class in the whole program the value is the class's own
         // pointer, so no dispatcher or tag stands between it and the call.
-        const dispatcher =
-          classes.length === 1
-            ? members[0]
-            : makeDynDispatcher(
-                module,
-                `$dyn.${m}.${table.symbolOf(iface)}.${name}.${made.length}`,
-                dynType,
-                info,
-                method,
-                members,
-                tags
-              )
-        at = made.length
-        keys.set(key, at)
+        if (classes.length > 1) {
+          dispatcher = makeDynDispatcher(
+            module,
+            `$dyn.${m}.${table.symbolOf(iface)}.${name}.${made.length}`,
+            dynType,
+            info,
+            method,
+            members,
+            tags
+          )
+        }
+        keys.set(key, made.length)
         made.push(dispatcher)
       }
       module.growTables()
-      program.dynCallTables[c][call.id] = made[at]
-      if (made[at].dynDispatcher) {
-        recordDynSite(table, modules, module, call, made[at], iface, place)
+      program.dynCallTables[c][call.id] = dispatcher
+      if (dispatcher.dynDispatcher) {
+        recordDynSite(table, modules, module, call, dispatcher, iface, place)
       }
       any = true
       c = c + 1

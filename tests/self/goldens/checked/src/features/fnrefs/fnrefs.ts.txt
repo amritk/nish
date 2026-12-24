@@ -4070,7 +4070,7 @@ function referenceTypeOf(table: TypeTable, sig: FunctionSig): i32 -> @referenceT
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.fnRefOf
   calls: FunctionSig.writtenArity TypeTable.fnRefOf nish_array_grow nish_panic_index
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.fnRefOf#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.fnRefOf#0
   pointer sig: size=352 writesThrough=false captured=false passedTo=FunctionSig.writtenArity#0
   stackSites=1 stackLocals=1
   local +0:9 params: i32[] (const)
@@ -4143,7 +4143,7 @@ function holdsFnRef(table: TypeTable, type: i32): boolean -> @holdsFnRef
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.errOf TypeTable.isArray TypeTable.isFnRef TypeTable.isMaybe TypeTable.isNullable TypeTable.isResult TypeTable.okOf TypeTable.refOf holdsFnRef
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isFnRef#0 TypeTable.isArray#0 TypeTable.isNullable#0 TypeTable.isMaybe#0 holdsFnRef#0 TypeTable.refOf#0 TypeTable.isResult#0 holdsFnRef#0 TypeTable.okOf#0 holdsFnRef#0 TypeTable.errOf#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isFnRef#0 TypeTable.isArray#0 TypeTable.isNullable#0 TypeTable.isMaybe#0 holdsFnRef#0 TypeTable.refOf#0 TypeTable.isResult#0 holdsFnRef#0 TypeTable.okOf#0 holdsFnRef#0 TypeTable.errOf#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +3:7 TypeTable.isArray -> @TypeTable.isArray
@@ -4161,7 +4161,7 @@ function classesOf(table: TypeTable, type: i32, into: i32[]): void -> @classesOf
   sharedWrite: +0:5
   escaping: type
   calls: TypeTable.errOf TypeTable.isArray TypeTable.isMaybe TypeTable.isNullable TypeTable.isResult TypeTable.isStruct TypeTable.okOf TypeTable.refOf classesOf nish_array_grow
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.isArray#0 TypeTable.isNullable#0 TypeTable.isMaybe#0 classesOf#0 TypeTable.refOf#0 TypeTable.isResult#0 classesOf#0 TypeTable.okOf#0 classesOf#0 TypeTable.errOf#0 TypeTable.isStruct#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.isArray#0 TypeTable.isNullable#0 TypeTable.isMaybe#0 classesOf#0 TypeTable.refOf#0 TypeTable.isResult#0 classesOf#0 TypeTable.okOf#0 classesOf#0 TypeTable.errOf#0 TypeTable.isStruct#0
   pointer into: size=0 writesThrough=true captured=false passedTo=classesOf#2 classesOf#2 classesOf#2
   stackSites=0 stackLocals=0
   callee -6:7 TypeTable.isArray -> @TypeTable.isArray
@@ -4212,27 +4212,27 @@ function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -
   callee +30:28 holdsFnRef -> @holdsFnRef
   callee +31:13 CheckContext.error -> @CheckContext.error
   callee +31:27 hostReferenceMessage -> @hostReferenceMessage
-  callee +34:11 rejectDynAcrossAbi -> @rejectDynAcrossAbi
-  callee +40:11 classesOf -> @classesOf
-  local +44:13 returnAt: Node (const)
-  callee +48:11 holdsFnRef -> @holdsFnRef
-  callee +49:9 CheckContext.error -> @CheckContext.error
-  callee +49:29 hostReferenceMessage -> @hostReferenceMessage
-  callee +51:7 rejectDynAcrossAbi -> @rejectDynAcrossAbi
-  callee +52:7 classesOf -> @classesOf
-  local +56:7 k: i32 (let)
-  local +58:11 cls: i32 (const)
-  local +59:16 ctx: CheckContext (const)
-  local +60:18 info: StructInfo (const)
-  local +62:22 field: FieldInfo (const)
-  callee +63:13 classesOf -> @classesOf
-  local +70:14 ctx: CheckContext (const)
-  local +71:16 info: StructInfo (const)
-  local +75:18 field: FieldInfo (const)
-  callee +76:13 holdsFnRef -> @holdsFnRef
-  callee +77:11 CheckContext.error -> @CheckContext.error
-  callee +78:13 fieldNode -> @fieldNode
-  callee +79:13 hostReferenceMessage -> @hostReferenceMessage
+  callee +35:13 rejectDynAcrossAbi -> @rejectDynAcrossAbi
+  callee +42:11 classesOf -> @classesOf
+  local +46:13 returnAt: Node (const)
+  callee +50:11 holdsFnRef -> @holdsFnRef
+  callee +51:9 CheckContext.error -> @CheckContext.error
+  callee +51:29 hostReferenceMessage -> @hostReferenceMessage
+  callee +54:9 rejectDynAcrossAbi -> @rejectDynAcrossAbi
+  callee +56:7 classesOf -> @classesOf
+  local +60:7 k: i32 (let)
+  local +62:11 cls: i32 (const)
+  local +63:16 ctx: CheckContext (const)
+  local +64:18 info: StructInfo (const)
+  local +66:22 field: FieldInfo (const)
+  callee +67:13 classesOf -> @classesOf
+  local +74:14 ctx: CheckContext (const)
+  local +75:16 info: StructInfo (const)
+  local +79:18 field: FieldInfo (const)
+  callee +80:13 holdsFnRef -> @holdsFnRef
+  callee +81:11 CheckContext.error -> @CheckContext.error
+  callee +82:13 fieldNode -> @fieldNode
+  callee +83:13 hostReferenceMessage -> @hostReferenceMessage
 function fieldNode(info: StructInfo, name: string): Node -> @fieldNode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index nish_str_eq

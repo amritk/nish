@@ -3865,7 +3865,7 @@ function modulePath(compilation: Compilation, root: string, unit: ModuleUnit): s
 function listedExport(program: CheckedProgram, sig: FunctionSig): boolean -> @listedExport
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.definedIn FunctionSig.foreign
-  pointer program: size=1080 writesThrough=false captured=false
+  pointer program: size=1088 writesThrough=false captured=false
   pointer sig: size=352 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 FunctionSig.definedIn#0
   stackSites=0 stackLocals=0
   callee +0:20 FunctionSig.foreign -> @FunctionSig.foreign
@@ -4267,7 +4267,7 @@ function pushPanics(out: string[], program: CheckedProgram, sig: FunctionSig, pa
   escaping: path
   calls: nish_array_grow nish_panic_overflow siteReportEntry sitesOf
   pointer out: size=0 writesThrough=true captured=false
-  pointer program: size=1080 writesThrough=false captured=false passedTo=sitesOf#0
+  pointer program: size=1088 writesThrough=false captured=false passedTo=sitesOf#0
   pointer sig: size=352 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=siteReportEntry#2
   stackSites=0 stackLocals=0

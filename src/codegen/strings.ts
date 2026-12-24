@@ -1144,7 +1144,7 @@ export const emitStrictEquality = (emitter: Emitter, expr: Node): string => {
     )
     return negate ? emitter.fn.emitValue(`xor i1 ${eq}, true`) : eq
   }
-  if (emitter.table.isDyn(type)) {
+  if (emitter.table.hasDyn && emitter.table.isDyn(type)) {
     return emitDynEquality(emitter, type, lhs, rhs, negate)
   }
   // `T | null` compares against the literal `null` by pointer; the checker

@@ -3911,8 +3911,8 @@ function heldLayout(program: CheckedProgram, table: TypeTable, t: i32, seen: Str
   sharedWrite: via heldLayout
   escaping: t
   calls: CheckedProgram.structByType StringSet.add StringSet.has TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf heldLayout
-  pointer program: size=1080 writesThrough=false captured=false passedTo=heldLayout#0 heldLayout#0 heldLayout#0 CheckedProgram.structByType#0 heldLayout#0
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 heldLayout#1 TypeTable.refOf#0 heldLayout#1 TypeTable.okOf#0 heldLayout#1 TypeTable.errOf#0 heldLayout#1
+  pointer program: size=1088 writesThrough=false captured=false passedTo=heldLayout#0 heldLayout#0 heldLayout#0 CheckedProgram.structByType#0 heldLayout#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 heldLayout#1 TypeTable.refOf#0 heldLayout#1 TypeTable.okOf#0 heldLayout#1 TypeTable.errOf#0 heldLayout#1
   pointer seen: size=8 writesThrough=false captured=false passedTo=heldLayout#3 heldLayout#3 heldLayout#3 StringSet.has#0 StringSet.add#0 heldLayout#3
   stackSites=0 stackLocals=0
   local +0:9 kind: i32 (const)
@@ -4030,19 +4030,19 @@ function resolveReference(node: Node, ctx: CheckContext): i32 -> @resolveReferen
   pointer node: size=40 writesThrough=true captured=true passedTo=resolveResult#0 resolveTemporalType#0 resolveEnumMemberType#0 resolveRanged#0 resolveHostHandle#0 resolveDyn#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateAlias#3 instantiateWritten#3 deferInstantiation#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateWritten#3 instantiateAlias#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
   pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveResult#3 resolveTemporalType#3 resolveEnumMemberType#4 resolveRanged#3 resolveHostHandle#3 resolveDyn#3 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 namesRegion#0 CheckContext.errorType#0 resolveType#1 instantiateAlias#0 instantiateWritten#0 deferInstantiation#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 instantiateWritten#0 instantiateAlias#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
   stackSites=0 stackLocals=0
-  local -118:9 name: string (const)
-  local -117:9 args: Node (const)
-  local -116:9 argc: i32 (const)
-  callee -113:12 resolveResult -> @resolveResult
-  local -108:9 dot: i32 (const)
-  callee -102:5 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
-  callee -100:12 resolveTemporalType -> @resolveTemporalType
-  callee -97:12 resolveEnumMemberType -> @resolveEnumMemberType
-  callee -90:12 resolveRanged -> @resolveRanged
-  callee -86:12 resolveHostHandle -> @resolveHostHandle
-  local -82:9 dynImport: ImportBinding | null (const)
-  callee -82:21 CheckedProgram.importNamed -> @CheckedProgram.importNamed
-  callee -80:12 resolveDyn -> @resolveDyn
+  local -120:9 name: string (const)
+  local -119:9 args: Node (const)
+  local -118:9 argc: i32 (const)
+  callee -115:12 resolveResult -> @resolveResult
+  local -110:9 dot: i32 (const)
+  callee -104:5 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
+  callee -102:12 resolveTemporalType -> @resolveTemporalType
+  callee -99:12 resolveEnumMemberType -> @resolveEnumMemberType
+  callee -92:12 resolveRanged -> @resolveRanged
+  callee -88:12 resolveHostHandle -> @resolveHostHandle
+  local -83:11 dynImport: ImportBinding | null (const)
+  callee -83:23 CheckedProgram.importNamed -> @CheckedProgram.importNamed
+  callee -81:14 resolveDyn -> @resolveDyn
   callee -75:14 CheckContext.errorType -> @CheckContext.errorType
   callee -73:12 TypeTable.arrayOf -> @TypeTable.arrayOf
   callee -73:30 elementType -> @elementType

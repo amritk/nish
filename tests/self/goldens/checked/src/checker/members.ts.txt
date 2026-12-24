@@ -4281,7 +4281,7 @@ function checkDynCall(ctx: CheckContext, expr: Node, access: Node, args: Node, r
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: expr receiver
-  calls: CheckContext.errorAtProperty StructInfo.signature TypeTable.dynInterface TypeTable.typeName checkMethodArguments nish_array_grow nish_panic_index nish_str_concat structOf
+  calls: CheckContext.errorAtProperty StructInfo.signature TypeTable.dynInterface TypeTable.typeName checkMethodArguments nish_array_grow nish_str_concat structOf
   pointer ctx: size=464 writesThrough=true captured=true passedTo=structOf#0 CheckContext.errorAtProperty#0 checkMethodArguments#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=checkMethodArguments#1
   pointer access: size=40 writesThrough=false captured=false passedTo=CheckContext.errorAtProperty#1
@@ -4838,8 +4838,8 @@ function bitCountTop(member: string): i32 -> @bitCountTop [exported]
 function builtinAnswerTop(program: CheckedProgram, table: TypeTable, call: Node): i32 -> @builtinAnswerTop [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf bitCountTop nish_panic_index nish_str_eq
-  pointer program: size=1080 writesThrough=false captured=false
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
+  pointer program: size=1088 writesThrough=false captured=false
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.baseOf#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)

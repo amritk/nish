@@ -513,9 +513,11 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   }
 
   // WP60 S2: `nish:dyn`'s `Dyn<I>`, by the name its import bound.
-  const dynImport = ctx.program.importNamed(name)
-  if (dynImport !== null && dynImport.specifier === DYN_SPECIFIER) {
-    return resolveDyn(node, args, argc, ctx)
+  if (ctx.program.importsDyn) {
+    const dynImport = ctx.program.importNamed(name)
+    if (dynImport !== null && dynImport.specifier === DYN_SPECIFIER) {
+      return resolveDyn(node, args, argc, ctx)
+    }
   }
 
   if (name === "Array") {

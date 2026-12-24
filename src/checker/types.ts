@@ -469,6 +469,8 @@ export class TypeTable {
    */
   hostCallsAll: boolean
   hostCallsExports: boolean
+  /** Whether any `Dyn<I>` exists: what a program without one tests, once, on the paths every expression takes. */
+  hasDyn: boolean
   /** Whether any struct has a home, so `structName` can answer without asking. */
   hasHomes: boolean
   /**
@@ -501,6 +503,8 @@ export class TypeTable {
    */
   dynIfaces: i32[]
   dynMembers: i32[][]
+  /** What `dynMembersOf` answers for an interface nothing was converted to; never written. */
+  dynNone: i32[]
 
   constructor() {
     this.json = false
@@ -513,6 +517,8 @@ export class TypeTable {
     this.fnRefWidths = []
     this.dynIfaces = []
     this.dynMembers = []
+    this.dynNone = []
+    this.hasDyn = false
     this.kinds = []
     this.refs = []
     this.names = []
@@ -1135,12 +1141,13 @@ export class TypeTable {
 
   /** `Dyn<iface>`, where `iface` is an interface's struct type. */
   dynOf(iface: i32): i32 {
+    this.hasDyn = true
     return this.intern(K_DYN, iface, "")
   }
 
   /** Whether `type` is a `Dyn<I>`; -1 is not. */
   isDyn(type: i32): boolean {
-    return type >= 0 && this.kinds[type] === K_DYN
+    return this.hasDyn && type >= 0 && this.kinds[type] === K_DYN
   }
 
   /**
@@ -1148,7 +1155,7 @@ export class TypeTable {
    * element, a nullable's value or a `Result` arm; -1 for none.
    */
   findDyn(type: i32): i32 {
-    if (type < 0) {
+    if (!this.hasDyn || type < 0) {
       return -1
     }
     const kind = this.kinds[type]
@@ -1183,10 +1190,9 @@ export class TypeTable {
       at = this.dynIfaces.length - 1
     }
     const members = this.dynMembers[at]
-    for (let k = 0; k < members.length; k++) {
-      if (members[k] === cls) {
-        return k + 1
-      }
+    const known = members.indexOf(cls)
+    if (known >= 0) {
+      return known + 1
     }
     members.push(cls)
     return members.length
@@ -1195,7 +1201,7 @@ export class TypeTable {
   /** The classes converted to `Dyn<iface>`, in tag order; empty for none. */
   dynMembersOf(iface: i32): i32[] {
     const at = this.dynIfaces.indexOf(iface)
-    return at < 0 ? [] : this.dynMembers[at]
+    return at < 0 ? this.dynNone : this.dynMembers[at]
   }
 
   /**
@@ -1747,6 +1753,12 @@ export class TypeTable {
     return abi !== ABI_HOST && this.passesResultByValue(type, abi)
   }
 
+  /** The LLVM type of a `Dyn<iface>`: a set of one is its member's pointer, untagged (§2.3). */
+  dynLlvmType(iface: i32): string {
+    const members = this.dynMembersOf(iface)
+    return members.length === 1 ? this.llvmType(members[0]) : `{ i32, ${this.llvmType(iface)} }`
+  }
+
   /** The LLVM textual type. A nullable is its inner type: `null` is a pointer value, not a type. */
   llvmType(type: i32): string {
     switch (this.kinds[type]) {
@@ -1811,11 +1823,8 @@ export class TypeTable {
         return this.fnRefWidths[this.refs[type]] > 0
           ? `{ i32, [${this.fnRefWidths[this.refs[type]]} x i64] }`
           : "i32"
-      case K_DYN: {
-        // A set of one is its member's pointer, untagged (§2.3).
-        const members = this.dynMembersOf(this.refs[type])
-        return members.length === 1 ? this.llvmType(members[0]) : `{ i32, ${this.llvmType(this.refs[type])} }`
-      }
+      case K_DYN:
+        return this.dynLlvmType(this.refs[type])
       default:
         process.exit(internalErrorFor(`internal error: llvmType of kind ${this.kinds[type]}`, this.json))
     }

@@ -3764,6 +3764,7 @@ import skipBlanks from "./checker" -> function @skipBlanks
 import CheckContext from "./context" -> struct CheckContext
 import Edit from "../diagnostics/diagnostics" -> struct Edit
 import Lexer from "../syntax/lexer" -> struct Lexer
+import DYN_SPECIFIER from "./nish-modules" -> const DYN_SPECIFIER
 import isNishSpecifier from "./nish-modules" -> function @isNishSpecifier
 import nishModuleNames from "./nish-modules" -> function @nishModuleNames
 import STD_PREFIX from "../driver/branding" -> const STD_PREFIX
@@ -4138,7 +4139,7 @@ function isCallbackSignature(table: TypeTable, type: i32): boolean -> @isCallbac
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.stripNull isForeignType
-  pointer table: size=240 writesThrough=false captured=false passedTo=TypeTable.fnRefParamsOf#0 isForeignType#0 TypeTable.fnRefResultOf#0 isForeignType#0 TypeTable.stripNull#0
+  pointer table: size=248 writesThrough=false captured=false passedTo=TypeTable.fnRefParamsOf#0 isForeignType#0 TypeTable.fnRefResultOf#0 isForeignType#0 TypeTable.stripNull#0
   stackSites=0 stackLocals=0
   local +0:14 param: i32 (const)
   callee +0:23 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
@@ -4294,29 +4295,29 @@ function collectImports(ctx: CheckContext, decl: Node): void -> @collectImports 
   pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseTopLevelForm#0 CheckContext.error#0 CheckContext.errorAtSpecifier#0 CheckContext.error#0 CheckContext.errorFix#0 typeOnlyImportFix#0 refuseDefaultImport#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 refuseDefaultImport#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=isExported#0 refuseTopLevelForm#1 CheckContext.error#1 CheckContext.errorAtSpecifier#1 CheckContext.error#1 CheckContext.errorFix#1 typeOnlyImportFix#1 CheckContext.error#1 ImportBinding.constructor#5
   stackSites=0 stackLocals=0
-  callee -72:7 isExported -> @isExported
-  callee -71:5 refuseTopLevelForm -> @refuseTopLevelForm
-  callee -67:5 CheckContext.error -> @CheckContext.error
-  local -64:9 specifier: string (const)
-  callee -52:6 isNishSpecifier -> @isNishSpecifier
-  callee -48:5 parseBareSpecifier -> @parseBareSpecifier
-  callee -46:5 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  callee -44:136 nishModuleNames -> @nishModuleNames
-  local -40:9 specs: Node (const)
-  local -39:9 defaultName: Node | null (const)
-  callee -37:5 CheckContext.error -> @CheckContext.error
-  callee -30:5 CheckContext.errorFix -> @CheckContext.errorFix
-  callee -30:63 typeOnlyImportFix -> @typeOnlyImportFix
-  callee -26:5 refuseDefaultImport -> @refuseDefaultImport
-  callee -22:5 CheckContext.error -> @CheckContext.error
-  callee -15:5 CheckContext.error -> @CheckContext.error
-  local -12:14 spec: Node (const)
-  callee -10:7 CheckContext.error -> @CheckContext.error
-  callee -6:7 refuseDefaultImport -> @refuseDefaultImport
-  local -2:14 spec: Node (const)
-  local -1:11 importedName: string (const)
-  callee +0:30 new ImportBinding -> @ImportBinding.constructor
-  callee +4:5 StringSet.add -> @StringSet.add
+  callee -71:7 isExported -> @isExported
+  callee -70:5 refuseTopLevelForm -> @refuseTopLevelForm
+  callee -66:5 CheckContext.error -> @CheckContext.error
+  local -63:9 specifier: string (const)
+  callee -51:6 isNishSpecifier -> @isNishSpecifier
+  callee -47:5 parseBareSpecifier -> @parseBareSpecifier
+  callee -45:5 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee -43:136 nishModuleNames -> @nishModuleNames
+  local -39:9 specs: Node (const)
+  local -38:9 defaultName: Node | null (const)
+  callee -36:5 CheckContext.error -> @CheckContext.error
+  callee -29:5 CheckContext.errorFix -> @CheckContext.errorFix
+  callee -29:63 typeOnlyImportFix -> @typeOnlyImportFix
+  callee -25:5 refuseDefaultImport -> @refuseDefaultImport
+  callee -21:5 CheckContext.error -> @CheckContext.error
+  callee -14:5 CheckContext.error -> @CheckContext.error
+  local -11:14 spec: Node (const)
+  callee -9:7 CheckContext.error -> @CheckContext.error
+  callee -5:7 refuseDefaultImport -> @refuseDefaultImport
+  local +2:14 spec: Node (const)
+  local +3:11 importedName: string (const)
+  callee +4:30 new ImportBinding -> @ImportBinding.constructor
+  callee +8:5 StringSet.add -> @StringSet.add
 function refuseDefaultImport(ctx: CheckContext, at: Node, name: string, specifier: string): void -> @refuseDefaultImport
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

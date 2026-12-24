@@ -2371,7 +2371,7 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
  * (docs/wp60-dyn-dispatch.md §2.3) and so has its facts.
  */
 const pointerTarget = (table: TypeTable, type: i32): i32 => {
-  if (table.isDyn(type)) {
+  if (table.hasDyn && table.isDyn(type)) {
     const members = table.dynMembersOf(table.dynInterface(type))
     return members.length === 1 ? members[0] : type
   }
