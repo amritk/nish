@@ -490,3 +490,11 @@ for a process a group. These races took that set-up as given and did not run
 it again. Everything ran on one virtual machine over loopback, so the gain on a
 real network, and what the mark does when a queue on the way is full, are not
 measured.
+
+## 10. S6's budgets
+
+The budget table in section 2 says "set from S5's commit" for two rows. S6 set
+them from its own first readings, rounded up to the next 5: 305 µs for encoding a
+frame and 615 ms for the time to first frame. The readings, and the race against
+S5's commit, are in
+[`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s6-the-stage-against-s5).
