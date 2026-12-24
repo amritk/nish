@@ -220,11 +220,23 @@ jobs:
       # (SUITE_UNREAD: .claude/plans/ and the docs/*.md notes no code names).
       shards: ${{ steps.scope.outputs.shards }}
       focus: ${{ steps.scope.outputs.focus }}
+      # What each of those shards runs in place of its share of the suite, as
+      # JSON (`{"s1":"sandbox cpu-level"}`), and the sections a receipt left to CI, a
+      # JSON list that is empty on every run no receipt spoke for
+      # (docs/wp10-ci.md, "A receipt for checks already run").
+      filters: ${{ steps.scope.outputs.filters }}
+      rest: ${{ steps.scope.outputs.rest }}
       examples: ${{ steps.scope.outputs.examples }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: scripts/ci-scope.mjs
+          # The last three are what a receipt is judged against: the Node
+          # `engines` allows, and the sections the suite has.
+          sparse-checkout: |
+            scripts/ci-scope.mjs
+            package.json
+            tests/run.js
+            tests/suite/
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Decide the lanes
@@ -234,6 +246,14 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
+          # Whose receipt counts, and for which commit: both logins are the
+          # event's, never the commit's own metadata, and the list lives in a
+          # repository variable, so no pull request can add a name to it.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          NISH_RECEIPT_LOGINS: ${{ vars.NISH_RECEIPT_LOGINS }}
         run: node scripts/ci-scope.mjs
 
   test:
@@ -472,7 +492,7 @@ jobs:
       # playground/package-lock.json) for tests/run.js's `playground` section,
       # which runs in shard 1 only; without it that section is a counted skip.
       - name: Install the playground's dependencies
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground'))
         run: npm ci --ignore-scripts --prefix playground
 
       # The section's page checks drive the playground in headless Chromium,
@@ -482,7 +502,7 @@ jobs:
       # browsers path follows it, so the install and the Test step share one
       # path through PLAYWRIGHT_BROWSERS_PATH.
       - name: Install Chromium for the playground's page checks
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground'))
         run: |
           browsers="$RUNNER_TEMP/ms-playwright"
           echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
@@ -505,12 +525,13 @@ jobs:
       # every shard, and the same binary as the last run whose src/, std/, seed
       # and toolchain were these: tests/self/compiler-cache.js keys it on all
       # of them, and the Test step below copies it rather than linking again.
-      # Shard 1 alone saves a miss, since the nine build the same bytes;
-      # `fuzz-smoke` and `postgres-live` read the same key and save nothing.
+      # The first shard that runs saves a miss, and it alone, since they all
+      # build the same bytes; `fuzz-smoke` and `postgres-live` read the same key
+      # and save nothing.
       - name: The compiler under test
         uses: ./.github/actions/compiler-cache
         with:
-          save: ${{ matrix.shard == 1 }}
+          save: ${{ matrix.shard == fromJSON(needs.scope.outputs.shards)[0] }}
 
       # A server `nish run --watch` swaps closes its SO_REUSEPORT listener
       # while the new one is up, and Linux resets the connections still queued
@@ -613,24 +634,37 @@ jobs:
       # whatever the one before it did, and each must print its summary line
       # and pass something: a filter that names no section any more would
       # otherwise be green for having run nothing.
+      #
+      # The same step runs the sections a receipt left to CI (REST), the ones
+      # that skipped something where they ran. Such a section may have every
+      # check of its own skipped here too, or handed to another job by the
+      # flags the Test step passes, so it needs a check that passed, was
+      # skipped or was delegated: a name that runs nothing is still red.
       - name: Test the sections that read the CI files
         if: needs.scope.outputs.focus != ''
         env:
           WASI_SYSROOT: /usr
-          FOCUS: ${{ needs.scope.outputs.focus }}
+          FOCUS: ${{ fromJSON(needs.scope.outputs.filters)[format('s{0}', matrix.shard)] || needs.scope.outputs.focus }}
+          REST: ${{ needs.scope.outputs.rest }}
         run: |
           set +e
           failed=0
           teed=0
+          delegate=()
+          ran='^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$'
+          if [ "${REST:-[]}" != "[]" ]; then
+            delegate=(--delegate-fixed-point --delegate-sanitizers --delegate-bench-timing)
+            ran='^([1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?|0 passed, 0 failed(, [0-9]+ (skipped|delegated))+)\.$'
+          fi
           : > "$RUNNER_TEMP/test.log"
           for filter in $FOCUS; do
             echo "== node tests/run.js $filter" | tee -a "$RUNNER_TEMP/test.log"
-            npm test -- --seed build/seed/bin/nish "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
+            npm test -- --seed build/seed/bin/nish "${delegate[@]}" "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
             status=("${PIPESTATUS[@]}")
             cat "$RUNNER_TEMP/focus.log" >> "$RUNNER_TEMP/test.log"
             [ "${status[0]}" = 0 ] || failed="${status[0]}"
             [ "${status[1]}" = 0 ] || teed="${status[1]}"
-            if [ "${status[0]}" = 0 ] && ! grep -Eq '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/focus.log"; then
+            if [ "${status[0]}" = 0 ] && ! grep -Eq "$ran" "$RUNNER_TEMP/focus.log"; then
               echo "::error title=A filter ran nothing::npm test -- $filter exited 0 with no line saying a check passed"
               failed=1
             fi
@@ -735,7 +769,7 @@ jobs:
       # section stays green. These runners' kernels have Landlock ABI 3 or
       # later, so the lines that say a scope held are required here.
       - name: The Landlock directory scopes ran
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'sandbox'))
         run: |
           uname -r
           printf '#include <stdio.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { printf("Landlock ABI %%ld\\n", syscall(444, NULL, 0, 1)); return 0; }\n' \
@@ -796,7 +830,7 @@ jobs:
       # -O3`, and skips without either tool. The line that says the map's loop
       # vectorised is required here, where both are installed.
       - name: parallelMapInto's element loop vectorises
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'par_map_vector'))
         run: |
           grep -E "^PASS  par_map_vector: opt -O3 vectorises parallelMapInto's element loop" "$RUNNER_TEMP/test.log"
 
@@ -805,7 +839,7 @@ jobs:
       # it would take the skip and stay green, so the line that says the binary
       # ran and printed what the baseline prints is required here.
       - name: A --cpu x86-64-v3 binary runs and prints what the baseline prints
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'cpu-level'))
         run: |
           grep -E '^PASS  cpu level: a --cpu x86-64-v3 link of hello prints what the baseline link prints' "$RUNNER_TEMP/test.log"
 
@@ -815,7 +849,7 @@ jobs:
       # each profile's link, and the reader's own negative case, were read are
       # required here (docs/security/runtime.md, RT-HARDEN).
       - name: Every profile's link is hardened, read from its headers
-        if: matrix.shard == 1 && needs.scope.outputs.focus == ''
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'hardening'))
         run: |
           for what in "a --profile debug link" "a --profile speed link" "a --profile size link" "a nish run binary"; do
             grep -F "PASS  hardening: $what of hello is PIE, full RELRO, a non-executable stack and control-flow protected" "$RUNNER_TEMP/test.log"
