@@ -41,7 +41,8 @@
 #   wasm-host  the wasm profile's module for a page (WP50 stage 1): the same
 #          inputs, linked with an explicit export list instead of exporting
 #          everything -- the program's exported functions, `memory`, and,
-#          when runtime-wasm.c is linked, the arena entry points the
+#          when runtime-wasm.c is linked or an input carries a
+#          `; nish.arena` line, the arena entry points the
 #          `--emit-dts` loader calls (nish_arena_mark, nish_arena_release,
 #          nish_alloc_array, nish_reset_arena, nish_free_arena). The stack is
 #          a fixed 64 KiB (-z stack-size=65536). Runs `wasm-opt -Oz

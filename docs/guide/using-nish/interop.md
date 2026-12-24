@@ -146,13 +146,14 @@ page of its own: [Writing a browser game](browser-games.md).
 For a page, compile with `--target wasm32` and link with the `wasm-host`
 profile instead. It exports your exported functions, `memory`, and the
 runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
-`nish_arena_release` and the rest) when `runtime-wasm.c` is linked or your
-module's own loader calls them, and in a two-memory module the page helpers
-(`nish_page_copy_in` and the others). The one-memory module (`--memories 1`, below) is smaller than the
-`wasm` profile's (`examples/arrays.ts`: 3,148 bytes down to 2,249); the
-default two-memory module carries the code that copies each value across
-memories, about 1.5 KB more (3,741 bytes). `--inline` also writes the bytes as
-an ES module, so the page needs no `fetch` and no `await`:
+`nish_arena_release` and the rest) when `runtime-wasm.c` is linked or an export
+takes or returns a string or an array, or takes a ranged integer, and in a
+two-memory module the page helpers (`nish_page_copy_in` and the others). The
+one-memory module (`--memories 1`, below) is smaller than the `wasm` profile's
+(`examples/arrays.ts`: 3,148 bytes down to 2,249); the default two-memory
+module carries the code that copies each value across memories, about 1.5 KB
+more (3,741 bytes). `--inline` also writes the bytes as an ES module, so the
+page needs no `fetch` and no `await`:
 
 ```console
 $ nish stats.ts --target wasm32 -o stats.ll --emit-dts stats.d.ts

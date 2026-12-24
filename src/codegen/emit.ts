@@ -2062,25 +2062,21 @@ export class Emitter {
   }
 
   /**
-   * WP59 S3: whether an export takes a ranged integer. Its loader brackets
-   * every call with the arena's mark and release even when no value crosses
-   * (`wasmBridged`'s `needsRuntime` in `src/interop/wasm.ts`), and the
-   * `; nish.arena` line tells `scripts/build.sh` to export both when the link
-   * does not name the runtime. Root storage, the other such reason, needs no
-   * line: its keep calls the runtime, which links it as one that is named.
+   * WP59 S3: whether an export takes a ranged integer. Its loader names the
+   * arena even when no value crosses (`wasmBridged`'s `needsRuntime` in
+   * `src/interop/wasm.ts`): it hands out the resets, and brackets a call that
+   * a host import or shared storage can stop. The `; nish.arena` line tells
+   * `scripts/build.sh` to export the arena when the link does not name the
+   * runtime. Root storage, the other such reason, needs no line: its keep
+   * calls the runtime, which links it as one that is named.
    */
   exportTakesRange(): boolean {
-    for (const sig of this.program.functions) {
-      if (
-        !privateAbi(this.opts, sig.exported) &&
-        sig.definedIn(this.program.source) &&
-        !sig.foreign() &&
-        takesRange(this.table, sig)
-      ) {
-        return true
-      }
-    }
-    return false
+    const { opts, table, program } = this
+    const source = program.source
+    return program.functions.some(
+      (sig) =>
+        !privateAbi(opts, sig.exported) && sig.definedIn(source) && !sig.foreign() && takesRange(table, sig)
+    )
   }
 
   /**
