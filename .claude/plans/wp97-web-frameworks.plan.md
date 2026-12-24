@@ -114,6 +114,9 @@ stages:
       - id: s6-tests
         content: Add the web_store check, running the contract and each binding against a small built wasm module, with stubs standing in for each framework, and pinning that an entry outside the store option generates the same module as before — see WP97 S6
         status: pending
+      - id: s6-guide
+        content: Write docs/guide/using-nish/store.md (the store option and the React, Vue, Solid and Svelte uses) with its scalar.config.json route, linked from docs/guide/index.md and interop.md — see WP97 S6
+        status: pending
   - id: s7-example-guide
     title: WP97 S7 — a plain Vite example in CI, and the guide page with a recipe per framework
     goal: examples/web/vite-ssr is a plain Vite app with a bound component and a Nish server route that CI builds and drives, and the guide's new web-frameworks page teaches it, with a short recipe per Vite meta-framework from S1.
@@ -127,7 +130,7 @@ stages:
         content: Add the web_vite_ssr check, building the example with the Vite its own package.json and lock file pin and requesting its page and route — see WP97 S7
         status: pending
       - id: s7-guide
-        content: Write docs/guide/using-nish/web-frameworks.md (what runs where, the store, server routes, a recipe per framework with the version it was run at, deploying the addon, the non-goals) with its scalar.config.json route, linked from interop.md and browser-games.md — see WP97 S7
+        content: Write docs/guide/using-nish/web-frameworks.md (what runs where, a link to the store's page, server routes, a recipe per framework with the version it was run at, deploying the addon, the non-goals) with its scalar.config.json route, linked from interop.md and browser-games.md — see WP97 S7
         status: pending
   - id: s8-edge
     title: WP97 S8 — dispatch on wasm for edge deploy targets
@@ -299,7 +302,7 @@ The compile and link steps that client entries already use move into a shared he
 
 ## WP97 S6 — the Nish store, with React, Vue and Solid bindings
 
-**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store-react.mjs`, `runtime/store-react.d.ts`, `runtime/store-vue.mjs`, `runtime/store-vue.d.ts`, `runtime/store-solid.mjs`, `runtime/store-solid.d.ts`, `package.json`, `package-lock.json`, `biome.json`
+**Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `runtime/store-react.mjs`, `runtime/store-react.d.ts`, `runtime/store-vue.mjs`, `runtime/store-vue.d.ts`, `runtime/store-solid.mjs`, `runtime/store-solid.d.ts`, `package.json`, `package-lock.json`, `biome.json`, `docs/guide/using-nish/store.md`, `docs/guide/index.md`, `scalar.config.json`
 
 ```ts
 // the module nish/vite generates for a wasm entry gains:
@@ -319,7 +322,7 @@ export function createNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Accessor
 - **No Svelte binding.** Svelte reads the contract itself, and the guide shows `derived`, with no promise about a direct `{$store.read()}`.
 - React's binding caches its snapshot per version, `mod` and `read` together, so `useSyncExternalStore` sees a stable value and a `read` closing over a new prop runs again. It passes the same snapshot for the server render.
 - Each framework is a peer dependency of its subpath only, so `nish` itself installs no framework: `react`, `vue` and `solid-js` are optional peers in `package.json`, and `npm ci` still passes against the lock file.
-- The option is documented in `docs/guide/using-nish/interop.md`, beside `nish/vite` (a shared file: add, do not rewrite). The framework guide page is S7's.
+- **The store has a guide page of its own,** `docs/guide/using-nish/store.md` (the owner's decision on #2722): the `store` option, what `readOnly` means and what each refusal says, and its use from React, Vue, Solid and Svelte. It has a route in `scalar.config.json` and is linked from `docs/guide/index.md` and `docs/guide/using-nish/interop.md`. The store section this stage added to `interop.md` moves to the page, leaving a short paragraph and the link beside `nish/vite`, so each fact lives in one place. The page follows `docs/README.md` → "Writing a guide page". The framework recipes page is S7's.
 - **Tests:** `web_store` builds a small wasm counter and checks the contract: called at once, notified after a write, silent after an unsubscribe, and each refusal above. It then runs each binding with a Node loader hook mapping `react`, `vue` and `solid-js` to stubs that record subscriptions and reads.
 
 ## WP97 S7 — a plain Vite example in CI, and the guide page with a recipe per framework
@@ -337,7 +340,7 @@ The `web_vite_ssr` check builds it and requests the page and a route. The exampl
 `docs/guide/using-nish/web-frameworks.md` covers:
 
 - what runs where, with a diagram (the framework renders, Nish holds state and answers routes);
-- the store, and the binding per framework (Svelte needs none);
+- the store in one sentence per framework, linking S6's page `docs/guide/using-nish/store.md` rather than repeating it;
 - server routes;
 - S1's recipes, one short section per framework with the version it was run at;
 - the hazards S1's note states: a module on the server is one instance for the whole process and must never hold one user's data (§3), a slow handler holds a libuv pool thread (§4), a forgotten `readOnly` mark in a Svelte template (§6), and when a Nish route breaks even (§7);
