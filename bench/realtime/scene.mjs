@@ -9,6 +9,10 @@
 // checks and encodes is all in the reading, and what the GPU then does is not. A
 // callback that finds the GPU still busy draws nothing and is left out: counted,
 // it would pull the median down on a slow GPU.
+//
+// NISH_BENCH_BASE names a second checkout, with a build/nish of its own. Each row
+// that opens the scene then races "here" against "base": the other checkout's
+// scene, compiler and page runtime, timed by this one's harness.
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
@@ -16,10 +20,19 @@ import { fileURLToPath } from "node:url"
 import { hasPlaywright } from "./page.mjs"
 
 const repository = fileURLToPath(new URL("../..", import.meta.url))
-const folder = path.join(repository, "build", "realtime-scene")
 const compiler = path.resolve(repository, process.env.NISH ?? "build/nish")
+const base = process.env.NISH_BENCH_BASE
 
-/** The page: `window.scene` is the running game, and `window.times` a time for each frame drawn. */
+/** What a row that opens the scene lists as its `candidates`: nothing to race without a second checkout. */
+export const commits = base === undefined ? undefined : ["here", "base"]
+
+/**
+ * The page. `window.scene` is the running game, and `window.times` a time for
+ * each frame drawn. `window.replays` is the part of each that came after the
+ * program's last function returned, which is the runtime checking, uploading and
+ * encoding what the program recorded. `window.shown` is when the GPU had
+ * finished the first frame, in milliseconds from the navigation.
+ */
 const HTML = `<!doctype html>
 <meta charset="utf-8">
 <title>scene</title>
@@ -28,18 +41,47 @@ const HTML = `<!doctype html>
 <script type="module">
 const next = globalThis.requestAnimationFrame.bind(globalThis)
 window.times = []
+window.replays = []
+let recorded = 0
+let queue
+const { submit } = GPUQueue.prototype
+GPUQueue.prototype.submit = function (buffers) {
+  queue = this
+  return submit.call(this, buffers)
+}
 globalThis.requestAnimationFrame = (frame) =>
   next((now) => {
     const drawn = window.scene?.stats.frames
     const from = performance.now()
     frame(now)
-    const time = performance.now() - from
+    const to = performance.now()
     if (window.scene?.stats.frames > drawn) {
-      window.times.push(time)
+      window.times.push(to - from)
+      window.replays.push(to - recorded)
+      if (window.times.length === 1) {
+        // The one frame that is timed to the GPU's end; the rest pay for no wrapper.
+        GPUQueue.prototype.submit = submit
+        queue.onSubmittedWorkDone().then(() => {
+          window.shown = performance.now()
+        })
+      }
     }
   })
 const { startGfx } = await import("/runtime/page-gfx.mjs")
-const loader = await import("./main.mjs")
+const { load } = await import("./main.mjs")
+/** The game with \`post\`, the last function a frame calls, noting when it returned. */
+const loader = {
+  load: async (...given) => {
+    const game = await load(...given)
+    return {
+      ...game,
+      post: (alpha) => {
+        game.post(alpha)
+        recorded = performance.now()
+      },
+    }
+  },
+}
 window.scene = await startGfx(document.getElementById("screen"), "main.wasm", {
   loader,
   onError: (error) => reportError(error),
@@ -48,20 +90,38 @@ window.scene = await startGfx(document.getElementById("screen"), "main.wasm", {
 `
 
 /** Runs one tool of the build, and throws what it printed when it fails. */
-const run = (command, args) => {
-  const ran = spawnSync(command, args, { cwd: repository, encoding: "utf8" })
+const run = (root, command, args) => {
+  const ran = spawnSync(command, args, { cwd: root, encoding: "utf8" })
   if (ran.status !== 0) {
     throw new Error(`${path.basename(command)} failed: ${ran.error?.message ?? ran.stderr + ran.stdout}`)
   }
 }
 
-const buildScene = () => {
+/** Each checkout whose scene this run has built. */
+const built = new Set()
+
+/**
+ * Builds the scene of `candidate`'s checkout, once a run, and answers
+ * `{ root, folder }`: the checkout, and where in it the scene is. Answers
+ * `{ notMeasured }` where there is no compiler, and throws when the scene does
+ * not build.
+ */
+export const buildScene = (candidate) => {
+  const root = candidate === "base" ? path.resolve(base) : repository
+  const nish = candidate === "base" ? path.join(root, "build", "nish") : compiler
+  const folder = path.join(root, "build", "realtime-scene")
+  if (!existsSync(nish)) {
+    return { notMeasured: `${path.relative(repository, nish)} is not built` }
+  }
+  if (built.has(root)) {
+    return { root, folder }
+  }
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
   const types = path.join(folder, "main.d.ts")
-  run(compiler, ["bench/realtime/scene.ts", "--target", "wasm32", "--emit-dts", types, "-o", `${folder}/`])
+  run(root, nish, ["bench/realtime/scene.ts", "--target", "wasm32", "--emit-dts", types, "-o", `${folder}/`])
   const modules = readdirSync(folder).filter((name) => name.endsWith(".ll"))
-  run("bash", [
+  run(root, "bash", [
     "scripts/build.sh",
     ...modules.map((name) => path.join(folder, name)),
     "runtime/runtime-wasm.c",
@@ -71,29 +131,27 @@ const buildScene = () => {
     "wasm-host",
   ])
   writeFileSync(path.join(folder, "index.html"), HTML)
+  built.add(root)
+  return { root, folder }
 }
 
-let built = false
-
 /**
- * Opens the scene, waits until it draws, and answers `{ page, counts, nextFrames }`:
- * the page, a function that reads the scene's own counts and throws unless
- * every frame was ready and drew something, and one that times the frames to
- * come. Answers `{ notMeasured }` where
+ * Opens the scene of `candidate`'s checkout, waits until it draws, and answers
+ * what `openPage` does with `counts` and `nextFrames`: a function that reads the
+ * scene's own counts and throws unless every frame was ready and drew something,
+ * and one that times the frames to come. Answers `{ notMeasured }` where
  * there is no compiler or no browser, and throws when the scene does not build.
  */
-export const openScene = async (openPage) => {
-  if (!existsSync(compiler)) {
-    return { notMeasured: `${path.relative(repository, compiler)} is not built` }
-  }
-  if (!built) {
-    buildScene()
-    built = true
+export const openScene = async (openPage, candidate) => {
+  const { root, notMeasured } = buildScene(candidate)
+  if (notMeasured !== undefined) {
+    return { notMeasured }
   }
   if (!hasPlaywright()) {
     return { notMeasured: "Playwright is not installed" }
   }
-  const { page } = await openPage({ path: "/build/realtime-scene/index.html" })
+  const opened = await openPage({ path: "/build/realtime-scene/index.html", root })
+  const { page } = opened
   await page.waitForFunction(() => window.scene !== undefined && window.times.length > 0)
   const counts = async () => {
     const text = await page.evaluate(() => window.scene.module.counts())
@@ -108,12 +166,14 @@ export const openScene = async (openPage) => {
     return { draws: shadow + depth + colour, instances }
   }
   /**
-   * The callback times of the next `count` frames, in milliseconds. It throws
+   * The callback times of the next `count` frames, in milliseconds, or the part
+   * of each that `list` "replays" names. It throws
    * when the scene stops before it has drawn them, because no more would come.
    */
-  const nextFrames = async (count) => {
+  const nextFrames = async (count, list = "times") => {
     await page.evaluate(() => {
       window.times.length = 0
+      window.replays.length = 0
     })
     await page.waitForFunction(
       (wanted) => window.times.length >= wanted || !window.scene.running,
@@ -121,11 +181,11 @@ export const openScene = async (openPage) => {
       // The row's own deadline ends a wait for frames that are only slow.
       { timeout: 0 }
     )
-    const times = await page.evaluate((wanted) => window.times.slice(0, wanted), count)
+    const times = await page.evaluate(([name, wanted]) => window[name].slice(0, wanted), [list, count])
     if (times.length < count) {
       throw new Error(`the scene stopped after ${times.length} of ${count} frames`)
     }
     return times
   }
-  return { page, counts, nextFrames }
+  return { ...opened, counts, nextFrames }
 }

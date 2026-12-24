@@ -1,6 +1,6 @@
 // Budgeted for the scene in scene.ts as it stands: it is not to be shrunk.
 import { percentile } from "../reading.mjs"
-import { openScene } from "../scene.mjs"
+import { commits, openScene } from "../scene.mjs"
 
 /** The frames of a block: 40 µs is too near the clock's 5 µs step to time alone. */
 const FRAMES = 100
@@ -13,8 +13,9 @@ export const rows = [
     stage: "S3",
     timing: "culling the scene and writing its instances, in blocks of 100 frames",
     metrics: { frame: { unit: "µs", budget: 40 } },
-    measure: async ({ openPage, quick }) => {
-      const { page, notMeasured } = await openScene(openPage)
+    candidates: commits,
+    measure: async ({ openPage, candidate, quick }) => {
+      const { page, notMeasured } = await openScene(openPage, candidate)
       if (notMeasured !== undefined) {
         return { notMeasured }
       }
