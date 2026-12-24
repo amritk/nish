@@ -442,18 +442,19 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the ninety-six programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 104 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`) and fifty-nine programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `builder-loop` and sixty-three programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
-`std-net-dns-message`, `std-net-http2-frame`, `std-net-static`, `std-net-quic-streams`, `pg-codec` and `pg-carrier`
+`std-net-dns-message`, `std-net-http2-frame`, `std-net-http2-client`, `std-net-static`,
+`std-net-quic-streams`, `pg-codec` and `pg-carrier`
 for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
 `std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
@@ -475,7 +476,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
 `dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `std-net-multipart-random` for a `MultipartWriter` on boundaries drawn at random, `std-signals` for `nish/signals` under a 64-row list, `std-ui-node` for `nish/ui/node` and `nish/ui/dirty` under a page of 64 bound rows,
 `std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
-`await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
+`await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 

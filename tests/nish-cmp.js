@@ -1459,6 +1459,50 @@ const udpBatch = () =>
     why: "the program calls `udpSendBatch` or `udpRecvBatch`, which are new in this release, so the seed refuses them as an unknown function or a missing `nish:net` export",
   }))
 
+/** The changelog words of WP111 S16's mark a message in `udpSendBatch`. */
+const UDP_BATCH_ECN = "udpSendBatch takes an ECN mark a message"
+const udpBatchEcn = () => [
+  ...[
+    "tests/cases/net_udp_batch.ts",
+    "tests/cases/net_udp_batch_gso.ts",
+    "docs/cookbook/builtin-net-udp-batch.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: UDP_BATCH_ECN,
+    why: "the program passes `udpSendBatch` the `ecns` array, which the seed's declaration does not take, so the seed refuses the call for its number of arguments",
+  })),
+  {
+    file: "http3-server.ll",
+    changelog: UDP_BATCH_ECN,
+    why: "std/net/http3-server.ts queues every slot's datagrams into one marked `udpSendBatch` and sends them one at a time where the platform refuses the batch, so the module every importer writes gains `queue`, `drain` and `sendBatch`; no other corpus module has this file name",
+  },
+  ...["net_http3_server", "net_http3_server_f64"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "batch.ll",
+    changelog: UDP_BATCH_ECN,
+    why: "batch.ts is new and drives `Http3Server`, whose fields and stream types the library's `Http3Server`, `QuicStream` and `QuicStreams` changed since the reference was released, so the module lays those types out differently",
+  })),
+  ...byFinding(UDP_BATCH_ECN)(
+    "`Http3Server` gains the arrays its batched sends fill, growing from 288 to 352 bytes, so each module and header that lays it out or borrows one changes",
+    {
+      "tests/link/net_http3_file_date/main.ts": ["checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_http3_file_date_f64/main.ts": ["checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_static_slow_reader/main.ts": [
+        "client.ll",
+        "main.ll",
+        "net_http_server_h1_tls_client.ll",
+        "net_http_server_h1_tls_rig.ll",
+        "net_http_server_h2c_preface_rig.ll",
+        "peers.ll",
+        "rig.ll",
+        "static.ll",
+        "taken.ll",
+      ],
+    }
+  ),
+]
+
 /** The changelog words of WP89 S2, typed arrays a declared C function borrows. */
 const TYPED_BUFFERS = "numeric typed arrays as buffers a declared C function borrows"
 const typedBuffers = () =>
@@ -2251,6 +2295,38 @@ const gfxNativeSize = () => [
   })),
 ]
 
+/** The changelog words of WP111 S5, shadow maps and the window pass. */
+const GFX_WINDOW_PASS = "shadow maps and an antialiased pass straight into the window"
+/**
+ * Each corpus program WP111 S5 moves. The `bench/gfx-*`, `bench/std-ui-app`
+ * and `ui_app_*` rows come from a `--no-sidecars` run: a default run reports
+ * those programs as refused by both for their sidecars.
+ */
+const gfxWindowPass = () => [
+  ...[
+    ["bench/gfx-arena/main.ts", "clock.ll"],
+    ["bench/gfx-idle/main.ts", "clock.ll"],
+    ["bench/gfx-sprites/main.ts", "clock.ll"],
+    ["bench/std-gfx-scale.ts", "clock.ll"],
+    ["bench/std-gfx-scale.ts", "std-gfx-scale.d.ts"],
+    ["bench/std-gfx-scale.ts", "std-gfx-scale.mjs"],
+    ["bench/std-ui-app.ts", "clock.ll"],
+    ["tests/cases/ui_app_events/main.ts", "clock.ll"],
+    ["tests/cases/ui_app_frame/main.ts", "clock.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: GFX_WINDOW_PASS,
+    why: "nish/gfx/clock's GFX_APP grows from 16 slots to 19 for the window's samples, depth and sRGB, and the module gains the check of those options, so its IR and the storage's type in the sidecars change",
+  })),
+  {
+    program: "bench/gfx-arena/main.ts",
+    file: "main.ll",
+    changelog: GFX_WINDOW_PASS,
+    why: "nish/gfx's App gains windowSamples, windowDepth and windowSrgb and moves pixels below them, so the struct the program lays out for it changes",
+  },
+]
+
 /** The changelog words of WP101 S1b, the framebuffer's lend without a copy. */
 const GFX_PRESENT_LEND = "lend gfxPresentPixels's buffer to the frame without a copy"
 /**
@@ -2293,6 +2369,27 @@ const gfxGameInput = () =>
       file,
       changelog: GFX_GAME_INPUT,
       why: "GfxInput gains wheelX, wheelY and a lost-focus flag, and GFX_INPUT_STATE a word, so std/gfx/input.ts's IR and the struct and dereferenceable size every module naming GfxInput declares move",
+    }))
+  )
+
+/** The changelog words of WP111 S9, pointer lock, the late look, physical keys and gyro in nish/gfx. */
+const GFX_LATE_LOOK = "late mouse look"
+/**
+ * Each corpus file WP111 S9 moves, from a `--no-sidecars` run: `GfxInput`
+ * gains the look, the lock, the orientation and the physical keys, and
+ * std/gfx.ts's drain asks the native shim for its relative mouse.
+ */
+const gfxLateLook = () =>
+  Object.entries({
+    "bench/gfx-arena/main.ts": ["gfx.ll", "std_gfx_input.ll"],
+    "bench/gfx-idle/main.ts": ["gfx.ll", "main.ll", "std_gfx_input.ll"],
+    "bench/gfx-sprites/main.ts": ["gfx.ll", "std_gfx_input.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: GFX_LATE_LOOK,
+      why: "GfxInput gains the mouse look, the lock, the orientation and the physical keys, and std/gfx.ts declares nishgfx_relative_mouse, with which its drain plays the lock on the native window",
     }))
   )
 
@@ -3132,6 +3229,100 @@ const S2_REST_TESTING = [
   "tests/link/tfb_async_db/main.ts",
   "tests/link/tfb_async_entry/main.ts",
   "tests/link/tfb_entry/main.ts",
+]
+/** The changelog words of the fix that makes `Suite.eqLines` print its failure line under Node's prelude. */
+const EQLINES_F64 = "number the differing line in std/testing's eqLines as an f64"
+const eqLinesF64 = byFinding(EQLINES_F64)
+/** That fix's programs that no earlier entry names `testing.ll` for. */
+const EQLINES_TESTING = [
+  "tests/cases/signals_api/main.ts",
+  "tests/cases/signals_depth/main.ts",
+  "tests/cases/signals_effects/main.ts",
+  "tests/cases/signals_graph/main.ts",
+  "tests/cases/signals_guards/main.ts",
+  "tests/cases/signals_misuse/main.ts",
+  "tests/cases/signals_regress/main.ts",
+  "tests/cases/signals_scopes/main.ts",
+  "tests/cases/signals_strings/main.ts",
+  "tests/cases/signals_text/main.ts",
+  "tests/cases/signals_upstream/main.ts",
+  "tests/cases/ui_app_events/main.ts",
+  "tests/cases/ui_app_frame/main.ts",
+  "tests/link/crypto_aes_short/main.ts",
+  "tests/link/crypto_base64url_range/main.ts",
+  "tests/link/crypto_base64url_range_long_f64/main.ts",
+  "tests/link/crypto_mlkem/main.ts",
+  "tests/link/crypto_mlkem_f64/main.ts",
+  "tests/link/crypto_pki_public_suffix/main.ts",
+  "tests/link/crypto_sha3/main.ts",
+  "tests/link/crypto_sha3_f64/main.ts",
+  "tests/link/json_coerce/main.ts",
+  "tests/link/json_coerce_differential/main.ts",
+  "tests/link/json_coerce_stops/main.ts",
+  "tests/link/json_optional_default/main.ts",
+  "tests/link/json_ref/main.ts",
+  "tests/link/json_rest/main.ts",
+  "tests/link/net_fetch_gzip_split_header/main.ts",
+  "tests/link/net_grpc_buffer/main.ts",
+  "tests/link/net_hpack_repeat/main.ts",
+  "tests/link/net_hpack_repeat_f64/main.ts",
+  "tests/link/net_http1_server_checked/main.ts",
+  "tests/link/net_http2_client/main.ts",
+  "tests/link/net_http2_client_errors/main.ts",
+  "tests/link/net_http2_client_errors_f64/main.ts",
+  "tests/link/net_http2_client_f64/main.ts",
+  "tests/link/net_http2_end_stream/main.ts",
+  "tests/link/net_http2_end_stream_f64/main.ts",
+  "tests/link/net_http2_end_stream_h2c/main.ts",
+  "tests/link/net_http2_end_stream_held/main.ts",
+  "tests/link/net_http3_file_date/main.ts",
+  "tests/link/net_http3_file_date_f64/main.ts",
+  "tests/link/net_http3_server_ctor_timeout/main.ts",
+  "tests/link/net_http3_server_listen_wide/main.ts",
+  "tests/link/net_http3_server_refused_config/main.ts",
+  "tests/link/net_http_server_flush/main.ts",
+  "tests/link/net_http_server_h1_tls/main.ts",
+  "tests/link/net_http_server_h2_stall/main.ts",
+  "tests/link/net_http_server_h3_zero_timeout/main.ts",
+  "tests/link/net_http_server_stream_freed/main.ts",
+  "tests/link/net_http_server_ws/main.ts",
+  "tests/link/net_media_type/main.ts",
+  "tests/link/net_multipart/main.ts",
+  "tests/link/net_multipart_random/main.ts",
+  "tests/link/net_multipart_read/main.ts",
+  "tests/link/net_prefork_try_supervise/main.ts",
+  "tests/link/net_proto_getsum/main.ts",
+  "tests/link/net_quic_stream_ready/main.ts",
+  "tests/link/net_quic_stream_ready_f64/main.ts",
+  "tests/link/net_relay_grant_window/main.ts",
+  "tests/link/net_sse/main.ts",
+  "tests/link/net_static_slow_reader/main.ts",
+  "tests/link/net_tls_rsa_server/main.ts",
+  "tests/link/net_url_encode/main.ts",
+  "tests/link/net_websocket_batch/main.ts",
+  "tests/link/region_file_io/main.ts",
+  "tests/link/schema_coerce/main.ts",
+  "tests/link/schema_decode/main.ts",
+  "tests/link/schema_discriminator/main.ts",
+  "tests/link/schema_refs/main.ts",
+  "tests/link/schema_unions/main.ts",
+  "tests/link/std_credential/main.ts",
+  "tests/link/std_credential_keychain/main.ts",
+  "tests/link/std_gzip_into/main.ts",
+  "tests/link/std_gzip_small/main.ts",
+  "tests/link/std_gzip_split_header/main.ts",
+  "tests/link/std_gzip_window_codes/main.ts",
+  "tests/link/std_host_byte_ring/main.ts",
+  "tests/link/std_host_datagram/main.ts",
+  "tests/link/std_host_datagram_wasm32/main.ts",
+  "tests/link/std_host_fetch/main.ts",
+  "tests/link/std_host_fetch_wasm32/main.ts",
+  "tests/link/std_host_socket/main.ts",
+  "tests/link/std_host_socket_wasm32/main.ts",
+  "tests/link/std_sqlite_expr_depth/main.ts",
+  "tests/link/std_text_replace_all/main.ts",
+  "tests/link/web_frameworks_entry/main.ts",
+  "tests/link/wp68_decimal_heads/main.ts",
 ]
 /** The changelog words of WP80 S6, which spells std/net's read windows as the panic prover reads them. */
 const S6_READ_WINDOWS = "read windows the prover reads"
@@ -19717,6 +19908,7 @@ const DECLARED = [
   ...protoClasses(),
   ...indexOperators(),
   ...typedBuffers(),
+  ...udpBatchEcn(),
   ...udpBatch(),
   ...failureCore(),
   ...failureCoreExitFacts(),
@@ -19786,7 +19978,9 @@ const DECLARED = [
   ...gpuCore(),
   ...gfxFrameBenches(),
   ...gfxNativeSize(),
+  ...gfxWindowPass(),
   ...gfxGameInput(),
+  ...gfxLateLook(),
   ...gfxGameAudio(),
   ...gfxPresentLend(),
   ...storageIndex(),
@@ -20815,6 +21009,53 @@ const DECLARED = [
     changelog: "Two modules may each keep a private function or generic of one name",
     why: 'main.ts keeps a private `helper` and imports ../module_private_shared/u.ts, which keeps one too; the candidate spells them `@main$.helper` and `@___module_private_shared_u$.helper`, and the 0.42.0 seed refuses the pair ("Function `helper` is also defined in main.ts"), so only the candidate compiles it (WP57 S1)',
   },
+  // WP57 S3d: a private class or interface whose name another module declares is
+  // qualified by its module's path, so the 0.74.0 seed refuses these programs
+  // with its whole-program name rule and only the candidate compiles them.
+  ...[
+    ["class_clash_method", "NL3028"],
+    ["class_clash_constructor", "NL3028"],
+    ["class_clash_package", "NL3028"],
+    ["class_clash_package_after_root", "NL3009"],
+    ["class_clash_after_package", "NL3009"],
+    ["generic_class_clash", "NL3013"],
+    ["generic_class_clash_signature", "NL3013"],
+    ["generic_class_clash_after_package", "NL3009"],
+    ["package_generic_class_clash", "NL3009"],
+    ["two_packages_struct", "NL3009"],
+    ["class_private_c_names", "NL3028"],
+    ["class_private_json", "NL3028"],
+    ["class_private_package", "NL3009"],
+    ["class_private_pair", "NL3028"],
+    ["class_private_paths", "NL3028"],
+    ["class_private_reach", "NL3028"],
+    ["map_private_beside_global", "NL3030"],
+    ["temporal_global_own_class", "NL3009"],
+  ].map(([name, code]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `the modules of ${name} each keep a class or interface of one name, which the 0.74.0 seed refuses as ${code}; the candidate gives each private one a symbol of its own and compiles it (WP57 S3d)`,
+  })),
+  // Three programs the seed already compiled: the parties are instantiated at
+  // different arguments, one is a generic class and the other is not, or one is
+  // the implementation of a global. Their private classes are qualified too,
+  // which moves only the spelling of the symbols.
+  ...[
+    ["class_private_stored_name", "other.ll"],
+    ["class_private_stored_name", "main.h"],
+    ["map_own_class", "main.ll"],
+    ["map_own_class", "main.h"],
+    ["package_generic_class", "main.ll"],
+    ["package_generic_class", "main.h"],
+    ["package_generic_class", "node_modules_pkg_a_index.ll"],
+    ["package_generic_class", "node_modules_pkg_b_index.ll"],
+  ].map(([name, file]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file,
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
+  })),
   // WP63 S2: `NET_LISTEN_RING` and the ring builtins are new to `nish:net`, so
   // the 0.41.0 seed refuses the program that calls them.
   {
@@ -30201,6 +30442,10 @@ const DECLARED = [
     "std/testing's `Suite` stops its tallies at the largest `i32` through `testingCount`, so testing.ll moves (WP87 S2)",
     Object.fromEntries(S2_REST_TESTING.map((program) => [program, ["testing.ll"]]))
   ),
+  ...eqLinesF64(
+    "`Suite.eqLines` counts the differing line's number as an `f64`, so testing.ll converts, adds and prints it as a double (#3747)",
+    Object.fromEntries(EQLINES_TESTING.map((program) => [program, ["testing.ll"]]))
+  ),
   ...s2RestPanicFree(
     "std/base64's encoder proves its reads and writes in range and routes its length check through `base64EncodedLength`, so base64.ll's bodies and strings move (WP87 S2)",
     {
@@ -35239,6 +35484,132 @@ const DECLARED = [
     changelog: "nish schema reads x-nish and writes coerce classes with --coerce",
     why: "a case new in this change: it decodes through JsonCoerceDecoder, which the reference's nish/json-typed does not export; both refuse its sidecars, so only the IR-only pass (--no-sidecars) compares it",
   },
+  // WP109 S4 (#3764): `HpackHuffman` gains its first-look table and `Http2Connection` the header blocks it repeats.
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "nish/net/hpack gains the class `HpackRepeat` and `Http2Connection` holds two of them, so a module that lays out the connection or a header that names the class moves, and `HpackHuffman` fills a second table in the unused high bits of `symbols`, so a module that carries its constructor moves while its layout stays",
+    {
+      "bench/std-net-qpack.ts": ["std-net-qpack.h"],
+      "tests/link/net_http_server_flush/main.ts": ["peer.ll"],
+      "tests/link/net_http_server_h2_stall/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_websocket_batch/main.ts": ["peer.ll"],
+    }
+  ),
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "the program tests `HpackRepeat`, which the seed's nish/net/hpack does not export, so only the candidate compiles it",
+    {
+      "tests/link/net_hpack_repeat/main.ts": ["exit"],
+      "tests/link/net_hpack_repeat_f64/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding("cheaper HTTP/2, gRPC and WebSocket messages")(
+    "a case new in this change that imports nish/net/http2 or nish/net/http-server, and nish/bytes: the reference ships an older std/, whose HTTP/2 connection keeps no repeated header block and whose modules lack exports added since",
+    {
+      "tests/link/net_http2_end_stream/main.ts": [
+        "checks.ll",
+        "main.h",
+        "main.ll",
+        "net_http_server_flush_rig.ll",
+        "net_http_server_ws_client.ll",
+        "net_http_server_ws_rig.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+      "tests/link/net_http2_end_stream_f64/main.ts": ["bytes.ll", "checks.ll", "main.h", "peer.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "main.h",
+        "main.ll",
+        "net_http2_cleartext_harness.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "main.h",
+        "main.ll",
+        "net_http_server_flush_rig.ll",
+        "net_http_server_ws_client.ll",
+        "net_http_server_ws_rig.ll",
+        "peer.ll",
+        "std_bytes.ll",
+      ],
+    }
+  ),
+  // WP109 S8 (#3844): what the small gzip encoder moved, in the new WP109 S4 programs.
+  ...[
+    ["tests/link/net_http2_end_stream/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "handler.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream/main.ts", "ws.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream_h2c/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream_h2c/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "gzip.ll", "GZIP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "handler.ll", "CALLER_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "http-compress.ll", "HTTP_LL"],
+    ["tests/link/net_http2_end_stream_held/main.ts", "ws.ll", "CALLER_LL"],
+  ].map(([program, file, why]) => ({ program, file, changelog: GZIP_SMALL, why: GZIP_SMALL_WHY[why] })),
+  // WP95 S3 (#2480), WP68 S4 (#1963) and CRYPTO S4 (#832): what those changes moved, in the new WP109 S4 programs.
+  ...byFinding("for-of in place of index loops that only read the element")(
+    "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["http2-tls.ll"],
+      "tests/link/net_http2_end_stream_held/main.ts": ["http2-tls.ll"],
+    }
+  ),
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["zlib.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": ["zlib.ll"],
+      "tests/link/net_http2_end_stream_held/main.ts": ["zlib.ll"],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http2_end_stream/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "ct.ll",
+        "hkdf.ll",
+        "hmac.ll",
+        "mlkem.ll",
+        "rsa-sign.ll",
+      ],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http2_end_stream/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_http2_end_stream_h2c/main.ts": [
+        "client.ll",
+        "net_tls_record_common_bytes.ll",
+        "net_tls_record_tcp_harness.ll",
+        "p384.ll",
+        "record.ll",
+        "server.ll",
+        "tls.ll",
+      ],
+      "tests/link/net_http2_end_stream_held/main.ts": [
+        "net_tls_record_common_bytes.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
   // std/yaml.ts finds a repeated key in a `Set`, and an anchor or a tag handle in a `Map`, and bounds the text its aliases spell out.
   ...["main.h", "main.ll"].map((file) => ({
     program: "tests/link/std_yaml_deep_indent/main.ts",
@@ -35252,6 +35623,39 @@ const DECLARED = [
     changelog: "keep YAML parsing linear in the length of the text",
     why: "a case new in this change: it reads `YAML_ERR_EXPANSION_LIMIT`, which the reference's nish/yaml does not export, so only the candidate compiles it",
   },
+  // WP70 S2 (#2041): nish/json-recover is a module the seed's standard library lacks.
+  ...["bench/std-json-recover.ts", "tests/link/std_json_recover/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "jsonc-parser's recovery, as @stoplight/json drives it",
+    why: "a program new in this change: it imports nish/json-recover, which the reference's standard library does not have, so the reference refuses it",
+  })),
+  // WP77 S2: the programs that use the byte-range forms of nish/crypto/base64url or the Keychain backend.
+  ...["tests/link/crypto_base64url_range/main.ts", "tests/link/crypto_base64url_range_long_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "the macOS Keychain backend through",
+    why: "a program new in this change: it imports the byte-range forms, which the reference's nish/crypto/base64url does not have",
+  })),
+  {
+    program: "tests/link/std_credential_keychain/main.ts",
+    file: "exit",
+    changelog: "the macOS Keychain backend through",
+    why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
+  },
+  // WP76 S1 (#2086): the five programs that import nish/net/http2-client, a module new in this change.
+  ...[
+    "tests/link/net_http2_client/main.ts",
+    "tests/link/net_http2_client_errors/main.ts",
+    "tests/link/net_http2_client_errors_f64/main.ts",
+    "tests/link/net_http2_client_f64/main.ts",
+    "bench/std-net-http2-client.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/net/http2-client, a sans-IO HTTP/2 client connection",
+    why: "a program new in this change: it imports `nish/net/http2-client`, a module the reference refuses as no part of its standard library",
+  })),
   // std/compress/gzip.ts and std/net/fetch.ts keep the header scan position between calls; the programs
   // are from nish-cmp runs against 0.74.0 with and without --no-sidecars.
   ...[
@@ -35291,6 +35695,60 @@ const DECLARED = [
     changelog: "gzip header and text replacement cost",
     why: "a case new in this change: it sets `decodeContent` on `HttpOptions`, which the reference's nish/net/fetch does not have, so only the candidate compiles it",
   },
+  // std/regex.ts: `Regex.vm` takes the end the search found as its last parameter, where the reference's takes a boolean,
+  // and `Regex` counts its visits, so the class has one more field and `addThread` writes it.
+  {
+    changelog: "end a regex search's group pass where the match ends",
+    why: "`Regex.vm`'s last parameter is an `i32`, the end the search found, where the reference's is a boolean, and `Regex` has a visit counter that `addThread` writes, so a module that imports nish/regex declares the three so, and a C header that prints the class prints its fields so; those lines are the only ones this excuses",
+    undo: (text) =>
+      text
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.vm\([^\n]*, i32 noundef), i32 noundef\)( #\d+)?$/gm,
+          "$1, i1 noundef zeroext)$2",
+        )
+        .replace(
+          /^(declare [^\n]* @nish\.Regex\.addThread\(%struct\.Regex\* noundef nonnull) align/gm,
+          "$1 readonly align",
+        )
+        .replace(
+          /^(%struct\.Regex = type \{[^\n]*?), double, double, i32, i32, i32,/gm,
+          "$1, i32, double, double, i32,",
+        )
+        .replace(
+          /^( {2}double innerWaste;\n {2}double innerGain;\n)( {2}int32_t dPrefOff;\n)( {2}int32_t \w+;\n) {2}uint32_t visits;\n/gm,
+          "$2$1$3",
+        ),
+  },
+  ...[
+    "src/analysis/fill-dead.ts",
+    "src/features/builder/check.ts",
+    "src/features/builder/emit.ts",
+    "src/features/builder/report.ts",
+    "src/tools/schema/constraints.ts",
+    "src/tools/schema/emit.ts",
+    "docs/cookbook/json-constraints.ts",
+    "bench/std-json-constraints.ts",
+    // Compared only under --no-sidecars: a default run refuses this program
+    // in both compilers.
+    "tests/link/json_check_threads/main.ts",
+    "tests/link/json_constraints/main.ts",
+    "tests/link/schema_refs/main.ts",
+  ].map((program) => ({
+    program,
+    file: "regex.ll",
+    changelog: "end a regex search's group pass where the match ends",
+    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+  })),
+  // WP41 S4 (#2061): the two programs that compile `mulHigh` for wasm32.
+  ...[
+    ["tests/cases/mul_high_wasm32.ts", "mul_high_wasm32.ll"],
+    ["docs/cookbook/builtin-mul-high-wasm32.ts", "builtin-mul-high-wasm32.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a cheaper wasm32 lowering for mulHigh",
+    why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
+  })),
 ]
 
 /**

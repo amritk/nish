@@ -3697,6 +3697,15 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -3791,6 +3800,16 @@ function some<StructInfo, (s) => ...>(xs: readonly StructInfo[], pred: void): bo
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (s) => ... -> @emitJsonCheckPattern$arrow0
+function map<string, RootLoad, (root) => ...>(xs: readonly string[], f: void): RootLoad[] -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Compilation.loadAll$arrow0
+  calls: Compilation.loadAll$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: RootLoad[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (root) => ... -> @Compilation.loadAll$arrow0
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.32.Compilation.checkBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.checkBuilders$arrow0 nish_array_grow
@@ -3809,6 +3828,24 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @refuseBuilders$arrow0
+function map<StructInfo, string, (iface) => ...>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.23.implementsClause$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: implementsClause$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (iface) => ... -> @implementsClause$arrow0
+function map<StructInfo, string, implementsClause>(xs: readonly StructInfo[], f: void): string[] -> @nish.map$$StructInfo$str$fn.16.implementsClause [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: implementsClause$ nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 implementsClause -> @implementsClause$
 function some<string, (root) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.22.Importer.covers$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Importer.covers$arrow0
@@ -4079,51 +4116,52 @@ struct Regex (class) size=520 align=8 exported
   field dMaskF: i32[] index=43 offset=344
   field dMaskR: i32[] index=44 offset=352
   field dStartOff: i32[] index=45 offset=360
-  field dPrefOff: i32 index=46 offset=368
-  field innerWaste: f64 index=47 offset=376
-  field innerGain: f64 index=48 offset=384
-  field groups: i32 index=49 offset=392
-  field width: i32 index=50 offset=396
-  field levels: i32 index=51 offset=400
-  field checkDepth: i32 index=52 offset=404
-  field cCount: i32 index=53 offset=408
-  field nCount: i32 index=54 offset=412
-  field gen: i32 index=55 offset=416
-  field fwdCount: i32 index=56 offset=420
-  field revEntry: i32 index=57 offset=424
-  field innerEntry: i32 index=58 offset=428
-  field dStop: i32 index=59 offset=432
-  field dBegin: i32 index=60 offset=436
-  field rareAt: i32 index=61 offset=440
-  field scanDepth: i32 index=62 offset=444
-  field scanWidth: i32 index=63 offset=448
-  field scanOff: i32 index=64 offset=452
-  field dShift: i32 index=65 offset=456
-  field dCount: i32 index=66 offset=460
-  field dCap: i32 index=67 offset=464
-  field dMax: i32 index=68 offset=468
-  field dPoolLen: i32 index=69 offset=472
-  field dPoolMax: i32 index=70 offset=476
-  field dGen: i32 index=71 offset=480
-  field dEpoch: i32 index=72 offset=484
-  field dFlushes: i32 index=73 offset=488
-  field dPos: i32 index=74 offset=492
-  field dEot: i32 index=75 offset=496
-  field dWide: i32 index=76 offset=500
-  field hasNames: boolean index=77 offset=504
-  field tooBig: boolean index=78 offset=505
-  field literal: boolean index=79 offset=506
-  field anchored: boolean index=80 offset=507
-  field firstWide: boolean index=81 offset=508
-  field nullable: boolean index=82 offset=509
-  field revOk: boolean index=83 offset=510
-  field dReady: boolean index=84 offset=511
-  field dOk: boolean index=85 offset=512
-  field dSkip: boolean index=86 offset=513
-  field scanSel: boolean index=87 offset=514
-  field prefixExact: boolean index=88 offset=515
-  field dCtxFree: boolean index=89 offset=516
-  field dPrefFast: boolean index=90 offset=517
+  field innerWaste: f64 index=46 offset=368
+  field innerGain: f64 index=47 offset=376
+  field dPrefOff: i32 index=48 offset=384
+  field groups: i32 index=49 offset=388
+  field visits: u32 index=50 offset=392 initialized
+  field width: i32 index=51 offset=396
+  field levels: i32 index=52 offset=400
+  field checkDepth: i32 index=53 offset=404
+  field cCount: i32 index=54 offset=408
+  field nCount: i32 index=55 offset=412
+  field gen: i32 index=56 offset=416
+  field fwdCount: i32 index=57 offset=420
+  field revEntry: i32 index=58 offset=424
+  field innerEntry: i32 index=59 offset=428
+  field dStop: i32 index=60 offset=432
+  field dBegin: i32 index=61 offset=436
+  field rareAt: i32 index=62 offset=440
+  field scanDepth: i32 index=63 offset=444
+  field scanWidth: i32 index=64 offset=448
+  field scanOff: i32 index=65 offset=452
+  field dShift: i32 index=66 offset=456
+  field dCount: i32 index=67 offset=460
+  field dCap: i32 index=68 offset=464
+  field dMax: i32 index=69 offset=468
+  field dPoolLen: i32 index=70 offset=472
+  field dPoolMax: i32 index=71 offset=476
+  field dGen: i32 index=72 offset=480
+  field dEpoch: i32 index=73 offset=484
+  field dFlushes: i32 index=74 offset=488
+  field dPos: i32 index=75 offset=492
+  field dEot: i32 index=76 offset=496
+  field dWide: i32 index=77 offset=500
+  field hasNames: boolean index=78 offset=504
+  field tooBig: boolean index=79 offset=505
+  field literal: boolean index=80 offset=506
+  field anchored: boolean index=81 offset=507
+  field firstWide: boolean index=82 offset=508
+  field nullable: boolean index=83 offset=509
+  field revOk: boolean index=84 offset=510
+  field dReady: boolean index=85 offset=511
+  field dOk: boolean index=86 offset=512
+  field dSkip: boolean index=87 offset=513
+  field scanSel: boolean index=88 offset=514
+  field prefixExact: boolean index=89 offset=515
+  field dCtxFree: boolean index=90 offset=516
+  field dPrefFast: boolean index=91 offset=517
   constructor -> @nish.Regex.constructor
   method groupCount -> @nish.Regex.groupCount
   method groupIndex -> @nish.Regex.groupIndex
@@ -5680,21 +5718,22 @@ function Regex.addThread(this: Regex, dense: i32[], slots: i32[], count0: i32, p
   sharedWrite: +0:5
   escaping: count0 ns p pc0 text
   calls: nish.Regex.assertHolds nish.regexStoreSlots
-  pointer this: size=520 writesThrough=false captured=false passedTo=nish.Regex.assertHolds#0
+  pointer this: size=520 writesThrough=true captured=false passedTo=nish.Regex.assertHolds#0
   pointer dense: size=0 writesThrough=true captured=false
   pointer slots: size=0 writesThrough=true captured=false passedTo=nish.regexStoreSlots#0
   stackSites=0 stackLocals=0
-  local -21:9 count: i32 (let)
-  local -20:11 levels: i32 (const)
-  local -19:11 states: i32 (const)
-  local -18:11 op: i32[] (const)
-  local -17:11 nOp: i32 (const)
-  local -16:11 ia: i32[] (const)
-  local -15:11 ib: i32[] (const)
-  local -14:11 visit: i32[] (const)
-  local -13:11 caps: i32[] (const)
-  local -12:11 stk: i32[] (const)
-  local -11:11 gen: i32 (const)
+  local -22:9 count: i32 (let)
+  local -21:11 levels: i32 (const)
+  local -20:11 states: i32 (const)
+  local -19:11 op: i32[] (const)
+  local -18:11 nOp: i32 (const)
+  local -17:11 ia: i32[] (const)
+  local -16:11 ib: i32[] (const)
+  local -15:11 visit: i32[] (const)
+  local -14:11 caps: i32[] (const)
+  local -13:11 stk: i32[] (const)
+  local -12:11 gen: i32 (const)
+  local -11:9 visits: u32 (let)
   local +4:9 top: u32 (let)
   local +7:13 f: i32 (const)
   local +12:15 k: i32 (const)
@@ -5703,14 +5742,14 @@ function Regex.addThread(this: Regex, dense: i32[], slots: i32[], count0: i32, p
   local +26:15 o: i32 (const)
   local +29:15 row: i32 (const)
   local +30:15 at: i32 (const)
-  local +39:15 push: i32 (const)
-  local +52:17 k: i32 (const)
-  local +70:15 k: i32 (let)
-  local +71:17 end: i32 (const)
-  local +73:19 g: i32 (const)
-  callee +88:15 Regex.assertHolds -> @nish.Regex.assertHolds
-  local +97:17 k: i32 (const)
-  callee +109:9 regexStoreSlots -> @nish.regexStoreSlots
+  local +40:15 push: i32 (const)
+  local +53:17 k: i32 (const)
+  local +71:15 k: i32 (let)
+  local +72:17 end: i32 (const)
+  local +74:19 g: i32 (const)
+  callee +89:15 Regex.assertHolds -> @nish.Regex.assertHolds
+  local +98:17 k: i32 (const)
+  callee +110:9 regexStoreSlots -> @nish.regexStoreSlots
 function Regex.findPrefix(this: Regex, text: string, from: i32): i32 -> @nish.Regex.findPrefix [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from text
@@ -6236,7 +6275,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Regex.setBounds
   escaping: from text want
-  calls: nish.Regex.dfaForward nish.Regex.dfaInit nish.Regex.dfaInner nish.Regex.dfaReverse nish.Regex.findPrefix nish.Regex.setBounds nish.Regex.vm nish_str_eq
+  calls: nish.Regex.dfaForward nish.Regex.dfaInit nish.Regex.dfaInner nish.Regex.dfaReverse nish.Regex.findPrefix nish.Regex.setBounds nish.Regex.vm nish.stopAt nish_str_eq
   pointer this: size=520 writesThrough=true captured=false passedTo=nish.Regex.findPrefix#0 nish.Regex.setBounds#0 nish.Regex.dfaInit#0 nish.Regex.dfaInner#0 nish.Regex.setBounds#0 nish.Regex.vm#0 nish.Regex.dfaForward#0 nish.Regex.dfaForward#0 nish.Regex.dfaReverse#0 nish.Regex.setBounds#0 nish.Regex.vm#0 nish.Regex.vm#0
   stackSites=0 stackLocals=0
   local +0:11 len: i32 (const)
@@ -6249,6 +6288,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   callee +24:22 Regex.dfaInner -> @nish.Regex.dfaInner
   callee +30:11 Regex.setBounds -> @nish.Regex.setBounds
   callee +35:16 Regex.vm -> @nish.Regex.vm
+  callee +35:49 stopAt -> @nish.stopAt
   local +39:15 e: i32 (const)
   callee +39:24 Regex.dfaForward -> @nish.Regex.dfaForward
   local +44:15 e: i32 (const)
@@ -6257,6 +6297,7 @@ function Regex.run(this: Regex, text: string, from: i32, want: i32): boolean -> 
   callee +49:26 Regex.dfaReverse -> @nish.Regex.dfaReverse
   callee +51:13 Regex.setBounds -> @nish.Regex.setBounds
   callee +55:20 Regex.vm -> @nish.Regex.vm
+  callee +55:43 stopAt -> @nish.stopAt
   callee +60:12 Regex.vm -> @nish.Regex.vm
 function Regex.setBounds(this: Regex, s: i32, e: i32): void -> @nish.Regex.setBounds [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -6265,7 +6306,7 @@ function Regex.setBounds(this: Regex, s: i32, e: i32): void -> @nish.Regex.setBo
   pointer this: size=520 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 m: i32[] (const)
-function Regex.vm(this: Regex, text: string, from: i32, want: i32, pinned: boolean): boolean -> @nish.Regex.vm [exported method]
+function Regex.vm(this: Regex, text: string, from: i32, want: i32, end: i32): boolean -> @nish.Regex.vm [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from text want
@@ -6557,6 +6598,13 @@ function regexEscape(text: string): string -> @nish.regexEscape [exported]
   local +6:11 c: i32 (const)
   callee +25:18 regexSpan -> @nish.regexSpan
   callee +34:14 regexSpan -> @nish.regexSpan
+function stopAt(text: string, from: i32, e: i32): i32 -> @nish.stopAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: e from text
+  calls: nish.regexByteAt
+  stackSites=0 stackLocals=0
+  local +0:9 b: i32 (const)
+  callee +0:18 regexByteAt -> @nish.regexByteAt
 module std/json-format.ts [package nish]
 import regexCompile from "nish/regex" -> function @nish.regexCompile
 const JSON_FORMAT_VALID: i32 = 1 [exported]
@@ -12906,7 +12954,6 @@ import EmittedProgram from "./emit-ts/emit-ts" -> struct EmittedProgram
 import emitTypeScript from "./emit-ts/emit-ts" -> function @emitTypeScript
 import emitFaultEvals from "./contracts/fault-eval" -> function @emitFaultEvals
 import fixProgram from "./diagnostics/fix" -> function @fixProgram
-import loadRoots from "./diagnostics/fix" -> function @loadRoots
 import internalErrorFor from "./support/ice" -> function @internalErrorFor
 import simulatedInternalError from "./support/ice" -> function @simulatedInternalError
 import simulatedStatelessInstance from "./support/ice" -> function @simulatedStatelessInstance
@@ -13326,8 +13373,8 @@ function main(): i32 -> @nish_main [exported entry]
 function commandMain(): i32 -> @commandMain
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet realPath refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch schemaCommand simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
-  stackSites=13 stackLocals=10
+  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.loadAll Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText crossLinkFor emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet realPath refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch schemaCommand simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars writeTextFile
+  stackSites=12 stackLocals=9
   callee +0:19 usageText -> @usageText
   callee +8:67 realPath -> @realPath
   callee +9:12 playBreak -> @playBreak
@@ -13420,124 +13467,124 @@ function commandMain(): i32 -> @commandMain
   local +706:9 flag: string (let)
   local +723:9 flag: string (let)
   local +736:11 flag: string (const)
-  local +768:9 cross: CrossLink (const)
-  callee +768:17 crossLinkFor -> @crossLinkFor
-  callee +770:5 reportRootFailure -> @reportRootFailure
-  callee +776:5 reportRootFailure -> @reportRootFailure
-  local +790:11 problem: string (const)
-  callee +790:21 missingToolchain -> @missingToolchain
-  callee +792:7 reportToolchainFailure -> @reportToolchainFailure
-  callee +802:9 programOnPath -> @programOnPath
-  callee +803:7 reportToolchainFailure -> @reportToolchainFailure
-  local +829:9 pkg: PackageSearch (const)
-  callee +829:15 findPackage -> @findPackage
-  callee +830:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
-  callee +831:5 reportToolchainFailure -> @reportToolchainFailure
-  callee +832:79 PackageSearch.where -> @PackageSearch.where
-  callee +839:12 runWatch -> @runWatch
-  callee +846:7 simulatedInternalError -> @simulatedInternalError
-  callee +847:12 internalErrorFor -> @internalErrorFor
-  local +854:11 outcome: FixOutcome (const)
-  callee +854:21 fixProgram -> @fixProgram
-  callee +856:7 reportLoadFailure -> @reportLoadFailure
-  callee +860:7 report -> @report
-  local +863:11 warningStyle: WarningStyle (const)
-  callee +863:26 new WarningStyle -> @WarningStyle.constructor
-  callee +864:5 reportDeprecations -> @reportDeprecations
-  callee +865:5 reportPerformance -> @reportPerformance
-  callee +866:5 reportPortability -> @reportPortability
-  local +870:9 compilation: Compilation (const)
-  callee +870:23 new Compilation -> @Compilation.constructor
-  local +874:9 loaded: boolean (const)
-  callee +874:18 loadRoots -> @loadRoots
-  callee +878:5 writeTextFile -> @writeTextFile
-  callee +878:35 watchState -> @watchState
-  callee +878:63 isCheckout -> @isCheckout
-  callee +881:5 reportLoadFailure -> @reportLoadFailure
-  local +897:16 unit: ModuleUnit (const)
-  callee +898:13 astText -> @astText
-  callee +902:8 Compilation.check -> @Compilation.check
-  callee +903:5 report -> @report
-  callee +908:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  local +912:9 warningStyle: WarningStyle (const)
-  callee +912:24 new WarningStyle -> @WarningStyle.constructor
-  callee +913:3 reportDeprecations -> @reportDeprecations
-  callee +914:3 reportPerformance -> @reportPerformance
-  local +917:9 ts: EmittedProgram (const)
-  callee +917:39 emitTypeScript -> @emitTypeScript
-  callee +917:69 new EmittedProgram -> @EmittedProgram.constructor
-  callee +918:3 reportPortability -> @reportPortability
-  callee +928:5 Compilation.entry -> @Compilation.entry
-  local +930:9 asker: string (let)
-  callee +937:37 Compilation.entry -> @Compilation.entry
-  callee +944:29 Compilation.entry -> @Compilation.entry
-  callee +946:92 Compilation.entry -> @Compilation.entry
-  callee +953:5 writeTextFile -> @writeTextFile
-  callee +960:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  callee +963:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
-  callee +969:19 capabilitySummary -> @capabilitySummary
-  callee +972:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +975:5 writeCapabilityReport -> @writeCapabilityReport
-  callee +984:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +987:5 writeTextFile -> @writeTextFile
-  callee +987:36 Compilation.panicsText -> @Compilation.panicsText
-  callee +993:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +996:5 writeTextFile -> @writeTextFile
-  callee +996:35 Compilation.arenaText -> @Compilation.arenaText
-  callee +1002:11 checkedText -> @checkedText
-  callee +1011:14 internalErrorFor -> @internalErrorFor
-  callee +1018:7 report -> @report
-  local +1032:16 file: EmittedFile (const)
-  local +1033:13 target: string | null (const)
-  callee +1033:22 realPath -> @realPath
-  callee +1033:31 joinPath -> @joinPath
-  local +1037:18 unit: ModuleUnit (const)
-  local +1038:15 source: string | null (const)
-  callee +1038:24 realPath -> @realPath
-  local +1047:16 file: EmittedFile (const)
-  local +1048:13 path: string (const)
-  callee +1048:20 joinPath -> @joinPath
-  callee +1049:12 makeDirectoryFor -> @makeDirectoryFor
-  callee +1052:7 writeTextFile -> @writeTextFile
-  local +1060:9 anySidecar: boolean (const)
-  local +1065:9 fns: ExternalFunction[] (const)
-  callee +1065:48 externalFunctions -> @externalFunctions
-  callee +1066:22 acceptsSidecars -> @acceptsSidecars
-  callee +1066:56 cDeclared -> @cDeclared
-  callee +1067:5 report -> @report
-  local +1074:7 hostFlag: string (let)
-  callee +1080:31 refuseCompactSidecars -> @refuseCompactSidecars
-  callee +1081:5 report -> @report
-  local +1084:9 emitted: EmittedModule[] (const)
-  callee +1084:19 Compilation.emit -> @Compilation.emit
-  local +1085:9 arenaRange: boolean (const)
-  callee +1085:22 hasCompactClass -> @hasCompactClass
-  local +1086:9 links: LinkSet (const)
-  callee +1086:17 new LinkSet -> @LinkSet.constructor
-  callee +1087:18 anyCallsSqlite -> @anyCallsSqlite
-  callee +1091:8 readLinkSet -> @readLinkSet
-  callee +1092:5 report -> @report
-  local +1096:11 cached: CachedBinary (const)
-  callee +1096:20 cachedBinary -> @cachedBinary
-  callee +1099:7 basenameWithout -> @basenameWithout
-  callee +1110:7 writeTextFile -> @writeTextFile
-  callee +1110:37 watchState -> @watchState
-  callee +1110:76 isCheckout -> @isCheckout
-  callee +1115:12 runProgram -> @runProgram
-  callee +1118:7 basenameWithout -> @basenameWithout
-  local +1130:9 stems: string[] (const)
-  local +1131:9 paths: string[] (const)
-  local +1134:14 module: EmittedModule (const)
-  local +1138:9 outputs: string[] (const)
-  callee +1138:19 planOutputs -> @planOutputs
-  local +1145:7 i: i32 (let)
-  local +1147:11 file: string (const)
-  callee +1148:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +1151:5 writeTextFile -> @writeTextFile
-  callee +1157:22 writeSidecars -> @writeSidecars
-  local +1168:9 irs: string[] (const)
-  local +1169:14 module: EmittedModule (const)
-  callee +1172:10 linkProgram -> @linkProgram
+  local +769:9 cross: CrossLink (const)
+  callee +769:17 crossLinkFor -> @crossLinkFor
+  callee +771:5 reportRootFailure -> @reportRootFailure
+  callee +777:5 reportRootFailure -> @reportRootFailure
+  local +791:11 problem: string (const)
+  callee +791:21 missingToolchain -> @missingToolchain
+  callee +793:7 reportToolchainFailure -> @reportToolchainFailure
+  callee +803:9 programOnPath -> @programOnPath
+  callee +804:7 reportToolchainFailure -> @reportToolchainFailure
+  local +830:9 pkg: PackageSearch (const)
+  callee +830:15 findPackage -> @findPackage
+  callee +831:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
+  callee +832:5 reportToolchainFailure -> @reportToolchainFailure
+  callee +833:79 PackageSearch.where -> @PackageSearch.where
+  callee +840:12 runWatch -> @runWatch
+  callee +847:7 simulatedInternalError -> @simulatedInternalError
+  callee +848:12 internalErrorFor -> @internalErrorFor
+  local +855:11 outcome: FixOutcome (const)
+  callee +855:21 fixProgram -> @fixProgram
+  callee +857:7 reportLoadFailure -> @reportLoadFailure
+  callee +861:7 report -> @report
+  local +864:11 warningStyle: WarningStyle (const)
+  callee +864:26 new WarningStyle -> @WarningStyle.constructor
+  callee +865:5 reportDeprecations -> @reportDeprecations
+  callee +866:5 reportPerformance -> @reportPerformance
+  callee +867:5 reportPortability -> @reportPortability
+  local +871:9 compilation: Compilation (const)
+  callee +871:23 new Compilation -> @Compilation.constructor
+  local +875:9 loaded: boolean (const)
+  callee +875:18 Compilation.loadAll -> @Compilation.loadAll
+  callee +879:5 writeTextFile -> @writeTextFile
+  callee +879:35 watchState -> @watchState
+  callee +879:63 isCheckout -> @isCheckout
+  callee +882:5 reportLoadFailure -> @reportLoadFailure
+  local +898:16 unit: ModuleUnit (const)
+  callee +899:13 astText -> @astText
+  callee +903:8 Compilation.check -> @Compilation.check
+  callee +904:5 report -> @report
+  callee +909:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  local +913:9 warningStyle: WarningStyle (const)
+  callee +913:24 new WarningStyle -> @WarningStyle.constructor
+  callee +914:3 reportDeprecations -> @reportDeprecations
+  callee +915:3 reportPerformance -> @reportPerformance
+  local +918:9 ts: EmittedProgram (const)
+  callee +918:39 emitTypeScript -> @emitTypeScript
+  callee +918:69 new EmittedProgram -> @EmittedProgram.constructor
+  callee +919:3 reportPortability -> @reportPortability
+  callee +929:5 Compilation.entry -> @Compilation.entry
+  local +931:9 asker: string (let)
+  callee +938:37 Compilation.entry -> @Compilation.entry
+  callee +945:29 Compilation.entry -> @Compilation.entry
+  callee +947:92 Compilation.entry -> @Compilation.entry
+  callee +954:5 writeTextFile -> @writeTextFile
+  callee +961:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  callee +964:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
+  callee +970:19 capabilitySummary -> @capabilitySummary
+  callee +973:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +976:5 writeCapabilityReport -> @writeCapabilityReport
+  callee +985:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +988:5 writeTextFile -> @writeTextFile
+  callee +988:36 Compilation.panicsText -> @Compilation.panicsText
+  callee +994:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +997:5 writeTextFile -> @writeTextFile
+  callee +997:35 Compilation.arenaText -> @Compilation.arenaText
+  callee +1003:11 checkedText -> @checkedText
+  callee +1012:14 internalErrorFor -> @internalErrorFor
+  callee +1019:7 report -> @report
+  local +1033:16 file: EmittedFile (const)
+  local +1034:13 target: string | null (const)
+  callee +1034:22 realPath -> @realPath
+  callee +1034:31 joinPath -> @joinPath
+  local +1038:18 unit: ModuleUnit (const)
+  local +1039:15 source: string | null (const)
+  callee +1039:24 realPath -> @realPath
+  local +1048:16 file: EmittedFile (const)
+  local +1049:13 path: string (const)
+  callee +1049:20 joinPath -> @joinPath
+  callee +1050:12 makeDirectoryFor -> @makeDirectoryFor
+  callee +1053:7 writeTextFile -> @writeTextFile
+  local +1061:9 anySidecar: boolean (const)
+  local +1066:9 fns: ExternalFunction[] (const)
+  callee +1066:48 externalFunctions -> @externalFunctions
+  callee +1067:22 acceptsSidecars -> @acceptsSidecars
+  callee +1067:56 cDeclared -> @cDeclared
+  callee +1068:5 report -> @report
+  local +1075:7 hostFlag: string (let)
+  callee +1081:31 refuseCompactSidecars -> @refuseCompactSidecars
+  callee +1082:5 report -> @report
+  local +1085:9 emitted: EmittedModule[] (const)
+  callee +1085:19 Compilation.emit -> @Compilation.emit
+  local +1086:9 arenaRange: boolean (const)
+  callee +1086:22 hasCompactClass -> @hasCompactClass
+  local +1087:9 links: LinkSet (const)
+  callee +1087:17 new LinkSet -> @LinkSet.constructor
+  callee +1088:18 anyCallsSqlite -> @anyCallsSqlite
+  callee +1092:8 readLinkSet -> @readLinkSet
+  callee +1093:5 report -> @report
+  local +1097:11 cached: CachedBinary (const)
+  callee +1097:20 cachedBinary -> @cachedBinary
+  callee +1100:7 basenameWithout -> @basenameWithout
+  callee +1111:7 writeTextFile -> @writeTextFile
+  callee +1111:37 watchState -> @watchState
+  callee +1111:76 isCheckout -> @isCheckout
+  callee +1116:12 runProgram -> @runProgram
+  callee +1119:7 basenameWithout -> @basenameWithout
+  local +1131:9 stems: string[] (const)
+  local +1132:9 paths: string[] (const)
+  local +1135:14 module: EmittedModule (const)
+  local +1139:9 outputs: string[] (const)
+  callee +1139:19 planOutputs -> @planOutputs
+  local +1146:7 i: i32 (let)
+  local +1148:11 file: string (const)
+  callee +1149:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +1152:5 writeTextFile -> @writeTextFile
+  callee +1158:22 writeSidecars -> @writeSidecars
+  local +1169:9 irs: string[] (const)
+  local +1170:14 module: EmittedModule (const)
+  callee +1173:10 linkProgram -> @linkProgram
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
@@ -13821,9 +13868,9 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via runCacheRoot
   escaping: json
-  calls: Compilation.check Compilation.constructor Compilation.emit LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor loadRoots makeDirectory makePrivateRoot nish_alloc_struct nish_read_file nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
+  calls: Compilation.check Compilation.constructor Compilation.emit Compilation.loadAll LinkSet.constructor Options.constructor anyCallsSqlite cachedBinary internalErrorFor makeDirectory makePrivateRoot nish_alloc_struct nish_read_file nish_rename nish_str_concat nish_str_eq nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode refuseCacheRoot report runCacheRoot sha256Hex toolFailed
   pointer pkg: size=32 writesThrough=false captured=false passedTo=cachedBinary#1
-  stackSites=6 stackLocals=2
+  stackSites=5 stackLocals=1
   local +0:9 tool: CachedTool (const)
   local +1:9 cacheRoot: string (const)
   callee +1:21 runCacheRoot -> @runCacheRoot
@@ -13841,8 +13888,8 @@ function cachedTool(pkg: PackageSearch, name: string, source: string, what: stri
   callee +27:16 new Options -> @Options.constructor
   local +35:9 compilation: Compilation (const)
   callee +35:23 new Compilation -> @Compilation.constructor
-  callee +36:8 loadRoots -> @loadRoots
-  callee +36:50 Compilation.check -> @Compilation.check
+  callee +36:8 Compilation.loadAll -> @Compilation.loadAll
+  callee +36:47 Compilation.check -> @Compilation.check
   callee +37:5 report -> @report
   callee +38:19 internalErrorFor -> @internalErrorFor
   local +41:9 emitted: EmittedModule[] (const)
@@ -13988,7 +14035,7 @@ function crossLinkFor(link: string, profile: string, target: string): CrossLink 
   local +1:9 hostTriple: string (const)
   callee +3:12 nativeLink -> @nativeLink
   callee +6:12 nativeLink -> @nativeLink
-  callee +10:14 nativeLink -> @nativeLink
+  callee +10:14 new CrossLink -> @CrossLink.constructor
   callee +12:12 new CrossLink -> @CrossLink.constructor
   local +18:9 windows: boolean (const)
   local +20:11 what: string (const)

@@ -1,0 +1,4 @@
+%struct.main$.Counter = type
+%struct.Counter = type
+@main$.Counter.bump(
+@Counter.bump(

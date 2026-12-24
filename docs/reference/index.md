@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 17 modules.
+Strings, regular expressions, JSON and YAML: 18 modules.
 
 </scalar-card>
 
@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 6 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 63 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 64 modules.
 
 </scalar-card>
 
@@ -151,6 +151,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-lines`](json-lines.md) | NDJSON (JSON Lines): one JSON value per line of a buffer, the records found serially and checked in parallel. |
 | [`nish/json-number`](json-number.md) | JSON number text compared and divided exactly, the arithmetic JSON Schema's `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `const` and `enum` ask for. |
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
+| [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
 | [`nish/json-value`](json-value.md) | Any JSON document as a tree a program can read, build and write back, with every number kept as the text it was written in. |
@@ -262,6 +263,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/http1-codec`](net/http1-codec.md) | An incremental HTTP/1.1 request parser and a response writer, sans-IO: bytes in, events and bytes out, and no socket anywhere. |
 | [`nish/net/http1-server`](net/http1-server.md) | The server side of HTTP/1.1 (RFC 9112): a sans-IO connection that drives `nish/net/http1-codec`'s parser, and two pools of them for a program that owns its readiness loop, one on `nish:net`'s plain TCP and one on `nish/net/tls-tcp` with ALPN `http/1.1`. |
 | [`nish/net/http2-cleartext`](net/http2-cleartext.md) | HTTP/2 over plain TCP with prior knowledge (h2c, RFC 9113 §3.3): a pool of `Http2Connection`s, one per accepted socket, for a program that owns its readiness loop. |
+| [`nish/net/http2-client`](net/http2-client.md) | The client side of an HTTP/2 connection (RFC 9113): the preface and SETTINGS, streams with odd identifiers, requests encoded and responses decoded by `nish/net/hpack`, flow control in both directions on the connection and on every stream, PING, RST_STREAM and GOAWAY. |
 | [`nish/net/http2-frame`](net/http2-frame.md) | The frames of HTTP/2 (RFC 9113 §4 and §6): the nine-byte header, every one of the ten frame types read and written, and the size, flag, padding and stream-identifier rules each one carries. |
 | [`nish/net/http2-tls`](net/http2-tls.md) | HTTP/2 over TLS 1.3 on TCP: a pool of `Http2Connection`s, one beside each slot of a `TlsTcpServer`, for a program that owns its readiness loop. |
 | [`nish/net/http2`](net/http2.md) | The server side of an HTTP/2 connection (RFC 9113): the connection preface, SETTINGS and their acknowledgement, the stream state machine of §5.1, flow control on the connection and on every stream with WINDOW_UPDATE, PING, RST_STREAM, GOAWAY with the last stream identifier, header blocks across CONTINUATION frames decoded by `nish/net/hpack`, and extended CONNECT (RFC 8441). |

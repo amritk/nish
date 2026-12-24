@@ -59,6 +59,8 @@ typedef struct NishGfxPass NishGfxPass;
 typedef struct NishGfxView NishGfxView;
 /** A render target with no window, whose pixels can be read back. */
 typedef struct NishGfxOffscreen NishGfxOffscreen;
+/** The multisampled color and the depth of passes into a frame's own view, and the view they go through. */
+typedef struct NishGfxWindowTarget NishGfxWindowTarget;
 /** A sampled RGBA8Unorm texture and its view, written from bytes. */
 typedef struct NishGfxTexture NishGfxTexture;
 /** A texture sampler: its filter, clamped to the texture's edge. */
@@ -90,11 +92,11 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_EVENT_NONE 0
 /** The window was asked to close. */
 #define NISHGFX_EVENT_QUIT 1
-/** A key went down: `button` is 1 for SDL's key repeat, else 0. */
+/** A key went down: `button` is 1 for SDL's key repeat, else 0, and `dx` its scancode. */
 #define NISHGFX_EVENT_KEY_DOWN 2
-/** A key came up. */
+/** A key came up: `dx` is its scancode. */
 #define NISHGFX_EVENT_KEY_UP 3
-/** The pointer moved. */
+/** The pointer moved: `dx` and `dy` are the motion in 1/256 of the mouse's own pixels, whatever the density. */
 #define NISHGFX_EVENT_MOUSE_MOVE 4
 /** A mouse button went down. */
 #define NISHGFX_EVENT_MOUSE_DOWN 5
@@ -171,6 +173,12 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_FILTER_NEAREST 0
 /** The four nearest texels, weighted. */
 #define NISHGFX_FILTER_LINEAR 1
+/**
+ * A comparison sampler: how much of the four nearest depths the reference is
+ * at or before. It is NISHGFX_FILTER_LINEAR with the bit 2 for the comparison;
+ * 2 alone, a comparison of the nearest depth, is refused.
+ */
+#define NISHGFX_FILTER_COMPARE 3
 
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 #define NISHGFX_TEXTURE_MAX 16384
@@ -201,7 +209,7 @@ typedef struct NishGfxEvent {
   uint32_t button;    /* 1 left, 2 middle, 3 right, for MOUSE_DOWN and MOUSE_UP */
   uint32_t modifiers; /* SDL_Keymod bits, for keys */
   float x, y;         /* pointer position in window pixels */
-  float dx, dy;       /* motion or wheel delta */
+  float dx, dy;       /* what a kind measures: see nishgfx_event_read() */
   uint32_t width, height; /* new size in pixels, for RESIZED */
 } NishGfxEvent;
 
@@ -283,8 +291,9 @@ uint32_t nishgfx_events_dropped(NishGfxWindow *window);
 /**
  * Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
  * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
- * wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
- * height. It is nishgfx_event_next() for a caller that has no struct layout.
+ * mouse's motion in 1/256 pixels, a wheel's in 1/256 notches, a finger's in
+ * whole pixels, a gamepad axis's raw value, a key's scancode in dx, and 1 in
+ * dx for a mouse button SDL made from a finger), width and height. It is nishgfx_event_next() for a caller that has no struct layout.
  *
  * @param window the window whose ring is drained
  * @param out where the words are written
@@ -358,6 +367,22 @@ int32_t nishgfx_surface_configure(NishGfxSurface *surface, NishGfxAdapter *adapt
  */
 uint32_t nishgfx_surface_format(NishGfxSurface *surface);
 /**
+ * The sRGB form of the configured format, or the one that is not, for a window
+ * target (nishgfx_window_target_create()) that draws through it. The surface
+ * is configured again, once, when that is not the format it was configured
+ * with, so ask before the frame is acquired. Where the adapter cannot view a
+ * surface in another form (nishgfx_adapter_srgb_views()) the surface stays as
+ * it is and the answer is the configured format, so read which form it names.
+ *
+ * @param surface the configured surface
+ * @param adapter the adapter it was configured with
+ * @param srgb nonzero for the sRGB form
+ * @returns the WGPUTextureFormat to draw in: the configured one when it has no
+ *   other form or the adapter cannot view it in that; 0 for a null surface or
+ *   one not configured
+ */
+uint32_t nishgfx_surface_srgb(NishGfxSurface *surface, NishGfxAdapter *adapter, uint32_t srgb);
+/**
  * The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
  * without it Mailbox where the surface offers it, then Immediate, then Fifo.
  *
@@ -375,6 +400,14 @@ uint32_t nishgfx_surface_present_mode(NishGfxSurface *surface);
  *   device error
  */
 NishGfxView *nishgfx_surface_acquire(NishGfxSurface *surface);
+/**
+ * The view nishgfx_surface_acquire() answered, for each later pass of its
+ * frame.
+ *
+ * @param surface the configured surface
+ * @returns the view, or null when the frame took none
+ */
+NishGfxView *nishgfx_surface_frame(NishGfxSurface *surface);
 /**
  * Present the frame nishgfx_surface_acquire() answered.
  *
@@ -399,6 +432,20 @@ NishGfxAdapter *nishgfx_adapter_request(NishGfxInstance *instance, NishGfxSurfac
  * @param adapter the adapter to release
  */
 void nishgfx_adapter_release(NishGfxAdapter *adapter);
+/**
+ * Whether the adapter lets a texture be viewed in its format's other sRGB
+ * form, which nishgfx_window_target_create() draws through when its format is
+ * not the frame's. Metal and D3D12 do, GL does not, and Vulkan does for a
+ * target of its own; for a surface it depends on the driver, which is asked
+ * and answers no when it cannot be. Asking that loads Vulkan once more, so ask
+ * once.
+ *
+ * @param adapter the adapter to ask
+ * @param surface nonzero to ask about a window's surface, 0 about an offscreen
+ *   target
+ * @returns 1 when it does, 0 when it does not or for a null adapter
+ */
+uint32_t nishgfx_adapter_srgb_views(NishGfxAdapter *adapter, uint32_t surface);
 /**
  * Request a device with default limits. Its device-lost and uncaptured-error
  * reports go to its ring.
@@ -695,15 +742,24 @@ int32_t nishgfx_pipeline_desc_instances(NishGfxPipelineDesc *desc, uint64_t stri
 int32_t nishgfx_pipeline_desc_instance_attribute(NishGfxPipelineDesc *desc, uint32_t format, uint64_t offset,
                                                  uint32_t location);
 /**
+ * The samples a pixel of the pass the pipeline draws in: 1 until this is
+ * called.
+ *
+ * @param desc the builder
+ * @param samples 1 or 4
+ * @returns 0, or -1 for another count or a null builder (it is unchanged)
+ */
+int32_t nishgfx_pipeline_desc_samples(NishGfxPipelineDesc *desc, uint32_t samples);
+/**
  * Give a pipeline builder the device's pass layout in place of the layout
  * WebGPU derives from the shader, so one bind group fits every pipeline built
  * with it, whichever bindings its shader uses. Group 0 holds a filtering
  * sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
  * least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
- * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5 and a
- * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, each seen by both
- * stages, and a read-only storage buffer at 6, seen by the stages the device
- * allows one in. The device makes the layout the first time it is
+ * (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5, a
+ * uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, a depth 2D texture
+ * at 8 and a comparison sampler at 9, each seen by both stages, and a
+ * read-only storage buffer at 6, seen by the stages the device allows one in. The device makes the layout the first time it is
  * asked for and keeps it until it is released.
  *
  * @param desc the builder
@@ -779,7 +835,7 @@ NishGfxBindGroup *nishgfx_bind_group_new(NishGfxDevice *device, NishGfxPipeline 
  * An empty bind group on the device's pass layout
  * (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
  * nishgfx_bind_group_new() is, and set with
- * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 7: the
+ * nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 9: the
  * device refuses a group with one missing.
  *
  * @param device the device it lives on
@@ -825,6 +881,18 @@ int32_t nishgfx_bind_group_texture(NishGfxBindGroup *group, uint32_t binding, Ni
  *   built, a 17th binding, or a target with no colour (NISHGFX_COLOR_NONE)
  */
 int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *group, uint32_t binding, NishGfxOffscreen *offscreen);
+/**
+ * Bind the depth of an offscreen target made to be sampled
+ * (nishgfx_offscreen_create_samples()) to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param offscreen the target whose depth is bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ *   built, a 17th binding, or a target whose depth cannot be sampled
+ */
+int32_t nishgfx_bind_group_depth(NishGfxBindGroup *group, uint32_t binding, NishGfxOffscreen *offscreen);
 /**
  * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
  * replacing what it bound.
@@ -872,7 +940,8 @@ void nishgfx_texture_release(NishGfxTexture *texture);
  *
  * @param device the device it lives on
  * @param filter NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
- *   magnifying and minifying both
+ *   magnifying and minifying both, or NISHGFX_FILTER_COMPARE to compare a
+ *   depth texture with a reference, linearly
  * @returns the sampler, or null for another filter or when the device answers
  *   none
  */
@@ -1083,6 +1152,50 @@ NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *device, uint32_
 NishGfxOffscreen *nishgfx_offscreen_create_depth(NishGfxDevice *device, uint32_t width, uint32_t height,
                                                  uint32_t format, uint32_t depth);
 /**
+ * As `nishgfx_offscreen_create_depth`, with a depth a draw may sample when
+ * `sampled` is nonzero, and with `samples` samples a pixel: at 4 a pass draws
+ * into a multisampled color that resolves into the target when the pass ends,
+ * and both are kept.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format as for `nishgfx_offscreen_create_depth`
+ * @param depth as for `nishgfx_offscreen_create_depth`
+ * @param sampled nonzero for a depth nishgfx_bind_group_depth() takes, which
+ *   needs a depth attachment and 1 sample
+ * @param samples 1 or 4
+ * @returns the target, or null for what `nishgfx_offscreen_create_depth`
+ *   refuses, another sample count, or a sampled depth that is absent or
+ *   multisampled
+ */
+NishGfxOffscreen *nishgfx_offscreen_create_samples(NishGfxDevice *device, uint32_t width, uint32_t height,
+                                                   uint32_t format, uint32_t depth, uint32_t sampled,
+                                                   uint32_t samples);
+/**
+ * Give an offscreen target another size. Of the size it already has it keeps
+ * what was drawn into it; of any other it is made again, empty, and what was
+ * bound of it is bound again by the caller. Its view stays valid.
+ *
+ * @param offscreen the target
+ * @param width the width in pixels
+ * @param height the height in pixels
+ * @returns 0 on success, or -1 for a size `nishgfx_offscreen_create` refuses,
+ *   with the target as it was
+ */
+int32_t nishgfx_offscreen_resize(NishGfxOffscreen *offscreen, uint32_t width, uint32_t height);
+/**
+ * Let a window target draw into an offscreen target through its format's other
+ * sRGB form. The target is made again, empty, the first time, and keeps this
+ * through nishgfx_offscreen_resize(). Ask nishgfx_adapter_srgb_views() first:
+ * an adapter that answers 0 queues an error on the device here.
+ *
+ * @param offscreen the target
+ * @returns 0 on success, or -1 for a null target or a format with no other
+ *   sRGB form, with the target as it was
+ */
+int32_t nishgfx_offscreen_srgb_views(NishGfxOffscreen *offscreen);
+/**
  * Release an offscreen target.
  *
  * @param offscreen the target to release
@@ -1095,6 +1208,44 @@ void nishgfx_offscreen_release(NishGfxOffscreen *offscreen);
  * @returns the view, or null for a null target
  */
 NishGfxView *nishgfx_offscreen_view(NishGfxOffscreen *offscreen);
+/**
+ * The attachments of passes that draw straight into a frame's own view, of a
+ * surface or of an offscreen target: a multisampled color at 4 samples, and a
+ * depth when `depth` is nonzero.
+ *
+ * @param device the device it lives on
+ * @param width the frame's width in pixels, 1 to 16384
+ * @param height the frame's height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat drawn in: the frame's own, or its other
+ *   sRGB form
+ * @param depth 0 for no depth attachment, else Depth24Plus (0x2e) or
+ *   Depth32Float (0x30)
+ * @param samples 1 or 4
+ * @returns the target, or null for another depth format or sample count, a
+ *   side outside 1 to 16384, or when the device answers none
+ */
+NishGfxWindowTarget *nishgfx_window_target_create(NishGfxDevice *device, uint32_t width, uint32_t height,
+                                                  uint32_t format, uint32_t depth, uint32_t samples);
+/**
+ * The view a pass into `frame` draws through: `frame` in the target's format,
+ * with its depth. At 4 samples it is the multisampled color, which the last
+ * pass resolves into the frame.
+ *
+ * @param target the target
+ * @param frame a view from nishgfx_surface_frame() or nishgfx_offscreen_view()
+ * @param last nonzero for the frame's last pass through the target, which
+ *   resolves and keeps neither the depth nor the multisampled color
+ * @returns the view, valid until the next call or the target's release, or
+ *   null for a null argument, a frame with no color, or a view the device
+ *   refused
+ */
+NishGfxView *nishgfx_window_target_view(NishGfxWindowTarget *target, NishGfxView *frame, uint32_t last);
+/**
+ * Release a window target.
+ *
+ * @param target the target to release
+ */
+void nishgfx_window_target_release(NishGfxWindowTarget *target);
 /**
  * Copy the target's pixels, width * 4 bytes per row, top row first, into dst.
  *
