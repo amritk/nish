@@ -1048,19 +1048,22 @@ fi
 
 # SQLite's compile-time options (https://sqlite.org/compile.html): the set the
 # SQLite project recommends for a program that needs none of the legacy
-# behaviours, less two of it. SQLITE_OMIT_DECLTYPE is left out because it
+# behaviours, less three of it. SQLITE_OMIT_DECLTYPE is left out because it
 # removes sqlite3_column_decltype, which a binding reads to tell a column's
 # declared type. SQLITE_OMIT_AUTOINIT is left out because it makes a call
 # before sqlite3_initialize() undefined behaviour, and the check it saves is
 # a branch in a few entry points. Double-quoted strings are identifiers only. There are no memory
 # statistics, no progress callback, no shared cache and no loadable extensions.
-# Expression depth is bounded by the stack, not a counter. A program has one
-# thread unless it was built with --threads. SQLite takes no mutex for one
-# thread (THREADSAFE=0). Under --threads it is multi-thread mode (=2): no mutex
-# guards a connection, so a program must not share one across threads. wasi
-# has no threads, so it gets 0 whatever the module says. NISH_SQLITE_CFLAGS is
-# appended: `read` takes its first line and splits it on whitespace, so a
-# word cannot hold a space and a quote is an ordinary character. A relative
+# SQLITE_MAX_EXPR_DEPTH is 100 where that set has 0, which is no limit, because
+# SQLite walks an expression by recursion. SQLite's own default is 1000, which
+# takes about 490 KiB of stack at -O3: a macOS thread has 512 KiB, and a wasi
+# module 64 KiB (docs/security/sqlite.md, "Compile options").
+# A program has one thread unless it was built with --threads. SQLite takes no
+# mutex for one thread (THREADSAFE=0). Under --threads it is multi-thread mode
+# (=2): no mutex guards a connection, so a program must not share one across
+# threads. wasi has no threads, so it gets 0 whatever the module says.
+# NISH_SQLITE_CFLAGS is appended: `read` takes its first line and splits it on
+# whitespace, so a word cannot hold a space and a quote is an ordinary character. A relative
 # path in it (-Iinclude) resolves against runtime/sqlite/, the directory every
 # unit is compiled from. A -D or -U in it for one of these names replaces the
 # default, so the compile does not warn about a macro defined twice.
@@ -1078,7 +1081,7 @@ sqlite_extra=()
 read -r -a sqlite_extra <<< "${NISH_SQLITE_CFLAGS:-}"
 sqlite_defs=()
 for d in -DSQLITE_DQS=0 -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 \
-         -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -DSQLITE_MAX_EXPR_DEPTH=0 -DSQLITE_OMIT_DEPRECATED \
+         -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -DSQLITE_MAX_EXPR_DEPTH=100 -DSQLITE_OMIT_DEPRECATED \
          -DSQLITE_OMIT_PROGRESS_CALLBACK -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_USE_ALLOCA \
          -DSQLITE_OMIT_LOAD_EXTENSION "-DSQLITE_THREADSAFE=$sqlite_threadsafe"; do
   name=${d#-D}; name=${name%%=*}

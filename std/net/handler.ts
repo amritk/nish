@@ -400,6 +400,11 @@ export class HttpRequest {
    */
   pendingEnd: i32 = 0
   /**
+   * The body bytes `holdBody` counted for its response, or 0.
+   * @internal Set by `HttpHandler.holdBody` and cleared as the request goes back.
+   */
+  held: i32 = 0
+  /**
    * The steps `before` has still to hand out, one bit each; loaded from the router by the first `before`.
    * @internal Moved only by `HttpHandler.before` in this module.
    */
@@ -798,6 +803,8 @@ export class HttpHandler {
   /** Every request the pool has made, and the indices of the free ones. */
   private requests: HttpRequest[]
   private free: i32[]
+  /** The sum of `held` over every request. Each is below 2^31, and 2^33 requests do not fit in memory, so it never wraps. */
+  private heldTotal: u64 = 0
   /** Whole requests waiting for `take`, a ring of `queue.length` with `queueCount` from `queueStart`. */
   private queue: i32[]
   /** Per slot: its generation, its request (-1 for none), and whether it holds a connection. */
@@ -1613,9 +1620,33 @@ export class HttpHandler {
     return r
   }
 
+  /**
+   * The body bytes counted by `holdBody` for responses that have not ended.
+   * @internal Read by `nish/net/static` for `StaticLimits.maxWaitingBytes`.
+   */
+  heldBytes(): i64 {
+    return toI64(this.heldTotal)
+  }
+
+  /**
+   * Counts `n` body bytes against `r` until its response ends in any way:
+   * `release` is the one way a request goes back, and it takes them off.
+   * @internal Called by `nish/net/static` once `tryStart` has begun the response.
+   */
+  holdBody(r: HttpRequest, n: i32): void {
+    if (r.state === HANDLER_STREAMING && r.held === 0 && n > 0) {
+      r.held = n
+      this.heldTotal = this.heldTotal + toU64(n)
+    }
+  }
+
   private release(r: HttpRequest): void {
     if (r.state === HANDLER_FREE) {
       return
+    }
+    if (r.held > 0) {
+      this.heldTotal = this.heldTotal - toU64(r.held)
+      r.held = 0
     }
     r.state = HANDLER_FREE
     this.free.push(r.index)
@@ -2114,9 +2145,10 @@ export class HttpHandler {
     const want: i32 = handlerAdd(live, len)
     if (handlerSub(toI32(r.pending.length), r.pendingEnd) < len) {
       if (r.pendingStart > 0 || toI32(r.pending.length) < want) {
+        // A held body gets its room at once: a buffer grown out of is not given back while the program runs.
         const target: u8[] =
           toI32(r.pending.length) < want
-            ? handlerBytes(handlerGrown(toI32(r.pending.length), want))
+            ? handlerBytes(handlerGrown(toI32(r.pending.length), want < r.held ? r.held : want))
             : r.pending
         if (!tryCopyBytes(target, HANDLER_ZERO, r.pending, r.pendingStart, live)) {
           return false

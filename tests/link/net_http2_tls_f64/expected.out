@@ -47,4 +47,11 @@ PASS  a minute on, it is
 PASS  and is sent GOAWAY NO_ERROR, naming its stream
 PASS  and its socket ends
 PASS  with nothing gone wrong in the loop
-http2 over tls: 49 passed, 0 failed, 0 skipped
+PASS  ticked, a server accepts as before
+PASS  an accept is stamped with the instant given
+PASS  and its SETTINGS timeout runs from there
+PASS  so is a request, and its response
+PASS  the idle timeout runs from there, and not sooner
+PASS  ticked 0, the server reads the clock again
+PASS  with nothing gone wrong in that loop
+http2 over tls: 56 passed, 0 failed, 0 skipped

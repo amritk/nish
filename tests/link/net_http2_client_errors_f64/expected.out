@@ -1,0 +1,245 @@
+PASS  a first frame that is not SETTINGS
+PASS  a first SETTINGS that is an acknowledgement
+PASS  a failed connection answers its error again
+PASS  and opens nothing
+PASS  and takes bytes it does not read
+PASS  and is done
+PASS  a frame over the size this end allows, from its header alone
+PASS  a PING of seven bytes
+PASS  a PING on a stream
+PASS  SETTINGS of five bytes
+PASS  padding past the end of its frame
+PASS  a response on an even stream
+PASS  a PUSH_PROMISE
+PASS  a frame of an unknown type is dropped
+PASS  an acknowledged PING is not answered
+PASS  a PRIORITY of four bytes
+PASS  a PRIORITY of four bytes: the connection goes on
+PASS  which is nothing on a stream that closed
+PASS  another frame inside a header block
+PASS  a CONTINUATION of another stream
+PASS  a CONTINUATION of nothing
+PASS  a block in three frames is one response
+PASS  a header block that does not decode
+PASS  a response to a stream not opened
+PASS  HEADERS after the response ended
+PASS  and while its request is still going
+PASS  a HEADERS with a priority is read
+PASS  a stream that depends on itself
+PASS  a stream that depends on itself: the connection goes on
+PASS  a response with no status
+PASS  a response with no status: the connection goes on
+PASS  two statuses
+PASS  two statuses: the connection goes on
+PASS  a status after a field
+PASS  a status after a field: the connection goes on
+PASS  a status that is no number
+PASS  a status that is no number: the connection goes on
+PASS  a status below 100
+PASS  a status below 100: the connection goes on
+PASS  a request's pseudo-header
+PASS  a request's pseudo-header: the connection goes on
+PASS  a field name in upper case
+PASS  a field name in upper case: the connection goes on
+PASS  a connection field
+PASS  a connection field: the connection goes on
+PASS  a te field, which only a request may carry
+PASS  a te field, which only a request may carry: the connection goes on
+PASS  a field value with a line break
+PASS  a field value with a line break: the connection goes on
+PASS  two lengths that differ
+PASS  two lengths that differ: the connection goes on
+PASS  a 101
+PASS  a 101: the connection goes on
+PASS  an interim response that ends the stream
+PASS  an interim response that ends the stream: the connection goes on
+PASS  a length with no body
+PASS  a length with no body: the connection goes on
+PASS  trailers that do not end the stream
+PASS  trailers that do not end the stream: the connection goes on
+PASS  a pseudo-header in trailers
+PASS  a pseudo-header in trailers: the connection goes on
+PASS  trailers before the body's length is reached
+PASS  trailers before the body's length is reached: the connection goes on
+PASS  DATA before the response
+PASS  DATA before the response: the connection goes on
+PASS  DATA after an interim response alone
+PASS  DATA after an interim response alone: the connection goes on
+PASS  DATA on a stream not opened
+PASS  DATA past the content-length
+PASS  DATA past the content-length: the connection goes on
+PASS  DATA that ends short of it
+PASS  DATA that ends short of it: the connection goes on
+PASS  a body to a HEAD
+PASS  a body to a HEAD: the connection goes on
+PASS  a body to a 204
+PASS  a body to a 204: the connection goes on
+PASS  DATA after the response ended
+PASS  and once the whole exchange has
+PASS  DATA past the stream's window
+PASS  DATA past the stream's window: the connection goes on
+PASS  DATA past the connection's window
+PASS  two DATA that pass the stream's window together
+PASS  two DATA that pass the stream's window together: the connection goes on
+PASS  two that pass the connection's together
+PASS  a window not yet acknowledged is not held against the server
+PASS  and is from its acknowledgement, on a stream already open
+PASS  DATA on a stream the program reset is credited to the connection
+PASS  and so is DATA that is a stream error
+PASS  a stream starts with nothing owed on its window
+PASS  a connection window past 2^31 - 1
+PASS  a stream window past it
+PASS  a WINDOW_UPDATE of nothing
+PASS  a WINDOW_UPDATE of nothing: the connection goes on
+PASS  and of nothing for the connection
+PASS  a WINDOW_UPDATE of a stream not opened
+PASS  one of a stream that closed is ignored
+PASS  an ENABLE_PUSH of 2
+PASS  an ENABLE_PUSH of 1, which no server may send
+PASS  an initial window past 2^31 - 1
+PASS  a frame size under 16384
+PASS  an ENABLE_PUSH of 0 is taken
+PASS  an initial window that takes an open stream past 2^31 - 1
+PASS  even when a smaller one follows it in the frame
+PASS  no stream at all may be allowed
+PASS  a RST_STREAM of a stream not opened
+PASS  a RST_STREAM of three bytes
+PASS  a reset code past 2^31 is read whole
+PASS  a GOAWAY that raises the last stream
+PASS  a header block at its limit is still read
+PASS  a header block past maxHeaderBlock
+PASS  sixty-four frames of a header block are read
+PASS  the sixty-fifth is not
+PASS  a header list past maxHeaderListSize
+PASS  a header list past maxHeaderListSize: the connection goes on
+PASS  and the next block may name a field that came after the limit
+PASS  which has its value
+PASS  a header block that copies its table over and over
+PASS  a PING flood nobody reads the answers of stops being read
+PASS  and is no error
+PASS  and goes on once they are read
+PASS  and has room for its GOAWAY after them
+PASS  or behind them, unread
+PASS  resets within the budget
+PASS  a reset past the budget
+PASS  a response that completes gives one back
+PASS  DATA on a closed stream spends it too
+PASS  the program's own resets do not
+PASS  nor does a NO_ERROR after a whole response
+PASS  which frees the stream
+PASS  SETTINGS not acknowledged in time
+PASS  are SETTINGS_TIMEOUT
+PASS  the client's own table size is in force once acknowledged
+PASS  and a size over it is refused
+PASS  frames that crossed the RST_STREAM of a stream error are dropped
+PASS  frames that crossed the RST_STREAM of a stream error are dropped: the connection goes on
+PASS  DATA after the server's own RST_STREAM
+PASS  and HEADERS after it
+PASS  a stream that closed sixteen closes ago is still known
+PASS  and one more close forgets it, its frames dropped
+PASS  a client of no streams is out of range
+PASS  and a frame size past 2^24 - 1
+PASS  every cap at its lowest is in range
+PASS  and the two that have a highest at it
+PASS  the defaults are in range
+PASS  maxConcurrentStreams out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  initialWindow out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  connectionWindowSize out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  maxFrameSize out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  maxHeaderListSize out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  headerTableSize out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  maxHeaderBlock out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  outputSize out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  resetBudget out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  settingsTimeout out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  idleTimeout out of range is named
+PASS  and its connection has failed, with nothing to send
+PASS  as an INTERNAL_ERROR
+PASS  and it opens nothing
+PASS  bytes to read past the end of their buffer
+PASS  before its start
+PASS  or fewer than none
+PASS  a body past the end of its buffer
+PASS  and nothing was read or written
+PASS  a reset with no room for its frame waits
+PASS  as a GOAWAY does
+PASS  and goes once the output has drained
+PASS  last of all
+PASS  resets nobody reads leave room for the GOAWAY of a deadline
+PASS  a failed connection is not done while its GOAWAY waits
+PASS  which names the error of a DATA on an even stream
+PASS  and is once it went, open streams or not
+PASS  it takes more than its input buffer holds
+PASS  a deadline adds no second GOAWAY
+PASS  no body goes on an open stream
+PASS  nor a trailer
+PASS  nor a reset
+PASS  and none of them wrote
+PASS  the program ends the connection
+PASS  which is not done with a stream open
+PASS  and is after its response
+PASS  stream 0 takes no body
+PASS  and no reset
+PASS  and the connection goes on
+PASS  a spent window blocks its stream
+PASS  and the limit a second request
+PASS  the same limit again opens nothing
+PASS  nor does a window raised to less than was sent
+PASS  a SETTINGS after its reset says there is room for the second request
+PASS  nor one raised after the blocked stream has gone
+PASS  a closed stream's window cannot overflow
+PASS  a header table of 0 is a size update of 0
+PASS  a NO_ERROR before the response ended is counted
+PASS  so is another code after it
+PASS  and a stream error, which then ends the connection
+PASS  an empty write that ends nothing
+PASS  is no frame
+PASS  trailers end a request
+PASS  once
+PASS  an empty write waits for room to end the request in
+PASS  and goes once there is
+PASS  as an empty DATA
+PASS  a refused CONNECT has a body with a length
+PASS  a refused CONNECT has a body with a length: the connection goes on
+PASS  a CONNECT takes no trailers
+PASS  and none were sent
+PASS  nor does a tunnel carry the server's
+PASS  nor does a tunnel carry the server's: the connection goes on
+PASS  but a refused CONNECT may end in trailers
+PASS  a te field in trailers
+PASS  a te field in trailers: the connection goes on
+PASS  a GOAWAY that leaves two requests out
+PASS  and the program ending the connection before it hears of them
+PASS  has only the error to answer
+PASS  a CONTINUATION of no block, itself unfinished
+http2 client refusals: 244 passed, 0 failed, 0 skipped
