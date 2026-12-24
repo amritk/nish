@@ -171,7 +171,8 @@ WP49, is accepted, and PG-38, found when a serve handler first ran the pool
 against a live server, is fixed. PG-39 to PG-41 come with the pool's
 pipelining (WP49 stage 6): PG-39 holds, PG-40, PG-42 and PG-43 are fixed and
 PG-41 is accepted. PG-45, from the entropy-result plan (#2559), is fixed,
-PG-46 is accepted, PG-47 is open, and PG-48, from the std kept-panics sweep (#2595), is fixed.
+PG-46 is accepted, PG-47 is open, PG-48, from the std kept-panics sweep (#2595),
+is fixed, and PG-49, a URL's `sslmode` (#3865), is fixed.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |

@@ -415,8 +415,8 @@ export class PgConfig {
   maxOutput: i32 = 1048576
   /**
    * Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE`
-   * or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target, and a target made from a
-   * URL may ask for at least one of them (`PgTarget.tls`).
+   * or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. The carrier refuses a
+   * value below the target's own minimum, `PgTarget.tls`, set by a URL's `sslmode`.
    */
   tls: i32 = 0
   /**

@@ -1399,9 +1399,8 @@ export class JwtVerifier {
   /** Whether a token without `exp` is refused; on by default. */
   requireExp: boolean
   /**
-   * Whether the last token's payload carried `exp`. Cleared at the start of
-   * each `verify` and `verifyString`, and set as the claims are read, so a
-   * token refused for its claims may leave it set.
+   * Whether the last token's payload carried `exp`; false after any refusal,
+   * which also leaves `exp`, `nbf` and `iat` at 0.
    */
   hasExp: boolean
   /** Whether the last token's payload carried `nbf`, as `hasExp`. */
@@ -1442,9 +1441,12 @@ export class JwtVerifier {
     this.tok = new JwtJson(this.part, JWT_MAX_DEPTH)
   }
 
-  /** Forgets the last token's claims, as `verify` and `verifyString` do before they read a token. */
+  /** Forgets the last token's claims: before a token is read, and once its claims are refused. */
   private clearClaims(): void {
     this.claimsLen = 0
+    this.exp = toI64(0)
+    this.nbf = toI64(0)
+    this.iat = toI64(0)
     this.hasExp = false
     this.hasNbf = false
     this.hasIat = false
@@ -1571,7 +1573,11 @@ export class JwtVerifier {
     if (claimsLen < 0) {
       return JWT_ERR_FORMAT
     }
-    return this.checkClaims(claimsLen, jwtClamp(now, toI64(0), toI64(JWT_MAX_NOW)))
+    const code: i32 = this.checkClaims(claimsLen, jwtClamp(now, toI64(0), toI64(JWT_MAX_NOW)))
+    if (code !== JWT_OK) {
+      this.clearClaims()
+    }
+    return code
   }
 
   /** The header in `part[0 .. len)` checked against `key`'s algorithm and the verifier's `typ`. */

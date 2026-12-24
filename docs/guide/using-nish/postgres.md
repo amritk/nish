@@ -468,9 +468,11 @@ export const main = (): i32 => {
 - In a URL, the host, the port and the query are percent-decoded, once, so a
   directory is written `%2Fvar%2Frun%2Fpostgresql`, or given as
   `?host=/var/run/postgresql`. A `host` or `port` in the query overrides the
-  one before the path; other keys are ignored. No port means 5432. An IPv6
-  address is bracketed, `postgres://[::1]:5433/app`, and its `host` comes
-  without the brackets.
+  one before the path, and `sslmode` sets the least TLS the target takes
+  ([Over TLS](#over-tls)). Other keys, `ssl` among them, are ignored: write
+  `sslmode=require`, not `ssl=true`. No port means 5432. An IPv6 address is
+  bracketed, `postgres://[::1]:5433/app`, and its `host` comes without the
+  brackets.
 - The user and password end at the first `@`, as in `libpq`. Write an `@` in
   a password as `%40`: a second raw `@` before the path is refused rather
   than read as part of the host.
@@ -480,8 +482,9 @@ export const main = (): i32 => {
   (`PG_TARGET_BAD_ESCAPE`); no host, more than one (a `,`), an unclosed `[`
   or text after its `]` other than `:port`, a raw `@` after the first or
   after a `?`, or a NUL byte anywhere (`PG_TARGET_BAD_HOST`); a port that is
-  not 1 to 65535 (`PG_TARGET_BAD_PORT`); and a socket path longer than the
-  107 bytes Linux holds, counted in bytes and never cut short
+  not 1 to 65535 (`PG_TARGET_BAD_PORT`); an `sslmode` that is empty
+  or not one of `libpq`'s six (`PG_TARGET_BAD_SSLMODE`); and a socket path
+  longer than the 107 bytes Linux holds, counted in bytes and never cut short
   (`PG_TARGET_TOO_LONG`). macOS holds 103: there `unixConnect` returns `-36`
   for a path between the two.
 - An empty port, `?port=` or `?host=` is refused, where `libpq` takes an
@@ -1123,7 +1126,9 @@ export const main = async (): Promise<i32> => {
   task inherits another's session. `pgAsyncConnect` fills the slots that
   have no connection; call it again when `live()` falls.
 - **The target** is a Unix socket or a numeric address: the pool resolves no
-  names. Parameters go in text, never spliced into the SQL.
+  names. It does not read `target.tls` either, so a URL that asks for TLS
+  needs the [carrier](#over-tls). Parameters go in text, never spliced into
+  the SQL.
 
 `pgAsyncConnect` gives each connection `connectWaitMs` (10000 by default) to
 connect and finish its startup, and leaves a slot empty past it; `connects`
