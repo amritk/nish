@@ -1317,6 +1317,12 @@ const ARENA_DECLARE =
  * The candidate's lines are read one function at a time and each scoped
  * function is written back without its scope, so what is left has to be the
  * reference's own text: a line out of place is still there to differ.
+ *
+ * It reads where the scope stands, not whether the scope is right: a store
+ * inside it, or a call to a helper that hands its argument back, is accepted
+ * whatever still reads the value after the release. That is held by the
+ * outputs `--stage1` compares and by the `arr_sort_loop*_kept` and
+ * `error_wrap_loop_kept` cases.
  */
 const onlyAddsArenaScopes = (reference, candidate) => {
   const functionsOf = (lines) => {
