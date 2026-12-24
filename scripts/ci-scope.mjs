@@ -16,7 +16,8 @@
 // one platform's code no other job runs (NEON and the ARMv8 kernels, Apple's
 // detection, Windows, the graphics drivers) and a live server. A pull request
 // runs one only when it changes a path of the lane's `pullRequestPaths`, the
-// code that platform path or that server exchange is in, and otherwise leaves
+// code that platform path or that server exchange is in (`cross_macos` lists
+// none, so no file a pull request changes there runs it), and otherwise leaves
 // it, with the other platforms' `bootstrap` and `nish-cmp-elision` rows
 // (`rows=native`), to the Release PR's dispatched run and the release, which
 // run every lane. `ci:full`, NISH_CI_SCOPE=full and a file list this script
@@ -435,21 +436,11 @@ export const LANES = [
     // An estimate until a run records the job: a seed fetch, the stage1
     // link, and one SQLite program linked for each macOS architecture.
     minutes: 4,
-    // The one job that links a Mach-O for the other macOS architecture, so a
-    // pull request that changes the link's recipe, the triple's lowering, or
-    // one of the four units WP78 S2 names for their CPU kernels still runs it.
-    // Another runtime file, runtime-simd.c and runtime-bytes.c included, waits
-    // for the Release PR.
+    // The one job that links a Mach-O for the other macOS architecture. It is
+    // a release check: with no `pullRequestPaths`, no file a pull request
+    // changes in the compiler, the link or the runtime runs it, and it waits
+    // for the Release PR and the release. `ci:full` still runs it.
     pullRequests: false,
-    pullRequestPaths: [
-      "scripts/build.sh",
-      "src/compile.ts",
-      "src/codegen/target.ts",
-      "runtime/runtime-sha256.c",
-      "runtime/runtime-aes.c",
-      "runtime/runtime-checksum.c",
-      "runtime/runtime-chacha20.c",
-    ],
     // tests/run.js "cross_link"; tests/run.js imports bench/*.mjs before any section runs.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,

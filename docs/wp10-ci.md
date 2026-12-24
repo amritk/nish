@@ -175,11 +175,13 @@ Wine), `macos_keychain` of `nish/credential`'s Keychain backend,
 `ref32_macos` of the based ref32 decode in a debugger, `cross_macos` of the
 link for the other macOS architecture, and `postgres` of a live server, which a
 recorded exchange can disagree with. Each is `pullRequests: false` in
-`scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
+`scripts/ci-scope.mjs`, and each but `cross_macos` has a list of `pullRequestPaths`: the kernels and
 their lowerings, `std/crypto` and its Valgrind check, the gfx runtime, the postgres client and its tests, the
 credential store with its base64 and `runtime-os.c`, which starts its process,
-the debugger formatters and the ref32 layout, `src/compile.ts` and `src/codegen/target.ts` for the cross link, and `scripts/build.sh`. A pull request runs the lane when it changes one of
+the debugger formatters and the ref32 layout, and `scripts/build.sh`. A pull request runs the lane when it changes one of
 those paths and its read set also reads the change, and otherwise defers it.
+`cross_macos` has no such list, because it is a release check: a change to
+`scripts/build.sh` or `src/compile.ts` defers it like any other.
 It also defers the other platforms' rows of `bootstrap` and
 `nish-cmp-elision`: `scope` writes `rows=native`, and those two jobs take
 only the `seeds` job's x86_64-linux row (`rows_native`, `cmp_native`), so
@@ -196,7 +198,7 @@ run it on the pull request too. The cost is when a failure in deferred code
 shows: at the Release PR, where it blocks the release
 ([wp12](wp12-release.md#release-procedure)).
 A change to the code a deferred lane exists for is what its
-`pullRequestPaths` keep on the pull request. `byReadSet` is the read-set
+`pullRequestPaths`, where it has them, keep on the pull request. `byReadSet` is the read-set
 rule alone, before the deferral; the command list below is checked against
 it, so a deferred lane's read set is still proven for the runs that use it,
 and the backtest counts a failure as deferred only where the read set ran
@@ -314,7 +316,7 @@ from `pr-title.yml`. Branch protection is not changed by this workflow.
 `tests/ci-scope/backtest-prs.json` (60 of them, each with the jobs that failed
 on its runs) and fails on a **miss**: a lane it would have skipped whose job
 failed on that pull request. A failure recorded as an infrastructure flake, with
-its log line, is printed as excused. On those 60 it skips 49.3 of the lanes'
+its log line, is printed as excused. On those 60 it skips 49.5 of the lanes'
 71.8 runner-minutes per pull request run, with no
 miss and one excused flake (#1666's `fuzz-smoke`). That no-miss result is
 evidence only for `nish_cmp`, `fuzz` and the jobs that always run: the 60 hold

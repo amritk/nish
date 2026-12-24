@@ -49,7 +49,8 @@
 #       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
 #       and the same walk decoded as zero-based failing.
 # cross-macos: `nish --link --target` for the other macOS architecture, on a
-#       macOS runner, checked with lipo.
+#       macOS runner, checked with lipo. It runs for the Release PR and the
+#       release, not for what an ordinary pull request changes in the code.
 # lint: the typecheck (`npm run check`, once per push rather than once per
 #       shard), package-lock.json against package.json with no registry
 #       involved, `npm run lint` when package.json defines it (no-op
@@ -68,8 +69,9 @@
 #       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
 #       ref32-macos, cross-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
 #       windows-native and postgres-live, unless it changes the code only that
-#       job runs, and the aarch64 rows of bootstrap and nish-cmp-elision, to
-#       the Release PR and the release, which run every lane and row
+#       job runs (cross-macos has no such exception), and the aarch64 rows of
+#       bootstrap and nish-cmp-elision, to the Release PR and the release, which
+#       run every lane and row
 #       (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples are skipped too, but
 #       only for a pull request every changed path of which the suite never
@@ -2218,6 +2220,8 @@ jobs:
   # WP78 S2: `nish --link --target` for the other macOS architecture, against
   # the SDK xcrun names. The `test` job reads the compiler's arguments through
   # stand-ins on Linux; this job links the Mach-O and asks lipo what it holds.
+  # It is a release check: its lane has no `pullRequestPaths`, so a pull request
+  # runs it only with `ci:full` or by editing this job.
   cross-macos:
     name: cross link (macos-latest)
     needs: scope

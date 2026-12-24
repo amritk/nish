@@ -56402,8 +56402,7 @@ if (selects("ci-scope", "ci.yml")) {
     // An edit whose jobs it could not read fails closed.
     "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus"],
     "an action, its users unknown": [on([".github/actions/x/action.yml"]), lanes.join(), "all", "focus"],
-    // src/compile.ts is one of the deferred cross_macos lane's own paths.
-    "package.json and src/": [on(["package.json", "src/compile.ts"]), [...prLanes, "cross_macos"].join(), "native", true],
+    "package.json and src/": [on(["package.json", "src/compile.ts"]), prLanes.join(), "native", true],
     "package.json and a note the suite reads": [on(["package.json", "docs/LANGUAGE.md"]), "", "native", true],
     "a nested package.json": [on(["bench/x/package.json"]), "nish_cmp,elision,fuzz", "native", true],
   }
@@ -56516,7 +56515,7 @@ if (selects("ci-scope", "ci.yml")) {
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
   const simdOnly = ownPath.simd
-  const srcDecision = on(["src/analysis/bounds.ts"])
+  const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
     deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos,cross_macos" &&
@@ -56530,7 +56529,8 @@ if (selects("ci-scope", "ci.yml")) {
       simdOnly.lanes.windows === false &&
       simdOnly.lanes.gfx_macos === false &&
       simdOnly.lanes.gfx_windows === false &&
-      ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
+      // cross_macos is a release check with no paths of its own.
+      ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0 === (l.name !== "cross_macos")) &&
       ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp-elision" &&
       ciScope.NATIVE_ASSET === "x86_64-linux" &&
       ciScope.otherPlatformRow("bootstrap (aarch64-linux)") &&
@@ -56541,7 +56541,7 @@ if (selects("ci-scope", "ci.yml")) {
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
-  const srcChange = on(["src/analysis/bounds.ts"])
+  const srcChange = on(["src/compile.ts"])
   const inertRename = on([{ path: "docs/b.md", status: "renamed", previous: "docs/a.md" }])
   check(
     "ci-scope: a docs-only change skips every lane, a src/ change runs every pull request lane, an inert rename skips",
@@ -57072,10 +57072,10 @@ if (selects("ci-scope", "ci.yml")) {
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
   )
-  // WP78 S2: the one job that links the other macOS architecture runs on a
-  // pull request that changes one of its own paths, and is deferred for one
-  // that changes only std/.
-  const crossOwn = [
+  // WP78 S2: linking the other macOS architecture is a release check, so a
+  // pull request that changes the link itself defers it, and the same change
+  // runs it with `ci:full` or on the Release PR.
+  const crossFiles = [
     "scripts/build.sh",
     "src/compile.ts",
     "src/codegen/target.ts",
@@ -57083,15 +57083,18 @@ if (selects("ci-scope", "ci.yml")) {
     "runtime/runtime-aes.c",
     "runtime/runtime-checksum.c",
     "runtime/runtime-chacha20.c",
-  ].filter((f) => {
+  ]
+  const crossRuns = crossFiles.filter((f) => {
     const r = on([f])
-    return r.lanes.cross_macos !== true || r.deferred.includes("cross_macos")
+    return r.lanes.cross_macos !== false || !r.deferred.includes("cross_macos")
   })
-  const crossStd = on(["std/json.ts"])
+  const crossMissed = crossFiles.filter(
+    (f) => !on([f], { labels: ["ci:full"] }).lanes.cross_macos || !on([f], { head: "release/next" }).lanes.cross_macos
+  )
   check(
-    "ci-scope: cross_macos runs on a pull request that changes one of its own paths, and is deferred for one that changes only std/",
-    crossOwn.length === 0 && crossStd.lanes.cross_macos === false && crossStd.deferred.includes("cross_macos"),
-    `own paths that do not run it: ${crossOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(crossStd.lanes)} deferred ${crossStd.deferred.join()}`
+    "ci-scope: cross_macos is deferred on a pull request that changes the link, its triple or a CPU kernel, and runs with ci:full and on the Release PR",
+    crossRuns.length === 0 && crossMissed.length === 0,
+    `run it on a pull request: ${crossRuns.join(", ") || "none"}\ndo not run it with ci:full or on the Release PR: ${crossMissed.join(", ") || "none"}`
   )
   // WP77 S2: the one job that runs nish/credential's Keychain backend.
   const keychainOwn = [
