@@ -142,7 +142,7 @@ The stages run one after another, because each changes what the next one reads.
 
 ## A skipped job takes no machine
 
-**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/run.js`, `docs/wp10-ci.md`
+**Owns:** `.github/workflows/ci.yml`, `scripts/ci-scope.mjs`, `tests/run.js`, `tests/ci-scope/**`, `docs/wp10-ci.md`
 
 **Pre-approved:** `.github/workflows/ci.yml` — job conditions and the shard list from `scope`
 
@@ -156,7 +156,7 @@ The stages run one after another, because each changes what the next one reads.
 
 ## Prepare the suite to be split
 
-**Owns:** `tests/run.js`, `tests/suite-source.js`, `scripts/split-suite.mjs`, `scripts/shard-costs.mjs`, `scripts/ci-scope.mjs`
+**Owns:** `tests/run.js`, `tests/suite-source.js`, `scripts/split-suite.mjs`, `scripts/shard-costs.mjs`, `scripts/ci-scope.mjs`, `tests/shard-costs.json`
 
 - `tests/suite-source.js` exports `suiteSource()`: the text of `tests/run.js` and every `tests/suite/*.js` with its file name, and one ordered list of statements, made of the top level of `tests/run.js` with the body of each group function in the place where it is called. A check that needs a top-level block (`dealProblems`, `memoProblems`, the `DEALT_SECTIONS` reader in `scripts/shard-costs.mjs`) works on that list, so it gives the same answer before and after the split. Checks that search the text use the text: the by-hand `.ll` paths, the allow-panics compiles, the `ci-scope` section words and doc-read pins. A check that leaves out its own block, or keys a list on the name `tests/run.js`, finds the block by its section instead.
 - `RUN_JS` in `scripts/ci-scope.mjs` is `tests/**` already, so it covers `tests/suite/`. Only its comments that say "`tests/run.js`" change.
@@ -176,7 +176,7 @@ The stages run one after another, because each changes what the next one reads.
 
 ## Record what each section reads
 
-**Owns:** `tests/run.js`, `tests/suite/**`, `tests/section-reads.json`, `scripts/section-reads.mjs`, `package.json`, `.claude/testing.md`
+**Owns:** `tests/run.js`, `tests/suite/**`, `tests/shard-costs.json`, `tests/section-reads.json`, `scripts/section-reads.mjs`, `package.json`, `.claude/testing.md`
 
 **Pre-approved:** `package.json` — one script entry; `.claude/testing.md` — the three flags and the recorder
 
@@ -194,7 +194,7 @@ The stages run one after another, because each changes what the next one reads.
 
 ## Run only the related checks
 
-**Owns:** `scripts/ci-scope.mjs`, `.github/workflows/ci.yml`, `tests/run.js`, `tests/suite/**`, `tests/section-reads.json`, `docs/wp10-ci.md`, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `.claude/testing.md`, `.claude/orientation.md`
+**Owns:** `scripts/ci-scope.mjs`, `.github/workflows/ci.yml`, `tests/run.js`, `tests/suite/**`, `tests/ci-scope/**`, `tests/shard-costs.json`, `tests/section-reads.json`, `docs/wp10-ci.md`, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `.claude/testing.md`, `.claude/orientation.md`
 
 **Pre-approved:** `.github/workflows/ci.yml` — pass the lists to each shard; `CLAUDE.md`, `AGENTS.md`, `.claude/testing.md`, `.claude/orientation.md` — what a pull request runs and what must be green to merge
 
@@ -228,7 +228,7 @@ The stages run one after another, because each changes what the next one reads.
 
 ## Do not repeat checks the session ran
 
-**Owns:** `scripts/ci-local.mjs`, `scripts/ci-scope.mjs`, `scripts/changelog-gen.mjs`, `.github/workflows/ci.yml`, `package.json`, `tests/run.js`, `tests/suite/**`, `tests/section-reads.json`, `scripts/split-suite.mjs`, `docs/wp10-ci.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/testing.md`
+**Owns:** `scripts/ci-local.mjs`, `scripts/ci-scope.mjs`, `scripts/changelog-gen.mjs`, `.github/workflows/ci.yml`, `package.json`, `tests/run.js`, `tests/suite/**`, `tests/shard-costs.json`, `tests/section-reads.json`, `scripts/split-suite.mjs`, `docs/wp10-ci.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/testing.md`
 
 **Pre-approved:** `.github/workflows/ci.yml` — subtract what a receipt covers; `package.json` — the `ci:local` script; `CLAUDE.md`, `AGENTS.md`, `.claude/testing.md` — the command and when to use it
 
