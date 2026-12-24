@@ -50663,7 +50663,7 @@ function pkiCheckSignature(s: PkiSearch, cert: X509Certificate, issuer: X509Cert
   stackSites=0 stackLocals=0
   local -2:9 used: i32 (const)
   callee +4:10 pkiSignatureCode -> @nish.pkiSignatureCode
-function pkiDnsBaseSound(base: string): boolean -> @nish.pkiDnsBaseSound
+function dnsBaseSound(base: string): boolean -> @nish.dnsBaseSound
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: base
   calls: nish.pkiStripDot nish.pkiSubtreeRoot nish.pkiValidDns nish_arena_mark nish_arena_release nish_str_eq
@@ -50671,13 +50671,13 @@ function pkiDnsBaseSound(base: string): boolean -> @nish.pkiDnsBaseSound
   callee +0:34 pkiValidDns -> @nish.pkiValidDns
   callee +0:46 pkiSubtreeRoot -> @nish.pkiSubtreeRoot
   callee +0:61 pkiStripDot -> @nish.pkiStripDot
-function pkiDnsBasesSound(subtrees: X509GeneralSubtree[]): boolean -> @nish.pkiDnsBasesSound
+function dnsBasesSound(subtrees: X509GeneralSubtree[]): boolean -> @nish.dnsBasesSound
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.pkiDnsBaseSound
+  calls: nish.dnsBaseSound
   pointer subtrees: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 t: X509GeneralSubtree (const)
-  callee +1:36 pkiDnsBaseSound -> @nish.pkiDnsBaseSound
+  callee +1:36 dnsBaseSound -> @nish.dnsBaseSound
 function pkiDnsWithin(name: string, base: string): boolean -> @nish.pkiDnsWithin
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: base name
@@ -50782,7 +50782,7 @@ function pkiSelfIssued(c: X509Certificate): boolean -> @nish.pkiSelfIssued
 function pkiConstraintsCode(s: PkiSearch, issuer: X509Certificate): i32 -> @nish.pkiConstraintsCode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.pkiDirAllowed nish.pkiDnsAllowed nish.pkiDnsBasesSound nish.pkiIpAllowed nish.pkiSelfIssued
+  calls: nish.dnsBasesSound nish.pkiDirAllowed nish.pkiDnsAllowed nish.pkiIpAllowed nish.pkiSelfIssued
   pointer s: size=64 writesThrough=true captured=false
   pointer issuer: size=184 writesThrough=false captured=false passedTo=nish.pkiDnsAllowed#0 nish.pkiDnsAllowed#0 nish.pkiIpAllowed#0 nish.pkiDirAllowed#0
   stackSites=0 stackLocals=0
@@ -50794,8 +50794,8 @@ function pkiConstraintsCode(s: PkiSearch, issuer: X509Certificate): i32 -> @nish
   local -3:16 c: X509Certificate (const)
   local +6:9 used: i32 (const)
   local +11:9 total: u64 (const)
-  callee +17:8 pkiDnsBasesSound -> @nish.pkiDnsBasesSound
-  callee +17:49 pkiDnsBasesSound -> @nish.pkiDnsBasesSound
+  callee +17:8 dnsBasesSound -> @nish.dnsBasesSound
+  callee +17:46 dnsBasesSound -> @nish.dnsBasesSound
   callee +20:29 pkiDnsAllowed -> @nish.pkiDnsAllowed
   local +23:12 i: i32 (let)
   local +24:11 c: X509Certificate (const)
