@@ -744,10 +744,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/text.ts:812:18", "proven": true },
-                { "kind": "overflow", "at": "std/text.ts:815:7", "proven": true },
-                { "kind": "index", "at": "std/text.ts:823:29", "proven": true },
-                { "kind": "overflow", "at": "std/text.ts:828:5", "proven": true }
+                { "kind": "index", "at": "std/text.ts:816:18", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:819:7", "proven": true },
+                { "kind": "index", "at": "std/text.ts:827:29", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:832:5", "proven": true }
               ]
             },
             {
@@ -763,9 +763,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/text.ts:652:9", "proven": true },
-                { "kind": "index", "at": "std/text.ts:652:21", "proven": true },
-                { "kind": "overflow", "at": "std/text.ts:655:5", "proven": true }
+                { "kind": "index", "at": "std/text.ts:656:9", "proven": true },
+                { "kind": "index", "at": "std/text.ts:656:21", "proven": true },
+                { "kind": "overflow", "at": "std/text.ts:659:5", "proven": true }
               ]
             },
             {
@@ -781,7 +781,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/text.ts:1051:3", "allowed": true }
+                { "kind": "oom", "at": "std/text.ts:1055:3", "allowed": true }
               ]
             },
             {
@@ -790,7 +790,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/text.ts:1036:3", "allowed": true }
+                { "kind": "oom", "at": "std/text.ts:1040:3", "allowed": true }
               ]
             },
             {
@@ -799,12 +799,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/text.ts:617:7", "allowed": true },
-                { "kind": "oom", "at": "std/text.ts:618:14", "allowed": true },
-                { "kind": "oom", "at": "std/text.ts:620:5", "allowed": true },
-                { "kind": "oom", "at": "std/text.ts:620:16", "allowed": true },
-                { "kind": "oom", "at": "std/text.ts:625:14", "allowed": true },
-                { "kind": "oom", "at": "std/text.ts:627:12", "allowed": true }
+                { "kind": "oom", "at": "std/text.ts:620:9", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:620:20", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:622:9", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:624:14", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:627:7", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:627:18", "allowed": true },
+                { "kind": "oom", "at": "std/text.ts:632:10", "allowed": true }
               ]
             },
             {
