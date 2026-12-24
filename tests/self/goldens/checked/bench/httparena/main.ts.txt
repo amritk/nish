@@ -26353,6 +26353,7 @@ const TLS_SERVER_STRIKE_FREE: i32 = 0
 const TLS_SERVER_STRIKE_HELD: i32 = 1
 const TLS_SERVER_STRIKE_FULL: i32 = 2
 const TLS_NO_IDENTITY: i32 = -1
+const TLS_SERVER_MAX_IDENTITIES: i32 = 4
 const TLS_SERVER_TICKET_OVERHEAD: i32 = 18
 struct TlsServerConfig (interface) size=40 align=8 exported
   field certificateChain: u8[][] index=0 offset=0
@@ -45071,6 +45072,21 @@ function pkiCheckSignature(s: PkiSearch, cert: X509Certificate, issuer: X509Cert
   stackSites=0 stackLocals=0
   local -2:9 used: i32 (const)
   callee +4:10 pkiSignatureCode -> @nish.pkiSignatureCode
+function dnsBaseSound(base: string): boolean -> @nish.dnsBaseSound
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: base
+  calls: nish.pkiStripDot nish.pkiSubtreeRoot nish.pkiValidDns nish_arena_mark nish_arena_release nish_str_eq
+  stackSites=0 stackLocals=0
+  callee +0:34 pkiValidDns -> @nish.pkiValidDns
+  callee +0:46 pkiSubtreeRoot -> @nish.pkiSubtreeRoot
+  callee +0:61 pkiStripDot -> @nish.pkiStripDot
+function dnsBasesSound(subtrees: X509GeneralSubtree[]): boolean -> @nish.dnsBasesSound
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.dnsBaseSound
+  pointer subtrees: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 t: X509GeneralSubtree (const)
+  callee +1:36 dnsBaseSound -> @nish.dnsBaseSound
 function pkiDnsWithin(name: string, base: string): boolean -> @nish.pkiDnsWithin
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: base name
@@ -45175,7 +45191,7 @@ function pkiSelfIssued(c: X509Certificate): boolean -> @nish.pkiSelfIssued
 function pkiConstraintsCode(s: PkiSearch, issuer: X509Certificate): i32 -> @nish.pkiConstraintsCode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.pkiDirAllowed nish.pkiDnsAllowed nish.pkiIpAllowed nish.pkiSelfIssued
+  calls: nish.dnsBasesSound nish.pkiDirAllowed nish.pkiDnsAllowed nish.pkiIpAllowed nish.pkiSelfIssued
   pointer s: size=64 writesThrough=true captured=false
   pointer issuer: size=184 writesThrough=false captured=false passedTo=nish.pkiDnsAllowed#0 nish.pkiDnsAllowed#0 nish.pkiIpAllowed#0 nish.pkiDirAllowed#0
   stackSites=0 stackLocals=0
@@ -45187,15 +45203,17 @@ function pkiConstraintsCode(s: PkiSearch, issuer: X509Certificate): i32 -> @nish
   local -3:16 c: X509Certificate (const)
   local +6:9 used: i32 (const)
   local +11:9 total: u64 (const)
-  callee +17:29 pkiDnsAllowed -> @nish.pkiDnsAllowed
-  local +20:12 i: i32 (let)
-  local +21:11 c: X509Certificate (const)
-  local +22:16 d: string (const)
-  callee +23:12 pkiDnsAllowed -> @nish.pkiDnsAllowed
-  local +27:16 ip: u8[] (const)
-  callee +28:12 pkiIpAllowed -> @nish.pkiIpAllowed
-  callee +32:22 pkiSelfIssued -> @nish.pkiSelfIssued
-  callee +32:44 pkiDirAllowed -> @nish.pkiDirAllowed
+  callee +17:8 dnsBasesSound -> @nish.dnsBasesSound
+  callee +17:46 dnsBasesSound -> @nish.dnsBasesSound
+  callee +20:29 pkiDnsAllowed -> @nish.pkiDnsAllowed
+  local +23:12 i: i32 (let)
+  local +24:11 c: X509Certificate (const)
+  local +25:16 d: string (const)
+  callee +26:12 pkiDnsAllowed -> @nish.pkiDnsAllowed
+  local +30:16 ip: u8[] (const)
+  callee +31:12 pkiIpAllowed -> @nish.pkiIpAllowed
+  callee +35:22 pkiSelfIssued -> @nish.pkiSelfIssued
+  callee +35:44 pkiDirAllowed -> @nish.pkiDirAllowed
 function pkiTimeCode(c: X509Certificate, nowMs: i64): i32 -> @nish.pkiTimeCode
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer c: size=184 writesThrough=false captured=false
@@ -68457,6 +68475,7 @@ const PG_TARGET_BAD_ESCAPE: i32 = 2 [exported]
 const PG_TARGET_BAD_HOST: i32 = 3 [exported]
 const PG_TARGET_BAD_PORT: i32 = 4 [exported]
 const PG_TARGET_TOO_LONG: i32 = 5 [exported]
+const PG_TARGET_BAD_SSLMODE: i32 = 6 [exported]
 const PG_DEFAULT_PORT: i32 = 5432
 const PG_SOCKET_PATH_MAX: i32 = 107
 struct PgConfig (class) size=88 align=8 exported
@@ -68858,7 +68877,8 @@ struct PgTarget (class) size=32 align=8 exported
   field unix: boolean index=1 offset=4 initialized
   field host: string index=2 offset=8 initialized
   field port: i32 index=3 offset=16 initialized
-  field path: string index=4 offset=24 initialized
+  field tls: i32 index=4 offset=20 initialized
+  field path: string index=5 offset=24 initialized
 function pgSslRequest(): u8[] -> @nish.pgSslRequest [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -71163,61 +71183,70 @@ function pgPortValue(text: string): i32 -> @nish.pgPortValue
   local +4:7 v: i32 (let)
   local +5:12 i: i32 (let)
   local +6:11 c: i32 (const)
-function pgTargetUrl(url: string): PgTarget -> @nish.pgTargetUrl [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=32
-  escaping: url
-  calls: nish.pgDecoded nish.pgPortValue nish.pgTarget nish.pgTargetFailed nish_str_at nish_str_eq
+function pgSslModeTls(mode: string): i32 -> @nish.pgSslModeTls
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
   stackSites=0 stackLocals=0
-  local +0:7 at: i32 (let)
-  callee +6:12 pgTargetFailed -> @nish.pgTargetFailed
-  local +8:9 n: i32 (const)
-  local +10:7 authorityEnd: i32 (let)
-  local +12:11 c: i32 (const)
-  local +18:7 queryStart: i32 (let)
-  local +23:12 i: i32 (let)
-  callee +25:14 pgTargetFailed -> @nish.pgTargetFailed
-  local +33:7 firstAt: i32 (let)
-  local +35:11 c: i32 (const)
-  local +41:7 hostStart: i32 (let)
-  callee +44:14 pgTargetFailed -> @nish.pgTargetFailed
-  local +48:12 i: i32 (let)
-  callee +50:14 pgTargetFailed -> @nish.pgTargetFailed
-  callee +53:25 pgDecoded -> @nish.pgDecoded
-  callee +54:12 pgTargetFailed -> @nish.pgTargetFailed
-  callee +56:36 pgDecoded -> @nish.pgDecoded
-  callee +57:12 pgTargetFailed -> @nish.pgTargetFailed
-  local +60:7 hostEnd: i32 (let)
-  local +61:7 portStart: i32 (let)
-  local +62:7 bracketed: boolean (let)
-  local +64:7 nameStart: i32 (let)
-  local +65:7 nameEnd: i32 (let)
-  local +72:9 close: i32 (let)
-  callee +79:14 pgTargetFailed -> @nish.pgTargetFailed
-  callee +88:16 pgTargetFailed -> @nish.pgTargetFailed
-  local +93:14 i: i32 (let)
-  local +101:9 decodedHost: string | null (const)
-  callee +102:7 pgDecoded -> @nish.pgDecoded
-  callee +103:7 pgDecoded -> @nish.pgDecoded
-  callee +105:12 pgTargetFailed -> @nish.pgTargetFailed
-  local +107:7 host: string (let)
-  local +108:7 port: i32 (let)
-  local +110:11 decodedPort: string | null (const)
-  callee +110:40 pgDecoded -> @nish.pgDecoded
-  callee +112:14 pgTargetFailed -> @nish.pgTargetFailed
-  callee +114:12 pgPortValue -> @nish.pgPortValue
-  callee +116:14 pgTargetFailed -> @nish.pgTargetFailed
-  local +120:7 i: i32 (let)
-  local +125:9 end: i32 (let)
-  local +126:9 eq: i32 (let)
-  callee +136:16 pgTargetFailed -> @nish.pgTargetFailed
-  local +138:13 key: string | null (const)
-  callee +138:34 pgDecoded -> @nish.pgDecoded
-  local +139:13 value: string | null (const)
-  callee +139:36 pgDecoded -> @nish.pgDecoded
-  callee +141:16 pgTargetFailed -> @nish.pgTargetFailed
-  callee +146:16 pgPortValue -> @nish.pgPortValue
-  callee +148:18 pgTargetFailed -> @nish.pgTargetFailed
-  callee +157:10 pgTarget -> @nish.pgTarget
+function pgTargetUrl(url: string): PgTarget -> @nish.pgTargetUrl [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  sharedWrite: +0:5
+  escaping: url
+  calls: nish.pgDecoded nish.pgPortValue nish.pgSslModeTls nish.pgTarget nish.pgTargetFailed nish_str_at nish_str_eq
+  stackSites=0 stackLocals=0
+  local -165:7 at: i32 (let)
+  callee -159:12 pgTargetFailed -> @nish.pgTargetFailed
+  local -157:9 n: i32 (const)
+  local -155:7 authorityEnd: i32 (let)
+  local -153:11 c: i32 (const)
+  local -147:7 queryStart: i32 (let)
+  local -142:12 i: i32 (let)
+  callee -140:14 pgTargetFailed -> @nish.pgTargetFailed
+  local -132:7 firstAt: i32 (let)
+  local -130:11 c: i32 (const)
+  local -124:7 hostStart: i32 (let)
+  callee -121:14 pgTargetFailed -> @nish.pgTargetFailed
+  local -117:12 i: i32 (let)
+  callee -115:14 pgTargetFailed -> @nish.pgTargetFailed
+  callee -112:25 pgDecoded -> @nish.pgDecoded
+  callee -111:12 pgTargetFailed -> @nish.pgTargetFailed
+  callee -109:36 pgDecoded -> @nish.pgDecoded
+  callee -108:12 pgTargetFailed -> @nish.pgTargetFailed
+  local -105:7 hostEnd: i32 (let)
+  local -104:7 portStart: i32 (let)
+  local -103:7 bracketed: boolean (let)
+  local -101:7 nameStart: i32 (let)
+  local -100:7 nameEnd: i32 (let)
+  local -93:9 close: i32 (let)
+  callee -86:14 pgTargetFailed -> @nish.pgTargetFailed
+  callee -77:16 pgTargetFailed -> @nish.pgTargetFailed
+  local -72:14 i: i32 (let)
+  local -64:9 decodedHost: string | null (const)
+  callee -63:7 pgDecoded -> @nish.pgDecoded
+  callee -62:7 pgDecoded -> @nish.pgDecoded
+  callee -60:12 pgTargetFailed -> @nish.pgTargetFailed
+  local -58:7 host: string (let)
+  local -57:7 port: i32 (let)
+  local -56:7 tls: i32 (let)
+  local -54:11 decodedPort: string | null (const)
+  callee -54:40 pgDecoded -> @nish.pgDecoded
+  callee -52:14 pgTargetFailed -> @nish.pgTargetFailed
+  callee -50:12 pgPortValue -> @nish.pgPortValue
+  callee -48:14 pgTargetFailed -> @nish.pgTargetFailed
+  local -44:7 i: i32 (let)
+  local -39:9 end: i32 (let)
+  local -38:9 eq: i32 (let)
+  callee -28:16 pgTargetFailed -> @nish.pgTargetFailed
+  local -26:13 key: string | null (const)
+  callee -26:34 pgDecoded -> @nish.pgDecoded
+  local -25:13 value: string | null (const)
+  callee -25:36 pgDecoded -> @nish.pgDecoded
+  callee -23:16 pgTargetFailed -> @nish.pgTargetFailed
+  callee -18:16 pgPortValue -> @nish.pgPortValue
+  callee -16:18 pgTargetFailed -> @nish.pgTargetFailed
+  callee -13:15 pgSslModeTls -> @nish.pgSslModeTls
+  callee -11:18 pgTargetFailed -> @nish.pgTargetFailed
+  local -2:9 target: PgTarget (const)
+  callee -2:28 pgTarget -> @nish.pgTarget
 module std/crypto/scram.ts [package nish]
 import hmacSha256 from "nish/crypto/hmac" -> function @nish.hmacSha256
 import pbkdf2HmacSha256 from "nish/crypto/hmac" -> function @nish.pbkdf2HmacSha256

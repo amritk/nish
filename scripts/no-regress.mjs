@@ -86,6 +86,7 @@ const NONDETERMINISTIC = new Map([
     "crypto-tls13",
     "crypto-x509-parse",
     "crypto-mlkem768-decaps",
+    "crypto-mldsa65-verify",
     "crypto-jwt-verify",
   ].map((name) => [
     name,
