@@ -19,17 +19,18 @@ export const KNOWN_MATCHES = [
       ..."!|*(/***(+ {[ab] @({a,b}b{a,b}* ?(!(a)/|+([!a] @(/1+([ab]/ !{!(a) +(!(a|b)?(({a,b} ..?(@(**".split(
         " "
       ),
-      ..."!|)\\+( ..*(!(a|b) *(!(a) ?(!(.js) /*(!(a|b)** a](** [!a]?([!a]".split(" "),
+      ..."+(* !|)\\+( ..*(!(a|b) *(!(a) ?(!(.js) /*(!(a|b)** a](** [!a]?([!a]".split(" "),
     ],
   },
   {
     dialects: ["fast"],
-    why: "upstream loses the first piece of a run of text that follows something it had to rewrite: the `*` of `\\*|`, the `{` or `(` of a group, a dot's escape, a run of three stars or more",
+    why: "upstream loses the first piece of a run of text that follows something it had to rewrite: the `*` of `\\*|`, the `{` or `(` of a group, a dot's escape, a run of three stars or more, a range beside it",
     patterns: [
       "***(a|b).js",
       "***|bb",
       "******/a|",
       ..."\\*|.{1..3}- !(a|b)***.js ,{1..3}[ab]|.js!(a) +(\\{a,b}{a,b}".split(" "),
+      ..."1.{1..3} {1..3}b.".split(" "),
     ],
   },
   {
@@ -39,13 +40,37 @@ export const KNOWN_MATCHES = [
   },
   {
     dialects: ["fast"],
-    why: "upstream escapes only the first of a run of one special character, so the second `|` of `||b` is an alternation, and the second `+` of `++` a repeat",
-    patterns: ["b||**", "||b", "++"],
+    why: "upstream escapes only the first of a run of one special character, so the second `|` of `||b` is an alternation, and the second `+` of `++` and the one of `[+` a repeat",
+    patterns: ["b||**", "||b", "++", "[+"],
   },
   {
     dialects: ["fast"],
     why: "upstream writes the `**` before quoted text as a group and never closes it where other text follows the quotes, and an expression that does not parse matches nothing",
-    patterns: ['**"a"b'],
+    patterns: ['**"a"b', 'a/"b"**'],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream loses quoted text before a `**`, between two stars and before a range, and is left with the wildcard alone; here the text is matched",
+    patterns: [...'"a"** *"b"* *""* **"/"* "a"{1..3}'.split(" ")],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream writes the `**` after an empty pair of quotes without the guard that keeps a path of dots alone out, so `.` and `..` match",
+    patterns: ['""**?'],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream takes a `+(...)` or `*(...)` for its own text where its regular expression could take very long: where it repeats another one, or has two ways that are repeats of one character, or an empty way or one of wildcards alone beside another; here it repeats what it holds, since a match takes no longer for it",
+    patterns: [
+      ..."+(a|aa) +(a|a) *(+(a)) +(+(a)) *(a|) +(|a) +(*|a) +(a|?) +(@(a)|a) +(+(a|b)) @(+(+(a))) +(a|a)b !(+(a|a))".split(
+        " "
+      ),
+    ],
+  },
+  {
+    dialects: ["fast"],
+    why: "upstream makes a class of characters of a range whose end is not plain text, from what its expressions for the ends start and stop with; here such a range is text",
+    patterns: ["{*\\/..}", "{/a**..}"],
   },
   {
     dialects: ["fast"],
@@ -54,13 +79,8 @@ export const KNOWN_MATCHES = [
   },
   {
     dialects: ["fast"],
-    why: "upstream passes a backslash on to its regular expression: `\\d` is any digit and `\\w` any word character there, and the letters `d` and `w` here",
-    patterns: ["\\d", "\\w"],
-  },
-  {
-    dialects: ["fast"],
-    why: "upstream reads a `/**` after an escaped slash as one that may be missing, so `a` matches",
-    patterns: ["{a,b}\\/**"],
+    why: "upstream passes a backslash on to its regular expression: `\\d` is any digit, `\\w` any word character and `\\b` the edge of a word there, and the letters `d`, `w` and `b` here",
+    patterns: ["\\d", "\\w", "\\b"],
   },
   {
     dialects: ["fast"],
@@ -84,8 +104,13 @@ export const KNOWN_MATCHES = [
       ..."!(!(a)) !(!(a){,a}){,b} !(a!({b,c}){,b}){,c} @(!(a)|b) *(!(a)|b) @(!(foo)|) @(!(a)|) @(!()|)".split(
         " "
       ),
-      ..."+(!(c).) *(!(a)b) *(!()a) a!(!()|) b!(!())c".split(" "),
+      ..."+(!(c).) *(!(a)b) *(!()a)".split(" "),
     ],
+  },
+  {
+    dialects: ["minimatch", "matchBase"],
+    why: "upstream has the negation inside another look ahead to what follows as well, so what the outer one leaves out is wrong: the `!()` of `a!(!()|)` holds nowhere, and an `a` with anything behind it matches, and the one of `b!(!())c` holds before the `c`, and `bc` does not match; here `!(!())` is nothing at all, so `bc` matches, and `!(!()|)` leaves out everything",
+    patterns: ["a!(!()|)", "b!(!())c"],
   },
   {
     dialects: ["minimatch", "matchBase"],
@@ -150,6 +175,14 @@ export const KNOWN_LISTS = [
   {
     why: "upstream does not count a `?` alone as a wildcard when it looks for the directory to start in, and looks in one named `?`",
     lists: [["?/**"]],
+  },
+  {
+    why: "upstream keeps the quotes and the backslash before a slash when it looks for the directory to start in, and looks in one named `src\\` or `\"src\"`; here both are dropped, as they are where the pattern is matched",
+    lists: [["src\\/*.ts"], ["src\\/a.ts"], ["src/lib\\/**"], ['"src"/*.ts']],
+  },
+  {
+    why: "upstream takes a repeat of `a` and `aa` for its own text, as in the list of patterns",
+    lists: [["+(a|aa).ts"]],
   },
   {
     why: "upstream reads no directory deeper than the pattern has segments, where a pattern that starts with a negation matches files below that; here every file it matches is found",

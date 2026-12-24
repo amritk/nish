@@ -96,8 +96,9 @@ its own:
 `?` and a class match one code point, never half of one. A byte that is not
 UTF-8 is a character of its own, which only a wildcard or a negated class
 matches. The packages match one UTF-16 unit, so where `😀` takes one `?` here
-it takes two there, and a class that holds `😀` matches it only here. Under
-Node, where a string is UTF-16, this module does as the packages do.
+it takes two there, and a class that holds `😀` matches it only here. A program
+whose own source Node runs has UTF-16 strings, and there this module does as
+the packages do; what `nish --emit-ts` writes answers as the compiled program.
 
 Where a package's answer is an accident of the regular expression it writes,
 the pattern has its plain reading here:
@@ -113,9 +114,19 @@ the pattern has its plain reading here:
   last.
 - Text is matched as it is written wherever it stands. fast-glob loses the
   first piece of a run of text behind three stars or more, as in
-  `***(a|b).js`, reads the first `|` or `+` of a run as an operator, as in
-  `b||**` and `++`, and matches nothing with quoted text behind a `**` and
-  before more text, as in `**"a"b`.
+  `***(a|b).js`, or beside a range, as in `1.{1..3}`, and reads a `|` or `+`
+  behind another special character as an operator, as in `b||**`, `++` and
+  `[+`.
+- Quoted text beside a star is text as well. fast-glob loses it before a
+  `**` and between two stars, as in `"a"**` and `*"b"*`, and matches nothing
+  where a `**` touches the quotes and more text stands on their other side,
+  as in `**"a"b` and `a/"b"**`.
+- `+(a|aa)`, `+(+(a))` and `*(|a)` repeat what they hold. fast-glob matches
+  such a group only as its own text, `+(a|aa)`: it does so for a `+(...)` or
+  `*(...)` that repeats another one, or that has two ways through that are
+  repeats of one character, or an empty way or one of wildcards alone beside
+  another, since its regular expression could take very long on them.
+- A range whose end is not plain text, as in `{*/..}`, is text.
 - A negation inside a group leaves out what it names and no more: `@(!(a)|b)`
   matches everything but `a`. minimatch has it look ahead to the rest of the
   group as well, so there it leaves out all that starts with an `a` or a `b`,

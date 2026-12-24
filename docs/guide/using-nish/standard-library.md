@@ -731,7 +731,8 @@ inverts the answer. The dialects differ in two ways you are likely to meet:
 
 Both differ from the libraries they follow in a few patterns. The ones you may
 meet: `?` and `[...]` match one character, where JavaScript's match half of an
-emoji (and so does `nish/glob` under Node); and in fast-glob's dialect `\d`,
+emoji (and so does `nish/glob` where Node runs your source rather than what
+`nish --emit-ts` writes); and in fast-glob's dialect `\d`,
 `\w`, `\s` and `\x41` are the letter after the backslash, not a kind of
 character. The [reference page](../../reference/glob.md) lists the rest.
 

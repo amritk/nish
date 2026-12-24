@@ -39,8 +39,9 @@
  * `?` and a class match one code point, never half of one. A byte that is not
  * UTF-8 is a character of its own, which only a wildcard or a negated class
  * matches. The packages match one UTF-16 unit, so where `😀` takes one `?` here
- * it takes two there, and a class that holds `😀` matches it only here. Under
- * Node, where a string is UTF-16, this module does as the packages do.
+ * it takes two there, and a class that holds `😀` matches it only here. A program
+ * whose own source Node runs has UTF-16 strings, and there this module does as
+ * the packages do; what `nish --emit-ts` writes answers as the compiled program.
  *
  * Where a package's answer is an accident of the regular expression it writes,
  * the pattern has its plain reading here:
@@ -56,9 +57,19 @@
  *     last.
  *   - Text is matched as it is written wherever it stands. fast-glob loses the
  *     first piece of a run of text behind three stars or more, as in
- *     `***(a|b).js`, reads the first `|` or `+` of a run as an operator, as in
- *     `b||**` and `++`, and matches nothing with quoted text behind a `**` and
- *     before more text, as in `**"a"b`.
+ *     `***(a|b).js`, or beside a range, as in `1.{1..3}`, and reads a `|` or `+`
+ *     behind another special character as an operator, as in `b||**`, `++` and
+ *     `[+`.
+ *   - Quoted text beside a star is text as well. fast-glob loses it before a
+ *     `**` and between two stars, as in `"a"**` and `*"b"*`, and matches nothing
+ *     where a `**` touches the quotes and more text stands on their other side,
+ *     as in `**"a"b` and `a/"b"**`.
+ *   - `+(a|aa)`, `+(+(a))` and `*(|a)` repeat what they hold. fast-glob matches
+ *     such a group only as its own text, `+(a|aa)`: it does so for a `+(...)` or
+ *     `*(...)` that repeats another one, or that has two ways through that are
+ *     repeats of one character, or an empty way or one of wildcards alone beside
+ *     another, since its regular expression could take very long on them.
+ *   - A range whose end is not plain text, as in `{*\/..}`, is text.
  *   - A negation inside a group leaves out what it names and no more: `@(!(a)|b)`
  *     matches everything but `a`. minimatch has it look ahead to the rest of the
  *     group as well, so there it leaves out all that starts with an `a` or a `b`,
@@ -278,7 +289,7 @@ const zeros = (n: i32): i32[] => {
   return a
 }
 
-/** Whether a string is UTF-8 bytes, as natively, and not UTF-16 units, as under Node. */
+/** Whether a string is UTF-8 bytes, as natively, and not UTF-16 units, as where Node runs the source. */
 const unitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
 
 /** Whether `b` is a UTF-8 continuation byte. */
@@ -709,7 +720,10 @@ const isLook = (c: i32): boolean => isOneOf("!=<:", c)
 class GlobFast {
   table: GlobTable
   codes: i32[]
-  /** For each `(` and `{` the index that closes it, and -1 for anything else. */
+  /**
+   * For each `(`, `{` and `"` the index that closes it, and -1 for anything
+   * else, a `"` that is text among them. An open quote ends with the pattern.
+   */
   close: i32[]
   /** For each `{`, 1 when a comma splits it, 2 when `..` does. */
   split: i32[]
@@ -776,7 +790,35 @@ class GlobFast {
   quoteEnd(i: i32): i32 {
     let k: i32 = advance(i, 1)
     while (k < this.size() && this.at(k) !== CHAR_QUOTE) {
-      k += 1
+      k = advance(k, this.at(k) === CHAR_BACKSLASH ? 2 : 1)
+    }
+    return k < this.size() ? k : this.size()
+  }
+
+  /**
+   * Whether the backslash at `i` says nothing: its dialect drops one before a
+   * `/`, `.` or `;` and reads that character as if it stood alone, so a `**`
+   * behind a `\/` is a whole segment.
+   */
+  dropped(i: i32): boolean {
+    return this.at(i) === CHAR_BACKSLASH && isOneOf("/.;", this.at(advance(i, 1)))
+  }
+
+  /** The index of what comes after the quoted text and dropped backslashes at `i`. */
+  beyond(i: i32): i32 {
+    let k: i32 = i
+    while (this.at(k) === CHAR_QUOTE || this.dropped(k)) {
+      if (this.at(k) === CHAR_QUOTE) {
+        const end: i32 = this.quoteEnd(k)
+        // An escape in quotes is a piece of text of its own.
+        while (k < end) {
+          if (this.at(k) === CHAR_BACKSLASH && !this.dropped(k)) {
+            return k
+          }
+          k += 1
+        }
+      }
+      k = advance(k, 1)
     }
     return k
   }
@@ -789,16 +831,28 @@ class GlobFast {
     const opened: i32[] = []
     // No class closes at or after an index where one did not.
     let classes: boolean = true
+    // A quote opens quoted text only where no plain character stands before it.
+    let text: boolean = false
+    // The last piece was a dot, so another makes a range of the braces.
+    let dot: boolean = false
     let i: i32 = 0
     while (i < n) {
       putSlot(this.close, i, -1)
+      if (this.dropped(i)) {
+        i += 1
+        continue
+      }
       const c: i32 = this.at(i)
+      const quoted: boolean = c === CHAR_QUOTE && !text
+      const dots: boolean = c === CHAR_DOT && dot
       const top: i32 = slotOf(opened, toI32(opened.length) - 1, -1)
       if (c === CHAR_BACKSLASH) {
         i += 1
         putSlot(this.close, i, -1)
-      } else if (c === CHAR_QUOTE) {
-        i = this.quoteEnd(i)
+      } else if (quoted) {
+        const end: i32 = this.quoteEnd(i)
+        putSlot(this.close, i, end)
+        i = end
       } else if (c === CHAR_BRACKET && classes) {
         const end: i32 = this.classEnd(i)
         if (end > 0) {
@@ -815,11 +869,12 @@ class GlobFast {
           dropCode(opened)
         }
       } else if (top >= 0 && this.at(top) === CHAR_BRACE) {
-        const dots: boolean = c === CHAR_DOT && this.at(i + 1) === CHAR_DOT
         if (c === CHAR_COMMA || dots) {
           putSlot(this.split, top, slotOf(this.split, top, 0) | (dots ? 2 : 1))
         }
       }
+      text = !quoted && !isOneOf("\\@[].,*+?{}()|/", c)
+      dot = c === CHAR_DOT || (quoted && dot)
       i = advance(i, 1)
     }
   }
@@ -943,8 +998,12 @@ class GlobFast {
     let part: i32[] = []
     let k: i32 = from
     while (k <= to) {
+      if (this.dropped(k)) {
+        k = advance(k, 1)
+        continue
+      }
       const c: i32 = this.at(k)
-      const dots: boolean = c === CHAR_DOT && this.at(advance(k, 1)) === CHAR_DOT
+      const dots: boolean = c === CHAR_DOT && this.at(this.beyond(advance(k, 1))) === CHAR_DOT
       if (k === to || dots || c === CHAR_COMMA) {
         if (part.length > 0) {
           parts.push(part)
@@ -953,7 +1012,7 @@ class GlobFast {
           parts.push([CHAR_COMMA])
         }
         part = []
-        k = advance(k, dots ? 1 : 0)
+        k = dots ? this.beyond(advance(k, 1)) : k
       } else {
         part.push(c)
       }
@@ -1114,10 +1173,7 @@ class GlobFast {
         return advance(end, 1)
       }
       // Quoted text does not end a globstar; what comes after it does.
-      let after: i32 = end
-      while (this.at(after) === CHAR_QUOTE) {
-        after = advance(this.quoteEnd(after), 1)
-      }
+      const after: i32 = this.beyond(end)
       const past: i32 = this.at(after)
       const closes: boolean = braces > 0 && (past === CHAR_COMMA || past === CHAR_BRACE_CLOSE)
       // Of the groups, picomatch reads only an `@(` as the end of a globstar.
@@ -1168,8 +1224,14 @@ class GlobFast {
     let items: GlobItem[] = []
     let prev: i32 = before
     let prev2: i32 = AFTER_START
+    // Quotes stand at the start, so a wildcard behind them needs no guard.
+    let led: boolean = false
     let i: i32 = from
     while (i < to && this.table.error === "") {
+      if (this.dropped(i)) {
+        i += 1
+        continue
+      }
       const c: i32 = this.at(i)
       const next: i32 = this.at(i + 1)
       let now: i32 = AFTER_TEXT
@@ -1182,7 +1244,7 @@ class GlobFast {
       ) {
         // Something has to be there when the pattern opens with a group that
         // could match nothing.
-        if (prev === AFTER_START && c !== CHAR_AT) {
+        if (prev === AFTER_START && c !== CHAR_AT && !(led && lastKind(items) >= 0)) {
           pushItem(items, ITEM_NONEMPTY)
         }
         const inner: GlobItem[][] = this.parse(
@@ -1202,14 +1264,15 @@ class GlobFast {
         i = advance(shut, 1)
       } else if (c === CHAR_BACKSLASH) {
         i = this.escape(items, i)
-      } else if (c === CHAR_QUOTE) {
-        const end: i32 = this.quoteEnd(i)
-        i += 1
-        while (i < end) {
-          pushChar(items, this.at(i))
-          i += 1
-        }
+      } else if (c === CHAR_QUOTE && slotOf(this.close, i, -1) > 0) {
+        const end: i32 = slotOf(this.close, i, -1)
+        const escaped: boolean = this.quoted(items, i + 1, end)
         i = advance(end, 1)
+        if (!escaped) {
+          // Quoted text belongs to the piece before it, as `/""**` shows.
+          led = led || prev === AFTER_START
+          continue
+        }
       } else if (classed > 0) {
         this.bracket(items, i, classed)
         now = AFTER_BRACKET
@@ -1254,7 +1317,9 @@ class GlobFast {
         i += 1
       } else if (c === CHAR_STAR) {
         const start: i32 = i
-        i = this.stars(items, i, prev, prev2, braces)
+        // Empty quotes lead a `*` but not a `**`.
+        const open: boolean = led && (lastKind(items) >= 0 || next !== CHAR_STAR)
+        i = this.stars(items, i, open && prev === AFTER_START ? AFTER_TEXT : prev, prev2, braces)
         now = AFTER_STAR
         const last: i32 = this.at(difference(i, 1))
         if (last === CHAR_SLASH) {
@@ -1305,6 +1370,23 @@ class GlobFast {
     }
     alts.push(items)
     return alts
+  }
+
+  /** The quoted text `codes[from..to)`; answers whether an escape is in it. */
+  quoted(items: GlobItem[], from: i32, to: i32): boolean {
+    let escaped: boolean = false
+    let i: i32 = from
+    while (i < to) {
+      if (this.at(i) === CHAR_BACKSLASH && !this.dropped(i)) {
+        escaped = true
+        i = this.escape(items, i)
+      } else {
+        i = advance(i, this.dropped(i) ? 1 : 0)
+        pushChar(items, this.at(i))
+        i = advance(i, 1)
+      }
+    }
+    return escaped
   }
 
   /** A run of backslashes from `i`, and the character it escapes. */
@@ -1372,7 +1454,7 @@ class GlobFast {
           pushItem(items, ITEM_ANY)
         } else if (c !== CHAR_STAR) {
           pushChar(items, c)
-        } else if (this.at(difference(i, 1)) !== CHAR_STAR) {
+        } else if (lastKind(items) !== ITEM_STAR) {
           pushItem(items, ITEM_STAR)
         }
         i += 1
@@ -2372,9 +2454,10 @@ class GlobMini {
       : value === CHAR_BRACKET_CLOSE && classClose(codes, 0, n) >= 0
     if (closed) {
       dropCode(codes)
-      // A word is copied whole, so its length counts and not only its nodes: many
-      // words may share a long start.
-      if (!this.table.charge(toI32(codes.length))) {
+      // Many words may share a long start, which each of them copies, so the
+      // length of a word counts too. The first one's nodes were counted as they
+      // were read.
+      if (this.words.length > 0 && !this.table.charge(toI32(codes.length))) {
         return false
       }
       this.words.push(codes.map((c: i32): i32 => c))
@@ -2675,7 +2758,10 @@ export class Glob {
       const before: i32 = decodeBefore(path, p)
       const width: i32 = before & 7
       c = before >> 3
-      p -= width > 0 ? width : 1
+      // Its own statement: `nish --emit-ts` writes `p = p - width > 0 ? ...`
+      // for a conditional on the right of a `-=` (tests/glob/check.js runs it).
+      const step: i32 = width > 0 ? width : 1
+      p -= step
       if (!(this.minimatch && c === CHAR_SLASH && after === CHAR_SLASH)) {
         const swap: i32[] = this.cur
         this.cur = this.prev

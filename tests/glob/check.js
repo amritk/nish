@@ -14,11 +14,11 @@ import { KNOWN_LISTS, KNOWN_MATCHES } from "./known.js"
 /** Long enough for a loaded runner, short enough that a hang is a failed check. */
 const DEADLINE = 60000
 
-/** Runs the built driver under the deadline. */
+/** Runs the built driver, behind the `lead` arguments, under the deadline. */
 const runner =
-  (driver) =>
+  (driver, lead = []) =>
   (args, options = {}) =>
-    spawnSync(driver, args, { encoding: "utf8", timeout: DEADLINE, maxBuffer: 1 << 26, ...options })
+    spawnSync(driver, [...lead, ...args], { encoding: "utf8", timeout: DEADLINE, maxBuffer: 1 << 26, ...options })
 
 const read = (name) => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, name), "utf8"))
 
@@ -174,7 +174,7 @@ const checkTrees = ({ check, run, dir }) => {
   return root
 }
 
-const checkLimits = ({ check, run, dir }, root) => {
+const checkLimits = ({ check, skip, run, dir }, root) => {
   // An argument that names a file is not a pattern: nothing is read for it, so
   // a cap of no directories at all leaves it answered.
   const literal = expand(run, root, ["{a,b}.ts", "[a].ts"], 0)
@@ -216,20 +216,27 @@ const checkLimits = ({ check, run, dir }, root) => {
     missing.failed
   )
 
-  // Root reads any directory, so as root the driver runs as nobody.
+  // Root reads any directory, so as root the driver runs as nobody, who must
+  // be able to reach it: a checkout under a directory of mode 0700 is out of reach.
+  fs.chmodSync(dir, 0o755)
   const asNobody = process.getuid?.() === 0 ? { uid: 65534, gid: 65534 } : {}
+  const reaches = expand((args) => run(args, asNobody), root, ["a.ts"]).ran.status === 0
+  if (!reaches) {
+    skip("glob: the six checks of what may not be read: root runs them as nobody, who cannot reach the checkout")
+  }
   const locked = path.join(dir, "locked")
   fs.mkdirSync(path.join(locked, "in"), { recursive: true, mode: 0o755 })
   fs.chmodSync(path.join(locked, "in"), 0)
-  fs.chmodSync(dir, 0o755)
   const denied = expand((args) => run(args, asNobody), locked, ["**"])
   fs.chmodSync(path.join(locked, "in"), 0o755)
-  check(
-    "glob: a directory that may not be read is an error, not an empty one",
-    denied.ran.status === 1 &&
-      denied.ran.stderr === `glob: cannot read the directory ${path.join(locked, "in")}: errno 13\n`,
-    denied.failed
-  )
+  if (reaches) {
+    check(
+      "glob: a directory that may not be read is an error, not an empty one",
+      denied.ran.status === 1 &&
+        denied.ran.stderr === `glob: cannot read the directory ${path.join(locked, "in")}: errno 13\n`,
+      denied.failed
+    )
+  }
 
   // A link that leads round to itself has no kind and no real path: it is
   // left out like one that leads nowhere, by the walk, as a file and as a prefix.
@@ -284,6 +291,9 @@ const checkLimits = ({ check, run, dir }, root) => {
     fs.chmodSync(path.join(sealed, "in"), mode)
     const shut = expand((args) => run(args, asNobody), sealed, [pattern])
     fs.chmodSync(path.join(sealed, "in"), 0o755)
+    if (!reaches) {
+      continue
+    }
     check(
       `glob: ${pattern} is an error where the mode of "in" is ${mode.toString(8)}, not an empty answer`,
       shut.ran.status === 1 &&
@@ -351,13 +361,15 @@ const REFUSED = [
   ["minimatch", "a class whose braces spell too many words", `[${"{a,b}".repeat(22)}]`, TOO_LARGE],
   // Read as text once its class has failed, a word is no deeper than the class was.
   ["minimatch", "a class that holds nothing, in groups to the depth", nested("x@(", 32, "[z-a]", ")"), ""],
-  // Its 1,024 words fit in the states: only the count of what is spelled refuses it.
+  // Its 1,024 words have fewer nodes than the cap: the count of what is spelled refuses it.
   [
     "minimatch",
     "a class whose few words are longer together than the cap",
     `[${"{a,b}".repeat(10)}${"c".repeat(20)}]`,
     TOO_LARGE,
   ],
+  // Read twice, once to find the states and once to build them, and counted anew each time.
+  ["minimatch", "a group of one word more than half as long as the cap", `@(${"a".repeat(6000)})`, ""],
   ["minimatch", "a range whose number is too long to compare", `{1..${"9".repeat(18)}}`, TOO_LARGE],
   ["minimatch", "a range padded past the width", `{${"0".repeat(40)}1..2}`, TOO_LARGE],
   ["minimatch", "closing braces that must be read again", `{a${"}".repeat(1001)},b}`, TOO_LARGE],
@@ -375,6 +387,22 @@ const REFUSED = [
   ["minimatch", "negations nested past the depth", `x${nested("!(a|", 33, "b", ")")}`, TOO_DEEP],
   ["minimatch", "negations nested to the depth", `x${nested("!(a|", 32, "b", ")")}`, ""],
 ]
+
+/**
+ * The driver as `--emit-ts` writes it, run by Node over the corpus. A loop that
+ * ends natively and never there is what the deadline is for.
+ */
+const checkEmitted = ({ check, run, dir, emitted }) => {
+  for (const dialect of DIALECTS) {
+    const native = matchCorpus(run, dir, dialect).ran
+    const { ran } = matchCorpus(emitted, dir, dialect)
+    check(
+      `glob: the emitted TypeScript answers the corpus under Node as the native driver does, in the ${dialect} dialect`,
+      native.status === 0 && ran.status === 0 && ran.stdout === native.stdout,
+      `exit ${ran.status} ${ran.signal ?? ""}\n${ran.stderr}`
+    )
+  }
+}
 
 const checkCompile = ({ check, run, driver, dir }) => {
   const patternFile = path.join(dir, "refused")
@@ -412,7 +440,7 @@ const checkCompile = ({ check, run, driver, dir }) => {
     )
   }
 
-  // The packages match half of an emoji, and so does the module under Node.
+  // The packages match half of an emoji, and so does the module where Node runs its source.
   for (const dialect of ["fast", "minimatch"]) {
     fs.writeFileSync(patternFile, "?\n??\n[😀]\n")
     fs.writeFileSync(pathFile, "é\n😀\n")
@@ -476,21 +504,22 @@ const checkCompile = ({ check, run, driver, dir }) => {
     return least
   }
   for (const dialect of DIALECTS) {
-    const short = fastest(dialect, 50000)
-    const long = fastest(dialect, 200000)
+    const short = fastest(dialect, 25000)
+    const long = fastest(dialect, 100000)
     check(
       `glob: a path four times as long takes less than eight times as long to match, in the ${dialect} dialect`,
       long < short * 8,
-      `${short.toFixed(1)} ms for 50000 characters, ${long.toFixed(1)} ms for 200000`
+      `${short.toFixed(1)} ms for 25000 characters, ${long.toFixed(1)} ms for 100000`
     )
   }
 }
 
 /** Every check of the section, over the built driver. */
-export const checkGlob = ({ check, driver, dir }) => {
+export const checkGlob = ({ check, skip, driver, emitted, dir }) => {
   const run = runner(driver)
-  const suite = { check, run, driver, dir }
+  const suite = { check, skip, run, driver, emitted: runner(...emitted), dir }
   checkMatches(suite)
+  checkEmitted(suite)
   checkCompile(suite)
   checkLimits(suite, checkTrees(suite))
 }

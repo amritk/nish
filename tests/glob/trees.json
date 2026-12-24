@@ -95,6 +95,20 @@
     [["a.ts","src/a.ts","**/a.ts"],["a.ts","linksrc/a.ts","src/a.ts"]],
     [["+(a|b).*"],["a.ts","b.js"]],
     [["src/a.ts*"],["src/a.ts"]],
-    [["**/*[a-c].ts"],["a b.ts","a.ts","linka.ts","linksrc/a.ts","linksrc/lib/c.ts","src/a.ts","src/lib/c.ts"]]
+    [["**/*[a-c].ts"],["a b.ts","a.ts","linka.ts","linksrc/a.ts","linksrc/lib/c.ts","src/a.ts","src/lib/c.ts"]],
+    [["src\\/*.ts"],[]],
+    [["src\\/a.ts"],[]],
+    [["src/lib\\/**"],[]],
+    [["{src,api}\\/**"],["api/v1/o.yaml","api/v10/o.yaml","api/v2/o.yaml","src/.hid/h.ts","src/.x.ts","src/a.d.ts","src/a.ts","src/b.js","src/lib/c.ts","src/lib/d.d.ts","src/lib/deep/e.ts"]],
+    [["**\\/a.ts"],["linksrc/a.ts","src/a.ts"]],
+    [["src/**","!src/lib\\/**"],["src/.hid/h.ts","src/.x.ts","src/a.d.ts","src/a.ts","src/b.js"]],
+    [["src/**","!src\\/a.ts"],["src/.hid/h.ts","src/.x.ts","src/a.d.ts","src/b.js","src/lib/c.ts","src/lib/d.d.ts","src/lib/deep/e.ts"]],
+    [["\"src\"/*.ts"],[]],
+    [["\"a.ts\""],[]],
+    [["a.ts\""],[]],
+    [["src/\"a\".*"],["src/a.d.ts","src/a.ts"]],
+    [["src/\"\"*.ts"],["src/.x.ts","src/a.d.ts","src/a.ts"]],
+    [["src/**","!\"src/a.ts\""],["src/.hid/h.ts","src/.x.ts","src/a.d.ts","src/b.js","src/lib/c.ts","src/lib/d.d.ts","src/lib/deep/e.ts"]],
+    [["+(a|aa).ts"],[]]
   ]
 }

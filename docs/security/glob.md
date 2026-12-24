@@ -52,17 +52,18 @@ asked for.
 
 ## Limits
 
-Each limit was removed on its own, and every check beside it failed. A name
-that holds ⟨dialect⟩ is one check for each of `fast` and `minimatch`; the others
-are quoted as they print.
+Each limit was removed on its own, and every check beside it failed, but for
+the one check that names two limits, which fails when both are gone. A name that
+holds ⟨dialect⟩ is one check for each of `fast` and `minimatch`; the others are
+quoted as they print.
 
 | Limit | Value | What it bounds | Checks that fail without it |
 | --- | --- | --- | --- |
 | `GLOB_MAX_STATES`, on the pattern's length | 10,000 bytes | the compile's input | "glob: the ⟨dialect⟩ dialect refuses more characters than the cap" |
 | `GLOB_MAX_STATES`, on states (`GlobTable.state`) | 10,000 | memory, and the steps of a match for each character | "glob: the fast dialect refuses more states than the cap" |
-| `GLOB_MAX_STATES`, on the nodes a minimatch pattern is read into (`GlobMini.node`) | 10,000 | memory of the compile | "glob: the minimatch dialect refuses letter ranges with more nodes than the cap"; for what follows a negation, "glob: the minimatch dialect refuses a negation before braces of too many words" and "glob: the minimatch dialect refuses a negation before a long range" |
-| `GLOB_MAX_STATES`, on the nodes read and the characters copied to spell out the braces inside a minimatch `[...]` (`spellOne`) | 10,000 | the time and memory of multiplying them out | "glob: the minimatch dialect refuses a class whose few words are longer together than the cap"; for the characters, "glob: a class of 4901 words of 5000 characters is refused inside 512 MB" |
-| `GLOB_MAX_STATES`, on the same inside a minimatch group | 10,000 | the same | "glob: the minimatch dialect refuses a group never closed whose braces spell too many words"; for the characters, "glob: a group of 4901 words of 5000 characters is refused inside 512 MB" |
+| `GLOB_MAX_STATES`, on the nodes a minimatch pattern is read into (`GlobMini.node`) | 10,000 | memory of the compile | "glob: the minimatch dialect refuses letter ranges with more nodes than the cap"; for what follows a negation, "glob: the minimatch dialect refuses a negation before a long range" |
+| `GLOB_MAX_STATES`, on the nodes read to spell out the braces inside a minimatch `[...]` or group (`spellOne`) | 10,000 in one pattern, with the next row | the time of multiplying them out | "glob: the minimatch dialect refuses a group never closed whose braces spell too many words" |
+| `GLOB_MAX_STATES`, on the characters copied for each word after the first (`spellOne`) | 10,000 in one pattern, with the row above | the memory of the words | "glob: a class of 4901 words of 5000 characters is refused inside 512 MB", "glob: a group of 4901 words of 5000 characters is refused inside 512 MB"; without this row and the one above, "glob: the minimatch dialect refuses a class whose few words are longer together than the cap" |
 | `GLOB_MAX_DEPTH`, in `GlobFast.parse` | 32 | recursion in the compile, and the passes of a match | "glob: the fast dialect refuses braces nested past the depth", "glob: the fast dialect refuses negations nested past the depth" |
 | `GLOB_MAX_DEPTH`, on minimatch's braces (`GlobMini.expand`) | 32 | recursion in the compile | "glob: the minimatch dialect refuses braces nested past the depth" |
 | `GLOB_MAX_DEPTH`, on minimatch's groups (`GlobMini.parse`) | 32 | recursion in the compile, and the passes of a match | "glob: the minimatch dialect refuses negations nested past the depth" |

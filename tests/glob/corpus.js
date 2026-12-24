@@ -30,6 +30,8 @@ export const PATHS = [
   // What a run of text loses upstream, and what `+` and `|` do there.
   ..."+ ++ b||a )a ba.js a/ba.js d/ab bb".split(" "),
   "./",
+  // Quotes that a pattern may drop, and the groups that upstream reads as text.
+  ...'a" a"" a"b" "a a"x aaa a/x/y a/" .a" a.b" +(a|aa) +(+(a)) *(+(a)) +(a|a)'.split(" "),
 ]
 
 /** Patterns chosen for what they say, each construct at least once. */
@@ -93,6 +95,21 @@ export const PATTERNS = [
   ),
   // Quoted text behind a globstar.
   ...'**"a.js" **"a"/b a/**"b" {**"a",b} **"a"(b) **"a"b'.split(" "),
+  // A quote is dropped where it starts a segment's text, and is text behind some.
+  ...'a" a"" a"b" a"* a/""** ""** ""* ""*? *.a" "a "a"* """"* a/"b" "b"!(a) ""!(a) a"/"b'.split(" "),
+  ...'"a"** a/"b"** *"b"* *""* **"/"* ""**? "a"{1..3}'.split(" "),
+  // An escaped quote does not end quoted text, an escape there is a piece of its
+  // own, and an empty quote leaves the dot before it to start a range.
+  ...'"\\"** ""**"\\a" {a."".c}'.split(" "),
+  // An escaped slash is a slash to what stands beside it.
+  ..."a\\/** {a,b}\\/** a\\/* **\\/a **\\/* a\\/**/b a/**\\/b !a\\/** \\/a a\\/ a\\.b a\\;".split(" "),
+  // An escaped star before a wildcard.
+  ..."\\** \\*** \\**? \\b [+".split(" "),
+  // Repeats that picomatch 2.3.2 takes for ones that backtrack, and some it does not.
+  ..."+(a|aa) +(a|a) *(+(a)) +(+(a)) *(a|) +(|a) +(*|a) +(a|?) +(@(a)|a) +(+(a|b)) @(+(+(a))) +(a|a)b".split(" "),
+  ..."!(+(a|a)) +(a|ab) *(a|aab) +(*) *(?) +([a]|a) +(*(a)) *(*(a)*(b))".split(" "),
+  // Text beside a range, and ranges with an odd end.
+  ..."1.{1..3} {1..3}b. {1..3}a.js {*\\/..} {/a**..} a{1..3}b".split(" "),
   // A `!` or a `?` that opens no group, or one with a wildcard first in it.
   ..."!* !!!* !!* )? !(?) a!(?) !(?a) a!(?=b) !(?=a) ././.* b||** ||b ++".split(" "),
   // Each of these once made the compile loop or stop.
@@ -262,4 +279,19 @@ export const LISTS = [
   ["+(a|b).*"],
   ["src/a.ts*"],
   ["**/*[a-c].ts"],
+  // Escaped slashes and quotes, in what names a directory and in what does not.
+  ["src\\/*.ts"],
+  ["src\\/a.ts"],
+  ["src/lib\\/**"],
+  ["{src,api}\\/**"],
+  ["**\\/a.ts"],
+  ["src/**", "!src/lib\\/**"],
+  ["src/**", "!src\\/a.ts"],
+  ['"src"/*.ts'],
+  ['"a.ts"'],
+  ['a.ts"'],
+  ['src/"a".*'],
+  ['src/""*.ts'],
+  ["src/**", '!"src/a.ts"'],
+  ["+(a|aa).ts"],
 ]

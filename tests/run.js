@@ -62854,10 +62854,10 @@ if (!only || "std_regex_node".includes(only) || only.startsWith("std_regex_node"
 
 // WP70 S6: `nish/glob` against fast-glob 3.2.12 and minimatch 3.1, whose
 // answers `scripts/gen-glob-fixtures.mjs` committed, and the limits of a
-// compile and of a walk (tests/glob/check.js). Then two properties of the
-// compiled code: `std_glob/main.ts` answers under Node what it answers
-// natively, and no function a match can reach calls out of the module, so no
-// allocator either.
+// compile and of a walk (tests/glob/check.js), and the driver as `--emit-ts`
+// writes it, over the same patterns. Then two properties of the compiled code:
+// `std_glob/main.ts` answers under Node what it answers natively, and no
+// function a match can reach calls out of the module, so no allocator either.
 if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
   const source = path.join(linkDir, "std_glob")
   const run = runUnderPrelude(path.join(source, "main.ts"), [], "main", { timeout: 60000 })
@@ -62875,7 +62875,12 @@ if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
     const options = { cwd: root, encoding: "utf8", timeout: 300000 }
     const built = spawnNish([path.join(source, "driver.ts"), "--link", driver], options)
     if (check("glob: the driver compiles and links", built.status === 0, shown(built))) {
-      checkGlob({ check, driver, dir })
+      // The same driver as TypeScript, for Node to run.
+      const outDir = path.join(dir, "emitted")
+      const wrote = spawnNish([path.join(source, "driver.ts"), "--emit-ts", outDir], options)
+      check("glob: the driver is written as TypeScript", wrote.status === 0, shown(wrote))
+      const emitted = ["node", [...emitTsNodeFlags, path.join(outDir, "entry.ts")]]
+      checkGlob({ check, skip, driver, emitted, dir })
     }
     const irDir = path.join(dir, "ir") + path.sep
     const emitted = spawnNish([path.join(source, "driver.ts"), "-o", irDir], options)

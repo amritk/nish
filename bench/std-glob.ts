@@ -4,9 +4,11 @@
 // last segment) compiled `n` times, in fast-glob's dialect and minimatch's, and
 // each run over every path of a generated listing. It reads no file, so the
 // count is the compiler's and the matcher's alone. It prints how many matched.
+// It fails where a round matches any other number than MATCHED.
 import { Glob, globCompile, minimatchCompile } from "nish/glob"
 
 const PATHS: i32 = 200
+const MATCHED: u64 = 205
 
 const generate = (): string[] => {
   const paths: string[] = []
@@ -47,5 +49,5 @@ export const main = (): i32 => {
     sum += count(minimatchCompile("resource-?(1)0*.yaml", true), paths)
   }
   console.log(`${sum}`)
-  return 0
+  return sum === toU64(n) * MATCHED ? 0 : 1
 }
