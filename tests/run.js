@@ -56290,6 +56290,7 @@ if (selects("ci-scope", "ci.yml")) {
   const ownPath = {
     simd: on(["runtime/runtime-simd.c"]),
     sha256_macos: on(["runtime/runtime-sha256.c"]),
+    macos_keychain: on(["std/credential.ts"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx: on(["tests/gfx/sprite-pixels.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
@@ -56298,7 +56299,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56318,7 +56319,7 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,ref32_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx,gfx_macos,gfx_windows,windows,macos_keychain,ref32_macos" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
@@ -56784,6 +56785,7 @@ if (selects("ci-scope", "ci.yml")) {
     ["nish-cmp (aarch64-linux)", "nish_cmp"],
     ["the NEON path agrees (aarch64-linux)", "simd"],
     ["SHA-256 on Apple silicon (macos-latest)", "sha256_macos"],
+    ["credentials in the macOS Keychain (macos-latest)", "macos_keychain"],
     ["test (ubuntu-latest, shard 1/9)", null],
     ["lint", null],
     ["the golden cases, in Nish (shard 1/3)", null],
@@ -56870,6 +56872,22 @@ if (selects("ci-scope", "ci.yml")) {
     ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
     `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
   )
+  // WP77 S2: the one job that runs nish/credential's Keychain backend.
+  const keychainOwn = [
+    "std/credential.ts",
+    "std/crypto/base64url.ts",
+    "runtime/runtime-os.c",
+    "tests/link/std_credential_keychain/main.ts",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.macos_keychain !== true || r.deferred.includes("macos_keychain")
+  })
+  const keychainOther = on(["std/json.ts"])
+  check(
+    "ci-scope: macos_keychain runs on a pull request that changes the credential store, its encoder, the process spawn or its program, and is deferred otherwise",
+    keychainOwn.length === 0 && keychainOther.lanes.macos_keychain === false && keychainOther.deferred.includes("macos_keychain"),
+    `own paths that do not run it: ${keychainOwn.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(keychainOther.lanes)} deferred ${keychainOther.deferred.join()}`
+  )
   // simd-arm64 is the one aarch64 run of std/crypto under Valgrind, so a pull request
   // that changes any std/crypto module or the check itself runs it.
   const memcheckOwn = [
@@ -56897,12 +56915,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -57365,6 +57383,190 @@ if (selects("link-results", "ci.yml")) {
   )
 }
 
+// --- private classes and interfaces of one name, WP57 S3d ---
+if (selects("class-private")) {
+  const outDir = path.join(buildDir, "class_private")
+  fs.mkdirSync(outDir, { recursive: true })
+
+  // The C header and the `.d.ts` of a program whose modules each keep a private
+  // class of one name: a struct apiece for a C compiler, and no qualifier for a
+  // TypeScript reader, who has no name to write one with.
+  for (const name of ["class_private_pair", "class_private_c_names"]) {
+    const header = path.join(outDir, `${name}.h`)
+    const dts = path.join(outDir, `${name}.d.ts`)
+    const program = path.join(root, "tests", "link", name, "main.ts")
+    const args = ["--allow-panics", "--emit-header", header, "--emit-dts", dts, "-o", path.join(outDir, `${name}/`)]
+    const res = spawnNish([program, ...args], { cwd: root, encoding: "utf8" })
+    check(`class-private: private pair header: ${name} compiles`, res.status === 0, shown(res))
+    if (res.status !== 0) {
+      continue
+    }
+    const structs = [...fs.readFileSync(header, "utf8").matchAll(/^struct (\w+) \{/gm)].map((m) => m[1])
+    check(
+      `class-private: private pair header: ${name}'s structs each have a C name of their own`,
+      structs.length > 1 && new Set(structs).size === structs.length,
+      structs.join(" ")
+    )
+    const cc = spawnSync(
+      "clang",
+      ["-std=c11", "-Wall", "-Wextra", "-Werror", "-I", path.join(root, "runtime"), "-fsyntax-only", "-x", "c", header],
+      { encoding: "utf8" }
+    )
+    check(`class-private: private pair header: a C compiler accepts ${name}'s`, cc.status === 0, shown(cc))
+    const types = fs.readFileSync(dts, "utf8")
+    check(`class-private: ${name}'s .d.ts names no qualifier`, !types.includes("$."), types)
+  }
+
+  // Which class is qualified, and every module's IR, are the same whichever root
+  // is named first and whichever import is written first.
+  const orders = path.join(outDir, "orders")
+  fs.rmSync(orders, { recursive: true, force: true })
+  fs.mkdirSync(orders, { recursive: true })
+  const pair = path.join(root, "tests", "link", "class_private_pair")
+  for (const file of ["a.ts", "b.ts", "main.ts"]) {
+    fs.copyFileSync(path.join(pair, file), path.join(orders, file))
+  }
+  const lines = fs.readFileSync(path.join(orders, "main.ts"), "utf8").split("\n")
+  const first = lines.findIndex((l) => l.startsWith("import "))
+  ;[lines[first], lines[first + 1]] = [lines[first + 1], lines[first]]
+  fs.writeFileSync(path.join(orders, "swapped.ts"), lines.join("\n"))
+  const irOf = (label, roots) => {
+    const out = path.join(orders, label)
+    const res = spawnNish([...roots.map((r) => path.join(orders, r)), "--allow-panics", "-o", `${out}/`], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    return res.status === 0
+      ? ["a.ll", "b.ll"].map((f) => fs.readFileSync(path.join(out, f), "utf8")).join("\n")
+      : `${label} failed: ${res.stderr}`
+  }
+  const base = irOf("ab", ["a.ts", "b.ts"])
+  check(
+    "class-private: each root's private Node is qualified",
+    base.includes("%struct.a$.Node = type") && base.includes("%struct.b$.Node = type"),
+    base.slice(0, 2000)
+  )
+  check("class-private: the order of the roots changes no IR", irOf("ba", ["b.ts", "a.ts"]) === base)
+  check(
+    "class-private: the order of the imports changes no IR",
+    irOf("imports", ["main.ts"]) === irOf("imports-swapped", ["swapped.ts"])
+  )
+
+  // A class of another module has its file in the name a message shows
+  // (`typeName`). The name the program stores for a method has none, so no path
+  // reaches the debug info, the checked source or the panic list.
+  const stored = path.join(outDir, "stored")
+  fs.rmSync(stored, { recursive: true, force: true })
+  fs.mkdirSync(stored, { recursive: true })
+  const storedProgram = path.join(root, "tests", "link", "class_private_stored_name", "main.ts")
+  const panicList = path.join(stored, "panics.json")
+  const storedRes = spawnNish(
+    [storedProgram, "--allow-panics", "-g", "--emit-panics", panicList, "-o", `${stored}/`],
+    { cwd: root, encoding: "utf8" }
+  )
+  check("class-private: a generic class beside a private one of its name compiles under -g", storedRes.status === 0, shown(storedRes))
+  if (storedRes.status === 0) {
+    const debug = fs.readdirSync(stored).filter((f) => f.endsWith(".ll")).map((f) => fs.readFileSync(path.join(stored, f), "utf8")).join("\n")
+    const names = [...debug.matchAll(/DISubprogram\(name: "([^"]*)"/g)].map((m) => m[1])
+    check(
+      "class-private: -g names a method of an instantiation without its file",
+      names.includes("Box<i32>.peek") && !names.some((n) => n.includes(".ts)")),
+      names.join(", ")
+    )
+    // `--emit-checked` writes no module, so it is a compile of its own.
+    const checkedRes = spawnNish([storedProgram, "--allow-panics", "--emit-checked"], { cwd: root, encoding: "utf8" })
+    const reports = { "--emit-checked": checkedRes.stdout, "--emit-panics": fs.readFileSync(panicList, "utf8") }
+    for (const [flag, text] of Object.entries(reports)) {
+      check(
+        `class-private: ${flag} names a method of an instantiation without its file`,
+        text.includes("Box<i32>.peek") && !text.includes(".ts)."),
+        text
+      )
+    }
+  }
+
+  // A struct is looked up by its type. Its name finds the module's own class
+  // where the type is another module's, which is a wrong layout and no error.
+  // So every lookup by name in `src/` is listed here with its argument, and each
+  // starts from a name the source wrote. A lookup that is not in the list fails,
+  // however its argument was made: use `structByType`, or add the call here if
+  // the name is one the module being checked wrote.
+  const NAMED_LOOKUPS = {
+    "src/analysis/compact-rule.ts": ["struct(callee.text)"],
+    "src/checker/annotations.ts": ["struct(name)", "struct(name)"],
+    "src/checker/checker.ts": ["struct(stmt.children[0].text)", "structs.has(name)", "structs.has(name)", "structs.has(name)", "struct(imp.importedName)", "structs.has(imp.localName)", "struct(imp.importedName)", "structs.has(imp.localName)", "structs.has(imp.localName)", "structs.has(localName)"],
+    "src/checker/expressions.ts": ["struct(name)"],
+    "src/checker/generics.ts": ["structArguments(outer)", "structArguments(arg)"],
+    "src/checker/members.ts": ["struct(`${TEMPORAL_GLOBAL}.${info.name}`)", "struct(dotted)", "struct(name)"],
+    "src/checker/program.ts": ["structs.get(name, -1)", "structs.get(info.symbol, -1)", "struct(name)"],
+    "src/checker/structs.ts": ["structs.has(name)", "struct(name)", "struct(iface.text)", "struct(iface.text)"],
+    "src/driver/compilation.ts": ["struct(name)"],
+    "src/features/handles/handles.ts": ["struct(parents[at - 2].children[0].text)", "struct(node.text)"],
+    "src/features/json/typed.ts": ["struct(value.children[0].text)"],
+    "src/features/parallel/parallel.ts": ["struct(decl.children[0].text)"],
+  }
+  const structLookups = (text) => {
+    const found = []
+    for (const m of text.matchAll(/\.\s*(struct|structArguments|structs\s*\.\s*(?:get|has))\s*\(/g)) {
+      const from = m.index + m[0].length
+      let depth = 1
+      let at = from
+      while (at < text.length && depth > 0) {
+        depth += text[at] === "(" ? 1 : text[at] === ")" ? -1 : 0
+        at++
+      }
+      found.push(`${m[1].replace(/\s+/g, "")}(${text.slice(from, at - 1).replace(/\s+/g, " ").trim()})`)
+    }
+    return found
+  }
+  // The lookups `text` has past the list's, and the list's that `text` lost.
+  const strayLookups = (rel, text) => {
+    const left = [...(NAMED_LOOKUPS[rel] ?? [])]
+    const extra = structLookups(text).filter((call) => {
+      const at = left.indexOf(call)
+      if (at >= 0) {
+        left.splice(at, 1)
+      }
+      return at < 0
+    })
+    return [...extra.map((call) => `${rel}: ${call} is not listed`), ...left.map((call) => `${rel}: ${call} is listed and gone`)]
+  }
+  const stray = []
+  const unseen = new Set(Object.keys(NAMED_LOOKUPS))
+  for (const entry of fs.readdirSync(path.join(root, "src"), { recursive: true }).map(String)) {
+    if (entry.endsWith(".ts")) {
+      const rel = `src/${entry.split(path.sep).join("/")}`
+      unseen.delete(rel)
+      stray.push(...strayLookups(rel, fs.readFileSync(path.join(root, rel), "utf8")))
+    }
+  }
+  check(
+    "class-private: src/ finds a struct by its type, never by its type's name",
+    stray.length === 0 && unseen.size === 0,
+    [...stray, ...unseen].join("\n")
+  )
+  // The ways to write the old lookup, each added to a file that has a listed one.
+  const planted = {
+    "a call as the argument": "const info = program.struct(table.nameOf(type))",
+    "a const": "const key = table.nameOf(type)\nconst info = program.struct(key)",
+    "a let": "let key = table.nameOf(type)\nconst info = program.struct(key)",
+    "a const with its type written": "const key: string = table.nameOf(type)\nconst info = program.struct(key)",
+    "a conditional": 'const key = type < 0 ? "" : table.nameOf(type)\nconst info = program.struct(key)',
+    "a parameter": "const find = (key: string): StructInfo | null => program.struct(key)\nfind(table.nameOf(type))",
+    "a listed argument once more": "const info = program.struct(decl.children[0].text)",
+    "structArguments through a local": "const key = table.nameOf(type)\nconst args = program.structArguments(key)",
+    "a call over several lines": "const key = table.nameOf(type)\nconst info = program\n  .struct(\n    key\n  )",
+    "a template string": "const info = program.struct(`${table.typeName(type)}`)",
+    "the map itself": "const info = program.structs.get(table.nameOf(type))",
+  }
+  const host = "src/features/parallel/parallel.ts"
+  const hostText = fs.readFileSync(path.join(root, host), "utf8")
+  for (const [form, code] of Object.entries(planted)) {
+    const seen = strayLookups(host, `${hostText}\n${code}\n`)
+    check(`class-private: the lookup check sees ${form}`, seen.length === 1, seen.join("\n"))
+  }
+}
+
 if (selects("workflow-permissions", "release.yml", "ci.yml", "interop.yml")) {
   // A called workflow's token gets no more than the calling job grants, and a
   // callee job asking for more fails the caller's whole run at startup: no
@@ -57678,6 +57880,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -57698,6 +57901,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
+        "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -57744,6 +57955,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-gfx.mjs",
         "runtime/page-gfx-advice.mjs",
         "runtime/page-gfx-audio.mjs",
+        "runtime/page-gfx-input.mjs",
         "runtime/page-gfx-mesh.mjs",
         "runtime/page-gfx-sprite.mjs",
         // runtime/page-gfx.mjs imports the socket pump, and
@@ -57764,6 +57976,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page-frame.mjs",
         "tests/gfx/start-files.mjs",
         "tests/gfx/sprites-used.ts",
+        "tests/gfx/input-lock.ts",
+        "tests/gfx/input-lock.mjs",
+        "tests/gfx/input-files.mjs",
+        "tests/gfx/input-native.ts",
+        "tests/gfx/input-x11.c",
+        "tests/gfx/input-look.mjs",
+        "tests/gfx/input-page.mjs",
+        "tests/gfx/input-target.mjs",
         "tests/gfx/fake-page.mjs",
         // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
         // idle one with its Xlib driver.
@@ -57820,6 +58040,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
       ],
       "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
     },
+    macos_keychain: {
+      "compiler-cache": compilerCache,
+      "node tests/run.js credential-keychain": [
+        ...importsOf("tests/run.js"),
+        "tests/link/std_credential_keychain/main.ts",
+        "std/credential.ts",
+      ],
+    },
     ref32_macos: {
       "compiler-cache": compilerCache,
       // The section links tests/cases/compact_list.ts with -g and imports
@@ -57848,7 +58076,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   ])
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (33) of all eleven lanes",
+    "ci-scope: a change to a file any lane command opens, but the two scripts of CI's own, turns that lane on, for every listed command (35) of all twelve lanes",
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )
@@ -67375,6 +67603,31 @@ if (!only || "schema".includes(only)) {
     shown(breaks)
   )
 
+  // A module and a message are plain text whatever the schema, its file name or
+  // a flag holds: a control or bidi formatting character is written as `\uXXXX`.
+  // tests/schema/control-characters.json pins the schema's own text.
+  const raw = "\u202e\u001b\u009b"
+  const escaped = "\\u202e\\u001b\\u009b"
+  const named = `named${raw}.json`
+  fs.writeFileSync(path.join(schemaDir, named), '{"title":"Named","type":"object","properties":{}}')
+  const plain = schema([named, "-o", "plain.ts", "--allow-unknown", `x${raw}`])
+  const plainText = plain.status === 0 ? fs.readFileSync(path.join(schemaDir, "plain.ts"), "utf8") : ""
+  check(
+    "schema: a control character in the file name or a flag value is written as its escape in the module's header",
+    plainText.startsWith(`// Generated by nish schema from named${escaped}.json; do not edit.\n`) &&
+      plainText.includes(`\n// Flags: --allow-unknown 'x${escaped}'\n`),
+    shown(plain)
+  )
+  fs.writeFileSync(input, JSON.stringify({ type: "object", properties: { [`a${raw}\n\t\u2028\u2029b`]: { type: "string", minimum: 1 } } }))
+  const plainRefusal = schema(["in.json", "-o", "new.ts"])
+  check(
+    "schema: a control character, line break or tab in a refused pointer is printed as its escape",
+    plainRefusal.status === 1 &&
+      plainRefusal.stderr.startsWith(`schema: in.json: #/properties/a${escaped}\\u000a\\u0009\\u2028\\u2029b/minimum: `) &&
+      plainRefusal.stderr.trimEnd().split("\n").length === 1,
+    shown(plainRefusal)
+  )
+
   const help = schema(["--help"])
   check(
     "schema: --help prints the usage on stdout and exits 0",
@@ -72380,7 +72633,7 @@ if (selects("realtime-bench")) {
 
 // --- the security scope sees nish/page/gfx's files and the parts table (WP111 S15) ---
 if (selects("gfx-page-scope")) {
-  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
+  const files = ["runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-input.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs"]
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-page-scope-"))
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
@@ -72394,6 +72647,136 @@ if (selects("gfx-page-scope")) {
   fs.rmSync(tree, { recursive: true, force: true })
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
+  }
+}
+
+// --- the credential store on a macOS Keychain (WP77 S2) ---
+// CI's `macos-keychain` job runs this section and fails on any SKIP. The
+// keychain is a file of the check's own, named by path in every command, so
+// the user's login keychain is never opened, locked or searched.
+if (selects("credential-keychain")) {
+  if (process.platform !== "darwin") {
+    skip(`credential-keychain: nish/credential on a throwaway Keychain (needs macOS and /usr/bin/security; this is ${process.platform})`)
+  } else {
+    const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "nish-keychain-")))
+    fs.mkdirSync(path.join(home, "Library"))
+    // The space holds the store to quoting the path too.
+    const keychain = path.join(home, "throw away.keychain-db")
+    const exe = path.join(home, "store")
+    const options = { cwd: home, env: { ...process.env, HOME: home }, encoding: "utf8", timeout: 180000 }
+    const security = (...args) => spawnSync("/usr/bin/security", args, options)
+    const store = (role) => spawnSync(exe, [role, keychain], options)
+    try {
+      const made = [
+        security("create-keychain", "-p", "throwaway", keychain),
+        // No flag is no timeout and no lock on sleep.
+        security("set-keychain-settings", keychain),
+        security("unlock-keychain", "-p", "throwaway", keychain),
+      ]
+      check("credential-keychain: a throwaway keychain is made and unlocked", made.every((r) => r.status === 0), made.map(shown).join("\n"))
+      const built = spawnNish([path.join(linkDir, "std_credential_keychain", "main.ts"), "-o", home + path.sep, "--link", exe], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+      })
+      check("credential-keychain: the program builds", built.status === 0, shown(built))
+
+      // What the store relies on from the tool itself, asked without the store.
+      const added = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `add-generic-password -U -s "probe" -a "a \\"b\\" \\\\" -w probe-secret "${keychain}"\n`,
+      })
+      check(
+        "credential-keychain: security -i adds an item and prints no secret",
+        added.status === 0 && !`${added.stdout}${added.stderr}`.includes("probe-secret"),
+        shown(added)
+      )
+      const probe = security("find-generic-password", "-s", "probe", "-a", 'a "b" \\', "-w", keychain)
+      check("credential-keychain: its line parser takes the store's quoting", probe.status === 0 && probe.stdout === "probe-secret\n", shown(probe))
+      const absent = spawnSync("/usr/bin/security", ["-i"], {
+        ...options,
+        input: `find-generic-password -s "probe" -a "nobody" -w "${keychain}"\n`,
+      })
+      check("credential-keychain: security -i ends with 44 for a missing item", absent.status === 44 && absent.stdout === "", shown(absent))
+
+      const suite = store("suite")
+      check("credential-keychain: the store's round trips, quoting, limits and index", suite.status === 0, shown(suite))
+      const service = 'nish "credential" \\ test'
+      const item = security("find-generic-password", "-s", service, "-a", "alice", "-w", keychain)
+      const kept = `nish-credential:${Buffer.from("second").toString("base64")}\n`
+      check("credential-keychain: the item holds the prefix and the secret's base64", item.status === 0 && item.stdout === kept, shown(item))
+
+      // Every process of the machine, sampled for as long as the store runs.
+      // `security` is short-lived, and ps on macOS lists the processes first
+      // and reads their arguments afterwards, so a child is often gone by then.
+      // Each sample therefore holds the store's child still (SIGSTOP), and the
+      // store runs until 20 samples had a live one, or for 60 s, which fails
+      // below when none did.
+      const samples = path.join(home, "ps.txt")
+      const watch = [
+        '"$1" churn "$2" & pid=$!',
+        'echo "$pid"',
+        "live=0",
+        'while kill -0 "$pid" 2>/dev/null; do',
+        '  pkill -STOP -P "$pid"',
+        '  ps -axww -o ppid=,stat=,args= >"$3.now"',
+        '  pkill -CONT -P "$pid"',
+        '  cat "$3.now" >>"$3"',
+        '  if grep -Eq "^ *$pid +[^ ]+ +/usr/bin/security -i *$" "$3.now"; then live=$((live + 1)); fi',
+        '  if [ "$live" -ge 20 ] || [ "$SECONDS" -ge 60 ]; then : >"$2.seen"; fi',
+        "done",
+        'wait "$pid"',
+      ].join("\n")
+      const watched = spawnSync("bash", ["-c", watch, "watch", exe, keychain, samples], options)
+      const rows = fs.existsSync(samples) ? fs.readFileSync(samples, "utf8").split("\n") : []
+      const pid = watched.stdout.split("\n")[0]
+      const children = rows
+        .map((row) => /^\s*(\d+)\s+(\S+)\s*(.*?)\s*$/.exec(row))
+        .filter((m) => m && m[1] === pid)
+        .map((m) => ({ stat: m[2], args: m[3] }))
+      const started = children.filter(({ args }) => args === "/usr/bin/security -i")
+      // A child sampled between the fork and the exec still shows the store's own arguments.
+      const strange = children.filter(({ args }) => args !== "/usr/bin/security -i" && args !== `${exe} churn ${keychain}`)
+      // One that has ended and is not reaped has no arguments left to read, and
+      // ps on macOS prints one of these in their place: `<defunct>` for a zombie,
+      // or the name alone in parentheses. Any other text is reported.
+      const unread = ["(security)", "(store)", "<defunct>"]
+      const ended = ({ args }) => unread.includes(args)
+      const others = strange.filter((child) => !ended(child))
+      const spelled = (list) => [...new Set(list.map(({ stat, args }) => `${stat} ${args}`))].join(" | ")
+      console.log(`      ${started.length} samples of security -i; left out as ended: ${spelled(strange.filter(ended)) || "none"}`)
+      check(
+        "credential-keychain: the only argument list the store starts is /usr/bin/security -i",
+        watched.status === 0 && started.length > 0 && others.length === 0,
+        `${shown(watched)}\n${started.length} seen; others: ${spelled(others)}`
+      )
+      const leaked = rows.filter((row) => row.includes("hunter2") || row.includes(Buffer.from("hunter2").toString("base64")))
+      check("credential-keychain: no process's arguments hold the secret", rows.length > 0 && leaked.length === 0, leaked.join("\n"))
+
+      // Over ssh the tool answers 36 at once; in a session with a window server
+      // it may wait on a dialog until the store's deadline. Neither is "not found".
+      const locked = security("lock-keychain", keychain)
+      const refused = store("get")
+      console.log(`      locked, the store answers: ${refused.stdout.trim()}`)
+      check(
+        "credential-keychain: a locked keychain is an error and not a missing secret",
+        locked.status === 0 && /^get STORE: (the Keychain is locked|\/usr\/bin\/security did not finish: status -3)\n$/.test(refused.stdout),
+        `${shown(locked)}\n${shown(refused)}`
+      )
+      const unlocked = security("unlock-keychain", "-p", "throwaway", keychain)
+      const again = store("get")
+      check("credential-keychain: unlocked, the secret is there again", unlocked.status === 0 && again.stdout.startsWith("get second: "), shown(again))
+      const dropped = security("delete-generic-password", "-s", service, "-a", "alice", keychain)
+      const gone = store("get")
+      check(
+        "credential-keychain: an item deleted behind the store's back is not found",
+        dropped.status === 0 && gone.stdout.startsWith("get NOT_FOUND: "),
+        `${shown(dropped)}\n${shown(gone)}`
+      )
+    } finally {
+      security("delete-keychain", keychain)
+      fs.rmSync(home, { recursive: true, force: true })
+    }
   }
 }
 
