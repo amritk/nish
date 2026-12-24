@@ -493,17 +493,21 @@ owner's symbol`.
 method signature and a constructor in `structs.ts`, and a generic method's
 instantiation in `generics.ts`. Every later step (the package prefix, an
 instantiation's suffix, an arrow's name) works on the symbol these mint.
-To find a missed site, a build that interned every declared struct's symbol as
-`pq$.<name>` compiled itself and ran `node tests/run.js link`. 14 checks
-failed, each because it looks for a member's or a struct's bare name in the
-IR, and all 14 pass once the prefix is stripped from what that build writes.
+The sites were enumerated from the source. A build that interned every declared
+struct's symbol as `pq$.<name>` then compiled itself and ran
+`node tests/run.js link`. 14 checks failed, each because it looks for a
+member's or a struct's bare name in the IR, and all 14 pass once the prefix is
+stripped from what that build writes. That run cannot by itself show a missed
+site: one that still minted from the source name would give a member's `define`
+and its calls the same unprefixed name, and they would link.
 
 **S3d: qualify a clashing private class or interface.** A private class or
 interface whose source name clashes across same-prefix peers, under
 `--strict-exports`, gets `<package prefix><module qualifier>$.<name>`, and its
 instantiations `a$.Box$i32`. One predicate decides it, the way
 `qualifiesClashing` does for functions, but earlier: a struct's symbol and
-its members' symbols are minted in pass 1 (`src/checker/structs.ts:1239`, `:1335`), so
+its members' symbols are minted in pass 1 (`src/checker/structs.ts:1308`,
+`:1350`, `:1687`), so
 S1's placement (`qualifyClashingSymbols`, `src/driver/compilation.ts:1899`, before
 `bindImports`) is too late for them. The decision runs once every module has
 declared its class and interface names (`declareNames`, pass 1a) and before
