@@ -7761,6 +7761,9 @@ if (dealtHere("diagnostics")) {
     speed.status === 0 && (!has("llvm-dwarfdump") || symbols.includes("dbg_main.ts")),
     speed.stderr + symbols.slice(0, 500)
   )
+  if (!has("llvm-dwarfdump")) {
+    skip("-g --link (speed profile): the line table names its source: llvm-dwarfdump not found")
+  }
 }
 
 // ---- WP15 §8: the `performance` diagnostic class -----------------------------------
@@ -12835,6 +12838,9 @@ if (dealtHere("selfHosting")) {
         hasDwarf,
       `${withG.status}: ${withG.stdout}${withG.stderr}${dwarf ? dwarf.stdout.slice(0, 400) : ""}`
     )
+    if (!HAS_LLVM_DWARFDUMP) {
+      skip("the self-hosted compiler: -g names a compile unit: llvm-dwarfdump not found")
+    }
 
     // stage1 answers `--version` itself: `src/driver/branding.ts` carries the
     // version as a constant because stage1 cannot read `package.json`, so
@@ -13597,6 +13603,15 @@ if (dealtHere("cryptoBench")) {
     for (const line of `${v.stdout}${v.stderr}`.split("\n")) {
       if (line.startsWith("note: ") || / unproved \(/.test(line) || / did not run /.test(line)) {
         console.log(`      ${line}`)
+      }
+      // Off CI's runner a twin or a proof this machine could not run is passed
+      // over above, so it is a skip and not only a note. `rust-soft` is the one
+      // proof CI does not demand either.
+      if (
+        !strict &&
+        (/ did not run |: skipped \(needs loopback\)$/.test(line) || (/ unproved \(/.test(line) && !line.includes(" rust-soft: ")))
+      ) {
+        skip(`crypto-bench: ${line}`)
       }
     }
     // --validate fails, not only passes: a copy of the curves family, read
@@ -57519,9 +57534,9 @@ if (selects("ci-scope", "ci.yml")) {
       testSteps
         .filter((st) => /if: matrix\.shard == 1\b/.test(st))
         .every((st) => {
-          // Or a section a receipt left to CI, whose step comes with it.
+          // Or the sections a receipt left to CI, whose step comes with them.
           const [, when = ""] = /if: matrix\.shard == 1 && (.*)\n/.exec(st) ?? []
-          return when.replace(/^\((.*) \|\| contains\(fromJSON\(needs\.scope\.outputs\.rest\), '[\w-]+'\)\)$/, "$1") === wholeSuite
+          return when.replace(/^\((.*?)(?: \|\| contains\(fromJSON\(needs\.scope\.outputs\.rest\), '[\w-]+'\))+\)$/, "$1") === wholeSuite
         }),
     JSON.stringify(focusRuns)
   )
@@ -58109,7 +58124,11 @@ if (selects("ci-receipt", "ci.yml")) {
     [line(receipt({ rest: ["--shard"] })), garbled],
     [{ head: "release/next" }, "this is the Release PR"],
     [{ labels: ["ci:full"] }, "ci:full asks for everything"],
+    [{ labels: ["other", "CI:Full"] }, "ci:full asks for everything"],
+    [{ labels: [" ci:full "] }, "ci:full asks for everything"],
     [{ mode: "full" }, "ci:full asks for everything"],
+    [{ mode: "FULL" }, "ci:full asks for everything"],
+    [{ mode: " full " }, "ci:full asks for everything"],
     [{ headRepo: "someone/r" }, "the pull request is a fork's"],
     [{ headRepo: "" }, "the pull request is a fork's"],
     [{ repo: "", headRepo: "" }, "the pull request is a fork's"],
@@ -58140,15 +58159,35 @@ if (selects("ci-receipt", "ci.yml")) {
     return got.rest === null && got.note === `receipt ignored: ${why}` ? [] : [`${why}: ${JSON.stringify(got)}`]
   })
   check(`ci-receipt: each of ${refusals.length} receipts that must not count is ignored, for its own reason`, unrefused.length === 0, unrefused.join("\n"))
+  // Written out, not read from the export, so an entry it loses is a failure.
   const runningFiles = [
     "scripts/ci-local.mjs",
     "scripts/ci-scope.mjs",
+    "scripts/ci-test-summary.mjs",
+    "scripts/fetch-seed.sh",
     ".github/workflows/ci.yml",
-    "tests/pool.js",
-    "tests/self/seed.js",
+    ".github/actions/**",
+    ".github/apt-mirror.sh",
     "package.json",
-    ".github/actions/compiler-cache/action.yml",
+    "package-lock.json",
+    "tests/suite/harness.js",
+    "tests/pool.js",
+    "tests/link-results.js",
+    "tests/shard-costs.json",
+    "tests/allow-panics.js",
+    "tests/stdio.js",
+    "tests/suite-source.js",
+    "tests/typecheck.js",
+    "tests/verify-memo.js",
+    "tests/self/compiler-cache.js",
+    "tests/self/corpus.js",
+    "tests/self/seed.js",
   ]
+  check(
+    "ci-receipt: RECEIPT_VOIDS is the list of files the suite's own running depends on",
+    same(ciScope.RECEIPT_VOIDS, runningFiles),
+    `${ciScope.RECEIPT_VOIDS.join("\n")}\n\nwant\n${runningFiles.join("\n")}`
+  )
   const platformFiles = ciScope.PLATFORM_LANES.map((name) => {
     const { pullRequestPaths, jobs } = ciScope.LANES.find((l) => l.name === name)
     return [pullRequestPaths[0].replace("**", "x.ts").replace("*", "x"), jobs[0]]
@@ -58161,7 +58200,9 @@ if (selects("ci-receipt", "ci.yml")) {
       })
     )
   const covered = voidedWrongly([
-    ...runningFiles.map((p) => [p, `the change touches ${p}, which the suite's own running depends on`]),
+    ...runningFiles
+      .map((p) => p.replace("actions/**", "actions/compiler-cache/action.yml"))
+      .map((p) => [p, `the change touches ${p}, which the suite's own running depends on`]),
     ...platformFiles.map(([p]) => [p, `the change touches ${p}, a file of the platform job`]),
   ])
   const suiteVoid = voidedWrongly([["tests/run.js", "the change touches tests/run.js, which holds the suite's harness beside its sections"]])
@@ -58198,6 +58239,14 @@ if (selects("ci-receipt", "ci.yml")) {
     [
       [true, false, [...many, "sandbox"]],
       { shards: [1, 4], filters: { s1: ["sandbox", ...many.slice(0, 9)].join(" "), s4: "n9 n10 n11" }, focus: ["sandbox", ...many].join(" ") },
+    ],
+    [
+      [true, false, [...many, "host-datagram-e2e", "realtime-bench"]],
+      {
+        shards: [1, 4],
+        filters: { s1: ["host-datagram-e2e", "realtime-bench", ...many.slice(0, 8)].join(" "), s4: "n8 n9 n10 n11" },
+        focus: ["host-datagram-e2e", "realtime-bench", ...many].join(" "),
+      },
     ],
     [[true, true, null], { shards: [1, 2, 3, 4, 5, 6, 7, 8, 9], filters: {}, focus: "" }],
     [["focus", false, null], { shards: [1], filters: { s1: ciScope.FOCUS.join(" ") }, focus: ciScope.FOCUS.join(" ") }],
@@ -58296,7 +58345,17 @@ if (selects("ci-receipt", "ci.yml")) {
   const alone = steps.filter((s) => s.shard !== null).map((s) => s.name)
   const known = Object.keys(ciLocal.SHARD_STEPS)
   const conditioned = [...workflow.matchAll(/contains\(fromJSON\(needs\.scope\.outputs\.rest\), '([\w-]+)'\)/g)].map((m) => m[1])
+  // The sections that open the playground's Playwright: each needs both of the
+  // steps that install it, wherever it is dealt.
+  const browserSections = ["playground", "host-datagram-e2e", "realtime-bench"]
+  const browserSteps = ["Install the playground's dependencies", "Install Chromium for the playground's page checks"]
   const stepProblems = [
+    ...browserSteps.flatMap((name) => {
+      const at = workflow.indexOf(`      - name: ${name}\n`)
+      const condition = at < 0 ? "" : /^ {8}if: (.*)$/m.exec(workflow.slice(at))[1]
+      return browserSections.filter((n) => !condition.includes(`.rest), '${n}')`)).map((n) => `"${name}" does not run for ${n}`)
+    }),
+    ...(ciScope.SHARD_ONE_SECTIONS.length <= 10 ? [] : ["shard 1 cannot hold every section with a step there"]),
     ...alone.filter((n) => !known.includes(n)).map((n) => `SHARD_STEPS lacks "${n}"`),
     ...known.filter((n) => !alone.includes(n)).map((n) => `SHARD_STEPS has "${n}", no step of one shard in ci.yml`),
     ...steps.filter((s) => s.run === null && ![undefined, "ci"].includes(ciLocal.SHARD_STEPS[s.name])).map((s) => `"${s.name}" has no script`),
@@ -58360,6 +58419,21 @@ if (selects("ci-receipt", "ci.yml")) {
     sites.filter((s) => !clangless.includes(s.says)).flatMap((s) => unnamed(s).map((at) => `${s.says}: ${at}`)).join("\n")
   )
 
+  // A tool the suite looks for and does without in silence would leave a receipt
+  // for checks nobody ran, so each is one ci:local demands or one whose absence
+  // is a counted skip at every place that asks.
+  const skippedWithout = ["gdb","lldb","jq","curl","h2load","valgrind","pgrep","size","taskset","unshare","llvm-dwarfdump","llvm-tli-checker","llvm-size","llvm-profdata","llvm-objcopy"]
+  const toolGroups = suite.flatMap(({ text }) => [
+    ...[...text.matchAll(/(?<![.\w])has\("([^"]+)"\)/g)].map((m) => [m[1]]),
+    ...[...text.matchAll(/\[((?:"[^"]+"(?:, )?)+)\]\.find\((?:has|\((\w+)\) => has\(\2\))\)/g)].map((m) => JSON.parse(`[${m[1]}]`)),
+  ])
+  const unsettled = [...new Set(toolGroups.filter((g) => !g.some((t) => ciLocal.NEEDED_TOOLS.includes(t) || skippedWithout.includes(t))).map((g) => g.join(" or ")))]
+  check(
+    `ci-receipt: each of the ${toolGroups.length} places the suite looks for a tool by name is one ci:local demands or one that skips`,
+    toolGroups.length > 0 && unsettled.length === 0,
+    unsettled.join("\n")
+  )
+
   // The command in a repository of its own, on a suite of a few sections that
   // skips through this file's own `skip`. What it was asked ends in "local"
   // only when a suite it started would inherit neither CI's variable nor the
@@ -58416,7 +58490,7 @@ process.exitCode = stub === "fails" || stub === "crashes" ? 1 : 0
           npm test -- --seed build/seed/bin/nish --shard "$SHARD/9" --link-results "$RUNNER_TEMP/r" --delegate-bench-timing | tee "$RUNNER_TEMP/test.log"
 ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TEMP/test.log"`)}${step("The CRC-32 benchmark answers the same on both paths", 1, 'run: test "$STUB" != bench')}${step("Upload the Windows executables", 3, "uses: actions/upload")}`
   write(".github/workflows/ci.yml", `${stubWorkflow}  after:\n    steps: []\n`)
-  write("scripts/fetch-seed.sh", 'test "$STUB" != seedless\n')
+  write("scripts/fetch-seed.sh", 'test "$STUB" != seedless && test "$1" = --force\n')
   write("package.json", JSON.stringify({ private: true, type: "module", engines: { node: ">=22.18.0" }, scripts: { test: "node tests/run.js" } }))
   write(".gitignore", "node_modules\n")
   for (const file of ["ci-local.mjs", "ci-scope.mjs"]) {
@@ -58430,14 +58504,14 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
   git("add", ".")
   git("commit", "--quiet", "-m", "chore: base")
   git("push", "--quiet", "origin", "main")
-  const runLocal = (stub) => {
+  const runLocal = (stub, changes = {}) => {
     fs.rmSync(asked, { force: true })
     const { WASI_SYSROOT: _, ...env } = gitEnv
     const ran = spawnSync(process.execPath, [path.join(repo, "scripts", "ci-local.mjs")], {
       cwd: repo,
       encoding: "utf8",
       timeout: 120000,
-      env: { ...env, STUB: stub, GITHUB_ACTIONS: "true" },
+      env: { ...env, STUB: stub, GITHUB_ACTIONS: "true", ...changes },
     })
     return {
       status: ran.status,
@@ -58448,7 +58522,7 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
   }
   const subject = "fix(cli): a change"
   /** Commits one file on a new branch, runs the command there, and says what is not as wanted. */
-  const local = (branch, { file = "src/x.ts", text = branch, message = subject, stub = "", before, want, says, rest, runs }) => {
+  const local = (branch, { file = "src/x.ts", text = branch, message = subject, stub = "", env = {}, before, want, says, rest, runs }) => {
     git("checkout", "--quiet", "--force", "-B", branch, "origin/main")
     write(file, text)
     git("add", ".")
@@ -58456,7 +58530,7 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
     before?.()
     const parent = git("rev-parse", "HEAD~0^@")
     const ofTree = git("rev-parse", "HEAD^{tree}")
-    const got = runLocal(stub)
+    const got = runLocal(stub, env)
     const read = ciScope.parseReceipt(got.message)
     const wanted = rest === undefined ? null : { tree: ofTree, node: Number(process.versions.node.split(".")[0]), rest }
     const wrong = [
@@ -58473,60 +58547,116 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
   }
   const suiteRun = "--seed build/seed/bin/nish --delegate-bench-timing"
   const old = receipt({ rest: ["simd"] })
-  const wrote = [
-    ...local("whole", { want: 0, says: "wrote to the last commit: Checked-Locally: v1 tree=", rest: [], runs: [`${suiteRun} | /usr | local`] }),
-    ...(() => {
-      const again = runLocal("")
-      return again.status === 0 && again.said.includes("already carries a receipt") && again.asked.length === 0 ? [] : [`again: ${again.said}`]
-    })(),
-    ...local("tools", { stub: "tools", want: 0, says: "left to CI: compact\n  gdb is not installed\nleft to CI: wine\n  wine is not installed", rest: ["compact", "wine"] }),
-    ...local("scalar", { stub: "scalar", want: 0, says: 'left to CI: simd\n  the step "The AVX2 path ran" did not pass here', rest: ["simd"] }),
-    ...local("focused", { file: ".github/dependabot.yml", stub: "scalar", want: 0, says: "wrote to", rest: [], runs: ciScope.FOCUS.map((f) => `${suiteRun} ${f} | /usr | local`) }),
-    ...local("stale", { message: `${subject}\n\nIts prose.\n\nRefs: y\n${old}\nTests: z`, want: 0, says: "wrote to", rest: [] }),
-  ]
-  const kept = git("log", "-1", "--format=%B")
-  if (!kept.startsWith(`${subject}\n\nIts prose.\n\nRefs: y\nTests: z\nChecked-Locally: v1 `)) {
-    wrote.push(`stale: the message became\n${kept}`)
+  // CI's runner has to qualify, so there the cases run and say what it lacks.
+  const lacks = process.env.GITHUB_ACTIONS === "true" ? null : ciLocal.machineLacks()
+  if (lacks !== null) {
+    skip(`ci-receipt: ci:local on a suite of its own: ${lacks}`)
+  } else {
+    const wrote = [
+      ...local("whole", { want: 0, says: "wrote to the last commit: Checked-Locally: v1 tree=", rest: [], runs: [`${suiteRun} | /usr | local`] }),
+      ...(() => {
+        const again = runLocal("")
+        return again.status === 0 && again.said.includes("already carries a receipt") && again.asked.length === 0 ? [] : [`again: ${again.said}`]
+      })(),
+      ...local("tools", { stub: "tools", want: 0, says: "left to CI: compact\n  gdb is not installed\nleft to CI: wine\n  wine is not installed", rest: ["compact", "wine"] }),
+      ...local("scalar", { stub: "scalar", want: 0, says: 'left to CI: simd\n  the step "The AVX2 path ran" did not pass here', rest: ["simd"] }),
+      ...local("focused", { file: ".github/dependabot.yml", stub: "scalar", want: 0, says: "wrote to", rest: [], runs: ciScope.FOCUS.map((f) => `${suiteRun} ${f} | /usr | local`) }),
+      ...local("stale", { message: `${subject}\n\nIts prose.\n\nRefs: y\n${old}\nTests: z`, want: 0, says: "wrote to", rest: [] }),
+    ]
+    const kept = git("log", "-1", "--format=%B")
+    if (!kept.startsWith(`${subject}\n\nIts prose.\n\nRefs: y\nTests: z\nChecked-Locally: v1 `)) {
+      wrote.push(`stale: the message became\n${kept}`)
+    }
+    check("ci-receipt: ci:local runs what CI would, amends the last commit with one trailer, and names each section that skipped", wrote.length === 0, wrote.join("\n"))
+    const hook = path.join(repo, ".git", "hooks", "pre-commit")
+    const exclude = path.join(repo, ".git", "info", "exclude")
+    // Every tool the command needs but one.
+    const fewer = path.join(scratch, "bin")
+    fs.mkdirSync(fewer)
+    for (const tool of ["bash", "sh", "git", "which", "sudo", ...ciLocal.NEEDED_TOOLS]) {
+      const at = spawnSync("which", [tool], { encoding: "utf8" }).stdout.trim()
+      if (at !== "" && tool !== "setpriv") {
+        fs.symlinkSync(at, path.join(fewer, tool))
+      }
+    }
+    const none = [
+      ...local("fails", { stub: "fails", want: 1, says: "failed: no receipt" }),
+      ...local("crashes", { stub: "crashes", want: 1, says: "failed: no receipt" }),
+      ...local("empty", { stub: "empty", want: 1, says: "failed: no receipt" }),
+      ...local("bench", { stub: "bench", want: 1, says: 'step "The CRC-32 benchmark answers the same on both paths" failed: no receipt' }),
+      ...local("nameless", { stub: "nameless", want: 1, says: "no section is known for this skip, so CI could not be left to run it: nobody's" }),
+      ...local("miscounts", { stub: "miscounts", want: 1, says: "the suite skipped 1 time(s) and reported 0" }),
+      ...local("lots", { stub: "lots", want: 1, says: `${lots.length} sections skipped something, more than` }),
+      ...local("seedless", { stub: "seedless", want: 1, says: "fetched no seed", runs: [] }),
+      ...local("moves", { stub: "moves", want: 2, says: "the branch moved while its tests ran" }),
+      ...local("dirty", { before: () => write("loose.txt", "x"), want: 2, says: "the working tree is not clean", runs: [] }),
+      ...(fs.rmSync(path.join(repo, "loose.txt")), []),
+      ...local("unshown", {
+        before: () => {
+          git("config", "status.showUntrackedFiles", "no")
+          write("loose.txt", "x")
+        },
+        want: 2,
+        says: "Commit or remove:\n  loose.txt",
+        runs: [],
+      }),
+      ...(git("config", "--unset", "status.showUntrackedFiles"), fs.rmSync(path.join(repo, "loose.txt")), []),
+      ...local("excluded", {
+        before: () => {
+          fs.writeFileSync(exclude, "loose.txt\n")
+          write("loose.txt", "x")
+        },
+        want: 2,
+        says: "Commit or remove:\n  loose.txt",
+        runs: [],
+      }),
+      ...(fs.rmSync(exclude), fs.rmSync(path.join(repo, "loose.txt")), []),
+      ...["assume-unchanged", "skip-worktree"].flatMap((flag) => {
+        const before = () => {
+          git("update-index", `--${flag}`, "src/x.ts")
+          write("src/x.ts", "not what was committed")
+        }
+        const wrong = local(flag, { before, want: 2, says: "Commit or remove:\n  src/x.ts", runs: [] })
+        git("update-index", `--no-${flag}`, "src/x.ts")
+        return wrong
+      }),
+      ...[["platform", "darwin"], ["arch", "arm64"]].flatMap(([key, value]) =>
+        local(value, {
+          env: {
+            NODE_OPTIONS: `--import data:text/javascript,${encodeURIComponent(`Object.defineProperty(process, "${key}", { value: "${value}" })`)}`,
+          },
+          want: 2,
+          says: "CI's `test` job runs on linux-x64, and this is ",
+          runs: [],
+        })
+      ),
+      ...local("toolless", { env: { PATH: fewer }, want: 2, says: "without setpriv, not on the PATH here", runs: [] }),
+      ...local("pushed", { before: () => git("push", "--quiet", "origin", "pushed"), want: 2, says: "already pushed", runs: [] }),
+      ...local("voided", { file: "tests/pool.js", want: 2, says: "CI ignores a receipt for this branch: the change touches tests/pool.js", runs: [] }),
+      ...local("release/next", { want: 2, says: "the Release PR", runs: [] }),
+      ...local("plans", { file: ".claude/plans/x.plan.md", want: 0, says: "CI runs no `test` shard for this change", runs: [] }),
+      ...local("node", { file: "package.json", text: JSON.stringify({ engines: { node: ">=99.0.0" } }), want: 2, says: "is older than package.json's engines allows (>=99.0.0)", runs: [] }),
+      ...local("rootless", {
+        before: () => git("reset", "--quiet", "--hard", git("commit-tree", "HEAD^{tree}", "-m", subject)),
+        want: 2,
+        says: "git fetch --unshallow origin",
+        runs: [],
+      }),
+      ...local("hooked", {
+        before: () => fs.writeFileSync(hook, "#!/bin/sh\necho x > hooked.txt\ngit add hooked.txt\n", { mode: 0o755 }),
+        want: 1,
+        says: "a commit hook changed the tree",
+        message: `${subject}\n\n${old}`,
+      }),
+    ]
+    fs.rmSync(hook)
+    git("checkout", "--quiet", "--force", "main")
+    write(".github/workflows/ci.yml", `${stubWorkflow}${step("A step nobody listed", 2, "run: true")}`)
+    git("commit", "--quiet", "-am", "ci: a step")
+    git("push", "--quiet", "origin", "main")
+    none.push(...local("unlisted", { want: 1, says: 'does not know ci.yml\'s step "A step nobody listed"' }))
+    check("ci-receipt: ci:local writes no receipt for a failed run, a skip CI could not take over, or a branch CI would ignore it on", none.length === 0, none.join("\n"))
   }
-  check("ci-receipt: ci:local runs what CI would, amends the last commit with one trailer, and names each section that skipped", wrote.length === 0, wrote.join("\n"))
-  const hook = path.join(repo, ".git", "hooks", "pre-commit")
-  const none = [
-    ...local("fails", { stub: "fails", want: 1, says: "failed: no receipt" }),
-    ...local("crashes", { stub: "crashes", want: 1, says: "failed: no receipt" }),
-    ...local("empty", { stub: "empty", want: 1, says: "failed: no receipt" }),
-    ...local("bench", { stub: "bench", want: 1, says: 'step "The CRC-32 benchmark answers the same on both paths" failed: no receipt' }),
-    ...local("nameless", { stub: "nameless", want: 1, says: "no section is known for this skip, so CI could not be left to run it: nobody's" }),
-    ...local("miscounts", { stub: "miscounts", want: 1, says: "the suite skipped 1 time(s) and reported 0" }),
-    ...local("lots", { stub: "lots", want: 1, says: `${lots.length} sections skipped something, more than` }),
-    ...local("seedless", { stub: "seedless", want: 1, says: "fetched no seed", runs: [] }),
-    ...local("moves", { stub: "moves", want: 2, says: "the branch moved while its tests ran" }),
-    ...local("dirty", { before: () => write("loose.txt", "x"), want: 2, says: "the working tree is not clean", runs: [] }),
-    ...(fs.rmSync(path.join(repo, "loose.txt")), []),
-    ...local("pushed", { before: () => git("push", "--quiet", "origin", "pushed"), want: 2, says: "already pushed", runs: [] }),
-    ...local("voided", { file: "tests/pool.js", want: 2, says: "CI ignores a receipt for this branch: the change touches tests/pool.js", runs: [] }),
-    ...local("release/next", { want: 2, says: "the Release PR", runs: [] }),
-    ...local("plans", { file: ".claude/plans/x.plan.md", want: 0, says: "CI runs no `test` shard for this change", runs: [] }),
-    ...local("node", { file: "package.json", text: JSON.stringify({ engines: { node: ">=99.0.0" } }), want: 2, says: "is older than package.json's engines allows (>=99.0.0)", runs: [] }),
-    ...local("rootless", {
-      before: () => git("reset", "--quiet", "--hard", git("commit-tree", "HEAD^{tree}", "-m", subject)),
-      want: 2,
-      says: "git fetch --unshallow origin",
-      runs: [],
-    }),
-    ...local("hooked", {
-      before: () => fs.writeFileSync(hook, "#!/bin/sh\necho x > hooked.txt\ngit add hooked.txt\n", { mode: 0o755 }),
-      want: 1,
-      says: "a commit hook changed the tree",
-      message: `${subject}\n\n${old}`,
-    }),
-  ]
-  fs.rmSync(hook)
-  git("checkout", "--quiet", "--force", "main")
-  write(".github/workflows/ci.yml", `${stubWorkflow}${step("A step nobody listed", 2, "run: true")}`)
-  git("commit", "--quiet", "-am", "ci: a step")
-  git("push", "--quiet", "origin", "main")
-  none.push(...local("unlisted", { want: 1, says: 'does not know ci.yml\'s step "A step nobody listed"' }))
-  check("ci-receipt: ci:local writes no receipt for a failed run, a skip CI could not take over, or a branch CI would ignore it on", none.length === 0, none.join("\n"))
 
   fs.rmSync(scratch, { recursive: true, force: true })
 }

@@ -398,22 +398,35 @@ Checked-Locally: v1 tree=<git tree of the commit> node=<major> tests=all rest=<n
 
 `rest` names every section that skipped something, for a tool the machine lacks
 or another Node version. The command prints each one with its reason, so the
-missing tool can be installed and the run repeated. A failed check, a failed
-step, or a skip no section answers for writes no receipt. Exit 0 is a receipt
-written or none needed, 1 a failed check, 2 a branch in no state to be checked.
+missing tool can be installed and the run repeated. A step that looks for one
+section's lines and does not find them here, as `The AVX2 path ran` does, puts
+that section in `rest` too. A failed check, any other failed step, or a skip no
+section answers for writes no receipt. Exit 0 is a receipt written or none
+needed, 1 a failed check, 2 a branch or a machine in no state to be checked.
+
+**The tree and the machine.** The suite passes over some checks without a skip
+where the platform, a tool or the account cannot do them, so `rest` would not
+name them. The command therefore refuses to start unless it is on linux-x64 with
+every tool of `NEEDED_TOOLS` in `scripts/ci-local.mjs` on the `PATH`, a CPU with
+AVX2 and BMI2, and root or passwordless `sudo`. It fetches the latest seed
+whatever `build/seed` holds. It also refuses a working tree with anything the
+last commit lacks, files that this clone's own git settings hide from
+`git status` included; what the repository's `.gitignore` files name is not
+looked at.
 
 **What a receipt covers.** Only the `test` shards, for a change to any file the
 refusals below do not name, `src/` and `runtime/` included. Every other job
-runs as `scope` selects it. With `rest=none` no `test` job is created. Otherwise
-CI runs only the sections in `rest`, ten to a machine: `simd` on shard 2 and
+runs as `scope` selects it. With `rest=none` no `test` job is created, unless
+`windows-native` runs, which leaves shard 3 to link its programs. Otherwise CI
+runs only the sections in `rest`, ten to a machine: `simd` on shard 2 and
 `windows` on shard 3, beside the steps that read them, and the others from shard
 1. A section that skips in CI too is no failure there. Shard 3 also runs the
 `windows` section whenever `windows-native` runs, which needs the programs it
 links, and the first shard that runs saves the compiler other jobs restore; with
 none, those jobs build it. `ci-gate` expects `test` to be skipped only when
 `scope` accepted a receipt that leaves nothing, and still fails on any other
-missing job. A receipt speaks for the branch, not for its merge with `main`,
-and any commit after it voids it.
+missing job. A receipt speaks for the branch, not for its merge with `main`, and
+any commit after it voids it.
 
 **Who.** The repository variable `NISH_RECEIPT_LOGINS` (Settings → Secrets and
 variables → Actions → Variables) is a comma-separated list of GitHub logins,

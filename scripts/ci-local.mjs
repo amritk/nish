@@ -11,16 +11,18 @@
 //   Checked-Locally: v1 tree=<tree> node=<major> tests=all rest=<names|none>
 //
 // A section that skipped anything here, for a tool this machine lacks or
-// another Node version, is named in `rest`, and CI runs that section. Any
-// failure writes no receipt. docs/wp10-ci.md, "A receipt for checks already
-// run", has the rules the `scope` job accepts one by.
+// another Node version, is named in `rest`, and CI runs that section. So is
+// one whose lines a step of its own did not find here. Any other failure writes
+// no receipt. docs/wp10-ci.md, "A receipt for checks already run", has the
+// rules the `scope` job accepts one by.
 //
 // The commands are read from `.github/workflows/ci.yml` rather than repeated
 // here, so a flag or a step added there is run here too.
 //
 // Exit 0 when the receipt is written or the branch needs none, 1 when a check
 // failed or a skip has no section CI could run, 2 when the branch is in no
-// state to be checked (a dirty tree, a pushed commit, a file no receipt covers).
+// state to be checked (a dirty tree, a pushed commit, a file no receipt covers)
+// or this machine is not one that can stand for CI's.
 import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -351,6 +353,84 @@ const git = (root, args, input) => {
 }
 
 /**
+ * What the working tree holds that the last commit does not. Asked past the
+ * settings of this clone that hide it from `git status`: whether untracked files
+ * are shown, the ignore rules outside the repository's own, and the index flags
+ * that stop git looking at a file.
+ *
+ * @param {string} root the repository's root
+ * @returns {string[]} the paths, each once
+ */
+const looseFiles = (root) => {
+  const lines = (args, keep = (l) => l) => git(root, args).split("\n").filter(Boolean).flatMap(keep)
+  return [
+    ...new Set([
+      ...lines(
+        [
+          "-c",
+          "core.fileMode=true",
+          "status",
+          "--porcelain",
+          "--untracked-files=no",
+          "--ignore-submodules=none",
+        ],
+        (l) => l.slice(3)
+      ),
+      ...lines(["ls-files", "--others", "--exclude-per-directory=.gitignore"]),
+      // A lower-case tag is assume-unchanged, and S is skip-worktree.
+      ...lines(["ls-files", "-v"], (l) => (/^(?:[a-z]|S) /.test(l) ? [l.slice(2)] : [])),
+    ]),
+  ]
+}
+
+/**
+ * The tools whose absence the suite passes over in silence somewhere, beside
+ * the LLVM ones most of it needs: a machine without one would earn a receipt for
+ * checks it never made. A tool whose every absence is a counted skip is not
+ * here, since its sections go in `rest`. `node tests/run.js ci-receipt` fails
+ * on a tool the suite looks for that neither list has.
+ */
+export const NEEDED_TOOLS = [
+  "clang",
+  "llc",
+  "llvm-as",
+  "llvm-link",
+  "llvm-nm",
+  "opt",
+  "ld.lld",
+  "wasm-ld",
+  "prlimit",
+  "script",
+  "setpriv",
+]
+
+/**
+ * Why this machine cannot stand for the runner the `test` job has.
+ *
+ * The suite leaves out what another platform, CPU or account cannot do, mostly
+ * without a skip, so nothing but the machine itself says what was not checked.
+ *
+ * @returns {string | null} the reason, or null when it can
+ */
+export const machineLacks = () => {
+  if (process.platform !== "linux" || process.arch !== "x64") {
+    return `CI's \`test\` job runs on linux-x64, and this is ${process.platform}-${process.arch}`
+  }
+  const absent = NEEDED_TOOLS.filter((tool) => spawnSync("which", [tool]).status !== 0)
+  if (absent.length > 0) {
+    return `the suite passes over checks in silence without ${absent.join(", ")}, not on the PATH here`
+  }
+  const flags = /^flags\s*:(.*)$/m.exec(fs.readFileSync("/proc/cpuinfo", "utf8"))?.[1].split(" ") ?? []
+  if (!flags.includes("avx2") || !flags.includes("bmi2")) {
+    return "the suite passes over the AVX2 kernels in silence, and this CPU has no AVX2 and BMI2"
+  }
+  if (process.getuid() !== 0 && spawnSync("sudo", ["-n", "true"]).status !== 0) {
+    return "the suite passes over the checks on another user's files in silence without root or passwordless sudo"
+  }
+  return null
+}
+
+/**
  * The commit to check, once nothing about the branch rules a receipt out.
  *
  * @param {string} root the repository's root
@@ -358,8 +438,12 @@ const git = (root, args, input) => {
  *   tree is dirty or the commit is pushed
  */
 const unpushedHead = (root) => {
-  if (git(root, ["status", "--porcelain"]) !== "") {
-    throw new Stop("the working tree is not clean: commit or remove what `git status` lists first", 2)
+  const loose = looseFiles(root)
+  if (loose.length > 0) {
+    throw new Stop(
+      `the working tree is not clean, and the suite would read what no commit has. Commit or remove:\n  ${loose.slice(0, 20).join("\n  ")}`,
+      2
+    )
   }
   const head = git(root, ["rev-parse", "HEAD"]).trim()
   const branch = git(root, ["rev-parse", "--abbrev-ref", "HEAD"]).trim()
@@ -548,6 +632,10 @@ const checkBranch = async (root) => {
   if (voided !== null) {
     throw new Stop(`CI ignores a receipt for this branch: ${voided}. Push it, and CI runs its tests`, 2)
   }
+  const lacks = machineLacks()
+  if (lacks !== null) {
+    throw new Stop(`${lacks}. No receipt: push the branch, and CI runs its tests`, 2)
+  }
   const message = git(root, ["log", "-1", "--format=%B"])
   const old = parseReceipt(message)
   if (old?.tree === tree && old.rest.length === 0) {
@@ -565,8 +653,12 @@ const checkBranch = async (root) => {
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GITHUB_")))
     env.WASI_SYSROOT ??= "/usr"
     env.RUNNER_TEMP = temp
-    // Does nothing when a seed is there, as the job's own step does.
-    if (spawnSync("bash", ["scripts/fetch-seed.sh"], { cwd: root, env, stdio: "inherit" }).status !== 0) {
+    // The job's own step fetches the last release onto a new runner. A seed
+    // already here may be an older one, so it is fetched whatever is there.
+    if (
+      spawnSync("bash", ["scripts/fetch-seed.sh", "--force"], { cwd: root, env, stdio: "inherit" }).status !==
+      0
+    ) {
       throw new Stop("scripts/fetch-seed.sh fetched no seed to build the compiler with: no receipt", 1)
     }
     const rest = new Map()

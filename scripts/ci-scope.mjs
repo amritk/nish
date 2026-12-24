@@ -728,6 +728,13 @@ export const inertFor = (lane, file) =>
     ? !matches(file, lane.control ?? [])
     : matches(file, lane.unread ?? []) || (matches(file, lane.inert) && !matches(file, lane.reads))
 
+/** Whether the NISH_CI_SCOPE variable asks for every lane, however it is cased or padded. */
+const modeFull = (mode) => mode.trim().toLowerCase() === "full"
+
+/** Whether the pull request has the `ci:full` label, however it is cased or padded. */
+const labelledFull = (labels) =>
+  labels.some((l) => typeof l === "string" && l.trim().toLowerCase() === "ci:full")
+
 /**
  * Decides every lane for one change by its read set alone, before a pull
  * request defers anything: the rule `decide` applies, and what the suite
@@ -750,10 +757,10 @@ export const byReadSet = ({ event, head = "", labels = [], mode = "", files, tru
   if (head === "release/next") {
     return all("the Release PR runs every lane", true)
   }
-  if (mode.trim().toLowerCase() === "full") {
+  if (modeFull(mode)) {
     return all("the NISH_CI_SCOPE variable is `full`", true)
   }
-  if (labels.some((l) => typeof l === "string" && l.trim().toLowerCase() === "ci:full")) {
+  if (labelledFull(labels)) {
     return all("the pull request has the `ci:full` label", true)
   }
   if (!Array.isArray(files) || files.length === 0) {
@@ -1179,10 +1186,13 @@ export const RECEIPT_VOIDS = [
   "tests/pool.js",
   "tests/link-results.js",
   "tests/shard-costs.json",
+  "tests/allow-panics.js",
   "tests/stdio.js",
   "tests/suite-source.js",
+  "tests/typecheck.js",
   "tests/verify-memo.js",
   "tests/self/compiler-cache.js",
+  "tests/self/corpus.js",
   "tests/self/seed.js",
 ]
 
@@ -1327,7 +1337,15 @@ const REST_SHARDS = [1, 4, 5, 6, 7, 8, 9]
 export const REST_LIMIT = REST_PER_SHARD * REST_SHARDS.length
 
 /** The sections with a step of their own in shard 1, so they are dealt there first. */
-export const SHARD_ONE_SECTIONS = ["playground", "sandbox", "par_map_vector", "cpu-level", "hardening"]
+export const SHARD_ONE_SECTIONS = [
+  "playground",
+  "host-datagram-e2e",
+  "realtime-bench",
+  "sandbox",
+  "par_map_vector",
+  "cpu-level",
+  "hardening",
+]
 
 /**
  * Whether a receipt stands for this run, with the reason when it does not.
@@ -1368,7 +1386,7 @@ export const judgeReceipt = (input) => {
   if (input.head === "release/next") {
     return refuse("this is the Release PR")
   }
-  if (input.labels.includes("ci:full") || input.mode === "full") {
+  if (labelledFull(input.labels) || modeFull(input.mode)) {
     return refuse("ci:full asks for everything")
   }
   if (!input.repo || input.headRepo !== input.repo) {

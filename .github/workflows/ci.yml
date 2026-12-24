@@ -491,8 +491,9 @@ jobs:
       # The playground's toolchain (YoWASP clang and wasm-ld, pinned by
       # playground/package-lock.json) for tests/run.js's `playground` section,
       # which runs in shard 1 only; without it that section is a counted skip.
+      # `host-datagram-e2e` and `realtime-bench` drive the browser it brings.
       - name: Install the playground's dependencies
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground'))
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground') || contains(fromJSON(needs.scope.outputs.rest), 'host-datagram-e2e') || contains(fromJSON(needs.scope.outputs.rest), 'realtime-bench'))
         run: npm ci --ignore-scripts --prefix playground
 
       # The section's page checks drive the playground in headless Chromium,
@@ -502,7 +503,7 @@ jobs:
       # browsers path follows it, so the install and the Test step share one
       # path through PLAYWRIGHT_BROWSERS_PATH.
       - name: Install Chromium for the playground's page checks
-        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground'))
+        if: matrix.shard == 1 && (needs.scope.outputs.focus == '' || contains(fromJSON(needs.scope.outputs.rest), 'playground') || contains(fromJSON(needs.scope.outputs.rest), 'host-datagram-e2e') || contains(fromJSON(needs.scope.outputs.rest), 'realtime-bench'))
         run: |
           browsers="$RUNNER_TEMP/ms-playwright"
           echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
