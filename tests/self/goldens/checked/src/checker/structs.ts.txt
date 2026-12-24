@@ -35,6 +35,15 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: writesLocalIn$arrow0
@@ -3837,7 +3846,7 @@ function fieldAlign(table: TypeTable, field: FieldInfo, pointer: i32): i32 -> @f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: pointer
   calls: FieldInfo.inline TypeTable.alignWithPointer TypeTable.refOf
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
   pointer field: size=120 writesThrough=false captured=false passedTo=FieldInfo.inline#0
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
@@ -3851,7 +3860,7 @@ function fieldWidth(table: TypeTable, field: FieldInfo, pointer: i32): i32 -> @f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: pointer
   calls: FieldInfo.inline TypeTable.alignWithPointer TypeTable.refOf TypeTable.widthWithPointer fieldAlign nish_panic_overflow roundUpTo
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.widthWithPointer#0 fieldAlign#0 TypeTable.widthWithPointer#0 TypeTable.refOf#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.widthWithPointer#0 fieldAlign#0 TypeTable.widthWithPointer#0 TypeTable.refOf#0
   pointer field: size=120 writesThrough=false captured=false passedTo=FieldInfo.inline#0 fieldAlign#1
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
@@ -3876,14 +3885,14 @@ function isLinkType(ctx: CheckContext, type: i32): boolean -> @isLinkType
 function compactClassOf(ctx: CheckContext, type: i32): string | null -> @compactClassOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: StringSet.has TypeTable.isStruct TypeTable.nameOf TypeTable.stripNull
+  calls: StringSet.has TypeTable.isStruct TypeTable.stripNull TypeTable.symbolOf
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 inner: i32 (const)
   callee +0:17 TypeTable.stripNull -> @TypeTable.stripNull
   callee +1:8 TypeTable.isStruct -> @TypeTable.isStruct
-  local +4:9 name: string (const)
-  callee +4:16 TypeTable.nameOf -> @TypeTable.nameOf
+  local +4:9 symbol: string (const)
+  callee +4:18 TypeTable.symbolOf -> @TypeTable.symbolOf
   callee +5:10 StringSet.has -> @StringSet.has
 function computeLayout(ctx: CheckContext, info: StructInfo): i32 -> @computeLayout [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -3910,7 +3919,7 @@ function narrowedSize(table: TypeTable, info: StructInfo, target: i32, wasm: boo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: target
   calls: fieldAlign fieldWidth isLinkTo nish_panic_overflow roundUpTo
-  pointer table: size=184 writesThrough=false captured=false passedTo=isLinkTo#0 fieldAlign#0 fieldWidth#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=isLinkTo#0 fieldAlign#0 fieldWidth#0
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 pointer: i32 (const)
@@ -3927,7 +3936,7 @@ function narrowedSize(table: TypeTable, info: StructInfo, target: i32, wasm: boo
 function isLinkTo(table: TypeTable, field: FieldInfo, target: i32): boolean -> @isLinkTo [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FieldInfo.inline TypeTable.stripNull
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.stripNull#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.stripNull#0
   pointer field: size=120 writesThrough=false captured=false passedTo=FieldInfo.inline#0
   stackSites=0 stackLocals=0
   callee +0:45 FieldInfo.inline -> @FieldInfo.inline
@@ -3986,6 +3995,14 @@ function spelled(ctx: CheckContext, info: StructInfo): string -> @spelled
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:66 TypeTable.typeName -> @TypeTable.typeName
+function storedName(ctx: CheckContext, info: StructInfo): string -> @storedName
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via TypeTable.plainTypeName
+  calls: TypeTable.plainTypeName
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:69 TypeTable.plainTypeName -> @TypeTable.plainTypeName
 function declaredFieldCount(iface: StructInfo): i32 -> @declaredFieldCount
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_panic_overflow
@@ -3996,12 +4013,11 @@ function declaredFieldCount(iface: StructInfo): i32 -> @declaredFieldCount
 function reportWastefulPadding(ctx: CheckContext, info: StructInfo, floor: i32, prefix: StructInfo | null): void -> @reportWastefulPadding
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: CheckContext.performance CheckedProgram.structArguments TypeTable.typeName declaredFieldCount layoutSize leastPaddingFirst nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 paddingWidth roundUpTo spelled widestFirst
+  calls: CheckContext.performance TypeTable.typeName declaredFieldCount layoutSize leastPaddingFirst nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 paddingWidth roundUpTo spelled widestFirst
   pointer ctx: size=464 writesThrough=false captured=false passedTo=paddingWidth#0 paddingWidth#0 widestFirst#0 leastPaddingFirst#0 layoutSize#0 spelled#0 CheckContext.performance#0 spelled#0
   pointer info: size=224 writesThrough=false captured=false passedTo=spelled#1
   pointer prefix: size=224 writesThrough=false captured=false passedTo=declaredFieldCount#0 spelled#1
   stackSites=2 stackLocals=2
-  callee -17:7 CheckedProgram.structArguments -> @CheckedProgram.structArguments
   local -14:9 fixed: i32 (const)
   callee -14:39 declaredFieldCount -> @declaredFieldCount
   local -8:9 fields: FieldInfo[] (const)
@@ -4032,11 +4048,16 @@ function kindWord(info: StructInfo): string -> @kindWord
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function isOpaqueLayout(info: StructInfo): boolean -> @isOpaqueLayout [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
+  pointer info: size=224 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function declareStruct(ctx: CheckContext, decl: Node, kind: i32): StructInfo | null -> @declareStruct [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: kind
-  calls: CheckContext.error CheckedProgram.addStruct CheckedProgram.isJsonTyped StringMap.has StringSet.add StructInfo.constructor TypeTable.declaredStructOf TypeTable.markOpaque declareHandle isExported nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq
+  calls: CheckContext.error CheckedProgram.addStruct CheckedProgram.isJsonTyped StringMap.has StringSet.add StructInfo.constructor TypeTable.declaredStructOf TypeTable.setOpaque declareHandle isExported isOpaqueLayout nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 declareHandle#0 CheckContext.error#0 CheckContext.error#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 StructInfo.constructor#4 isExported#0 declareHandle#2
   stackSites=0 stackLocals=0
@@ -4059,11 +4080,12 @@ function declareStruct(ctx: CheckContext, decl: Node, kind: i32): StructInfo | n
   callee +34:32 CheckedProgram.isJsonTyped -> @CheckedProgram.isJsonTyped
   callee +39:5 declareHandle -> @declareHandle
   local +44:9 opaque: boolean (const)
-  callee +47:5 TypeTable.markOpaque -> @TypeTable.markOpaque
-  callee +53:5 CheckContext.error -> @CheckContext.error
-  callee +62:5 CheckContext.error -> @CheckContext.error
-  callee +67:3 CheckedProgram.addStruct -> @CheckedProgram.addStruct
-  callee +68:3 StringSet.add -> @StringSet.add
+  callee +44:18 isOpaqueLayout -> @isOpaqueLayout
+  callee +46:5 TypeTable.setOpaque -> @TypeTable.setOpaque
+  callee +52:5 CheckContext.error -> @CheckContext.error
+  callee +61:5 CheckContext.error -> @CheckContext.error
+  callee +66:3 CheckedProgram.addStruct -> @CheckedProgram.addStruct
+  callee +67:3 StringSet.add -> @StringSet.add
 function declareHandle(ctx: CheckContext, info: StructInfo, decl: Node): void -> @declareHandle
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4410,27 +4432,29 @@ function collectHandleDispose(ctx: CheckContext, owner: StructInfo, decl: Node):
 function collectMethod(ctx: CheckContext, owner: StructInfo, decl: Node): void -> @collectMethod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CheckContext.error StringMap.set StructInfo.hasMember collectHandleDispose collectMethodSignature declareMethodTemplate disposeElsewhereMessage isGenericFunction isIteratorMethod isThreadsSource nish_array_grow nish_panic_index nish_str_concat nish_str_eq rejectMemberModifiers spelled
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 spelled#0 collectHandleDispose#0 spelled#0 CheckContext.error#0 rejectMemberModifiers#0 CheckContext.error#0 declareMethodTemplate#0 collectMethodSignature#0
-  pointer owner: size=224 writesThrough=true captured=true passedTo=spelled#1 collectHandleDispose#1 spelled#1 StructInfo.hasMember#0 declareMethodTemplate#1 collectMethodSignature#1
+  calls: CheckContext.error StringMap.set StructInfo.hasMember collectHandleDispose collectMethodSignature declareMethodTemplate disposeElsewhereMessage isGenericFunction isIteratorMethod isThreadsSource nish_array_grow nish_panic_index nish_str_concat nish_str_eq rejectMemberModifiers spelled storedName
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 spelled#0 collectHandleDispose#0 spelled#0 CheckContext.error#0 rejectMemberModifiers#0 CheckContext.error#0 declareMethodTemplate#0 storedName#0 collectMethodSignature#0
+  pointer owner: size=224 writesThrough=true captured=true passedTo=spelled#1 collectHandleDispose#1 spelled#1 StructInfo.hasMember#0 declareMethodTemplate#1 storedName#1 collectMethodSignature#1
   pointer decl: size=40 writesThrough=true captured=true passedTo=collectHandleDispose#2 isIteratorMethod#0 rejectMemberModifiers#1 CheckContext.error#1 isGenericFunction#0 declareMethodTemplate#2 collectMethodSignature#2
   stackSites=0 stackLocals=0
-  local -46:9 name: string (const)
-  callee -39:27 isThreadsSource -> @isThreadsSource
-  callee -38:7 CheckContext.error -> @CheckContext.error
-  callee -38:35 disposeElsewhereMessage -> @disposeElsewhereMessage
-  callee -38:59 spelled -> @spelled
-  callee -36:7 collectHandleDispose -> @collectHandleDispose
-  callee -29:7 isIteratorMethod -> @isIteratorMethod
-  local -26:9 what: string (const)
-  local -25:9 shown: string (const)
-  callee -25:17 spelled -> @spelled
-  callee -24:7 StructInfo.hasMember -> @StructInfo.hasMember
-  callee -23:5 CheckContext.error -> @CheckContext.error
-  callee -16:7 rejectMemberModifiers -> @rejectMemberModifiers
-  callee -12:5 CheckContext.error -> @CheckContext.error
-  callee -6:7 isGenericFunction -> @isGenericFunction
-  callee -5:5 declareMethodTemplate -> @declareMethodTemplate
+  local -47:9 name: string (const)
+  callee -40:27 isThreadsSource -> @isThreadsSource
+  callee -39:7 CheckContext.error -> @CheckContext.error
+  callee -39:35 disposeElsewhereMessage -> @disposeElsewhereMessage
+  callee -39:59 spelled -> @spelled
+  callee -37:7 collectHandleDispose -> @collectHandleDispose
+  callee -30:7 isIteratorMethod -> @isIteratorMethod
+  local -27:9 what: string (const)
+  local -26:9 shown: string (const)
+  callee -26:17 spelled -> @spelled
+  callee -25:7 StructInfo.hasMember -> @StructInfo.hasMember
+  callee -24:5 CheckContext.error -> @CheckContext.error
+  callee -17:7 rejectMemberModifiers -> @rejectMemberModifiers
+  callee -13:5 CheckContext.error -> @CheckContext.error
+  callee -7:7 isGenericFunction -> @isGenericFunction
+  callee -6:5 declareMethodTemplate -> @declareMethodTemplate
+  local -3:9 shownName: string (const)
+  callee -3:24 storedName -> @storedName
   local -2:9 sig: FunctionSig (const)
   callee -2:15 collectMethodSignature -> @collectMethodSignature
   callee -1:3 StringMap.set -> @StringMap.set
@@ -4454,19 +4478,18 @@ function collectSignature(ctx: CheckContext, owner: StructInfo, decl: Node): voi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: owner
-  calls: FunctionSig.constructor StructInfo.hasMember StructInfo.signature annotationSpelling collectParams duplicateMember nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat resolveType spelled
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=duplicateMember#0 spelled#0 collectParams#0 resolveType#1 annotationSpelling#0
-  pointer owner: size=224 writesThrough=true captured=true passedTo=StructInfo.hasMember#0 StructInfo.signature#0 duplicateMember#1 spelled#1
+  calls: FunctionSig.constructor StructInfo.hasMember StructInfo.signature annotationSpelling collectParams duplicateMember nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat resolveType storedName
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=duplicateMember#0 storedName#0 collectParams#0 resolveType#1 annotationSpelling#0
+  pointer owner: size=224 writesThrough=true captured=true passedTo=StructInfo.hasMember#0 StructInfo.signature#0 duplicateMember#1 storedName#1
   pointer decl: size=40 writesThrough=true captured=true passedTo=duplicateMember#2 FunctionSig.constructor#3
   stackSites=0 stackLocals=0
-  local -18:9 name: string (const)
-  callee -17:7 StructInfo.hasMember -> @StructInfo.hasMember
-  callee -17:32 StructInfo.signature -> @StructInfo.signature
-  callee -16:5 duplicateMember -> @duplicateMember
-  local -13:9 shown: string (const)
-  callee -13:17 spelled -> @spelled
+  local -17:9 name: string (const)
+  callee -16:7 StructInfo.hasMember -> @StructInfo.hasMember
+  callee -16:32 StructInfo.signature -> @StructInfo.signature
+  callee -15:5 duplicateMember -> @duplicateMember
   local -12:9 sig: FunctionSig (const)
   callee -12:15 new FunctionSig -> @FunctionSig.constructor
+  callee -12:61 storedName -> @storedName
   callee -8:3 collectParams -> @collectParams
   local -7:9 returnAnnotation: Node (const)
   callee -3:22 resolveType -> @resolveType
@@ -4495,15 +4518,15 @@ function declareMethodTemplate(ctx: CheckContext, owner: StructInfo, decl: Node)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: owner
-  calls: CheckedProgram.methodConstraintList StringMap.set TemplateInfo.constructor collectTypeParamNames nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat spelled
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=spelled#0 TemplateInfo.constructor#4
-  pointer owner: size=224 writesThrough=true captured=true passedTo=spelled#1
+  calls: CheckedProgram.methodConstraintList StringMap.set TemplateInfo.constructor collectTypeParamNames nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat storedName
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=storedName#0 TemplateInfo.constructor#4
+  pointer owner: size=224 writesThrough=true captured=true passedTo=storedName#1
   pointer decl: size=40 writesThrough=true captured=true passedTo=TemplateInfo.constructor#2 collectTypeParamNames#0 CheckedProgram.methodConstraintList#1
   stackSites=0 stackLocals=0
   local -7:9 name: string (const)
   local -6:9 template: TemplateInfo (const)
   callee -6:20 new TemplateInfo -> @TemplateInfo.constructor
-  callee -6:40 spelled -> @spelled
+  callee -6:40 storedName -> @storedName
   callee -3:25 collectTypeParamNames -> @collectTypeParamNames
   callee -2:26 CheckedProgram.methodConstraintList -> @CheckedProgram.methodConstraintList
   callee -1:3 StringMap.set -> @StringMap.set
@@ -4641,9 +4664,9 @@ function collectConstructor(ctx: CheckContext, owner: StructInfo, decl: Node): v
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: owner
-  calls: CheckContext.error FunctionSig.constructor attachOverloads collectParams nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat rejectMemberModifiers spelled
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=spelled#0 CheckContext.error#0 rejectMemberModifiers#0 collectParams#0 attachOverloads#0
-  pointer owner: size=224 writesThrough=true captured=true passedTo=spelled#1
+  calls: CheckContext.error FunctionSig.constructor attachOverloads collectParams nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat rejectMemberModifiers spelled storedName
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=spelled#0 CheckContext.error#0 rejectMemberModifiers#0 storedName#0 collectParams#0 attachOverloads#0
+  pointer owner: size=224 writesThrough=true captured=true passedTo=spelled#1 storedName#1
   pointer decl: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 rejectMemberModifiers#1 FunctionSig.constructor#3
   stackSites=0 stackLocals=0
   local -30:9 shown: string (const)
@@ -4654,6 +4677,7 @@ function collectConstructor(ctx: CheckContext, owner: StructInfo, decl: Node): v
   local -9:9 symbol: string (const)
   local -8:9 sig: FunctionSig (const)
   callee -8:15 new FunctionSig -> @FunctionSig.constructor
+  callee -8:42 storedName -> @storedName
   callee -2:3 collectParams -> @collectParams
   callee -1:3 attachOverloads -> @attachOverloads
 function isLayoutScalar(t: i32): boolean -> @isLayoutScalar
@@ -4675,14 +4699,13 @@ function rejectOpaque(ctx: CheckContext, type: i32, position: string, node: Node
 function layoutClass(program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null -> @layoutClass [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf
-  pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.struct#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.nameOf#0
+  calls: CheckedProgram.structByType TypeTable.isStruct
+  pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   callee +0:20 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
-  callee +3:16 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +3:31 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +3:16 CheckedProgram.structByType -> @CheckedProgram.structByType
 function cArrayArguments(annotation: Node): Node | null -> @cArrayArguments
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
@@ -4709,7 +4732,7 @@ function foreignCountWidth(program: CheckedProgram, table: TypeTable, type: i32)
   escaping: type
   calls: isUnsignedScalar layoutClass nish_panic_index
   pointer program: size=1016 writesThrough=false captured=false passedTo=layoutClass#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=layoutClass#1
+  pointer table: size=224 writesThrough=false captured=false passedTo=layoutClass#1
   stackSites=0 stackLocals=0
   callee +0:7 isUnsignedScalar -> @isUnsignedScalar
   local +3:9 info: StructInfo | null (const)
@@ -4887,28 +4910,28 @@ function collectStructMembers(ctx: CheckContext, info: StructInfo): void -> @col
   callee +32:9 CheckContext.error -> @CheckContext.error
   callee +35:18 CheckedProgram.struct -> @CheckedProgram.struct
   callee +38:9 CheckContext.error -> @CheckContext.error
-  callee +43:30 declaredFieldCount -> @declaredFieldCount
-  callee +43:59 declaredFieldCount -> @declaredFieldCount
-  local +47:16 member: Node (const)
-  callee +49:9 collectField -> @collectField
-  callee +51:9 collectMethod -> @collectMethod
-  callee +53:9 collectConstructor -> @collectConstructor
-  callee +56:5 lowerFieldInitializers -> @lowerFieldInitializers
-  callee +57:5 rejectEmptyHandle -> @rejectEmptyHandle
-  callee +58:5 checkHolderReleaser -> @checkHolderReleaser
-  callee +59:5 markErrorTag -> @markErrorTag
-  local +61:16 member: Node (const)
-  callee +63:13 StructInfo.signature -> @StructInfo.signature
-  callee +64:11 duplicateMember -> @duplicateMember
-  callee +66:11 collectField -> @collectField
-  callee +71:9 plainSignature -> @plainSignature
-  callee +74:9 collectSignature -> @collectSignature
-  callee +78:3 checkJsonOptions -> @checkJsonOptions
-  callee +79:3 markAtomicClass -> @markAtomicClass
-  callee +80:3 markBuilderClass -> @markBuilderClass
-  local +81:9 floor: i32 (const)
-  callee +81:17 computeLayout -> @computeLayout
-  callee +83:3 reportWastefulPadding -> @reportWastefulPadding
+  callee +42:30 declaredFieldCount -> @declaredFieldCount
+  callee +42:59 declaredFieldCount -> @declaredFieldCount
+  local +46:16 member: Node (const)
+  callee +48:9 collectField -> @collectField
+  callee +50:9 collectMethod -> @collectMethod
+  callee +52:9 collectConstructor -> @collectConstructor
+  callee +55:5 lowerFieldInitializers -> @lowerFieldInitializers
+  callee +56:5 rejectEmptyHandle -> @rejectEmptyHandle
+  callee +57:5 checkHolderReleaser -> @checkHolderReleaser
+  callee +58:5 markErrorTag -> @markErrorTag
+  local +60:16 member: Node (const)
+  callee +62:13 StructInfo.signature -> @StructInfo.signature
+  callee +63:11 duplicateMember -> @duplicateMember
+  callee +65:11 collectField -> @collectField
+  callee +70:9 plainSignature -> @plainSignature
+  callee +73:9 collectSignature -> @collectSignature
+  callee +77:3 checkJsonOptions -> @checkJsonOptions
+  callee +78:3 markAtomicClass -> @markAtomicClass
+  callee +79:3 markBuilderClass -> @markBuilderClass
+  local +80:9 floor: i32 (const)
+  callee +80:17 computeLayout -> @computeLayout
+  callee +82:3 reportWastefulPadding -> @reportWastefulPadding
 function markTemplateImplements(program: CheckedProgram, decl: Node): void -> @markTemplateImplements [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -4924,13 +4947,11 @@ function markTemplateImplements(program: CheckedProgram, decl: Node): void -> @m
 function checkImplements(ctx: CheckContext, cls: StructInfo): void -> @checkImplements [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: CheckContext.error CheckedProgram.struct describeField implementsSignatures nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 spelled writableNameMessage
+  calls: CheckContext.error describeField implementsSignatures nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 spelled writableNameMessage
   pointer ctx: size=464 writesThrough=true captured=false passedTo=writableNameMessage#0 CheckContext.error#0 CheckContext.error#0 spelled#0 spelled#0 describeField#0 spelled#0 describeField#0 spelled#0 CheckContext.error#0 spelled#0 spelled#0 describeField#0 implementsSignatures#0
   pointer cls: size=224 writesThrough=false captured=false passedTo=writableNameMessage#1 spelled#1 spelled#1 spelled#1 implementsSignatures#1
   stackSites=0 stackLocals=0
-  local -15:14 name: string (const)
-  local -10:11 iface: StructInfo | null (const)
-  callee -10:19 CheckedProgram.struct -> @CheckedProgram.struct
+  local -10:14 iface: StructInfo (const)
   local +2:11 writable: string | null (const)
   callee +2:22 writableNameMessage -> @writableNameMessage
   callee +4:7 CheckContext.error -> @CheckContext.error
@@ -5027,7 +5048,7 @@ function noteStructTypes(table: TypeTable, type: i32, out: i32[]): void -> @note
   sharedWrite: via addStructType
   escaping: type
   calls: TypeTable.errOf TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.okOf TypeTable.refOf TypeTable.variantsOf addStructType noteStructTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0 noteStructTypes#0 TypeTable.okOf#0 noteStructTypes#0 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 noteStructTypes#0 TypeTable.refOf#0 noteStructTypes#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.isResult#0 noteStructTypes#0 TypeTable.okOf#0 noteStructTypes#0 TypeTable.errOf#0 TypeTable.isUnion#0 TypeTable.variantsOf#0 noteStructTypes#0 TypeTable.refOf#0 noteStructTypes#0
   pointer out: size=0 writesThrough=true captured=false passedTo=addStructType#0 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2 noteStructTypes#2
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isStruct -> @TypeTable.isStruct
@@ -5048,7 +5069,7 @@ function signatureStructTypes(table: TypeTable, sig: FunctionSig, out: i32[]): v
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStructTypes
   calls: nish_panic_index noteStructTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=noteStructTypes#0 noteStructTypes#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=noteStructTypes#0 noteStructTypes#0
   pointer sig: size=336 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=noteStructTypes#2 noteStructTypes#2
   stackSites=0 stackLocals=0
@@ -5059,7 +5080,7 @@ function referencedStructTypes(table: TypeTable, info: StructInfo, out: i32[]): 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStructTypes
   calls: noteStructTypes signatureStructTypes
-  pointer table: size=184 writesThrough=false captured=false passedTo=noteStructTypes#0 signatureStructTypes#0 signatureStructTypes#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=noteStructTypes#0 signatureStructTypes#0 signatureStructTypes#0
   pointer info: size=224 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=noteStructTypes#2 signatureStructTypes#2 signatureStructTypes#2
   stackSites=0 stackLocals=0
@@ -5072,7 +5093,7 @@ function referencedStructTypes(table: TypeTable, info: StructInfo, out: i32[]): 
 function coercesTo(ctx: CheckContext, from: i32, want: i32): boolean -> @coercesTo [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from want
-  calls: CheckedProgram.struct TypeTable.hasVariant TypeTable.isStruct TypeTable.isUnion TypeTable.nameOf TypeTable.stripNull implementsDeclaration
+  calls: CheckedProgram.structByType TypeTable.hasVariant TypeTable.isStruct TypeTable.isUnion TypeTable.stripNull implementsDeclaration
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 target: i32 (const)
@@ -5084,11 +5105,9 @@ function coercesTo(ctx: CheckContext, from: i32, want: i32): boolean -> @coerces
   callee +8:8 TypeTable.isStruct -> @TypeTable.isStruct
   callee +11:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +14:9 source: StructInfo | null (const)
-  callee +14:18 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +14:37 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +14:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +15:9 wanted: StructInfo | null (const)
-  callee +15:18 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +15:37 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +15:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +19:46 implementsDeclaration -> @implementsDeclaration
 function (arg) => ...(arg: Node, ctx: CheckContext): boolean -> @evaluatedInitializer$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false

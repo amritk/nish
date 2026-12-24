@@ -21051,6 +21051,53 @@ const DECLARED = [
     changelog: "Two modules may each keep a private function or generic of one name",
     why: 'main.ts keeps a private `helper` and imports ../module_private_shared/u.ts, which keeps one too; the candidate spells them `@main$.helper` and `@___module_private_shared_u$.helper`, and the 0.42.0 seed refuses the pair ("Function `helper` is also defined in main.ts"), so only the candidate compiles it (WP57 S1)',
   },
+  // WP57 S3d: a private class or interface whose name another module declares is
+  // qualified by its module's path, so the 0.74.0 seed refuses these programs
+  // with its whole-program name rule and only the candidate compiles them.
+  ...[
+    ["class_clash_method", "NL3028"],
+    ["class_clash_constructor", "NL3028"],
+    ["class_clash_package", "NL3028"],
+    ["class_clash_package_after_root", "NL3009"],
+    ["class_clash_after_package", "NL3009"],
+    ["generic_class_clash", "NL3013"],
+    ["generic_class_clash_signature", "NL3013"],
+    ["generic_class_clash_after_package", "NL3009"],
+    ["package_generic_class_clash", "NL3009"],
+    ["two_packages_struct", "NL3009"],
+    ["class_private_c_names", "NL3028"],
+    ["class_private_json", "NL3028"],
+    ["class_private_package", "NL3009"],
+    ["class_private_pair", "NL3028"],
+    ["class_private_paths", "NL3028"],
+    ["class_private_reach", "NL3028"],
+    ["map_private_beside_global", "NL3030"],
+    ["temporal_global_own_class", "NL3009"],
+  ].map(([name, code]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `the modules of ${name} each keep a class or interface of one name, which the 0.74.0 seed refuses as ${code}; the candidate gives each private one a symbol of its own and compiles it (WP57 S3d)`,
+  })),
+  // Three programs the seed already compiled: the parties are instantiated at
+  // different arguments, one is a generic class and the other is not, or one is
+  // the implementation of a global. Their private classes are qualified too,
+  // which moves only the spelling of the symbols.
+  ...[
+    ["class_private_stored_name", "other.ll"],
+    ["class_private_stored_name", "main.h"],
+    ["map_own_class", "main.ll"],
+    ["map_own_class", "main.h"],
+    ["package_generic_class", "main.ll"],
+    ["package_generic_class", "main.h"],
+    ["package_generic_class", "node_modules_pkg_a_index.ll"],
+    ["package_generic_class", "node_modules_pkg_b_index.ll"],
+  ].map(([name, file]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file,
+    changelog: "two modules may each keep a private class or interface of one name",
+    why: `a private class of ${name} shares its name with another module's class, so its symbol carries its module's path; only the symbol's spelling moves (WP57 S3d)`,
+  })),
   // WP63 S2: `NET_LISTEN_RING` and the ring builtins are new to `nish:net`, so
   // the 0.41.0 seed refuses the program that calls them.
   {

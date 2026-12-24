@@ -19,6 +19,15 @@ function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisU
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @settleBuilderScopes$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.writesLocalIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: writesLocalIn$arrow0
@@ -3798,7 +3807,7 @@ function mapIntrinsicOf(sig: FunctionSig): i32 -> @mapIntrinsicOf [exported]
 function seedsHashKey(table: TypeTable, sig: FunctionSig): boolean -> @seedsHashKey [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isStruct isFloat nish_panic_index
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
@@ -4961,20 +4970,19 @@ function emitMapRoute(emitter: Emitter, sig: FunctionSig, values: string[]): str
   callee +41:10 IRFunction.emitValue -> @IRFunction.emitValue
 function routeOwnerOf(table: TypeTable, sig: FunctionSig): StructInfo | null -> @routeOwnerOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.struct TypeTable.isStruct TypeTable.nameOf
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isStruct#0 TypeTable.nameOf#0
+  calls: CheckedProgram.structByType TypeTable.isStruct
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
   callee +1:60 TypeTable.isStruct -> @TypeTable.isStruct
   local +4:9 template: TemplateInfo | null (const)
-  callee +5:10 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +5:40 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +5:10 CheckedProgram.structByType -> @CheckedProgram.structByType
 function fusedCalleesOf(program: CheckedProgram, table: TypeTable, call: Node): FunctionSig[] | null -> @fusedCalleesOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FusionTable.roleOf TypeTable.isMaybe isMapRoute methodsNamed nish_array_grow nish_panic_index routeCalleesOf valueReaderOf
   pointer program: size=1016 writesThrough=false captured=false
-  pointer table: size=184 writesThrough=false captured=false passedTo=routeCalleesOf#0 TypeTable.isMaybe#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=routeCalleesOf#0 TypeTable.isMaybe#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=3 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
@@ -5000,7 +5008,7 @@ function isMapRoute(sig: FunctionSig): boolean -> @isMapRoute [exported]
 function routeCalleesOf(table: TypeTable, sig: FunctionSig): FunctionSig[] -> @routeCalleesOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: mapIntrinsicOf methodsNamed routeOwnerOf
-  pointer table: size=184 writesThrough=false captured=false passedTo=routeOwnerOf#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=routeOwnerOf#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=routeOwnerOf#1 mapIntrinsicOf#0
   stackSites=2 stackLocals=0
   callee +0:3 methodsNamed -> @methodsNamed

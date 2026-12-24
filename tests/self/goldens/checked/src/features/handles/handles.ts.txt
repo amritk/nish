@@ -27,6 +27,15 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -> @nish.map$i32$str$fn.27.TypeTable.structName$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.structName$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
 function some<i32, (variant) => ...>(xs: readonly i32[], pred: void): boolean -> @nish.some$i32$fn.21.holdsBuilderIn$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: holdsBuilderIn$arrow0
@@ -3860,11 +3869,11 @@ function closeCallMessage(name: string, cls: string): string -> @closeCallMessag
   calls: nish_str_concat
   stackSites=0 stackLocals=0
 function handleOf(program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null -> @handleOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isStruct TypeTable.stripNull
   pointer program: size=1016 writesThrough=false captured=false passedTo=CheckedProgram.structByType#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isStruct#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.isStruct#0
   stackSites=0 stackLocals=0
   local +0:9 bare: i32 (const)
   callee +0:16 TypeTable.stripNull -> @TypeTable.stripNull
@@ -3872,20 +3881,20 @@ function handleOf(program: CheckedProgram, table: TypeTable, type: i32): StructI
   local +4:9 info: StructInfo | null (const)
   callee +4:16 CheckedProgram.structByType -> @CheckedProgram.structByType
 function resultHandleOf(program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null -> @resultHandleOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isResult TypeTable.okOf handleOf
   pointer program: size=1016 writesThrough=false captured=false passedTo=handleOf#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isResult#0 handleOf#1 TypeTable.okOf#0
+  pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isResult#0 handleOf#1 TypeTable.okOf#0
   stackSites=0 stackLocals=0
   callee +0:16 TypeTable.isResult -> @TypeTable.isResult
   callee +0:39 handleOf -> @handleOf
   callee +0:64 TypeTable.okOf -> @TypeTable.okOf
 function openedHandle(program: CheckedProgram, table: TypeTable, init: Node): StructInfo | null -> @openedHandle [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: handleOf nish_panic_index unwrapParens
   pointer program: size=1016 writesThrough=false captured=false passedTo=handleOf#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=handleOf#1
+  pointer table: size=224 writesThrough=false captured=false passedTo=handleOf#1
   pointer init: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   local +0:9 at: Node (const)
@@ -4021,7 +4030,7 @@ function closeStepFinding(program: CheckedProgram, table: TypeTable, info: Struc
   sharedWrite: +0:3
   calls: HandleFinding.constructor StructInfo.field TypeTable.assignable TypeTable.stripNull TypeTable.typeName closeArityMessage closeTypeMessage closeUnknownMessage foreignNamed nish_alloc_struct nish_panic_index nish_str_concat
   pointer program: size=1016 writesThrough=false captured=false passedTo=foreignNamed#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.assignable#0 TypeTable.typeName#0 TypeTable.typeName#0
+  pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.stripNull#0 TypeTable.assignable#0 TypeTable.typeName#0 TypeTable.typeName#0
   pointer info: size=224 writesThrough=false captured=false passedTo=StructInfo.field#0
   pointer step: size=24 writesThrough=false captured=false
   pointer owned: size=40 writesThrough=true captured=false
@@ -4049,7 +4058,7 @@ function checkDispose(program: CheckedProgram, table: TypeTable, info: StructInf
   sharedWrite: +0:7
   calls: HandleFinding.constructor closeStepFinding disposeMethod disposeShapeMessage disposeSteps nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq noDisposeMessage
   pointer program: size=1016 writesThrough=false captured=false passedTo=closeStepFinding#0 closeStepFinding#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=closeStepFinding#1 closeStepFinding#1
+  pointer table: size=224 writesThrough=true captured=true passedTo=closeStepFinding#1 closeStepFinding#1
   pointer info: size=224 writesThrough=false captured=false passedTo=closeStepFinding#2 closeStepFinding#2
   pointer out: size=0 writesThrough=true captured=false
   stackSites=2 stackLocals=2
@@ -4109,7 +4118,7 @@ function handleDisposes(program: CheckedProgram, table: TypeTable): HandleFindin
   sharedWrite: +0:9
   calls: HandleFinding.constructor StructInfo.field TypeTable.isNullable checkDispose findSinks handleFieldMessage handleOf nish_alloc_struct nish_array_grow nish_panic_index ownerReaches
   pointer program: size=1016 writesThrough=false captured=false passedTo=handleOf#0 handleOf#0 checkDispose#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=handleOf#1 TypeTable.isNullable#0 handleOf#1 checkDispose#1
+  pointer table: size=224 writesThrough=true captured=true passedTo=handleOf#1 TypeTable.isNullable#0 handleOf#1 checkDispose#1
   stackSites=1 stackLocals=1
   local -7:9 out: HandleFinding[] (const)
   local -6:9 local: StructInfo[] (const)
@@ -4204,7 +4213,7 @@ function HandleWalk.constructor(this: HandleWalk, program: CheckedProgram, table
   calls: StringSet.constructor nish_alloc_struct
   pointer this: size=112 writesThrough=true captured=false
   pointer program: size=1016 writesThrough=true captured=true
-  pointer table: size=184 writesThrough=true captured=true
+  pointer table: size=224 writesThrough=true captured=true
   pointer closes: size=0 writesThrough=true captured=true
   pointer closeOwners: size=0 writesThrough=true captured=true
   pointer out: size=0 writesThrough=true captured=true
@@ -4392,7 +4401,7 @@ function checkDerivedUse(walk: HandleWalk, ident: Node, at: i32): void -> @check
   callee +1:5 new HandleFinding -> @HandleFinding.constructor
   callee +1:30 handlePointerMessage -> @handlePointerMessage
 function sinkAt(walk: HandleWalk, type: i32, index: i32): boolean -> @sinkAt
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: handleOf
   pointer walk: size=112 writesThrough=false captured=false
@@ -4470,7 +4479,7 @@ function resultAdmitted(walk: HandleWalk, node: Node, depth: i32): boolean -> @r
   local +15:11 call: Node | null (const)
   callee +15:18 HandleWalk.parent -> @HandleWalk.parent
 function namedAdmitted(walk: HandleWalk, node: Node, type: i32, depth: i32): boolean -> @namedAdmitted
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType HandleWalk.isAdmitted HandleWalk.parent TypeTable.stripNull climbParens nish_panic_index nish_panic_overflow nish_str_eq outermost sinkAt src_features_handles_handles$.indexIn unwrapParens
   pointer walk: size=112 writesThrough=false captured=false passedTo=climbParens#0 HandleWalk.parent#0 HandleWalk.parent#0 outermost#0 HandleWalk.isAdmitted#0 HandleWalk.parent#0 sinkAt#0
   pointer node: size=40 writesThrough=true captured=true passedTo=outermost#1 HandleWalk.isAdmitted#1 src_features_handles_handles$.indexIn#1 src_features_handles_handles$.indexIn#1
@@ -4497,7 +4506,7 @@ function namedAdmitted(walk: HandleWalk, node: Node, type: i32, depth: i32): boo
   callee +52:14 indexIn -> @src_features_handles_handles$.indexIn
   local +53:9 index: i32 (const)
 function ownedMember(walk: HandleWalk, member: Node): OwnedField | null -> @ownedMember
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: handleOf nish_panic_index nish_str_eq unwrapParens
   pointer walk: size=112 writesThrough=false captured=false
   pointer member: size=40 writesThrough=false captured=false
@@ -4516,7 +4525,7 @@ function assignedTo(walk: HandleWalk, member: Node): Node | null -> @assignedTo
   callee +0:18 HandleWalk.parent -> @HandleWalk.parent
   callee +3:5 isAssignmentOperator -> @isAssignmentOperator
 function childWrite(walk: HandleWalk, node: Node): boolean -> @childWrite
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: HandleWalk.parent nish_panic_index nish_str_eq ownedMember
   pointer walk: size=112 writesThrough=false captured=false passedTo=HandleWalk.parent#0 ownedMember#0
   pointer node: size=40 writesThrough=false captured=false
@@ -4568,20 +4577,20 @@ function walkValues(walk: HandleWalk, node: Node, depth: i32): void -> @walkValu
   local +13:14 child: Node (const)
   callee +14:5 walkValues -> @walkValues
 function signatureHandle(program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null -> @signatureHandle
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: handleOf resultHandleOf
   pointer program: size=1016 writesThrough=false captured=false passedTo=handleOf#0 resultHandleOf#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=handleOf#1 resultHandleOf#1
+  pointer table: size=224 writesThrough=false captured=false passedTo=handleOf#1 resultHandleOf#1
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 handleOf -> @handleOf
   callee +1:18 resultHandleOf -> @resultHandleOf
 function signatureNamesHandle(program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean -> @signatureNamesHandle [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: signatureHandle
   pointer program: size=1016 writesThrough=false captured=false passedTo=signatureHandle#0 signatureHandle#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=signatureHandle#1 signatureHandle#1
+  pointer table: size=224 writesThrough=false captured=false passedTo=signatureHandle#1 signatureHandle#1
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
@@ -4593,7 +4602,7 @@ function refuseEntryExports(program: CheckedProgram, table: TypeTable, found: Ha
   sharedWrite: +0:7
   calls: FunctionSig.definedIn HandleFinding.constructor entryExportMessage nish_alloc_struct nish_array_grow nish_panic_index signatureHandle
   pointer program: size=1016 writesThrough=false captured=false passedTo=signatureHandle#0 signatureHandle#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=signatureHandle#1 signatureHandle#1
+  pointer table: size=224 writesThrough=false captured=false passedTo=signatureHandle#1 signatureHandle#1
   pointer found: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:14 info: StructInfo (const)
@@ -4619,7 +4628,7 @@ function handleFindings(program: CheckedProgram, table: TypeTable): HandleFindin
   sharedWrite: +0:11
   calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance FunctionSig.body FunctionSig.definedIn HandleWalk.constructor StringSet.add StringSet.constructor StringSet.has namesHandle nish_array_grow nish_str_concat nish_str_from_i32 refuseEntryExports walkTypes walkValues
   pointer program: size=1016 writesThrough=true captured=true passedTo=namesHandle#0 walkTypes#0 refuseEntryExports#0 CheckedProgram.enterInstance#0 HandleWalk.constructor#1 CheckedProgram.leaveInstance#0
-  pointer table: size=184 writesThrough=true captured=true passedTo=refuseEntryExports#1 HandleWalk.constructor#2
+  pointer table: size=224 writesThrough=true captured=true passedTo=refuseEntryExports#1 HandleWalk.constructor#2
   stackSites=3 stackLocals=2
   local -11:9 found: HandleFinding[] (const)
   callee -10:8 namesHandle -> @namesHandle

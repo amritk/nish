@@ -323,7 +323,7 @@ export const isWrapCall = (ctx: CheckContext, expr: Node, receiver: i32): boolea
     return false
   }
   if (ctx.table.isStruct(receiver)) {
-    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    const info = ctx.program.structByType(receiver)
     if (info !== null && (info.method(access.text) !== null || info.methodTemplate(access.text) !== null)) {
       return false
     }
@@ -624,7 +624,7 @@ const failureInstanceOf = (ctx: CheckContext, type: i32): StructInfo | null => {
   if (!ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
     return null
   }
-  const info = ctx.program.struct(ctx.table.nameOf(type))
+  const info = ctx.program.structByType(type)
   return info !== null && isFailureInstance(info) ? info : null
 }
 
@@ -642,7 +642,7 @@ export const isFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32): bo
     return false
   }
   if (ctx.table.isStruct(receiver)) {
-    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    const info = ctx.program.structByType(receiver)
     if (info !== null && (info.method(name) !== null || info.methodTemplate(name) !== null)) {
       return false
     }
@@ -761,7 +761,7 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
     return ctx.errorType(expr, FIND_CAUSE_RULE)
   }
   const cls = ctx.table.stripNull(want)
-  const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.struct(ctx.table.nameOf(cls)) : null
+  const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.structByType(cls) : null
   if (info === null || info.kind !== STRUCT_CLASS || errorKind(ctx, cls) !== ERROR_OBJECT) {
     return ctx.errorType(
       expr,
