@@ -34392,45 +34392,21 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "a negative new in this change: it decodes a coerce class through the strict JsonDecoder, which the reference compiles and the candidate refuses with NL2903, because a coerced decode now goes through jsonDecodeCoerce and a JsonCoerceDecoder",
   },
-  // WP62 S5 (#3610, #1971): two new cases compile nish/json-typed and nish/bytes whole, which moved after the reference was released.
+  // WP62 S5 (#3610): JsonNumber.text() has no panic path left, which moves the nish/json-typed module of these programs.
   ...[
-    ["tests/link/json_constraint_number_no_panic/main.ts", "json-constraints.ll"],
-    ["tests/link/json_constraint_number_no_panic/main.ts", "json-typed.ll"],
-    ["tests/link/json_constraint_number_no_panic/main.ts", "main.ll"],
-    ["tests/link/json_constraint_number_no_panic/main.ts", "main.h"],
-    ["tests/link/schema_presence/main.ts", "json-constraints.ll"],
-    ["tests/link/schema_presence/main.ts", "json-typed.ll"],
-    ["tests/link/schema_presence/main.ts", "main.ll"],
-    ["tests/link/schema_presence/main.ts", "main.h"],
-    ["tests/link/schema_presence/main.ts", "user.ll"],
-  ].map(([program, file]) => ({
+    "tests/link/class_private_json/main.ts",
+    "tests/link/json_check_no_panic/main.ts",
+    "tests/link/json_check_state/main.ts",
+    "tests/link/json_coerce/main.ts",
+    "tests/link/json_coerce_differential/main.ts",
+    "tests/link/json_coerce_stops/main.ts",
+    "tests/link/json_constraint_number_no_panic/main.ts",
+    "tests/link/schema_presence/main.ts",
+  ].map((program) => ({
     program,
-    file,
-    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
-    why: "a case new in this change: std/json-typed.ts's JsonDecoder drops the reference's trailing coerce state, so its struct type and the dereferenceable size of every decoder parameter shrink from 72 to 32 bytes, json-typed.ll and the header gain JsonCoerceDecoder, and the values and attributes after them renumber",
-  })),
-  ...["tests/link/json_constraint_number_no_panic/main.ts", "tests/link/schema_presence/main.ts"].map((program) => ({
-    program,
-    file: "bytes.ll",
-    changelog: "equalBytes and compareBytes",
-    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
-  })),
-  ...[
-    ["tests/link/json_constraint_number_no_panic/main.ts", "json-number.ll"],
-    ["tests/link/json_constraint_number_no_panic/main.ts", "json-tokenizer.ll"],
-    ["tests/link/schema_presence/main.ts", "json-number.ll"],
-    ["tests/link/schema_presence/main.ts", "json-tokenizer.ll"],
-  ].map(([program, file]) => ({
-    program,
-    file,
-    changelog: "bound the work a body chooses per constrained value",
-    why: "a case new in this change: it compiles nish/json-number and nish/json-tokenizer whole, where JsonLimits gains a multipleOf step budget, JsonTokenizer holds the state a constraint check needs and a number's digits are read through a source type, so their struct lines and the numbering after them move",
-  })),
-  ...["tests/link/json_constraint_number_no_panic/main.ts", "tests/link/schema_presence/main.ts"].map((program) => ({
-    program,
-    file: "regex.ll",
-    changelog: "end a regex search's group pass where the match ends",
-    why: "std/regex.ts's `vm` stops at the end the search found and `run` works that end out through `stopAt`, and `Regex` counts its visits, so the module gains that function and field and renumbers; no importer's own module moves past its declarations of `Regex`, `vm` and `addThread`",
+    file: "json-typed.ll",
+    changelog: "decode a JsonNumber field without --allow-panics",
+    why: "std/json-typed.ts's JsonNumber.text() answers the empty string for a `count` outside its bytes instead of slicing there, so its slice check and the module's `nish_panic_slice` declaration go, and the lines and values after them renumber",
   })),
   // WP62 S4 (#1962): src/tools/schema/constraints.ts is a program new in this change that compiles nish/bytes whole.
   {
