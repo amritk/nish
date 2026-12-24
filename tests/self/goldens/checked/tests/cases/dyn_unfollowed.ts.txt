@@ -65,8 +65,8 @@ function $dyn.0.Shape.id.0(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: A.id B.id C.id
-  pointer this: size=0 writesThrough=false captured=false passedTo=A.id#0 C.id#0 B.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=A.id#0 B.id#0 C.id#0
   stackSites=0 stackLocals=0
   callee +0:1 A.id -> @A.id
-  callee +0:1 C.id -> @C.id
   callee +0:1 B.id -> @B.id
+  callee +0:1 C.id -> @C.id

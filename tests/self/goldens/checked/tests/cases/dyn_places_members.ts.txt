@@ -210,12 +210,12 @@ function $dyn.0.Shape.id.2(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: A.id B.id C.id E.id Visitor.id
-  pointer this: size=0 writesThrough=false captured=false passedTo=B.id#0 C.id#0 A.id#0 E.id#0 Visitor.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=E.id#0 A.id#0 B.id#0 C.id#0 Visitor.id#0
   stackSites=0 stackLocals=0
+  callee +0:1 E.id -> @E.id
+  callee +0:1 A.id -> @A.id
   callee +0:1 B.id -> @B.id
   callee +0:1 C.id -> @C.id
-  callee +0:1 A.id -> @A.id
-  callee +0:1 E.id -> @E.id
   callee +0:1 Visitor.id -> @Visitor.id
 function $dyn.0.Pair.both.3(this: Dyn<Pair>, $a0: Dyn<Shape>): i32 -> @$dyn.0.Pair.both.3 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -229,11 +229,11 @@ function $dyn.0.Shape.id.4(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0
   calls: A.id B.id C.id
-  pointer this: size=0 writesThrough=false captured=false passedTo=B.id#0 C.id#0 A.id#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=A.id#0 B.id#0 C.id#0
   stackSites=0 stackLocals=0
+  callee +0:1 A.id -> @A.id
   callee +0:1 B.id -> @B.id
   callee +0:1 C.id -> @C.id
-  callee +0:1 A.id -> @A.id
 function $dyn.0.Shape.id.5(this: Dyn<Shape>, $a0: i32): i32 -> @$dyn.0.Shape.id.5 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0

@@ -34,7 +34,7 @@ function test(wide: boolean): i32 -> @test [exported]
 function $dyn.0.Shape.area.0(this: Dyn<Shape>): i32 -> @$dyn.0.Shape.area.0 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Square.area Strip.area
-  pointer this: size=0 writesThrough=false captured=false passedTo=Strip.area#0 Square.area#0
+  pointer this: size=0 writesThrough=false captured=false passedTo=Square.area#0 Strip.area#0
   stackSites=0 stackLocals=0
-  callee +0:1 Strip.area -> @Strip.area
   callee +0:1 Square.area -> @Square.area
+  callee +0:1 Strip.area -> @Strip.area

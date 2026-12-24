@@ -843,17 +843,17 @@ function TypeTable.dynInterface(this: TypeTable, type: i32): i32 -> @TypeTable.d
   calls: nish_panic_index
   pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function TypeTable.addDynMember(this: TypeTable, iface: i32, cls: i32): i32 -> @TypeTable.addDynMember [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function TypeTable.addDynMember(this: TypeTable, iface: i32, cls: i32): void -> @TypeTable.addDynMember [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: cls iface
-  calls: nish_array_grow nish_panic_index nish_panic_overflow
+  calls: nish_array_grow nish_panic_index
   pointer this: size=248 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:9 at: i32 (let)
   local +1:13 fresh: i32[] (const)
   local +5:11 members: i32[] (const)
-  local +6:11 known: i32 (const)
+  local +10:9 i: i32 (let)
 function TypeTable.dynMembersOf(this: TypeTable, iface: i32): i32[] -> @TypeTable.dynMembersOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
