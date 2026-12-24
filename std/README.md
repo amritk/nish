@@ -431,8 +431,10 @@ functions.
 A `std/` function is inlined, specialised or dropped on the same
 terms as a local one — and a module you import but never call is dropped
 whole. Measured at the `speed` and `size` profiles, both of which link with
-`-flto -Wl,--gc-sections`: a program importing three `std/text` functions and
-calling none is **byte-identical** to the same program without the import.
+`-flto -Wl,--gc-sections` (`speed` adds `-Wl,--lto-partitions=<cores>` under lld
+on a target without control-flow landing pads): a program importing three
+`std/text` functions and calling none is **byte-identical** to the same program
+without the import.
 (`debug` keeps them, which is what `debug` is for.)
 
 A `std/` module is its own package (`nish`), so its symbols are scoped and a
