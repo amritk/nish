@@ -38,12 +38,13 @@ Until then the harness lists it under "No code to run yet".
 | --- | --- | --- | --- | --- |
 | Building a frame's draw data (`draw-data`) | `frame` | Culling the scene and writing its instances, in blocks of 100 frames | 40 µs | S3 |
 | Loop-thread time a frame (`loop-thread`) | `frame` | Time inside the animation-frame callback on the thread the loop runs on, 1920x1080, 4 samples | p50 0.23 ms, p99 1.2 ms | S3 to S5 |
-| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame, on a small canvas | 335 µs, S5's reading; S6 has to lower it | S6, on S5's commit |
+| Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame, on a small canvas | 305 µs, S6's reading | S6, on S5's commit |
+| Uploading a frame's instances (`upload`) | `frame` | Writing 1,150 instances to the GPU, in blocks of 20 frames: `writeBuffer` against a ring of mapped buffers, 32 bytes an instance against 16 | recorded, no budget: it races the paths | S6 |
 | Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S6, on S5's commit |
 | Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99 | set from S10's commit; S7 may not raise it | S10 |
 | Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99 | set from S10's commit; S7 has to lower it | S10 |
 | First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S6, on S5's commit |
-| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 620 ms, S5's reading | S6, on S5's commit |
+| Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 615 ms, S6's reading | S6, on S5's commit |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | not yet: it waits for a real GPU |
 | Tick lateness at 64 Hz (`tick-lateness`) | `server` | p99 of the time from when a tick is due to a group's first answer, for every group on the core, 128 clients, 60 seconds | 1 ms | S14 |
 | Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
@@ -93,6 +94,18 @@ between several processes are the same delay. Three rules say what is left out:
   99 answers in 100 arrived and 95 in 100 were timed. Any other run reads as the
   longest time the echo counts, about 200 ms, and never as the few answers that
   were quick. A server that answers fewer than half fails the row.
+
+## Racing two checkouts or four builds
+
+The scene is linked with `--opt speed --cpu simd128`, the build that won
+[the race below](#wp111-s6-builds). Two variables make its rows print a line for
+each candidate:
+
+- `NISH_BENCH_BASE=<checkout>` races another checkout, called "base", against
+  this one, called "here". That checkout needs a `build/nish` of its own. Both
+  are linked with the same flags.
+- `NISH_BENCH_BUILDS=1` races this checkout's scene linked four ways: for size
+  and for speed, each with and without `--cpu simd128`.
 
 ## The `--gpu` reading
 
@@ -179,8 +192,7 @@ Each entry gives the table as the harness printed it, with the commit, the CPU
 and the round count it prints first. The commit is one `main` can reach. A run
 with `--quick`, or with fewer than five rounds, is not recorded.
 
-`draw-data` and `loop-thread` run `scene.ts` and have no recorded run yet: the
-first waits for a commit `main` can reach.
+`loop-thread` runs `scene.ts` and has no recorded run yet.
 
 ### The server rows, S14
 
@@ -312,3 +324,116 @@ pipeline before it waits for any. The same machine, against the same base. The
 19 ms sooner at the median, though single runs of the two overlap. The download
 grew by 1.46 kB, 0.55 kB without comments: that is the price of this section and
 of the garbage section together, and it is worse than S5, not level with it.
+
+### WP111 S6: uploads
+
+`node bench/realtime/run.mjs --only upload`, 5 rounds, on the same machine and in
+the same Chromium. The page does nothing but the uploads.
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Uploading a frame's instances, writeBuffer, 32 B | frame | 107 µs | 109 (97.25 to 115.2) | 105.8 (102.7 to 115) | 3.25 | recorded, no budget: it races the paths |  |
+| Uploading a frame's instances, ring, 32 B | frame | 132.2 µs | 133.5 (126.3 to 141) | 126.2 (124.5 to 147.2) | 7.25 | recorded, no budget: it races the paths |  |
+| Uploading a frame's instances, writeBuffer, 16 B | frame | 98.12 µs | 99.25 (94.5 to 100.5) | 97 (92.75 to 104.5) | 2.25 | recorded, no budget: it races the paths |  |
+| Uploading a frame's instances, ring, 16 B | frame | 135.9 µs | 135.5 (126 to 144) | 137.3 (121 to 143.5) | 1.75 | recorded, no budget: it races the paths |  |
+
+Neither candidate shipped, and the page still calls `writeBuffer` once a frame
+with whole floats:
+
+- **The ring of mapped buffers** took 25 µs longer than `writeBuffer` with 32
+  bytes an instance and 38 µs longer with 16. Each frame of it also makes the
+  promise of a `mapAsync`.
+- **Packing** eight floats into 16 bytes takes 9 µs off the upload. Writing the
+  1,150 packed instances took about 27 µs in the module (a loop timed alone
+  under Node, without SIMD), so the frame would be slower.
+
+SwiftShader's GPU memory is the machine's own. A GPU with memory of its own may
+rank the ring differently, and no run here can say.
+
+### WP111 S6: builds
+
+The scene with a plain loop for its cull, linked four ways
+(`NISH_BENCH_BUILDS=1`), 5 rounds, one row a run:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Building a frame's draw data, size | frame | 10.5 µs | 10.5 (10.45 to 10.55) | 10.5 (10.45 to 10.6) | 0 | 40 µs |  |
+| Building a frame's draw data, size-simd128 | frame | 10.25 µs | 10.25 (10.2 to 10.35) | 10.25 (10.15 to 10.3) | 0 | 40 µs |  |
+| Building a frame's draw data, speed | frame | 9.05 µs | 9.1 (9 to 9.15) | 9.05 (9 to 9.1) | 0.05 | 40 µs |  |
+| Building a frame's draw data, speed-simd128 | frame | 9 µs | 9 (9 to 9.1) | 9 (8.95 to 9.15) | 0 | 40 µs |  |
+| Encoding a frame, size | frame | 315 µs | 325 (280 to 390) | 305 (290 to 365) | 20 | 335 µs |  |
+| Encoding a frame, size-simd128 | frame | 312.5 µs | 315 (295 to 385) | 310 (310 to 380) | 5 | 335 µs |  |
+| Encoding a frame, speed | frame | 335 µs | 315 (290 to 360) | 370 (290 to 375) | 55 | 335 µs | OVER |
+| Encoding a frame, speed-simd128 | frame | 335 µs | 345 (295 to 400) | 325 (285 to 370) | 20 | 335 µs |  |
+| Time to first frame, size | first frame | 696.8 ms | 699.9 (675.7 to 750.2) | 670.7 (657 to 791.1) | 29.23 | 620 ms | OVER |
+| Time to first frame, size-simd128 | first frame | 691.5 ms | 703.5 (646.2 to 750.2) | 674.1 (642.7 to 751.9) | 29.38 | 620 ms | OVER |
+| Time to first frame, speed | first frame | 667.9 ms | 666.9 (627.7 to 766.6) | 669 (649.3 to 745.6) | 2.095 | 620 ms | OVER |
+| Time to first frame, speed-simd128 | first frame | 699.1 ms | 687.4 (665.4 to 794) | 710.9 (661.6 to 749.6) | 23.58 | 620 ms | OVER |
+| First-paint download, size | download | 78.12 kB | 78.12 (78.12 to 78.12) | 78.12 (78.12 to 78.12) | 0 | 100 kB |  |
+| First-paint download, size | stripped | 57.52 kB | 57.52 (57.52 to 57.52) | 57.52 (57.52 to 57.52) | 0 | recorded, no budget |  |
+| First-paint download, size-simd128 | download | 78.14 kB | 78.14 (78.14 to 78.14) | 78.14 (78.14 to 78.14) | 0 | 100 kB |  |
+| First-paint download, size-simd128 | stripped | 57.53 kB | 57.53 (57.53 to 57.53) | 57.53 (57.53 to 57.53) | 0 | recorded, no budget |  |
+| First-paint download, speed | download | 77.76 kB | 77.76 (77.76 to 77.76) | 77.76 (77.76 to 77.76) | 0 | 100 kB |  |
+| First-paint download, speed | stripped | 57.16 kB | 57.16 (57.16 to 57.16) | 57.16 (57.16 to 57.16) | 0 | recorded, no budget |  |
+| First-paint download, speed-simd128 | download | 78.12 kB | 78.12 (78.12 to 78.12) | 78.12 (78.12 to 78.12) | 0 | 100 kB |  |
+| First-paint download, speed-simd128 | stripped | 57.51 kB | 57.51 (57.51 to 57.51) | 57.51 (57.51 to 57.51) | 0 | recorded, no budget |  |
+
+`--opt speed` builds draw data 1.45 µs a frame faster than `--opt size`, and
+downloads 0.36 kB less. `--cpu simd128` adds 0.36 kB to that and changes nothing
+outside a band until the program uses `nish:simd`, as the next section does. The
+encoding row is a tie: its differences are no larger than the widest band of the
+four. The first frame's 31 ms from fastest to slowest is only just past its
+widest band, 29 ms, so these 5 rounds do not rank it. That run was slower than the runs above and
+below for all four builds, so read it only against itself.
+
+### WP111 S6: building draw data
+
+`scene.ts` culls four boxes at a time with `nish:simd`. The plain loop and the
+vector one, one after the other on the same machine, 5 rounds each, as medians
+with their bands:
+
+| Build | Plain loop | `nish:simd` |
+| --- | --- | --- |
+| size | 10.65 µs (≤ 0.05) | 10.63 µs (≤ 0.05) |
+| size, `simd128` | 10.33 µs (0.3) | 8.75 µs (≤ 0.05) |
+| speed | 9.125 µs (≤ 0.05) | 10.05 µs (≤ 0.05) |
+| speed, `simd128` | 9 µs (≤ 0.05) | 8.25 µs (≤ 0.05) |
+
+The vector cull with `--opt speed --cpu simd128` is the fastest, so the scene
+keeps both. Without `--cpu simd128` each vector runs a lane at a time, and the
+speed build is 0.9 µs slower than with the plain loop. The cull works in 32 bits
+with a margin of a millimetre: over 20,000 frames it never kept fewer instances
+than the plain loop, and kept more in 191 of them.
+
+### WP111 S6: the stage against S5
+
+Both checkouts linked with `--opt speed --cpu simd128`, `NISH_BENCH_BASE` at
+`29be4935`, 5 rounds, and 21 for the first frame. "Here" has the vector cull and
+"base" has the plain loop:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Building a frame's draw data, here | frame | 8.375 µs | 8.45 (8.15 to 8.65) | 8.25 (8.2 to 10.2) | 0.2 | 40 µs |  |
+| Building a frame's draw data, base | frame | 9.1 µs | 9.1 (9 to 16.5) | 9.1 (9 to 13.7) | 0 | 40 µs |  |
+| Encoding a frame, here | frame | 302.5 µs | 305 (295 to 320) | 300 (280 to 315) | 5 | 335 µs |  |
+| Encoding a frame, base | frame | 312.5 µs | 315 (300 to 330) | 310 (295 to 320) | 5 | 335 µs |  |
+| Garbage a frame, here | frame | 504.1 B | 504.1 (504.1 to 504.1) | 504.1 (504.1 to 504.1) | 0 | 64 B | OVER |
+| Garbage a frame, base | frame | 2929 B | 2929 (2929 to 2929) | 2929 (2929 to 2929) | 0 | 64 B | OVER |
+| First-paint download, here | download | 78.39 kB | 78.39 (78.39 to 78.39) | 78.39 (78.39 to 78.39) | 0 | 100 kB |  |
+| First-paint download, here | stripped | 57.79 kB | 57.79 (57.79 to 57.79) | 57.79 (57.79 to 57.79) | 0 | recorded, no budget |  |
+| First-paint download, base | download | 76.65 kB | 76.65 (76.65 to 76.65) | 76.65 (76.65 to 76.65) | 0 | 100 kB |  |
+| First-paint download, base | stripped | 56.96 kB | 56.96 (56.96 to 56.96) | 56.96 (56.96 to 56.96) | 0 | recorded, no budget |  |
+| Time to first frame, here | first frame | 614.2 ms | 612.3 (565.6 to 722.8) | 616 (562.4 to 738.7) | 3.69 | 620 ms |  |
+| Time to first frame, base | first frame | 623.7 ms | 625.1 (558.4 to 666.5) | 623.3 (581.2 to 679.2) | 1.79 | 620 ms | OVER |
+
+The budgets of the encoding and first-frame rows are now these readings, rounded
+up to the next 5.
+
+### WP111 S6: `gfxStatic` was not shipped
+
+A draw marked `gfxStatic(true)` was to go into a render bundle that is made
+again only when its records change. A bundle saves JavaScript calls and costs the
+GPU a state reset at each use, so it ships only if the encoding row falls and a
+`--gpu` run on a real GPU shows no rise. No machine of this stage has a GPU, and
+SwiftShader's passes run on the CPU, so the second reading cannot be had. It was
+therefore not built, and there is no figure for it here.

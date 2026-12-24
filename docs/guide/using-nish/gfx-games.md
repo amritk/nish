@@ -1662,6 +1662,21 @@ import { startGfx } from "nish/page/gfx";
 const game = await startGfx(document.querySelector("canvas"), "square.wasm");
 ```
 
+Link a game that draws a lot with `--opt speed --cpu simd128`:
+
+```console
+$ $NISH/scripts/build.sh ll/*.ll $NISH/runtime/runtime-wasm.c -o out/game.wasm \
+    --profile wasm-host --opt speed --cpu simd128
+```
+
+On a test scene of 450 boxes that culls with [`nish:simd`](../language/simd.md),
+this build prepared a frame in 8.25 µs, where the default build took 10.63 µs
+(Intel Xeon at 2.10 GHz, headless Chromium). The download and the time to the
+first frame were about the same. `--cpu simd128` is the flag that makes
+`nish:simd` pay: without it the same scene, built for speed, was slower than with
+a plain loop. [The WebAssembly page](interop.md#in-a-browser) says which browsers can load
+such a module.
+
 The page calls the module's `start` once, then its `step`, `update` and
 `draw` by their export names, at the clock described above. A `wasm32`
 module's loader does not export `main`, which is why the loop's entry is
