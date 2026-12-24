@@ -516,6 +516,10 @@ if (validate) {
   process.exit(0)
 }
 
+/** A table's line printer: the first two columns pad right, the rest left. */
+const lineOf = (widths) => (cells) =>
+  cells.map((c, i) => (i < 2 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join(" ")
+
 /**
  * bench/http1-request/run.mjs's PINNED_LIBC and NISH_SIMD: glibc's baseline
  * string functions and Nish's base vector bodies, so a count does not move
@@ -566,7 +570,7 @@ if (counting) {
     console.log(`not counted: ${col.id}; valgrind's CPU has no ${col.needs}, so another body would run`)
   }
   const W = [18, 36, 14, 12, 9]
-  const row = (cells) => cells.map((c, i) => (i < 2 ? c.padEnd(W[i]) : c.padStart(W[i]))).join(" ")
+  const row = lineOf(W)
   console.log(row(["case", "column", "an iteration", "a block", "vs soft"]))
   for (const c of CASES) {
     const n = COUNT_N[c.label]
@@ -602,7 +606,7 @@ if (counting) {
 }
 
 const WIDTHS = [18, 36, 10, 10, 8, 10, 10, 10]
-const line = (cells) => cells.map((c, i) => (i < 2 ? c.padEnd(WIDTHS[i]) : c.padStart(WIDTHS[i]))).join(" ")
+const line = lineOf(WIDTHS)
 console.log(line(["case", "column", "min ns", "median ns", "spread", "min cyc", "median cyc", "vs soft"]))
 
 for (const c of CASES) {
