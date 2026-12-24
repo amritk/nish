@@ -32,7 +32,7 @@ stages:
         content: Build the nish-cmp corpus and bench/goose with --compact off vs on; no program slower beyond its noise band, every picked class smaller; figures in a Measured trailer — see S1, "Gate"
         status: completed
       - id: declared-goldens
-        content: Narrow DECLARED entries in tests/nish-cmp.js for every moved program, goldens regenerated, wasi and performance runs read — see S1, "Generated and pinned"
+        content: Narrow DECLARED entries in a file of its own under tests/nish-cmp/ for every moved program, goldens regenerated, wasi and performance runs read — see S1, "Generated and pinned"
         status: completed
       - id: docs-tick
         content: docs/LANGUAGE.md, the guide's compact-classes and memory pages, §3.1 of the design note with the tightened test 3 and its figures, roadmap stage 3 ticked — see S1, "Docs"
@@ -187,7 +187,7 @@ tighten the rule further or stop and report, never widen the band.
 ### Generated and pinned
 
 - **DECLARED entries.** Every nish-cmp program whose IR moves gets a
-  narrow `DECLARED` entry in `tests/nish-cmp.js` (program and file). Put
+  narrow `DECLARED` entry in a file of its own under `tests/nish-cmp/` (program and file). Put
   its `changelog:` text in the PR body under "Squash subject must
   contain", so the squash subject can carry each string verbatim.
 - **Goldens.** Regenerate them: `node tests/self/goldens.js --update`, and

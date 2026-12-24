@@ -124,6 +124,7 @@ import {
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
 import { blockingStdio } from "./stdio.js"
+import { runNishCmpDeclaredChecks } from "./nish-cmp-checks.js"
 import {
   conditionsOf,
   isUncalledGroup,
@@ -12343,14 +12344,16 @@ if (dealtHere("selfHosting")) {
     selfCheckNotes() === null,
     String(selfCheckNotes())
   )
-  // And the list itself: an entry naming no program, file or undo matches
-  // every difference in every program, so with one in DECLARED nish-cmp
-  // passes whatever HEAD emits.
+  // And the declarations themselves, in the shared list and in every file of
+  // tests/nish-cmp/: an entry naming no program, file or undo matches every
+  // difference in every program, so with one declared nish-cmp passes whatever
+  // HEAD emits.
   check(
-    "nish-cmp: every declaration names a program, a file or an undo, and TWO_STDS excuses only its one refusal (stand-in inputs and DECLARED itself)",
+    "nish-cmp: every declaration names a program, a file or an undo, and TWO_STDS excuses only its one refusal (stand-in inputs, DECLARED and tests/nish-cmp/)",
     selfCheckDeclarations() === null,
     String(selfCheckDeclarations())
   )
+  await runNishCmpDeclaredChecks({ check, root })
 
   // The fuzz run's declarations, by the same argument: an intended change to
   // the IR is accepted only where an entry names the function and both
@@ -59226,6 +59229,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     nishCmp: {
       "node tests/nish-cmp.js": [
         "tests/nish-cmp.js",
+        "tests/nish-cmp-declared.js",
+        ...filesUnder("tests/nish-cmp"),
         "tests/pool.js",
         "tests/self/seed.js",
         "tests/allow-panics.js",
@@ -59248,6 +59253,8 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/differential/corpus/argv_words.ts",
         "tests/driver.c",
         "tests/nish-cmp.js",
+        "tests/nish-cmp-declared.js",
+        ...filesUnder("tests/nish-cmp"),
         "tests/pool.js",
       ],
     },
