@@ -146,9 +146,10 @@ page of its own: [Writing a browser game](browser-games.md).
 For a page, compile with `--target wasm32` and link with the `wasm-host`
 profile instead. It exports your exported functions, `memory`, and the
 runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
-`nish_arena_release` and the rest) when `runtime-wasm.c` is linked or an export
-takes or returns a string or an array, or takes a ranged integer, and in a
-two-memory module the page helpers (`nish_page_copy_in` and the others). The
+`nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
+two-memory module also has the page helpers (`nish_page_copy_in` and the
+others), and has the arena's without naming the runtime when an export takes or
+returns a string or an array, or takes a ranged integer. The
 one-memory module (`--memories 1`, below) is smaller than the `wasm` profile's
 (`examples/arrays.ts`: 3,148 bytes down to 2,249); the default two-memory
 module carries the code that copies each value across memories, about 1.5 KB
