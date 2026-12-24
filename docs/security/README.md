@@ -53,7 +53,7 @@ the record that found it. The notes below the table name each such finding.
 | Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker/checker.ts`) and `renderCall` (`src/emit-ts/failure.ts`); `expect`'s panic, `nish_panic_chain` (`runtime/runtime.c`, `runtime/runtime-wasm.c`) and `emitExpectPanic` (`src/codegen/result.ts`) | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 5 |
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/features/secret/secret.ts`; `Compilation.checkSecrets` in `src/driver/compilation.ts`; the field rule's `src/checker/structs.ts`, `src/checker/members.ts`, `src/interop/header.ts`, `src/analysis/attributes.ts`, `src/diagnostics/codes.ts` and `src/checker/types.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 |
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
-| Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 4 ³² |
+| Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 1 / 3 | 0 / 0 / 1 / 4 ³² |
 | Regular expressions | [regex.md](regex.md) | `std/regex.ts`; the `nish_regex_scan` kernel in `runtime/runtime-simd.c`, its contract in `runtime/nish.h` and its lowering in `src/features/simd/kernels.ts` | 0 / 0 / 1 / 7 | 0 / 0 / 1 / 0 ¹⁴ |
 | `nish:term` and `std/term` | [term.md](term.md) | `runtime/runtime-term.c`, `std/term.ts`; the `nish:term` builtins' checker rules in `src/` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 |
 | `nish/bytes` runs and `copyBytes` | [bytes.md](bytes.md) | `runtime/runtime-bytes.c` (with `nish_json_put_string`'s walks), `std/bytes.ts`; their lowering in `src/features/simd/kernels.ts` and `src/codegen/arrays.ts`; the N-API array argument in `src/interop/napi.ts` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 0 |
@@ -76,16 +76,17 @@ the record that found it. The notes below the table name each such finding.
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
 | Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 1 |
-| One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 6 / 2 | 0 / 0 / 0 / 5 |
+| One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 7 / 2 | 0 / 0 / 1 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
 | The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) in `runtime/runtime-wasm.c` and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 2 |
 | `nish/host/socket` and its page half | [host-socket.md](host-socket.md) | `std/host/socket.wasm32.ts`, `std/host/socket.ts`, `runtime/page-socket.mjs`, `runtime/page-socket.d.ts`, `runtime/page-parts.mjs`, `runtime/page-parts.d.ts`; where `startGame` in `runtime/page-game.mjs` and `startGfx` in `runtime/page-gfx.mjs` load the parts, and where `startGame` calls them around each step and `createGfxLoop` around each frame's steps and update | 0 / 0 / 1 / 2 | 0 / 0 / 0 / 3 |
 | `nish/host/datagram` and its page half | [host-datagram.md](host-datagram.md) | `std/host/datagram.wasm32.ts`, `std/host/datagram.ts`, `runtime/page-datagram.mjs`, `runtime/page-datagram.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
+| `nish/host/fetch` and its page half | [host-fetch.md](host-fetch.md) | `std/host/fetch.wasm32.ts`, `std/host/fetch.ts`, `runtime/page-fetch.mjs`, `runtime/page-fetch.d.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | Async executor | [async.md](async.md) | `runtime/runtime-async.c`, its `WSAPoll` wait on Windows included; the emitted driver and `awaitAll`'s lanes (`src/features/async/emit.ts`); what a spawned task may share (`src/features/async/check.ts`, `src/features/region/rules.ts`); `nish_region_adopt` and `nish_region_lane` in `runtime/runtime-region.c` and the carved chunks they leave in `runtime/runtime.c` | 0 / 1 / 9 / 4 | 0 / 0 / 1 / 3 |
 | Update notice, `nish upgrade` and `nish/release` | [release.md](release.md) | `std/release.ts`, `src/driver/upgrade.ts`; `noticeSuppressed`, `selfPath`, `upgrade` and `cachedTool` in `src/compile.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 2 |
 | Header import, `nish c-import`, and C callbacks | [c-import.md](c-import.md) | `src/tools/c-import/c-import.ts`, `src/tools/c-import/model.ts`, `src/tools/c-import/cjson.ts`, `src/tools/c-import/ast-stream.ts`; the NL3062 data-model refusal in `src/driver/compilation.ts`; the C callback refusals in `src/features/fnrefs/fnrefs.ts` and its C-ABI entry and guard in `src/features/fnrefs/emit.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 2 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/tools/proto/lex.ts`, `src/tools/proto/parse.ts`, `src/tools/proto/emit.ts`, `src/tools/proto/cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
-| gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
+| gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 2 / 0 | 0 / 0 / 0 / 0 ³³ |
 | Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `runtime/page-gfx-advice.mjs`, `runtime/page-gfx-audio.mjs`, `runtime/page-gfx-mesh.mjs`, `runtime/page-gfx-sprite.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts`, `std/ui/app.ts`, `examples/gfx/demos/web/coi-sw.js`, `examples/gfx/demos/web/_headers` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 29 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; `std/net/multipart-random.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 2 ³⁵ |
 | TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, `std/temporal-tzdata.ts`, `std/temporal-tzdata-embedded.ts` | 0 / 0 / 0 / 5 | 0 / 0 / 0 / 1 ³⁷ |
@@ -94,7 +95,7 @@ the record that found it. The notes below the table name each such finding.
 | Playground page: share links, Run and Stop, stdin and `--serve` | [playground.md](https://github.com/amritk/nish/blob/main/docs/security/playground.md) | `playground/page/share.mjs`, `playground/page/main.mjs`, `playground/worker/run.mjs`, `playground/worker/build.mjs`, `playground/build.mjs`; the stdin reader in `web/wasi.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 2 |
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
-| **Total** ⁸ | | | **3 / 21 / 118 / 266** | **0 / 1 / 3 / 93** |
+| **Total** ⁸ | | | **3 / 21 / 120 / 266** | **0 / 1 / 5 / 93** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -564,12 +565,16 @@ the record that found it. The notes below the table name each such finding.
     accepted, with the reason in their record, and are not counted.
 32. STATIC-1 to STATIC-8 are the shapes an attacker's request can take,
     checked and found to hold, and are not findings. STATIC-13 to STATIC-15
-    (Low) were fixed in the stage that wrote the record. The Total moves by
-    this row: fixed +3 Low, open +4 Low.
+    (Low) were fixed in the stage that wrote the record, STATIC-16 (Medium)
+    later, which left STATIC-17 (Medium) open. The Total moves by this row:
+    fixed +1 Medium and +3 Low, open +1 Medium and +4 Low.
 33. GR-5 (Medium) was fixed in the stage that added streaming calls: a
     stream slot every Trailers-Only answer kept until its connection closed,
-    on `main` before it. GR-1 to GR-4 and GR-7 are properties and are not
-    counted. The Total moves by this row: fixed +1 Medium.
+    on `main` before it. GR-7 (Medium) was fixed after it: a message buffer
+    past 64 KiB is kept for its request index's next call and at least doubles
+    when it grows, where each call allocated its own. GR-1 to GR-4 are
+    properties and are not counted. The Total moves by GR-5: fixed +1
+    Medium.
 34. GFX-1 (Low) was fixed in the stage that wrote the record: a bind group
     entry of size 0 that aborted the process in wgpu-native. GFX-2 to GFX-5
     (Low) are open. The Total moves by this row: fixed +1 Low, open +4 Low.
@@ -747,7 +752,7 @@ RT-21 was found building the runtime for the harness, not by a target.
 ## Not yet audited
 
 Files of the attacker-facing surface (`std/net/**/*.ts`, `std/crypto/*.ts`,
-`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx*.mjs`, `runtime/page-parts.mjs`, `runtime/page-socket.mjs`, `runtime/page-datagram.mjs`, `std/host/socket*.ts`, `std/host/datagram*.ts`, `std/credential.ts`) that no record's `## Scope` table names
+`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx*.mjs`, `runtime/page-parts.mjs`, `runtime/page-socket.mjs`, `runtime/page-datagram.mjs`, `runtime/page-fetch.mjs`, `std/host/socket*.ts`, `std/host/datagram*.ts`, `std/host/fetch*.ts`, `std/credential.ts`) that no record's `## Scope` table names
 yet. The Scope column of the table of areas above does not count: a file is in
 scope only where its record says so.
 `node scripts/security-scope.mjs` (run by `npm test` and CI) fails on a file
@@ -775,6 +780,8 @@ only.
 | CAPS-19 | Medium | `src/capabilities/capabilities.ts` (`refuseNarrowGrants`), the sandbox's seccomp filter | A `net=<host>` grant binds only literal hosts: a host computed at run time is not checked, with or without `--sandbox` | — |
 | PKI-17 | Medium | `std/crypto/pki.ts` | Revocation is not checked: no CRL, OCSP or stapled response is read, so a revoked certificate chains until it expires | — |
 | REGEX-9 | Medium | `std/regex.ts` (`Regex.addThread`, `Regex.vm`) | The `regex` fuzz target stopped on a one-second timeout in eight of nine `fuzz.yml` runs from 2026-10-30 to 2026-12-19; the time goes to iterating every match (REGEX-4), not to one search | — |
+| HTTPSRV-38 | Medium | `std/net/http-server.ts` (`h3Expire`) | An HTTP/3 response waiting for its client's window has no deadline but QUIC's `maxIdleTimeout`, so it holds its request until the connection ends | — |
+| STATIC-17 | Medium | `std/net/static.ts` (`serve`, `serveHandler`, `tryServeHandler`) | A pooled request keeps the largest body buffer it has had, so memory after many large files can approach the pool times the largest of them | — |
 | HC-1 | Low | `std/net/http1-client-codec.ts` (`http1ClientFieldLine`) | In the default strings mode each response's fields and reason are kept as strings, about 59 bytes a response of three fields, until the program resets its arena; bounded for each response by `maxHeaderBytes`. Spans mode (`fieldsAsSpans`) allocates nothing per response | Move `fetch.ts` and `websocket.ts` to spans mode |
 | H2C-1 | Low | `std/net/http2-cleartext.ts` | Cleartext by design: no confidentiality or integrity on the path. Serve h2c only behind a TLS-terminating proxy, on loopback or a private network | — |
 | AEAD-4 | Low | `runtime/runtime-aes.c` (`nish_aes_schedule`, `nish_aes_block`, `nish_aes_ctr`, `nish_aes_ghash`) | Each kernel now clears every vector register and caller-saved general register before it returns (`nish_aes_clear`), spills no vector register, and wipes the two stack buffers it owns; tests/run.js reads all three in the `-O2` assembly on x86-64, x86-64-v3 and aarch64. What is left: the `debug` profile's `-O0` stack, a signal frame taken while a kernel runs, and the operating system's saved context, none of which a store or clear in the kernel reaches | — |
@@ -821,6 +828,8 @@ only.
 | SSE-13 | Low | `std/net/sse.ts` (`feed`) | The linear cost over a stream is read from the code, with no check at two lengths | — |
 | HD-2 | Low | `runtime/page-datagram.mjs` (`receive`) | A server that floods costs the page one read per datagram: what the page keeps is bounded at 64, the rate is not | — |
 | HD-3 | Low | `runtime/page-datagram.mjs` (`opened`) | Only Chromium was run against a real server; the `createWritable()` branch is pinned by a stand-in | — |
+| HF-2 | Low | `runtime/page-fetch.mjs` (`read`) | A 307 or 308 sends a `POST`'s body on to another origin, and the program learns of it only afterwards | — |
+| HF-3 | Low | `runtime/page-fetch.mjs` (`run`) | What a browser does with cookies, CORS and redirects was run by hand in Chromium alone, not in CI | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in
@@ -843,7 +852,7 @@ For contributors. A new attacker-facing file — a `std/net` or `std/crypto`
 module, a `runtime/*.c` file, a page runtime that reads the network
 (`runtime/page-socket.mjs` with `runtime/page-parts.mjs` and
 `std/host/socket*.ts`, `runtime/page-datagram.mjs` with
-`std/host/datagram*.ts`), or a builtin or
+`std/host/datagram*.ts`, `runtime/page-fetch.mjs` with `std/host/fetch*.ts`), or a builtin or
 `nish:` module that reads the
 network, the terminal or another process — lands with its record and its row
 in the tables above, in the same pull request. The record states its scope,
