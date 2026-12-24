@@ -6,9 +6,9 @@
 //
 //     Http3Connection: idleTimeout of 0, outside 1 to 2147483647
 //
-// The constructor panics on a timeout out of range when the server is made,
-// not at a peer's first Initial (net_http3_server_ctor_timeout pins that); the
-// connection's other rules it meets only at a slot's first Initial (H3-12).
+// The constructor makes a server under such a timeout, and each connection it
+// then builds closes with H3_INTERNAL_ERROR (net_http3_server_ctor_timeout pins
+// that), as under any other rule the connection checks (H3-12).
 import { udpBind } from "nish:net";
 import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener";
 import { openHttp3Server } from "nish/net/http3-server";

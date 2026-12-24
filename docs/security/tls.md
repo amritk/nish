@@ -475,7 +475,9 @@ KeyUpdate's next secret over both hashes match Python's `cryptography` and
   and takes nothing, through `BufferPool.tryTake`; once a buffer comes back
   the same push is taken (`tests/link/net_tls_record_pool_spent`, "exits with
   0 and stdout matches expected.out"; without the test in `push` the pool
-  panics and the program exits 1). A give the pool refuses is reported too:
+  panics and the program exits 1). A `TlsRecordServer` that finds a shared pool
+  spent fails its connection with `internal_error` the same way
+  (`tests/link/net_buffer_pool_spent`). A give the pool refuses is reported too:
   the reader's `borrowFrom` and `reset` answer `false`, and a
   `TlsRecordServer` fails its connection with `internal_error`
   (`tests/link/net_buffer_pool_misgiven`). The schedule's held forms

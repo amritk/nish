@@ -140,6 +140,8 @@ import {
   QUIC_CONN_MAX_STREAM_DATA,
   QuicConnection,
   QuicServerConfig,
+  quicWorkerCheck,
+  quicWorkerFault,
 } from "nish/net/quic"
 import { QUIC_MAX_CID_LENGTH } from "nish/net/quic-packet"
 import { QuicStreamPools, quicStreamGrowFree } from "nish/net/quic-stream"
@@ -882,26 +884,32 @@ export class Http3Server {
    * `quicConfig`'s `statelessResetKey` and `retryTokenKey` are the server's:
    * `stop` wipes them, so the configuration is this server's alone.
    * @param quicConfig The QUIC configuration, kept by reference and shared by the listener and every slot.
+   *   A worker pair outside 0 <= `workerIndex` < `workerCount` <= 255 panics (`quicWorkerCheck`);
+   *   `openHttp3Server` answers it as an `Err` instead.
    * @param config The HTTP/3 configuration, kept by reference; its `bodyChunk` and `maxFieldSectionSize`
    *   size the shared buffer pools.
-   *   An `idleTimeout` or `headTimeout` under 1 panics here, before a peer's first Initial reaches a slot;
-   *   `openHttp3Server` answers it and a `size` out of range as an `Err` instead, and a configuration
-   *   every slot's `Http3Connection` would refuse, which this constructor accepts.
+   *   One that every slot's `Http3Connection` would refuse (`http3ConfigFault`, an `idleTimeout` or
+   *   `headTimeout` under 1 among them) is accepted here, and each connection then fails with
+   *   H3_INTERNAL_ERROR; `openHttp3Server` answers it as an `Err` instead.
    * @param fd The bound UDP socket, kept; the server does not close it.
-   * @param size How many slots, 1 to 65536; any other panics, a contract of this constructor.
+   * @param size How many slots, 1 to 65536. Any other makes a server of no slots, whose `size()` is 0 and
+   *   which takes no connection; `openHttp3Server` answers it as an `Err` instead.
    * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array.
    */
   constructor(quicConfig: QuicServerConfig, config: Http3Config, fd: i32, size: i32, listenerEntropy: u8[]) {
-    http3ServerCheckSize(size)
-    http3ServerCheckTimeouts(config)
+    // A constructor's first check is the one its caller can discharge
+    // (`src/contracts/fault.ts`), so the pair that would misroute a group's
+    // packets panics, and a slot count out of range makes no slot instead.
+    quicWorkerCheck(quicConfig)
+    const slots: i32 = http3ServerSizeFault(size).length > 0 ? H3_SERVER_ZERO : size
     this.quicConfig = quicConfig
     this.config = config
     this.fd = fd
-    this.slots = size
-    this.index = new Http3CidIndex(size, listenerEntropy)
-    this.listener = new QuicListener(quicConfig, listenerEntropy)
+    this.slots = slots
+    this.index = new Http3CidIndex(slots, listenerEntropy)
+    this.listener = http3ServerListener(quicConfig, listenerEntropy)
     this.answer = new QuicListenerAnswer(QUIC_LISTENER_ANSWER_SIZE)
-    this.wheel = new Http3Wheel(size)
+    this.wheel = new Http3Wheel(slots)
     this.quics = []
     this.conns = []
     this.date = new HttpDate()
@@ -909,12 +917,12 @@ export class Http3Server {
     this.date.current()
     this.addresses = []
     this.entropy = new Array<u8>(QUIC_CONN_ENTROPY_SIZE)
-    this.dataPool = new BufferPool("Http3Server.data", config.bodyChunk, size)
-    this.sectionPool = new BufferPool("Http3Server.section", config.maxFieldSectionSize, size)
+    this.dataPool = new BufferPool("Http3Server.data", config.bodyChunk, slots)
+    this.sectionPool = new BufferPool("Http3Server.section", config.maxFieldSectionSize, slots)
     // Room for every buffer each pool can lend, so that giving one back never grows the arena.
     const none: u8[] = []
-    quicStreamGrowFree(this.dataPool.free, size, none)
-    quicStreamGrowFree(this.sectionPool.free, size, none)
+    quicStreamGrowFree(this.dataPool.free, slots, none)
+    quicStreamGrowFree(this.sectionPool.free, slots, none)
     // The stream table every slot's connection will have, read from the
     // configuration as `QuicConnection` reads it: a shape outside its bounds
     // gets no pools, and a connection whose configuration does not fit has no
@@ -936,7 +944,7 @@ export class Http3Server {
       local <= most &&
       (bidi > 0 || uni > 0 || local > 0)
     ) {
-      this.streamPools = new QuicStreamPools(toI32(streamData), toI32(bidi + uni + local), size)
+      this.streamPools = new QuicStreamPools(toI32(streamData), toI32(bidi + uni + local), slots)
     }
     this.rx = new Array<u8>(H3_SERVER_RECEIVE_SIZE)
     this.tx = new Array<u8>(H3_SERVER_FLIGHT_BYTES)
@@ -954,13 +962,13 @@ export class Http3Server {
     this.meta = [H3_SERVER_ZERO, H3_SERVER_ZERO]
     this.flight = new QuicFlight()
     this.signer = new TlsKeySigner(quicConfig.signatureScheme)
-    this.signatures = http3ServerZeroTimes(size)
-    this.state = http3ServerFilled(size, H3_SERVER_ZERO)
-    this.readyRing = http3ServerFilled(size, H3_SERVER_ZERO)
-    this.dirtyStack = http3ServerFilled(size, H3_SERVER_ZERO)
+    this.signatures = http3ServerZeroTimes(slots)
+    this.state = http3ServerFilled(slots, H3_SERVER_ZERO)
+    this.readyRing = http3ServerFilled(slots, H3_SERVER_ZERO)
+    this.dirtyStack = http3ServerFilled(slots, H3_SERVER_ZERO)
     // Released slots only: one never used is taken at `used`.
-    this.free = http3ServerFilled(size, H3_SERVER_ZERO)
-    this.queued = http3ServerFilled(size, H3_SERVER_ZERO)
+    this.free = http3ServerFilled(slots, H3_SERVER_ZERO)
+    this.queued = http3ServerFilled(slots, H3_SERVER_ZERO)
   }
 
   /**
@@ -1007,7 +1015,7 @@ export class Http3Server {
 
   /**
    * How many slots the pool has, built or not.
-   * @returns The constructor's `size`, 1 to 65536.
+   * @returns The constructor's `size`, or 0 when that was outside 1 to 65536.
    */
   size(): i32 {
     return this.slots
@@ -1984,17 +1992,6 @@ export class Http3Server {
   }
 }
 
-/** Why `config`'s timeouts cannot make a server, or `""` when they can: an `idleTimeout` or `headTimeout` under 1. */
-const http3ServerTimeoutFault = (config: Http3Config): string => {
-  if (config.idleTimeout < 1) {
-    return `Http3Server: idleTimeout of ${config.idleTimeout}, outside 1 to 2147483647`
-  }
-  if (config.headTimeout < 1) {
-    return `Http3Server: headTimeout of ${config.headTimeout}, outside 1 to 2147483647`
-  }
-  return ""
-}
-
 /** Why `size` cannot be a server's slot count, or `""` when it can. */
 const http3ServerSizeFault = (size: i32): string => {
   if (size < 1 || size > 65536) {
@@ -2003,32 +2000,33 @@ const http3ServerSizeFault = (size: i32): string => {
   return ""
 }
 
-/** Panics unless `config`'s timeouts can make a server, at its construction: a timeout under 1 is the program's mistake. */
-const http3ServerCheckTimeouts = (config: Http3Config): void => {
-  const fault: string = http3ServerTimeoutFault(config)
+/**
+ * The listener of a server on `quicConfig`, for a caller whose
+ * `quicWorkerCheck` has already panicked on a bad worker pair. The test here
+ * repeats that check only so `QuicListener`'s own is discharged (the fault
+ * contract, `src/contracts/fault.ts`): its fault arm never runs, and asking
+ * again is the one ending that is neither a second panic site nor a listener
+ * on a pair the caller did not give.
+ */
+const http3ServerListener = (quicConfig: QuicServerConfig, entropy: u8[]): QuicListener => {
+  const fault: string = quicWorkerFault(quicConfig)
   if (fault.length > 0) {
-    panic(fault)
+    return http3ServerListener(quicConfig, entropy)
   }
-}
-
-/** Panics unless `size` can be a server's slot count: a count out of range is the program's mistake. */
-const http3ServerCheckSize = (size: i32): void => {
-  const fault: string = http3ServerSizeFault(size)
-  if (fault.length > 0) {
-    panic(fault)
-  }
+  return new QuicListener(quicConfig, entropy)
 }
 
 /**
  * A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
- * makes one, with a slot count out of range and an `idleTimeout` or
- * `headTimeout` under 1, which that constructor panics on, answered as an
- * `Err` before anything is built or `listenerEntropy` is touched. So is a
- * configuration every slot's `Http3Connection` would refuse
- * (`http3ConfigFault`: a cap out of range, WebTransport without QUIC
+ * makes one, with everything that cannot serve answered as an `Err` before
+ * anything is built or `listenerEntropy` is touched: a configuration every
+ * slot's `Http3Connection` would refuse (`http3ConfigFault`: a cap out of
+ * range, an `idleTimeout` or `headTimeout` under 1, WebTransport without QUIC
  * datagrams, a connection window too small for the request streams), which
  * the constructor accepts and each connection then fails with
- * H3_INTERNAL_ERROR.
+ * H3_INTERNAL_ERROR; a slot count out of range, with which the constructor
+ * makes a server of no slots; and a worker pair no steered group has, on
+ * which the constructor panics.
  * @param quicConfig The QUIC configuration, as the constructor keeps it.
  * @param config The HTTP/3 configuration, as the constructor keeps it.
  * @param fd The bound UDP socket, kept; the server does not close it.
@@ -2036,7 +2034,8 @@ const http3ServerCheckSize = (size: i32): void => {
  * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array
  *   when the server is built.
  * @returns `Ok` with the server, or `Err` naming the first fault: the rule each slot's connection would
- *   break (its `idleTimeout` and `headTimeout` among them), then `size` out of range.
+ *   break (its `idleTimeout` and `headTimeout` among them), then `size` out of range, then
+ *   `quicConfig`'s worker pair (`quicWorkerFault`).
  */
 export const openHttp3Server = (
   quicConfig: QuicServerConfig,
@@ -2045,21 +2044,18 @@ export const openHttp3Server = (
   size: i32,
   listenerEntropy: u8[]
 ): Result<Http3Server, string> => {
-  // First, so nothing stands between the timeout and size checks and the
-  // constructor whose guards they discharge. The connection's rule covers the
-  // timeouts with the same bounds, so a bad one is answered here, in its words;
-  // the timeout check below then never fails, and stays for the prover.
   const refused: string = http3ConfigFault(config, quicConfig)
   if (refused.length > 0) {
     return Err(refused)
   }
-  const timeouts: string = http3ServerTimeoutFault(config)
-  if (timeouts.length > 0) {
-    return Err(timeouts)
-  }
   const fault: string = http3ServerSizeFault(size)
   if (fault.length > 0) {
     return Err(fault)
+  }
+  // Last, so nothing stands between it and the constructor whose guard it discharges.
+  const worker: string = quicWorkerFault(quicConfig)
+  if (worker.length > 0) {
+    return Err(worker)
   }
   return Ok(new Http3Server(quicConfig, config, fd, size, listenerEntropy))
 }

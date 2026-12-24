@@ -230,7 +230,13 @@ import {
   h3VarintLength,
 } from "nish/net/http3-frame"
 import { QUIC_STATE_CONNECTED, QuicConnection, QuicServerConfig, quicConnConfigFits } from "nish/net/quic"
-import { QUIC_STREAM_END, QUIC_STREAM_ERR_RESET, QuicStream, quicStreamGrowFree } from "nish/net/quic-stream"
+import {
+  QUIC_STREAM_END,
+  QUIC_STREAM_ERR_RESET,
+  QUIC_STREAM_ERR_UNKNOWN,
+  QuicStream,
+  quicStreamGrowFree,
+} from "nish/net/quic-stream"
 import { quicVarintPut } from "nish/net/quic-packet"
 import { BufferPool } from "nish/net/buffer-pool"
 
@@ -1134,13 +1140,17 @@ export class Http3Connection {
     return this.giveSection(H3_ZERO) && data
   }
 
-  /** `data`, borrowed from `dataPool` first if it is not already. */
-  private borrowData(): u8[] {
+  /** Borrows `data` from `dataPool` unless it is borrowed already; `false` when the pool has none to lend. */
+  private borrowData(): boolean {
     if (this.data.length === 0) {
-      this.data = this.dataPool.take()
+      const taken: u8[] | null = this.dataPool.tryTake()
+      if (taken === null) {
+        return false
+      }
+      this.data = taken
       this.dataUsed = 0
     }
-    return this.data
+    return true
   }
 
   /** Gives `data` back to `dataPool`, zeroed as far as reads wrote, if it is borrowed; `false` when the pool refuses it. */
@@ -1151,21 +1161,49 @@ export class Http3Connection {
     return taken
   }
 
-  /** Reads up to `want` bytes of stream `id` into the start of `data`, borrowed for it: `streamRead`'s answer. */
+  /**
+   * Reads up to `want` bytes of stream `id` into the start of `data`,
+   * borrowed for it: `streamRead`'s answer. With no buffer to borrow it
+   * fails the connection with H3_INTERNAL_ERROR and answers 0 with the
+   * stream unread: a step then ends as if no bytes had come, and `nextEvent`,
+   * which looks at `state` after each step, answers H3_ERROR.
+   */
   private readData(id: i64, want: i32): i32 {
-    const n: i32 = this.quic.streamRead(id, this.borrowData(), H3_ZERO, want)
+    if (!this.borrowData()) {
+      this.fail(H3_INTERNAL_ERROR)
+      return 0
+    }
+    const n: i32 = this.quic.streamRead(id, this.data, H3_ZERO, want)
     if (n > this.dataUsed) {
       this.dataUsed = n
     }
     return n
   }
 
-  /** `section`, borrowed from `sectionPool`. */
-  private borrowSection(): u8[] {
-    if (this.section.length === 0) {
-      this.section = this.sectionPool.take()
+  /**
+   * `streamWrite` to a stream whose slot the caller holds, from a window
+   * inside `buf`. That leaves QUIC_STREAM_ERR_UNKNOWN one meaning, that the
+   * QUIC pools had no send buffer to lend, and it fails the connection with
+   * H3_INTERNAL_ERROR.
+   */
+  private put(id: i64, buf: u8[], from: i32, length: i32, fin: boolean): i32 {
+    const n: i32 = this.quic.streamWrite(id, buf, from, length, fin)
+    if (n === QUIC_STREAM_ERR_UNKNOWN) {
+      this.fail(H3_INTERNAL_ERROR)
     }
-    return this.section
+    return n
+  }
+
+  /** Borrows `section` from `sectionPool` unless it is borrowed already; `false` when the pool has none to lend. */
+  private borrowSection(): boolean {
+    if (this.section.length === 0) {
+      const taken: u8[] | null = this.sectionPool.tryTake()
+      if (taken === null) {
+        return false
+      }
+      this.section = taken
+    }
+    return true
   }
 
   /** Gives `section` back to `sectionPool`, zeroed over `[0, used)`, if it is borrowed; `false` when the pool refuses it. */
@@ -2029,7 +2067,7 @@ export class Http3Connection {
       this.mark(k, H3_FLAG_BLOCKED)
       return H3_AGAIN
     }
-    const n: i32 = this.quic.streamWrite(id, buf, off, len, fin)
+    const n: i32 = this.put(id, buf, off, len, fin)
     if (n < 0) {
       return H3_CLOSED
     }
@@ -2161,7 +2199,10 @@ export class Http3Connection {
           return this.writable(k, id)
         }
         const length: i32 = toI32(left)
-        const n: i32 = this.quic.streamRead(id, this.borrowSection(), H3_ZERO, length)
+        if (!this.borrowSection()) {
+          return this.fail(H3_INTERNAL_ERROR)
+        }
+        const n: i32 = this.quic.streamRead(id, this.section, H3_ZERO, length)
         if (n < 0) {
           return this.giveSection(H3_ZERO)
             ? this.ended(k, id, n, stream.resetCode)
@@ -2649,6 +2690,10 @@ export class Http3Connection {
     if (k < 0 || k >= toI32(this.flags.length)) {
       return H3_NEED_MORE // never: every caller holds a slot of the table
     }
+    // The read before this may have failed the connection, which has no event left but H3_ERROR.
+    if (this.state === H3_STATE_FAILED) {
+      return H3_NEED_MORE
+    }
     const flags: i32 = this.flags[k]
     if ((flags & H3_FLAG_BLOCKED) === 0 || (flags & H3_FLAG_SEND_DONE) !== 0 || !this.drain(k, id)) {
       return H3_NEED_MORE
@@ -2710,7 +2755,7 @@ export class Http3Connection {
       if (owed > 16 || at < 0 || at > 16) {
         return false // never: owe queues at most H3_HEAD bytes, and a write takes no more than asked
       }
-      const n: i32 = this.quic.streamWrite(id, this.pend, base + at, owed, false)
+      const n: i32 = this.put(id, this.pend, base + at, owed, false)
       if (n <= 0 || n > owed) {
         return false
       }
@@ -2931,7 +2976,10 @@ export class Http3Connection {
       H3_FRAME_HEADERS,
       toI64(encoded)
     )
-    this.quic.streamWrite(id, this.scratch, H3_ZERO, hp, false)
+    this.put(id, this.scratch, H3_ZERO, hp, false)
+    if (this.state === H3_STATE_FAILED) {
+      return H3_CLOSED
+    }
     const taken: i32 = this.quic.streamWrite(id, out, H3_ZERO, encoded, fin)
     // A section the client stopped the stream of never reaches it, so no
     // acknowledgment would come to free the date it names.
@@ -3108,7 +3156,7 @@ export class Http3Connection {
       if (at > 2147483647) {
         break // never: the window test put the window inside `buf`
       }
-      const n: i32 = this.quic.streamWrite(id, buf, toI32(at), take, fin)
+      const n: i32 = this.put(id, buf, toI32(at), take, fin)
       if (n < 0) {
         return total > 0 ? total : H3_CLOSED
       }
@@ -3198,7 +3246,10 @@ export class Http3Connection {
       H3_FRAME_DATA,
       toI64(len)
     )
-    this.quic.streamWrite(id, this.scratch, H3_ZERO, hp, false)
+    this.put(id, this.scratch, H3_ZERO, hp, false)
+    if (this.state === H3_STATE_FAILED) {
+      return H3_CLOSED
+    }
     this.quic.streamWrite(id, buf, off, len, fin)
     if (fin) {
       this.answered(k)
@@ -3324,7 +3375,10 @@ export class Http3Connection {
     if (k < 0 || k >= toI32(this.quic.streams.slots.length) || this.quic.streams.slots[k].room() < toI64(n)) {
       return H3_AGAIN
     }
-    this.quic.streamWrite(this.ownControl, this.scratch, H3_ZERO, n, false)
+    this.put(this.ownControl, this.scratch, H3_ZERO, n, false)
+    if (this.state === H3_STATE_FAILED) {
+      return H3_AGAIN
+    }
     this.goawayId = id
     return 0
   }

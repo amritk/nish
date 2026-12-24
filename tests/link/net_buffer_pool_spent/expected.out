@@ -1,0 +1,54 @@
+PASS  tls: no output buffer is internal_error
+PASS  tls: no plain buffer is internal_error
+PASS  tls: no scratch buffer is internal_error
+PASS  http2: no input fails the connection
+PASS  http2: and says so to the peer
+PASS  http2: feed with no input takes every byte, as a failed connection does
+PASS  http2: no output for a PING's answer fails the connection
+PASS  http2: with nowhere to write a GOAWAY
+PASS  http2: next with no output answers H2_ERROR on that call
+PASS  http2: no block for an unfinished header block fails the connection
+PASS  http2: no output for the SETTINGS a connection owes leaves nothing to send
+PASS  http2: and the connection failed
+PASS  http2: and owes no SETTINGS once the pool can lend again
+PASS  http2: respond with no output answers H2_CLOSED
+PASS  http2: respond failed the connection
+PASS  http2: writeData with no output answers H2_CLOSED
+PASS  http2: writeData failed the connection
+PASS  http2: so does the empty DATA that ends a stream
+PASS  http2: and writeTrailers
+PASS  http2: and reset
+PASS  http2: goaway with no output answers 0
+PASS  http2: goaway failed the connection
+PASS  http2: consumeBody with no output answers 0
+PASS  http2: consumeBody failed the connection
+PASS  http3: no section buffer is H3_ERROR
+PASS  http3: which closes with H3_INTERNAL_ERROR
+PASS  http3: a request with a body is seen
+PASS  http3: no body buffer is H3_ERROR
+PASS  http3: which closes the same way
+PASS  http3: so does an unknown control frame with none to skip it in
+PASS  http3: and a QPACK encoder instruction
+PASS  http3: and a stream of an unknown type
+PASS  http3: respond with no send buffer answers H3_CLOSED
+PASS  http3: respond closes the connection
+PASS  http3: goaway with no send buffer answers H3_AGAIN
+PASS  http3: goaway closes the connection
+PASS  http3: writeData with no send buffer answers H3_AGAIN
+PASS  http3: writeData closes the connection
+PASS  http3: writeDataWhole with no send buffer answers H3_CLOSED
+PASS  http3: writeDataWhole closes the connection
+PASS  http3: a read with no body buffer does not wake a held-back writer
+PASS  http3: with one the read goes through
+PASS  http3: on the step after it
+PASS  http3: writeData partway through a frame answers H3_CLOSED
+PASS  http3: and closes the connection
+PASS  webtransport: a stream with no buffer to read into fails the connection
+PASS  webtransport: a write with no send buffer answers H3_CLOSED
+PASS  webtransport: and fails the connection
+PASS  quic: no receive buffer is INTERNAL_ERROR, and the bitmap goes back
+PASS  quic: no bitmap is too, and the buffer goes back
+PASS  quic: a packet that could not be primed for fails the next stream frame
+PASS  quic: a write with no send buffer takes no byte
+PASS  quic: nor with no bitmap
+spent: 53 passed, 0 failed, 0 skipped

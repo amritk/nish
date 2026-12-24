@@ -66,10 +66,10 @@ const waiting = (): TlsRecordServer => {
   return conn;
 };
 
-const failedInternal = (conn: TlsRecordServer): boolean =>
+export const failedInternal = (conn: TlsRecordServer): boolean =>
   conn.state === TLS_RECORD_STATE_FAILED && conn.alert === TLS_ALERT_INTERNAL_ERROR;
 
-const SUITE: i32 = TLS_AES_128_GCM_SHA256;
+export const SUITE: i32 = TLS_AES_128_GCM_SHA256;
 
 /** A record connection that has answered a ClientHello nobody has read the answer to. */
 const answered = (): TlsRecordServer => {
@@ -78,8 +78,8 @@ const answered = (): TlsRecordServer => {
   return conn;
 };
 
-/** A record connection past its handshake, holding three bytes of application data the caller has not read. */
-const unread = (): TlsRecordServer => {
+/** A record connection past its handshake. Three bytes of application data for it, sealed, go on the end of `record`. */
+export const opened = (record: u8[]): TlsRecordServer => {
   const hello: u8[] = recordHello([SUITE], false, false);
   const conn: TlsRecordServer = answered();
   const helloOut: u8[] = drain(conn);
@@ -98,16 +98,27 @@ const unread = (): TlsRecordServer => {
   const opener: TlsRecordProtection = protectionFor(SUITE, keys.serverHandshake);
   const pieces: u8[][] = [];
   while (conn.outputEnd > conn.outputStart) {
-    for (const record of splitRecords(drain(conn))) {
-      const opened: Opened = openOne(opener, record);
-      if (opened.type === TLS_CONTENT_HANDSHAKE) {
-        pieces.push(opened.content);
+    for (const piece of splitRecords(drain(conn))) {
+      const plain: Opened = openOne(opener, piece);
+      if (plain.type === TLS_CONTENT_HANDSHAKE) {
+        pieces.push(plain.content);
       }
     }
   }
   keys.finishWith(join(pieces));
   feed(conn, sealOne(protectionFor(SUITE, keys.clientHandshake), TLS_CONTENT_HANDSHAKE, keys.finished, ZERO));
-  feed(conn, sealOne(protectionFor(SUITE, keys.clientApplication), TLS_CONTENT_APPLICATION_DATA, [toU8(1), toU8(2), toU8(3)], ZERO));
+  const sealed: u8[] = sealOne(protectionFor(SUITE, keys.clientApplication), TLS_CONTENT_APPLICATION_DATA, [toU8(1), toU8(2), toU8(3)], ZERO);
+  for (const byte of sealed) {
+    record.push(byte);
+  }
+  return conn;
+};
+
+/** A record connection past its handshake, holding three bytes of application data the caller has not read. */
+const unread = (): TlsRecordServer => {
+  const record: u8[] = [];
+  const conn: TlsRecordServer = opened(record);
+  feed(conn, record);
   return conn;
 };
 
@@ -150,10 +161,10 @@ const recordServer = (t: Suite): void => {
   t.ok("tls: abort with the buffers taken back is no internal_error", conn.alert !== TLS_ALERT_INTERNAL_ERROR);
 };
 
-const get = (): string[] => [":method", "GET", ":scheme", "https", ":authority", "localhost", ":path", "/"];
+export const get = (): string[] => [":method", "GET", ":scheme", "https", ":authority", "localhost", ":path", "/"];
 
 /** The pools a connection of its own borrows from, which its first borrow made. */
-const poolsOf = (c: Client): Http2Pools => {
+export const poolsOf = (c: Client): Http2Pools => {
   const pools: Http2Pools | null = c.conn.pools;
   if (pools === null) {
     panic("misgiven: the connection has borrowed nothing yet");
@@ -245,7 +256,7 @@ const http2 = (t: Suite): void => {
 const closeOf = (p: H3Peer): string => (p.closeCode < 0 ? "open" : `${p.closeApp ? "app" : "transport"} 0x${h3Hex(p.closeCode)}`);
 
 /** Hands the server `bytes` on stream `id` and leaves the events to the caller. */
-const deliver = (p: H3Peer, id: i64, bytes: u8[]): void => {
+export const deliver = (p: H3Peer, id: i64, bytes: u8[]): void => {
   const n: i32 = toI32(bytes.length);
   const payload: u8[] = [];
   quicPushStream(payload, id, p.offsetOf(id), bytes, ZERO, n, false);
@@ -265,7 +276,7 @@ const midBody = (): H3Peer => {
 };
 
 /** What the server closed with, once the client has read all it sent. */
-const closed = (p: H3Peer): string => {
+export const closed = (p: H3Peer): string => {
   qcDrain(p.conn, p.c);
   p.absorb();
   return closeOf(p);
@@ -327,14 +338,14 @@ const http3 = (t: Suite): void => {
 };
 
 /** A table of four streams, 1,024-byte buffers. */
-const table = (): QuicStreams => {
+export const table = (): QuicStreams => {
   const s = new QuicStreams(n64(4), n64(0), n64(0), n32(1024), n64(65536));
   s.setPeerLimits(n64(65536), n64(1024), n64(1024), n64(1024), n64(4), n64(0));
   return s;
 };
 
 /** The pools a table of its own borrows from, which its first borrow made. */
-const streamPools = (s: QuicStreams): QuicStreamPools => {
+export const streamPools = (s: QuicStreams): QuicStreamPools => {
   const pools: QuicStreamPools | null = s.pools;
   if (pools === null) {
     panic("misgiven: the table has borrowed nothing yet");
@@ -343,7 +354,7 @@ const streamPools = (s: QuicStreams): QuicStreamPools => {
 };
 
 /** Hands the table a byte of stream `id` at offset 1, which it must keep until offset 0 comes; the answer is 0 or the error. */
-const gap = (s: QuicStreams, id: i32): i64 => {
+export const gap = (s: QuicStreams, id: i32): i64 => {
   s.prime(n32(1200));
   return s.onStream(toI64(id), n64(1), [toU8(7)], ZERO, n32(1), false);
 };

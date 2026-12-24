@@ -835,7 +835,12 @@ export class TlsRecordServer {
       this.plainEnd = held
     }
     if (this.plain.length === 0) {
-      this.plain = this.pools.plain.take()
+      const taken: u8[] | null = this.pools.plain.tryTake()
+      if (taken === null) {
+        this.fail(TLS_ALERT_INTERNAL_ERROR)
+        return false
+      }
+      this.plain = taken
     }
     return true
   }
@@ -867,7 +872,11 @@ export class TlsRecordServer {
       return this.handleChangeCipherSpec(buf, off, n - TLS_RECORD_HEADER_SIZE)
     }
     if (this.scratch.length === 0) {
-      this.scratch = this.pools.scratch.take()
+      const taken: u8[] | null = this.pools.scratch.tryTake()
+      if (taken === null) {
+        return TLS_ALERT_INTERNAL_ERROR
+      }
+      this.scratch = taken
     }
     const length: i32 = this.readProtection.open(buf, off, n, this.scratch, TLS_RECORD_SERVER_FROM)
     if (length < 0) {
@@ -1163,7 +1172,12 @@ export class TlsRecordServer {
    */
   private outputHasRoom(need: i32): boolean {
     if (this.output.length === 0) {
-      this.output = this.pools.output.take()
+      const taken: u8[] | null = this.pools.output.tryTake()
+      if (taken === null) {
+        this.fail(TLS_ALERT_INTERNAL_ERROR)
+        return false
+      }
+      this.output = taken
     }
     const capacity: i32 = TLS_RECORD_OUTPUT_SIZE
     const start: i32 = this.outputStart

@@ -394,7 +394,10 @@ size, a used extent outside it, or a give with none lent. No input a peer sends
 reaches that; a caller that shares the pools and gives back a buffer it did not
 borrow does, and the connection then fails with `H2_INTERNAL_ERROR` rather than
 ending the process (`tests/link/net_buffer_pool_misgiven`, for `restart`,
-`rest`, `drop`, `consume` and the header block).
+`rest`, `drop`, `consume` and the header block). A borrow that finds every
+buffer of a shared pool lent fails the connection the same way, with
+`H2_INTERNAL_ERROR`: each is `BufferPool.tryTake`, whose `null` is tested where
+`take` would panic (`tests/link/net_buffer_pool_spent`).
 
 `give` zeroes the buffer as far as the connection wrote it (`inputUsed`,
 `outputUsed`, `blockUsed`, each a high-water mark since the take), so the next

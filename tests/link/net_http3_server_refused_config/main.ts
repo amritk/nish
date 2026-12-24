@@ -25,6 +25,16 @@ const opened = (quicLimits: H3Limits, maxFieldSectionSize: i32, webtransport: i3
   return server.ok ? `opened with ${server.value.size()} slots` : `Err: ${server.error}`;
 };
 
+/** The answer to a sound configuration under a worker pair and a slot count, as one line. */
+const sized = (workerIndex: i32, workerCount: i32, slots: i32): string => {
+  const quic = h3QuicConfig(new H3Limits());
+  quic.workerIndex = workerIndex;
+  quic.workerCount = workerCount;
+  const fd: i32 = udpBind("127.0.0.1", 0, 0);
+  const server = openHttp3Server(quic, h3Config(), fd, slots, new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE));
+  return server.ok ? `opened with ${server.value.size()} slots` : `Err: ${server.error}`;
+};
+
 export const main = (): i32 => {
   const limits = new H3Limits();
   console.log(`defaults: ${opened(limits, 8192, 0, 0, 0)}`);
@@ -39,5 +49,10 @@ export const main = (): i32 => {
   few.maxStreamsUni = 2;
   console.log(`two client unidirectional streams: ${opened(few, 8192, 0, 0, 0)}`);
   console.log(`a QUIC configuration QuicConnection refuses: ${opened(limits, 8192, 0, 0, 7)}`);
+  // The constructor panics on a worker pair out of range, and makes a server of no slots of a count out of range.
+  console.log(`worker 2 of 2: ${sized(2, 2, 4)}`);
+  console.log(`no slots: ${sized(0, 1, 0)}`);
+  console.log(`a slot too many: ${sized(0, 1, 65537)}`);
+  console.log(`worker 1 of 2, one slot: ${sized(1, 2, 1)}`);
   return 0;
 };

@@ -408,7 +408,7 @@ stem-prefix std/net/http1-codec.ts 51
 stem-prefix std/net/http1-server.ts 20
 stem-prefix std/net/http2-frame.ts 11
 stem-prefix std/net/http2.ts 12
-stem-prefix std/net/http3-server.ts 8
+stem-prefix std/net/http3-server.ts 6
 stem-prefix std/net/http3.ts 9
 stem-prefix std/net/multipart.ts 3
 stem-prefix std/net/oidc.ts 22

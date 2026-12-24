@@ -923,6 +923,7 @@
     "net_buffer_pool_bad_used_negative": 0,
     "net_buffer_pool_misgiven": 0.8,
     "net_buffer_pool_size_zero": 0,
+    "net_buffer_pool_spent": 0.8,
     "net_buffer_pool_try_take": 0,
     "net_dns_fallback_short": 0,
     "net_fetch_async": 8.8,

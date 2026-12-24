@@ -35589,6 +35589,7 @@ const DECLARED = [
     "tests/link/net_buffer_pool_bad_used/main.ts",
     "tests/link/net_buffer_pool_bad_used_negative/main.ts",
     "tests/link/net_buffer_pool_misgiven/main.ts",
+    "tests/link/net_buffer_pool_spent/main.ts",
     "tests/link/net_tls_wipes/main.ts",
     "tests/link/net_tls_wipes_f64/main.ts",
   ].map((program) => ({

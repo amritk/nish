@@ -3064,7 +3064,7 @@ function Http1TlsServer.connection(this: Http1TlsServer, slot: i32): Http1Connec
   local -1:11 made: Http1Connection (const)
   callee -1:35 Http1TlsServer.make -> @nish.Http1TlsServer.make
 function Http1TlsServer.alpn(this: Http1TlsServer, slot: i32): string -> @nish.Http1TlsServer.alpn [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTcpServer.connection
   escaping: slot
   calls: nish.TlsTcpServer.connection
@@ -3072,7 +3072,7 @@ function Http1TlsServer.alpn(this: Http1TlsServer, slot: i32): string -> @nish.H
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.connection -> @nish.TlsTcpServer.connection
 function Http1TlsServer.refused(this: Http1TlsServer, slot: i32): boolean -> @nish.Http1TlsServer.refused [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.alpn
   escaping: slot
   calls: nish.Http1TlsServer.alpn nish.TlsTcpServer.connection nish_str_eq
@@ -25429,7 +25429,7 @@ function tlsAdvanceHeld(protection: TlsRecordProtection, held: Secret<u8[]>): bo
   callee -2:30 TlsRecordProtection.advance -> @nish.TlsRecordProtection.advance
   callee -1:3 exposeWith<u8[], u8[], i32, tlsHeldCopyIn> -> @nish.exposeWith$arr.u8$arr.u8$i32$fn.18.nish.tlsHeldCopyIn
 function TlsRecordServer.constructor(this: TlsRecordServer, tls: TlsServer): void -> @nish.TlsRecordServer.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.start
   escaping: tls
   calls: nish.TlsRecordPools.constructor nish.TlsRecordProtection.constructor nish.TlsRecordReader.borrowFrom nish.TlsRecordReader.constructor nish.TlsRecordServer.checkGive nish.TlsRecordServer.start nish.secret$arr.u8 nish_alloc_struct
@@ -25448,7 +25448,7 @@ function TlsRecordServer.constructor(this: TlsRecordServer, tls: TlsServer): voi
   callee +16:5 TlsRecordServer.checkGive -> @nish.TlsRecordServer.checkGive
   callee +16:20 TlsRecordReader.borrowFrom -> @nish.TlsRecordReader.borrowFrom
 function TlsRecordServer.start(this: TlsRecordServer, tls: TlsServer): void -> @nish.TlsRecordServer.start [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: tls
   calls: nish.TlsRecordReader.reset nish.TlsRecordServer.checkGive nish.TlsRecordServer.dropOutput nish.TlsRecordServer.dropPlain nish.TlsRecordServer.fail nish.TlsRecordServer.giveBackIdle nish.TlsRecordServer.wipeTraffic
@@ -25607,7 +25607,7 @@ function TlsRecordServer.space(this: TlsRecordServer): i32 -> @nish.TlsRecordSer
   stackSites=0 stackLocals=0
   callee +0:12 TlsRecordReader.space -> @nish.TlsRecordReader.space
 function TlsRecordServer.receive(this: TlsRecordServer, data: u8[], off: i32, len: i32): i32 -> @nish.TlsRecordServer.receive [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordReader.push
   escaping: len off
   calls: nish.TlsRecordReader.push nish.TlsRecordServer.process nish.tlsRecordWindowFits
@@ -25619,7 +25619,7 @@ function TlsRecordServer.receive(this: TlsRecordServer, data: u8[], off: i32, le
   callee +6:24 TlsRecordReader.push -> @nish.TlsRecordReader.push
   callee +7:5 TlsRecordServer.process -> @nish.TlsRecordServer.process
 function TlsRecordServer.end(this: TlsRecordServer): void -> @nish.TlsRecordServer.end [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsRecordServer.process
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.process#0
@@ -25659,7 +25659,7 @@ function TlsRecordServer.dropPending(this: TlsRecordServer): void -> @nish.TlsRe
   callee -2:5 TlsServer.clearOutput -> @nish.TlsServer.clearOutput
   callee -1:5 TlsServer.clearOutput -> @nish.TlsServer.clearOutput
 function TlsRecordServer.process(this: TlsRecordServer): void -> @nish.TlsRecordServer.process [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.fail
   calls: nish.TlsRecordReader.consume nish.TlsRecordReader.next nish.TlsRecordServer.checkTruncation nish.TlsRecordServer.fail nish.TlsRecordServer.handleRecord nish.TlsRecordServer.plainHasRoom nish.TlsRecordServer.pump nish.tlsAlertOf
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.plainHasRoom#0 nish.TlsRecordServer.handleRecord#0 nish.TlsRecordServer.fail#0 nish.TlsRecordServer.checkTruncation#0 nish.TlsRecordServer.pump#0
@@ -25676,10 +25676,10 @@ function TlsRecordServer.process(this: TlsRecordServer): void -> @nish.TlsRecord
   callee +18:5 TlsRecordServer.checkTruncation -> @nish.TlsRecordServer.checkTruncation
   callee +19:5 TlsRecordServer.pump -> @nish.TlsRecordServer.pump
 function TlsRecordServer.plainHasRoom(this: TlsRecordServer): boolean -> @nish.TlsRecordServer.plainHasRoom [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: nish.BufferPool.take nish.TlsRecordServer.fail
-  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0
+  calls: nish.BufferPool.tryTake nish.TlsRecordServer.fail
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0
   stackSites=0 stackLocals=0
   local -24:11 capacity: i32 (const)
   local -23:11 start: i32 (const)
@@ -25690,7 +25690,9 @@ function TlsRecordServer.plainHasRoom(this: TlsRecordServer): boolean -> @nish.T
   callee -6:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
   local -3:16 k: i32 (let)
   local -2:15 from: i32 (const)
-  callee +7:20 BufferPool.take -> @nish.BufferPool.take
+  local +7:13 taken: u8[] | null (const)
+  callee +7:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
+  callee +9:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
 function TlsRecordServer.idle(this: TlsRecordServer): i32 -> @nish.TlsRecordServer.idle [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -25698,15 +25700,16 @@ function TlsRecordServer.idle(this: TlsRecordServer): i32 -> @nish.TlsRecordServ
   stackSites=0 stackLocals=0
   local -6:11 seen: i32 (const)
 function TlsRecordServer.handleRecord(this: TlsRecordServer, buf: u8[], off: i32, n: i32): i32 -> @nish.TlsRecordServer.handleRecord [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n off
-  calls: nish.BufferPool.take nish.TlsRecordProtection.open nish.TlsRecordServer.handleAlert nish.TlsRecordServer.handleApplicationRecord nish.TlsRecordServer.handleChangeCipherSpec nish.TlsRecordServer.handleHandshake nish.tlsAlertOf
+  calls: nish.BufferPool.tryTake nish.TlsRecordProtection.open nish.TlsRecordServer.handleAlert nish.TlsRecordServer.handleApplicationRecord nish.TlsRecordServer.handleChangeCipherSpec nish.TlsRecordServer.handleHandshake nish.tlsAlertOf
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.handleChangeCipherSpec#0 nish.TlsRecordServer.handleApplicationRecord#0 nish.TlsRecordServer.handleHandshake#0 nish.TlsRecordServer.handleAlert#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.TlsRecordServer.handleChangeCipherSpec#1 nish.TlsRecordProtection.open#1
   stackSites=0 stackLocals=0
-  callee -3:14 TlsRecordServer.handleChangeCipherSpec -> @nish.TlsRecordServer.handleChangeCipherSpec
-  callee +0:22 BufferPool.take -> @nish.BufferPool.take
+  callee -7:14 TlsRecordServer.handleChangeCipherSpec -> @nish.TlsRecordServer.handleChangeCipherSpec
+  local -4:13 taken: u8[] | null (const)
+  callee -4:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
   local +2:11 length: i32 (const)
   callee +2:25 TlsRecordProtection.open -> @nish.TlsRecordProtection.open
   callee +4:14 tlsAlertOf -> @nish.tlsAlertOf
@@ -25723,7 +25726,7 @@ function TlsRecordServer.handleChangeCipherSpec(this: TlsRecordServer, buf: u8[]
   local +0:11 at: i32 (const)
   callee +7:12 TlsRecordServer.idle -> @nish.TlsRecordServer.idle
 function TlsRecordServer.handleHandshake(this: TlsRecordServer, length: i32): i32 -> @nish.TlsRecordServer.handleHandshake [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: length
   calls: nish.TlsRecordServer.advance nish.TlsServer.receive
@@ -25787,7 +25790,7 @@ function TlsRecordServer.updateReadKeys(this: TlsRecordServer, requested: boolea
   callee -6:11 tlsAdvanceHeld -> @nish.tlsAdvanceHeld
   callee -5:34 tlsAdvanceHeld -> @nish.tlsAdvanceHeld
 function TlsRecordServer.advance(this: TlsRecordServer): void -> @nish.TlsRecordServer.advance [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TlsRecordServer.fail nish.TlsRecordServer.keepRead nish.TlsRecordServer.pump nish.TlsServer.readKnown nish.TlsServer.secrets nish.TlsServer.wipeEphemeral nish.TlsServer.wipeResumption nish.TlsServer.wipeSecret nish.tlsInstallHeld
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.keepRead#0 nish.TlsRecordServer.fail#0 nish.TlsRecordServer.pump#0
@@ -25805,12 +25808,14 @@ function TlsRecordServer.advance(this: TlsRecordServer): void -> @nish.TlsRecord
   callee +41:9 TlsServer.wipeResumption -> @nish.TlsServer.wipeResumption
   callee +44:5 TlsRecordServer.pump -> @nish.TlsRecordServer.pump
 function TlsRecordServer.outputHasRoom(this: TlsRecordServer, need: i32): boolean -> @nish.TlsRecordServer.outputHasRoom [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.BufferPool.take nish.TlsRecordServer.fail
-  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0
+  calls: nish.BufferPool.tryTake nish.TlsRecordServer.fail
+  pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0
   stackSites=0 stackLocals=0
-  callee +0:21 BufferPool.take -> @nish.BufferPool.take
+  local -5:13 taken: u8[] | null (const)
+  callee -5:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
+  callee -3:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
   local +2:11 capacity: i32 (const)
   local +3:11 start: i32 (const)
   local +4:11 end: i32 (const)
@@ -25850,7 +25855,7 @@ function TlsRecordServer.recordRoom(this: TlsRecordServer, len: i32): i32 -> @ni
   callee +0:26 TlsRecordServer.writePadding -> @nish.TlsRecordServer.writePadding
   callee +4:10 TlsRecordProtection.isProtected -> @nish.TlsRecordProtection.isProtected
 function TlsRecordServer.sealRecord(this: TlsRecordServer, type: i32, data: u8[], off: i32, len: i32): boolean -> @nish.TlsRecordServer.sealRecord [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off type
   calls: nish.TlsRecordProtection.seal nish.TlsRecordServer.fail nish.TlsRecordServer.outputHasRoom nish.TlsRecordServer.recordRoom nish.TlsRecordServer.writeCap nish.TlsRecordServer.writePadding nish.tlsAlertOf
@@ -25873,7 +25878,7 @@ function TlsRecordServer.sealRecord(this: TlsRecordServer, type: i32, data: u8[]
   callee +4:17 tlsAlertOf -> @nish.tlsAlertOf
   callee +9:7 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
 function TlsRecordServer.sealQueue(this: TlsRecordServer, queue: u8[], at: i32, length: i32): i32 -> @nish.TlsRecordServer.sealQueue [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.fail
   escaping: at
   calls: nish.TlsRecordServer.fail nish.TlsRecordServer.maxChunk nish.TlsRecordServer.sealRecord
@@ -25888,7 +25893,7 @@ function TlsRecordServer.sealQueue(this: TlsRecordServer, queue: u8[], at: i32, 
   local +10:13 chunk: i32 (const)
   callee +11:12 TlsRecordServer.sealRecord -> @nish.TlsRecordServer.sealRecord
 function TlsRecordServer.pump(this: TlsRecordServer): void -> @nish.TlsRecordServer.pump [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TlsRecordServer.fail nish.TlsRecordServer.keepWrite nish.TlsRecordServer.sealClose nish.TlsRecordServer.sealQueue nish.TlsRecordServer.sealRecord nish.TlsRecordServer.sendKeyUpdate nish.TlsServer.clearOutput nish.TlsServer.secrets nish.TlsServer.wipeSecret nish.TlsServer.writeKnown nish.tlsInstallHeld
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.sealClose#0 nish.TlsRecordServer.sealQueue#0 nish.TlsRecordServer.sealRecord#0 nish.TlsRecordServer.fail#0 nish.TlsRecordServer.sealQueue#0 nish.TlsRecordServer.keepWrite#0 nish.TlsRecordServer.fail#0 nish.TlsRecordServer.sealQueue#0 nish.TlsRecordServer.sendKeyUpdate#0
@@ -25913,7 +25918,7 @@ function TlsRecordServer.pump(this: TlsRecordServer): void -> @nish.TlsRecordSer
   callee +66:7 TlsServer.clearOutput -> @nish.TlsServer.clearOutput
   callee +69:75 TlsRecordServer.sendKeyUpdate -> @nish.TlsRecordServer.sendKeyUpdate
 function TlsRecordServer.sendKeyUpdate(this: TlsRecordServer, request: boolean): boolean -> @nish.TlsRecordServer.sendKeyUpdate [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.sealRecord
   calls: nish.TlsRecordServer.fail nish.TlsRecordServer.sealRecord nish.tlsAdvanceHeld
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.sealRecord#0 nish.TlsRecordServer.fail#0
@@ -25925,7 +25930,7 @@ function TlsRecordServer.sendKeyUpdate(this: TlsRecordServer, request: boolean):
   callee +7:35 tlsAdvanceHeld -> @nish.tlsAdvanceHeld
   callee +9:7 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
 function TlsRecordServer.keyUpdate(this: TlsRecordServer, requestPeer: boolean): i32 -> @nish.TlsRecordServer.keyUpdate [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.pump
   escaping: requestPeer
   calls: nish.TlsRecordServer.pump nish.TlsRecordServer.sendKeyUpdate
@@ -25934,7 +25939,7 @@ function TlsRecordServer.keyUpdate(this: TlsRecordServer, requestPeer: boolean):
   callee +0:5 TlsRecordServer.pump -> @nish.TlsRecordServer.pump
   callee +1:31 TlsRecordServer.sendKeyUpdate -> @nish.TlsRecordServer.sendKeyUpdate
 function TlsRecordServer.fail(this: TlsRecordServer, alert: i32): void -> @nish.TlsRecordServer.fail [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: alert
   calls: nish.TlsRecordServer.dropPending nish.TlsRecordServer.sendAlert nish.TlsRecordServer.wipeKeys
@@ -25945,7 +25950,7 @@ function TlsRecordServer.fail(this: TlsRecordServer, alert: i32): void -> @nish.
   callee +4:7 TlsRecordServer.sendAlert -> @nish.TlsRecordServer.sendAlert
   callee +8:5 TlsRecordServer.wipeKeys -> @nish.TlsRecordServer.wipeKeys
 function TlsRecordServer.sendAlert(this: TlsRecordServer, level: i32, description: i32): boolean -> @nish.TlsRecordServer.sendAlert [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.sealRecord
   calls: nish.TlsRecordServer.sealRecord
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.sealRecord#0
@@ -25954,7 +25959,7 @@ function TlsRecordServer.sendAlert(this: TlsRecordServer, level: i32, descriptio
   local +1:11 two: i32 (const)
   callee +2:12 TlsRecordServer.sealRecord -> @nish.TlsRecordServer.sealRecord
 function TlsRecordServer.consume(this: TlsRecordServer, n: i32): void -> @nish.TlsRecordServer.consume [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: n
   calls: nish.TlsRecordServer.pump
@@ -25966,7 +25971,7 @@ function TlsRecordServer.consume(this: TlsRecordServer, n: i32): void -> @nish.T
   local -5:9 take: i32 (let)
   callee +5:5 TlsRecordServer.pump -> @nish.TlsRecordServer.pump
 function TlsRecordServer.write(this: TlsRecordServer, data: u8[], off: i32, len: i32): i32 -> @nish.TlsRecordServer.write [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordServer.pump
   escaping: len off
   calls: nish.TlsRecordServer.fail nish.TlsRecordServer.maxChunk nish.TlsRecordServer.outputHasRoom nish.TlsRecordServer.pump nish.TlsRecordServer.recordRoom nish.TlsRecordServer.sealRecord nish.TlsRecordServer.sendKeyUpdate nish.tlsRecordWindowFits
@@ -25991,7 +25996,7 @@ function TlsRecordServer.write(this: TlsRecordServer, data: u8[], off: i32, len:
   local +36:13 room: i32 (const)
   callee +43:10 TlsRecordServer.sealRecord -> @nish.TlsRecordServer.sealRecord
 function TlsRecordServer.read(this: TlsRecordServer, buf: u8[], off: i32, len: i32): i32 -> @nish.TlsRecordServer.read [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: len off
   calls: nish.TlsRecordServer.fail nish.TlsRecordServer.process nish.tlsRecordWindowFits
@@ -26009,7 +26014,7 @@ function TlsRecordServer.read(this: TlsRecordServer, buf: u8[], off: i32, len: i
   local -2:15 from: i32 (const)
   callee +9:7 TlsRecordServer.process -> @nish.TlsRecordServer.process
 function TlsRecordServer.close(this: TlsRecordServer): void -> @nish.TlsRecordServer.close [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsRecordServer.dropPending nish.TlsRecordServer.sealClose nish.TlsServer.wipeResumption
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.dropPending#0 nish.TlsRecordServer.sealClose#0
@@ -26018,7 +26023,7 @@ function TlsRecordServer.close(this: TlsRecordServer): void -> @nish.TlsRecordSe
   callee -1:5 TlsServer.wipeResumption -> @nish.TlsServer.wipeResumption
   callee +2:5 TlsRecordServer.sealClose -> @nish.TlsRecordServer.sealClose
 function TlsRecordServer.sealClose(this: TlsRecordServer): void -> @nish.TlsRecordServer.sealClose [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TlsRecordServer.sendAlert nish.TlsRecordServer.wipeWrite
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.sendAlert#0 nish.TlsRecordServer.wipeWrite#0
@@ -26032,7 +26037,7 @@ function TlsRecordServer.signatureInput(this: TlsRecordServer): u8[] | null -> @
   stackSites=0 stackLocals=0
   callee +0:12 TlsServer.signatureInput -> @nish.TlsServer.signatureInput
 function TlsRecordServer.sign(this: TlsRecordServer, signature: u8[]): i32 -> @nish.TlsRecordServer.sign [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsServer.sign
   calls: nish.TlsRecordServer.advance nish.TlsRecordServer.fail nish.TlsRecordServer.process nish.TlsServer.sign
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.advance#0 nish.TlsRecordServer.process#0
@@ -26044,7 +26049,7 @@ function TlsRecordServer.sign(this: TlsRecordServer, signature: u8[]): i32 -> @n
   callee +5:5 TlsRecordServer.advance -> @nish.TlsRecordServer.advance
   callee +6:5 TlsRecordServer.process -> @nish.TlsRecordServer.process
 function TlsRecordServer.resume(this: TlsRecordServer, current: Secret<u8[]>, currentInfo: TlsTicketKeyInfo, previous: Secret<u8[]>, previousInfo: TlsTicketKeyInfo, strikes: TlsTicketStrikes, now: i64): i32 -> @nish.TlsRecordServer.resume [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsServer.resume
   escaping: now
   calls: nish.TlsRecordServer.advance nish.TlsRecordServer.fail nish.TlsRecordServer.process nish.TlsServer.resume
@@ -27476,7 +27481,7 @@ function TlsTcpServer.constructor(this: TlsTcpServer, config: TlsServerConfig, l
   callee +0:18 new TlsRecordPools -> @nish.TlsRecordPools.constructor
   callee +3:19 new TlsKeySigner -> @nish.TlsKeySigner.constructor
 function TlsTcpServer.build(this: TlsTcpServer): TlsRecordServer -> @nish.TlsTcpServer.build [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
   sharedWrite: +0:5
   calls: nish.TlsServer.enableTickets nish.TlsTcpServer.make nish_array_grow
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.make#0
@@ -27486,7 +27491,7 @@ function TlsTcpServer.build(this: TlsTcpServer): TlsRecordServer -> @nish.TlsTcp
   callee +1:35 TlsTcpServer.make -> @nish.TlsTcpServer.make
   callee +3:7 TlsServer.enableTickets -> @nish.TlsServer.enableTickets
 function TlsTcpServer.make(this: TlsTcpServer, random: u8[]): TlsRecordServer -> @nish.TlsTcpServer.make [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
   sharedWrite: via nish.TlsRecordServer.constructor
   calls: nish.TlsRecordServer.borrowFrom nish.TlsRecordServer.constructor nish.TlsServer.constructor nish_alloc_struct
   pointer this: size=112 writesThrough=false captured=false
@@ -27555,7 +27560,7 @@ function TlsTcpServer.mark(this: TlsTcpServer, slot: i32, fd: i32, now: i64): bo
   local -10:11 lingered: i32[] (const)
   local -9:11 lastActive: i64[] (const)
 function TlsTcpServer.connection(this: TlsTcpServer, slot: i32): TlsRecordServer -> @nish.TlsTcpServer.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
   sharedWrite: +0:5
   escaping: slot
   calls: nish.TlsTcpServer.make
@@ -27566,7 +27571,7 @@ function TlsTcpServer.connection(this: TlsTcpServer, slot: i32): TlsRecordServer
   local -1:11 made: TlsRecordServer (const)
   callee -1:35 TlsTcpServer.make -> @nish.TlsTcpServer.make
 function TlsTcpServer.accept(this: TlsTcpServer, serverRandom: u8[], ephemeralPrivate: u8[]): i32 -> @nish.TlsTcpServer.accept [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:21
   calls: nish.TlsRecordServer.start nish.TlsServer.restart nish.TlsTcpServer.build nish.TlsTcpServer.mark nish_array_grow nish_monotonic_nanos nish_net_close nish_tcp_accept
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.build#0 nish.TlsTcpServer.mark#0
