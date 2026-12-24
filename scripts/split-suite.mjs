@@ -126,6 +126,7 @@ const AREAS = {
       "std_text",
       "std_regex_node",
       "std_json_writer",
+      "std_json_writer_plain",
       "json_f64_seam",
       "json_string_seam",
       "std_json_typed",
