@@ -5402,34 +5402,33 @@ function regionFunctionRemedy(ctx: CheckContext, name: string, fn: FunctionSig, 
   callee +1:18 isNumeric -> @isNumeric
   callee +1:60 TypeTable.isEnum -> @TypeTable.isEnum
   callee +2:59 StringMap.size -> @StringMap.size
-function uncapturedMessage(ctx: CheckContext, name: string, called: boolean): string -> @uncapturedMessage
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: called name
-  calls: CheckContext.arrowMode CheckContext.outerFunction noCaptureMessage regionFunctionMessage regionFunctionRemedy
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.arrowMode#0 CheckContext.outerFunction#0 regionFunctionRemedy#0
-  stackSites=0 stackLocals=0
-  local +0:9 mode: i32 (const)
-  callee +0:16 CheckContext.arrowMode -> @CheckContext.arrowMode
-  local +1:9 fn: FunctionSig | null (const)
-  callee +1:60 CheckContext.outerFunction -> @CheckContext.outerFunction
-  callee +3:7 noCaptureMessage -> @noCaptureMessage
-  callee +4:7 regionFunctionMessage -> @regionFunctionMessage
-  callee +4:35 regionFunctionRemedy -> @regionFunctionRemedy
-function isRegionOuterFunction(ctx: CheckContext, name: string): boolean -> @isRegionOuterFunction [exported]
+function regionOuterFunction(ctx: CheckContext, name: string): FunctionSig | null -> @regionOuterFunction [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckContext.arrowMode CheckContext.outerFunction
   pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.arrowMode#0 CheckContext.outerFunction#0
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.arrowMode -> @CheckContext.arrowMode
-  callee +0:41 CheckContext.outerFunction -> @CheckContext.outerFunction
+  callee +0:40 CheckContext.outerFunction -> @CheckContext.outerFunction
+function uncapturedMessage(ctx: CheckContext, name: string, called: boolean): string -> @uncapturedMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: called name
+  calls: CheckContext.arrowMode noCaptureMessage regionFunctionMessage regionFunctionRemedy regionOuterFunction
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=regionOuterFunction#0 CheckContext.arrowMode#0 regionFunctionRemedy#0
+  stackSites=0 stackLocals=0
+  local +0:9 fn: FunctionSig | null (const)
+  callee +0:14 regionOuterFunction -> @regionOuterFunction
+  callee +2:7 noCaptureMessage -> @noCaptureMessage
+  callee +2:24 CheckContext.arrowMode -> @CheckContext.arrowMode
+  callee +3:7 regionFunctionMessage -> @regionFunctionMessage
+  callee +3:35 regionFunctionRemedy -> @regionFunctionRemedy
 function uncapturedWriteMessage(ctx: CheckContext, name: string): string -> @uncapturedWriteMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name
-  calls: CheckContext.arrowMode isRegionOuterFunction noCaptureMessage regionFunctionMessage
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isRegionOuterFunction#0 CheckContext.arrowMode#0
+  calls: CheckContext.arrowMode noCaptureMessage regionFunctionMessage regionOuterFunction
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=regionOuterFunction#0 CheckContext.arrowMode#0
   stackSites=0 stackLocals=0
-  callee +0:3 isRegionOuterFunction -> @isRegionOuterFunction
+  callee +0:3 regionOuterFunction -> @regionOuterFunction
   callee +1:7 regionFunctionMessage -> @regionFunctionMessage
   callee +2:7 noCaptureMessage -> @noCaptureMessage
   callee +2:24 CheckContext.arrowMode -> @CheckContext.arrowMode
@@ -5451,8 +5450,8 @@ function outerFunctionMessage(ctx: CheckContext, name: string, called: boolean):
   stackSites=0 stackLocals=0
   callee +0:3 capturesNothing -> @capturesNothing
   callee +0:19 CheckContext.arrowMode -> @CheckContext.arrowMode
-  callee +1:7 uncapturedMessage -> @uncapturedMessage
-  callee +2:7 functionParamCaptureMessage -> @functionParamCaptureMessage
+  callee +0:38 uncapturedMessage -> @uncapturedMessage
+  callee +0:77 functionParamCaptureMessage -> @functionParamCaptureMessage
 function captureOuter(ctx: CheckContext, expr: Node, name: string): Local | null -> @captureOuter [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

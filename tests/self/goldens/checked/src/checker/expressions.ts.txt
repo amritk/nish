@@ -3752,9 +3752,9 @@ import nullableOfChecked from "./annotations" -> function @nullableOfChecked
 import resolveType from "./annotations" -> function @resolveType
 import captureOuter from "./generics" -> function @captureOuter
 import checkGenericCall from "./generics" -> function @checkGenericCall
-import isRegionOuterFunction from "./generics" -> function @isRegionOuterFunction
 import outerFunctionMessage from "./generics" -> function @outerFunctionMessage
 import refuseOnce from "./generics" -> function @refuseOnce
+import regionOuterFunction from "./generics" -> function @regionOuterFunction
 import thisCaptureMessageFor from "./generics" -> function @thisCaptureMessageFor
 import uncapturedWriteMessage from "./generics" -> function @uncapturedWriteMessage
 import asyncBuiltinOf from "../features/async/check" -> function @asyncBuiltinOf
@@ -4665,15 +4665,15 @@ function checkUnary(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32
 function checkIncrement(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkIncrement
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
-  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.constant Scope.clearNarrowing Scope.lookup TypeTable.baseOf TypeTable.typeName checkExpression clearPaths isCapture isNumeric isRegionOuterFunction nish_str_concat refuseOuterWrite
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 isRegionOuterFunction#0 refuseOuterWrite#0 checkExpression#0 CheckContext.errorType#0 CheckContext.capturesOuter#0 isCapture#0 refuseOuterWrite#0 CheckContext.errorType#0 CheckContext.errorType#0 clearPaths#0
+  calls: CheckContext.capturesOuter CheckContext.errorType CheckedProgram.constant Scope.clearNarrowing Scope.lookup TypeTable.baseOf TypeTable.typeName checkExpression clearPaths isCapture isNumeric nish_str_concat refuseOuterWrite regionOuterFunction
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 regionOuterFunction#0 refuseOuterWrite#0 checkExpression#0 CheckContext.errorType#0 CheckContext.capturesOuter#0 isCapture#0 refuseOuterWrite#0 CheckContext.errorType#0 CheckContext.errorType#0 clearPaths#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.lookup#0 checkExpression#2 Scope.lookup#0 Scope.clearNarrowing#0 clearPaths#2
   stackSites=0 stackLocals=0
   local +0:9 target: Node (const)
   callee +5:12 CheckContext.errorType -> @CheckContext.errorType
   callee +9:7 Scope.lookup -> @Scope.lookup
-  callee +9:45 isRegionOuterFunction -> @isRegionOuterFunction
+  callee +9:45 regionOuterFunction -> @regionOuterFunction
   callee +10:12 refuseOuterWrite -> @refuseOuterWrite
   local +15:9 type: i32 (const)
   callee +15:16 TypeTable.baseOf -> @TypeTable.baseOf
