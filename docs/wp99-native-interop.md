@@ -620,8 +620,8 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 Each stage is one pull request. The order is by dependency and by what it
 unlocks in §3's table. The stages are built in the order the plan lists them,
 which is not their number: S22 is first of the open ones, then S2, S5, S6, S7,
-S8, S9, S11, S12, S23, S24 and S13, then the rest (decided by the owner on
-2026-12-22; S23 and S24 added on 2026-12-23).
+S8, S9, S25, S11, S12, S23, S24 and S13, then the rest (decided by the owner on
+2026-12-22; S23 and S24 added on 2026-12-23, S25 on 2026-12-24).
 
 | Stage | Unlocks | Depends on |
 | --- | --- | --- |
@@ -634,13 +634,14 @@ S8, S9, S11, S12, S23, S24 and S13, then the rest (decided by the owner on
 | S6 unions, bitfields, packed, aligned, anonymous | `yaml.h`, most system structs | S5 |
 | S7 variadic calls; refuse the fixed-arity hole | 29 variadics; closes Apple arm64 UB | S5 |
 | S8 C globals | 14 variables | — |
-| S9 c-import handle classes from header ownership, callback parameters, macro and inline wrappers | 191 macros; no bare owned `CPtr`; #1997's callbacks from a header | S1, #1997 |
+| S9 c-import handle classes from header ownership, macro and inline wrappers | 191 macros; no bare owned `CPtr` | S1, S2 |
+| S25 callback parameters and C array globals from c-import | #1997's callbacks from a header; an array global as its address | S2, S8, S9, S22 |
 | S10 stored callbacks, function-pointer fields, `CFn` | the 95 not covered by #1997 | #1997, S5 |
 | S11 `nish.link` plumbing | real library builds | S1 |
-| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S9, S11 |
-| S23 reviewed annotations for libc, zlib, sqlite, OpenSSL | `u8[]` and `null` straight to the common libraries | S12 |
-| S24 owned handles returned through a pointer argument | sqlite connections and statements from `sqlite3.h` | S9, S12, S22, S23 |
-| S13 C only through generated modules | no hand-written signature can drift | S6, S7, S8, S9, S12, S23, S24 |
+| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S7, S9, S11, S25 |
+| S23 reviewed annotations for libc, zlib, sqlite, OpenSSL | `u8[]` and `null` straight to the common libraries | S12, S25 |
+| S24 owned handles returned through a pointer argument | sqlite connections and statements from `sqlite3.h` | S9, S12, S22, S23, S25 |
+| S13 C only through generated modules | no hand-written signature can drift | S6, S7, S8, S9, S12, S23, S24, S25 |
 | S14 `--lib static\|shared`, panic hook, thread check | Nish as a library | — |
 | S15 header coverage: enums, handles, structs, callbacks | complete C header | S14, S10 |
 | S16 `--emit-rust` and cargo | Rust hosts; Rust static libraries in Nish | S14, S15, S11 |
