@@ -109,9 +109,9 @@ export class RelayFrame {
 
 /**
  * The largest offset and window length a frame call takes, just under 2^30
- * each, so an offset plus a length plus a header fits an `i32` and the reads below are proved from
- * the guards alone. No buffer the relay decodes or fills comes near it; a
- * window past it is answered as one outside its array.
+ * each, so an offset plus a length plus a header fits an `i32` and the reads
+ * below are proved from the guards alone. No buffer the relay decodes or fills
+ * comes near it; a window past it is answered as one outside its array.
  */
 const RELAY_WINDOW_MAX: i32 = 0x3ffffff0
 

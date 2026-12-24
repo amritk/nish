@@ -362,6 +362,8 @@ export class RelayJson {
       const v: i32 = this.peek(buf)
       this.fill = fill
       if (v === 0x7b) {
+        // 2 is RELAY_JSON_DEPTH - 2, written out because the prover bounds the sum
+        // below only from a literal: one level for the top, one for this object.
         if (depth < 0 || depth > 2) {
           return false
         }

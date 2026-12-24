@@ -196,10 +196,10 @@ function RelayJson.nested(this: RelayJson, buf: u8[]): boolean -> @RelayJson.nes
   callee +23:7 RelayJson.space -> @RelayJson.space
   local +24:13 v: i32 (const)
   callee +24:22 RelayJson.peek -> @RelayJson.peek
-  callee +31:9 RelayJson.step -> @RelayJson.step
-  callee +32:9 RelayJson.space -> @RelayJson.space
-  callee +37:14 RelayJson.string -> @RelayJson.string
-  callee +40:19 RelayJson.number -> @RelayJson.number
+  callee +33:9 RelayJson.step -> @RelayJson.step
+  callee +34:9 RelayJson.space -> @RelayJson.space
+  callee +39:14 RelayJson.string -> @RelayJson.string
+  callee +42:19 RelayJson.number -> @RelayJson.number
 function RelayJson.hex4(this: RelayJson, buf: u8[]): i32 -> @RelayJson.hex4 [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RelayJson.step
