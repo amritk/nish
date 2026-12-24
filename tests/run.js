@@ -63245,6 +63245,62 @@ if (!only || "std_json_writer_plain".includes(only)) {
     run.status === 0 && run.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
     shown(run)
   )
+
+  // A code unit past 255 has no byte. Under Node each path clamps it to 255, as
+  // `toU8` does, so one never comes out as a raw quote (0x122 & 255 is 0x22).
+  // A native `charCodeAt` answers bytes, so expected.out cannot hold this.
+  const wideEntry = path.join(buildDir, "json_writer_wide_unit.ts")
+  fs.writeFileSync(
+    wideEntry,
+    `import { JsonWriter } from "nish/json"
+export const main = (): number => {
+  for (const s of ["\\u20ac", "\\u0122", "\\u0122bcd", "abcd\\u0122fghi", "\\n\\u0122bcdefg"]) {
+    const w = new JsonWriter(new Array<number>(64).fill(0), 0)
+    w.beginObject()
+    w.keyQuoted(s, '"' + s + '":')
+    w.string(s)
+    console.log(w.buf.slice(0, w.end).join(" "))
+  }
+  return 0
+}
+`
+  )
+  const wide = runUnderPrelude(wideEntry, [])
+  const wideText = ["\u20ac", "\u0122", "\u0122bcd", "abcd\u0122fghi", "\n\u0122bcdefg"]
+  const clamped = (s) => [...s].map((c) => Math.min(c.charCodeAt(0), 255))
+  const wideExpected = wideText
+    .map((s) => ["{", '"', s, '"', ":", '"', s.replace("\n", "\\n"), '"'].flatMap(clamped).join(" "))
+    .join("\n")
+  check(
+    "link/std_json_writer_plain: a code unit past 255 is written as 255 under Node",
+    wide.status === 0 && wide.stdout.trim() === wideExpected,
+    `${shown(wide)}\nexpected:\n${wideExpected}`
+  )
+
+  // expected.ir names a call anywhere in the module, so it cannot say which
+  // body makes it. These are the short cuts whose loss changes no output byte.
+  const irDir = path.join(buildDir, "json_writer_paths")
+  fs.mkdirSync(irDir, { recursive: true })
+  const built = spawnNish([path.join(dir, "main.ts"), "-o", irDir + path.sep], { cwd: root, encoding: "utf8" })
+  const jsonIr = built.status === 0 ? fs.readFileSync(path.join(irDir, "json.ll"), "utf8") : ""
+  for (const [fn, wants] of [
+    ["JsonWriter.i32", ["putI32"]],
+    ["JsonWriter.u32", ["putI32", "putDecimalI64"]],
+    ["JsonWriter.i64", ["putI32", "putDecimalI64"]],
+    ["copyText", ["wordAt", "trySetU32LE"]],
+    ["putPlain", ["wordAt", "wordEscapes", "trySetU32LE"]],
+    ["putEscaped", ["wordAt", "wordEscapes", "trySetU32LE"]],
+  ]) {
+    const start = jsonIr.split("\n").findIndex((l) => l.startsWith("define ") && l.includes(` @nish.${fn}(`))
+    const lines = start < 0 ? [] : jsonIr.split("\n").slice(start)
+    const body = lines.slice(0, lines.indexOf("}")).join("\n")
+    const missing = wants.filter((callee) => !body.includes(` @nish.${callee}(`))
+    check(
+      `link/std_json_writer_plain: @nish.${fn} calls ${wants.join(", ")}`,
+      body !== "" && missing.length === 0,
+      `missing: ${missing.join(", ") || "none"}\n${built.stderr}\n${body}`
+    )
+  }
 }
 
 // The f64 seam: a native `JsonWriter.f64` writes its digits through

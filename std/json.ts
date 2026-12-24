@@ -1809,26 +1809,24 @@ const copyText = (buf: u8[], at: i32, text: string): i32 => {
 
 /**
  * Four bytes of `s` from `k` as one word, or 0, which `wordEscapes`
- * finds, when they are not all inside `s`. Each is masked, because under
- * Node a `charCodeAt` may be wider than a byte. LLVM reads the four with one load.
+ * finds, when they are not all inside `s`. Each goes through `toU8`, because
+ * under Node a `charCodeAt` may be wider than a byte, and the byte loops clamp
+ * one that is. LLVM reads the four with one load.
  */
 const wordAt = (s: string, k: i32): u32 => {
   if (k < 0 || k >= toI32(s.length) - 3) {
     return 0
   }
-  const mask: u32 = 255
-  const b0: u32 = toU32(s.charCodeAt(k)) & mask
-  const b1: u32 = toU32(s.charCodeAt(k + 1)) & mask
-  const b2: u32 = toU32(s.charCodeAt(k + 2)) & mask
-  const b3: u32 = toU32(s.charCodeAt(k + 3)) & mask
+  const b0: u32 = toU32(toU8(s.charCodeAt(k)))
+  const b1: u32 = toU32(toU8(s.charCodeAt(k + 1)))
+  const b2: u32 = toU32(toU8(s.charCodeAt(k + 2)))
+  const b3: u32 = toU32(toU8(s.charCodeAt(k + 3)))
   return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
 }
 
 /** The byte of `s` at `k`, or 0, which `wordEscapes` finds, past either end. */
-const byteAt = (s: string, k: i32): u32 => {
-  const mask: u32 = 255
-  return k >= 0 && k < toI32(s.length) ? toU32(s.charCodeAt(k)) & mask : 0
-}
+const byteAt = (s: string, k: i32): u32 =>
+  k >= 0 && k < toI32(s.length) ? toU32(toU8(s.charCodeAt(k))) : 0
 
 /**
  * Nonzero when one of the four bytes of `x` needs an escape, so 0 is

@@ -42543,15 +42543,13 @@ function copyText(buf: u8[], at: i32, text: string): i32 -> @nish.copyText
 function wordAt(s: string, k: i32): u32 -> @nish.wordAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-  local +0:9 mask: u32 (const)
-  local +1:9 b0: u32 (const)
-  local +2:9 b1: u32 (const)
-  local +3:9 b2: u32 (const)
-  local +4:9 b3: u32 (const)
+  local +0:9 b0: u32 (const)
+  local +1:9 b1: u32 (const)
+  local +2:9 b2: u32 (const)
+  local +3:9 b3: u32 (const)
 function byteAt(s: string, k: i32): u32 -> @nish.byteAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-  local +0:9 mask: u32 (const)
 function wordEscapes(x: u32): u32 -> @nish.wordEscapes
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

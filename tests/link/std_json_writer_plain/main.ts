@@ -7,7 +7,8 @@
 //
 // Each text is written into a buffer it fills exactly, then into every buffer
 // up to eight bytes shorter, where the writer must fail with `JSON_WRITE_FULL`
-// at a cursor inside the buffer. A string that fails must not move the cursor.
+// at the end of the last piece that fits: a string or key that fails must not
+// move the cursor.
 //
 // generate.mjs writes expected.out from `JSON.stringify` of the same values,
 // read a byte a character:
@@ -70,6 +71,22 @@ const write = (w: JsonWriter, shape: i32, s: string): void => {
   w.endObject()
 }
 
+/**
+ * Where a refused write of `size` bytes leaves the cursor in a buffer of `cap`:
+ * after the last piece that fits, because each piece is written whole or not at
+ * all. The pieces of an object are `{"a":true`, the comma, the key, the colon,
+ * `false` and the brace.
+ */
+const refusedAt = (shape: i32, size: i32, cap: i32): i32 => {
+  let at: i32 = START
+  if (shape !== AS_STRING) {
+    for (const end of [START + 9, START + 10, size - 7, size - 6, size - 1]) {
+      at = end <= cap ? end : at
+    }
+  }
+  return at
+}
+
 const check = (t: Tally, shape: i32, s: string): void => {
   const wide = new JsonWriter(new Array<u8>(256), START)
   write(wide, shape, s)
@@ -80,8 +97,7 @@ const check = (t: Tally, shape: i32, s: string): void => {
     const w = new JsonWriter(buf, START)
     write(w, shape, s)
     if (short > 0) {
-      const moved: boolean = shape === AS_STRING && w.end !== START
-      if (w.failed !== JSON_WRITE_FULL || w.end > size - short || moved) {
+      if (w.failed !== JSON_WRITE_FULL || w.end !== refusedAt(shape, size, size - short)) {
         t.wrong += 1
       }
       continue

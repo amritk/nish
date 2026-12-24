@@ -740,7 +740,7 @@ and JSON-11 are accepted, all Low.
 | --- | --- |
 | `std/json-value.ts` | `JsonDocument`: `parse`, `parseRanged`, `parseText`, `parseTextRanged`, `close`, `closeRanged`, `duplicateKeys`, `duplicateKeysRanged`, `repeat`, `sortPending`, `sortPendingRanged`, `index`, `handle`, `newNode`, the readers (`kind` to `f64`, `unsigned`, `readNumber`), the ranges (`start`, `end`, `keyStart`, `keyEnd`, `hasValueRange`, `hasKeyRange`, `rangeArrays`, `ownRanges`, `keySlot`, `setRange`, `setKeyRange`), the builders (`new*`, `push`, `set`, `adoptable`, `append`, `moveSlots`, `moveKeyRanges`), `write`, `stringify`; the helpers `jsonValueGet`, `jsonValuePut`, `jsonValueRoom`, `jsonValueRoomI32`, `jsonValueCompareBytes` |
 | `std/json-equal.ts` | `jsonEqual` and its pair stack (`jsonEqualPair`, `jsonEqualLeft`, `jsonEqualRight`), `jsonEqualSortedMembers` (JSON-20 and JSON-21 only) |
-| `std/json.ts` | `JsonWriter.key`, `keyQuoted` and `string`, with `jsonWriterPutString`, `putPlain`, `putEscaped`, `wordEscapes`, `wordAt`, `byteAt` and `copyText`; `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
+| `std/json.ts` | `JsonWriter.key`, `keyQuoted` and `string`, with `jsonWriterPutString`, `putPlain`, `putEscaped`, `wordEscapes`, `wordAt`, `byteAt` and `copyText`; `JsonWriter.i32`, `u32` and `i64`, with `putI32`; `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
 
 ### Threat model
 
@@ -958,6 +958,9 @@ held there on plain names of those lengths only.
   `link/std_json_writer_plain: main.ts under Node prints expected.out`, the
   four-byte escape test; `link/std_json_writer_arena: exits with 0 and stdout
   matches expected.out`, the HTTP Arena `/json` body in a
-  buffer of every size up to one byte more than it needs.
+  buffer of every size up to one byte more than it needs. The first also pins
+  the cursor a refused write leaves, for a value, a key and a quoted string.
+- `link/std_json_writer_plain: a code unit past 255 is written as 255 under Node`,
+  the word loops clamping as the byte loops do.
 - `link/std_json_equal: exits with 0 and stdout matches expected.out` (JSON-20,
   JSON-21).
