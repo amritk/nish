@@ -1,7 +1,8 @@
 // openPage's `served` lists what the server answered. Weigh each file up to the
 // first frame twice: gzipped as it was served, which is what a visitor waits for
-// and what the budget is on, and gzipped with its comments stripped. The builds in this repository copy the runtime's
-// page files as they are, so their comments are part of the download.
+// and what the budget is on, and gzipped with its comments stripped. The builds in
+// this repository copy the runtime's page files as they are, so their comments are
+// part of the download.
 import { readFileSync } from "node:fs"
 import { gzipSync } from "node:zlib"
 import { commits, openScene } from "../scene.mjs"
