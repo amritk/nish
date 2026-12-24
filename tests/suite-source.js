@@ -40,8 +40,9 @@ const suiteFiles = (root) => {
  * `scripts/split-suite.mjs` names them: `summarise` is called with nothing
  * too, and holds no section. The function a call was read in place of is left
  * out where it is declared, so no statement is in the list twice. One that no
- * call names stays, and so does a call this cannot follow, which leaves its
- * sections in a declaration for `dealProblems` to refuse.
+ * call this can follow names stays, for `dealProblems` to refuse
+ * (`isUncalledGroup`), and a module nothing imports is read last, so its groups
+ * are refused too.
  */
 export const suiteStatements = (files) => {
   const ts = require("typescript")
@@ -90,12 +91,12 @@ export const suiteStatements = (files) => {
   }
   const called = new Set(main.statements.map((statement) => groupCalled(statement)?.statement))
 
-  const seen = new Set([main])
-  const read = (source) =>
-    [...source.statements].flatMap((statement) => {
+  const seen = new Set()
+  const read = (source) => {
+    seen.add(source)
+    return [...source.statements].flatMap((statement) => {
       const imported = importOf(statement)
       if (imported !== undefined && !seen.has(imported)) {
-        seen.add(imported)
         return [...read(imported), statement]
       }
       if (called.has(statement)) {
@@ -104,7 +105,24 @@ export const suiteStatements = (files) => {
       const group = source === main ? groupCalled(statement) : undefined
       return group === undefined ? [statement] : [...group.body.statements]
     })
-  return read(main)
+  }
+  return [...sources.values()].flatMap((source) => (seen.has(source) ? [] : read(source)))
+}
+
+/**
+ * Whether `statement`, one of `suiteStatements`, declares a group function: one
+ * whose call was read has its body in the list instead, so this one never runs.
+ */
+export const isUncalledGroup = (statement) => {
+  const ts = require("typescript")
+  return (
+    ts.isVariableStatement(statement) &&
+    statement.getSourceFile().fileName.startsWith("tests/suite/") &&
+    statement.declarationList.declarations.some(
+      ({ name, initializer }) =>
+        /Sections$/.test(name.getText()) && initializer !== undefined && ts.isArrowFunction(initializer)
+    )
+  )
 }
 
 /** Where `node` is, for a message: `tests/run.js:120`. */

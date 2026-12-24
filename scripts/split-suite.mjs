@@ -549,7 +549,12 @@ const readItems = (ts, text) => {
   return { items, names }
 }
 
-/** Gives each block its area by the table, or throws with every block and name that has none. */
+/**
+ * Gives each block its area by the table, or throws with every block and name
+ * that has none. A name of the harness or of `tests/run.js` is one block, the
+ * first: a second `fs.rmSync(…)` is a section's own, and in the harness it
+ * would run before every section.
+ */
 const nameAreas = (ts, items, areas, isAdopting) => {
   const areaOf = new Map()
   const problems = []
@@ -566,11 +571,14 @@ const nameAreas = (ts, items, areas, isAdopting) => {
   let before = HARNESS
   for (const item of items.filter(({ kind }) => kind === "block")) {
     const name = blockName(ts, item.node)
+    const area = areaOf.get(name)
+    const isSecond = met.has(name) && (area === HARNESS || area === RUN)
     item.name = name
     met.add(name)
-    item.area = areaOf.get(name)
+    item.area = isSecond ? undefined : area
     if (item.area === undefined) {
-      const unnamed = `${item.place}: the table names no area for the block ${JSON.stringify(name)}`
+      const which = isSecond ? "a second block" : "the block"
+      const unnamed = `${item.place}: the table names no area for ${which} ${JSON.stringify(name)}`
       if (isAdopting) {
         item.area = before
         notes.push(`${unnamed}; it goes to ${before}, where the block before it is`)
@@ -628,21 +636,31 @@ const placeDeclarations = (items, users) => {
       changed = true
     }
   }
-  while (changed) {
-    changed = false
-    for (const item of declarations.filter(({ area }) => area !== HARNESS)) {
-      const areas = new Set(users.get(item).flatMap(({ area }) => area ?? []))
-      const writesHarness = [...item.writes].some(({ area }) => area === HARNESS)
-      if (areas.size > 1 || writesHarness) {
-        set(item, HARNESS)
-      } else if (areas.size === 1) {
-        set(item, [...areas][0])
+  const followUsers = () => {
+    changed = true
+    while (changed) {
+      changed = false
+      for (const item of declarations.filter(({ area }) => area !== HARNESS)) {
+        const areas = new Set(users.get(item).flatMap(({ area }) => area ?? []))
+        const writesHarness = [...item.writes].some(({ area }) => area === HARNESS)
+        if (areas.size > 1 || writesHarness) {
+          set(item, HARNESS)
+        } else if (areas.size === 1) {
+          set(item, [...areas][0])
+        }
       }
     }
   }
-  for (const item of declarations) {
-    // Nothing that runs uses it, or only another such declaration does.
-    item.area ??= item.fallback
+  followUsers()
+  // What nothing that runs uses goes where it stands, one at a time: each takes
+  // what it alone uses with it, and what an area has too goes to the harness.
+  for (;;) {
+    const next = declarations.find(({ area }) => area === undefined)
+    if (next === undefined) {
+      break
+    }
+    next.area = next.fallback
+    followUsers()
   }
   for (const item of items.filter(({ kind }) => kind === "block")) {
     for (const written of item.writes) {
@@ -716,24 +734,37 @@ const groupBlocks = (ts, items, users, names) => {
 /**
  * The text of `item` for a file one directory below `tests/`: every path that
  * starts from the file it is written in starts one directory higher.
- * `import.meta.filename` was `tests/run.js`, and says so still.
+ * `import.meta.filename` was `tests/run.js`, and says so still. Such a path
+ * that is not a plain string starting `./` or `../` is an error.
  */
 const movedText = (ts, text, item) => {
   const edits = []
+  const unmovable = (what) => {
+    throw new Error(`${item.place}: this statement uses ${what} in a way the script cannot move`)
+  }
   const relative = (literal) => {
     if (literal && ts.isStringLiteralLike(literal) && isRelative(literal.text)) {
       const at = literal.getStart() + 1
       edits.push([at, literal.end - 1, deeper(literal.text)])
+      return true
     }
+    return false
   }
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression
       if (
         callee.kind === ts.SyntaxKind.ImportKeyword ||
-        /^(require|import\.meta\.resolve)$/.test(callee.getText())
+        /^(require(\.resolve)?|import\.meta\.resolve)$/.test(callee.getText())
       ) {
-        relative(node.arguments[0])
+        const [specifier] = node.arguments
+        // The text a specifier begins with, when any of it is written here.
+        const head = firstIn(ts, specifier, (n) =>
+          ts.isStringLiteralLike(n) || ts.isTemplateHead(n) ? n.text : undefined
+        )
+        if (!relative(specifier) && !ts.isCallExpression(specifier) && head?.startsWith(".")) {
+          unmovable("a relative specifier")
+        }
       }
     } else if (ts.isPropertyAccessExpression(node) && ts.isMetaProperty(node.expression)) {
       const { parent } = node
@@ -748,11 +779,11 @@ const movedText = (ts, text, item) => {
         edits.push([node.getStart(), node.end, 'path.join(import.meta.dirname, "..", "run.js")'])
       } else if (node.name.text === "url") {
         if (ts.isNewExpression(parent) && parent.expression.getText() === "URL") {
-          relative(parent.arguments[0])
+          if (!relative(parent.arguments[0])) {
+            unmovable("import.meta.url")
+          }
         } else if (!(isFirst && parent.expression.getText() === "createRequire")) {
-          throw new Error(
-            `${item.place}: this statement uses import.meta.url in a way the script cannot move`
-          )
+          unmovable("import.meta.url")
         }
       }
     }
@@ -806,6 +837,10 @@ export const split = async ({ text, areas = AREAS, isAdopting = false, format = 
   )
   if (inSuite !== undefined) {
     throw new Error(`${inSuite.place}: ${RUN_JS} is split already`)
+  }
+  const bare = items.find(({ kind, node }) => kind === "import" && node.importClause === undefined)
+  if (bare !== undefined) {
+    throw new Error(`${bare.place}: this import binds no name, so nothing says which file needs it`)
   }
   const notes = nameAreas(ts, items, areas, isAdopting)
   const users = usersOf(items)
@@ -985,13 +1020,26 @@ export const differences = async ({ root, commit, areas = AREAS, format = biomeA
   })
 }
 
+/** The files where the suite `commit` holds differs from the split of `tests/run.js` at `before`. */
+const notTheSplit = async ({ git, commit, before, areas, format }) => {
+  const { files } = await split({ text: git("show", `${before}:${RUN_JS}`), areas, format })
+  const held = git("ls-tree", "-r", "--name-only", commit, "--", RUN_JS, `${SUITE_DIR}/`)
+    .split("\n")
+    .filter((name) => name !== "")
+  return [...new Set([...files.keys(), ...held])].filter(
+    (name) => !held.includes(name) || git("show", `${commit}:${name}`) !== files.get(name)
+  )
+}
+
 /**
  * Brings the branch checked out at `root` past `splitCommit`: merges the
  * commit before it, splits the branch's own `tests/run.js`, commits that, and
  * records `splitCommit` as merged without taking anything from it. That is
  * right only while the split commit holds the script's output and nothing
- * else, so a commit that changes another file is refused. Gives the notes of
- * the split.
+ * else, so one that changes another file, or whose suite is not the split of
+ * its parent's `tests/run.js`, is refused. Biome's settings are the merged
+ * ones by the time the two are compared. A failure after a merge without
+ * conflict puts the branch back where it was. Gives the notes of the split.
  */
 export const adopt = async ({ root, splitCommit, areas = AREAS, format = biomeAt(root) }) => {
   const git = gitIn(root)
@@ -999,6 +1047,11 @@ export const adopt = async ({ root, splitCommit, areas = AREAS, format = biomeAt
   if (dirty !== "") {
     throw new Error(`the working tree is not clean, so nothing was changed:\n${dirty.trimEnd()}`)
   }
+  // A merge whose resolution is what HEAD has leaves the tree clean, and the commit below would end it.
+  if (fs.existsSync(path.resolve(root, git("rev-parse", "--git-path", "MERGE_HEAD").trim()))) {
+    throw new Error("a merge is not finished here, so nothing was changed: commit it, or abort it")
+  }
+  const start = git("rev-parse", "HEAD").trim()
   const commit = git("rev-parse", "--verify", `${splitCommit}^{commit}`).trim()
   const before = git("rev-parse", "--verify", `${commit}^1`).trim()
   const others = git("diff", "--name-only", before, commit)
@@ -1023,13 +1076,27 @@ export const adopt = async ({ root, splitCommit, areas = AREAS, format = biomeAt
       )
     }
   }
-  const text = fs.readFileSync(path.join(root, RUN_JS), "utf8")
-  const { files, notes } = await split({ text, areas, isAdopting: true, format })
-  writeSuite(root, files)
-  git("add", "--all", "--", RUN_JS, SUITE_DIR)
-  git("commit", "--quiet", "-m", "test: split tests/run.js by area")
-  git("merge", "--quiet", "-s", "ours", "--no-edit", commit)
-  return notes
+  try {
+    const differing = await notTheSplit({ git, commit, before, areas, format }).catch(({ message }) => [
+      `every file (its parent does not split: ${message})`,
+    ])
+    if (differing.length > 0) {
+      throw new Error(
+        `${splitCommit} is not what this copy of the script makes of ${RUN_JS} at its parent, and adopting it would drop what it has of its own in ${differing.join(", ")}`
+      )
+    }
+    const text = fs.readFileSync(path.join(root, RUN_JS), "utf8")
+    const { files, notes } = await split({ text, areas, isAdopting: true, format })
+    writeSuite(root, files)
+    git("add", "--all", "--", RUN_JS, SUITE_DIR)
+    git("commit", "--quiet", "-m", "test: split tests/run.js by area")
+    git("merge", "--quiet", "-s", "ours", "--no-edit", commit)
+    return notes
+  } catch (error) {
+    // The tree was clean, so all there is to lose is what this function wrote.
+    git("reset", "--quiet", "--hard", start)
+    throw new Error(`${error.message}\nThe branch is back at ${start}.`)
+  }
 }
 
 const main = async ([mode, commit, ...rest]) => {

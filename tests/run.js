@@ -124,7 +124,7 @@ import {
   roundsFor,
 } from "../bench/json-compare/rounds.mjs"
 import { blockingStdio } from "./stdio.js"
-import { placeOf, suiteSource, suiteStatements } from "./suite-source.js"
+import { isUncalledGroup, placeOf, suiteSource, suiteStatements } from "./suite-source.js"
 const require = createRequire(import.meta.url)
 
 // Before the first line is printed: a non-blocking pipe queues what the
@@ -1743,17 +1743,20 @@ if (SHARD === 1) {
 // names a case's `.ll` under `buildDir` (the accessors above are handed it as
 // `dir`); a section that compiles a case itself writes it under a name of its own.
 if (SHARD === 1) {
-  const lines = SUITE.files.flatMap(({ name, text }) => text.split("\n").map((line, at) => ({ line, place: `${name}:${at + 1}` })))
-  const byHand = lines.flatMap(({ line, place }) => {
-    // A file name that is one computed value plus `.ll` (whatever the value
-    // is called) may be a case's, so it counts; a literal counts when it
-    // names a case.
-    const computed = /path\.join\(buildDir, (`\$\{[^}]+\}\.ll`|[\w.]+\s*\+\s*["'`]\.ll["'`])\)/.test(line)
-    const literal = [...line.matchAll(/path\.join\(buildDir, "([a-z0-9_]+)\.ll"\)/g)].some(([, name]) =>
-      fs.existsSync(path.join(casesDir, `${name}.ts`))
+  // A file name that is one computed value plus `.ll` (whatever the value is
+  // called) may be a case's, so it counts; a literal counts when it names a
+  // case. The call may be on one line or on several, as Biome leaves it.
+  const llPath = /path\.join\(\s*buildDir,\s*(?:`\$\{[^}]+\}\.ll`|[\w.]+\s*\+\s*["'`]\.ll["'`]|"([a-z0-9_]+)\.ll")\s*\)/g
+  const llByHand = (files) =>
+    files.flatMap(({ name, text }) =>
+      [...text.matchAll(llPath)]
+        .filter(([, literal]) => literal === undefined || fs.existsSync(path.join(casesDir, `${literal}.ts`)))
+        .map(({ index }) => {
+          const line = text.slice(0, index).split("\n").length
+          return { place: `${name}:${line}`, text: text.split("\n")[line - 1].trim() }
+        })
     )
-    return computed || literal ? [{ place, text: line.trim() }] : []
-  })
+  const byHand = llByHand(SUITE.files)
   // runCase's output and perf_clamp_quiet's own compile: each names exactly
   // one site.
   const allowed = ["const outLl = ", "const clampQuietLl = "]
@@ -1764,6 +1767,18 @@ if (SHARD === 1) {
     stray.length === 0 && counts.every((n) => n === 1),
     stray.map(({ place, text }) => `${place}: ${text}`).join("\n") ||
       allowed.map((start, i) => `${counts[i]}x ${start}`).join("\n")
+  )
+  // The same path on one line and on several, put together here so that this
+  // file's own text holds neither.
+  const layouts = [
+    ["(", ", ", ")"],
+    ["(\n  ", ",\n  ", "\n)"],
+  ].map(([open, comma, close]) => ["const ll = path.join", open, "buildDir", comma, 'stem + ".ll"', close].join(""))
+  const found = layouts.map((text, i) => llByHand([{ name: `${i}.js`, text }]).map(({ place }) => place))
+  check(
+    "cases: a .ll path built by hand is found on one line and on several",
+    JSON.stringify(found) === '[["0.js:1"],["1.js:1"]]',
+    JSON.stringify(found)
   )
 }
 
@@ -37426,6 +37441,100 @@ process.exitCode = r.status ?? 1
   }
 }
 
+/**
+ * Every compile in `files`, the suite's sources, that neither goes through the
+ * helper (or `panicScope`, the link harness's wrapper that keeps a `strict`
+ * program strict) nor says why it stays strict, as `unrouted`, and how many
+ * say so, as `strict`: a raw compile of a case would build it strict the day
+ * the default flips. A call counts as a compile when it names the compiler
+ * under test (`NISH`), a binary built from it (`compiler`) or `"nish"` on
+ * PATH, whatever its arguments, or when it runs any other program, under any
+ * variable name, with a compile's arguments (a `.ts` file, `-o` or `--link`).
+ * The tools the suite drives that are not a Nish compiler (node, the shell,
+ * clang and LLVM, git, ...) are not.
+ *
+ * `// strict: <why>` stands on the line above the call, or above the statement
+ * the call is the first compile of: Biome puts a long call on a line of its
+ * own, below the start of its statement.
+ */
+const unroutedCompiles = (files) => {
+  const anyCall = /\b(?:spawnSync|spawnAsync|execFileSync|execFile|spawn)\(/g
+  const isCompiler = /^(?:NISH|compiler|"nish")$/
+  const notACompiler =
+    /^(?:"(?:node|bash|sh|clang|opt|llc|git|npm|sudo|script|unshare|prlimit|curl|tar|python3|openssl|which|sleep|gdb|lldb|size|nm|objdump|strace|env|true|cat)"|process\.execPath|process\.env\.CC\b.*|.*"llvm-[\w-]+".*)$/s
+  const compileShape = /\.ts["`'\]]|"--link"|"-o"/
+  // A call's arguments, to its closing parenthesis, split at its top-level
+  // commas; a quoted string is opaque, so a bracket inside one is not counted.
+  const callArgs = (source, from) => {
+    const parts = []
+    let depth = 0
+    let start = from
+    for (let i = from; i < source.length && i < from + 4000; i++) {
+      const c = source[i]
+      if (c === '"' || c === "'" || c === "`") {
+        for (i++; i < source.length && source[i] !== c; i++) {
+          if (source[i] === "\\") i++
+        }
+      } else if (c === "(" || c === "[" || c === "{") {
+        depth++
+      } else if (c === ")" || c === "]" || c === "}") {
+        if (depth === 0) {
+          parts.push(source.slice(start, i).trim())
+          return parts
+        }
+        depth--
+      } else if (c === "," && depth === 0) {
+        parts.push(source.slice(start, i).trim())
+        start = i + 1
+      }
+    }
+    return parts
+  }
+  const strictComment = /\/\/ strict: \S/
+  const ts = require("typescript")
+  /** Where the innermost statement around `at` starts. */
+  const statementAround = (source, at) => {
+    const inner = (node, start) =>
+      ts.forEachChild(node, (child) =>
+        child.getStart(source) <= at && at < child.end
+          ? inner(child, ts.isStatement(child) && !ts.isBlock(child) ? child.getStart(source) : start)
+          : undefined
+      ) ?? start
+    return inner(source, 0)
+  }
+  const unrouted = []
+  let strict = 0
+  for (const { name, text } of files) {
+    let source
+    const isExcused = (at) => strictComment.test(text.slice(0, at).split("\n").slice(-2).join("\n"))
+    let previous = -1
+    for (const { index, 0: callee } of text.matchAll(anyCall)) {
+      const [first = "", second = ""] = callArgs(text, index + callee.length)
+      const compiles = isCompiler.test(first) || (!notACompiler.test(first) && compileShape.test(second))
+      if (!compiles) {
+        continue
+      }
+      const earlier = previous
+      previous = index
+      if (second.startsWith("withAllowPanics(") || second.startsWith("panicScope(")) {
+        continue
+      }
+      let excused = isExcused(index)
+      if (!excused) {
+        source ??= ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+        const start = statementAround(source, index)
+        excused = earlier < start && isExcused(start)
+      }
+      if (excused) {
+        strict++
+      } else {
+        unrouted.push(`${name}:${text.slice(0, index).split("\n").length} ${first}`)
+      }
+    }
+  }
+  return { unrouted, strict }
+}
+
 if (dealtHere("releaseChecks")) {
   // ---- WP16: the ambient declarations -------------------------------------------------
   // `runtime/nish.d.ts` is what makes an Nish program legal TypeScript to
@@ -37866,68 +37975,31 @@ if (dealtHere("releaseChecks")) {
         JSON.stringify(withAllowPanics(without, optOutRun)) === JSON.stringify(["run", "examples/term-probe.ts", ALLOW_PANICS]),
       JSON.stringify(unchanged.filter((args) => withAllowPanics(listing, args) !== args)) + JSON.stringify(added)
     )
-    // Every compile in the suite goes through the helper (or `panicScope`, the
-    // link harness's wrapper that keeps a `strict` program strict), or says on
-    // the line directly above why it stays strict: a raw compile of a case would build
-    // it strict the day the default flips. A call counts as a compile when it
-    // names the compiler under test (`NISH`), a binary built from it
-    // (`compiler`) or `"nish"` on PATH, whatever its arguments, or when it runs
-    // any other program, under any variable name, with a compile's arguments
-    // (a `.ts` file, `-o` or `--link`). The tools the suite drives that are not
-    // a Nish compiler (node, the shell, clang and LLVM, git, ...) are not.
-    const anyCall = /\b(?:spawnSync|spawnAsync|execFileSync|execFile|spawn)\(/g
-    const isCompiler = /^(?:NISH|compiler|"nish")$/
-    const notACompiler =
-      /^(?:"(?:node|bash|sh|clang|opt|llc|git|npm|sudo|script|unshare|prlimit|curl|tar|python3|openssl|which|sleep|gdb|lldb|size|nm|objdump|strace|env|true|cat)"|process\.execPath|process\.env\.CC\b.*|.*"llvm-[\w-]+".*)$/s
-    const compileShape = /\.ts["`'\]]|"--link"|"-o"/
-    // A call's arguments, to its closing parenthesis, split at its top-level
-    // commas; a quoted string is opaque, so a bracket inside one is not counted.
-    const callArgs = (source, from) => {
-      const parts = []
-      let depth = 0
-      let start = from
-      for (let i = from; i < source.length && i < from + 4000; i++) {
-        const c = source[i]
-        if (c === '"' || c === "'" || c === "`") {
-          for (i++; i < source.length && source[i] !== c; i++) {
-            if (source[i] === "\\") i++
-          }
-        } else if (c === "(" || c === "[" || c === "{") {
-          depth++
-        } else if (c === ")" || c === "]" || c === "}") {
-          if (depth === 0) {
-            parts.push(source.slice(start, i).trim())
-            return parts
-          }
-          depth--
-        } else if (c === "," && depth === 0) {
-          parts.push(source.slice(start, i).trim())
-          start = i + 1
-        }
-      }
-      return parts
-    }
-    const unrouted = []
-    let strictCalls = 0
-    const calls = SUITE.files.flatMap(({ name, text }) => [...text.matchAll(anyCall)].map((m) => ({ m, name, text })))
-    for (const { m, name, text } of calls) {
-      const [first = "", second = ""] = callArgs(text, m.index + m[0].length)
-      const compiles = isCompiler.test(first) || (!notACompiler.test(first) && compileShape.test(second))
-      if (!compiles || second.startsWith("withAllowPanics(") || second.startsWith("panicScope(")) {
-        continue
-      }
-      const before = text.slice(0, m.index).split("\n")
-      if (/\/\/ strict: \S/.test(`${before.at(-2)}\n${before.at(-1)}`)) {
-        strictCalls++
-      } else {
-        unrouted.push(`${name}:${before.length} ${first}`)
-      }
-    }
+    // Every compile in the suite says which panic scope it is under.
+    const { unrouted, strict: strictCalls } = unroutedCompiles(SUITE.files)
     check(
       "allow-panics: every compile in the suite, under any variable name, goes through withAllowPanics or says why it stays strict",
       strictCalls > 0 && unrouted.length === 0,
-      `route these through spawnNish or withAllowPanics, or mark one \`// strict: <why>\` on the line directly above:\n${unrouted.join("\n")}`
+      `route these through spawnNish or withAllowPanics, or mark one \`// strict: <why>\` on the line above it or its statement:\n${unrouted.join("\n")}`
     )
+    // `RUN(` is a compile, spelled so that these are not read as the suite's own.
+    const scoped = [
+      ["a call below its comment", "// strict: x\nRUN(a)\n", "1 "],
+      ["a call on a line of its own, its comment above the statement", "// strict: x\nconst a =\n  b === 0\n    ? RUN(a)\n    : b\n", "1 "],
+      ["a call in a function, its comment above the statement", "// strict: x\nconst a = (b) =>\n  RUN(b)\n", "1 "],
+      ["a call through the helper", "RUN(withAllowPanics(a, b))\n", "0 "],
+      ["a call with no comment", "RUN(a)\n", "0 a.js:1 NISH"],
+      ["a comment that gives no reason", "// strict:\nRUN(a)\n", "0 a.js:2 NISH"],
+      ["a second compile in the statement", "// strict: x\nconst a = [\n  RUN(a),\n  RUN(b),\n]\n", "1 a.js:4 NISH"],
+      ["a compile in the block of a statement with a comment", "// strict: x\nif (a) {\n  b()\n  RUN(a)\n}\n", "0 a.js:4 NISH"],
+      ["a compile in the statement after", "// strict: x\nRUN(a)\nconst b =\n  RUN(b)\n", "1 a.js:4 NISH"],
+    ]
+    const misread = scoped.flatMap(([what, text, wanted]) => {
+      const got = unroutedCompiles([{ name: "a.js", text: text.replaceAll("RUN(", ["spawnSync", "NISH, "].join("(")) }])
+      const said = `${got.strict} ${got.unrouted.join(", ")}`
+      return said === wanted ? [] : [`${what}: ${said}, not ${wanted}`]
+    })
+    check(`allow-panics: a strict comment excuses one compile, over ${scoped.length} ways to write one`, misread.length === 0, misread.join("\n"))
     // The Nish harnesses build every case and every CLI contract program with
     // the compiler they are given: each probes that compiler's --help and adds
     // the flag to every compile.
@@ -55912,6 +55984,9 @@ if (SHARD > 1) {
  * helper reached any other way (a method, a function another holds) is not seen,
  * nor is `reportCase`, which reports cases and link programs dealt one by one.
  *
+ * A group function of `tests/suite/` that `tests/run.js` does not call is a
+ * problem whatever it holds: its sections run in no shard.
+ *
  * `early` holds the problems before the delegation, `late` the rest.
  */
 const dealProblems = (statements) => {
@@ -56043,6 +56118,9 @@ const dealProblems = (statements) => {
   const allowed = new Set()
   const bodies = new Map()
   for (const [i, statement] of statements.entries()) {
+    if (isUncalledGroup(statement)) {
+      late.push(`${placeOf(statement)}: nothing calls this group at the top of tests/run.js, so its sections run nowhere`)
+    }
     const dealt = ts.isIfStatement(statement) ? conjuncts(statement.expression).filter(isDealt) : []
     // The statement before the stop is the loop that delegates the dealt sections.
     const isDelegation = i === from || i === stop - 1 || i === stop
@@ -56173,6 +56251,9 @@ if (selects("ci-scope", "ci.yml")) {
       ["a check in the stop", whole.replace("summarise()", 'check("c", true); summarise()')],
       ["a file with no stop", whole.replace("SHARD > 1", "SHARD > 2")],
       ["a moved group nothing calls", moved((text) => text.replace(blockA, ""))],
+      ["a moved group that is not dealt and nothing calls", moved((text) => text, "if (wanted) { four() }\n")],
+      ["a moved group in a file nothing imports", moved((text) => text, "if (wanted) { four() }\n").map(({ name, text }) => ({ name, text: text.replace(/^import .*\n/, "") }))],
+      ["a moved group called with an argument", moved((text) => text.replace(stop, `aSections(1)\n${stop}`), "if (wanted) { four() }\n")],
       ["a moved group called after the stop", moved((text) => text.replace(blockA, "") + callA)],
       ["a moved group called twice", moved((text) => text.replace(blockA, callA + callA))],
       ["a moved group that is not dealt", moved((text) => text.replace(blockB, callA + blockB), "if (wanted) { four() }\n")],
@@ -57291,9 +57372,9 @@ if (selects("four")) {
 
 /* Three, in alpha again. */
 if (selects("three")) {
-  check("three", here)
+  check("three", here, require.resolve("./three.json"))
 }
-const unused = 1
+const unused = idle
 
 // The summary.
 console.log(\`\${ran} ran\`, twice(import.meta.filename))
@@ -57325,10 +57406,11 @@ import fs from "node:fs"
 import { createRequire } from "node:module"
 import path, { join } from "node:path"
 import { check, forget, selects } from "./harness.js"
-const here = path.join(import.meta.dirname, "..", "run.js")
-const unused = 1
-export const one2Sections = () => {
 const require = createRequire(import.meta.url)
+const here = path.join(import.meta.dirname, "..", "run.js")
+const idle = 1
+const unused = idle
+export const one2Sections = () => {
 const oneSections = require("../one.json")
 // One's comment.
 if (selects("one")) {
@@ -57341,7 +57423,7 @@ for (const again of ["again", { here: 1 }.here]) {
 export const threeSections = () => {
 /* Three, in alpha again. */
 if (selects("three")) {
-  check("three", here)
+  check("three", here, require.resolve("../three.json"))
 }
 }
 `,
@@ -57352,7 +57434,6 @@ import * as os from "node:os"
 import path from "node:path"
 import { twice } from "../twice.js"
 import { check, ran, root, selects } from "./harness.js"
-const idle = 1
 export const twoSections = async () => {
 const beside = path.dirname(import.meta.dirname) // Beta alone reads it.
 if (selects("two")) {
@@ -57433,7 +57514,10 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     ["a block the table does not name", adding('if (selects("four")) {\n}\n'), 'tests/run.js:9: the table names no area for the block "four"'],
     ["a name of the table with no block", pair("", { ...twoAreas, gone: { about: "G", blocks: ["left"] } }), 'the table names "left" under gone, and tests/run.js has no such block'],
     ["a name under two areas", pair("", { ...twoAreas, gone: { about: "G", blocks: ["one"] } }), 'the table names "one" under alpha and under gone'],
-    ["import.meta.url in a call of its own", pair("f(import.meta.url)"), "tests/run.js:2: this statement uses import.meta.url in a way the script cannot move"],
+    ...["f(import.meta.url)", 'new URL("..", import.meta.url)', 'new URL("data.txt", import.meta.url)', "new URL(ran, import.meta.url)"].map((use) => [`import.meta.url in \`${use}\``, pair(use), "tests/run.js:2: this statement uses import.meta.url in a way the script cannot move"]),
+    ...['require("..")', 'require.resolve(".")', "import(`./${ran}.js`)", 'import.meta.resolve("./" + ran)'].map((use) => [`a specifier it cannot spell again, \`${use}\``, pair(use), "tests/run.js:2: this statement uses a relative specifier in a way the script cannot move"]),
+    ["an import that binds no name", { ...pair(""), text: `import "./setup.js"\n${pair("").text}` }, "tests/run.js:1: this import binds no name, so nothing says which file needs it"],
+    ...["harness", "run"].map((area) => [`a second block with a name of the ${area}`, { text: `${pair("").text}f(ran)\nf(ran)\n`, areas: { ...twoAreas, [area]: { about: "", blocks: ["f(ran)"] } } }, 'tests/run.js:10: the table names no area for a second block "f(ran)"']),
     ["an import after the first statement", adding('import fs from "node:fs"\n'), "tests/run.js: every import must stand before the first other statement"],
     ["a suite that is split already", { ...pair(""), text: `import { x } from "./suite/x.js"\n${pair("").text}` }, "tests/run.js:1: tests/run.js is split already"],
     ...["ran++", "--ran", "ran += 1", ";(ran) = 1", ";[ran] = [1]", ";[...ran] = [1]", ";({ ran } = { ran: 1 })", ";({ a: ran } = { a: 1 })", ";({ ...ran } = {})", "for (ran of [1]) {}", "for (ran in { a: 1 }) {}"].map((write) => [`a block that assigns the harness's variable by \`${write}\``, pair(write), assigned]),
@@ -57455,19 +57539,21 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
   }
   check("split-suite: a block may read what the harness holds", reading.length === 0, reading.join("\n"))
 
-  // Two blocks a branch added, one at the very start and one after a block of
-  // tests/run.js itself, and one it does not have yet.
+  // Three blocks a branch added, one at the very start, one after a block of
+  // tests/run.js itself and one with the name of a harness block, and one it
+  // does not have yet.
   const lacking = { ...fixtureAreas, gone: { about: "Gone.", blocks: ["left"] } }
   const branch = fixture
     .replace("fs.mkdirSync(root)\n", 'if (selects("early")) {\n}\nfs.mkdirSync(root)\n')
-    .replace("const idle", 'if (selects("late")) {\n  check("late", true)\n}\nconst idle')
+    .replace("const idle", 'if (selects("late")) {\n  check("late", true)\n}\nfs.mkdirSync(root)\nconst idle')
   const adopted = await splitSuite({ text: branch, areas: lacking, isAdopting: true })
   const notes = [
     'tests/run.js:18: the table names no area for the block "early"; it goes to harness, where the block before it is',
     'tests/run.js:53: the table names no area for the block "late"; it goes to beta, where the block before it is',
+    'tests/run.js:56: the table names no area for a second block "fs.mkdirSync(root)"; it goes to beta, where the block before it is',
     'the table names "left" under gone, and tests/run.js has no such block',
   ]
-  check("split-suite: adopting, a block the table does not name goes to the area before it, and is printed", adopted.notes.join("\n") === notes.join("\n") && adopted.files.get("tests/suite/harness.js").includes('selects("early")') && adopted.files.get("tests/suite/beta.js").includes('check("late", true)'), adopted.notes.join("\n"))
+  check("split-suite: adopting, a block the table does not name goes to the area before it, and is printed", adopted.notes.join("\n") === notes.join("\n") && adopted.files.get("tests/suite/harness.js").includes('selects("early")') && adopted.files.get("tests/suite/beta.js").includes('check("late", true)\n}\nfs.mkdirSync(root)'), adopted.notes.join("\n"))
 
   // Each name a section may have, and what its function is called; each body, and whether that function is async.
   const functionOf = async (name, body) => {
@@ -57499,7 +57585,7 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     const dir = path.join(scratch, name)
     fs.mkdirSync(path.join(dir, "tests"), { recursive: true })
     const git = (...args) => {
-      const ran = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" })
+      const ran = spawnSync("git", args, { cwd: dir, encoding: "utf8" })
       if (ran.status !== 0) {
         throw new Error(`git ${args.join(" ")}: ${ran.stderr}${ran.stdout}`)
       }
@@ -57514,6 +57600,8 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     git("init", "-q", "-b", "main")
     git("config", "user.name", "T")
     git("config", "user.email", "t@example.com")
+    git("config", "commit.gpgsign", "false")
+    git("config", "core.hooksPath", ".git/hooks")
     return { dir, git, write, commit }
   }
   try {
@@ -57543,8 +57631,20 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     write("notes.txt", "three\n")
     writeSplit({ files: [["tests/run.js", "// Later.\n"]] })
     const mixed = commit("the split's file and another")
+    git("checkout", "-q", splitCommit)
+    write("tests/suite/alpha.js", "// Later.\n")
+    const later = commit("an edit of a split suite")
+    git("checkout", "-q", before)
+    write("tests/run.js", "// Later.\n")
+    const edited = commit("an edit of the suite that is no split")
+    git("checkout", "-q", before)
+    writeSplit(whole)
+    write("tests/suite/alpha.js", `${whole.files.get("tests/suite/alpha.js")}// By hand.\n`)
+    write("tests/suite/stray.js", "")
+    const byHand = commit("a split with an edit and a file of its own")
 
     const refusedAdoption = async (commitish) => await refusalOf(adoptSplit({ ...options, splitCommit: commitish }))
+    git("checkout", "-q", "main")
     const has = await refusedAdoption(splitCommit)
     git("checkout", "-q", "-b", "topic", opened)
     write("tests/run.js", branch)
@@ -57556,6 +57656,38 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
     const conflict = await refusedAdoption(splitCommit)
     git("merge", "--abort")
     const isUntouched = git("status", "--porcelain") === "" && !fs.existsSync(path.join(dir, "tests/suite"))
+    git("reset", "-q", "--hard", topic)
+    git("merge", "-q", "-s", "ours", "--no-commit", splitCommit)
+    const unfinished = await refusedAdoption(splitCommit)
+    const isStillMerging = fs.existsSync(path.join(dir, ".git/MERGE_HEAD")) && git("rev-parse", "HEAD") === topic
+    git("reset", "-q", "--hard", topic)
+    check("split-suite: adopting is refused over a merge that is not finished, which is left as it was", unfinished.startsWith("a merge is not finished here, so nothing was changed") && isStillMerging, unfinished)
+    /** Whether the branch is at `sha` with nothing of the split on disk. */
+    const isBackAt = (sha) => git("rev-parse", "HEAD") === sha && git("status", "--porcelain") === "" && !fs.existsSync(path.join(dir, "tests/suite"))
+    const notSplits = [
+      ["an edit of tests/run.js", topic, edited, "in tests/suite/harness.js, tests/suite/alpha.js, tests/suite/beta.js, tests/run.js\n"],
+      ["a split with an edit by hand and a file of its own", topic, byHand, "in tests/suite/alpha.js, tests/suite/stray.js\n"],
+      ["an edit after the split", opened, later, "in every file (its parent does not split: tests/run.js:"],
+    ]
+    const taken = []
+    for (const [what, from, commitish, wanted] of notSplits) {
+      git("reset", "-q", "--hard", from)
+      const refusal = await refusedAdoption(commitish)
+      if (!refusal.startsWith(`${commitish} is not what this copy of the script makes of tests/run.js at its parent`) || !refusal.includes(wanted) || !refusal.endsWith(`The branch is back at ${from}.`) || !isBackAt(from)) {
+        taken.push(`${what}: ${refusal || "adopted"}`)
+      }
+    }
+    git("reset", "-q", "--hard", topic)
+    check(`split-suite: adopting each of ${notSplits.length} commits that are not the split of their parent is refused, and the branch put back`, taken.length === 0, taken.join("\n"))
+    // The merge that ends an adoption fails, with the commit before the split merged already.
+    git("merge", "-q", "--no-edit", before)
+    const ready = git("rev-parse", "HEAD")
+    const hook = path.join(dir, ".git/hooks/pre-merge-commit")
+    fs.mkdirSync(path.dirname(hook), { recursive: true })
+    fs.writeFileSync(hook, "#!/bin/sh\necho no merges >&2\nexit 1\n", { mode: 0o755 })
+    const stopped = await refusedAdoption(splitCommit)
+    fs.rmSync(hook)
+    check("split-suite: adopting puts the branch back when its last merge fails", stopped.includes("no merges") && stopped.endsWith(`The branch is back at ${ready}.`) && isBackAt(ready), stopped)
     check("split-suite: adopting is refused over uncommitted work", dirty.startsWith("the working tree is not clean, so nothing was changed:\n M tests/run.js"), dirty)
     check("split-suite: adopting a commit that changes any other file is refused", more === `${mixed} is not a split alone, and adopting it would drop its changes to notes.txt`, more)
     check("split-suite: adopting a split the branch has is refused", has === `this branch has ${splitCommit} already`, has)
@@ -57575,7 +57707,7 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
         fs.readFileSync(path.join(dir, "notes.txt"), "utf8") === "two\n" &&
         !fs.existsSync(path.join(dir, "tests/suite/stray.js")) &&
         git("status", "--porcelain") === "" &&
-        said.length === 2,
+        said.length === 3,
       `${merged}\n${said.join("\n")}`
     )
 
@@ -57601,46 +57733,68 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
         const same = script("--check")
         check("split-suite: --check passes over what the script wrote", same.status === 0, same.stderr)
 
-        const parts = suiteStatements(
-          [...written.stdout.matchAll(/^(\S+): \d+ lines$/gm)]
-            .map(([, name]) => ({ name, text: fs.readFileSync(path.join(real.dir, name), "utf8") }))
-            .sort((a, b) => Number(b.name === "tests/run.js") - Number(a.name === "tests/run.js"))
-        )
+        const { files, statements: parts } = suiteSource(real.dir)
         const { early: beforeStop, late } = dealProblems(parts)
         const problems = [...beforeStop, ...late, ...memoProblems(parts)]
         check("split-suite: the split suite is dealt and opens its memo as this file does", problems.length === 0, problems.join("\n"))
 
+        const compiles = [SUITE.files, files].map(unroutedCompiles)
+        check("split-suite: the split suite's compiles say which panic scope they are under, as this file's do", compiles[1].unrouted.length === 0 && compiles[1].strict === compiles[0].strict, `${compiles.map(({ strict }) => strict).join(" and ")} strict\n${compiles[1].unrouted.join("\n")}`)
+
         const ts = require("typescript")
-        // Biome respells the quotes, the parentheses, the commas and a `.length` it reads as a condition.
-        const spelled = (text) => text.replace(/[\s()'"`,;\\]/g, "").replace(/\.length>0/g, ".length")
+        // The text of a statement of the split with the paths the script moved up
+        // moved back. A path in a comment or a string starts no node: the script
+        // leaves those as they are.
+        const movedUp =
+          /\b(?:(path\.join\(import\.meta\.dirname, "\.\.", "run\.js"\))|(path\.dirname\(import\.meta\.dirname\))|(path\.(?:join|resolve)\(\s*import\.meta\.dirname), "\.\."|((?:import|import\.meta\.resolve|require|require\.resolve|URL)\(\s*")\.\.\/(\.\.\/)?)/g
+        const movedBack = (node) => {
+          const from = node.getStart()
+          const starts = new Set()
+          const visit = (inner) => {
+            starts.add(inner.getStart() - from)
+            ts.forEachChild(inner, visit)
+          }
+          visit(node)
+          return node.getText().replace(movedUp, (text, file, dirname, joined, specifier, up, at) => {
+            if (!starts.has(at)) {
+              return text
+            }
+            if (specifier !== undefined) {
+              return `${specifier}${up ?? "./"}`
+            }
+            return joined ?? (file === undefined ? "import.meta.dirname" : "import.meta.filename")
+          })
+        }
+        // Biome respells the quotes, the parentheses, the braces, the commas,
+        // a global that `Number` has too, and a `.length` it reads as a condition.
+        // What is left of a statement is all of its text.
+        const spelled = (text) =>
+          text
+            .replace(/[\s(){}'"`,;\\]/g, "")
+            .replace(/\.length>0/g, ".length")
+            .replace(/Number\.POSITIVE_INFINITY/g, "Infinity")
+            .replace(/Number\.(NaN|parseInt|parseFloat)/g, "$1")
         const isDeclared = (node) => ts.isVariableStatement(node) || ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)
-        const blocksOf = (statements) =>
-          statements
-            .filter((node) => !isDeclared(node) && !ts.isImportDeclaration(node))
-            .map((node) => {
-              const names = []
-              const visit = (child) => {
-                if (ts.isCallExpression(child) && ["check", "skip"].includes(child.expression.getText())) {
-                  names.push(spelled(child.arguments[0]?.getText() ?? ""))
-                }
-                ts.forEachChild(child, visit)
-              }
-              visit(node)
-              return [spelled((node.expression ?? node.getFirstToken()).getText()), ...names].join("\n")
-            })
-        const declaredIn = (statements) =>
+        const blocksOf = (statements, textOf) => statements.filter((node) => !isDeclared(node) && !ts.isImportDeclaration(node)).map((node) => spelled(textOf(node)))
+        const declaredIn = (statements, textOf) =>
           statements
             .filter(isDeclared)
-            .flatMap((node) => (node.declarationList?.declarations ?? [node]).map(({ name }) => spelled(name.getText())))
+            .map((node) => spelled(textOf(node)).replace(/^export/, ""))
             .sort()
-        const [was, is] = [blocksOf(SUITE.statements), blocksOf(parts)]
-        const at = was.findIndex((block, index) => block !== is[index])
-        check("split-suite: the split suite has this file's blocks in its order, with the same checks in each", was.length === is.length && at < 0, `${was.length} and ${is.length} blocks; block ${at}:\n${firstDifference(was[at] ?? "", is[at] ?? "")}`)
-        const [had, holds] = [declaredIn(SUITE.statements), declaredIn(parts)]
-        check("split-suite: the split suite declares each of this file's names once", had.join() === holds.join(), firstDifference(had.join("\n"), holds.join("\n")))
+        const [was, is] = [blocksOf(SUITE.statements, (node) => node.getText()), blocksOf(parts, movedBack)]
+        // The first text of the two that differs, from a little before where it does.
+        const apart = (wanted, got) => {
+          const at = wanted.findIndex((text, index) => text !== got[index])
+          const [a = "", b = ""] = [wanted[at], got[at]]
+          const from = Math.max(0, [...a].findIndex((c, index) => c !== b[index]) - 60)
+          return `${wanted.length} and ${got.length}; ${at}:\n${a.slice(from, from + 200)}\nis:\n${b.slice(from, from + 200)}`
+        }
+        check("split-suite: the split suite has this file's blocks in its order, each with all of its text", was.join("\n") === is.join("\n"), apart(was, is))
+        const [had, holds] = [declaredIn(SUITE.statements, (node) => node.getText()), declaredIn(parts, movedBack)]
+        check("split-suite: the split suite has each of this file's declarations once, with all of its text", had.join("\n") === holds.join("\n"), apart(had, holds))
 
         const biome = (...args) => spawnSync(path.join(root, "node_modules/.bin/biome"), [...args, "tests"], { cwd: real.dir, encoding: "utf8" })
-        const linted = biome("check")
+        const linted = biome("check", "--diagnostic-level=error")
         check("split-suite: npm run lint has nothing to say about the split files", linted.status === 0, linted.stderr)
         const undeclared = biome("lint", "--only=correctness/noUndeclaredVariables")
         check("split-suite: no split file reads a name it neither declares nor imports", undeclared.status === 0, undeclared.stderr)
