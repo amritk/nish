@@ -35634,6 +35634,7 @@ const DECLARED = [
       "tests/link/net_http3_file_date/main.ts": ["tls.ll"],
       "tests/link/net_http3_file_date_f64/main.ts": ["tls.ll"],
       "tests/link/net_sse_fetch/main.ts": ["tls.ll"],
+      "tests/link/net_static_slow_reader/main.ts": ["tls.ll"],
       "tests/link/net_tls_psk_many/main.ts": ["tls.ll"],
     }
   ),
