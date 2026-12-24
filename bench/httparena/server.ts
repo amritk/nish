@@ -268,7 +268,7 @@ export const arenaH2TlsSlots = (asked: i32): i32 => {
  * HTTP/1.1 over TLS, HTTP/2 over TLS]`, the TLS count 0 when `tls` is false.
  */
 export const arenaSlotSplit = (asked: i32, workers: i32, tls: boolean): i32[] => {
-  // TLS slots are built on first use, so the unused ones cost a slot record each.
+  // The server makes a slot on its first use, so an unused one costs nothing.
   const tlsSlots: i32 = tls ? arenaTlsSlots(asked, workers) : 0
   return [
     arenaH1Slots(asked, workers, tlsSlots),
