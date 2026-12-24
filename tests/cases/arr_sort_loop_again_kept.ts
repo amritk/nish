@@ -105,6 +105,56 @@ const insideKept = (): void => {
   console.log(`${last[0]} ${last[1]} ${one.xs[0]} ${one.xs[1]}`)
 }
 
+/** An assignment that is part of something else: each end of a chain, one that is an argument, and a `for` header's last part. */
+const chainedFirst = (xs: i32[]): i32[] => {
+  let ys: i32[] = []
+  let zs: i32[] = []
+  ys = zs = xs.sort((a, b) => a - b)
+  return zs[0] > 99 ? [] : ys
+}
+const chainedLast = (xs: i32[]): i32[] => {
+  let ys: i32[] = []
+  let zs: i32[] = []
+  ys = zs = xs.sort((a, b) => a - b)
+  return ys[0] > 99 ? [] : zs
+}
+const chainedPut = (shelf: Shelf, xs: i32[]): i32 => {
+  let ys: i32[] = []
+  put(shelf, (ys = xs.sort((a, b) => a - b)))
+  return ys[0]
+}
+const inHeader = (xs: i32[]): i32[] => {
+  let ys: i32[] = []
+  for (let i = 0; i < 2; ys = rising(xs)) {
+    i++
+  }
+  return ys
+}
+const chainedKept = (): void => {
+  let first = [0, 0]
+  let last = [0, 0]
+  let header = [0, 0]
+  const one = new Shelf([0, 0])
+  const rest = new Shelf([0, 0])
+  for (let i = 0; i < 4; i++) {
+    const ws = [i + 5, i]
+    const xs = [i + 6, i]
+    const ys = [i + 7, i]
+    const zs = [i + 8, i]
+    const a = chainedFirst(ws)
+    const b = chainedLast(xs)
+    const c = inHeader(ys)
+    if (i === 1) {
+      first = a
+      last = b
+      header = c
+    }
+    chainedPut(i === 1 ? one : rest, zs)
+  }
+  console.log(`${first[0]} ${first[1]} ${last[0]} ${last[1]}`)
+  console.log(`${header[0]} ${header[1]} ${one.xs[0]} ${one.xs[1]}`)
+}
+
 /** One name for whichever sort ran: returned, and stored. */
 const picked = (xs: i32[], up: boolean): i32[] => {
   const ys = up ? xs.sort((a, b) => a - b) : xs.sort((a, b) => b - a)
@@ -158,6 +208,7 @@ export const main = (): i32 => {
   outerKept()
   exchangedKept()
   insideKept()
+  chainedKept()
   pickedKept()
   madeKept()
   return 0

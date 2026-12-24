@@ -15970,6 +15970,8 @@ const RETURNED_SORT_OR_WRAP_DECLARED = [
   },
   ...[
     ["tests/cases/arr_sort_loop.ts", "arr_sort_loop.ll"],
+    ["tests/cases/arr_sort_loop_again.ts", "arr_sort_loop_again.ll"],
+    ["tests/cases/arr_sort_loop_again_kept.ts", "arr_sort_loop_again_kept.ll"],
     ["tests/cases/arr_sort_loop_answer.ts", "arr_sort_loop_answer.ll"],
     ["tests/cases/arr_sort_loop_answer_kept.ts", "arr_sort_loop_answer_kept.ll"],
     ["tests/cases/arr_sort_loop_chain.ts", "arr_sort_loop_chain.ll"],

@@ -2926,13 +2926,19 @@ class FactCollector {
     answer.into.push(holder)
     answer.pointer.answerUses.push(holder.at)
     answer.pointer.answerSources.push(answer.at)
+    // An assignment gives its value on as well: `ys = zs = xs.sort(f)`.
+    const taken = this.unit.parents.parentOf(widestAnswer(this.unit, node))
+    if (taken !== null && taken.kind === NodeKind.Binary) {
+      this.flowAnswer(name, taken, true, answer)
+    }
   }
 
   /**
    * The local that takes `node` as it is, by its initialiser or by an
-   * assignment that is a statement of its own, with every use of it walked.
-   * Each local is walked once, whatever number of answers it takes. Null for
-   * a value stored anywhere else and for a local an arrow names.
+   * assignment, with every use of it walked. What an assignment's own value is
+   * used for is the caller's to follow (`flowAnswer`). Each local is walked
+   * once, whatever number of answers it takes. Null for a value stored
+   * anywhere else and for a local an arrow names.
    */
   answerHolder(name: string, node: Node, pointer: PointerParamFacts): AnswerNode | null {
     const program = this.unit.program
@@ -2946,9 +2952,8 @@ class FactCollector {
     if (decl.kind === NodeKind.VarDecl) {
       local = program.nodeLocals[decl.id]
     } else if (decl.kind === NodeKind.Binary && decl.text === "=" && decl.children[1] === value) {
-      const statement = this.unit.parents.parentOf(decl)
       const target = decl.children[0]
-      if (statement === null || statement.kind !== NodeKind.ExprStmt || target.kind !== NodeKind.Ident) {
+      if (target.kind !== NodeKind.Ident) {
         return null
       }
       local = program.nodeLocals[target.id]

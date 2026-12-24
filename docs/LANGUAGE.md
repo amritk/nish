@@ -14926,17 +14926,25 @@ The sort costs one scratch array of `n` elements, allocated once at full size
 after it fills every slot before one is read) from the function's arena and
 released before `sortWith` returns, so a sort leaves `Arena.used()` where it was
 (`arr_sort_edge`). A loop that makes an array, sorts it and drops the answer or
-only reads it, directly or through a `const`, gives the array back at the end of
-each pass (`arr_sort_loop`), and an array small enough for the stack stays there
-(`arr_sort_loop_stack`). A call to a function or a constructor that sorts its
+only reads it, directly or through a variable the loop's body declares, gives
+the array back at the end of each pass (`arr_sort_loop`), and an array small
+enough for the stack stays there (`arr_sort_loop_stack`). That holds for an
+answer assigned back to the array's own variable (`xs = xs.sort(cmp)`), for one
+name given to either of two sorts, and for a function that sorts its parameter
+and answers it, whether its body is one expression or a block
+(`arr_sort_loop_again`). A call to a function or a constructor that sorts its
 parameter is the same when what it answers is not the array: a number, a ranged
 integer, a boolean, an enum, a string literal, another parameter's field, or an
 object that stored only a number (`arr_sort_loop_answer`). A pass whose answer
-is returned, stored, captured, assigned to a variable declared with `let`, or
-handed to a function that keeps or returns it for longer than the pass, gives
-nothing back (`arr_sort_loop_answer_kept`). Neither does one that keeps an
-object, a string or a nested array it read out of the answer, or one whose
-comparator keeps an element (`arr_sort_loop_kept`). `e.wrap(code, message)`
+is returned, stored, captured, assigned to a variable declared outside the loop,
+or handed to a function that keeps or returns it for longer than the pass, gives
+nothing back (`arr_sort_loop_answer_kept`, `arr_sort_loop_again_kept`). Neither
+does one that keeps an object, a string or a nested array it read out of the
+answer, or one whose comparator keeps an element (`arr_sort_loop_kept`), nor one
+that hands its array to a function that gives its parameter a second name as it
+is, alone or as one of two arms (`const ys = xs`,
+`const ys = up ? xs.sort(cmp) : xs`).
+`e.wrap(code, message)`
 keeps `e` as the new error's `cause`, so a loop that wraps an error gives
 neither back, even when it drops the answer. The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts

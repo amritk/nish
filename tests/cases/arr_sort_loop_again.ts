@@ -129,6 +129,37 @@ const exchangedInside = (passes: i32): i32 => {
   return last
 }
 
+/** An assignment that is part of something else: one of a chain, and a `for` header's last part. */
+const chained = (xs: i32[]): i32 => {
+  let ys: i32[] = []
+  let zs: i32[] = []
+  ys = zs = xs.sort((a, b) => a - b)
+  return ys[0] + zs[2]
+}
+const inHeader = (xs: i32[]): i32 => {
+  let ys = xs.sort((a, b) => b - a)
+  for (let i = 0; i < 2; ys = rising(ys)) {
+    i++
+  }
+  return ys[0]
+}
+const chainedInside = (passes: i32): i32 => {
+  let last = 0
+  for (let i = 0; i < passes; i++) {
+    const xs = [i & 7, 3, 1]
+    last = chained(xs)
+  }
+  return last
+}
+const inHeaderInside = (passes: i32): i32 => {
+  let last = 0
+  for (let i = 0; i < passes; i++) {
+    const xs = [i & 7, 3, 1]
+    last = inHeader(xs)
+  }
+  return last
+}
+
 /** One name for whichever sort ran: read, returned, and handed to another function. */
 const picked = (xs: i32[], up: boolean): i32 => {
   const ys = up ? xs.sort((a, b) => a - b) : xs.sort((a, b) => b - a)
@@ -217,6 +248,8 @@ export const main = (): i32 => {
   flat(exchanged, "exchanged")
   flat(assignedInside, "assignedInside")
   flat(exchangedInside, "exchangedInside")
+  flat(chainedInside, "chainedInside")
+  flat(inHeaderInside, "inHeaderInside")
   flat(pickedRead, "pickedRead")
   flat(pickedBack, "pickedBack")
   flat(pickedHandedOn, "pickedHandedOn")
