@@ -643,6 +643,14 @@ const SCALE_RUN = {
   dir: "gfx-window-page",
   options: { app: { 10: 1, 11: 0.25, 12: 0.5 }, frames: 13, skips: [10, 11], frameMs: 40 },
 }
+/**
+ * The colours the scale run's frames clear to: three passes of a frame's own,
+ * or in the eleventh and twelfth the scene and the canvas, which take the
+ * frame's colour right after a pass that recorded another.
+ */
+const SCALE_CLEARS = Array.from({ length: 13 }, (_, at) =>
+  Array(at === 10 || at === 11 ? 2 : 3).fill([0, 0, 0, 1])
+)
 /** App.scale as each frame's hook read it, and after the frame. */
 const SCALES = [[0.5, 1], ...Array(9).fill([1, 1]), [1, 1], [0.5, 0.5], [0.5, 1]]
 
@@ -697,22 +705,22 @@ const WINDOW_MUTANTS = [
   },
   {
     guard: "the one resolve into the window",
-    was: "...(samples !== null && (last || !windowed) && { resolveTarget: single }),",
-    to: "...(samples !== null && { resolveTarget: single }),",
+    was: "samples !== null && (last || !windowed) ? single : undefined,",
+    to: "samples !== null ? single : undefined,",
     page: "shadow",
     field: "passes",
   },
   {
     guard: "the discarded samples",
-    was: `storeOp: samples !== null && last ? "discard" : "store",`,
-    to: `storeOp: "store",`,
+    was: `samples !== null && last ? "discard" : "store",`,
+    to: `"store",`,
     page: "shadow",
     field: "passes",
   },
   {
     guard: "the discarded depth",
-    was: `depthStoreOp: last ? "discard" : "store",`,
-    to: `depthStoreOp: "store",`,
+    was: `depthView,\n          last ? "discard" : "store",`,
+    to: `depthView,\n          "store",`,
     page: "window",
     field: "passes",
   },
@@ -774,7 +782,7 @@ const WINDOW_MUTANTS = [
   },
   {
     guard: "the sRGB view",
-    was: "shown?.createView({ format: passes.window.format })",
+    was: "shown?.createView(windowView)",
     to: "shown?.createView()",
     page: "window",
     field: "passes",
@@ -785,6 +793,90 @@ const WINDOW_MUTANTS = [
     to: "",
     page: "window",
     field: "configured",
+  },
+  {
+    guard: "the resolve target a pass without samples does not have",
+    was: "colorAttachment.resolveTarget = single;",
+    to: "colorAttachment.resolveTarget ??= single;",
+    page: "shadow",
+    field: "passes",
+  },
+  {
+    guard: "the depth a pass without depth does not have",
+    was: "passDescriptor.depthStencilAttachment = depthView === null ? undefined : depthAttachment;",
+    to: "if (depthView !== null) passDescriptor.depthStencilAttachment = depthAttachment;",
+    page: "window",
+    field: "passes",
+  },
+  {
+    guard: "the colour a pass after a colourless one has",
+    was: "passDescriptor.colorAttachments = view === null ? noAttachments : colorAttachments;",
+    to: "if (view === null) passDescriptor.colorAttachments = noAttachments;",
+    page: "window",
+    field: "passes",
+  },
+  {
+    guard: "the load operation of each pass",
+    was: "colorAttachment.loadOp = load;",
+    to: "",
+    page: "window",
+    field: "passes",
+  },
+  {
+    guard: "the red of each pass's clear colour",
+    was: "clear.r = commands[at + 3];",
+    to: "",
+    page: "window",
+    field: "clears",
+  },
+  {
+    guard: "the green of each pass's clear colour",
+    was: "clear.g = commands[at + 4];",
+    to: "",
+    page: "window",
+    field: "clears",
+  },
+  {
+    guard: "the blue of each pass's clear colour",
+    was: "clear.b = commands[at + 5];",
+    to: "",
+    page: "window",
+    field: "clears",
+  },
+  {
+    guard: "the alpha of each pass's clear colour",
+    was: "clear.a = commands[at + 6];",
+    to: "",
+    page: "window",
+    field: "clears",
+  },
+  {
+    guard: "the slot of each draw",
+    was: "          slotOffsets,\n          commands[at + 3],",
+    to: "          slotOffsets,\n          0,",
+    page: "window",
+    field: "slots",
+  },
+  {
+    guard: "the one description of a pass",
+    was: "encoder.beginRenderPass(passDescriptor)",
+    to: "encoder.beginRenderPass({ ...passDescriptor })",
+    page: "window",
+    field: "reused",
+  },
+  {
+    guard: "the one list of a submit",
+    was: "device.queue.submit(submitted);",
+    to: "device.queue.submit([...submitted]);",
+    page: "window",
+    field: "reused",
+  },
+  {
+    guard: "the one array of slot offsets",
+    was: "          slotOffsets,\n          commands[at + 3],\n          1,",
+    to: "          [slotOffsets[commands[at + 3]]],\n          0,\n          1,",
+    page: "window",
+    field: "reused",
   },
   {
     guard: "a pipeline's samples",
@@ -806,6 +898,9 @@ const WINDOW_MUTANTS = [
 const recordedOf = (got) => ({
   passes: got?.frames?.map((f) => f.passes),
   writes: got?.frames?.map((f) => f.writes),
+  clears: got?.frames?.map((f) => f.clears),
+  slots: got?.frames?.map((f) => f.slots),
+  reused: got?.reused,
   textures: got?.frames?.map((f) => f.textures.toSorted()),
   sides: got?.frames?.map((f) => f.sides),
   configured: got?.configured,
@@ -817,6 +912,13 @@ const recordedOf = (got) => ({
 const wantedOf = (recorded) => ({
   passes: recorded.passes,
   writes: Array(4).fill(recorded.writes),
+  // Three colour targets, each first cleared and then kept.
+  clears: Array(4).fill(Array(3).fill([0, 0, 0, 1])),
+  // Nineteen draws in the frame that draws the shadow map, then sixteen, each
+  // with its own 256 bytes of uniforms.
+  slots: [19, 16, 16, 16].map((draws) => Array.from({ length: draws }, (_, slot) => slot * 256)),
+  // One pass descriptor, one array of slot offsets and one submitted list.
+  reused: [1, 1, 1],
   textures: recorded.textures,
   sides: [
     [128, 72],
@@ -843,6 +945,9 @@ const windowChecks = (helpers) => {
   const said = {
     passes: "records exactly the passes of the program and of its sprites",
     writes: "writes the sprites' buffers only when it has sprites",
+    clears: "clears each target to its own pass's colour",
+    slots: "gives every draw the uniforms of its own slot",
+    reused: "describes every pass and submit with the same objects",
     textures: "makes again after a resize what follows the canvas's size, and not the shadow map",
     sides: "has the canvas's sides, and its new ones after a resize",
     configured: "configures the canvas with its sRGB view format, again after a resize",
@@ -879,6 +984,12 @@ const windowChecks = (helpers) => {
     scales.got?.threw === null && scales.got.errors.length === 0 && same(scalesOf(scales.got), SCALES),
     `${scales.why}\nwanted ${JSON.stringify(SCALES)}\ngot ${JSON.stringify(scalesOf(scales.got))}`
   )
+  const clearsOf = (got) => got?.frames?.map((f) => f.clears)
+  check(
+    "gfx shadow: a page's frame through the scene clears it to the frame's colour after a window frame's passes",
+    same(clearsOf(scales.got), SCALE_CLEARS),
+    `${scales.why}\nwanted ${JSON.stringify(SCALE_CLEARS)}\ngot ${JSON.stringify(clearsOf(scales.got))}`
+  )
   const copies = path.join(buildDir, "gfx-shadow-window")
   fs.rmSync(copies, { recursive: true, force: true })
   fs.mkdirSync(copies, { recursive: true })
@@ -890,6 +1001,16 @@ const windowChecks = (helpers) => {
       `gfx shadow: a page mutant that drops ${guard} changes the recorded ${field} of ${programOf(RECORDED[page])}`,
       Array.isArray(recorded) && !same(recorded, wantedOf(RECORDED[page])[field]),
       `${why}\n${JSON.stringify(recorded)}`
+    )
+  })
+  ;["r", "g", "b", "a"].forEach((channel, i) => {
+    const copy = writePages(copies, `clear-${channel}`, [[`    clear.${channel} = f[${i}];\n`, ""]])
+    const { got, why } = copy.file === null ? { got: null, why: copy.why } : run(copy.file, SCALE_RUN)
+    const moved = clearsOf(got)
+    check(
+      `gfx shadow: a page mutant that drops the ${channel} of the frame's own clear colour changes what the scene clears to`,
+      got?.threw === null && moved.length === SCALE_CLEARS.length && !same(moved, SCALE_CLEARS),
+      `${why}\n${JSON.stringify(moved)}`
     )
   })
   SCALE_MUTANTS.forEach(({ guard, was, to }, i) => {

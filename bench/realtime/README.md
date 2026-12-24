@@ -267,3 +267,28 @@ fails there and no figure is quoted.
 The encoding row draws on a canvas of 192x108. The replay does the same work at
 any size, and at 1920x1080 SwiftShader's own threads were on the cores that the
 replay was timed on.
+
+### WP111 S6: garbage and encoding
+
+The replay makes its pass descriptor, attachments, clear colours, submit list
+and dynamic offsets once and sets their fields. The same machine and command,
+5 rounds, with `NISH_BENCH_BASE` at `29be4935` as "base":
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Garbage a frame, here | frame | 504.1 B | 504.1 (504.1 to 504.1) | 504.1 (504.1 to 504.1) | 0 | 64 B | OVER |
+| Garbage a frame, base | frame | 2929 B | 2929 (2929 to 2929) | 2929 (2929 to 2929) | 0 | 64 B | OVER |
+| Encoding a frame, here | frame | 290 µs | 290 (280 to 295) | 295 (270 to 305) | 5 | 335 µs |  |
+| Encoding a frame, base | frame | 302.5 µs | 300 (295 to 325) | 305 (290 to 320) | 5 | 335 µs |  |
+
+The garbage budget is still missed. A sampling profile puts what is left in the
+frame loop (`frame` about 400 B, `poll` about 60 B, `now` and `settle` about
+30 B), which makes a promise and an input poll's lists each frame; none of it is
+the replay's. A frame of sprites also makes its batch runs anew, which this row's
+scene does not draw.
+
+Not built: one walk that checks a command as it encodes it. The most it could
+save is the checking walk (`passesDrawable`), which timed alone took 5.7 to
+6.5 µs at the median of two runs: 2 percent of the frame, and inside the 30 µs
+band of S5's reading above. It would also have to undo passes already encoded
+when a later command is refused.

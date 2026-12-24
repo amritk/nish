@@ -877,15 +877,21 @@ export const framebufferSides = (w, h) => {
   return fbw > 0 && fbh > 0 ? [fbw, fbh] : [0, 0];
 };
 
+// What frameRuns answers for a frame with no sprites, which nobody writes to.
+const NO_RUNS = { runs: [], instances: 0 };
+
 /**
  * The instance records the frame's runs reach, and the runs worth a draw:
  * each `[texture, first, count]` with its texture and range in bounds. With
  * `from` and `to`, only the runs at those indexes, `from` up to `to`.
  */
 export const frameRuns = (runs, from = 0, to = MAX_SPRITES) => {
+  const count = runs[0];
+  if (!(count > 0)) {
+    return NO_RUNS;
+  }
   const out = [];
   let instances = 0;
-  const count = runs[0];
   for (let k = Math.max(0, from); k < count && k < to && k < MAX_SPRITES; k++) {
     const at = 1 + 3 * k;
     if (at + 2 >= runs.length) {
@@ -1020,6 +1026,10 @@ const passTargetField = (s, t, field) =>
   Number.isInteger(t) && t >= 0 && t < PASS_MAX_TARGETS && t < s.GFX_PASS_STATE[PASS_TARGETS]
     ? (s.GFX_PASS_TARGETS?.[t * PASS_TARGET_FLOATS + field] ?? 0)
     : 0;
+
+/** Whether `t` is the scene or one of the `targets` targets declared. */
+const passTargetMade = (t, targets) =>
+  t === PASS_TARGET_SCENE || (Number.isInteger(t) && t >= 0 && t < targets && t < PASS_MAX_TARGETS);
 
 /** Target `t`'s depth format, or 0 for one with no depth attachment, which the scene never has. */
 const passTargetDepth = (s, t) =>
@@ -1422,9 +1432,6 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
   const declared = st[PASS_SHADERS];
   const count = st[PASS_COMMANDS];
   const draws = st[PASS_DRAWS];
-  const has = (t) =>
-    t === PASS_TARGET_SCENE ||
-    (Number.isInteger(t) && t >= 0 && t < targets && t < PASS_MAX_TARGETS);
   let ok =
     st[PASS_READY] !== 0 &&
     Number.isInteger(count) &&
@@ -1433,7 +1440,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
     Number.isInteger(draws) &&
     draws >= 0 &&
     draws <= PASS_MAX_DRAWS &&
-    has(st[PASS_PRESENT]) &&
+    passTargetMade(st[PASS_PRESENT], targets) &&
     !passColorless(s, st[PASS_PRESENT]);
   let target = -1;
   let inWindow = false;
@@ -1443,7 +1450,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
     const op = commands[at];
     if (op === PASS_OP_PASS) {
       target = commands[at + 1];
-      ok = target === PASS_TARGET_WINDOW ? inWindow || commands[at + 2] === PASS_LOAD_CLEAR : has(target);
+      ok = target === PASS_TARGET_WINDOW ? inWindow || commands[at + 2] === PASS_LOAD_CLEAR : passTargetMade(target, targets);
       inWindow ||= target === PASS_TARGET_WINDOW;
       scene ||= target === PASS_TARGET_SCENE;
     } else if (op === PASS_OP_DRAW || op === PASS_OP_MESH) {
@@ -1491,7 +1498,7 @@ export const passesDrawable = (s, storages = 0, meshes = null) => {
         (op === PASS_OP_DRAW || meshes.drawable(commands, at, st));
       for (let b = 4; ok && b < 7; b++) {
         const t = commands[at + b];
-        ok = t !== target && (t === -1 || has(t)) && !passColorless(s, t);
+        ok = t !== target && (t === -1 || passTargetMade(t, targets)) && !passColorless(s, t);
         scene ||= t === PASS_TARGET_SCENE;
       }
     } else if (op === PASS_OP_DISPATCH) {
@@ -2192,6 +2199,55 @@ export const createGfxRenderer = ({
     groupKeys[5 * g + 4] = db;
     return groups[g];
   };
+  // Each uniform slot's offset. A draw names its slot as an index into these,
+  // where an array of the one offset would be a new one a draw.
+  const slotOffsets = Uint32Array.from({ length: PASS_MAX_DRAWS }, (_, slot) => slot * PASS_SLOT_BYTES);
+  // The one description of a render pass, for every pass of every frame.
+  // `beginPass` sets every field but the two clear values, which its caller
+  // sets just before it, so that no pass sees another's. The clear values
+  // start as fractions: V8 then stores the field as a double and writes the
+  // next one in place.
+  const clear = { r: 0.5, g: 0.5, b: 0.5, a: 0.5 };
+  const colorAttachment = {
+    view: null,
+    resolveTarget: undefined,
+    clearValue: clear,
+    loadOp: "clear",
+    storeOp: "store",
+  };
+  const depthAttachment = {
+    view: null,
+    depthClearValue: 0.5,
+    depthLoadOp: "clear",
+    depthStoreOp: "store",
+  };
+  const colorAttachments = [colorAttachment];
+  const noAttachments = [];
+  const passDescriptor = { colorAttachments, depthStencilAttachment: undefined };
+  /**
+   * Begins a pass that draws into `view`, null for none, and resolves it into
+   * `single` unless that is undefined, with `depthView` for its depth, null for
+   * none. `load` is both load operations; the caller has set `clear`, and
+   * `depthAttachment.depthClearValue` for a pass with depth.
+   */
+  const beginPass = (encoder, view, single, load, store, depthView, depthStore) => {
+    colorAttachment.view = view;
+    colorAttachment.resolveTarget = single;
+    colorAttachment.loadOp = load;
+    colorAttachment.storeOp = store;
+    depthAttachment.view = depthView;
+    depthAttachment.depthLoadOp = load;
+    depthAttachment.depthStoreOp = depthStore;
+    passDescriptor.colorAttachments = view === null ? noAttachments : colorAttachments;
+    passDescriptor.depthStencilAttachment = depthView === null ? undefined : depthAttachment;
+    return encoder.beginRenderPass(passDescriptor);
+  };
+  const submitted = [null];
+  const submit = (encoder) => {
+    submitted[0] = encoder.finish();
+    device.queue.submit(submitted);
+  };
+  const windowView = passes === null ? undefined : { format: passes.window.format };
   // gfxReplayWrites: every WRITE, in record order, one queue write each
   // straight from the module's staging memory, before the frame's first
   // dispatch.
@@ -2221,7 +2277,7 @@ export const createGfxRenderer = ({
         const made = passes.computes[commands[at + 1]];
         pass ??= encoder.beginComputePass();
         pass.setPipeline(made.pipeline);
-        pass.setBindGroup(0, made.group, [commands[at + 5] * PASS_SLOT_BYTES]);
+        pass.setBindGroup(0, made.group, slotOffsets, commands[at + 5], 1);
         pass.dispatchWorkgroups(
           commands[at + 2],
           commands[at + 3],
@@ -2263,7 +2319,7 @@ export const createGfxRenderer = ({
   // its target and each DRAW after it a draw of its shader. `shown` is the
   // canvas's texture in a frame that draws into the window, else null.
   const replay = (encoder, s, from, to, active, shown = null) => {
-    const shownView = shown?.createView({ format: passes.window.format }) ?? null;
+    const shownView = shown?.createView(windowView) ?? null;
     const commands = s.GFX_PASS_COMMANDS;
     let pass = null;
     // The open pass's depth format, 0 for none: it picks each draw's pipeline.
@@ -2284,35 +2340,23 @@ export const createGfxRenderer = ({
         const single = windowed ? shownView : viewOf(t);
         const samples = windowed ? own.colorView : (sampleViews[t] ?? null);
         const color = samples ?? single;
-        pass = encoder.beginRenderPass({
-          colorAttachments: color === null ? [] : [
-            {
-              view: color,
-              ...(samples !== null && (last || !windowed) && { resolveTarget: single }),
-              clearValue: {
-                r: commands[at + 3],
-                g: commands[at + 4],
-                b: commands[at + 5],
-                a: commands[at + 6],
-              },
-              loadOp: keep ? "load" : "clear",
-              storeOp: samples !== null && last ? "discard" : "store",
-            },
-          ],
-          // nishgfx_pass_begin_depth's twin: depth loads when colour loads,
-          // and a clear sets it to gfxPassDepth's value, or 1 for one
-          // WebGPU would refuse the frame over, which gfxPassDepth never records.
-          ...(depthView !== null
-            ? {
-                depthStencilAttachment: {
-                  view: depthView,
-                  depthClearValue: far >= 0 && far <= 1 ? far : 1,
-                  depthLoadOp: keep ? "load" : "clear",
-                  depthStoreOp: last ? "discard" : "store",
-                },
-              }
-            : {}),
-        });
+        clear.r = commands[at + 3];
+        clear.g = commands[at + 4];
+        clear.b = commands[at + 5];
+        clear.a = commands[at + 6];
+        // nishgfx_pass_begin_depth's twin: depth loads when colour loads,
+        // and a clear sets it to gfxPassDepth's value, or 1 for one
+        // WebGPU would refuse the frame over, which gfxPassDepth never records.
+        depthAttachment.depthClearValue = far >= 0 && far <= 1 ? far : 1;
+        pass = beginPass(
+          encoder,
+          color,
+          samples !== null && (last || !windowed) ? single : undefined,
+          keep ? "load" : "clear",
+          samples !== null && last ? "discard" : "store",
+          depthView,
+          last ? "discard" : "store",
+        );
         // nishgfx_pass_set_viewport's twin: the draws cover the part of
         // the target the frame's scale draws, held to the target's size, so
         // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
@@ -2336,7 +2380,9 @@ export const createGfxRenderer = ({
             commands[at + 8],
             commands[at + PASS_COMMAND_DEPTH],
           ),
-          [commands[at + 3] * PASS_SLOT_BYTES],
+          slotOffsets,
+          commands[at + 3],
+          1,
         );
         if (commands[at] === PASS_OP_MESH) {
           passes.meshes.draw(pass, commands, at);
@@ -2393,8 +2439,26 @@ export const createGfxRenderer = ({
     return drawn ? loaded : null;
   };
   const sidesWords = new Uint32Array(4);
+  // The part of the scene the frame draws.
+  const sides = { width: 0, height: 0 };
   const view = new Float32Array(8);
   let firstFrame = true;
+
+  // Begins a pass into `view` for the frame's own clear colour, and draws
+  // GFX_FRAMEBUFFER's pixels in it with `p` and `g` when `pixels`.
+  const cleared = (encoder, f, view, load, pixels, p, g) => {
+    clear.r = f[0];
+    clear.g = f[1];
+    clear.b = f[2];
+    clear.a = f[3];
+    const pass = beginPass(encoder, view, undefined, load, "store", null, "store");
+    if (pixels) {
+      pass.setPipeline(p);
+      pass.setBindGroup(0, g);
+      pass.draw(6);
+    }
+    return pass;
+  };
 
   const render = (s, part, active = null) => {
     refresh();
@@ -2455,10 +2519,8 @@ export const createGfxRenderer = ({
     }
     const sceneW = passes?.scene.width ?? divided?.width ?? 1;
     const sceneH = passes?.scene.height ?? divided?.height ?? 1;
-    const sides = {
-      width: Math.min(Math.max(active?.width ?? sceneW, 1), sceneW),
-      height: Math.min(Math.max(active?.height ?? sceneH, 1), sceneH),
-    };
+    sides.width = Math.min(Math.max(active?.width ?? sceneW, 1), sceneW);
+    sides.height = Math.min(Math.max(active?.height ?? sceneH, 1), sceneH);
     view[6] = sides.width / sceneW;
     view[7] = sides.height / sceneH;
     if (!direct) {
@@ -2478,20 +2540,7 @@ export const createGfxRenderer = ({
     }
     firstFrame = false;
     const encoder = device.createCommandEncoder();
-    const clear = { r: f[0], g: f[1], b: f[2], a: f[3] };
-    const cleared = (view, load, p, g) => {
-      const pass = encoder.beginRenderPass({
-        colorAttachments: [
-          { view, clearValue: clear, loadOp: load, storeOp: "store" },
-        ],
-      });
-      if (fbw > 0 && fbh > 0) {
-        pass.setPipeline(p);
-        pass.setBindGroup(0, g);
-        pass.draw(6);
-      }
-      return pass;
-    };
+    const pixels = fbw > 0 && fbh > 0;
     // SpriteBatch.overlay's run index, plus 1: the runs from it on go on
     // the window after the upscale.
     const total = Math.max(0, s.GFX_RUNS[0]);
@@ -2499,30 +2548,24 @@ export const createGfxRenderer = ({
       f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
     if (dividing) {
       const scenePass = cleared(
+        encoder,
+        f,
         divided.createView(),
         "clear",
+        pixels,
         pipeline,
         groups.dividedGroup,
       );
       sprites?.draw(scenePass, frameRuns(s.GFX_RUNS, 0, sceneRuns).runs, true);
       scenePass.end();
-      const screen = encoder.beginRenderPass({
-        colorAttachments: [
-          {
-            view: out.createView(),
-            clearValue: clear,
-            loadOp: "clear",
-            storeOp: "store",
-          },
-        ],
-      });
+      const screen = cleared(encoder, f, out.createView(), "clear", false);
       screen.setPipeline(dividedUpscale);
       screen.setBindGroup(0, dividedUp);
       screen.draw(6);
       sprites?.draw(screen, frameRuns(s.GFX_RUNS, sceneRuns).runs, false);
       screen.end();
     } else if (passes === null) {
-      const pass = cleared(out.createView(), "clear", pipeline, groups.group);
+      const pass = cleared(encoder, f, out.createView(), "clear", pixels, pipeline, groups.group);
       sprites?.draw(pass, runs, false);
       pass.end();
     } else {
@@ -2549,19 +2592,22 @@ export const createGfxRenderer = ({
           sizeWindow(shown.width, shown.height);
           replay(encoder, s, 0, st[PASS_COMMANDS], sides, shown);
           if (!bare) {
-            const over = cleared(shown.createView(), "load", pipeline, groups.group);
+            const over = cleared(encoder, f, shown.createView(), "load", pixels, pipeline, groups.group);
             sprites?.draw(over, runs, false);
             over.end();
           }
-          device.queue.submit([encoder.finish()]);
+          submit(encoder);
           return true;
         }
         replay(encoder, s, 0, st[PASS_SPLIT], sides);
       }
       const keep = ready && st[PASS_SCENE_DRAWN] !== 0;
       const scenePass = cleared(
+        encoder,
+        f,
         sceneView,
         keep ? "load" : "clear",
+        pixels,
         scenePipeline,
         groups.sceneGroup,
       );
@@ -2570,16 +2616,7 @@ export const createGfxRenderer = ({
       if (ready) {
         replay(encoder, s, st[PASS_SPLIT], st[PASS_COMMANDS], sides);
       }
-      const screen = encoder.beginRenderPass({
-        colorAttachments: [
-          {
-            view: context.getCurrentTexture().createView(),
-            clearValue: clear,
-            loadOp: "clear",
-            storeOp: "store",
-          },
-        ],
-      });
+      const screen = cleared(encoder, f, context.getCurrentTexture().createView(), "clear", false);
       screen.setPipeline(passes.upscale);
       screen.setBindGroup(
         0,
@@ -2589,7 +2626,7 @@ export const createGfxRenderer = ({
       sprites?.draw(screen, frameRuns(s.GFX_RUNS, sceneRuns).runs, false);
       screen.end();
     }
-    device.queue.submit([encoder.finish()]);
+    submit(encoder);
     return false;
   };
   const destroy = () => {

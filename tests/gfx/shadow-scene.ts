@@ -349,10 +349,12 @@ export const shadowPost = (alpha: f64): void => {
   cell(FLAT_WINDOW, 9, 0.4, FULL, NONE, NONE)
   cell(FLAT_WINDOW, 11, 0.4, FULL, NONE, NONE)
 
-  gfxPass(IDS[FOUR], GFX_LOAD_KEEP, NONE, NONE, NONE, FULL)
+  // A kept target ignores its clear colour: this one is not the next clear's,
+  // so tests/gfx/checks/shadow.js sees a page that passes it on.
+  gfxPass(IDS[FOUR], GFX_LOAD_KEEP, HALF, HALF, HALF, HALF)
   cell(FLAT_FOUR, 3, 0.4, NONE, FULL, NONE)
 
-  gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_KEEP, NONE, NONE, NONE, FULL)
+  gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_KEEP, HALF, HALF, HALF, HALF)
   gfxBind(1, IDS[ONE])
   gfxBind(2, IDS[FOUR])
   gfxDraw(IDS[COPY], 3)
