@@ -71,6 +71,7 @@ import { baseKey as linkResultsBase, openLinkResults } from "./link-results.js"
 import { ALLOW_PANICS, listsAllowPanics, withAllowPanics } from "./allow-panics.js"
 import { resolveSeed, seedForOracle, spawnSeed, withoutSeed } from "./self/seed.js"
 import { defaultJobs, jobsFrom, pool, run as spawnAsync } from "./pool.js"
+import { moduleChecks, openVerifier } from "./verify-memo.js"
 import { standsAlone, typeCheckDeclarations, typeCheckProject } from "./typecheck.js"
 import { programs as corpusPrograms, extraArgs as corpusArgs } from "./self/corpus.js"
 import * as ciScope from "../scripts/ci-scope.mjs"
@@ -2148,7 +2149,9 @@ const selects = (...words) => !only || words.some((word) => word.includes(only))
  * nothing its shard's steps do not need, since the deal cannot move it.
  *
  * `dealProblems` reads this file and fails on a section that would run in no
- * shard or in two.
+ * shard or in two. A section before the link programs that is neither dealt nor
+ * under `SHARD === 1` runs in all of them, so it fails there too unless
+ * `EVERY_SHARD` names it.
  */
 const DEALT_SECTIONS = {
   termIo: { name: "the nish/term-io section", selected: selects("term", "term-io", "break") },
@@ -2173,6 +2176,10 @@ const DEALT_SECTIONS = {
   http2: { name: "the net_http2_cleartext section", selected: selects("net_http2_cleartext") },
   tlsClient: { name: "the net_tls_client_tcp section", selected: selects("net_tls_client_tcp") },
   tlsRsa: { name: "the net_tls_rsa_server section", selected: selects("net_tls_rsa_server") },
+  netWindowS4: {
+    name: "the net_window_s4 section",
+    selected: selects("net_window_s4 std-panics dns net_tls postgres net_http_server"),
+  },
   diagnostics: { name: "the diagnostics section", selected: selects("diagnostics") },
   performance: { name: "the performance section", selected: selects("performance") },
   memAwfy: { name: "the mem_awfy section", selected: selects("mem_awfy") },
@@ -2283,6 +2290,42 @@ const DEALT_SECTIONS = {
   hostSocket: { name: "the host-socket, host-datagram and game-net-chat sections", selected: true, tail: true },
   netReadSplit: { name: "the net_read_split section", selected: true, tail: true },
   jsonCoerceCorpus: { name: "the json-coerce-corpus section", selected: selects("json-coerce-corpus", "json_coerce") },
+}
+/**
+ * The sections before the link programs that every shard runs: those about the
+ * run or the shard itself, and those that cost less than dealing them is
+ * worth. `gate` is text only that section's header holds (its condition or its
+ * loop's head; a bare block's whole text), so a second section under the same
+ * gate is not covered by the entry, and an entry whose section is gone fails.
+ * `seconds` is a ceiling on what it took in any one shard of CI run
+ * 51420967973, read from the times between its log's lines, and may not pass
+ * `EVERY_SHARD_SECONDS`: a dearer section belongs in `DEALT_SECTIONS`.
+ */
+const EVERY_SHARD_SECONDS = 1
+const EVERY_SHARD = {
+  seed: { gate: "seed.error !== undefined", seconds: 0 },
+  compilerUnderTest: { gate: "the compiler under test: the seed (", seconds: 0 },
+  fileFixtures: { gate: "fileFixtureCases.includes(name)", seconds: 0.2 },
+  nativeRunLimit: { gate: '"native run limit".includes(only)', seconds: 0.6 },
+  panicOracle: { gate: "panicOracle(", seconds: 0 },
+  panicOracleFloor: { gate: "only === undefined", seconds: 0 },
+  netTcpConnect: { gate: '"net_tcp_connect".includes(only)', seconds: 0.4 },
+  netSetOption: { gate: '"net_set_option".includes(only)', seconds: 0.3 },
+  spawnFds: { gate: '"spawn_fds".includes(only)', seconds: 0.1 },
+  misuse: { gate: '"misuse".includes(only)', seconds: 0.3 },
+  fileWasmStubs: { gate: '"file_wasm_stubs".includes(only)', seconds: 0.3 },
+  netUdp: { gate: '"net_udp".includes(only)', seconds: 0.7 },
+  netDualStack: { gate: '"net_dual_stack".includes(only)', seconds: 0.2 },
+  netLoop: { gate: '"net_loop".includes(only)', seconds: 0.3 },
+  tlsRecordSizeLimit: { gate: '"net_tls_record_size_limit".includes(only)', seconds: 0.2 },
+  netWindowBounds: { gate: '"net_window_ bounds".includes(only)', seconds: 0.2 },
+  constRefused: { gate: '"reject_const_refused_initializer"', seconds: 0.1 },
+  hygieneHeld: { gate: '"reject_hygiene_held"', seconds: 0.1 },
+  handleRefusals: { gate: '"reject_ffi_handle_arrow_using"', seconds: 0.1 },
+  computedSkip: { gate: '"reject_computed_skip".includes(only)', seconds: 0.1 },
+  nishImport: { gate: 'selectedCases.includes("io_nish_import")', seconds: 0.1 },
+  portability: { gate: '"portability".includes(only)', seconds: 0.5 },
+  arenaRemoved: { gate: '"arena_removed".includes(only)', seconds: 0.1 },
 }
 /**
  * The shard each link program runs in, and the shard each of `DEALT_SECTIONS`
@@ -6889,7 +6932,7 @@ if (!only || "net_window_ bounds".includes(only)) {
 // reshaped is proven by one guard or loop test; each test is taken out in a copy
 // of its module, which must then report that call's slice unproven, so a guard
 // the proof does not need fails here.
-if (!only || "net_window_s4 std-panics dns net_tls postgres net_http_server".includes(only)) {
+if (dealtHere("netWindowS4")) {
   const netCall = /\b(netRead|netWrite|udpRecvFrom)\(/
   const s4Dir = path.join(buildDir, "net_window_s4")
   fs.mkdirSync(s4Dir, { recursive: true })
@@ -11065,6 +11108,9 @@ const LINK_SERIAL = new Map([
   ],
 ])
 
+/** Every link program's modules go through this one, so a module two of them emit is read once. */
+const linkVerifier = openVerifier({ run: spawnAsync, llvmAs: HAS_LLVM_AS, opt: HAS_OPT })
+
 /**
  * One link program from its compile to its last native run, with what it found
  * kept as steps, as section A's `runCase` keeps them, rather than printed:
@@ -11086,6 +11132,9 @@ const LINK_SERIAL = new Map([
  *   compile the same recipe and a link reading an object always reads a whole
  *   one. scripts/build.sh's own scratch (`--runtime-from`) is a `mktemp -d`
  *   per link.
+ * - `linkVerifier`'s kept runs. They are keyed by a module's bytes and only a
+ *   success is reused (tests/verify-memo.js), so the order the programs finish
+ *   in moves no answer.
  * - The process. Nothing here changes `process.env` or the working
  *   directory; an environment a native run needs (`envWithThreads`) is a copy
  *   handed to that one spawn.
@@ -11201,15 +11250,11 @@ const runLinkProgram = async (name) => {
     const wasmModules = w.status === 0 ? fs.readdirSync(wasmDir).filter((f) => f.endsWith(".ll")) : []
     const rejected = []
     for (const f of HAS_LLVM_AS ? wasmModules : []) {
-      const as = await spawnAsync("llvm-as", [path.join(wasmDir, f), "-o", "/dev/null"], { encoding: "utf8" })
-      if (as.status !== 0) {
-        rejected.push(`${f}: ${as.stderr}`)
-      }
-      // The verifier reads what llvm-as does not: a load's alignment against
-      // the wasm32 datalayout the module declares.
-      const v = HAS_OPT ? await spawnAsync("opt", ["-passes=verify", "-disable-output", path.join(wasmDir, f)], { encoding: "utf8" }) : null
-      if (v !== null && v.status !== 0) {
-        rejected.push(`${f}: ${v.stderr}`)
+      const verdict = await linkVerifier.verify(path.join(wasmDir, f))
+      for (const result of [verdict.as, verdict.opt]) {
+        if (result !== null && result.status !== 0) {
+          rejected.push(`${f}: ${result.stderr}`)
+        }
       }
     }
     expect(
@@ -11242,14 +11287,13 @@ const runLinkProgram = async (name) => {
       .filter((f) => f.endsWith(".ll"))
       .sort()
       .map((f) => ({ file: f, ir: fs.readFileSync(path.join(outDir, f), "utf8") }))
-    // A program that imports std/net is about a hundred modules, and llvm-as and
-    // opt read each one alone, so they run `MODULE_JOBS` modules at a time; the
-    // checks are still made in module order, so the output is the sequential
-    // loop's. One at a time they were a fifth of the runtime-net job's wall clock.
-    const verified = await pool(modules, MODULE_JOBS, async (m) => ({
-      as: HAS_LLVM_AS ? await spawnAsync("llvm-as", [path.join(outDir, m.file), "-o", "/dev/null"]) : null,
-      v: HAS_OPT ? await spawnAsync("opt", ["-passes=verify", "-disable-output", path.join(outDir, m.file)]) : null,
-    }))
+    // A program that imports std/net is about a hundred modules, most of them
+    // the bytes another program emitted too, which `linkVerifier` reads once a
+    // run. llvm-as and opt read each module alone, so they run `MODULE_JOBS`
+    // modules at a time; the checks are still made in module order, so the
+    // output is the sequential loop's. One at a time they were a fifth of the
+    // runtime-net job's wall clock.
+    const verified = await pool(modules, MODULE_JOBS, (m) => linkVerifier.verify(path.join(outDir, m.file)))
     for (const [i, m] of modules.entries()) {
       if (fs.existsSync(side(m.file))) {
         const actual = stripHeader(m.ir)
@@ -11264,12 +11308,8 @@ const runLinkProgram = async (name) => {
           `--- expected\n${expected}\n--- actual\n${actual}`
         )
       }
-      const { as, v } = verified[i]
-      if (as !== null) {
-        expect(`link/${name}: llvm-as accepts ${m.file}`, as.status === 0, String(as.stderr))
-      }
-      if (v !== null) {
-        expect(`link/${name}: opt -passes=verify accepts ${m.file}`, v.status === 0, String(v.stderr))
+      for (const [label, ok, detail] of moduleChecks(name, m.file, verified[i])) {
+        expect(label, ok, detail)
       }
     }
 
@@ -13903,6 +13943,33 @@ if (dealtHere("nishRunner")) {
   }
 }
 
+// ---- Paths only one runner creates ---------------------------------------------------
+// tests/run.js builds a link program in `build/test/link/<name>/`, and
+// tests/nish/run.ts builds it elsewhere and creates only `build/test/`. A
+// program that opens a file under the first directory passes here and fails in
+// CI's `runner` job, which runs on the Release PR alone.
+if (dealtHere("nishRunner")) {
+  const sources = ["cases", "link"].flatMap((dir) =>
+    fs
+      .readdirSync(path.join(root, "tests", dir), { recursive: true })
+      .filter((file) => file.endsWith(".ts"))
+      .map((file) => path.join("tests", dir, file))
+  )
+  const named = sources.flatMap((file) =>
+    fs
+      .readFileSync(path.join(root, file), "utf8")
+      .split("\n")
+      .flatMap((line, i) =>
+        line.includes("build/test/link") && !/^\s*(?:\/\/|\/?\*)/.test(line) ? [`${file}:${i + 1}: ${line.trim()}`] : []
+      )
+  )
+  check(
+    "nish-runner: no test program names `build/test/link`, a directory only tests/run.js creates",
+    sources.length > 0 && named.length === 0,
+    `write under \`build/test/\` itself instead:\n${named.join("\n")}`
+  )
+}
+
 // ---- The Nish runner's deal ----------------------------------------------------------
 // The section above built `build/nish-runner` in this shard; these read the deal it makes from `tests/runner-costs.json`
 // through `--list`, which runs nothing, and the `TIME` lines that table is
@@ -15541,11 +15608,12 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
-  // which run on std/gpu or stage what a runner draws; nish/host/socket's and
-  // nish/host/datagram's twins, one a page's WebSocket or WebTransport drives and
-  // one that only answers unsupported; the .windows.ts twins, built only for the
-  // Windows triple no counted run targets) raises it with its line.
-  const EXEMPT_LINES = 42
+  // which run on std/gpu or stage what a runner draws; nish/host/socket's,
+  // nish/host/datagram's and nish/host/fetch's twins, one a page's WebSocket,
+  // WebTransport or fetch drives and one that only answers unsupported; the
+  // .windows.ts twins, built only for the Windows triple no counted run
+  // targets) raises it with its line.
+  const EXEMPT_LINES = 44
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -21395,6 +21463,49 @@ if (dealtHere("cryptoChecks")) {
         "ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts",
         x25519Drifted.length === 0,
         `differs from the module: ${x25519Drifted.join(", ")}`
+      )
+
+      // ct_asm_p256's fiat functions are the module's put through the same
+      // rewrite: the length guard dropped and each `a[i]` written through
+      // `nish:unsafe`. `mulHigh` is in that text, so a copy that goes back to a
+      // high product of its own fails here. `p256FiatSelectznz` (a loop there,
+      // unrolled in the module), the point operations, the table reads and the
+      // safegcd updates are a different shape and are not in the list. Three of
+      // these arrows put their body on the line after the `=>`, where
+      // `x25519Body` would stop at the signature, so `p256Body` reads on.
+      const p256Body = (source, name) =>
+        source.match(new RegExp(`\\nconst ${name} = [^\\n]*=>\\n(?: [^\\n]*\\n)+`))?.[0] ?? x25519Body(source, name)
+      const p256Module = moduleSource.replace(/\nexport const /g, "\nconst ")
+      const p256Fixture = fixtureSource.replace(/\nexport const /g, "\nconst ")
+      const p256Drifted = [
+        "p256FiatAddcarryxU32",
+        "p256FiatSubborrowxU32",
+        "p256FiatMulxU32",
+        "p256FiatCmovznzU32",
+        "p256FiatWord64",
+        "p256FiatAddcarryxU64",
+        "p256FiatAddcarryxU64Out2",
+        "p256FiatSubborrowxU64",
+        "p256FiatSubborrowxU64Out2",
+        "p256FiatCmovznzU64",
+        "p256FiatMul",
+        "p256FiatSquare",
+        "p256FiatAdd",
+        "p256FiatSub",
+        "p256FiatScalarMul",
+        "p256FiatScalarAdd",
+      ].filter((name) => {
+        const copy = p256Body(p256Fixture, name)
+        const want = p256Body(p256Module, name)
+          ?.replace(/\n {2}if \(toI32\([^\n]*\.length\) < \d+[^\n]*\{\n {4}return[^\n]*\n {2}\}/g, "")
+          .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
+          .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
+        return copy === undefined || want === undefined || copy !== want
+      })
+      check(
+        "ct_asm: ct_asm_p256's fiat copies match std/crypto/p256.ts",
+        p256Drifted.length === 0,
+        `differs from the module: ${p256Drifted.join(", ")}`
       )
 
       // ct_asm_mlkem's copies keep std/crypto/mlkem.ts's names, text and
@@ -51462,6 +51573,7 @@ if (!only || "game-page".includes(only)) {
   fs.copyFileSync(path.join(root, "runtime", "page-frame.d.ts"), path.join(dir, "page-frame.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
   fs.copyFileSync(path.join(root, "runtime", "page-datagram.d.ts"), path.join(dir, "page-datagram.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-fetch.d.ts"), path.join(dir, "page-fetch.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -51526,6 +51638,8 @@ if (!only || "game-page".includes(only)) {
     "runtime/page-socket.d.ts",
     "runtime/page-datagram.mjs",
     "runtime/page-datagram.d.ts",
+    "runtime/page-fetch.mjs",
+    "runtime/page-fetch.d.ts",
     "runtime/page.mjs",
     "runtime/runtime-wasm.c",
     "scripts/build.sh",
@@ -55380,6 +55494,177 @@ if (!only || "host-datagram-scope".includes(only)) {
   check("host-datagram-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
 }
 
+// --- nish/host/fetch and the page half that makes its requests (WP111 S12) ---
+// tests/link/std_host_fetch_wasm32/page-game.ts is a wasm game that only forwards the module's
+// functions. tests/host-fetch/page/check.mjs loads it, attaches runtime/page-fetch.mjs over a
+// stand-in fetch and prints a line per check; mutants.mjs runs that once per guard taken out;
+// and tests/host-fetch/net/check.mjs asks a nish/net/http-server on loopback, whose source is
+// kept as .txt as host-socket-e2e's is.
+if (!only || "host-fetch".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-fetch: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-fetch")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    // relayDatagram resolves a script from tests/host-datagram.
+    const script = (...names) => ["..", "host-fetch", ...names]
+    const compiled = spawnNish(
+      ["tests/link/std_host_fetch_wasm32/page-game.ts", "--target", "wasm32", "--emit-dts", at("game.d.ts"), "-o", `${at("ll")}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    check("host-fetch: a game over nish/host/fetch compiles for wasm32", compiled.status === 0, shown(compiled))
+    const linked =
+      compiled.status === 0
+        ? wasmHostLink(
+            [at("ll/page-game.ll"), at("ll/fetch.wasm32.ll"), at("ll/text.ll"), "runtime/runtime-wasm.c"],
+            ["-o", at("game.wasm"), "--profile", "wasm-host"]
+          )
+        : null
+    if (linked !== null && check("host-fetch: it links as a wasm-host module", linked.status === 0, shown(linked))) {
+      relayDatagram("host-fetch", script("page", "check.mjs"), [dir], "the checks ran to the end", 113)
+      relayDatagram("host-fetch", script("page", "mutants.mjs"), [dir], "every mutant was run", 52)
+      fs.copyFileSync(path.join(root, "tests", "host-fetch", "net", "server.ts.txt"), at("server.ts"))
+      const server = spawnNish([at("server.ts"), "--allow-panics", "-o", `${at("server-ll")}/`], { cwd: root, encoding: "utf8" })
+      if (check("host-fetch: the loopback server compiles natively", server.status === 0, shown(server))) {
+        const units = fs.readdirSync(at("server-ll")).filter((file) => file.endsWith(".ll"))
+        const served = wasmHostLink(
+          [...units.map((file) => path.join(at("server-ll"), file)), "runtime/runtime.c"],
+          ["-o", at("server"), "--profile", "speed"]
+        )
+        if (check("host-fetch: and links", served.status === 0, shown(served))) {
+          relayDatagram("host-fetch", script("net", "check.mjs"), [dir, at("server")], "the loopback checks ran to the end", 17)
+        }
+      }
+    }
+  }
+}
+
+// --- what nish/host/fetch costs a program that does not import it (WP111 S12) ---
+// Two wasm-host modules that differ by one import: the one without it has no fetch entry in
+// its layout, no fetch unit and no fetch export.
+if (!only || "host-fetch-size".includes(only)) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`host-fetch-size: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "host-fetch-size")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    const body = (extra) => `const COUNT = new Int32Array(1)
+
+export const bump = (by: i32): i32 => {
+  COUNT[0] = COUNT[0] + by
+  return COUNT[0]${extra}
+}
+
+export const main = (): void => {}
+`
+    fs.writeFileSync(at("plain.ts"), body(""))
+    fs.writeFileSync(at("wired.ts"), `import { fetchState } from "nish/host/fetch"\n\n${body(" + fetchState()")}`)
+    /** Builds `dir/<name>.ts` as a wasm-host module: its units, its layout's entries, its exports and its memory's bytes, or the failed step. */
+    const built = async (name) => {
+      const compiled = spawnNish(
+        [at(`${name}.ts`), "--target", "wasm32", "--emit-dts", at(`${name}/${name}.d.ts`), "-o", `${at(`${name}-ll`)}/`],
+        { cwd: root, encoding: "utf8" }
+      )
+      if (compiled.status !== 0) return { failed: shown(compiled) }
+      const units = fs.readdirSync(at(`${name}-ll`)).filter((file) => file.endsWith(".ll"))
+      const linked = wasmHostLink(
+        [...units.map((file) => path.join(at(`${name}-ll`), file)), "runtime/runtime-wasm.c"],
+        ["-o", at(`${name}/${name}.wasm`), "--profile", "wasm-host"]
+      )
+      if (linked.status !== 0) return { failed: shown(linked) }
+      const loader = await import(pathToFileURL(at(`${name}/${name}.mjs`)).href)
+      const bytes = fs.readFileSync(at(`${name}/${name}.wasm`))
+      const loaded = loader.loadSync(bytes, {})
+      return {
+        units,
+        layout: Object.entries(loaded.layout).map(([entry, { length, stride }]) => ({ entry, bytes: length * stride })),
+        exports: WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map((entry) => entry.name),
+        memory: loaded.memory.buffer.byteLength,
+      }
+    }
+    const plain = await built("plain")
+    const wired = await built("wired")
+    if (
+      check(
+        "host-fetch-size: a module without the import and one with it both build as wasm-host",
+        plain.failed === undefined && wired.failed === undefined,
+        `${plain.failed ?? ""}${wired.failed ?? ""}`
+      )
+    ) {
+      // FETCH_CTRL, _URL, _TYPE, _SEND and _BODY: 64 + 1,024 + 128 + 16,384 + 65,536.
+      const FETCH_STORAGE_BYTES = 83136
+      const fetchOf = (module) => module.layout.filter(({ entry }) => entry.startsWith("FETCH_"))
+      const stored = fetchOf(wired).reduce((sum, { bytes }) => sum + bytes, 0)
+      check(
+        `host-fetch-size: the module that imports nish/host/fetch lays out five FETCH_ arrays, ${FETCH_STORAGE_BYTES} bytes, in a memory that holds them`,
+        fetchOf(wired).length === 5 && stored === FETCH_STORAGE_BYTES && wired.memory >= FETCH_STORAGE_BYTES,
+        JSON.stringify(wired)
+      )
+      check(
+        "host-fetch-size: the module without the import has no FETCH_ entry in its layout, no fetch unit and no fetch export",
+        fetchOf(plain).length === 0 &&
+          plain.units.join(",") === "plain.ll" &&
+          !plain.exports.some((name) => name.includes("FETCH")) &&
+          wired.exports.some((name) => name.includes("FETCH")),
+        JSON.stringify(plain)
+      )
+      check(
+        "host-fetch-size: and its memory is smaller than the other's by at least a page",
+        plain.memory + 65536 <= wired.memory,
+        `${plain.memory} and ${wired.memory} bytes`
+      )
+    }
+  }
+}
+
+// --- the security scope sees the fetch's files, and only a record's scope covers one (WP111 S12, #3116) ---
+if (!only || "host-fetch-scope".includes(only)) {
+  const scopeScript = path.join(root, "scripts", "security-scope.mjs")
+  const files = ["std/host/fetch.ts", "std/host/fetch.wasm32.ts", "runtime/page-fetch.mjs"]
+  /**
+   * Runs the scope check over a tree holding the fetch's files, a record whose scope has
+   * `rows`, and an index whose Areas row names `indexed`.
+   */
+  const scoped = (rows, indexed = []) => {
+    const tree = fs.mkdtempSync(path.join(os.tmpdir(), "nish-fetch-scope-"))
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(tree, rel)), { recursive: true })
+      fs.writeFileSync(path.join(tree, rel), text)
+    }
+    for (const file of files) put(file, "")
+    // The directories the script walks without asking whether they are there.
+    for (const walked of ["std/net", "std/crypto"]) fs.mkdirSync(path.join(tree, walked), { recursive: true })
+    put("docs/security/r.md", `## Scope\n\n| File | Functions |\n| --- | --- |\n${rows.map((file) => `| \`${file}\` | all |\n`).join("")}`)
+    const area = indexed.length === 0 ? "" : `| R | [r.md](r.md) | ${indexed.map((file) => `\`${file}\``).join(", ")} |\n`
+    put("docs/security/README.md", `## Areas\n\n| Area | Record | Scope |\n| --- | --- | --- |\n${area}\n## Not yet audited\n\n| File | Why |\n| --- | --- |\n`)
+    const res = spawnSync("node", [scopeScript, "--root", tree], { encoding: "utf8", timeout: 60000 })
+    fs.rmSync(tree, { recursive: true, force: true })
+    return res
+  }
+  for (const missing of files) {
+    const res = scoped(files.filter((file) => file !== missing))
+    check(
+      `host-fetch-scope: security-scope refuses ${missing} alone when a record's scope names the other two`,
+      res.status === 1 && res.stderr.includes(`${missing}: in no record's scope`) && files.every((file) => file === missing || !res.stderr.includes(`${file}:`)),
+      shown(res)
+    )
+    const indexed = scoped(files.filter((file) => file !== missing), files)
+    check(
+      `host-fetch-scope: and still refuses ${missing} when the index's Areas row names it`,
+      indexed.status === 1 && indexed.stderr.includes(`${missing}: in no record's scope`),
+      shown(indexed)
+    )
+  }
+  const full = scoped(files)
+  check("host-fetch-scope: and passes once a record's scope names all three", full.status === 0, shown(full))
+}
+
 // --- examples/game-net-chat: two players over one server (WP102 S5) ---
 // examples/game-net-chat/build.mjs links the game and its server;
 // examples/game-net-chat/check.mjs starts the server and runs two players
@@ -55547,11 +55832,21 @@ if (SHARD > 1) {
  *   through another name for either is not seen.
  * - A declaration every shard passes, the delegations and the stop call neither
  *   `check` nor `skip`. One made through a named helper is not seen.
+ *
+ * Before the delegation, where every shard passes too, a section that calls
+ * `check` or `skip`, itself or through a top-level helper it calls by name, is
+ * dealt, has `SHARD === 1` as a plain `&&` operand and no `else`, or is the one
+ * section an `EVERY_SHARD` entry's gate names, and every entry names one. A
+ * helper reached any other way (a method, a function another holds) is not seen,
+ * nor is `reportCase`, which reports cases and link programs dealt one by one.
+ *
+ * `early` holds the problems before the delegation, `late` the rest.
  */
 const dealProblems = (text) => {
   const ts = require("typescript")
   const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
-  const problems = []
+  const late = []
+  const early = []
   const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
   const conjuncts = (node) => {
     const inner = ts.skipParentheses(node)
@@ -55585,17 +55880,18 @@ const dealProblems = (text) => {
     }
   }
 
-  const table = file.statements
-    .filter(ts.isVariableStatement)
-    .flatMap((s) => [...s.declarationList.declarations])
-    .find((d) => d.name.getText(file) === "DEALT_SECTIONS")?.initializer
+  const tableOf = (name) =>
+    file.statements
+      .filter(ts.isVariableStatement)
+      .flatMap((s) => [...s.declarationList.declarations])
+      .find((d) => d.name.getText(file) === name)?.initializer?.properties ?? []
   const keys = new Map()
   const names = new Set()
-  for (const entry of table?.properties ?? []) {
+  for (const entry of tableOf("DEALT_SECTIONS")) {
     const key = entry.name.getText(file)
     const name = entry.initializer.properties.find((p) => p.name.getText(file) === "name")?.initializer.getText(file)
     if (keys.has(key) || names.has(name)) {
-      problems.push(`${at(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
+      late.push(`${at(entry)}: DEALT_SECTIONS names ${keys.has(key) ? key : name} twice`)
     }
     keys.set(key, 0)
     names.add(name)
@@ -55605,7 +55901,73 @@ const dealProblems = (text) => {
   const from = ifOn("irDelegated > 0")
   const stop = ifOn("SHARD > 1")
   if (keys.size === 0 || from < 0 || stop < from) {
-    return ["DEALT_SECTIONS, `if (irDelegated > 0)` and the `if (SHARD > 1)` stop are not where they were"]
+    return { early, late: ["DEALT_SECTIONS, `if (irDelegated > 0)` and the `if (SHARD > 1)` stop are not where they were"] }
+  }
+
+  const everyShard = tableOf("EVERY_SHARD").map((entry) => {
+    const field = (name) => entry.initializer.properties.find((p) => p.name.getText(file) === name)?.initializer
+    return { entry, gate: field("gate")?.text, seconds: Number(field("seconds")?.getText(file)), sections: [] }
+  })
+  const isShardOne = (statement) =>
+    ts.isIfStatement(statement) &&
+    statement.elseStatement === undefined &&
+    conjuncts(statement.expression).some((c) => c.getText(file) === "SHARD === 1")
+  /** What says when a section runs: an `if` or a loop up to its body, any other statement whole. */
+  const headerOf = (statement) => {
+    const body = statement.thenStatement ?? statement.statement
+    return body === undefined ? statement.getText(file) : text.slice(statement.getStart(file), body.getStart(file))
+  }
+  /**
+   * The top-level functions that call `check` or `skip`, or another of them.
+   * Less `reportCase`: the cases and link programs it reports were dealt one by
+   * one, so the loops that call it hold only this shard's.
+   */
+  const checkers = new Set()
+  const makesCheck = (node) =>
+    isCheck(node) || (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && checkers.has(node.expression.text))
+  const functions = file.statements
+    .flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : [s]))
+    .filter((d) => ts.isFunctionDeclaration(d) || (ts.isVariableDeclaration(d) && d.initializer && ts.isFunctionLike(d.initializer)))
+  for (let known = -1; known < checkers.size; ) {
+    known = checkers.size
+    for (const declared of functions) {
+      const name = declared.name.getText(file)
+      walk(declared, (node) => name !== "reportCase" && makesCheck(node) && checkers.add(name))
+    }
+  }
+  for (const statement of file.statements.slice(0, from)) {
+    const declares = isDeclaration(statement)
+    const checks = []
+    walk(statement, (node) => makesCheck(node) && checks.push(node), declares ? isNamedFunction : undefined)
+    if (checks.length === 0) {
+      continue
+    }
+    if (declares) {
+      early.push(`${at(checks[0])}: a check in a declaration every shard reaches, so all of them run it`)
+      continue
+    }
+    if (isShardOne(statement) || (ts.isIfStatement(statement) && conjuncts(statement.expression).some(isDealt))) {
+      continue
+    }
+    const header = headerOf(statement)
+    const naming = everyShard.filter(({ gate }) => gate && header.includes(gate))
+    for (const { sections } of naming) {
+      sections.push(at(statement))
+    }
+    if (naming.length !== 1) {
+      early.push(
+        `${at(statement)}: a section before the link programs that every shard runs, and ${naming.length} EVERY_SHARD entries name it: deal it in DEALT_SECTIONS, or name it once with its cost if it is cheap`
+      )
+    }
+  }
+  for (const { entry, seconds, sections } of everyShard) {
+    const key = entry.name.getText(file)
+    if (sections.length !== 1) {
+      early.push(`${at(entry)}: EVERY_SHARD's ${key} names ${sections.length} sections, not one: ${sections.join(", ")}`)
+    }
+    if (!(seconds <= EVERY_SHARD_SECONDS)) {
+      early.push(`${at(entry)}: EVERY_SHARD's ${key} costs ${seconds} s in each shard, over ${EVERY_SHARD_SECONDS}: deal it`)
+    }
   }
 
   const allowed = new Set()
@@ -55618,19 +55980,19 @@ const dealProblems = (text) => {
       const key = dealt[0].arguments[0]?.text
       allowed.add(dealt[0])
       if (!keys.has(key)) {
-        problems.push(`${at(statement)}: dealtHere names no key of DEALT_SECTIONS`)
+        late.push(`${at(statement)}: dealtHere names no key of DEALT_SECTIONS`)
       } else if (i > stop) {
-        problems.push(`${at(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
+        late.push(`${at(statement)}: a ${key} section is after the stop, which only shard 1 passes`)
       } else {
         keys.set(key, keys.get(key) + 1)
       }
     } else if (i > from && i < stop && !isDelegation && !isDeclaration(statement)) {
-      problems.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
+      late.push(`${at(statement)}: a section every shard reaches is not dealt, so all of them run it`)
     }
     if (isDelegation || (i > from && i < stop && isDeclaration(statement))) {
       const report = (node) => {
         if (isCheck(node)) {
-          problems.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
+          late.push(`${at(node)}: a check every shard reaches is not dealt, so all of them run it`)
         }
       }
       walk(statement, report, isNamedFunction)
@@ -55639,29 +56001,29 @@ const dealProblems = (text) => {
       const shardNames = i > stop ? ["SHARD"] : ["SHARD", "sectionShard"]
       walk(statement, (node) => {
         if (isRead(node, shardNames)) {
-          problems.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
+          late.push(`${at(node)}: a section reads ${node.text}, so the shard it is dealt to may not run it`)
         }
       })
     }
     if (i > from && ts.isIfStatement(statement)) {
       const body = statement.thenStatement.getText(file)
       if (bodies.has(body)) {
-        problems.push(`${at(statement)}: the same section as ${bodies.get(body)}`)
+        late.push(`${at(statement)}: the same section as ${bodies.get(body)}`)
       }
       bodies.set(body, at(statement))
     }
   }
   for (const [key, blocks] of keys) {
     if (blocks === 0) {
-      problems.push(`${key} is dealt and delegated, and no section before the stop runs it`)
+      late.push(`${key} is dealt and delegated, and no section before the stop runs it`)
     }
   }
   walk(file, (node) => {
     if (isDealt(node) && !allowed.has(node)) {
-      problems.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
+      late.push(`${at(node)}: dealtHere is not one plain condition of a top-level if`)
     }
   })
-  return problems
+  return { early, late }
 }
 
 // Two of CI's checks run in a job other than the one that used to make them,
@@ -55676,8 +56038,13 @@ if (selects("ci-scope", "ci.yml")) {
   // Every section runs in exactly one shard, read from this file's text and
   // from the deal this run made.
   {
-    const problems = dealProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
-    check("the shards' deal: every section after the link programs runs in one shard", problems.length === 0, problems.join("\n"))
+    const { early, late } = dealProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+    check("the shards' deal: every section after the link programs runs in one shard", late.length === 0, late.join("\n"))
+    check(
+      "the shards' deal: every section before the link programs is dealt, or is a cheap one EVERY_SHARD names",
+      early.length === 0,
+      early.join("\n")
+    )
     const astray = Object.entries(DEALT_SECTIONS)
       .filter(([, section]) => section.selected)
       .map(([key]) => [key, sectionShard(key)])
@@ -55719,12 +56086,56 @@ if (selects("ci-scope", "ci.yml")) {
       ["a check in the stop", whole.replace("summarise()", 'check("c", true); summarise()')],
       ["a file with no stop", whole.replace("SHARD > 1", "SHARD > 2")],
     ]
-    const missed = wrong.filter(([, text]) => dealProblems(text).length === 0).map(([name]) => name)
-    const refused = sound.flatMap(([name, text]) => dealProblems(text).map((p) => `${name}: ${p}`))
+    /** What each specimen gets wrong: a sound one's problems, and the unsound ones that have none of `kind`. */
+    const misread = (soundFiles, unsound, kind) => {
+      const missed = unsound.filter(([, text]) => dealProblems(text)[kind].length === 0).map(([name]) => `not seen: ${name}`)
+      const refused = soundFiles.flatMap(([name, text]) => Object.values(dealProblems(text)).flat().map((p) => `${name}: ${p}`))
+      return [...refused, ...missed]
+    }
+    const wrongLate = misread(sound, wrong, "late")
     check(
       `the shards' deal: ${sound.length} sound files have no problem and each of ${wrong.length} unsound ones does`,
-      refused.length === 0 && missed.length === 0,
-      `${refused.join("\n")}\nnot seen: ${missed.join(", ")}`
+      wrongLate.length === 0,
+      wrongLate.join("\n")
+    )
+
+    const cheap = 'const EVERY_SHARD = { c: { gate: "wants(c)", seconds: 0.5 } }\n'
+    const blockC = 'if (wants(c)) { check("c", true) }\n'
+    const listed = cheap + blockC + whole
+    const undealt = 'if (wants(d)) { check("d", true) }\n'
+    const soundEarly = [
+      ["a section EVERY_SHARD names", listed],
+      ["a loop EVERY_SHARD names", listed.replace("if (wants(c))", "for (const n of wants(c))")],
+      ["a section of shard 1", 'if (SHARD === 1 && wanted) { check("d", true) }\n' + listed],
+      ["a dealt section", listed.replace(blockB, "").replace(split, 'if (dealtHere("b")) { check("b", true) }\n' + split)],
+      ["a named helper that checks", 'const helper = () => { check("d", true) }\n' + listed],
+      ["a statement with no check", "if (wants(d)) { prepare() }\n" + listed],
+    ]
+    const wrongEarly = [
+      ["a section no entry names", undealt + listed],
+      ["a section that only skips", undealt.replace('check("d", true)', 'skip("d")') + listed],
+      ["a section that checks in a function of its own", 'if (wants(d)) { const f = () => check("d", true); f() }\n' + listed],
+      ["a gate named only in a section's body", undealt.replace("check(", "wants(c); check(") + cheap + whole],
+      ["a second section under a named gate", blockC + listed],
+      ["an entry with no section", cheap + whole],
+      ["a section two entries name", listed.replace(" }\n", ', d: { gate: "wants(", seconds: 0 } }\n')],
+      ["an entry with no gate", listed.replace('gate: "wants(c)", ', "")],
+      ["an entry with no cost", listed.replace(", seconds: 0.5", "")],
+      ["an entry too dear to run in every shard", listed.replace("0.5", "17")],
+      ["a section of shard 1 or a filter's", undealt.replace("wants(d)", "SHARD === 1 || wanted") + listed],
+      ["a section of shard 1 with an else", undealt.replace("wants(d)", "SHARD === 1").replace("\n", " else { rest() }\n") + listed],
+      ["a check in a declaration", 'const d = check("d", true)\n' + listed],
+      ["a section that checks through a helper", 'const helper = () => { check("d", true) }\nif (wants(d)) { helper() }\n' + listed],
+      [
+        "a section that checks through a helper's helper",
+        'const outer = () => inner()\nconst inner = () => { check("d", true) }\nif (wants(d)) { outer() }\n' + listed,
+      ],
+    ]
+    const wronglyRead = misread(soundEarly, wrongEarly, "early")
+    check(
+      `the shards' deal: ${soundEarly.length} sound files with a section before the link programs have no problem and each of ${wrongEarly.length} unsound ones does`,
+      wronglyRead.length === 0,
+      wronglyRead.join("\n")
     )
   }
   const on = (files, extra = {}) =>
@@ -55789,7 +56200,7 @@ if (selects("ci-scope", "ci.yml")) {
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
-  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs"].filter(
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-gfx-advice.mjs", "runtime/page-gfx-audio.mjs", "runtime/page-gfx-mesh.mjs", "runtime/page-gfx-sprite.mjs", "runtime/page-parts.mjs", "runtime/page-socket.mjs", "runtime/page-datagram.mjs", "runtime/page-fetch.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
   // The Windows row's own paths: the shim's std side, the link and fetch
@@ -56488,6 +56899,172 @@ if (selects("ci-scope", "ci.yml")) {
   )
 }
 
+// tests/verify-memo.js: the link programs' modules go through `llvm-as` and
+// `opt` once per distinct content. A shared answer that should have been a run
+// is a check that did not run, so what makes two modules one is pinned here
+// with a spawn that counts, and the real tools read the refused module.
+if (selects("verify-memo")) {
+  const scratch = path.join(buildDir, "verify-memo-check")
+  fs.rmSync(scratch, { recursive: true, force: true })
+  const put = (rel, text) => {
+    const file = path.join(scratch, rel)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, text)
+    return file
+  }
+  const good = "define i32 @f() {\n  ret i32 0\n}\n"
+  const bad = good.replace("ret i32 0", "ret i64 0")
+  /** Programs that each emit `module.ll`, checked side by side or in turn: what was started and what they print. */
+  const verifyAll = async (dir, texts, width, run) => {
+    const spawns = []
+    const verifier = openVerifier({
+      run: (cmd, args, opts) => {
+        spawns.push([cmd, ...args].join(" "))
+        return run(cmd, args, opts)
+      },
+      llvmAs: true,
+      opt: true,
+    })
+    const programs = texts.map((text, i) => ({ name: `p${i}`, file: put(path.join(dir, `p${i}`, "module.ll"), text) }))
+    const checks = await pool(programs, width, async ({ name, file }) =>
+      moduleChecks(name, "module.ll", await verifier.verify(file))
+    )
+    return { spawns, checks, programs }
+  }
+  const accepts = async () => ({ status: 0, stdout: "", stderr: "" })
+  const labels = (n) =>
+    Array.from({ length: n }, (_, i) => [
+      `link/p${i}: llvm-as accepts module.ll`,
+      `link/p${i}: opt -passes=verify accepts module.ll`,
+    ])
+  const passes = ({ checks }, n) =>
+    JSON.stringify(checks.map((c) => c.map(([label]) => label))) === JSON.stringify(labels(n)) &&
+    checks.flat().every(([, ok]) => ok)
+
+  const inTurn = await verifyAll("in-turn", [good, good], 1, accepts)
+  const sideBySide = await verifyAll("side-by-side", [good, good], 2, accepts)
+  check(
+    "verify-memo: two programs that emit the same module start llvm-as and opt once each, in turn or side by side, and each prints both checks",
+    [inTurn, sideBySide].every((r) => r.spawns.length === 2 && passes(r, 2)),
+    JSON.stringify([inTurn, sideBySide], null, 2)
+  )
+  const oneByte = await verifyAll("one-byte", [good, good.replace("i32 0", "i32 1")], 1, accepts)
+  check(
+    "verify-memo: a module one byte different, under the same file name, starts both tools again",
+    oneByte.spawns.length === 4 && passes(oneByte, 2),
+    JSON.stringify(oneByte, null, 2)
+  )
+
+  // Each refusal is told by the program's own path, which only its own run prints.
+  const ownRefusals = ({ checks, programs }) =>
+    checks.every((c, i) => c.length === 2 && c.every(([, ok, detail]) => !ok && detail.includes(programs[i].file)))
+  const refuses = async (cmd, args) => ({ status: 1, stdout: "", stderr: `${cmd}: ${args.at(-1)}: refused` })
+  const refused = [await verifyAll("refused", [bad, bad, bad], 1, refuses), await verifyAll("refused", [bad, bad, bad], 3, refuses)]
+  check(
+    "verify-memo: a refused module is reported under every program that emits it, from that program's own copy",
+    refused.every(ownRefusals),
+    JSON.stringify(refused, null, 2)
+  )
+  const seen = new Set()
+  const diesOnce = async (cmd) => {
+    const first = !seen.has(cmd)
+    seen.add(cmd)
+    return { status: first ? null : 0, stdout: "", stderr: "" }
+  }
+  const died = await verifyAll("died", [good, good, good], 1, diesOnce)
+  check(
+    "verify-memo: a tool that died is run again for the next program, and that run's success is the one kept",
+    died.spawns.length === 4 &&
+      JSON.stringify(died.checks.map((c) => c.map(([, ok]) => ok))) ===
+        JSON.stringify([
+          [false, false],
+          [true, true],
+          [true, true],
+        ]),
+    JSON.stringify(died, null, 2)
+  )
+  if (HAS_LLVM_AS && HAS_OPT) {
+    const real = await verifyAll("real", [good, bad, good, bad], 4, spawnAsync)
+    const [p0, p1, p2, p3] = real.checks
+    check(
+      "verify-memo: llvm-as and opt accept a sound module and refuse a broken one under each program that emits it",
+      [...p0, ...p2].every(([, ok]) => ok) &&
+        ownRefusals({ checks: [p1, p3], programs: [real.programs[1], real.programs[3]] }),
+      JSON.stringify(real, null, 2)
+    )
+  } else {
+    skip("verify-memo: llvm-as or opt not installed, so neither read a refused module")
+  }
+
+  const direct = runLinkProgram.toString().match(/"(llvm-as|opt)"/g) ?? []
+  check(
+    "verify-memo: no link program starts llvm-as or opt but through the memo",
+    direct.length === 0 && runLinkProgram.toString().includes("linkVerifier.verify("),
+    direct.join(", ")
+  )
+
+  // A memo opened per program answers rightly and saves nothing, so only the
+  // text shows it: the run opens one, at the top level, under a name nothing
+  // else takes. This section opens its own and is left out.
+  const ts = require("typescript")
+  const memoProblems = (text) => {
+    const file = ts.createSourceFile("run.js", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+    const at = (node) => `line ${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}`
+    const isMemo = (node) =>
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(file) === "linkVerifier" &&
+      (node.parent.flags & ts.NodeFlags.Const) !== 0 &&
+      node.parent.parent.parent === file &&
+      node.initializer !== undefined &&
+      ts.isCallExpression(node.initializer) &&
+      node.initializer.expression.getText(file) === "openVerifier"
+    const problems = []
+    let memos = 0
+    const visit = (node) => {
+      if (isMemo(node)) {
+        memos++
+        return
+      }
+      if (ts.isIdentifier(node) && node.text === "openVerifier") {
+        problems.push(`${at(node)}: a second use of openVerifier`)
+      }
+      const isUse = ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node && node.parent.name.text === "verify"
+      if (ts.isIdentifier(node) && node.text === "linkVerifier" && !isUse) {
+        problems.push(`${at(node)}: linkVerifier is more than asked to verify, so it may be another memo`)
+      }
+      ts.forEachChild(node, visit)
+    }
+    for (const statement of file.statements) {
+      const isThisSection = ts.isIfStatement(statement) && statement.expression.getText(file) === 'selects("verify-memo")'
+      const isImport = ts.isImportDeclaration(statement) && !statement.getText(file).includes(" as ")
+      if (!isThisSection && !isImport) {
+        visit(statement)
+      }
+    }
+    return memos === 1 ? problems : [...problems, `${memos} top-level const linkVerifier = openVerifier(...), not one`]
+  }
+  const wiring = memoProblems(fs.readFileSync(path.join(root, "tests", "run.js"), "utf8"))
+  check("verify-memo: the link programs of a run share one memo, opened once for all of them", wiring.length === 0, wiring.join("\n"))
+  const memo = "const linkVerifier = openVerifier({ run })\n"
+  const program = (body) => `const runLinkProgram = async (name) => {\n${body}  await linkVerifier.verify(name)\n}\n`
+  const wired = memo + program("")
+  const perProgram = [
+    ["the memo opened inside a program", program(memo)],
+    ["a program's own memo over the run's", memo + program(memo)],
+    ["a memo made again for each program", wired.replace("const linkV", "let linkV") + program("linkVerifier = openVerifier({ run })\n")],
+    ["a memo opened through another name", memo + "const open = openVerifier\n" + program("const linkVerifier = open({ run })\n")],
+    ["a memo passed to each program", memo + "const run = (name, linkVerifier) => linkVerifier.verify(name)\n"],
+    ["a function that opens a memo", program("").replace("linkVerifier.", "linkVerifier().") + "const linkVerifier = () => openVerifier({ run })\n"],
+    ["an import under another name", 'import { openVerifier as open } from "./verify-memo.js"\n' + wired],
+  ]
+  const unseen = perProgram.filter(([, text]) => memoProblems(text).length === 0).map(([name]) => `not seen: ${name}`)
+  check(
+    `verify-memo: one shared memo has no problem and each of ${perProgram.length} ways to give a program its own does`,
+    memoProblems(wired).length === 0 && unseen.length === 0,
+    [...memoProblems(wired), ...unseen].join("\n")
+  )
+}
+
 // tests/link-results.js: a pull request's `test` shard replays a link
 // program whose every input matches a run in which all its checks passed.
 // A replay that should have been a build is a check that did not run, so
@@ -57072,6 +57649,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
         "runtime/page-datagram.mjs",
+        "runtime/page-fetch.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -57137,6 +57715,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/start-socket.mjs",
         "runtime/page-socket.mjs",
         "runtime/page-datagram.mjs",
+        "runtime/page-fetch.mjs",
         // ... which it reaches through the table of parts;
         // tests/gfx/checks/parts.js mutates both.
         "runtime/page-parts.mjs",
@@ -71772,14 +72351,11 @@ if (selects("credential-keychain")) {
       const started = children.filter(({ args }) => args === "/usr/bin/security -i")
       // A child sampled between the fork and the exec still shows the store's own arguments.
       const strange = children.filter(({ args }) => args !== "/usr/bin/security -i" && args !== `${exe} churn ${keychain}`)
-      // One that has ended and is not reaped has no arguments left to read. ps(1)
-      // on macOS writes Z first for a zombie, and E after the first letter for a
-      // process trying to exit. ps reads the state before the arguments, so a
-      // child that ends between the two has a live state and, for its arguments,
-      // only its name in parentheses, which is how ps says it could not read them.
-      // It prints `<defunct>` for a zombie. Nothing else is left out.
+      // One that has ended and is not reaped has no arguments left to read, and
+      // ps on macOS prints one of these in their place: `<defunct>` for a zombie,
+      // or the name alone in parentheses. Any other text is reported.
       const unread = ["(security)", "(store)", "<defunct>"]
-      const ended = ({ stat, args }) => /^Z|^.\S*E/.test(stat) || unread.includes(args)
+      const ended = ({ args }) => unread.includes(args)
       const others = strange.filter((child) => !ended(child))
       const spelled = (list) => [...new Set(list.map(({ stat, args }) => `${stat} ${args}`))].join(" | ")
       console.log(`      ${started.length} samples of security -i; left out as ended: ${spelled(strange.filter(ended)) || "none"}`)
@@ -71816,6 +72392,78 @@ if (selects("credential-keychain")) {
       fs.rmSync(home, { recursive: true, force: true })
     }
   }
+}
+
+// --- a server that serves no files needs no fs.read ---
+// `std/net/static.ts` reads files; `HttpServer` and `HttpHandler` do not, so a
+// policy, a sandbox and a dependency's grant can each leave `fs.read` out.
+if (selects("net-server-capabilities")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-server-caps-"))
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+    fs.writeFileSync(path.join(dir, rel), text)
+  }
+  const serves = {
+    HttpServer: [
+      'import { HttpServer, HttpServerLimits } from "nish/net/http-server"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const server = new HttpServer(new HttpServerLimits(), router)",
+      "  while (server.ready()) {",
+      "    server.end(server.take())",
+      "  }",
+      "  return server.connections()",
+      "}",
+      "",
+    ],
+    HttpHandler: [
+      'import { HandlerLimits, HttpHandler } from "nish/net/handler"',
+      'import { Router, RouterLimits } from "nish/net/router"',
+      "",
+      "export const run = (): i32 => {",
+      "  const router = new Router(new RouterLimits())",
+      '  router.add("GET", "/")',
+      "  const handler = new HttpHandler(new HandlerLimits(), -1, router)",
+      "  const r = handler.take()",
+      "  if (r !== null) {",
+      "    handler.end(r)",
+      "  }",
+      "  return handler.connections()",
+      "}",
+      "",
+    ],
+  }
+  for (const [name, lines] of Object.entries(serves)) {
+    const served = name.toLowerCase()
+    put(`${served}/node_modules/${served}/package.json`, `${JSON.stringify({ name: served, version: "1.0.0", exports: { ".": { nish: "./index.ts" } } })}\n`)
+    put(`${served}/node_modules/${served}/index.ts`, lines.join("\n"))
+    put(
+      `${served}/package.json`,
+      `${JSON.stringify({ name: "app", private: true, nish: { capabilities: { dependencies: { [served]: ["net", "unsafe"] } } } })}\n`
+    )
+    put(`${served}/main.ts`, `import { run } from "${served}"\n\nexport const main = (): i32 => run()\n`)
+    for (const [how, flags] of [
+      ["--deny fs.read", ["--deny", "fs.read"]],
+      ["--sandbox --allow net,clock", ["--sandbox", "--allow", "net,clock"]],
+      ["a dependency grant without fs.read", []],
+    ]) {
+      const label = `net-server-capabilities: a program that uses ${name} and serves no files links under ${how}`
+      if (flags[0] === "--sandbox" && process.platform !== "linux") {
+        skip(`${label} (--sandbox confines a Linux process)`)
+        continue
+      }
+      const res = spawnSync(
+        NISH,
+        withAllowPanics(NISH, [path.join(dir, served, "main.ts"), ALLOW_PANICS, "--link", path.join(dir, served, "app"), "--profile", "debug", ...flags]),
+        { cwd: root, encoding: "utf8" }
+      )
+      check(label, res.status === 0, shown(res))
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true })
 }
 
 summarise()

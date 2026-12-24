@@ -32126,6 +32126,13 @@ const DECLARED = [
     changelog: "nish/host/datagram, WebTransport datagrams for a page",
     why: "a case new in this change: it imports nish/host/datagram, which the reference's standard library does not have, so the reference refuses it",
   })),
+  // WP111 S12: nish/host/fetch is a module the seed's standard library lacks.
+  ...["tests/link/std_host_fetch/main.ts", "tests/link/std_host_fetch_wasm32/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "nish/host/fetch, a bounded request from a page's module",
+    why: "a case new in this change: it imports nish/host/fetch, which the reference's standard library does not have, so the reference refuses it",
+  })),
   // WP102 S5: examples/game-net-chat is new, and its server links the HTTP server's unreleased TLS modules.
   ...["http2-tls.ll", "main.h", "main.ll", "mlkem.ll", "static.ll", "tls.ll"].map((file) => ({
     program: "examples/game-net-chat/main.ts",
@@ -35015,6 +35022,83 @@ const DECLARED = [
     "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
     { "tests/link/net_prefork_spread/main.ts": ["zlib.ll"] }
   ),
+  // `HttpRequest` carries the body bytes counted for it and `HttpHandler` their total, so each gains a field and the class two methods.
+  ...[
+    "bench/std-net-static.ts",
+    "tests/link/net_http_server_flush/main.ts",
+    "tests/link/net_prefork_spread/main.ts",
+    "tests/link/net_websocket_batch/main.ts",
+  ].map((program) => ({
+    program,
+    file: "handler.ll",
+    changelog: "bound the static file bytes waiting to be sent",
+    why: "HttpRequest gains the field that counts its body bytes and HttpHandler the total with the methods that read and add to it, so both structs and the fields after them move",
+  })),
+  // The two cases that ship with it. The slow reader's client is refused by the seed; the stall is met by a std/ older than HEAD's.
+  {
+    program: "tests/link/net_static_slow_reader/main.ts",
+    file: "exit",
+    changelog: "field initializers that are not literals",
+    why: "a case new in this change: its client's `header` field is initialized with an array literal of nine numbers, which the reference refuses as an initializer that must be a literal; a default run hides this behind the sidecar build both compilers refuse",
+  },
+  ...byFinding("bound the static file bytes waiting to be sent")(
+    "a case new in this change that imports nish/net/http-server and nish/bytes: the reference ships an older std/, whose HttpServer has no list of unsent answers, whose HttpRequest and HttpServerRequest count no body bytes, and whose modules lack exports added since",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": [
+        "handler.ll",
+        "main.h",
+        "main.ll",
+        "main.mjs",
+        "net_http_server_carriers_client.ll",
+        "net_http_server_carriers_rig.ll",
+        "net_http_server_stream_client.ll",
+        "net_http_server_stream_rig.ll",
+        "rig.ll",
+        "rows.ll",
+        "std_bytes.ll",
+      ],
+    }
+  ),
+  {
+    program: "tests/link/net_http_server_h2_stall/main.ts",
+    file: "http2-tls.ll",
+    changelog: "for-of in place of index loops that only read the element",
+    why: "a function of std/net/tls-tcp.ts whose index loop became a for-of is inferred with a different attribute set, so its declaration here names a renumbered attribute group",
+  },
+  ...beLoad(
+    "zlib.ll reads the Adler-32 trailer with nish/bytes getU32BE, so it declares that function and renumbers after it",
+    { "tests/link/net_http_server_h2_stall/main.ts": ["zlib.ll"] }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module's secret-handling functions run between `ditEnter` and `ditLeave` of `nish/crypto/ct` (which defines the pair), so each gains the two calls or a body function between them",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": ["ct.ll", "hkdf.ll", "hmac.ll", "mlkem.ll", "rsa-sign.ll"],
+    }
+  ),
+  ...byFinding("enable Arm DIT around std/crypto on aarch64")(
+    "the module imports a std/crypto module that now sets PSTATE.DIT: it declares that module's new body functions, and functions that call the pair, and their callers, lose the attributes that said they write nothing",
+    {
+      "tests/link/net_http_server_h2_stall/main.ts": [
+        "net_tls_common_client.ll",
+        "net_tls_common_server.ll",
+        "net_tls_record_common_bytes.ll",
+        "net_tls_record_common_client.ll",
+        "net_tls_resume_client.ll",
+        "p384.ll",
+        "quic-conn-cid.ll",
+        "record.ll",
+        "tls.ll",
+      ],
+    }
+  ),
+  ...byFinding("smaller gzip bodies for small responses")(
+    "GzipCompressor gains compressSmall, so gzip.ll gains it and the declarations of Deflater.compressSmall, compressSmallRange and collectSmall, and the lines after them move",
+    { "tests/link/net_http_server_h2_stall/main.ts": ["gzip.ll"] }
+  ),
+  ...byFinding("smaller gzip bodies for small responses")(
+    "HttpCompressor gains HTTP_ENCODER_SMALL and pickEncoder, so http-compress.ll gains the small encoder's branch in tryCompress and in tryCompressAnyway",
+    { "tests/link/net_http_server_h2_stall/main.ts": ["http-compress.ll"] }
+  ),
   // WP109 S9 (#3764): tests/link/crypto_rsa_sign_proven is new, so it meets the std/crypto changes since the last release for the first time.
   {
     program: "tests/link/crypto_rsa_sign_proven/main.ts",
@@ -35168,6 +35252,45 @@ const DECLARED = [
     file: "exit",
     changelog: "the macOS Keychain backend through",
     why: "a program new in this change: it imports `nish/credential`, a module the reference refuses as no part of its standard library",
+  },
+  // std/compress/gzip.ts and std/net/fetch.ts keep the header scan position between calls; the programs
+  // are from nish-cmp runs against 0.74.0 with and without --no-sidecars.
+  ...[
+    ["bench/http1-conn/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_cost/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_cost/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_mixed/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_mixed/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "http-compress.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "gzip.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "http-compress.ll"],
+    ["tests/link/net_serve_idle_record/main.ts", "gzip.ll"],
+    ["tests/link/net_serve_many_bursts/main.ts", "gzip.ll"],
+    ["tests/link/net_serve_many_bursts/main.ts", "http-compress.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "gzip.ll"],
+    ["tests/link/std_gzip_into/main.ts", "main.h"],
+    ["tests/link/std_gzip_split_header/main.ts", "gzip.ll"],
+    ["tests/link/std_gzip_split_header/main.ts", "main.h"],
+    ["tests/link/std_gzip_split_header/main.ts", "main.ll"],
+    ["tests/link/std_http_compress_window/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "gzip header and text replacement cost",
+    why: "nish/compress/gzip gains `GzipHeaderScan`, which its two readers hold, so the struct lines, the header reader and the numbering after them move wherever the module is reached",
+  })),
+  {
+    program: "tests/link/std_gzip_split_header/main.ts",
+    file: "bytes.ll",
+    changelog: "gzip header and text replacement cost",
+    why: "a case new in this change: it links nish/bytes, which has moved since the reference's release",
+  },
+  {
+    program: "tests/link/net_fetch_gzip_split_header/main.ts",
+    file: "exit",
+    changelog: "gzip header and text replacement cost",
+    why: "a case new in this change: it sets `decodeContent` on `HttpOptions`, which the reference's nish/net/fetch does not have, so only the candidate compiles it",
   },
 ]
 

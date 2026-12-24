@@ -255,7 +255,7 @@ const keychain = (path: string): i32 => {
   console.log(`      ${missing.detail()}`)
   // `security` may refuse it, or ask for one on a screen nobody sees until the
   // deadline ends it. Stopped, it may have stored the item, so the line stays.
-  const stopped: boolean = missing.detail() === "/usr/bin/security did not finish: status -3"
+  const stopped: boolean = missing.detail().startsWith("/usr/bin/security did not finish: ")
   t.eqI32("lists the account only when security was stopped", toI32(missing.accounts().length), stopped ? 1 : 0)
   return t.done()
 }
