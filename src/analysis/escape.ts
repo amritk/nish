@@ -32,6 +32,7 @@ import {
   CallSite,
   FactsTable,
   FunctionFacts,
+  handsOnValue,
   isFreshArrayLocal,
   isJoinedParts,
   LoopScope,
@@ -56,6 +57,7 @@ import {
   isPushCall,
   isStringAllocCall,
   isTemplateExpression,
+  methodReceiver,
   storesInlineElements,
   unwrapParens,
   unwrapStringPassthrough,
@@ -389,6 +391,16 @@ class FlowTarget {
     this.isReturn = isReturn
     this.used = null
   }
+}
+
+/** Whether `g`'s parameter `index` is reachable once a call has returned; true for one it does not have. */
+const outlivesCall = (g: FunctionFacts | null, index: i32): boolean => {
+  if (g === null || index < 0 || index >= g.paramNames.length) {
+    return true
+  }
+  const name = g.paramNames[index]
+  const pointer = g.pointerParam(name)
+  return pointer !== null ? pointer.outlives : g.escaping.has(name)
 }
 
 class EscapeAnalysis {
@@ -852,11 +864,7 @@ class EscapeAnalysis {
         return new FlowTarget(null, false)
       }
       // WP32: `a ?? d` is one of its operands, as a ternary is one of its arms.
-      if (
-        parent.kind === NodeKind.Paren ||
-        (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
-        (parent.kind === NodeKind.Binary && parent.text === "??")
-      ) {
+      if (handsOnValue(parent, node)) {
         node = parent
         continue
       }
@@ -914,13 +922,7 @@ class EscapeAnalysis {
    * to a parallel region is not kept by it (`markParallelEntry`).
    */
   calleeCaptures(callee: FunctionSig, index: i32): boolean {
-    const g = this.facts.get(callee.name)
-    if (g === null || index < 0 || index >= g.paramNames.length) {
-      return true
-    }
-    const name = g.paramNames[index]
-    const pointer = g.pointerParam(name)
-    return pointer !== null ? pointer.outlives : g.escaping.has(name)
+    return outlivesCall(this.facts.get(callee.name), index)
   }
 
   /**
@@ -953,17 +955,7 @@ class EscapeAnalysis {
         i = i + 1
         continue
       }
-      const target = this.facts.get(pointer.passedToCallees[i])
-      if (target === null) {
-        return true
-      }
-      const at = pointer.passedToIndices[i]
-      if (at < 0 || at >= target.paramNames.length) {
-        return true
-      }
-      const name = target.paramNames[at]
-      const kept = target.pointerParam(name)
-      if (kept !== null ? kept.outlives : target.escaping.has(name)) {
+      if (outlivesCall(this.facts.get(pointer.passedToCallees[i]), pointer.passedToIndices[i])) {
         return true
       }
       i = i + 1
@@ -988,9 +980,7 @@ class EscapeAnalysis {
         return null
       }
       if (
-        parent.kind === NodeKind.Paren ||
-        (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
-        (parent.kind === NodeKind.Binary && parent.text === "??") ||
+        handsOnValue(parent, node) ||
         (parent.kind === NodeKind.Index &&
           parent.children[0] === node &&
           (this.listing || yieldsInteriorPointer(this.unit, this.table, parent)))
@@ -1300,14 +1290,9 @@ class EscapeAnalysis {
       }
     }
     // What is recorded below cannot be taken back, so an outcome that rests on
-    // a local still being decided is not one to record.
-    const depth = toI32(visiting.length)
-    const outer = this.reliedOn
-    this.reliedOn = depth
+    // a local still being decided, which is not memoised, is not one to record.
     const outcome = this.localOutcome(v, visiting)
-    const partial = this.reliedOn < depth
-    this.reliedOn = Math.min(outer, this.reliedOn)
-    if (partial || outcome.escapes || outcome.flow === FLOW_LEAKS) {
+    if (this.memoised(v) === null || outcome.escapes || outcome.flow === FLOW_LEAKS) {
       return null
     }
     if (outcome.flow === FLOW_RETURNED) {
@@ -1605,7 +1590,7 @@ class EscapeAnalysis {
       return new Outcome(FLOW_LEAKS, false, true)
     }
     const depth = toI32(visiting.length)
-    for (let i = 0; i < depth && i < visiting.length; i++) {
+    for (let i = 0; i < visiting.length; i++) {
       if (visiting[i] === v) {
         // `x = f(x)` and two locals assigned to each other come back here. The
         // re-entry adds nothing: the walk that entered `v` joins every use of
@@ -2550,28 +2535,19 @@ class PassWalk {
   answersNewArgument(call: Node, callee: FunctionSig, g: FunctionFacts): boolean {
     const method = callee.owner !== null
     if (method) {
-      const held = call.children[0]
-      if (held.kind !== NodeKind.Member || (this.outlivesCall(g, 0) && !this.isOld(held.children[0]))) {
+      const receiver = methodReceiver(call)
+      if (receiver === null || (outlivesCall(g, 0) && !this.isOld(receiver))) {
         return true
       }
     }
     let at = method ? 1 : 0
     for (const arg of call.children[1].children) {
-      if (this.outlivesCall(g, at) && !this.isOld(arg)) {
+      if (outlivesCall(g, at) && !this.isOld(arg)) {
         return true
       }
       at = at + 1
     }
     return false
-  }
-
-  /** Whether `g`'s parameter `index` is reachable once a call has returned; true for one it does not have. */
-  outlivesCall(g: FunctionFacts, index: i32): boolean {
-    const pointer = g.pointerParamAt(index)
-    if (pointer !== null) {
-      return pointer.outlives
-    }
-    return index < 0 || index >= g.paramNames.length || g.escaping.has(g.paramNames[index])
   }
 
   /** `expr` calls a function that answers a `Result` in a register, which the caller boxes (WP17). */
