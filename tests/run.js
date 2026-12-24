@@ -94,6 +94,7 @@ import { runFfiAbiChecks } from "./ffi-abi.js"
 import { runFfiBufferChecks } from "./ffi-buffer.js"
 import { runGfxChecks } from "./gfx.js"
 import { runGfxWindowsChecks } from "./gfx/windows.js"
+import { checkGlob } from "./glob/check.js"
 import { runFfiHandleChecks } from "./ffi-handle.js"
 import { runFfiStringChecks } from "./ffi-string.js"
 import { runFfiStructChecks } from "./ffi-struct.js"
@@ -64767,6 +64768,72 @@ if (!only || "std_regex_node".includes(only) || only.startsWith("std_regex_node"
   )
 }
 
+// WP70 S6: `nish/glob` against fast-glob 3.2.12 and minimatch 3.1, whose
+// answers `scripts/gen-glob-fixtures.mjs` committed, and the limits of a
+// compile and of a walk (tests/glob/check.js), and the driver as `--emit-ts`
+// writes it, over the same patterns. Then two properties of the compiled code:
+// `std_glob/main.ts` answers under Node what it answers natively, and no
+// function a match can reach calls out of the module, so no allocator either.
+if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
+  const source = path.join(linkDir, "std_glob")
+  const run = runUnderPrelude(path.join(source, "main.ts"), [], "main", { timeout: 60000 })
+  const out = fs.readFileSync(path.join(source, "expected.out"), "utf8")
+  check(
+    "glob: std_glob/main.ts under Node prints the native golden",
+    run.status === 0 && run.stdout === out,
+    shown(run)
+  )
+  if (!HAS_CLANG || process.platform === "win32") {
+    skip("glob: the fixtures and the limits of a walk: no clang, or a host without POSIX links and modes")
+  } else {
+    const dir = fs.mkdtempSync(path.join(buildDir, "glob-"))
+    const driver = path.join(dir, "driver")
+    const options = { cwd: root, encoding: "utf8", timeout: 300000 }
+    const built = spawnNish([path.join(source, "driver.ts"), "--link", driver], options)
+    if (check("glob: the driver compiles and links", built.status === 0, shown(built))) {
+      // The same driver as TypeScript, for Node to run.
+      const outDir = path.join(dir, "emitted")
+      const wrote = spawnNish([path.join(source, "driver.ts"), "--emit-ts", outDir], options)
+      check("glob: the driver is written as TypeScript", wrote.status === 0, shown(wrote))
+      const emitted = ["node", [...emitTsNodeFlags, path.join(outDir, "entry.ts")]]
+      checkGlob({ check, skip, driver, emitted, dir })
+    }
+    const irDir = path.join(dir, "ir") + path.sep
+    const emitted = spawnNish([path.join(source, "driver.ts"), "-o", irDir], options)
+    const ir = emitted.status === 0 ? fs.readFileSync(path.join(irDir, "glob.ll"), "utf8") : ""
+    const bodies = new Map([...ir.matchAll(/^define [^@]*@([\w.$]+)\([\s\S]*?^}/gm)].map((m) => [m[1], m[0]]))
+    // The functions `names` reach that the module does not define.
+    const reachedOutside = (names) => {
+      const outside = new Set()
+      const seen = new Set(names)
+      for (const name of seen) {
+        const body = bodies.get(name)
+        if (body === undefined) {
+          outside.add(name)
+          continue
+        }
+        for (const call of body.matchAll(/call [^@\n]*@([\w.$]+)/g)) {
+          seen.add(call[1])
+        }
+      }
+      return [...outside]
+    }
+    const match = reachedOutside(["nish.Glob.matches", "nish.Glob.viable"])
+    check(
+      "glob: a match calls no function outside the module, so it allocates nothing",
+      match.length === 0,
+      emitted.status === 0 ? match.join(" ") : shown(emitted)
+    )
+    const compile = reachedOutside(["nish.globCompile"])
+    check(
+      "glob: the same walk over globCompile finds the allocator",
+      compile.includes("nish_arena_grow"),
+      compile.join(" ")
+    )
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 // WP34 N11: `JsonWriter` from `nish/json` against JavaScript's own
 // `JSON.stringify`. `tests/link/std_json_writer/node.ts` writes each of these
 // values, one line apiece and in this order, and is ASCII, so its
@@ -68909,12 +68976,16 @@ if (!only || "schema".includes(only)) {
   // The generated checks against documents: one compiled program per harness.
   for (const [label, script] of [
     [
-      "schema: each tests/schema-corpus family decodes its valid instances and refuses the others at their pinned offsets",
+      "schema: each tests/schema-corpus family and document decodes its valid instances and refuses the others at their pinned offsets",
       path.join(root, "tests", "schema-corpus", "corpus.js"),
     ],
     [
       "schema: the JSON Schema Test Suite's typed groups agree with upstream, and left-out.txt lists the rest",
       path.join(root, "tests", "json-schema-suite", "drive.js"),
+    ],
+    [
+      "schema: each command and program of the guide page, run in an empty directory, gives what the page shows",
+      path.join(root, "tests", "schema", "guide.js"),
     ],
   ]) {
     const run = spawnSync(process.execPath, [script, "--nish", NISH], { encoding: "utf8", timeout: 300_000 })
@@ -69093,7 +69164,8 @@ if (!only || "schema".includes(only)) {
   // unions unions.json writes. schema_discriminator decodes the OpenAPI
   // discriminator discriminator.json writes and the flat class all-of.json
   // writes. schema_coerce repairs what the classes `--coerce` writes from
-  // coerce.json read.
+  // coerce.json read. schema_presence reads the flags `--presence` writes from
+  // presence.json.
   const beside = (file) =>
     fs.existsSync(path.join(fixtures, file)) ? fs.readFileSync(path.join(fixtures, file), "utf8") : ""
   for (const [linkCase, input, module] of [
@@ -69104,6 +69176,7 @@ if (!only || "schema".includes(only)) {
     ["schema_discriminator", "discriminator", "pets"],
     ["schema_discriminator", "all-of", "doc"],
     ["schema_coerce", "coerce", "order"],
+    ["schema_presence", "presence", "user"],
   ]) {
     const flags = beside(`${input}.args`).split(/\s+/).filter(Boolean)
     const linked = schema(
@@ -69277,8 +69350,8 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "a"], "--name needs <#pointer>=<Name>"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
-    [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
-    [["in.json", "-o", "new.ts", "--defs-only"], "--defs-only lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--root", "A", "--defs-only"], "--root names the class --defs-only leaves out; give one of them"],
+    [["in.json", "-o", "new.ts", "--defs-only", "--root", "A"], "--root names the class --defs-only leaves out; give one of them"],
     [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],

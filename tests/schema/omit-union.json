@@ -1,0 +1,51 @@
+{
+  "title": "home",
+  "type": "object",
+  "required": [
+    "cat"
+  ],
+  "properties": {
+    "pet": {
+      "$ref": "#/x-lib/pet"
+    },
+    "cat": {
+      "$ref": "#/$defs/Cat"
+    }
+  },
+  "x-lib": {
+    "pet": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "$ref": "#/$defs/Dog"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Cat": {
+      "type": "object",
+      "required": [
+        "k"
+      ],
+      "properties": {
+        "k": {
+          "const": "cat"
+        }
+      }
+    },
+    "Dog": {
+      "type": "object",
+      "required": [
+        "k"
+      ],
+      "properties": {
+        "k": {
+          "const": "dog"
+        }
+      }
+    }
+  }
+}

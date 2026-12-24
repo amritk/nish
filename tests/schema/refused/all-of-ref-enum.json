@@ -1,0 +1,29 @@
+{
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "pet": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base",
+          "enum": [
+            "name"
+          ]
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Base": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

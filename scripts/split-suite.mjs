@@ -125,6 +125,7 @@ const AREAS = {
       "std_yaml_lines_native",
       "std_text",
       "std_regex_node",
+      "std_glob",
       "std_json_writer",
       "json_f64_seam",
       "json_string_seam",
