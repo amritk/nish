@@ -18,7 +18,7 @@
  * summary is a file the runner uploads on its own, so it keeps what the console
  * dropped:
  *
- * - the summary line and the `Note:` or `DEGRADED:` paragraph after it,
+ * - every summary line and the `Note:` or `DEGRADED:` paragraph after it,
  * - every FAIL line with the indented detail under it, and every SKIP line,
  * - the last lines of the log when it has no summary line at all (a crash, a
  *   timeout, a cancelled run, or a suite whose output lost its tail before
@@ -128,7 +128,9 @@ const render = (logPath, statusPath) => {
     parts.push(block(lines.slice(-TAIL_LINES - 1).filter((l, i, all) => i < all.length - 1 || l !== "")))
   } else {
     const note = skipNote(lines, at)
-    parts.push(block(note.length > 0 ? [lines[at], "", ...note] : [lines[at]]))
+    // One line for each run the log holds: a focused shard makes several.
+    const sums = lines.filter((l) => SUMMARY.test(l))
+    parts.push(block(note.length > 0 ? [...sums, "", ...note] : sums))
   }
   const failed = failures(lines)
   const skipped = lines.filter((l) => l.startsWith("SKIP  "))
