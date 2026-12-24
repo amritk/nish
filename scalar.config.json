@@ -307,7 +307,9 @@
                 "head": {
                   "title": "Releasing binaries · Nish",
                   "meta": [{ "property": "og:title", "content": "Releasing binaries" }],
-                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/releasing-binaries" }]
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/releasing-binaries" }
+                  ]
                 }
               },
               "/agent-skills": {
