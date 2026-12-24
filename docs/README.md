@@ -208,6 +208,9 @@ who write programs in Nish. A page there follows these rules:
   every other route is written by hand, the "Security records" group under
   `/security` with its sub-groups included, so a new record gets its route
   there by hand, beside its index row.
+- **A merge to `main` publishes the site.** The top-level `publishOnMerge` key
+  in [`scalar.config.json`](../scalar.config.json) turns that on or off, so a
+  page about an unreleased feature goes live with its merge.
 
 ## The roadmap
 

@@ -125,8 +125,9 @@ compiler in `~/.nish`. With Node.js 22.18+ there is also npm:
 npm install -g nish
 ```
 
-Linking binaries needs clang (LLVM 18) and lld. Per-OS commands, the supported
-platforms and building from source are in
+Linking binaries needs clang (LLVM 18) and lld, whose `--lto-partitions` the
+`speed` profile uses on a target without control-flow landing pads. Per-OS
+commands, the supported platforms and building from source are in
 [Installation](docs/guide/getting-started/installation.md).
 
 ## The language
