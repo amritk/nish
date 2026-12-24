@@ -26,7 +26,7 @@ export const rows = [
       const { draws } = await counts()
       return {
         values: { p50: percentile(times, 0.5), p99: percentile(times, 0.99) },
-        note: `${draws} draws a frame, at 1 sample until S5`,
+        note: `${draws} draws a frame, at 4 samples`,
       }
     },
   },

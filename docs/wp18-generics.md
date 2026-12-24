@@ -536,10 +536,12 @@ A program that instantiates nothing allocates no tables and pays nothing.
   `currentStructInstance` and `expandingStructAncestor` mirror the function
   side. `containsType` reads an instantiated struct's type arguments back from
   its instantiation, so `grow<Box<T>>` is seen as growth.
-- **Instantiated names are program-wide.** Two modules that each declare a
+- **Instantiated symbols are program-wide.** Two modules that each declare a
   private `Holder<T>` and instantiate it at `i32` would have produced one symbol
-  with two layouts. That is refused after the worklist drains
-  (`tests/link/generic_class_clash`, `package_generic_class_clash`). The C
+  with two layouts, which was refused after the worklist drains. Since WP57 S3d
+  a private template's symbol is qualified by its module, so the two build
+  (`tests/link/generic_class_clash`, `package_generic_class_clash`), and only
+  two templates that share a symbol, two exported ones, are refused. The C
   struct name is `nish_gen_` plus the collapsed mangling, with a user `_`
   escaped to `_0`, so it is injective and `-pedantic`-clean
   (`gen_export_header`).
@@ -560,7 +562,8 @@ A program that instantiates nothing allocates no tables and pays nothing.
   refuses type arguments on an imported non-template (NL2325).
 - **"Which arguments made `Box$i32`?" is answered from the layout, while "has
   this module registered one?" is answered from the module's own log.** Merging
-  the two questions reintroduces the `generic_class_clash` miscompile.
+  the two questions reintroduces the miscompile `generic_class_clash` was
+  written against.
 
 ### 15.6 G6, and what it decided
 

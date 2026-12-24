@@ -1580,25 +1580,30 @@ const checkClashCodeWith = (t: Suite, cli: Cli, name: string, file: string, code
  * qualified by its module's path (WP57 S1), so `duplicate_internal` builds, and
  * two whose paths qualify them to one symbol (`module_private_residual`) are
  * NL3026 even so. A class's
- * constructor or method is one too, but two classes that share one share a name,
- * and since #193 that is refused first and alone, as NL3028 — one object for one
- * mistake, whether the classes declare a constructor, a method, fields only, or
- * sit inside a package. Two generic classes of one package that share a name
+ * constructor or method is one too, but two classes that share one share a
+ * symbol, and since #193 that is refused first and alone, as NL3028 — one object
+ * for one mistake, whether the classes declare a constructor, a method, fields
+ * only, or sit inside a package. Private classes of one name keep one symbol only
+ * under `--no-strict-exports`: by default each is qualified by its module's path
+ * (WP57 S3d), so these programs build or are refused for a value's type, and two
+ * whose paths qualify them to one symbol (`class_private_residual`) are NL3028
+ * even so. Two generic classes of one package that share a symbol
  * are refused at the template (NL3013) once, even when a signature has made
  * their instantiations, members included, before any body is checked; and a
  * declared class spelled like an instantiation (`Box$i32`) is refused for its
  * `$` (NL2296), whichever of it and `Box<i32>` loads first.
  */
 const checkSymbolClashes = (t: Suite, cli: Cli): void => {
-  checkClashCode(t, cli, "class_clash_constructor", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "class_clash_method", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "class_clash_fields", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "iface_clash_private", "lib.ts", "NL3028");
-  checkClashCode(t, cli, "class_clash_package", "node_modules/shapes/other.ts", "NL3028");
+  checkClashCodeWith(t, cli, "class_clash_constructor", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "class_clash_method", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "class_clash_fields", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "iface_clash_private", "lib.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCodeWith(t, cli, "class_clash_package", "node_modules/shapes/other.ts", "NL3028", ["--no-strict-exports"]);
+  checkClashCode(t, cli, "class_private_residual", "lib_util.ts", "NL3028");
   checkClashCode(t, cli, "duplicate_export", "b.ts", "NL3024");
   checkClashCodeWith(t, cli, "module_private_no_strict", "helper.ts", "NL3026", ["--no-strict-exports"]);
   checkClashCode(t, cli, "module_private_residual", "lib_util.ts", "NL3026");
-  checkClashCode(t, cli, "generic_class_clash_signature", "a.ts", "NL3013");
+  checkClashCodeWith(t, cli, "generic_class_clash_signature", "a.ts", "NL3013", ["--no-strict-exports"]);
   checkClashCode(t, cli, "class_dollar_name", "main.ts", "NL2296");
   checkClashCode(t, cli, "class_dollar_name_imported", "lib.ts", "NL2296");
   checkPackageThenNameClash(t, cli, "class_clash_after_package", "a.ts", "b.ts");
@@ -1607,12 +1612,12 @@ const checkSymbolClashes = (t: Suite, cli: Cli): void => {
 
 /**
  * Two modules of one package declare a class `Base` after a module of another
- * package did. The first of the two is refused against the other package
+ * package did, and `--no-strict-exports` leaves each its bare symbol. The first of the two is refused against the other package
  * (NL3009) and the second against the first (NL3028): two objects, one per
  * mistake, and no third for the constructor the same-package pair shares.
  */
 const checkPackageThenNameClash = (t: Suite, cli: Cli, name: string, crossFile: string, sameFile: string): void => {
-  const run = cli.plain(name, [`tests/link/${name}/main.ts`, "--json", "-o", `${WORK}/${name}/`]);
+  const run = cli.plain(name, [`tests/link/${name}/main.ts`, "--no-strict-exports", "--json", "-o", `${WORK}/${name}/`]);
   if (!t.eqI32(`${name}: a class two packages declare is refused`, run.status, 1)) {
     return;
   }
