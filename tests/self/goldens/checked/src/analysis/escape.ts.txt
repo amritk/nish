@@ -4377,7 +4377,7 @@ function EscapeAnalysis.answeredOutcome(this: EscapeAnalysis, expr: Node, found:
   callee +17:74 EscapeAnalysis.localOutcome -> @EscapeAnalysis.localOutcome
   local +21:11 fixed: boolean (const)
   callee +22:21 takesArray -> @takesArray
-  callee +22:76 new Outcome -> @Outcome.constructor
+  callee +24:9 new Outcome -> @Outcome.constructor
 function EscapeAnalysis.argumentOutcome(this: EscapeAnalysis, callee: FunctionSig | null, index: i32): Outcome -> @EscapeAnalysis.argumentOutcome [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   escaping: index

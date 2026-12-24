@@ -1094,7 +1094,9 @@ class EscapeAnalysis {
       return null
     }
     const fixed = target === null && result.flow === FLOW_LOCAL && result.stable
-    return fixed && takesArray(this.table, callee, found.index) ? result : new Outcome(result.flow, false, false)
+    return fixed && takesArray(this.table, callee, found.index)
+      ? result
+      : new Outcome(result.flow, false, false)
   }
 
   /**
