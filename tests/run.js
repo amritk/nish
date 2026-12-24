@@ -59996,17 +59996,39 @@ if (!only || "sandbox".includes(only)) {
     // directory or for one.
     const ringMeta = path.join(W, "ring-meta.txt")
     fs.writeFileSync(ringMeta, "x")
-    const ringWith = (name, calls, flags) => {
-      const file = path.join(dir, `${name}.src`, "ring.ts")
+    const ringWith = (name, calls, flags, fixture = "ring") => {
+      const file = path.join(dir, `${name}.src`, `${fixture}.ts`)
       fs.mkdirSync(path.dirname(file), { recursive: true })
-      const text = fs.readFileSync(path.join(fixtures, "ring.ts"), "utf8")
+      const text = fs.readFileSync(path.join(fixtures, `${fixture}.ts`), "utf8")
       const entry = "  const args = process.argv\n"
-      if (text.split(entry).length !== 2) throw new Error("ring.ts has no single `const args = process.argv` line")
+      if (text.split(entry).length !== 2) throw new Error(`${fixture}.ts has no single \`const args = process.argv\` line`)
       fs.writeFileSync(file, text.replace(entry, `${entry}  if (args.length > 9) {\n${calls.map((c) => `    ${c}\n`).join("")}  }\n`))
       return build(name, path.relative(fixtures, file).replace(/\.ts$/, ""), flags, hooks)
     }
     const spawns = "console.log(spawnSync([args[3]]))"
     const writes = 'if (writeFileSync(args[3], "x").isErr()) return 1'
+    // The rule holds with no premade ring too: net.ts opens no ring listener.
+    for (const [mode, flag] of [
+      ["strict", "--sandbox"],
+      ["best-effort", "--sandbox=best-effort"],
+    ]) {
+      const bare = ringWith(`net-spawn-${mode}`, [spawns], [flag], "net")
+      const setup = run(bare, ["io_uring_setup"])
+      const register = run(bare, ["io_uring_register"])
+      const premade = run(bare, ["ring-count"])
+      check(
+        `sandbox: with net and process.spawn, without fs.write and with no ring listener, io_uring_setup and io_uring_register fail EPERM (${mode})`,
+        setup !== null &&
+          setup.status === 0 &&
+          setup.stdout === "io_uring_setup: start\nio_uring_setup: EPERM\n" &&
+          register !== null &&
+          register.status === 0 &&
+          register.stdout === "io_uring_register: start\nio_uring_register: EPERM\n" &&
+          premade !== null &&
+          premade.stdout === "ring-count: 0\n",
+        `${said(setup)}\n${said(register)}\n${said(premade)}`
+      )
+    }
     const tagPlain = run(plainRing, ["ring-meta", ringMeta])
     const tagWorks = tagPlain !== null && tagPlain.status === 0 && tagPlain.stdout === "ring-meta setxattr: ok\n"
     if (!ringsWork) {

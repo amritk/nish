@@ -90,10 +90,12 @@ A few things are refused whatever `main` reaches: attaching to, reading or
 writing another process (`ptrace`, `process_vm_readv`, `process_vm_writev`)
 and taking its descriptors (`pidfd_getfd`), x32 system calls and system calls
 of another architecture (a 32-bit `int 0x80`), and io_uring unless the
-program reaches `net` (and then only `io_uring_enter`, and only on the rings
-made at start for ring listeners, matched by descriptor number, unless it
-reaches `process.spawn` too; see
-[io_uring in the programs you start](#io_uring-in-the-programs-you-start)). On a kernel whose Landlock
+program reaches `net`. With `net`, only `io_uring_enter` is let through, and
+only on the rings made at start for ring listeners, matched by descriptor
+number. With `process.spawn` as well, `io_uring_enter` is not matched, and
+making a ring is refused unless the program also reaches `fs.write` for every
+directory
+([io_uring in the programs you start](#io_uring-in-the-programs-you-start)). On a kernel whose Landlock
 is ABI 6 or later, so is signalling a process outside the sandbox and
 connecting to an abstract Unix socket created outside it, even when `main`
 reaches `signal`; the program can still signal itself. The kernel keyring
@@ -376,8 +378,11 @@ The programs yours starts are held to the same sandbox. When `main` reaches
 directory, they cannot make an io_uring ring: `io_uring_setup` and
 `io_uring_register` fail with `EPERM`. A program that falls back to ordinary
 calls when io_uring is refused goes on without it; one that does not, fails.
-If you need such a program, grant `fs.write` whole. When `main` does not
-reach `net`, a program that tries io_uring is ended with `SIGSYS`.
+To run such a program, `main` itself must reach `fs.write` for every
+directory. Adding `fs.write` to `--allow` is not enough: the list says what
+`main` may reach, and it widens the sandbox only when `main` calls C (`ffi`).
+When `main` does not reach `net`, a program that tries io_uring is ended with
+`SIGSYS`.
 
 ## When the sandbox cannot be applied
 
