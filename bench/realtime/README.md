@@ -106,6 +106,8 @@ each candidate:
   are linked with the same flags.
 - `NISH_BENCH_BUILDS=1` races this checkout's scene linked four ways: for size
   and for speed, each with and without `--cpu simd128`.
+- `NISH_BENCH_CULL=plain` makes the `draw-data` row cull with the scene's plain
+  loop and not with `nish:simd`. It goes with either of the two above.
 
 ## The `--gpu` reading
 

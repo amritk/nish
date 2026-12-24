@@ -330,9 +330,13 @@ export const shadowPost = (alpha: f64): void => {
   if (STATE[0] <= 1.0) {
     casters()
   }
-  gfxPass(IDS[ONE], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
+  // Each target clears to a colour of its own, so that
+  // tests/gfx/checks/shadow.js sees a pass that keeps another's. The grid
+  // shows neither: the edge covers the pixel it reads of the first, and the
+  // second differs from black in alpha alone.
+  gfxPass(IDS[ONE], GFX_LOAD_CLEAR, 0.25, HALF, 0.75, HALF)
   edge(FLAT_ONE, 0)
-  gfxPass(IDS[FOUR], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
+  gfxPass(IDS[FOUR], GFX_LOAD_CLEAR, NONE, NONE, NONE, 0.25)
   edge(FLAT_FOUR, 1)
   cell(FLAT_FOUR, 2, 0.4, FULL, NONE, NONE)
   cell(FLAT_FOUR, 2, 0.6, NONE, FULL, NONE)

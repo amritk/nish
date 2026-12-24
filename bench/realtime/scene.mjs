@@ -102,9 +102,9 @@ window.scene = await startGfx(document.getElementById("screen"), "main.wasm", {
 </script>
 `
 
-/** Runs one tool of the build, and throws what it printed when it fails. */
+/** Runs one tool of the build, and throws what it printed when it fails or takes longer than a --quick row may. */
 const run = (root, command, args) => {
-  const ran = spawnSync(command, args, { cwd: root, encoding: "utf8" })
+  const ran = spawnSync(command, args, { cwd: root, encoding: "utf8", timeout: 50_000 })
   if (ran.status !== 0) {
     throw new Error(`${path.basename(command)} failed: ${ran.error?.message ?? ran.stderr + ran.stdout}`)
   }

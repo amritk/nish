@@ -655,12 +655,21 @@ const SCALE_RUN = {
   options: { app: { 10: 1, 11: 0.25, 12: 0.5 }, frames: 13, skips: [10, 11], frameMs: 40 },
 }
 /**
+ * What a frame of shadow-scene.ts clears its three colour targets to, no two
+ * alike, so that a pass which keeps another's colour shows.
+ */
+const PASS_CLEARS = [
+  [0.25, 0.5, 0.75, 0.5],
+  [0, 0, 0, 0.25],
+  [0, 0, 0, 1],
+]
+/**
  * The colours the scale run's frames clear to: three passes of a frame's own,
  * or in the eleventh and twelfth the scene and the canvas, which take the
  * frame's colour right after a pass that recorded another.
  */
 const SCALE_CLEARS = Array.from({ length: 13 }, (_, at) =>
-  Array(at === 10 || at === 11 ? 2 : 3).fill([0, 0, 0, 1])
+  at === 10 || at === 11 ? Array(2).fill([0, 0, 0, 1]) : PASS_CLEARS
 )
 /** App.scale as each frame's hook read it, and after the frame. */
 const SCALES = [[0.5, 1], ...Array(9).fill([1, 1]), [1, 1], [0.5, 0.5], [0.5, 1]]
@@ -855,6 +864,41 @@ const WINDOW_MUTANTS = [
     field: "reused",
   },
   {
+    guard: "the clear colour of a pass after a frame's first",
+    was: "        clear.r = commands[at + 3];\n        clear.g = commands[at + 4];\n        clear.b = commands[at + 5];\n        clear.a = commands[at + 6];\n",
+    to: "if (pass === null || keep) {\n        clear.r = commands[at + 3];\n        clear.g = commands[at + 4];\n        clear.b = commands[at + 5];\n        clear.a = commands[at + 6];\n}\n",
+    page: "window",
+    field: "clears",
+  },
+  {
+    guard: "the one list of colour attachments",
+    was: "return encoder.beginRenderPass(passDescriptor);",
+    to: "if (view !== null) passDescriptor.colorAttachments = [colorAttachment]; return encoder.beginRenderPass(passDescriptor);",
+    page: "window",
+    field: "reused",
+  },
+  {
+    guard: "the one colour attachment",
+    was: "return encoder.beginRenderPass(passDescriptor);",
+    to: "if (view !== null) colorAttachments[0] = { ...colorAttachment }; return encoder.beginRenderPass(passDescriptor);",
+    page: "window",
+    field: "reused",
+  },
+  {
+    guard: "the one clear colour",
+    was: "return encoder.beginRenderPass(passDescriptor);",
+    to: "colorAttachment.clearValue = { ...clear }; return encoder.beginRenderPass(passDescriptor);",
+    page: "window",
+    field: "reused",
+  },
+  {
+    guard: "the one depth attachment",
+    was: "return encoder.beginRenderPass(passDescriptor);",
+    to: "if (depthView !== null) passDescriptor.depthStencilAttachment = { ...depthAttachment }; return encoder.beginRenderPass(passDescriptor);",
+    page: "window",
+    field: "reused",
+  },
+  {
     guard: "the one list of a submit",
     was: "device.queue.submit(submitted);",
     to: "device.queue.submit([...submitted]);",
@@ -902,13 +946,11 @@ const recordedOf = (got) => ({
 const wantedOf = (recorded) => ({
   passes: recorded.passes,
   writes: Array(4).fill(recorded.writes),
-  // Three colour targets, each first cleared and then kept.
-  clears: Array(4).fill(Array(3).fill([0, 0, 0, 1])),
+  clears: Array(4).fill(PASS_CLEARS),
   // Nineteen draws in the frame that draws the shadow map, then sixteen, each
   // with its own 256 bytes of uniforms.
   slots: [19, 16, 16, 16].map((draws) => Array.from({ length: draws }, (_, slot) => slot * 256)),
-  // One pass descriptor, one array of slot offsets and one submitted list.
-  reused: [1, 1, 1],
+  reused: { descriptors: 1, colorLists: 1, colors: 1, clearColors: 1, depths: 1, offsets: 1, submits: 1 },
   textures: recorded.textures,
   sides: [
     [128, 72],
@@ -989,7 +1031,7 @@ const windowChecks = (helpers) => {
     const recorded = recordedOf(got)[field]
     check(
       `gfx shadow: a page mutant that drops ${guard} changes the recorded ${field} of ${programOf(RECORDED[page])}`,
-      Array.isArray(recorded) && !same(recorded, wantedOf(RECORDED[page])[field]),
+      recorded !== undefined && !same(recorded, wantedOf(RECORDED[page])[field]),
       `${why}\n${JSON.stringify(recorded)}`
     )
   })

@@ -16,8 +16,8 @@
 // its passes as text, the sizes of the buffers it wrote, the textures it made
 // (`+`) and destroyed (`-`), the colour each clearing pass clears to, the byte
 // offset of each draw's uniforms, and App.scale as its hook read it and after
-// it; `reused`, how many pass descriptors, arrays of offsets and submitted
-// lists the frames handed over between them; and `unknown`, what the program's
+// it; `reused`, how many of each object `handed` names the frames handed over
+// between them; and `unknown`, what the program's
 // export of that name answers at the end.
 // The canvas is halved in width before the fourth.
 import fs from "node:fs"
@@ -82,7 +82,15 @@ let clears = []
 let slots = []
 // What every pass and submit of the run was handed, by identity: the page
 // makes each once, however many frames it draws.
-const handed = { descriptors: new Set(), offsets: new Set(), submits: new Set() }
+const handed = {
+  descriptors: new Set(),
+  colorLists: new Set(),
+  colors: new Set(),
+  clearColors: new Set(),
+  depths: new Set(),
+  offsets: new Set(),
+  submits: new Set(),
+}
 const submit = device.queue.submit
 device.queue.submit = (buffers) => {
   handed.submits.add(buffers)
@@ -99,6 +107,14 @@ device.createCommandEncoder = () => ({
     const depth = desc.depthStencilAttachment
     const at = passes.length
     handed.descriptors.add(desc)
+    if (color) {
+      handed.colorLists.add(desc.colorAttachments)
+      handed.colors.add(color)
+      handed.clearColors.add(color.clearValue)
+    }
+    if (depth) {
+      handed.depths.add(depth)
+    }
     if (color?.loadOp === "clear") {
       const { r, g, b, a } = color.clearValue
       clears.push([r, g, b, a])
@@ -215,5 +231,5 @@ try {
 } catch (e) {
   threw = String(e?.stack ?? e)
 }
-const reused = Object.values(handed).map((made) => made.size)
+const reused = Object.fromEntries(Object.entries(handed).map(([name, made]) => [name, made.size]))
 console.log(JSON.stringify({ reused, configured, pipelines, frames, errors, threw, counts: game.counts?.(), unknown: game.unknown?.() }))
