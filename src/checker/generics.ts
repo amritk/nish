@@ -3126,9 +3126,7 @@ export const thisCaptureMessageFor = (mode: i32): string => {
  * calls it, rather than passing it on, which decides what a region arrow is told.
  */
 export const outerFunctionMessage = (ctx: CheckContext, name: string, called: boolean): string =>
-  capturesNothing(ctx.arrowMode())
-    ? uncapturedMessage(ctx, name, called)
-    : functionParamCaptureMessage(name)
+  capturesNothing(ctx.arrowMode()) ? uncapturedMessage(ctx, name, called) : functionParamCaptureMessage(name)
 
 /**
  * WP29: `expr` names `name` in a function an arrow argument is written inside
