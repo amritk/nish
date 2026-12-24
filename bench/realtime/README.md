@@ -270,3 +270,23 @@ second about 600 mouse events with a stand-in for the pointer lock.
 The table names S5 for `encoding`, `garbage`, `first-paint`, `first-frame` and
 `gpu-time`. S5 writes the pass those rows measure and records no figure for
 them: S6 writes their code, and measures S5's commit before its own.
+
+### What S5's scene does to the latency rows
+
+S9's budgets were set on a scene with no shadow map and one sample. S5's scene
+adds a 2048x2048 map and draws at four samples, and Chromium draws both in
+software here. `node bench/realtime/run.mjs --only latency`, 5 rounds of A and
+A′, on one Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux x64, Node
+v22.24.0. Before is `af16522e1`, `main` with S9 in it, and after is that commit
+merged into S5's branch.
+
+| Row | Metric | Before | After | Budget |
+| --- | --- | --- | --- | --- |
+| Frame interval under page work | p99 | 56.99 ms | 93.88 ms | 44 ms |
+| Input to draw | p50 | 16.05 ms | 37.16 ms | 14 ms |
+| Input to draw | p99 | 36.29 ms | 84.15 ms | 38 ms |
+
+This machine was already over two of the budgets before S5, so it is slower
+than the one they were set on. S5 puts all three over, by more than that
+difference explains. The budgets are unchanged, and a later stage needs a new
+baseline before it can be held to them.
