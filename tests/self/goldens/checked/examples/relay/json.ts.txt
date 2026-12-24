@@ -135,24 +135,26 @@ function RelayJson.object(this: RelayJson, buf: u8[]): boolean -> @RelayJson.obj
   local -14:13 m: i32 (const)
   local -1:13 key: i32 (const)
   callee +1:12 RelayJson.string -> @RelayJson.string
-  callee +4:22 relayJsonSpan -> @relayJsonSpan
-  callee +5:11 RelayJson.duplicate -> @RelayJson.duplicate
-  callee +8:7 RelayJson.space -> @RelayJson.space
-  callee +9:11 RelayJson.peek -> @RelayJson.peek
-  callee +12:7 RelayJson.step -> @RelayJson.step
-  callee +13:7 RelayJson.space -> @RelayJson.space
-  local +14:13 c: i32 (const)
-  callee +14:22 RelayJson.peek -> @RelayJson.peek
-  local +15:13 value: i32 (const)
-  callee +21:14 RelayJson.string -> @RelayJson.string
-  callee +24:26 relayJsonSpan -> @relayJsonSpan
-  callee +27:14 RelayJson.nested -> @RelayJson.nested
-  callee +32:14 RelayJson.number -> @RelayJson.number
-  callee +37:7 RelayJson.space -> @RelayJson.space
-  local +38:13 next: i32 (const)
-  callee +38:25 RelayJson.peek -> @RelayJson.peek
-  callee +39:7 RelayJson.step -> @RelayJson.step
-  callee +46:7 RelayJson.space -> @RelayJson.space
+  local +4:13 keySpan: i32 (const)
+  callee +4:28 relayJsonSpan -> @relayJsonSpan
+  callee +9:11 RelayJson.duplicate -> @RelayJson.duplicate
+  callee +12:7 RelayJson.space -> @RelayJson.space
+  callee +13:11 RelayJson.peek -> @RelayJson.peek
+  callee +16:7 RelayJson.step -> @RelayJson.step
+  callee +17:7 RelayJson.space -> @RelayJson.space
+  local +18:13 c: i32 (const)
+  callee +18:22 RelayJson.peek -> @RelayJson.peek
+  local +19:13 value: i32 (const)
+  callee +25:14 RelayJson.string -> @RelayJson.string
+  local +28:15 valueSpan: i32 (const)
+  callee +28:32 relayJsonSpan -> @relayJsonSpan
+  callee +35:14 RelayJson.nested -> @RelayJson.nested
+  callee +40:14 RelayJson.number -> @RelayJson.number
+  callee +45:7 RelayJson.space -> @RelayJson.space
+  local +46:13 next: i32 (const)
+  callee +46:25 RelayJson.peek -> @RelayJson.peek
+  callee +47:7 RelayJson.step -> @RelayJson.step
+  callee +54:7 RelayJson.space -> @RelayJson.space
 function RelayJson.duplicate(this: RelayJson, m: i32): boolean -> @RelayJson.duplicate [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: m

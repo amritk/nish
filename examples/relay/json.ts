@@ -86,8 +86,9 @@ const relayJsonPut = (j: RelayJson, b: i32): boolean => {
 
 /**
  * The bytes `text` gained since `start`: both are `fill`s, which
- * `relayJsonPut` keeps in `[0, RELAY_JSON_LENGTH]`, so the -1 for one outside
- * it is never answered; the test is what proves the difference fits.
+ * `relayJsonPut` keeps in `[0, RELAY_JSON_LENGTH]`. One outside it would
+ * answer -1, on which the caller refuses the document; the test is what
+ * proves the difference fits.
  */
 const relayJsonSpan = (start: i32, stop: i32): i32 => {
   if (start < 0 || start > RELAY_JSON_LENGTH || stop < start || stop > RELAY_JSON_LENGTH) {
@@ -237,7 +238,11 @@ export class RelayJson {
       if (!this.string(buf)) {
         return false
       }
-      keyLength[m] = relayJsonSpan(key, this.fill)
+      const keySpan: i32 = relayJsonSpan(key, this.fill)
+      if (keySpan < 0) {
+        return false
+      }
+      keyLength[m] = keySpan
       if (this.duplicate(m)) {
         return false
       }
@@ -257,7 +262,11 @@ export class RelayJson {
         if (!this.string(buf)) {
           return false
         }
-        valueLength[m] = relayJsonSpan(value, this.fill)
+        const valueSpan: i32 = relayJsonSpan(value, this.fill)
+        if (valueSpan < 0) {
+          return false
+        }
+        valueLength[m] = valueSpan
       } else if (c === 0x7b) {
         kind[m] = JSON_OBJECT
         if (!this.nested(buf)) {

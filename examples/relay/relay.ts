@@ -182,12 +182,13 @@ export class RelayConfig {
 const relayCheck = (what: string, value: i64, low: i64, high: i64): string =>
   value < low || value > high ? `Relay: ${what} of ${value}, outside ${low} to ${high}` : ""
 
-/** The first cap of `config` out of range, or a path that does not start with /, as a message; "" when none is. */
+/**
+ * The first cap of `config` out of range, or a path that does not start with /,
+ * as a message; "" when none is. `openRelay` checks the two caps that size its
+ * tables itself, where the checks also prove their sum.
+ */
 const relayConfigFault = (config: RelayConfig): string => {
   const faults: string[] = [
-    relayCheck("maxSessions", toI64(config.maxSessions), 1, 65536),
-    relayCheck("spareSlots", toI64(config.spareSlots), 0, 4096),
-    relayCheck("maxSessions + spareSlots", toI64(config.maxSessions) + toI64(config.spareSlots), 1, 65536),
     relayCheck("maxPerPeer", toI64(config.maxPerPeer), 1, toI64(config.maxSessions)),
     relayCheck("maxDatagramsPerSecond", toI64(config.maxDatagramsPerSecond), 1, 1000000),
     relayCheck("helloTimeout", config.helloTimeout, 1, RELAY_QUIC_IDLE),
@@ -227,16 +228,21 @@ export const openRelay = (
   verifier: GrantVerifier,
   entropy: u8[]
 ): Result<Relay, string> => {
+  const { maxSessions: sessions, spareSlots: spare } = config
+  if (sessions < 1 || sessions > 65536) {
+    return Err(`Relay: maxSessions of ${sessions}, outside 1 to 65536`)
+  }
+  if (spare < 0 || spare > 4096) {
+    return Err(`Relay: spareSlots of ${spare}, outside 0 to 4096`)
+  }
+  const slots: i32 = sessions + spare
+  if (slots > 65536) {
+    return Err(`Relay: maxSessions + spareSlots of ${slots}, outside 1 to 65536`)
+  }
   const fault: string = relayConfigFault(config)
   if (fault.length > 0) {
     return Err(fault)
   }
-  // `relayConfigFault` has checked both; read into locals, the test is what proves the sum.
-  const { maxSessions: sessions, spareSlots: spare } = config
-  if (sessions < 1 || sessions > 65536 || spare < 0 || spare > 4096) {
-    return Err(`Relay: maxSessions + spareSlots of ${sessions} + ${spare}, outside 1 to 65536`)
-  }
-  const slots: i32 = sessions + spare
   // The listener's entropy is wiped by its server, so the peer table is keyed first.
   const peers = openRelayPeers(slots * 2, entropy)
   if (!peers.ok) {
@@ -319,17 +325,8 @@ const RELAY_NEVER: i64 = 1125899906842624
 /** The longest delay `relayAfter` adds, 2^20 ms: every timeout `relayConfigFault` lets through is below it. */
 const RELAY_DELAY_MAX: i64 = 1048576
 
-/** The most slots a relay has: `relayConfigFault` holds `maxSessions + spareSlots` to it. */
+/** The most slots a relay has: `openRelay` holds `maxSessions + spareSlots` to it. */
 const RELAY_SLOT_MAX: i32 = 65536
-
-/**
- * The one-character string for byte `b`, from the verifier's table of all 256;
- * a byte past a shorter table, which `GrantVerifier` never builds, reads as "".
- */
-const relayChar = (chars: string[], b: u8): string => {
-  const at: i32 = toI32(b)
-  return at < toI32(chars.length) ? chars[at] : ""
-}
 
 /** `MAX_PAYLOAD_BYTES` as a literal, which the checker reads as a bound. */
 const RELAY_PAYLOAD_MAX: i32 = 1200
@@ -749,7 +746,7 @@ export class Relay {
     row.peerHeld = this.peers.claim(peer, this.config.maxPerPeer)
     const live: i32 = this.live
     const sessions: i32 = this.config.maxSessions
-    // `relayConfigFault` holds `maxSessions` to `RELAY_SLOT_MAX`, so the count stays below it.
+    // `openRelay` holds `maxSessions` to `RELAY_SLOT_MAX`, so the count stays below it.
     row.counted = false
     if (row.peerHeld && live >= 0 && live < sessions && live < RELAY_SLOT_MAX) {
       row.counted = true
@@ -1029,13 +1026,8 @@ export class Relay {
     this.wheel.file(slot, relayAfter(now, this.config.statsInterval), now)
     if (this.config.verbose) {
       using a = arena()
-      const host: string[] = []
-      const chars: string[] = this.verifier.chars
-      for (let k: i32 = 0; k < g.hostLength && k < toI32(g.host.length); k++) {
-        host.push(relayChar(chars, g.host[k]))
-      }
       this.log(
-        `session ${row.id} -> ${host.join("")}:${g.port}${this.config.offload ? " (offload asked)" : ""}`
+        `session ${row.id} -> ${g.hostText()}:${g.port}${this.config.offload ? " (offload asked)" : ""}`
       )
     }
   }
@@ -1073,14 +1065,24 @@ export class Relay {
   /**
    * The grant's upstream as an address in `to`. The host text `netAddress`
    * reads is built from the verifier's one-character strings, which are older
-   * than the block, so it dies with the block.
+   * than the block, so it dies with the block. False when `netAddress` refuses
+   * it, and for a length past the host's buffer or a byte past the table:
+   * leaving either out would name another host. `GrantVerifier` gives neither.
    */
   address(g: RelayGrant, to: u8[]): boolean {
     using a = arena()
     const parts: string[] = []
     const chars: string[] = this.verifier.chars
-    for (let k: i32 = 0; k < g.hostLength && k < toI32(g.host.length); k++) {
-      parts.push(relayChar(chars, g.host[k]))
+    const length: i32 = g.hostLength
+    if (length > toI32(g.host.length)) {
+      return false
+    }
+    for (let k: i32 = 0; k < length && k < toI32(g.host.length); k++) {
+      const b: i32 = toI32(g.host[k])
+      if (b >= toI32(chars.length)) {
+        return false
+      }
+      parts.push(chars[b])
     }
     const host: string = parts.join("")
     return netAddress(to, host === "localhost" ? "127.0.0.1" : host, g.port) === 0

@@ -5,6 +5,7 @@ import { Suite } from "nish/testing";
 import { frameChecks } from "./frames";
 import { grantChecks } from "./grants";
 import { loopbackChecks } from "./loopback";
+import { openChecks } from "./open";
 import { peerChecks } from "./peers";
 import { rebindChecks } from "./rebind";
 import { setupChecks } from "./setup";
@@ -20,6 +21,7 @@ export const relayChecks = (dir: string): i32 => {
   frameChecks(t);
   grantChecks(t);
   setupChecks(t, dir);
+  openChecks(t);
   peerChecks(t);
   loopbackChecks(t);
   rebindChecks(t);

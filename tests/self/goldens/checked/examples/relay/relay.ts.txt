@@ -215,11 +215,8 @@ function relayConfigFault(config: RelayConfig): string -> @relayConfigFault
   callee +3:5 relayCheck -> @relayCheck
   callee +4:5 relayCheck -> @relayCheck
   callee +5:5 relayCheck -> @relayCheck
-  callee +6:5 relayCheck -> @relayCheck
-  callee +7:5 relayCheck -> @relayCheck
-  callee +8:5 relayCheck -> @relayCheck
-  local +10:14 fault: string (const)
-  local +15:9 path: string (const)
+  local +7:14 fault: string (const)
+  local +12:9 path: string (const)
 function openRelay(config: RelayConfig, quicConfig: QuicServerConfig, fd: i32, verifier: GrantVerifier, entropy: u8[]): Result<Relay, string> -> @openRelay [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.openHttp3Server
@@ -230,18 +227,18 @@ function openRelay(config: RelayConfig, quicConfig: QuicServerConfig, fd: i32, v
   pointer verifier: size=16 writesThrough=true captured=true passedTo=Relay.constructor#7
   pointer entropy: size=0 writesThrough=true captured=false passedTo=openRelayPeers#1 nish.openHttp3Server#4
   stackSites=0 stackLocals=0
-  local +0:9 fault: string (const)
-  callee +0:25 relayConfigFault -> @relayConfigFault
-  local +5:9 sessions: i32 (const)
-  local +5:34 spare: i32 (const)
-  local +9:9 slots: i32 (const)
-  local +11:9 peers: Result<RelayPeers, string> (const)
-  callee +11:17 openRelayPeers -> @openRelayPeers
-  local +15:9 server: Result<Http3Server, string> (const)
-  callee +15:18 openHttp3Server -> @nish.openHttp3Server
-  callee +15:46 relayH3Config -> @relayH3Config
-  local +19:9 loop: i32 (const)
-  callee +23:13 new Relay -> @Relay.constructor
+  local +0:9 sessions: i32 (const)
+  local +0:34 spare: i32 (const)
+  local +7:9 slots: i32 (const)
+  local +11:9 fault: string (const)
+  callee +11:25 relayConfigFault -> @relayConfigFault
+  local +16:9 peers: Result<RelayPeers, string> (const)
+  callee +16:17 openRelayPeers -> @openRelayPeers
+  local +20:9 server: Result<Http3Server, string> (const)
+  callee +20:18 openHttp3Server -> @nish.openHttp3Server
+  callee +20:46 relayH3Config -> @relayH3Config
+  local +24:9 loop: i32 (const)
+  callee +28:13 new Relay -> @Relay.constructor
 function relayQuicConfig(chain: u8[][], resetKey: u8[], retryKey: u8[]): QuicServerConfig -> @relayQuicConfig [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=128
   escaping: chain resetKey retryKey
@@ -260,11 +257,6 @@ function relayCount32(n: i64): i64 -> @relayCount32
   stackSites=0 stackLocals=0
   local +0:9 high: i64 (const)
   local +1:9 low: i64 (const)
-function relayChar(chars: string[], b: u8): string -> @relayChar
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer chars: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 at: i32 (const)
 function relayAfter(now: i64, ms: i64): i64 -> @relayAfter
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -557,14 +549,14 @@ function Relay.isPath(this: Relay, path: u8[]): boolean -> @Relay.isPath [export
   local +1:11 n: i32 (const)
   local +5:14 k: i32 (let)
 function Relay.hello(this: Relay, slot: i32, wt: WebTransport, now: i64, wall: i64, grantKey: Secret<u8[]>): void -> @Relay.hello [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: now slot wall
-  calls: GrantVerifier.verify Relay.close Relay.log Relay.openUpstream Relay.row nish.Http3Wheel.file nish.WebTransport.sendDatagram nish.h3Count nish_alloc_struct nish_arena_release nish_array_grow nish_poll_add nish_str_concat nish_str_from_i32 nish_str_from_i64 relayAfter relayChar relayDecode relayEncodeHelloOk
+  calls: GrantVerifier.verify Relay.close Relay.log Relay.openUpstream Relay.row RelayGrant.hostText nish.Http3Wheel.file nish.WebTransport.sendDatagram nish.h3Count nish_arena_release nish_poll_add nish_str_concat nish_str_from_i32 nish_str_from_i64 relayAfter relayDecode relayEncodeHelloOk
   pointer this: size=288 writesThrough=true captured=false passedTo=Relay.row#0 Relay.close#0 Relay.close#0 Relay.close#0 Relay.openUpstream#0 Relay.close#0 Relay.log#0
   pointer wt: size=296 writesThrough=true captured=false passedTo=nish.WebTransport.sendDatagram#0
   pointer grantKey: size=8 writesThrough=false captured=false passedTo=GrantVerifier.verify#5
-  stackSites=1 stackLocals=1
+  stackSites=0 stackLocals=0
   local -7:11 row: RelaySlot | null (const)
   callee -7:35 Relay.row -> @Relay.row
   local -3:11 f: RelayFrame (const)
@@ -588,11 +580,8 @@ function Relay.hello(this: Relay, slot: i32, wt: WebTransport, now: i64, wall: i
   callee +36:5 Http3Wheel.file -> @nish.Http3Wheel.file
   callee +36:27 relayAfter -> @relayAfter
   local +38:13 a: i64 (const)
-  local +39:13 host: string[] (const)
-  local +40:13 chars: string[] (const)
-  local +41:16 k: i32 (let)
-  callee +42:19 relayChar -> @relayChar
-  callee +44:7 Relay.log -> @Relay.log
+  callee +39:7 Relay.log -> @Relay.log
+  callee +40:33 RelayGrant.hostText -> @RelayGrant.hostText
 function Relay.openUpstream(this: Relay, slot: i32, g: RelayGrant): i32 -> @Relay.openUpstream [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Relay.address
@@ -612,16 +601,17 @@ function Relay.openUpstream(this: Relay, slot: i32, g: RelayGrant): i32 -> @Rela
 function Relay.address(this: Relay, g: RelayGrant, to: u8[]): boolean -> @Relay.address [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:12
-  calls: nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_net_address nish_str_eq relayChar
+  calls: nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_net_address nish_str_eq
   pointer this: size=288 writesThrough=false captured=false
   pointer g: size=40 writesThrough=false captured=false
   pointer to: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=1
-  local -7:11 a: i64 (const)
-  local -6:11 parts: string[] (const)
-  local -5:11 chars: string[] (const)
-  local -4:14 k: i32 (let)
-  callee -3:18 relayChar -> @relayChar
+  local -15:11 a: i64 (const)
+  local -14:11 parts: string[] (const)
+  local -13:11 chars: string[] (const)
+  local -12:11 length: i32 (const)
+  local -8:14 k: i32 (let)
+  local -7:13 b: i32 (const)
   local -1:11 host: string (const)
 function Relay.pump(this: Relay, slot: i32, wt: WebTransport, now: i64): void -> @Relay.pump [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

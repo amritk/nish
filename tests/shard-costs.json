@@ -1227,6 +1227,7 @@
     "net_relay_frame_window": 0,
     "net_relay_grant_window": 0,
     "net_relay_json_window": 0,
+    "net_relay_no_poll": 7.2,
     "net_relay_soak": 78.4,
     "net_ring_rings_refused": 0,
     "net_router": 0,

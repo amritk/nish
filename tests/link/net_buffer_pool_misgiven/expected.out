@@ -24,10 +24,16 @@ PASS  http2: the last byte sent with the output refused is INTERNAL_ERROR
 PASS  http2: with the output taken back it is not
 PASS  http2: a PING's answer is held to be sent
 PASS  http2: drop with the output refused is INTERNAL_ERROR
+PASS  http2: rest with the output taken back is no failure
+PASS  http2: rest with the output refused is INTERNAL_ERROR
+PASS  http2: drop with the header block refused is INTERNAL_ERROR
+PASS  http2: drop with the header block taken back is not
 PASS  http2: a header block that ends with its buffer taken back is a request
 PASS  http2: one whose buffer is refused is INTERNAL_ERROR and no request
 PASS  http3: a section whose buffer is taken back is served
 PASS  http3: one whose buffer is refused is H3_INTERNAL_ERROR
+PASS  http3: a section the client reset, its buffer taken back, is no error
+PASS  http3: one the client reset, its buffer refused, is H3_INTERNAL_ERROR
 PASS  http3: a body event holds a buffer
 PASS  http3: the next event with the buffer taken back is no error
 PASS  http3: the next event with the buffer refused is H3_ERROR
@@ -44,4 +50,4 @@ PASS  quic: with a data buffer refused the next is INTERNAL_ERROR
 PASS  quic: with a bitmap refused too
 PASS  quic: a refusal in reset fails the next connection
 PASS  quic: and a clean reset clears it
-misgiven: 46 passed, 0 failed, 0 skipped
+misgiven: 52 passed, 0 failed, 0 skipped

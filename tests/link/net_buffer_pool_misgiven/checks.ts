@@ -14,7 +14,7 @@ import { TLS_RECORD_STATE_FAILED, TLS_RECORD_STATE_HANDSHAKE, TLS_RECORD_STATE_O
 import { H2_ERROR, Http2Config, Http2Pools } from "nish/net/http2";
 import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM, H2_INTERNAL_ERROR } from "nish/net/http2-frame";
 import { H3_DATA, H3_ERROR, H3_REQUEST } from "nish/net/http3";
-import { H3_FRAME_DATA, H3_INTERNAL_ERROR } from "nish/net/http3-frame";
+import { H3_FRAME_DATA, H3_INTERNAL_ERROR, H3_REQUEST_CANCELLED } from "nish/net/http3-frame";
 import { QUIC_ERROR_INTERNAL, quicPushStream } from "nish/net/quic-frame";
 import { QuicStreamPools, QuicStreams } from "nish/net/quic-stream";
 import { leafPrivate, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
@@ -245,6 +245,25 @@ const http2 = (t: Suite): void => {
   forget(poolsOf(c).output);
   c.conn.drop();
   t.ok("http2: drop with the output refused is INTERNAL_ERROR", c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  // `consume` gives the output back with its last byte, so `rest` meets a held one only if that byte is marked sent by hand.
+  c = pinged();
+  c.conn.outputStart = c.conn.outputEnd;
+  c.conn.rest();
+  t.ok("http2: rest with the output taken back is no failure", poolsOf(c).output.lent() === 0 && c.conn.next() !== H2_ERROR);
+  c = pinged();
+  forget(poolsOf(c).output);
+  c.conn.outputStart = c.conn.outputEnd;
+  c.conn.rest();
+  t.ok("http2: rest with the output refused is INTERNAL_ERROR", c.conn.next() === H2_ERROR && c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  c = openBlock();
+  c.conn.rest();
+  forget(poolsOf(c).block);
+  c.conn.drop();
+  t.ok("http2: drop with the header block refused is INTERNAL_ERROR", c.conn.errorCode === toI64(H2_INTERNAL_ERROR));
+  c = openBlock();
+  c.conn.rest();
+  c.conn.drop();
+  t.ok("http2: drop with the header block taken back is not", poolsOf(c).block.lent() === 0 && c.conn.errorCode !== toI64(H2_INTERNAL_ERROR));
   c = openBlock();
   t.eqStr("http2: a header block that ends with its buffer taken back is a request", endBlock(c), "request 1 GET / end");
   c = openBlock();
@@ -272,6 +291,16 @@ const midBody = (): H3Peer => {
   if (p.h3.next() !== H3_REQUEST || p.h3.next() !== H3_DATA) {
     panic("misgiven: the server answered no body");
   }
+  return p;
+};
+
+/** A server that has read the head of a HEADERS frame and not all of its section, for the caller to reset. */
+const cutSection = (): H3Peer => {
+  const p: H3Peer = h3Ready();
+  const none: string[] = [];
+  const head: u8[] = p.headers("GET", "/hello", none, none);
+  deliver(p, n64(0), head.slice(0, toI32(head.length) - 1));
+  p.settle();
   return p;
 };
 
@@ -306,6 +335,15 @@ const http3 = (t: Suite): void => {
   p.get(n64(4), "/hello");
   p.settle();
   t.eqStr("http3: one whose buffer is refused is H3_INTERNAL_ERROR", closeOf(p), want);
+  p = cutSection();
+  p.cancelOnly(n64(0), H3_REQUEST_CANCELLED);
+  p.settle();
+  t.eqStr("http3: a section the client reset, its buffer taken back, is no error", closed(p), "open");
+  p = cutSection();
+  forgetNext(p.h3.sectionPool);
+  p.cancelOnly(n64(0), H3_REQUEST_CANCELLED);
+  p.settle();
+  t.eqStr("http3: one the client reset, its buffer refused, is H3_INTERNAL_ERROR", closed(p), want);
   p = midBody();
   t.eqI32("http3: a body event holds a buffer", p.h3.dataPool.lent(), n32(1));
   p.h3.next();
