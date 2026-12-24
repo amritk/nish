@@ -1,8 +1,8 @@
 // The opening of the brick breaker (`src/break/intro.ts`), driven a step at a
 // time: the wave that lights the wall, the balls that split and carve it, the
 // shockwave that clears what they leave, and the sounds of each. It checks that
-// the title's six rows never break, that every seed ends on exactly the title's
-// first frame, that a seed always plays the same, that low effects change only
+// the title's six rows never break, that every seed ends on the title's first
+// frame but for the title's ball, that a seed always plays the same, that low effects change only
 // what is drawn, and that any key skips and q or Esc quits. The negatives are
 // framebuffers too small to draw in, which must never panic, and steps past the
 // end, which must change nothing.
@@ -10,6 +10,7 @@ import { Suite } from "../../../std/testing"
 import { ACTION_PRESS, ACTION_RELEASE, EVENT_KEY, KEY_CHAR, KEY_ESCAPE, KEY_SPACE, KeyState, TermEvent } from "nish/term"
 import { StepInput } from "../../../std/input"
 import { Framebuffer, tryFramebuffer } from "nish/term-pixels"
+import { RasterParticles, rasterSpawnParticle } from "../../../std/raster"
 import {
   BreakIntro,
   INTRO_DONE,
@@ -92,6 +93,18 @@ const differing = (a: Framebuffer, b: Framebuffer): i32 => {
   let n: i32 = 0
   for (let i: i32 = 0; i < a.pixelData().length; i++) {
     if (a.pixelData()[i] !== b.pixelData()[i]) {
+      n++
+    }
+  }
+  return n
+}
+
+/** How many pixels of the 320 by 180 frames `a` and `b` differ more than `reach` from (`x`, `y`) across or down. */
+const differingFarFrom = (a: Framebuffer, b: Framebuffer, x: i32, y: i32, reach: i32): i32 => {
+  let n: i32 = 0
+  for (let i: i32 = 0; i < a.pixelData().length; i++) {
+    const near: boolean = Math.abs((i % 320) - x) <= reach && Math.abs(i / 320 - y) <= reach
+    if (!near && a.pixelData()[i] !== b.pixelData()[i]) {
       n++
     }
   }
@@ -198,7 +211,24 @@ const testBalls = (t: Suite): void => {
   runOut(intro, 1)
   t.eqI32("one ball breaks in at 0.62 s", intro.ballCount, 1)
   t.ok("and the screen shakes", intro.shake > 4.0)
-  runOut(intro, 39)
+  const ball = intro.balls[0]
+  t.ok("it comes from under the middle of the floor", ball.prevX === 160.0 && ball.prevY === 186.0)
+  t.ok("going up and to the right", ball.vx > 0.0 && ball.y < 186.0)
+  let jumps: i32 = 0
+  let risen: boolean = false
+  // It is still under the floor when it first meets a brick, so it must turn
+  // back where it is, and not again on its way up.
+  for (let i: i32 = 0; i < 39; i++) {
+    runOut(intro, 1)
+    if (i === 4) {
+      risen = ball.y < 178.0
+    }
+    if (Math.abs(ball.y - ball.prevY) > 2.6) {
+      jumps++
+    }
+  }
+  t.eqI32("and never jumps to the floor's line", jumps, 0)
+  t.ok("but flies over it within five steps", risen)
   t.eqI32("one ball until the first split", intro.ballCount, 1)
   runOut(intro, 1)
   t.eqI32("three balls at 0.95 s", intro.ballCount, 3)
@@ -271,9 +301,11 @@ const testSeeds = (t: Suite): void => {
     if (intro.shake !== 0.0 || intro.shakeX !== 0.0 || intro.prevShakeX !== 0.0) {
       left++
     }
-    // Only the menu's own ball and its glow, at most 22 pixels square, are new on the title's first frame.
-    const changed = differing(frameOf(intro), title)
-    if (changed <= 0 || changed > 22 * 22) {
+    // Only the menu's own ball, which starts at (160, 160), and its glow are new on the title's first frame.
+    const end = frameOf(intro)
+    const ballAt: i32 = 160 * 320 + 160
+    const ballDrawn: boolean = end.pixelData()[ballAt] !== title.pixelData()[ballAt]
+    if (!ballDrawn || differingFarFrom(end, title, 160, 160, 11) > 0) {
       wrongEnd++
     }
   }
@@ -354,6 +386,7 @@ const testSame = (t: Suite): void => {
   let apart: i32 = 0
   let moved: i32 = 0
   let lowMoved: i32 = 0
+  let elsewhere: i32 = 0
   const title = titleFrame()
   for (let part: i32 = 0; part < 10; part++) {
     runOut(first, 40)
@@ -367,9 +400,17 @@ const testSame = (t: Suite): void => {
       moved += wallDiffers(frame, title)
       lowMoved += wallDiffers(frameOf(low), title)
     }
+    if (part === 5) {
+      for (let i: i32 = 0; i < first.ballCount && i < other.ballCount; i++) {
+        if (Math.abs(first.balls[i].x - other.balls[i].x) + Math.abs(first.balls[i].y - other.balls[i].y) > 1.0) {
+          elsewhere++
+        }
+      }
+    }
   }
   t.eqI32("a seed draws the same frames twice", unlike, 0)
   t.ok("another seed draws others", apart > 1000)
+  t.ok("and sends its balls other ways", elsewhere >= 12)
   t.ok("the shake moves the title's wall", moved > 0)
   t.eqI32("low effects leave it still", lowMoved, 0)
   let differ: i32 = 0
@@ -573,6 +614,74 @@ const testMoving = (t: Suite): void => {
   t.ok("chips move between two steps", differing(fb, frameOf(intro)) > 0)
 }
 
+/** The lightness of the background at (100, 130) in `fb`, where no lower brick stands. */
+const backgroundOf = (fb: Framebuffer): i32 => lightness(fb.pixelData()[130 * 320 + 100])
+
+/** The slot of `pool` a particle with a life of 1 is in, or -1. */
+const slotOf = (pool: RasterParticles): i32 => {
+  for (let i: i32 = 0; i < pool.lives.length; i++) {
+    if (pool.lives[i] === 1.0) {
+      return i
+    }
+  }
+  return -1
+}
+
+/** The chips fall behind the title's wall and shrink, the sparks hang, the background fades in and the bars stay dark. */
+const testLayers = (t: Suite): void => {
+  const intro = bare(0)
+  intro.tick = 330
+  const none = frameOf(intro)
+  // On the title's brick centred on (170, 34).
+  rasterSpawnParticle(intro.chips, 170.0, 34.0, 0.0, 0.0, 1.0, 6.0, 0xffffff)
+  t.eqI32("a chip goes behind the title's wall", differing(frameOf(intro), none), 0)
+  intro.chips.clear()
+  rasterSpawnParticle(intro.chips, 100.5, 130.5, 0.0, 0.0, 1.0, 12.0, 0xffffff)
+  const slot: i32 = slotOf(intro.chips)
+  const whole = differing(frameOf(intro), none)
+  if (slot >= 0) {
+    intro.chips.lives[slot] = 0.5
+  }
+  const half = differing(frameOf(intro), none)
+  t.ok("a chip shrinks as its life goes", half > 0 && half * 2 < whole)
+
+  const falling = bare(0)
+  rasterSpawnParticle(falling.chips, 100.0, 100.0, 0.0, 0.0, 1.0, 6.0, 0xffffff)
+  rasterSpawnParticle(falling.sparks, 100.0, 100.0, 0.0, 0.0, 1.0, 1.2, 0xffffff)
+  const chip: i32 = slotOf(falling.chips)
+  const spark: i32 = slotOf(falling.sparks)
+  runOut(falling, 24)
+  const chipFell: f64 = chip < 0 ? 0.0 : falling.chips.ys[chip] - 100.0
+  const sparkFell: f64 = spark < 0 ? 0.0 : falling.sparks.ys[spark] - 100.0
+  t.ok("a chip falls", chipFell > 6.0 && chipFell < 10.0)
+  t.ok("and a spark falls less", sparkFell > 1.0 && sparkFell < 3.0)
+
+  // 1.75 s in, halfway through the fade.
+  intro.chips.clear()
+  intro.tick = 210
+  const fading: i32 = backgroundOf(frameOf(intro))
+  t.ok("the background is halfway in by 1.75 s", fading > lightness(DARK) && fading < backgroundOf(titleFrame()))
+
+  // 20 pixels of bar on each side of the world, and a ball against its left edge.
+  const wide = blank(360, 180)
+  const edge = bare(1)
+  edge.ballCount = 1
+  const ball = edge.balls[0]
+  ball.prevX = 2.0
+  ball.x = 2.0
+  ball.prevY = 130.0
+  ball.y = 130.0
+  drawBreakIntro(edge, wide, 1.0)
+  let spilt: i32 = 0
+  for (let i: i32 = 0; i < wide.pixelData().length; i++) {
+    const x: i32 = i % 360
+    if ((x < 20 || x >= 340) && wide.pixelData()[i] !== DARK) {
+      spilt++
+    }
+  }
+  t.eqI32("nothing is drawn on the bars beside the world", spilt, 0)
+}
+
 /** Every size of framebuffer, at both effects settings, through a whole run; and steps past the end. */
 const testDraw = (t: Suite): void => {
   const tiny = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
@@ -614,6 +723,7 @@ export const main = (): number => {
   testSpeed(t)
   testFall(t)
   testMoving(t)
+  testLayers(t)
   testDraw(t)
   return t.done()
 }

@@ -13,6 +13,10 @@ PASS  the top rows are the title's wall in its colours
 PASS  no ball before the first enters
 PASS  one ball breaks in at 0.62 s
 PASS  and the screen shakes
+PASS  it comes from under the middle of the floor
+PASS  going up and to the right
+PASS  and never jumps to the floor's line
+PASS  but flies over it within five steps
 PASS  one ball until the first split
 PASS  three balls at 0.95 s
 PASS  seven at 1.30 s
@@ -42,6 +46,7 @@ PASS  the clear chimes on the last step
 PASS  nothing else sounds
 PASS  a seed draws the same frames twice
 PASS  another seed draws others
+PASS  and sends its balls other ways
 PASS  the shake moves the title's wall
 PASS  low effects leave it still
 PASS  and break the same bricks on the same steps
@@ -74,9 +79,15 @@ PASS  and half gone by 3.05 s
 PASS  a ball is drawn halfway between two steps
 PASS  and not where it ends
 PASS  chips move between two steps
+PASS  a chip goes behind the title's wall
+PASS  a chip shrinks as its life goes
+PASS  a chip falls
+PASS  and a spark falls less
+PASS  the background is halfway in by 1.75 s
+PASS  nothing is drawn on the bars beside the world
 PASS  a whole run draws at 1 by 1, 3 by 200, empty and 960 by 540 without a panic
 PASS  the intro reaches its end
 PASS  a step past the end is still done
 PASS  and asks for no sound
 PASS  and holds the last frame
-break-intro: 81 passed, 0 failed, 0 skipped
+break-intro: 92 passed, 0 failed, 0 skipped
