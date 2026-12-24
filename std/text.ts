@@ -606,26 +606,30 @@ export const replaceAll = (text: string, needle: string, replacement: string): s
   if (needleLength === 0) {
     return text
   }
+  const length: i32 = toI32(text.length)
   const parts: string[] = []
-  let rest = text
-  while (true) {
-    const at: i32 = toI32(rest.indexOf(needle))
-    // `indexOf` never answers past `rest.length`, so the second half never
-    // holds; it is written because its negation is what proves `at` within
-    // `rest` for the `substring` below, as in `splitLines`.
-    if (at < 0 || at > toI32(rest.length)) {
-      parts.push(rest)
+  let start: i32 = 0
+  while (start >= 0) {
+    // Searched from `start`, as in `split`: `text` is never cut down, so a
+    // match copies only the piece before it.
+    const at: i32 = toI32(text.indexOf(needle, start))
+    if (at < 0) {
+      // Two pushes: a piece chosen by a conditional inside one would count as
+      // stored, and a caller's loop would keep every call's memory.
+      if (start >= 0 && start < length) {
+        parts.push(text.substring(start, length))
+      } else {
+        parts.push("")
+      }
       return parts.join(replacement)
     }
-    parts.push(rest.substring(0, at))
-    // A hit is a whole `needle` inside `rest`, so its end is never `-1`; the
-    // test is what keeps the cut inside `rest`.
-    const after: i32 = textSpanEnd(toI32(rest.length), at, needleLength)
-    if (after < 0 || after > toI32(rest.length)) {
-      return parts.join(replacement)
+    if (start >= 0 && start < length && at >= 0 && at < length) {
+      parts.push(text.substring(start, at))
     }
-    rest = rest.substring(after, toI32(rest.length))
+    // A hit is a whole `needle` ending by `length`: never the `-1` that ends the loop.
+    start = textSpanEnd(length, at, needleLength)
   }
+  return parts.join(replacement)
 }
 
 /**
