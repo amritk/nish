@@ -380,7 +380,7 @@ const pathOf = (emitter: Emitter, expr: Node): ArrayPath => {
   if (below.root === null || !emitter.table.isStruct(below.type)) {
     return NO_PATH()
   }
-  const info = emitter.program.struct(emitter.table.nameOf(below.type))
+  const info = emitter.program.structByType(below.type)
   if (info === null) {
     return NO_PATH()
   }
@@ -449,7 +449,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
   if (!emitter.table.isStruct(receiver)) {
     return null
   }
-  const info = emitter.program.struct(emitter.table.nameOf(receiver))
+  const info = emitter.program.structByType(receiver)
   if (info === null) {
     return null
   }
@@ -459,7 +459,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
 
 /** The `%struct.<symbol>` a struct-typed expression points at. */
 const inlineOwnerOf = (emitter: Emitter, expr: Node): StructInfo => {
-  const info = emitter.program.struct(emitter.table.nameOf(emitter.table.stripNull(emitter.typeOf(expr))))
+  const info = emitter.program.structByType(emitter.table.stripNull(emitter.typeOf(expr)))
   if (info === null) {
     process.exit(internalErrorFor("emitter: an inline array field with no class", emitter.opts.json))
   }
@@ -1786,7 +1786,7 @@ const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   }
   const member = unwrapParens(receiver)
   const holder = emitter.table.stripNull(emitter.typeOf(member.children[0]))
-  const info = emitter.program.struct(emitter.table.nameOf(holder))
+  const info = emitter.program.structByType(holder)
   if (info === null) {
     process.exit(internalErrorFor(`emitter: no struct behind \`${member.text}\``, emitter.opts.json))
   }

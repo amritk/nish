@@ -182,7 +182,9 @@ size.
 them with no panic site.
 
 An input event the game does not read before the queue fills
-(`GFX_INPUT_EVENTS`, 256) is dropped, never written past it.
+(`GFX_INPUT_EVENTS`, 256) is dropped, never written past it. What would leave
+the game wrong for good is kept instead and read once there is room: a
+release, a change of the pointer's lock, and a locked mouse's motion.
 
 ### The wheel and the window's focus
 
@@ -199,6 +201,119 @@ wheel event.
 native window that loses it releases every key, mouse button and finger it
 held, as a browser tab does, so a game never sees a key stuck down after the
 player switched away.
+
+### Mouse look
+
+A 3D camera turns with the mouse's motion, not with where its cursor is.
+`gfxLockPointer(true)` asks for the pointer: the player's next click in the
+window hides the cursor and holds it there, and from then on the mouse gives
+its motion.
+
+- `lookX` and `lookY` are the step's motion in the mouse's own pixels, summed,
+  and 0 on a step with none; `lookY` is positive moving the mouse down.
+- `locked` is true while the window has the pointer. While it is, `mouseX`
+  and `mouseY` stay where they were.
+- `gfxLateLook()` is the motion that has arrived since the last step. Read it
+  in the `App`'s `scene` hook, or in `draw`, and add it to the angle that frame
+  draws with.
+
+The late look is what makes a camera feel quick. At 60 steps a second on a 144
+Hz display, more than half the frames run no step, and a camera turned only in
+`step` would draw them where the last one was. `gfxLateLook` takes nothing
+away: the next step counts the same motion once in `lookX`, so add it to the
+drawn angle and never to the stored one.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx";
+import { gfxLateLook, gfxLockPointer, gfxReadInput, GFX_KEY_D, GFX_KEY_A } from "nish/gfx/input";
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite";
+
+// The camera's yaw in radians, and its x.
+const CAMERA = new Float64Array(2);
+const RADIANS_PER_PIXEL: f64 = 0.002;
+const SPEED: f64 = 1.5;
+const VIEW_W: f64 = 640.0;
+const VIEW_H: f64 = 360.0;
+
+export const step = (): void => {
+  const input = gfxReadInput();
+  CAMERA[0] += input.lookX * RADIANS_PER_PIXEL;
+  if (input.isKeyDown(GFX_KEY_D)) {
+    CAMERA[1] += SPEED;
+  }
+  if (input.isKeyDown(GFX_KEY_A)) {
+    CAMERA[1] -= SPEED;
+  }
+};
+
+export const draw = (alpha: f64): void => {
+  // The step's yaw and the motion since: what the hand is doing now.
+  const yaw = CAMERA[0] + gfxLateLook().x * RADIANS_PER_PIXEL;
+  const batch = new SpriteBatch(new Camera2D(VIEW_W, VIEW_H));
+  batch.clear(0.0, 0.0, 0.1);
+  // A post 400 units ahead, which slides left as the camera turns right.
+  batch.rect(-400.0 * Math.tan(yaw) - CAMERA[1], 0.0, 8.0, 120.0, 1.0, 0.8, 0.2, 1.0);
+  batch.end();
+};
+
+export const start = (): i32 => {
+  const app = new App(draw);
+  app.step = step;
+  app.title = "look";
+  gfxLockPointer(true);
+  return runApp(app);
+};
+
+export const main = (): number => start();
+```
+
+Escape gives the pointer back, and so does a window that loses the focus.
+Read `locked` to show a pause menu then. The next click takes the pointer
+again while the game still asks for it, so a menu that needs the cursor calls
+`gfxLockPointer(false)`, which also gives a held pointer back. A browser may
+refuse a lock for about a second after Escape; the click after that takes it.
+Natively the end of `runApp` drops the ask, so a program that calls `runApp`
+again calls `gfxLockPointer(true)` again.
+
+In a browser the page asks for the mouse's raw motion, without the system's
+acceleration, and takes the accelerated kind where the system has no other. A
+finger never locks the pointer, and one on the screen under a lock stays a
+touch.
+
+### Keys by their place
+
+`isKeyDown(GFX_KEY_W)` is true while the key in the place of W on a US
+keyboard is held, whatever letter that key types, so W, A, S and D sit under
+the same fingers on a French keyboard. `wasKeyPressed(key)` is true for the
+step a key went down in, even if it was let go before the step ran; a key's
+repeats do not count. The `GFX_KEY_*` names in `nish/gfx/input` cover the
+letters, the digits, F1 to F12, the arrows, the numeric pad and both sides of
+Shift, Ctrl, Alt and Meta. For text, or a shortcut the player knows by its
+letter, use `isDown` and `step`, which follow the keyboard's layout.
+
+A window that loses the focus releases every held key. Do not make Ctrl or Alt
+a game key on a page: with W under the same hand, Ctrl+W closes the tab, and a
+page cannot prevent that.
+
+### A phone's orientation
+
+`orientation` is how a phone or tablet is held: `alpha`, `beta` and `gamma`,
+the raw angles of the browser's
+[`deviceorientation`](https://developer.mozilla.org/en-US/docs/Web/API/Window/deviceorientation_event)
+event in degrees, and `screen`, the screen's own rotation from the device's
+natural one in degrees. `known` is false, and the angles 0, until one has
+arrived. It keeps the newest angles, not a change.
+
+It is off until the page allows it:
+
+```js
+await startGfx(canvas, "look.wasm", { orientation: true });
+```
+
+An iPhone or iPad asks the player for permission at their first touch. If
+they refuse, `known` stays false, so give the game another way to turn. A
+native window has no orientation.
 
 ### Touch sticks and gestures
 

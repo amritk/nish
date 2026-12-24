@@ -700,7 +700,15 @@ ordinary class.
   `add()`. A program with no clash keeps every symbol it had. Two exported
   functions or templates still clash, as does any clash under
   `--no-strict-exports` (every symbol stays bare) and a residual collision of
-  two qualified symbols.
+  two qualified symbols. Since WP57 S3d a private class or interface is
+  qualified the same way, but earlier: a struct's members mint their symbols
+  from it in pass 1, so `qualifyClashingStructs` (`src/checker/checker.ts`)
+  runs once every module of every root is loaded and has declared its names,
+  and before `collectSignatures`. From there a struct has two names:
+  `StructInfo.symbol` is its identity, and `StructInfo.name` what the source
+  and every message say. **A struct found from a type is
+  `structByType(type)`**; `struct(name)` is only for a name the user wrote,
+  because looking up the name of another module's `Node` finds this module's.
 - **`--target`** (WP9): `targetHeader` writes `target datalayout` and
   `target triple` after `source_filename`, from the table in
   `src/codegen/target.ts` (strings copied from `clang --target=<triple> -S

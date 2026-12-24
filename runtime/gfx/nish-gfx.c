@@ -329,7 +329,8 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
 }
 
 /* The window whose events were polled last: nishgfx_pad_rumble rumbles its
- * pads, since std/gfx.ts plays a rumble right after that window's turn. */
+ * pads and nishgfx_relative_mouse locks its pointer, since std/gfx.ts asks for
+ * both right after that window's turn. */
 static NishGfxWindow *rumble_window = NULL;
 
 void nishgfx_window_release(NishGfxWindow *w) {
@@ -354,6 +355,7 @@ void nishgfx_window_release(NishGfxWindow *w) {
 #endif
 
 int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms);
+int32_t nishgfx_relative_mouse(int32_t on);
 
 /* The slot a gamepad's joystick id is open in, or -1. */
 static int pad_slot(const NishGfxWindow *w, SDL_JoystickID id) {
@@ -392,6 +394,7 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
     case SDL_EVENT_KEY_UP:
       e.kind = ev.type == SDL_EVENT_KEY_DOWN ? NISHGFX_EVENT_KEY_DOWN : NISHGFX_EVENT_KEY_UP;
       e.key = ev.key.key;
+      e.dx = (float)ev.key.scancode;
       e.button = ev.type == SDL_EVENT_KEY_DOWN && ev.key.repeat ? 1 : 0;
       e.modifiers = ev.key.mod;
       break;
@@ -399,13 +402,17 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.kind = NISHGFX_EVENT_MOUSE_MOVE;
       e.x = ev.motion.x * density;
       e.y = ev.motion.y * density;
-      e.dx = ev.motion.xrel * density;
-      e.dy = ev.motion.yrel * density;
+      /* A finger's motion stands for no turn of a locked mouse. */
+      if (ev.motion.which != SDL_TOUCH_MOUSEID) {
+        e.dx = ev.motion.xrel * 256.0f;
+        e.dy = ev.motion.yrel * 256.0f;
+      }
       break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
       e.kind = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? NISHGFX_EVENT_MOUSE_DOWN : NISHGFX_EVENT_MOUSE_UP;
       e.button = ev.button.button;
+      e.dx = ev.button.which == SDL_TOUCH_MOUSEID ? 1.0f : 0.0f;
       e.x = ev.button.x * density;
       e.y = ev.button.y * density;
       break;
@@ -2165,6 +2172,15 @@ int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms) 
   NishGfxWindow *w = rumble_window;
   if (w == NULL || w->pads[slot] == NULL) return 0;
   return SDL_RumbleGamepad(w->pads[slot], (Uint16)low, (Uint16)high, (Uint32)ms) ? 1 : 0;
+}
+
+/* Hides the pointer of the window polled last and holds it there, so a mouse
+ * event gives only its motion, or gives it back for `on` 0. Answers 1 when SDL
+ * did it, and 0 when it refused or no window has polled. */
+int32_t nishgfx_relative_mouse(int32_t on) {
+  NishGfxWindow *w = rumble_window;
+  if (w == NULL) return 0;
+  return SDL_SetWindowRelativeMouseMode(w->window, on != 0) ? 1 : 0;
 }
 
 /* WP101 S3: game audio. std/gfx/audio.ts keeps the sounds and voices, and
