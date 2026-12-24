@@ -31938,7 +31938,9 @@ const DECLARED = [
       "tests/link/std_gzip_window_codes/main.ts": ["bytes.ll"],
       "tests/link/std_http_compress_window/main.ts": ["bytes.ll"],
       "tests/link/std_json_field_closed_world/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_arena/main.ts": ["bytes.ll"],
       "tests/link/std_json_writer_lengths/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_plain/main.ts": ["bytes.ll"],
     }
   ),
   {
@@ -35811,6 +35813,24 @@ const DECLARED = [
     changelog: "a cheaper wasm32 lowering for mulHigh",
     why: "wasm32's `mulHigh` adds one cross product into the middle column whole, where the reference masks both, so the function loses an `and`, a `lshr` and an `add` and renumbers",
   })),
+  // WP109 S7 (#3764): std/json.ts's word paths, seen from the programs that call them.
+  ...Object.entries({
+    class_private_json: ["json-typed.ll"],
+    json_check_no_panic: ["json-typed.ll"],
+    json_check_state: ["json-typed.ll"],
+    json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
+    json_coerce_differential: ["json-typed.ll", "main.ll"],
+    json_coerce_stops: ["json-typed.ll"],
+    std_json_writer_arena: ["main.ll"],
+    std_json_writer_plain: ["main.ll"],
+  }).flatMap(([dir, files]) =>
+    files.map((file) => ({
+      program: `tests/link/${dir}/main.ts`,
+      file,
+      changelog: "a faster JSON writer",
+      why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in their importers' declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`; a function that builds that argument leaves its arena scope to its caller",
+    }))
+  ),
 ]
 
 /**
