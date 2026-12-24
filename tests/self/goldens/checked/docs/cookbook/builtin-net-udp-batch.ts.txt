@@ -3,7 +3,7 @@
 entry: docs/cookbook/builtin-net-udp-batch.ts
 import udpRecvBatch from "nish:net" -> builtin udpRecvBatch
 import udpSendBatch from "nish:net" -> builtin udpSendBatch
-function sendAll(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[]): i32 -> @sendAll [exported]
+function sendAll(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readonly i32[], addrs: readonly u8[], addrOffs: readonly i32[], segs: readonly i32[], ecns: readonly i32[]): i32 -> @sendAll [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_udp_send_batch
   calls: nish_udp_send_batch
@@ -13,6 +13,7 @@ function sendAll(fd: i32, buf: readonly u8[], offs: readonly i32[], lens: readon
   pointer addrs: size=0 writesThrough=false captured=false
   pointer addrOffs: size=0 writesThrough=false captured=false
   pointer segs: size=0 writesThrough=false captured=false
+  pointer ecns: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 r: Result<i32, i32> (const)
 function takeWaiting(fd: i32, buf: u8[], lens: i32[], from: u8[]): i32 -> @takeWaiting [exported]

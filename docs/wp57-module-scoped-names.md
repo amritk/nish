@@ -1,12 +1,13 @@
 # WP57: Module-scoped names
 
 **Status: S1 built (#1812); S2 decided, keep refusing (§6); S3 split into
-five stages, S3a built (#1840), S3b built (#3543), S3c built (§7, §8).** Two
+five stages, S3a built (#1840), S3b built (#3543), S3c built, S3d built (§7,
+§8).** Two
 modules may each keep a private function or generic template of one name: a clashing one's symbol is
 qualified by its module path (§4), as
 [LANGUAGE.md](LANGUAGE.md#export-and-import) states. Exported names stay
-unique across their package, by decision (§6). Class and interface names are
-still unique across the program until S3d. Where this note and LANGUAGE.md
+unique across their package, by decision (§6). Since S3d a private class or
+interface is qualified the same way. Where this note and LANGUAGE.md
 disagree, LANGUAGE.md wins. The stages are in §8 and on
 [its open-work issue](https://github.com/amritk/nish/issues/1871).
 
@@ -91,7 +92,7 @@ function-instantiation path), and each reads its prefix off the template's
 home program. An instantiation of an *exported* template is exported itself
 (`sig.exported = template.exported`), so it is on the C surface.
 
-**Class and interface names are program-wide for a deeper reason.**
+**Class and interface names were program-wide for a deeper reason** (until S3d).
 `%struct.<name>` is a module-level LLVM type, and the type table identifies a
 struct by its name (`TypeTable.names`, `src/checker/types.ts`). So two packages that
 declare `Node` would share one layout. `declaredStructs` and
@@ -502,8 +503,8 @@ site: one that still minted from the source name would give a member's `define`
 and its calls the same unprefixed name, and they would link.
 
 **S3d: qualify a clashing private class or interface.** A private class or
-interface whose source name clashes across same-prefix peers, under
-`--strict-exports`, gets `<package prefix><module qualifier>$.<name>`, and its
+interface whose source name any other module of the program declares, a
+dependency's included, under `--strict-exports`, gets `<package prefix><module qualifier>$.<name>`, and its
 instantiations `a$.Box$i32`. One predicate decides it, the way
 `qualifiesClashing` does for functions, but earlier: a struct's symbol and
 its members' symbols are minted in pass 1 (`src/checker/structs.ts:1308`,
@@ -533,6 +534,41 @@ the stage users see, so it lands with LANGUAGE.md, AI.md, ARCHITECTURE.md, the
 guide and a `docs/reference/` regeneration. Release note: `feat(checker): two
 modules may each keep a private class or interface of one name`.
 
+*As built:*
+
+- **Every root is loaded before pass 1.** `loadAll` (`src/driver/compilation.ts`)
+  discovers every root's modules, then `qualifyClashingStructs`
+  (`src/checker/checker.ts`) decides which private classes and interfaces
+  clash, then pass 1 runs. The other way, a provisional private key and the
+  symbol spelled later, would have had members mint symbols from a name that
+  was about to change. Each root's diagnostics are held and reported in the
+  order loading the roots one after another gave.
+- **The peers are the whole program's**, not one package's, because a struct's
+  symbol carried no package prefix. A qualified one does:
+  `dep.index$.Node`.
+- **A struct found from a type is `structByType(type)`**, never
+  `struct(nameOf(type))`: the name of another module's `Node` finds the
+  asking module's own, a wrong layout with no error. `node tests/run.js
+  class-private` fails when `src/` spells the old form again.
+- **A mismatch between two types of one name says which module the foreign one
+  is from**: `expected RouteSeal (std/net/router.ts), got RouteSeal`.
+- **`cStructName` writes the `$.` of a qualifier as `_1`**, which nothing else
+  spells, so `a$.Node` and an instantiation `a<Node>` have different C names
+  and no collision in the `cStructName` spelling is left to refuse.
+- **`class_clash_fields` and `iface_clash_private` stay negative tests**: the
+  pair builds, and what is refused is passing one's value as the other's.
+  Every other private pair turned positive.
+- **`new C()` for a class never imported** finds a `C` a value of which reached
+  the module only by its bare symbol: an exported one, or a private one whose
+  name clashes with nothing. A qualified private one is unknown
+  (`class_private_new_unimported`).
+- **Three programs that built before have a symbol respelled**, because their
+  modules already shared a name the old checks let through: a generic class
+  beside a plain one or instantiated at other arguments
+  (`package_generic_class`, `builder_export_hidden`), and a program's own
+  private `Map` beside the one `std/map` exports (`map_own_class`). Only the
+  spelling of the private one's symbols moves.
+
 **S3e: rename a class or interface on import.** The refusal at
 `checker.ts:1974` goes and `class_import_rename` turns positive: the local
 name is a binding, the symbol is unchanged. Files: `checker.ts`. Depends on
@@ -549,7 +585,7 @@ name. A language change of its own, with LANGUAGE.md, AI.md and the guide's
 | S3a | A struct's symbol in the type table, equal to its source name (§7b) | Built (#1840) |
 | S3b | Structs spelled by their symbol in the IR (§7b) | Built (#3543) |
 | S3c | Member symbols spelled from their owner's symbol (§7b) | Built |
-| S3d | A clashing private class or interface qualified by its module (§7b) | Proposed |
+| S3d | A clashing private class or interface qualified by its module (§7b) | Built |
 | S3e | A class or interface renamed on import (§7b) | Proposed |
 
 Order: S3a, S3b, S3c, S3d, S3e. S3e's refusal needs only S3a, but its by-name

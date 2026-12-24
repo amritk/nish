@@ -46,7 +46,7 @@ export const cArrayField = (program: CheckedProgram, table: TypeTable, receiver:
   if (!table.isStruct(inner)) {
     return null
   }
-  const info = program.struct(table.nameOf(inner))
+  const info = program.structByType(inner)
   if (info === null || !info.layout) {
     return null
   }
