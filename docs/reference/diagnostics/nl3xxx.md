@@ -253,7 +253,7 @@ The message of an error contains:
 …; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes
 ```
 
-**No program provokes it**: a member symbol carries its package's prefix, so only two same-named structs of one package share one; declaredStructs compares each with its own package's first and refuses the pair first, a declared class as NL3028 and an instantiation at its template as NL3013, and skips their members (#193)
+**No program provokes it**: a member symbol carries its package's prefix, so only two structs of one package and one symbol share one; declaredStructs compares each with its own package's first and refuses the pair first, a declared class as NL3028 and an instantiation at its template as NL3013, and skips their members (#193)
 
 ## NL3023
 

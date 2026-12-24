@@ -35261,16 +35261,20 @@ const DECLARED = [
     ["class_private_paths", "NL3028"],
     ["class_private_reach", "NL3028"],
     ["map_private_beside_global", "NL3030"],
+    ["temporal_global_own_class", "NL3009"],
   ].map(([name, code]) => ({
     program: `tests/link/${name}/main.ts`,
     file: "exit",
     changelog: "two modules may each keep a private class or interface of one name",
     why: `the modules of ${name} each keep a class or interface of one name, which the 0.74.0 seed refuses as ${code}; the candidate gives each private one a symbol of its own and compiles it (WP57 S3d)`,
   })),
-  // Two programs the seed already compiled: the parties are instantiated at
-  // different arguments, or one is the implementation of a global. Their private
-  // classes are qualified too, which moves only the spelling of the symbols.
+  // Three programs the seed already compiled: the parties are instantiated at
+  // different arguments, one is a generic class and the other is not, or one is
+  // the implementation of a global. Their private classes are qualified too,
+  // which moves only the spelling of the symbols.
   ...[
+    ["class_private_stored_name", "other.ll"],
+    ["class_private_stored_name", "main.h"],
     ["map_own_class", "main.ll"],
     ["map_own_class", "main.h"],
     ["package_generic_class", "main.ll"],

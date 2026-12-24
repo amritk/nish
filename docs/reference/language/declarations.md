@@ -2195,8 +2195,11 @@ export const main = (): i32 => {
   reported module does not declare. An exported class keeps its bare name as
   its symbol, and a private one beside it is qualified
   (`tests/link/class_private_reach`). A name no other module declares keeps its
-  bare symbol, so a program that built before emits exactly what it did. The
-  answer does not depend on the order of the roots or of the imports.
+  bare symbol, so a program with one declaration of each name emits exactly
+  what it did. Two declarations of one name could build before where at least
+  one was generic, or was a program's own beside a package's; there the private
+  one's symbols are now qualified (`package_generic_class`,
+  `builder_export_hidden`, `map_own_class`). The answer does not depend on the order of the roots or of the imports.
 - **Two classes or interfaces may not share a symbol.** What stays refused is:
   - two *exported* ones of one name, in one package or two, because each keeps
     its bare name:
@@ -2210,6 +2213,9 @@ export const main = (): i32 => {
     `lib_util.ts`): `` both modules' paths qualify it to one symbol ``
     (`tests/link/class_private_residual`).
 
+  A generic class or interface has no symbol until it is instantiated, so two
+  templates of one name are refused only as the next point says.
+
   The later declaration in load order is refused, once per name per module,
   naming the module that declared it first. Left alone, a value of one was
   accepted where the other was expected and its fields were read at the
@@ -2219,8 +2225,8 @@ export const main = (): i32 => {
   `Box<T>` in each of two modules gives `%struct.a$.Box$i32` and
   `%struct.b$.Box$i32` (`tests/link/generic_class_clash`, `…_signature`,
   `…_after_package`, `package_generic_class_clash`). Two templates that share a
-  symbol are refused once both instantiate it, once per template and before any
-  body is checked:
+  symbol are refused where both are instantiated at the same type arguments,
+  once per template and before any body is checked:
   `` Generic class `Holder` is also declared in helper.ts, and both are exported, so each keeps its bare name as its symbol; two generic classes or interfaces may not share one symbol, because an instantiation is named after its template ``
   (NL3013), and across two packages in NL3009's words. Nothing about the two
   declarations is visible at a call, so left unreported the second layout would
