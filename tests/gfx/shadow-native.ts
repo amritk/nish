@@ -10,7 +10,9 @@
 //              has changed size
 //   --clear    no shader at all: each frame clears the window to a grey
 //   --scaled   `dynamicResolution` on, at half size for good: the counts line
-//              ends in the scale the last frame ran at, which is 1
+//              ends in `frameScale()` as each frame's draw hook read it, which
+//              is what the frame before left, and as its post hook did, then
+//              in the scale the last frame ran at, which is 1
 //   --unknown  no window: `runApp`'s answers for settings it refuses
 //
 // A page module may not print or read argv, so this entry is apart from the
@@ -45,6 +47,32 @@ const drawResized = (alpha: f64): void => {
   GFX_FRAMEBUFFER_RESIZE[1] = HEIGHT
 }
 
+/** `frameScale()` as each hook of a `--scaled` run read it, in order. */
+const SCALES = new Float64Array(6)
+/** How many of `SCALES` are read. */
+const READ = new Int32Array(1)
+
+/** Keeps the scale the hook that calls it reads. */
+const readScale = (): void => {
+  const at: i32 = READ[0]
+  if (at >= 0 && at < SCALES.length) {
+    SCALES[at] = frameScale()
+    READ[0] = at + 1
+  }
+}
+
+/** `shadowDraw`, and the scale the frame before left. */
+const drawScaled = (alpha: f64): void => {
+  readScale()
+  shadowDraw(alpha)
+}
+
+/** `shadowPost`, and the scale this frame is drawn at. */
+const postScaled = (alpha: f64): void => {
+  readScale()
+  shadowPost(alpha)
+}
+
 /** Clears the window and draws nothing into it. */
 const clearOnly = (alpha: f64): void => {
   gfxPass(GFX_TARGET_WINDOW, GFX_LOAD_CLEAR, 0.5, 0.5, 0.5, 1.0)
@@ -76,15 +104,17 @@ export const main = (): i32 => {
     console.log(shadowUnknown())
     return 0
   }
-  const app = new App(how === "--resized" ? drawResized : how === "--clear" ? drawNothing : shadowDraw)
+  const resized: boolean = how === "--resized"
+  const scales: boolean = how === "--scaled"
+  const app = new App(resized ? drawResized : scales ? drawScaled : how === "--clear" ? drawNothing : shadowDraw)
   app.offscreen = true
-  app.width = how === "--resized" ? WIDTH / 2 : WIDTH
+  app.width = resized ? WIDTH / 2 : WIDTH
   app.height = HEIGHT
-  app.frames = how === "--long" ? 600 : how === "--resized" ? 4 : 3
+  app.frames = how === "--long" ? 600 : resized ? 4 : 3
   app.windowDepth = shadowDepth()
   app.windowSamples = shadowSamples()
   app.windowSrgb = window !== 0
-  if (how === "--scaled") {
+  if (scales) {
     app.dynamicResolution = true
     app.minScale = 0.5
     app.maxScale = 0.5
@@ -92,14 +122,21 @@ export const main = (): i32 => {
   app.post = clearOnly
   if (how !== "--clear") {
     app.setup = shadowSetup
-    app.post = shadowPost
+    app.post = scales ? postScaled : shadowPost
   }
   const status = runApp(app)
   if (status !== 0) {
     return status
   }
-  const scaled: string = how === "--scaled" ? ` scale ${app.scale} ${frameScale()}` : ""
-  const lines: string[] = [`${shadowCounts()}${scaled}`]
+  const counts: string[] = [shadowCounts()]
+  if (scales) {
+    counts.push("scales")
+    for (const scale of SCALES) {
+      counts.push(`${scale}`)
+    }
+    counts.push(`last ${app.scale} ${frameScale()}`)
+  }
+  const lines: string[] = [counts.join(" ")]
   const pixels = app.pixels
   for (let row: i32 = 0; row < ROWS; row++) {
     const cells: string[] = []

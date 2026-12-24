@@ -243,3 +243,9 @@ was chosen, and why, is in
 | Memory, x86-64-v3 | each further 16 | 3.084 MB | 3.083 (3.073 to 3.108) | 3.085 (3.058 to 3.13) | 0.001953 | 4 MB |  |
 | Memory, profile-guided | 16 clients | 5.947 MB | 5.949 (5.938 to 5.996) | 5.934 (5.902 to 6.004) | 0.01563 | 12 MB |  |
 | Memory, profile-guided | each further 16 | 3.083 MB | 3.08 (3.062 to 3.088) | 3.086 (3.061 to 3.121) | 0.005859 | 4 MB |  |
+
+## Rows S6 fills in place of S5
+
+The table names S5 for `encoding`, `garbage`, `first-paint`, `first-frame` and
+`gpu-time`. S5 writes the pass those rows measure and records no figure for
+them: S6 writes their code, and measures S5's commit before its own.
