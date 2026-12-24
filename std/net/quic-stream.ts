@@ -535,10 +535,11 @@ export class QuicStreamPools {
    * Readies the reserve for a packet that could start `need` receive sides:
    * trims it to `hold` buffers, then tops it up to `need`. Takes and gives
    * only when it is outside that window. Never inside an arena scope.
+   * Answers `false` when a pool refused a buffer it gave.
    * @internal Read in quic-stream.ts outside the class.
    */
-  prime(need: i32): void {
-    this.drain(this.hold)
+  prime(need: i32): boolean {
+    let taken: boolean = this.drain(this.hold)
     const data: u8[][] = this.readyData
     const bits: u8[][] = this.readyBits
     // The two lists are made the same length and `ready` never leaves `0..length`, so the bounds
@@ -549,8 +550,8 @@ export class QuicStreamPools {
       const buf: u8[] = this.data.take()
       const have: u8[] = this.bits.take()
       if (ready >= toI32(data.length) || ready >= toI32(bits.length)) {
-        this.data.give(buf, QUIC_STREAM_NO_BYTES)
-        this.bits.give(have, QUIC_STREAM_NO_BYTES)
+        taken = this.data.give(buf, QUIC_STREAM_NO_BYTES) && taken
+        taken = this.bits.give(have, QUIC_STREAM_NO_BYTES) && taken
         break
       }
       data[ready] = buf
@@ -559,13 +560,16 @@ export class QuicStreamPools {
       this.ready = ready
     }
     this.fit()
+    return taken
   }
 
   /**
    * Gives the reserve's buffers past the first `most` back to the pools, each already zeroed by `keep`. Never inside an arena scope.
+   * Answers `false` when a pool refused one: that buffer is dropped, and the rest still go back.
    * @internal Read in quic-stream.ts outside the class.
    */
-  drain(most: i32): void {
+  drain(most: i32): boolean {
+    let taken: boolean = true
     const data: u8[][] = this.readyData
     const bits: u8[][] = this.readyBits
     // `ready` never leaves `1..length` while the reserve holds a buffer, so the bounds below stop
@@ -577,11 +581,12 @@ export class QuicStreamPools {
       const have: u8[] = bits[at]
       data[at] = this.none
       bits[at] = this.none
-      this.data.give(buf, QUIC_STREAM_NO_BYTES)
-      this.bits.give(have, QUIC_STREAM_NO_BYTES)
+      taken = this.data.give(buf, QUIC_STREAM_NO_BYTES) && taken
+      taken = this.bits.give(have, QUIC_STREAM_NO_BYTES) && taken
       ready = at
       this.ready = ready
     }
+    return taken
   }
 
   /**
@@ -1133,8 +1138,6 @@ export class QuicStreams {
   pools: QuicStreamPools | null = null
   /** The empty array a side holds while it has no buffer borrowed. */
   private none: u8[]
-  /** How many receive sides hold a buffer now: the rest are what a packet could start. */
-  private recvLent: i32 = 0
   /**
    * The configured limits on the client's streams at once and this side's own.
    * @internal Read by http3.ts.
@@ -1205,10 +1208,14 @@ export class QuicStreams {
   private readyLeft: i32 = 0
   /** The new bytes the stream at the front of `ready` may still send before the others get their turn. */
   private readyTurn: i32 = 0
+  /** How many receive sides hold a buffer now: the rest are what a packet could start. */
+  private recvLent: i32 = 0
   /** Whether the last `putNextChunk` carried the FIN, for the packet's record. */
   lastFin: boolean = false
   /** Whether some stream may owe a control frame, so `putNextControl` looks at the slots at all. */
   private streamOwes: boolean = false
+  /** Whether a pool refused a buffer this table gave back: `locate` fails every stream frame from then on. */
+  private misgiven: boolean = false
   /** What the connection owes: MAX_DATA, DATA_BLOCKED, MAX_STREAMS and STREAMS_BLOCKED of each type. */
   private maxDataOwed: boolean = false
   private dataBlockedOwed: boolean = false
@@ -1296,8 +1303,8 @@ export class QuicStreams {
       return null
     }
     const made: QuicStreamPools = new QuicStreamPools(this.bufferSize, count, 1)
-    made.prime(made.data.ceiling)
-    made.drain(QUIC_STREAM_NO_BYTES)
+    this.noteGive(made.prime(made.data.ceiling))
+    this.noteGive(made.drain(QUIC_STREAM_NO_BYTES))
     this.pools = made
     return made
   }
@@ -1325,22 +1332,33 @@ export class QuicStreams {
       // `recvLent` counts slots, so it lies in `0..slots.length` and the difference is exact.
       const idle: i32 = quicStreamSub(toI32(this.slots.length), this.recvLent)
       const most: i32 = (bytes > 0 ? bytes : QUIC_STREAM_NO_BYTES) / 3 + 1
-      pools.prime(idle < most ? idle : most)
+      this.noteGive(pools.prime(idle < most ? idle : most))
     }
   }
 
-  /** Gives every slot's borrowed buffers back, each with its used extent zeroed. */
+  /** Keeps a give-back a pool refused (`taken` is `false`), for `locate` to fail the connection on. */
+  private noteGive(taken: boolean): void {
+    if (!taken) {
+      this.misgiven = true
+    }
+  }
+
+  /**
+   * Gives every slot's borrowed buffers back, each with its used extent
+   * zeroed. If a pool refuses one, the next frame for a stream fails the
+   * connection with INTERNAL_ERROR.
+   */
   giveBack(): void {
     const pools: QuicStreamPools | null = this.pools
     if (pools !== null) {
-      pools.drain(pools.hold)
+      this.noteGive(pools.drain(pools.hold))
     }
     for (const stream of this.slots) {
       this.giveRecv(stream)
       this.giveSend(stream)
     }
     if (pools !== null) {
-      pools.drain(QUIC_STREAM_NO_BYTES)
+      this.noteGive(pools.drain(QUIC_STREAM_NO_BYTES))
     }
   }
 
@@ -1427,9 +1445,11 @@ export class QuicStreams {
   /**
    * Frees every slot and puts every counter back, for a connection slot
    * reused for another peer. Every buffer a stream still held goes back to
-   * its pool first.
+   * its pool first; a pool that refuses one fails the next connection, as
+   * `giveBack` says.
    */
   reset(): void {
+    this.misgiven = false
     this.giveBack()
     for (const stream of this.slots) {
       stream.id = -1
@@ -1813,9 +1833,14 @@ export class QuicStreams {
    * finished and is gone, whose frames are ignored; or -2 with `locateError`
    * holding STREAM_LIMIT_ERROR for the peer's stream past the limit, or
    * STREAM_STATE_ERROR for one of this side's that it has not opened or a
-   * unidirectional stream without the half the frame is about (§19.4-§19.13).
+   * unidirectional stream without the half the frame is about (§19.4-§19.13),
+   * or INTERNAL_ERROR once a pool has refused a buffer this table gave back.
    */
   private locate(id: i64, receiving: boolean): i32 {
+    if (this.misgiven) {
+      this.locateError = QUIC_ERROR_INTERNAL
+      return -2
+    }
     if (quicStreamIsUni(id) && quicStreamIsLocal(id) === receiving) {
       this.locateError = QUIC_ERROR_STREAM_STATE
       return -2
@@ -2307,7 +2332,7 @@ export class QuicStreams {
       // buffer always has room in it.
       const pools: QuicStreamPools | null = this.pools
       if (pools !== null) {
-        pools.drain(pools.hold)
+        this.noteGive(pools.drain(pools.hold))
       }
       this.giveRecv(stream)
       this.release(k)

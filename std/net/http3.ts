@@ -860,7 +860,7 @@ export class Http3Connection {
    * still borrowed given back. It allocates nothing.
    */
   restart(): void {
-    this.giveBack()
+    const taken: boolean = this.giveBack()
     this.slotId.fill(H3_NONE)
     this.flags.fill(H3_ZERO)
     this.headLen.fill(H3_ZERO)
@@ -909,7 +909,7 @@ export class Http3Connection {
     this.resetCredit = this.config.resetBudget
     this.settingsSeen = false
     this.resetByPeer = false
-    if (this.fault.length > 0) {
+    if (!taken || this.fault.length > 0) {
       this.fail(H3_INTERNAL_ERROR)
     }
   }
@@ -1085,8 +1085,8 @@ export class Http3Connection {
     // The last H3_DATA window ends here. A body read chunk by chunk keeps the
     // one buffer; any other event, H3_NEED_MORE among them, gives it back.
     const event: i32 = this.nextEvent()
-    if (event !== H3_DATA) {
-      this.giveData()
+    if (event !== H3_DATA && !this.giveData()) {
+      return this.fail(H3_INTERNAL_ERROR)
     }
     return event
   }
@@ -1105,9 +1105,12 @@ export class Http3Connection {
     if (data.size !== this.config.bodyChunk || section.size !== this.config.maxFieldSectionSize) {
       return
     }
-    this.giveBack()
+    const taken: boolean = this.giveBack()
     this.dataPool = data
     this.sectionPool = section
+    if (!taken) {
+      this.fail(H3_INTERNAL_ERROR)
+    }
   }
 
   /**
@@ -1116,14 +1119,19 @@ export class Http3Connection {
    * @internal Called by `http3-server.ts` when it frees a slot or has stopped; not for callers.
    */
   release(): void {
+    if (!this.giveBack()) {
+      this.fail(H3_INTERNAL_ERROR)
+    }
     this.quic.release()
-    this.giveBack()
   }
 
-  /** Gives back `data` and `section` if either is borrowed: the connection holds no pooled buffer after it. */
-  private giveBack(): void {
-    this.giveData()
-    this.giveSection(H3_ZERO)
+  /**
+   * Gives back `data` and `section` if either is borrowed: the connection
+   * holds no pooled buffer after it. Answers whether the pools took both.
+   */
+  private giveBack(): boolean {
+    const data: boolean = this.giveData()
+    return this.giveSection(H3_ZERO) && data
   }
 
   /** `data`, borrowed from `dataPool` first if it is not already. */
@@ -1135,13 +1143,12 @@ export class Http3Connection {
     return this.data
   }
 
-  /** Gives `data` back to `dataPool`, zeroed as far as reads wrote, if it is borrowed. */
-  private giveData(): void {
-    if (this.data.length > 0) {
-      this.dataPool.give(this.data, this.dataUsed)
-      this.data = this.none
-      this.dataUsed = 0
-    }
+  /** Gives `data` back to `dataPool`, zeroed as far as reads wrote, if it is borrowed; `false` when the pool refuses it. */
+  private giveData(): boolean {
+    const taken: boolean = this.data.length === 0 || this.dataPool.give(this.data, this.dataUsed)
+    this.data = this.none
+    this.dataUsed = 0
+    return taken
   }
 
   /** Reads up to `want` bytes of stream `id` into the start of `data`, borrowed for it: `streamRead`'s answer. */
@@ -1161,12 +1168,11 @@ export class Http3Connection {
     return this.section
   }
 
-  /** Gives `section` back to `sectionPool`, zeroed over `[0, used)`, if it is borrowed. */
-  private giveSection(used: i32): void {
-    if (this.section.length > 0) {
-      this.sectionPool.give(this.section, used)
-      this.section = this.none
-    }
+  /** Gives `section` back to `sectionPool`, zeroed over `[0, used)`, if it is borrowed; `false` when the pool refuses it. */
+  private giveSection(used: i32): boolean {
+    const taken: boolean = this.section.length === 0 || this.sectionPool.give(this.section, used)
+    this.section = this.none
+    return taken
   }
 
   /** `next`'s work: everything but the lending of `data` around it. */
@@ -2157,19 +2163,21 @@ export class Http3Connection {
         const length: i32 = toI32(left)
         const n: i32 = this.quic.streamRead(id, this.borrowSection(), H3_ZERO, length)
         if (n < 0) {
-          this.giveSection(H3_ZERO)
-          return this.ended(k, id, n, stream.resetCode)
+          return this.giveSection(H3_ZERO)
+            ? this.ended(k, id, n, stream.resetCode)
+            : this.fail(H3_INTERNAL_ERROR)
         }
         if (n !== length) {
-          this.giveSection(n)
-          return this.writable(k, id)
+          return this.giveSection(n) ? this.writable(k, id) : this.fail(H3_INTERNAL_ERROR)
         }
         if (k < toI32(this.frameLeft.length)) {
           this.frameLeft[k] = -1 // always: nothing resizes the table
         }
         // `fieldSection` copies what it keeps into `fields`: the section is not read after it.
         const event: i32 = this.fieldSection(k, id, length)
-        this.giveSection(length)
+        if (!this.giveSection(length)) {
+          return this.fail(H3_INTERNAL_ERROR)
+        }
         if (event !== H3_NEED_MORE) {
           return event
         }

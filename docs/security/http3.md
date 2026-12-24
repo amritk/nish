@@ -656,7 +656,10 @@ QUIC stream buffers under them are lent and zeroed the same way (QUIC-3 in
 [quic.md](quic.md)). The fill is `give`'s and not `giveSecret`'s `secureZero`:
 a later borrower reads the buffer, so the fill is no dead store `-O2` may drop,
 and `secureZero` clears all 16,384 bytes where the fill costs the bytes the
-request wrote; before pooling, neither buffer was wiped at all.
+request wrote; before pooling, neither buffer was wiped at all. A give the pool
+refuses (it answers `false` and keeps nothing) fails the connection with
+`H3_INTERNAL_ERROR`; only a caller that shares the pools and gives back a
+buffer it did not borrow reaches that (`tests/link/net_buffer_pool_misgiven`).
 
 `WebTransportSession.data` is `h3.data` itself during a `WT_STREAM_DATA`
 event, not a copy, so it is lent and given back with it and is valid only

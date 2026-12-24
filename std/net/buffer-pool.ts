@@ -7,7 +7,10 @@
  *     // when a connection first needs room:
  *     const out: u8[] = pool.take();
  *     // ... write out[0 .. used) and send it ...
- *     pool.giveSecret(out, used); // or pool.give(out, used) for bytes that were never secret
+ *     // or pool.give(out, used) for bytes that were never secret
+ *     if (!pool.giveSecret(out, used)) {
+ *       // not this pool's buffer: close the connection that held it
+ *     }
  *
  * **The shape of `Http1OutputPool`.** It has the shape of
  * `nish/net/http1-server`'s `Http1OutputPool` (`take`, `give`, `made`, a
@@ -24,9 +27,10 @@
  *   buffer it wrote, and `give` zeroes `[0, used)` before the buffer goes on
  *   the free list, so nothing one connection wrote is readable by the next one
  *   to take it. The cost follows the bytes moved, not the buffer's size.
- * - **Misuse panics.** A buffer of the wrong length, a `used` outside the
- *   buffer, or a give-back with nothing lent is a borrower's bug, and each
- *   panics with the pool's name rather than corrupting the free list quietly.
+ * - **Misuse is refused.** A buffer of the wrong length, a `used` outside the
+ *   buffer, or a give-back with nothing lent is a borrower's bug. `give` and
+ *   `giveSecret` answer `false` for each and keep nothing, so the free list
+ *   stays whole and the borrower reports its own mistake.
  *
  * **It never shrinks.** The pool grows to its high-water mark: after warm-up a
  * `take` pops the free list and a `give` pushes onto capacity it already has,
@@ -52,13 +56,13 @@ export class BufferPool {
    */
   free: u8[][]
   /**
-   * Names the pool in every panic, so a leak or a stray buffer says whose it is.
-   * @internal Read by `bufferPoolCheckGive` in this module to name the pool in its panics.
+   * Names the pool in the panic `take` ends in, so a leak says whose it is.
+   * @internal Read by `take` in this module to name the pool in its panic.
    */
   name: string
   /**
    * The length of every buffer the pool makes and takes back.
-   * @internal Read by `bufferPoolCheckGive` here, and by std/net/http3-server.ts,
+   * @internal Read by `bufferPoolTakesBack` here, and by std/net/http3-server.ts,
    * std/net/http3.ts and std/net/quic-stream.ts to know how much room a borrowed buffer has.
    */
   size: i32 = 0
@@ -72,12 +76,12 @@ export class BufferPool {
 
   /**
    * An empty pool: it makes nothing until the first `take`. `name` is what
-   * its panics print (the owner's type and field reads best,
+   * `take`'s panic prints (the owner's type and field reads best,
    * `"Http2TlsServer.output"`). A `size` of 0 lends empty buffers. A
    * `ceiling` at or below 0, or a `size` below 0, lends none: every
    * `tryTake` answers `null`, and `take` panics as it does at the ceiling.
    *
-   * @param name the label every panic of this pool prints, to say whose buffer leaked
+   * @param name the label `take`'s panic prints, to say whose buffer leaked
    * @param size how many bytes each buffer holds, the same for every buffer the pool lends
    * @param ceiling the most buffers the pool may ever make, sized to what every slot holding one at once would need
    */
@@ -143,16 +147,21 @@ export class BufferPool {
    * nothing about bytes past it. For bytes that were never secret; a buffer
    * that held plaintext or keys under TLS goes back through `giveSecret`.
    *
-   * Panics when `buf` is not `size` bytes, when `used` is outside
-   * `0 .. size`, or when nothing is lent.
+   * Answers `false` when `buf` is not `size` bytes, when `used` is outside
+   * `0 .. size`, or when nothing is lent. The pool then keeps nothing and
+   * `buf` is as it was.
    *
    * @param buf the buffer `take` lent, which the pool owns again once this returns
    * @param used how many bytes from the start of `buf` the borrower wrote, the extent that gets zeroed
+   * @returns `true` when the pool took `buf` back, `false` when it refused it: the borrower's bug, to report
    */
-  give(buf: u8[], used: i32): void {
-    bufferPoolCheckGive(this, buf, used)
+  give(buf: u8[], used: i32): boolean {
+    if (!bufferPoolTakesBack(this, buf, used)) {
+      return false
+    }
     buf.fill(0, 0, used)
     this.free.push(buf)
+    return true
   }
 
   /**
@@ -162,17 +171,24 @@ export class BufferPool {
    * clears a whole array, so this zeroes all `size` bytes whenever `used` is
    * above 0, and costs nothing for a buffer that was never written.
    *
-   * Panics as `give` does.
+   * Answers `false` as `give` does, and the pool keeps nothing. The buffer is
+   * still wiped unless `used` is 0, because the borrower is done with it and
+   * said that it holds secrets.
    *
    * @param buf the buffer `take` lent, which held secret bytes and which the pool owns again once this returns
-   * @param used how many bytes from the start of `buf` the borrower wrote; above 0, the whole buffer is wiped
+   * @param used how many bytes from the start of `buf` the borrower wrote; unless it is 0, the whole buffer is wiped
+   * @returns `true` when the pool took `buf` back, `false` when it refused it: the borrower's bug, to report
    */
-  giveSecret(buf: u8[], used: i32): void {
-    bufferPoolCheckGive(this, buf, used)
-    if (used > 0) {
+  giveSecret(buf: u8[], used: i32): boolean {
+    // Before the test, so a refused buffer is wiped too.
+    if (used !== 0) {
       secureZero(buf)
     }
+    if (!bufferPoolTakesBack(this, buf, used)) {
+      return false
+    }
     this.free.push(buf)
+    return true
   }
 
   /**
@@ -186,18 +202,6 @@ export class BufferPool {
   }
 }
 
-/** Panics unless `buf` and `used` are a give-back `pool` can take: the borrower's mistake, named. */
-const bufferPoolCheckGive = (pool: BufferPool, buf: u8[], used: i32): void => {
-  const length: i32 = toI32(buf.length)
-  if (length !== pool.size) {
-    panic(
-      `BufferPool ${pool.name}: a buffer of ${length} bytes was given back to a pool of ${pool.size}-byte buffers`
-    )
-  }
-  if (used < 0 || used > pool.size) {
-    panic(`BufferPool ${pool.name}: a used extent of ${used} bytes is outside 0 to ${pool.size}`)
-  }
-  if (pool.lent() === 0) {
-    panic(`BufferPool ${pool.name}: a buffer was given back with none lent`)
-  }
-}
+/** Whether `buf` and `used` are a give-back `pool` can take: its own length, an extent inside it, and one lent. */
+const bufferPoolTakesBack = (pool: BufferPool, buf: u8[], used: i32): boolean =>
+  toI32(buf.length) === pool.size && used >= 0 && used <= pool.size && pool.lent() > 0

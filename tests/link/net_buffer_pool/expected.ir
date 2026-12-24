@@ -1,2 +1,2 @@
-define void @nish.BufferPool.giveSecret(
+define noundef zeroext i1 @nish.BufferPool.giveSecret(
 call void @nish_wipe(%struct.nish_array* %buf)

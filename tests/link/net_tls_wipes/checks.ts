@@ -567,15 +567,14 @@ const slotClose = (t: Suite): void => {
   netClose(loop);
 };
 
-/** How many bytes of what `pool` lends are not zero, taken and given straight back; -1 when it would have to make one. */
+/** How many bytes of what `pool` lends are not zero, taken and given straight back; -1 when it would have to make one or refuses it back. */
 const lentHeld = (pool: BufferPool): i32 => {
   if (pool.made !== 1 || pool.lent() !== 0) {
     return -1;
   }
   const buf: u8[] = pool.take();
   const held: i32 = bytesHeld(buf);
-  pool.give(buf, ZERO);
-  return held;
+  return pool.give(buf, ZERO) ? held : -1;
 };
 
 /**

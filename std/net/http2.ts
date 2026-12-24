@@ -166,6 +166,7 @@ import {
   H2_FRAME_SETTINGS,
   H2_FRAME_SIZE_ERROR,
   H2_FRAME_WINDOW_UPDATE,
+  H2_INTERNAL_ERROR,
   H2_MAX_FRAME_LIMIT,
   H2_MAX_WINDOW,
   H2_NO_ERROR,
@@ -788,11 +789,13 @@ export class Http2Connection {
    * Puts the connection back as the constructor left it, for the next peer:
    * every stream closed, both HPACK tables empty, every buffer given back,
    * and the server's SETTINGS owed again. It allocates nothing, which is what
-   * lets a carrier reuse one connection per slot (WP34 N9).
+   * lets a carrier reuse one connection per slot (WP34 N9). A pool that
+   * refuses a buffer fails the new connection at once with H2_INTERNAL_ERROR.
    */
   restart(): void {
     const config: Http2Config = this.config
     // Gives every buffer back and zeroes the cursors over them.
+    const taken: boolean = this.giveAll()
     this.drop()
     this.blockEndStream = false
     this.blockError = 0
@@ -838,6 +841,9 @@ export class Http2Connection {
     this.localInitialWindow = toI64(config.initialWindowSize) > big ? toI64(config.initialWindowSize) : big
     this.recvWindow = toI64(config.connectionWindowSize)
     this.prefaceOwed = true
+    if (!taken) {
+      this.fail(H2_INTERNAL_ERROR)
+    }
   }
 
   // ---- The clock ----------------------------------------------------------------
@@ -956,40 +962,50 @@ export class Http2Connection {
     }
   }
 
-  /** Gives `input` back, zeroing what was written into it; ends the last H2_DATA's window. */
-  private giveInput(): void {
-    if (this.input.length > 0) {
-      this.lender().input.give(this.input, this.inputUsed)
-      this.input = this.empty
-    }
+  /**
+   * Gives `input` back, zeroing what was written into it; ends the last
+   * H2_DATA's window. Answers `false` when the pool refuses it.
+   */
+  private giveInput(): boolean {
+    const taken: boolean = this.input.length === 0 || this.lender().input.give(this.input, this.inputUsed)
+    this.input = this.empty
     this.inputStart = 0
     this.inputEnd = 0
     this.inputUsed = 0
     this.data = this.empty
     this.dataStart = 0
     this.dataLength = 0
+    return taken
   }
 
-  /** Gives `output` back, zeroing what was written into it, sent or not. */
-  private giveOutput(): void {
-    if (this.output.length > 0) {
-      this.lender().output.give(this.output, this.outputUsed)
-      this.output = this.empty
-    }
+  /**
+   * Gives `output` back, zeroing what was written into it, sent or not.
+   * Answers `false` when the pool refuses it.
+   */
+  private giveOutput(): boolean {
+    const taken: boolean = this.output.length === 0 || this.lender().output.give(this.output, this.outputUsed)
+    this.output = this.empty
     this.outputStart = 0
     this.outputEnd = 0
     this.outputUsed = 0
     this.lastDataOn = 0
+    return taken
   }
 
-  /** Gives `block` back, zeroing what was gathered into it. */
-  private giveBlock(): void {
-    if (this.block.length > 0) {
-      this.lender().block.give(this.block, this.blockUsed)
-      this.block = this.empty
-    }
+  /** Gives `block` back, zeroing what was gathered into it. Answers `false` when the pool refuses it. */
+  private giveBlock(): boolean {
+    const taken: boolean = this.block.length === 0 || this.lender().block.give(this.block, this.blockUsed)
+    this.block = this.empty
     this.blockLength = 0
     this.blockUsed = 0
+    return taken
+  }
+
+  /** Gives back all three buffers, read or sent or not. Answers `false` when a pool refuses one; the others still go back. */
+  private giveAll(): boolean {
+    const input: boolean = this.giveInput()
+    const output: boolean = this.giveOutput()
+    return this.giveBlock() && input && output
   }
 
   /**
@@ -997,30 +1013,32 @@ export class Http2Connection {
    * input once all of it is read, which ends the last H2_DATA's window; the
    * output once all of it is sent; the header block while none is open. A
    * carrier calls it once the program is done with the last event, so a
-   * connection waiting on its peer holds no buffer.
+   * connection waiting on its peer holds no buffer. A buffer its pool
+   * refuses fails the connection with H2_INTERNAL_ERROR.
    */
   rest(): void {
-    if (this.inputEnd === this.inputStart) {
-      this.giveInput()
-    }
-    if (this.outputEnd === this.outputStart) {
-      this.giveOutput()
-    }
-    if (this.blockStream === 0) {
-      this.giveBlock()
+    const input: boolean = this.inputEnd !== this.inputStart || this.giveInput()
+    const output: boolean = this.outputEnd !== this.outputStart || this.giveOutput()
+    const block: boolean = this.blockStream !== 0 || this.giveBlock()
+    if (!input || !output || !block) {
+      this.fail(H2_INTERNAL_ERROR)
     }
   }
 
   /**
    * Ends the connection where it stands, for a carrier that closes it: every
    * buffer is given back, zeroed, with what was unread or unsent, the header
-   * blocks kept to repeat are emptied, and the connection answers H2_ERROR until `restart`. `errorCode` is left as it was.
+   * blocks kept to repeat are emptied, and the connection answers H2_ERROR
+   * until `restart`. `errorCode` is left as it was, unless a pool refuses a
+   * buffer of a connection that had not failed, which makes it
+   * H2_INTERNAL_ERROR.
    */
   drop(): void {
-    this.giveInput()
-    this.giveOutput()
+    // Set here rather than through `fail`, which borrows an output for its GOAWAY.
+    if (!this.giveAll() && this.state !== H2_STATE_FAILED) {
+      this.errorCode = toI64(H2_INTERNAL_ERROR)
+    }
     this.blockStream = 0
-    this.giveBlock()
     this.headBlock.cut(toU32(0))
     this.trailerBlock.cut(toU32(0))
     this.prefaceOwed = false
@@ -1109,6 +1127,7 @@ export class Http2Connection {
 
   /**
    * Marks the first `n` bytes of the output sent; once all of it is, the output goes back to its pool.
+   * A pool that refuses it fails the connection with `H2_INTERNAL_ERROR`.
    *
    * @param n how many bytes of `output[outputStart .. outputEnd)` were sent; more than that counts as all
    */
@@ -1118,8 +1137,8 @@ export class Http2Connection {
     // The connection keeps `0 <= outputStart <= outputEnd`, and the i64 sum below cannot wrap.
     const pending: i32 = start >= 0 && end >= 0 ? end - start : 0
     this.outputStart = toI32(toI64(start) + toI64(n < pending ? n : pending))
-    if (this.outputStart === this.outputEnd) {
-      this.giveOutput()
+    if (this.outputStart === this.outputEnd && !this.giveOutput()) {
+      this.fail(H2_INTERNAL_ERROR)
     }
   }
 
@@ -1665,7 +1684,9 @@ export class Http2Connection {
     this.fields.clear()
     const decoded: i32 = this.decoder.decode(this.block, H2_ZERO, this.blockLength)
     // The decoder copied every field out, so the block goes back before the request is read.
-    this.giveBlock()
+    if (!this.giveBlock()) {
+      return this.fail(H2_INTERNAL_ERROR)
+    }
     if (decoded < 0) {
       // A block past the decoder's copy budget is valid HPACK used as a lever, not a broken one (§10.5).
       return this.fail(decoded === HPACK_ERR_COPY_BUDGET ? H2_ENHANCE_YOUR_CALM : H2_COMPRESSION_ERROR)
