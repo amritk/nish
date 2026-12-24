@@ -99,8 +99,8 @@ declare `Node` would share one layout. `declaredStructs` and
 `rejectInstantiatedStructClashes` (`src/driver/compilation.ts`) refuse that (NL3028
 for a declared class or interface, NL3013 for a generic class's instantiation),
 `rejectCollectionsClash` refuses a module's own `Map` or `Set` beside the global
-one for the same reason (NL3030), and a class cannot be renamed on import because "the type name is part
-of the ABI" (`src/checker/checker.ts`, `tests/link/class_import_rename`).
+one for the same reason (NL3030), and until S3e a class could not be renamed on import because "the type
+name is part of the ABI" (`src/checker/checker.ts`, `tests/link/class_import_rename`).
 wp21-packages.md §9c left this deliberately.
 
 **The C surface is the root package's exports.** `externalFunctions`
@@ -414,7 +414,7 @@ Re-checked against `936ba0b1`, `main` after S1. `src/` has 137 files.
 | `--emit-header` (`src/interop/header.ts`, `src/interop/abi.ts`) | `cType` spells a class parameter `struct ${cStructName(nameOf(t))} *` (`src/interop/abi.ts:546`), and `structDefinitions` (`src/interop/header.ts:113`) declares **every** class of every module but a `declare class`, with `cStructName(info.name)` (`:140`, `:148`). It does not look at signatures: built with the seed, a private `class Hidden` used only by a private function still gave `struct Hidden;` and `struct Hidden {`. `cStructName` already spells any name with a `$`, an instantiation's, as `nish_gen_<name>` with the separators collapsed (`src/interop/abi.ts:628`) | C has one struct namespace, and two private `Node`s would both print `struct Node`. So the header spells a struct by `cStructName` of its symbol: a bare symbol stays bare, a qualified one becomes a `nish_gen_` name the way an instantiation's does, and no build flag changes whether a program compiles |
 | `--emit-dts` and N-API (`src/interop/dts.ts`, `src/interop/napi.ts`) | Neither reads `info.name`. A class reaches them only as text: `tsKeyword` gives a struct `nameOf(t)` (`src/interop/abi.ts:785`), which `tsSignatureLine` (`:766`) writes into a `.d.ts` comment and into N-API's "not bridged" list. N-API has no reader for a class, so a function that takes one is not bridged | These print the source name; no symbol reaches them |
 | Typed JSON (`src/features/json/typed.ts`, `jsonRouteCallees`, `src/features/json/emit.ts`) | Messages name the type; the decoder's reach set is keyed by name | The reach set keys on the struct, messages keep the source name |
-| Renaming a class on import (`src/checker/checker.ts:1974`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own |
+| Renaming a class on import (`src/checker/checker.ts:1974`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own (S3e, built) |
 
 **Size.** 40 files call `typeName(` (441 sites) and 29 look a struct up by
 name; 50 files do one or the other, 56 counting those that spell `%struct.`.
@@ -576,6 +576,25 @@ S3a, and on S3d, which moves the lookups that find a struct by its exported
 name. A language change of its own, with LANGUAGE.md, AI.md and the guide's
 "cannot be renamed on import". Release note: `feat(checker): a class or interface may be renamed on import`.
 
+*As built:*
+
+- **The refusal is gone and its number, NL2120, is retired**
+  (`tests/wordings/unreachable.txt`). `bindStructImport` binds the struct under
+  the local name only, so the declared name is unbound, or the module's own.
+- **A provisional type is spelled from the exported name.** Signatures are
+  collected before imports are bound, so `resolveReference`
+  (`src/checker/annotations.ts`) names an imported type before its struct is
+  bound. It used the local name, which was the symbol only while the two were
+  one. It now uses the import's `importedName`, the symbol an exported class
+  always has.
+- **The structs are not bound before pass 1**, which the plan had proposed. A
+  struct bound that early would make a renamed interface usable in the
+  `implements` clause of a non-generic class, where an interface imported under
+  its own name is refused (NL2079). A renamed import now behaves in pass 1 as
+  one that is not renamed (`iface_import_rename_implements`).
+- **No by-name lookup was added or moved.** S3d's list in the `class-private`
+  section of `tests/run.js` is unchanged.
+
 ## 8. Stages
 
 | | Stage | Status |
@@ -586,7 +605,7 @@ name. A language change of its own, with LANGUAGE.md, AI.md and the guide's
 | S3b | Structs spelled by their symbol in the IR (§7b) | Built (#3543) |
 | S3c | Member symbols spelled from their owner's symbol (§7b) | Built |
 | S3d | A clashing private class or interface qualified by its module (§7b) | Built |
-| S3e | A class or interface renamed on import (§7b) | Proposed |
+| S3e | A class or interface renamed on import (§7b) | Built |
 
 Order: S3a, S3b, S3c, S3d, S3e. S3e's refusal needs only S3a, but its by-name
 lookups are S3d's to move.

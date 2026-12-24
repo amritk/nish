@@ -2618,9 +2618,8 @@ program twice, with one golden between them.
   generic class's instantiation, which the exporter instantiates even when an
   importer asks first (`alias_export_generic`), a chain of aliases across
   modules resolves by need (`alias_export_chain`: `Table` is `Line[]`, `Line`
-  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and unlike a
-  class an alias may be renamed on import — `import { Conn as Handle }` —
-  because it has no symbol for its name to be part of (`alias_export_rename`).
+  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and an alias may
+  be renamed on import — `import { Conn as Handle }` (`alias_export_rename`).
   Nothing is emitted in either module, so the importer's IR is
   byte-identical to the same program with every alias written out
   (`alias_export_ir` and `alias_export_ir_local`, whose `.ll` goldens are the
@@ -2861,9 +2860,8 @@ and their `.ll` goldens are byte-identical files.
   `kinds.ts` gave it, and a `Kind` crosses a call between the two modules as
   itself (`tests/link/enum_export_uses`). One enum reached along two import
   paths is one type (`enum_export_diamond`), two modules may import each
-  other's enums (`enum_export_cycle`), and unlike a class an enum may be
-  renamed on import — `import { Kind as Level }` — because it has no symbol
-  for its name to be part of (`enum_export_rename`). Nothing is emitted in
+  other's enums (`enum_export_cycle`), and an enum may be renamed on import —
+  `import { Kind as Level }` (`enum_export_rename`). Nothing is emitted in
   either module, so the importer's IR is byte-identical to the same program
   with the enum declared in it (`enum_export_ir` and `enum_export_ir_local`,
   whose `.ll` goldens are the same files).
@@ -3491,10 +3489,24 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   folded into every use site in the importing module exactly as it is in the
   exporting one (`tests/link/const_export`,
   `tests/differential/corpus/const_modules`).
-- Functions may be renamed on import (`as`); classes and interfaces may not,
-  because the type name is part of the ABI (`%struct.Point`,
-  `@Point.constructor`): `` Classes cannot be renamed on import ``
-  (`tests/link/class_import_rename`).
+- Anything a module exports may be renamed on import (`as`), a class or an
+  interface included (`tests/link/class_import_rename`,
+  `tests/link/iface_import_rename`). The local name is a binding of the
+  importing module and nothing more: `import { Point as P }` binds the type
+  `Point`, whose symbols are still `%struct.Point` and `@Point.constructor`.
+  - Two modules that import one class under different names pass its values to
+    each other (`class_import_rename_pair`), and one module may import it under
+    two names, which are one type.
+  - The declared name is not bound by the import. `Point` alone is then an
+    unknown name or type (`class_import_rename_unbound`,
+    `class_import_rename_unbound_type`), or the importing module's own private
+    `Point` when it has one (`class_import_rename_private`), or whatever else
+    the module imports as `Point` (`class_import_rename_swap`).
+  - The local name is held to the rules of any imported name: it may not be one
+    the module declares or already imports (`class_import_rename_taken`,
+    `class_import_rename_twice`).
+  - A diagnostic, a C header and a `.d.ts` name the class as it was declared.
+    `--emit-ts` writes the import with its `as`.
 - Importing a name the module declares but does not export, or does not
   declare at all, is an error with distinct messages
   (`tests/link/not_exported`, `tests/link/unknown_export`); importing the
@@ -4150,10 +4162,10 @@ export const main = (): i32 => {
   is the one a generic function's is: `%struct.Box$i32` and every
   `@Box$i32.*` symbol are defined once, by the module that declares `Box<T>`,
   and `declare`d by every module that holds one (`tests/link/generic_import`,
-  `tests/link/package_generic_import`). Unlike a declared class it may be
-  renamed on import, because the name that crosses the ABI is the template's
-  and not the caller's. Named without its type arguments it is refused in the
-  same words a locally declared template is
+  `tests/link/package_generic_import`). It may be renamed on import, as a
+  declared class may: the name that crosses the ABI is the template's and not
+  the caller's. Named without its type arguments it is refused in the same
+  words a locally declared template is
   (`tests/link/generic_import_no_args`).
 
 ### Generic methods
@@ -11092,8 +11104,9 @@ emit-ts differential holds that subset to the same lines. The reference for each
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
 two spellings are the same type. A module that declares a private `PlainDate` of
 its own keeps it, and `Temporal.PlainDate` is still the library's
-(`tests/link/temporal_global_own_class`). An *exported* one, or any under
-`--no-strict-exports`, does not compile beside the global: the error is that
+(`tests/link/temporal_global_own_class`). An *exported* one that is not
+generic, or any non-generic one under `--no-strict-exports`, does not compile
+beside the global: the error is that
 `PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
 declaration, not the program's, as it does for a program that imports
 `nish/temporal`.

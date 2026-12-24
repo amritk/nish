@@ -1033,9 +1033,8 @@ export const main = (): i32 => {
 - **A generic class or interface may be imported**, and the rule is a generic
   function's: `%struct.Box$i32` and every `@Box$i32.*` symbol are defined once,
   by the module that declares `Box<T>`, and `declare`d by every module that
-  holds one. Unlike a declared class it may be renamed on import, because the
-  name that crosses the ABI is the template's. Named without its type arguments
-  it is `` `Crate` is generic: it must be written with its type arguments ``.
+  holds one. It may be renamed on import, as a declared class may. Named
+  without its type arguments it is `` `Crate` is generic: it must be written with its type arguments ``.
 - **A class or interface may constrain its parameters** — `class Holder<T
   extends Shape>` — by the rules a function's follow: its methods may read
   `this.item.area` through a field of type `T`, and `new Holder<Point>` or an
@@ -2208,8 +2207,9 @@ export const main = (): i32 => {
   `"engines": {"nish": ">=X.Y.Z"}` is above this compiler `` needs a newer
   compiler ``, and a `package.json` that is not JSON names its line and
   column — each with its own `--json` code (`NL3017`–`NL3021`).
-- Functions and enums may be renamed on import; classes and interfaces may
-  not — the type name is part of the ABI.
+- Anything exported may be renamed on import, classes and interfaces included:
+  `import { Point as P }`. Only `P` is bound; `Point` is then free for the
+  module's own private class. Messages, C headers and symbols still say `Point`.
 - Import cycles are allowed; a shared dependency is compiled once.
 - **An exported function name is unique across the whole program**; two
   modules may each keep a *private* function or generic of one name (its

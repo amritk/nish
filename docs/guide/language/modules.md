@@ -73,7 +73,56 @@ import * as geometry from "./geometry";
 export const main = (): i32 => 0;
 ```
 
-Four more rules come from compiling the whole program at once:
+## Renaming an import
+
+`as` gives an import another name in the file that imports it. It works for
+everything a module can export: functions, constants, enums, type aliases,
+classes and interfaces.
+
+<!-- nish:ok -->
+```ts geometry.ts
+// geometry.ts
+export class Point {
+  x: f64;
+  y: f64;
+
+  constructor(x: f64, y: f64) {
+    this.x = x;
+    this.y = y;
+  }
+}
+
+export const width = (from: Point, to: Point): f64 => to.x - from.x;
+```
+
+<!-- nish:ok -->
+```ts main.ts
+// main.ts
+import { Point as Corner, width } from "./geometry";
+
+class Point {
+  label: string;
+
+  constructor(label: string) {
+    this.label = label;
+  }
+}
+
+export const main = (): i32 => {
+  const own = new Point("wide");
+  console.log(`${own.label} ${width(new Corner(1, 2), new Corner(4, 6))}`);
+  return 0;
+};
+```
+
+This prints `wide 3`. `Corner` is `geometry.ts`'s `Point`, so it can be passed
+to `width`. The import binds only `Corner`, which leaves `Point` free for a
+private class of `main.ts`. Error messages and a generated C header call the
+class `Point`, the name it was declared with.
+
+## Names across the program
+
+Three more rules come from compiling the whole program at once:
 
 - **An exported function's name is unique across the program.** A private
   one need not be: two files may each keep their own private `helper`, as
@@ -82,9 +131,6 @@ Four more rules come from compiling the whole program at once:
 - **An exported class or interface name is unique across the program too**,
   your dependencies' included. A private one need not be: see
   [private classes of one name](#private-classes-of-one-name).
-- **Classes and interfaces cannot be renamed on import.** `import { Point as P }`
-  is refused, because the type's name is part of the compiled program; anything
-else, generic classes and interfaces included, can be renamed with `as`.
 - **An exported function cannot be named after a C library function** such as
   `write`, `read`, `free`, `exit`, `strlen`, `sin` or `abs`, nor take a name that
   begins with `_`, `napi_` or `node_api_`. That includes every function C's

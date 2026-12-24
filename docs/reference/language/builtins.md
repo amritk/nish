@@ -362,8 +362,9 @@ emit-ts differential holds that subset to the same lines. The reference for each
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
 two spellings are the same type. A module that declares a private `PlainDate` of
 its own keeps it, and `Temporal.PlainDate` is still the library's
-(`tests/link/temporal_global_own_class`). An *exported* one, or any under
-`--no-strict-exports`, does not compile beside the global: the error is that
+(`tests/link/temporal_global_own_class`). An *exported* one that is not
+generic, or any non-generic one under `--no-strict-exports`, does not compile
+beside the global: the error is that
 `PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
 declaration, not the program's, as it does for a program that imports
 `nish/temporal`.

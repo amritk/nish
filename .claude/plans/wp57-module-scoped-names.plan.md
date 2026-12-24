@@ -1,6 +1,6 @@
 ---
 name: WP57 — module-scoped names
-overview: A struct has a symbol separate from its source name (S3a) and the IR spells structs (S3b) and their members (S3c) by it, and a clashing private class or interface is qualified by its module's path (S3d); what is left is allowing rename on import.
+overview: A struct has a symbol separate from its source name (S3a) and the IR spells structs (S3b) and their members (S3c) by it, a clashing private class or interface is qualified by its module's path (S3d), and a class or interface may be renamed on import (S3e). Every stage is built.
 spec: docs/wp57-module-scoped-names.md
 priority: 40
 issue: 1871
@@ -63,21 +63,21 @@ stages:
     title: WP57 S3e — a class or interface renamed on import
     goal: import { A as B } works for a class or interface, using the symbol the type table now carries.
     verification: node tests/run.js link && node tests/run.js diagnostics && node tests/run.js nish-cli && node tests/nish-cmp.js && node scripts/gen-reference.mjs --check && node docs/check-links.mjs && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead
-    status: pending
+    status: done
     issue: 1982
     todos:
       - id: s3e-rename
         content: Admit rename on import for a class or interface in the import resolution in src/ — see WP57 S3e — a class or interface renamed on import
-        status: pending
+        status: done
       - id: s3e-docs
         content: Turn class_import_rename positive, add the cases the body lists, retire the refusal's code, and update LANGUAGE.md, AI.md and the guide — see WP57 S3e — a class or interface renamed on import
-        status: pending
+        status: done
 ---
 
 # WP57 — module-scoped names
 
 ## Context
-S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`), S3b (structs spelled by their symbol), S3c (members spelled from their owner's symbol) and S3d (a clashing private class or interface qualified by module path) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left is S3e. S3a to S3c move no IR; S3d is the stage users see; S3e runs after it (**Order**, below). Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
+S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`), S3b (structs spelled by their symbol), S3c (members spelled from their owner's symbol), S3d (a clashing private class or interface qualified by module path) and S3e (a class or interface renamed on import) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). S3a to S3c move no IR; S3d and S3e are the stages users see (**Order**, below). Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
 
 ## WP57 S3b — every %struct. spelled from the struct's symbol
 Every `%struct.` speller and `llvmType` reads the symbol, and so does the header's `cStructName`; every message reads the source name. `tsKeyword` stays on `nameOf`, which still gives the symbol (equal to the name until S3d qualifies one); S3d moves it to the source name. About 49 speller files (`info.name`, `nameOf(`, `%struct.`; 44 when the note counted them, recounted 2026-12-21). Depends on S3a. Release note in the note: `refactor(codegen): spell a struct's IR type from its symbol`. Goldens move only if a symbol differs from the name; regenerate and read the diff.
