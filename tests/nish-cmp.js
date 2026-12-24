@@ -3202,6 +3202,7 @@ const EQLINES_TESTING = [
   "tests/link/std_host_byte_ring/main.ts",
   "tests/link/std_host_socket/main.ts",
   "tests/link/std_host_socket_wasm32/main.ts",
+  "tests/link/std_sqlite_expr_depth/main.ts",
   "tests/link/std_text_replace_all/main.ts",
   "tests/link/web_frameworks_entry/main.ts",
   "tests/link/wp68_decimal_heads/main.ts",
