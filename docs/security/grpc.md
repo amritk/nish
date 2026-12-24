@@ -300,8 +300,8 @@ with a test leaf.
 - ghz's 300 Missing calls, one at a time on one connection, are all
   `NotFound` and none is refused: GR-5's pin against a stock client.
 
-The job runs on every push to `main` and on a pull request that changes a
-file the server reads (see `docs/wp10-ci.md`, "Scoped lanes"). These checks
+The job runs on the Release PR and the release, and on a pull request labelled
+`ci:interop` that changes a file the server reads (see `docs/wp10-ci.md`, "Scoped lanes"). These checks
 call no fault path: every framing, content-type and malformed-timeout case is
 pinned by `net_grpc` alone.
 

@@ -12,14 +12,18 @@
 //
 // Some lanes are deferred instead (`pullRequests: false`): the jobs that run
 // one platform's code no other job runs (NEON and the ARMv8 kernels, Apple's
-// detection and the Metal link) and a live server. A pull request runs one
-// only when it changes a path of the lane's `pullRequestPaths`, the code that
-// platform path or that server exchange is in, and otherwise leaves it, with
-// the other platforms' `bootstrap` and `nish-cmp-elision` rows
-// (`rows=native`), to the push to main, the merge queue, the Release PR's
-// dispatched run and the release, which run every lane. `ci:full`,
-// NISH_CI_SCOPE=full, a change to CI itself and a file list this script
+// detection, Windows, the graphics drivers) and a live server. A pull request
+// runs one only when it changes a path of the lane's `pullRequestPaths`, the
+// code that platform path or that server exchange is in, and otherwise leaves
+// it, with the other platforms' `bootstrap` and `nish-cmp-elision` rows
+// (`rows=native`), to the Release PR's dispatched run and the release, which
+// run every lane. `ci:full`, NISH_CI_SCOPE=full and a file list this script
 // cannot read run them on a pull request too.
+//
+// A change to CI itself (`CONTROL`) is no reason to run the compiler's tests.
+// It runs `lint`, the lanes whose own job of ci.yml it changes (`changedJobs`),
+// and, in one `test` shard, the sections of tests/run.js that read those files
+// (`FOCUS`) in place of the suite.
 //
 //   node scripts/ci-scope.mjs                     # in the `scope` job (env below)
 //   node scripts/ci-scope.mjs --files <file>      # a newline-separated path list
@@ -32,17 +36,10 @@
 // GITHUB_TOKEN, PR_NUMBER, PR_LABELS (a JSON array of names) and
 // NISH_CI_SCOPE (the repository variable; `full` turns every lane on). The
 // labels are read again from the API, so re-running a workflow after adding
-// `ci:full` runs everything. Lane names are output names, so they use `_`.
-//
-// One push is not a pull request and still skips: the push to `main` that
-// merging the Release PR makes (`isReleaseMerge`). Its tree is the one the
-// Release PR's dispatched run on `release/next` tested when that branch was up
-// to date with `main`, so when ci-verdict.mjs finds that green run
-// (`findTestedRun`, the question release.yml's `verdict` job asks of the tag)
-// every lane and the suite are off (`reused`). Anything else, an error
-// included, runs everything. That reads GITHUB_REF, GITHUB_SHA,
-// GITHUB_RUN_ATTEMPT and the payload's head commit too, and the token needs
-// `actions: read`.
+// `ci:full` runs everything. GITHUB_SHA, the pull request's merge commit, names
+// the two copies of ci.yml `changedJobs` compares, GITHUB_HEAD_REF the Release
+// PR (which always runs everything), and SHARD the `test` shard `--suite` is
+// asked for. Lane names are output names, so they use `_`.
 //
 // The `ci-gate` job's environment: NEEDS (`toJSON(needs)`) and EXPECT_SKIP (a
 // JSON array of the job ids whose own `if:` is false on this run).
@@ -116,16 +113,49 @@ const RUN_JS_UNREAD = ["tests/ci-scope/**"]
 /** What every lane that builds a compiler from `src/` reads. */
 const COMPILER = ["src/**", "std/**", "runtime/**", "scripts/**", "bin/**", "nish-capabilities.lock.json"]
 
+/** The seed rows ci.yml's `seeds` job reads, which these lanes' matrices are built from. */
+const SEED_FILES = [".github/seed-*"]
+
+/**
+ * The code only the graphics lanes run: a window, a GPU and the page modules
+ * that stand in for them in a browser. Each such lane adds what it alone opens.
+ */
+const GFX_PATHS = [
+  "runtime/gfx/**",
+  "runtime/page-gfx.mjs",
+  "runtime/page-gfx-advice.mjs",
+  "runtime/page-gfx-audio.mjs",
+  "runtime/page-gfx-mesh.mjs",
+  "runtime/page-gfx-sprite.mjs",
+  "runtime/page-game.mjs",
+  "runtime/page-frame.mjs",
+  "runtime/page-parts.mjs",
+  "runtime/page-socket.mjs",
+  "runtime/page-datagram.mjs",
+  "runtime/page-fetch.mjs",
+  "std/gpu/**",
+  "std/gfx/**",
+  "std/gfx.ts",
+  "scripts/build.sh",
+  "scripts/fetch-gfx.sh",
+  "tests/gfx/**",
+  "tests/gfx.js",
+  "src/capabilities/c-symbols.ts",
+  "src/driver/run-cache.ts",
+]
+
 /**
  * The lanes. `jobs` are ci.yml job ids and `names` their `name:` templates,
  * verbatim (tests/run.js pins both against ci.yml); `minutes` is the runner time the
  * lane's rows took on run 44273081341 (the saving a skip buys); `reads` is
  * the lane's read set, which wins over `inert`; `unread` (optional) is what the
- * lane provably skips inside `reads`, and wins over both.
+ * lane provably skips inside `reads`, and wins over both; `control` (optional)
+ * is which `CONTROL` files its job is built from.
  */
 export const LANES = [
   {
     name: "nish_cmp",
+    control: SEED_FILES,
     jobs: ["nish-cmp"],
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched verbatim
     names: ["nish-cmp (${{ matrix.seed.asset }})"],
@@ -136,6 +166,7 @@ export const LANES = [
   },
   {
     name: "elision",
+    control: SEED_FILES,
     jobs: ["nish-cmp-elision"],
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched verbatim
     names: ["nish-cmp elision (${{ matrix.seed.asset }})"],
@@ -146,6 +177,7 @@ export const LANES = [
   },
   {
     name: "bootstrap",
+    control: SEED_FILES,
     jobs: ["bootstrap"],
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, matched verbatim
     names: ["bootstrap (${{ matrix.seed.asset }})"],
@@ -266,6 +298,8 @@ export const LANES = [
     // .github/actions/compiler-cache, scripts/fetch-gfx.sh and tests/run.js
     // gfx (tests/gfx.js: scripts/build.sh, runtime/gfx/, tests/gfx/triangle.c).
     // tests/run.js imports bench/*.mjs before any section runs.
+    pullRequests: false,
+    pullRequestPaths: [...GFX_PATHS, "runtime/page-gpu.mjs", "std/gfx.wasm32.ts"],
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -282,31 +316,7 @@ export const LANES = [
     // socket pump nish/page/gfx runs around a frame, or the link recipe still
     // runs it.
     pullRequests: false,
-    pullRequestPaths: [
-      "runtime/gfx/**",
-      "runtime/page-gpu.mjs",
-      "runtime/page-gfx.mjs",
-      "runtime/page-gfx-advice.mjs",
-      "runtime/page-gfx-audio.mjs",
-      "runtime/page-gfx-mesh.mjs",
-      "runtime/page-gfx-sprite.mjs",
-      "runtime/page-game.mjs",
-      "runtime/page-frame.mjs",
-      "runtime/page-parts.mjs",
-      "runtime/page-socket.mjs",
-      "runtime/page-datagram.mjs",
-      "runtime/page-fetch.mjs",
-      "std/gpu/**",
-      "std/gfx/**",
-      "std/gfx.ts",
-      "std/gfx.wasm32.ts",
-      "scripts/build.sh",
-      "scripts/fetch-gfx.sh",
-      "tests/gfx/**",
-      "tests/gfx.js",
-      "src/capabilities/c-symbols.ts",
-      "src/driver/run-cache.ts",
-    ],
+    pullRequestPaths: [...GFX_PATHS, "runtime/page-gpu.mjs", "std/gfx.wasm32.ts"],
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -325,31 +335,7 @@ export const LANES = [
     // tests/gfx/windows-readback.mjs and tests/gfx/sprite-pixels.mjs from the
     // artifact the first job uploads, with no checkout.
     pullRequests: false,
-    pullRequestPaths: [
-      "runtime/gfx/**",
-      "runtime/page-gfx.mjs",
-      "runtime/page-gfx-advice.mjs",
-      "runtime/page-gfx-audio.mjs",
-      "runtime/page-gfx-mesh.mjs",
-      "runtime/page-gfx-sprite.mjs",
-      "runtime/page-game.mjs",
-      "runtime/page-frame.mjs",
-      "runtime/page.mjs",
-      "runtime/page-parts.mjs",
-      "runtime/page-socket.mjs",
-      "runtime/page-datagram.mjs",
-      "runtime/page-fetch.mjs",
-      "std/gpu/**",
-      "std/gfx/**",
-      "std/gfx.ts",
-      "scripts/build.sh",
-      "scripts/fetch-gfx.sh",
-      "tests/gfx/**",
-      "tests/gfx.js",
-      "tests/typecheck.js",
-      "src/capabilities/c-symbols.ts",
-      "src/driver/run-cache.ts",
-    ],
+    pullRequestPaths: [...GFX_PATHS, "runtime/page.mjs", "tests/typecheck.js"],
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -366,7 +352,25 @@ export const LANES = [
     // case and harness under tests/), with tests/windows/run-manifest.mjs
     // from the same artifact, which also carries tests/cases and the
     // std_ programs' fixture directories (the job checks nothing out). tests/run.js
-    // imports bench/*.mjs before any section runs.
+    // imports bench/*.mjs before any section runs. The `test` job's windows
+    // section still links those programs and runs them under Wine, so what a
+    // pull request leaves is their run on Windows itself.
+    pullRequests: false,
+    pullRequestPaths: [
+      "runtime/runtime.c",
+      "runtime/runtime-async.c",
+      "runtime/runtime-host.c",
+      "runtime/runtime-net.c",
+      "runtime/runtime-os.c",
+      "runtime/runtime-parallel.c",
+      "runtime/sqlite/nish-sqlite.c",
+      "std/**/*.windows.ts",
+      "src/codegen/target.ts",
+      "scripts/build.sh",
+      "tests/windows/**",
+      "tests/nish/windows-*.ts",
+      "tests/link/windows_*/**",
+    ],
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -425,7 +429,7 @@ export const LANES = [
 
 /** Why a pull request turns a `pullRequests: false` lane off. */
 export const DEFERRED =
-  "this pull request changes none of their own paths, so they are left to the push to main, the merge queue, the Release PR and the release (add ci:full to run them here)"
+  "this pull request changes none of their own paths, so they are left to the Release PR and the release (add ci:full to run them here)"
 
 /**
  * Paths the whole suite never reads. A pull request every one of whose
@@ -498,11 +502,12 @@ const suiteUnread = (f) =>
   [f.path, f.previous].filter(Boolean).every((p) => matches(p, SUITE_UNREAD) && !matches(p, SUITE_READ)) &&
   !(matches(f.path, SUITE_UNREAD_BY_NAME) && ["added", "copied", "renamed"].includes(f.status ?? ""))
 
-/** The lanes a pull request leaves to the push to main and the release. */
+/** The lanes a pull request leaves to the Release PR and the release. */
 export const deferredLanes = () => LANES.filter((l) => l.pullRequests === false).map((l) => l.name)
 
 /**
- * The matrix jobs whose other platforms' rows a pull request leaves to main
+ * The matrix jobs whose other platforms' rows a pull request leaves to the
+ * Release PR
  * under `rows=native`: the seed rows of `bootstrap` and `nish-cmp-elision`,
  * of which only x86_64-linux's runs. `nish-cmp` keeps every row: its
  * aarch64-linux row failed alone on two of the recorded pull requests
@@ -524,15 +529,40 @@ export const otherPlatformRow = (display) => {
   return m !== null && m[2] !== NATIVE_ASSET
 }
 
-/** A changed path matching one of these turns every lane on. */
-const FULL = [
+/**
+ * The files CI itself is built from. One selects no lane by its path and is no
+ * reason to run the suite: `changedJobs` finds the lanes whose job a change to
+ * ci.yml or to an action edits, a lane's `control` globs name the rest, and
+ * the sections of tests/run.js that read these files run as `FOCUS`. A nested
+ * package.json is not here: it belongs to the directory that holds it.
+ */
+export const CONTROL = [
   ".github/**",
-  "**/package.json",
-  "**/package-lock.json",
-  "package*.json",
+  "package.json",
+  "package-lock.json",
   "scripts/ci-scope.mjs",
   "scripts/ci-verdict.mjs",
 ]
+
+/** The notes a change to `CONTROL` comes with, which `FOCUS` runs the readers of. */
+const FOCUS_NOTES = ["docs/wp10-ci.md"]
+
+/**
+ * The tests/run.js filters whose sections read `CONTROL` and `FOCUS_NOTES`: the
+ * CI pins, the package and release scripts, the seed targets, and the licence
+ * list package.json ships. They are what the first `test` shard runs, one run
+ * each, when a pull request changes nothing else the suite reads.
+ */
+export const FOCUS = ["ci.yml", "wp12", "wp19", "third-party-licence"]
+
+/** What a `"focus"` run runs, for a reason or a summary. */
+const focusWords = `tests/run.js's sections that read CI's own files (${FOCUS.join(", ")})`
+
+const WORKFLOW = ".github/workflows/ci.yml"
+const ACTION = /^\.github\/actions\/([^/]+)\//
+
+/** Whether a change to this path edits what some job of ci.yml runs. */
+const editsJobs = (file) => file === WORKFLOW || ACTION.test(file) || file === ".github/apt-mirror.sh"
 
 /** Events that always run everything: only a pull_request may be scoped. */
 const SCOPED_EVENTS = new Set(["pull_request"])
@@ -601,15 +631,84 @@ export const workflowPaths = (text) => {
 }
 
 /**
+ * ci.yml cut at its top-level keys and at each job, comments and blank lines
+ * dropped, so two copies compare by what they run.
+ *
+ * @param {string} text the workflow's YAML
+ * @returns {Map<string, string>} the text of each top-level key, and of each job as `jobs.<id>`
+ */
+const workflowBlocks = (text) => {
+  const blocks = new Map()
+  let key = ""
+  for (const line of text.split("\n")) {
+    if (/^\s*(#|$)/.test(line)) {
+      continue
+    }
+    const top = /^([\w"-]+):/.exec(line)
+    const job = /^ {2}([\w-]+):\s*$/.exec(line)
+    if (top) {
+      key = top[1]
+    } else if (job && key.startsWith("jobs")) {
+      key = `jobs.${job[1]}`
+    }
+    blocks.set(key, `${blocks.get(key) ?? ""}${line}\n`)
+  }
+  return blocks
+}
+
+/** The top-level keys of ci.yml that decide when it runs, and nothing a job does. */
+const TRIGGER_KEYS = new Set(["name", "run-name", "on", "concurrency"])
+
+/**
+ * The jobs of ci.yml a pull request edits: those whose own text differs, and
+ * those that use a changed action or script of `.github/`. A top-level key every
+ * job inherits (`env`, `permissions`, `defaults`) edits them all.
+ *
+ * @param {object} change
+ * @param {string} change.before ci.yml on the base branch
+ * @param {string} change.after ci.yml as the pull request leaves it
+ * @param {string[]} change.paths the changed paths
+ * @returns {string[]} the job ids
+ */
+export const changedJobs = ({ before, after, paths }) => {
+  const old = workflowBlocks(before)
+  const now = workflowBlocks(after)
+  const jobs = [...now.keys()].filter((k) => k.startsWith("jobs.")).map((k) => k.slice(5))
+  if (jobs.length === 0) {
+    throw new Error("ci.yml has no jobs this script can read")
+  }
+  const differs = (k) => old.get(k) !== now.get(k)
+  if (
+    [...new Set([...old.keys(), ...now.keys()])].some(
+      (k) => !k.startsWith("jobs") && !TRIGGER_KEYS.has(k) && differs(k)
+    )
+  ) {
+    return jobs
+  }
+  const used = paths
+    .filter((p) => p !== WORKFLOW && editsJobs(p))
+    .map((p) => (ACTION.test(p) ? `.github/actions/${ACTION.exec(p)[1]}` : p))
+  return jobs.filter((j) => {
+    const text = now.get(`jobs.${j}`)
+    return (
+      differs(`jobs.${j}`) || used.some((u) => new RegExp(`${u.replaceAll(".", "\\.")}(?![\\w-])`).test(text))
+    )
+  })
+}
+
+/**
  * Whether a lane can skip a change to this path: on its `unread` list, or on
- * its allowlist and off its read set.
+ * its allowlist and off its read set. A `CONTROL` file is skipped by every lane
+ * whose `control` globs do not name it.
  *
  * @param {(typeof LANES)[number]} lane the lane
  * @param {string} file a repository-relative path
  * @returns {boolean} true when the lane provably does not read it
  */
 export const inertFor = (lane, file) =>
-  matches(file, lane.unread ?? []) || (matches(file, lane.inert) && !matches(file, lane.reads))
+  matches(file, CONTROL)
+    ? !matches(file, lane.control ?? [])
+    : matches(file, lane.unread ?? []) || (matches(file, lane.inert) && !matches(file, lane.reads))
 
 /**
  * Decides every lane for one change by its read set alone, before a pull
@@ -619,9 +718,9 @@ export const inertFor = (lane, file) =>
  * @param {Parameters<typeof decide>[0]} change what the pull request is
  * @returns {{full: string | null, lanes: Record<string, boolean>, everything: boolean}} `full` is
  *   why every lane runs, or null; `everything` is true when nothing is deferred either (another
- *   event, `ci:full`, NISH_CI_SCOPE=full, or a change to CI itself)
+ *   event, the Release PR, `ci:full` or NISH_CI_SCOPE=full)
  */
-export const byReadSet = ({ event, labels = [], mode = "", files, truncated = false }) => {
+export const byReadSet = ({ event, head = "", labels = [], mode = "", files, truncated = false }) => {
   const all = (why, everything = false) => ({
     full: why,
     lanes: Object.fromEntries(LANES.map((l) => [l.name, true])),
@@ -629,6 +728,9 @@ export const byReadSet = ({ event, labels = [], mode = "", files, truncated = fa
   })
   if (!SCOPED_EVENTS.has(event)) {
     return all(`a ${event || "unknown"} event runs every lane`, true)
+  }
+  if (head === "release/next") {
+    return all("the Release PR runs every lane", true)
   }
   if (mode.trim().toLowerCase() === "full") {
     return all("the NISH_CI_SCOPE variable is `full`", true)
@@ -646,17 +748,12 @@ export const byReadSet = ({ event, labels = [], mode = "", files, truncated = fa
     if (typeof f?.path !== "string" || f.path === "") {
       return all("a changed file has no path")
     }
-    if (f.status === "removed") {
+    // Deleting a CONTROL file is a change to CI like any other edit to one.
+    if (f.status === "removed" && !matches(f.path, CONTROL)) {
       return all(`a file is deleted (${f.path})`)
     }
-    if (f.status && !["added", "modified", "changed", "renamed", "copied"].includes(f.status)) {
+    if (f.status && !["added", "modified", "changed", "renamed", "copied", "removed"].includes(f.status)) {
       return all(`a file has status ${f.status} (${f.path})`)
-    }
-    for (const p of [f.path, f.previous].filter(Boolean)) {
-      if (matches(p, FULL)) {
-        // A change to CI itself may break a deferred job, so it runs them too.
-        return all(`${p} changes what CI runs`, true)
-      }
     }
     if (f.status === "renamed" || f.previous) {
       if (typeof f.previous !== "string") {
@@ -678,21 +775,42 @@ export const byReadSet = ({ event, labels = [], mode = "", files, truncated = fa
 }
 
 /**
+ * How much of the suite a change needs.
+ *
+ * @param {{path: string, status?: string, previous?: string}[]} files the changed files
+ * @returns {boolean | "focus"} false when the suite reads none of them; `"focus"` when what it
+ *   reads of them is only `CONTROL` and `FOCUS_NOTES`, whose readers are the `FOCUS` sections
+ */
+const suiteFor = (files) => {
+  const rest = files.filter((f) => !suiteUnread(f))
+  if (rest.length === 0) {
+    return false
+  }
+  const control = (f) =>
+    [f.path, f.previous].filter(Boolean).every((p) => matches(p, CONTROL) || matches(p, FOCUS_NOTES))
+  return rest.every(control) ? "focus" : true
+}
+
+/**
  * Decides every lane for one change: `byReadSet`, then, on a pull request
  * whose file list it read and that does not run everything, each deferred
- * lane off unless a changed path is one of its `pullRequestPaths`, and only
- * the x86_64-linux rows of `NATIVE_ROW_JOBS`.
+ * lane off unless a changed path is one of its `pullRequestPaths`, only the
+ * x86_64-linux rows of `NATIVE_ROW_JOBS`, and each lane whose own job the
+ * pull request edits on.
  *
  * @param {object} change what the pull request is
  * @param {string} change.event the GitHub event name
+ * @param {string} [change.head] the pull request's head branch
  * @param {string[]} [change.labels] the pull request's label names
  * @param {string} [change.mode] the NISH_CI_SCOPE variable
  * @param {{path: string, status?: string, previous?: string}[] | null} change.files the changed files, or null when unknown
  * @param {boolean} [change.truncated] the file list hit the API's cap
- * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: boolean}}
+ * @param {string[] | null} [change.jobs] the ci.yml jobs it edits (`changedJobs`), or null when unknown
+ * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: boolean | "focus"}}
  *   `full` is why every lane its read set selects runs, or null; `rows` is whether the matrix jobs
  *   take every seed's row or only x86_64-linux's; `deferred` names the lanes its read set ran
- *   and the deferral turned off; `suite` is whether the `test` shards and `examples` run
+ *   and the deferral turned off; `suite` is whether the `test` shards and `examples` run, or
+ *   `"focus"` when only the `FOCUS` sections do
  */
 export const decide = (change) => {
   const { full, lanes, everything } = byReadSet(change)
@@ -702,15 +820,35 @@ export const decide = (change) => {
     return { full, lanes, rows: "all", deferred: [], suite: true }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
-  const suite = !change.files.every(suiteUnread)
+  const suite = suiteFor(change.files)
+  const jobs = paths.some(editsJobs) ? (change.jobs ?? null) : []
+  if (jobs === null) {
+    return {
+      full: "which jobs this change to ci.yml edits is unknown",
+      lanes: Object.fromEntries(LANES.map((l) => [l.name, true])),
+      rows: "all",
+      deferred: [],
+      suite,
+    }
+  }
   const deferred = []
-  for (const lane of LANES.filter((l) => l.pullRequests === false)) {
-    if (lanes[lane.name] && !paths.some((p) => matches(p, lane.pullRequestPaths ?? []))) {
+  for (const lane of LANES) {
+    // The lanes a seed file selects are the ones that take the `seeds` job's rows.
+    if (lane.jobs.some((j) => jobs.includes(j)) || (lane.control === SEED_FILES && jobs.includes("seeds"))) {
+      lanes[lane.name] = true
+    } else if (
+      lane.pullRequests === false &&
+      lanes[lane.name] &&
+      !paths.some((p) => matches(p, lane.pullRequestPaths ?? []))
+    ) {
       lanes[lane.name] = false
       deferred.push(lane.name)
     }
   }
-  return { full, lanes, rows: "native", deferred, suite }
+  // An edit to the seeds, or to a job with a row per seed, may break any row.
+  const everyRow =
+    paths.some((p) => matches(p, SEED_FILES)) || [...NATIVE_ROW_JOBS, "seeds"].some((j) => jobs.includes(j))
+  return { full, lanes, rows: everyRow ? "all" : "native", deferred, suite }
 }
 
 /**
@@ -748,6 +886,42 @@ export const fetchFiles = async (repo, pr, token, get = fetch) => {
     }
   }
   return { files, truncated: true }
+}
+
+/**
+ * The ci.yml jobs a pull request edits, from the two copies its merge commit
+ * holds. The base copy is the commit's first parent, not the event's base
+ * commit, which may be older than the one GitHub merged with.
+ *
+ * @param {object} input
+ * @param {string} input.repo `owner/name`
+ * @param {string} input.sha GITHUB_SHA, the pull request's merge commit
+ * @param {string} input.token a token that can read the repository
+ * @param {string[]} input.paths the changed paths
+ * @param {typeof fetch} [input.get] the fetch to use (tests pass a fake)
+ * @returns {Promise<string[]>} the job ids (`changedJobs`); throws on anything it cannot read
+ */
+export const fetchJobs = async ({ repo, sha, token, paths, get = fetch }) => {
+  const read = async (what, accept) => {
+    const res = await get(`https://api.github.com/repos/${repo}/${what}`, {
+      headers: { authorization: `Bearer ${token}`, accept },
+      signal: AbortSignal.timeout(20000),
+    })
+    if (!res.ok) {
+      throw new Error(`GET ${what}: ${res.status}`)
+    }
+    return res
+  }
+  const { parents } = await (await read(`git/commits/${sha}`, "application/vnd.github+json")).json()
+  if (!Array.isArray(parents) || parents.length !== 2) {
+    throw new Error(`${sha} is not a pull request's merge commit`)
+  }
+  const [before, after] = await Promise.all(
+    [parents[0].sha, sha].map(async (ref) =>
+      (await read(`contents/${WORKFLOW}?ref=${ref}`, "application/vnd.github.raw+json")).text()
+    )
+  )
+  return changedJobs({ before, after, paths })
 }
 
 /**
@@ -835,8 +1009,8 @@ const backtest = (file) => {
   const misses = []
   const excused = []
   // A deferred lane's failure, or a left-out row's, where the read set ran
-  // it, is not a miss of the read-set rule: it is what the push to main
-  // would have found instead. One the read set skipped is still a miss.
+  // it, is not a miss of the read-set rule: it is what the Release PR's
+  // run finds instead. One the read set skipped is still a miss.
   const deferred = []
   let saved = 0
   for (const pr of prs) {
@@ -894,7 +1068,7 @@ const backtest = (file) => {
     `saved: ${per.toFixed(2)} runner-minutes per pull request run, of ${total.toFixed(1)} in the lanes ` +
       `(${((100 * per) / 119).toFixed(1)}% of a ~119-minute run)`
   )
-  console.log(`deferred to main (a deferred lane or a left-out row failed): ${deferred.length}`)
+  console.log(`deferred to the Release PR (a deferred lane or a left-out row failed): ${deferred.length}`)
   for (const d of deferred) {
     console.log(`  DEFERRED ${d}`)
   }
@@ -913,95 +1087,12 @@ const backtest = (file) => {
 }
 
 /**
- * Whether this run is the push to `main` that merging the Release PR makes,
- * and so may stand on that pull request's dispatched run. A re-run and
- * NISH_CI_SCOPE=full run everything, so a person can always ask for it. The
- * subject only spares every other push the API calls: the proof is the tree
- * `findTestedRun` matches.
- *
- * @param {object} push what the run is
- * @param {string} push.event the GitHub event name
- * @param {string} push.ref GITHUB_REF
- * @param {unknown} push.message the head commit's message, from the payload
- * @param {string} [push.attempt] GITHUB_RUN_ATTEMPT
- * @param {string} [push.mode] the NISH_CI_SCOPE variable
- * @returns {boolean} whether to look for the Release PR's run
- */
-export const isReleaseMerge = ({ event, ref, message, attempt = "1", mode = "" }) =>
-  event === "push" &&
-  ref === "refs/heads/main" &&
-  attempt === "1" &&
-  mode.trim().toLowerCase() !== "full" &&
-  typeof message === "string" &&
-  message.startsWith("chore(release)")
-
-/**
- * The decision for a push whose tree a green run already tested: every lane,
- * the other platforms' rows and the suite off, with the run named for `why`.
- *
- * @param {{id: number, html_url?: string}} run the run that tested the tree
- * @returns {ReturnType<typeof decide> & {reused: {id: number, url: string}}} the decision
- */
-export const reused = (run) => ({
-  full: null,
-  lanes: Object.fromEntries(LANES.map((l) => [l.name, false])),
-  rows: "native",
-  deferred: [],
-  suite: false,
-  reused: { id: run.id, url: typeof run.html_url === "string" ? run.html_url : "" },
-})
-
-/**
- * For the release merge (`isReleaseMerge`), `reused` of the run `find` names;
- * null, so everything runs, for any other push, when there is no such run,
- * or on any error.
- *
- * @param {object} input
- * @param {Record<string, string | undefined>} input.env the process environment
- * @param {unknown} input.message the head commit's message, from the payload
- * @param {(q: {repo: string, sha: string, token: string, api?: string}) => Promise<{run: {id: number, html_url?: string} | null, tree: string}>} input.find
- *   ci-verdict.mjs's `findTestedRun`, or a fake
- * @returns {Promise<ReturnType<typeof reused> | null>} the decision, or null
- */
-export const reuseRelease = async ({ env, message, find }) => {
-  const push = {
-    event: env.GITHUB_EVENT_NAME ?? "",
-    ref: env.GITHUB_REF ?? "",
-    message,
-    attempt: env.GITHUB_RUN_ATTEMPT || "1",
-    mode: env.NISH_CI_SCOPE ?? "",
-  }
-  if (!isReleaseMerge(push)) {
-    return null
-  }
-  try {
-    const { run, tree } = await find({
-      repo: env.GITHUB_REPOSITORY ?? "",
-      sha: env.GITHUB_SHA ?? "",
-      token: env.GITHUB_TOKEN ?? "",
-      api: env.GITHUB_API_URL || undefined,
-    })
-    if (run !== null && Number.isSafeInteger(run?.id) && run.id > 0) {
-      return reused(run)
-    }
-    console.log(`ci-scope: no green dispatched run on release/next has tree ${tree}; everything runs`)
-  } catch (err) {
-    console.error(`ci-scope: ${err.message}; everything runs`)
-  }
-  return null
-}
-
-/** The `why` of a `reused` decision. */
-const reusedWords = ({ id, url }) =>
-  `run ${id}${url ? ` (${url})` : ""}, the Release PR's dispatched run on release/next, already tested this tree, so every lane, row and the suite skip`
-
-/**
  * Writes the decision for the `scope` job, or prints it.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true, reused: run = null }) => {
+const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }) => {
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
   if (off.length > 0) {
@@ -1014,7 +1105,9 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true, reu
       `deferred: ${[...deferredOff, ...(rows === "native" ? ["the other platforms' bootstrap and nish-cmp elision rows"] : [])].join(", ")}; ${DEFERRED}`
     )
   }
-  if (!suite) {
+  if (suite === "focus") {
+    parts.push(`the test shards and examples skip but for ${focusWords}`)
+  } else if (!suite) {
     parts.push(
       `the test shards and examples skip: every changed path is one the suite never reads (${unreadWords()})`
     )
@@ -1025,13 +1118,11 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true, reu
   if (full !== null) {
     why = parts.length === 0 ? full : `${full}; ${parts.join("; ")}`
   }
-  if (run !== null) {
-    why = reusedWords(run)
-  }
   const lines = [
     ...Object.entries(lanes).map(([k, v]) => `${k}=${v}`),
     `rows=${rows}`,
-    `suite=${suite}`,
+    // For the jobs that need the suite's own output: a focused run makes none.
+    `suite=${suite === true}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
   ]
   if (process.env.GITHUB_OUTPUT) {
@@ -1081,7 +1172,12 @@ const main = async () => {
   const suiteOnly = args[0] === "--suite"
   const out = suiteOnly ? emitSuite : emit
   const rest = suiteOnly ? args.slice(1) : args
-  const base = { event: env.GITHUB_EVENT_NAME ?? "", labels, mode: env.NISH_CI_SCOPE ?? "" }
+  const base = {
+    event: env.GITHUB_EVENT_NAME ?? "",
+    head: env.GITHUB_HEAD_REF ?? "",
+    labels,
+    mode: env.NISH_CI_SCOPE ?? "",
+  }
   if (rest[0] === "--files") {
     const files = fs
       .readFileSync(rest[1], "utf8")
@@ -1089,16 +1185,6 @@ const main = async () => {
       .filter(Boolean)
       .map((p) => ({ path: p, status: "modified" }))
     out(decide({ ...base, event: base.event || "pull_request", files }))
-    return
-  }
-  // ci-gate's sparse checkout has no ci-verdict.mjs, so it is imported only here.
-  const release = await reuseRelease({
-    env,
-    message: payloadCommit(env.GITHUB_EVENT_PATH),
-    find: async (q) => (await import("./ci-verdict.mjs")).findTestedRun(q),
-  })
-  if (release !== null) {
-    out(release)
     return
   }
   let fetched = { files: null, truncated: false }
@@ -1109,6 +1195,10 @@ const main = async () => {
       const token = env.GITHUB_TOKEN ?? ""
       base.labels = [...base.labels, ...(await fetchLabels(repo, pr, token))]
       fetched = await fetchFiles(repo, pr, token)
+      const paths = fetched.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
+      if (!suiteOnly && paths.some(editsJobs)) {
+        fetched.jobs = await fetchJobs({ repo, sha: env.GITHUB_SHA ?? "", token, paths })
+      }
     } catch (err) {
       fetched = { files: null, truncated: false }
       console.error(`ci-scope: ${err.message}; every lane runs`)
@@ -1133,39 +1223,31 @@ const payloadPr = (file) => {
 }
 
 /**
- * The pushed head commit's message from the event payload, or undefined.
- *
- * @param {string | undefined} file GITHUB_EVENT_PATH
- * @returns {unknown} the message
- */
-const payloadCommit = (file) => {
-  try {
-    return JSON.parse(fs.readFileSync(file ?? "", "utf8"))?.head_commit?.message
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * Writes `suite=` alone, for `--suite`, and one summary line when it is false.
+ * Writes `suite=`, for `--suite`, and `focus=`, the filters to run in place of
+ * the suite. The first shard runs those, and every other job of the suite
+ * skips; a job that skips says so in its summary.
  *
  * @param {ReturnType<typeof decide>} result the decision
  * @returns {void}
  */
-const emitSuite = ({ suite, reused: run = null }) => {
-  const line = `suite=${suite}`
+const emitSuite = ({ suite }) => {
+  const focus = suite === "focus" && process.env.SHARD === "1" ? FOCUS.join(" ") : ""
+  const runs = suite === true || focus !== ""
+  const lines = `suite=${runs}\nfocus=${focus}`
   if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`)
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`)
   }
-  if (!suite && process.env.GITHUB_STEP_SUMMARY) {
+  if (suite !== true && process.env.GITHUB_STEP_SUMMARY) {
+    const why =
+      suite === "focus"
+        ? `This pull request changes only CI's own files, so the first test shard runs ${focusWords} and every other shard skips.`
+        : `Every changed path is one the suite never reads (${unreadWords()}), so every step after this one was skipped.`
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      run !== null
-        ? `### Not run: the suite\n\nThe ${reusedWords(run)}. Use Re-run all jobs to run it.\n`
-        : `### Not run: the suite\n\nEvery changed path is one the suite never reads (${unreadWords()}), so every step after this one was skipped. Add the ci:full label and use Re-run all jobs to run it.\n`
+      `### Not run: the suite\n\n${why} Add the ci:full label and use Re-run all jobs to run it.\n`
     )
   }
-  console.log(line)
+  console.log(lines)
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

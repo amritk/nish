@@ -63,44 +63,39 @@
 #       macos-keychain, ref32-macos, fuzz-smoke, postgres-live and
 #       windows-native then skip their steps and still report.
 #       A pull request also defers simd-arm64, sha256-macos, macos-keychain,
-#       ref32-macos, gfx-macos, gfx-windows-link, gfx-windows and postgres-live, unless it changes
-#       the code only that job runs, and the aarch64 rows of bootstrap and
-#       nish-cmp-elision, to the push to main,
-#       the merge queue, the Release PR and the release, which run every lane
-#       and row (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
+#       ref32-macos, gfx, gfx-macos, gfx-windows-link, gfx-windows,
+#       windows-native and postgres-live, unless it changes the code only that
+#       job runs, and the aarch64 rows of bootstrap and nish-cmp-elision, to
+#       the Release PR and the release, which run every lane and row
+#       (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples skip their steps
 #       only for a pull request every changed path of which the suite never
 #       reads (SUITE_UNREAD in scripts/ci-scope.mjs: .claude/plans/ and the
-#       docs/*.md notes no code names), and
-#       decide that in their own first step rather than waiting on scope.
+#       docs/*.md notes no code names), and run only the sections that read the
+#       CI files, on shard 1, for one that changes nothing else but those files
+#       and package.json (CONTROL and FOCUS there). They decide that in their
+#       own first step rather than waiting on scope.
 #       `ci-gate` needs every job and fails unless each one it selected
 #       succeeded: it is the one check branch protection has to require.
 #
 # Also reusable via `workflow_call`: release.yml runs it before packing a tag.
-# Runs on `merge_group` too, for the merge queue on main (see `on:` below).
+# Nothing runs here after a merge to main (see `on:` below).
 # To run the same steps locally see docs/wp10-ci.md.
 name: CI
 
-# `push` is scoped to main on purpose. An unscoped `push:` fires on every
-# branch, so one push to a branch with an open pull request ran the whole
-# matrix twice: once for `push` and once for `pull_request`. The concurrency
-# group below cannot collapse those two, because `github.ref` is
-# `refs/heads/<branch>` for the push and `refs/pull/<n>/merge` for the pull
-# request, which puts them in different groups where neither cancels the
-# other. Tags keep their coverage: release.yml triggers on `v*` and reaches
-# this workflow through `workflow_call`.
+# No `push:`. A pull request runs what its change can break, and the Release PR
+# and the release run everything (docs/wp10-ci.md, "What runs when"). A run for
+# every merge to main as well was 17% of the runner time on 2026-12-23, and
+# most of those runs were cancelled by the next merge before they answered. Two
+# pull requests that are green alone and red together (#549 after #547) are
+# therefore met first by the next pull request, or by the Release PR. Tags keep
+# their coverage: release.yml triggers on `v*` and reaches this workflow
+# through `workflow_call`.
 #
-# `merge_group` is the merge queue's run. A pull request's own run tests its
-# head merged with `main` as it was when the run started; two pull requests
-# green that way can still be red together, because the goldens and the `.ll`
-# they share move without a textual conflict (#549 after #547). The queue tests
-# each one on top of `main` plus everything queued ahead of it and merges only
-# what passed there, so `main` is never the first place the pair meets. The
-# queue itself is a ruleset setting on `main`; this trigger is what lets the
-# required checks report on its temporary `gh-readonly-queue/main/*` branches.
+# `merge_group` is a merge queue's run. No queue is turned on for main: it is a
+# ruleset setting, and this trigger is what would let the required check report
+# on its temporary `gh-readonly-queue/main/*` branches.
 on:
-  push:
-    branches: [main]
   pull_request:
   merge_group:
   workflow_call:
@@ -113,10 +108,6 @@ permissions:
   contents: read
   # gh attestation verify, for the seed scripts/fetch-seed.sh checks.
   attestations: read
-  # ci-scope.mjs lists ci.yml's runs on release/next for the push to main
-  # that merging the Release PR makes (docs/wp10-ci.md, "The release reuses
-  # the Release PR's run"). release.yml's `ci` job grants it too.
-  actions: read
 
 # Node's on-disk V8 compile cache, for every job in this file.
 #
@@ -160,38 +151,17 @@ env:
 
 # Every run shares one group per ref, and the newest run cancels the one it
 # replaces: a newer push to a pull request makes the older run's answer
-# worthless, and so does a newer merge to main. A main push's run tests a tree
-# the merge queue already tested (`merge_group` below runs this workflow on
-# main plus everything queued ahead, and merges only what passed there), and
-# runs every lane (`scope` turns lanes off for pull requests only), so the
-# next merge's run tests a superset of what a cancelled one would have. Which
-# merge broke main is the queue's record, one run per entry, not this one's:
-# before the queue, #396's and #397's main runs ended cancelled and nothing
-# said which merge broke main, which is why main used to queue instead.
-#
-# Two kinds of main push are pinned instead: each gets a group of its own (its
-# run id) and is never cancelled, nor cancels the run before it.
-# - The Release PR's merge, recognised by its squash subject
-#   (`chore(release): <version>`) or by the push adding `changelog/<version>.json`,
-#   which only the release PR writes. Either is enough: a false match only
-#   leaves an ordinary run uncancelled, while a miss would let the next merge
-#   cancel the release commit's run.
-# - Re-runs (a later attempt), so recovering an older run never cancels the
-#   tip's run.
+# worthless.
 # Release CI proper is untouched: release.yml calls this workflow at the tag,
 # where `github.ref` is `refs/tags/v*`. The Release PR's runs that
 # release-lock.yml dispatches at `release/next` share the group
 # `refs/heads/release/next` and cancel like a pull request's: a second one is
 # for a Release PR that was unlocked, rebuilt and approved again, so the
-# older run tests a release commit nobody can merge any more. A merge-queue run
-# has a ref of its own per queued entry, so it shares a group with nothing and
-# the queue, not this setting, decides when it is superseded. interop.yml uses the same rule.
-# `run_attempt` is a string in the `github` context, hence `'1'`.
+# older run tests a release commit nobody can merge any more. interop.yml uses
+# the same rule.
 concurrency:
-  group: >-
-    ci-${{ github.workflow }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.run_attempt != '1' || startsWith(github.event.head_commit.message, 'chore(release)') || contains(join(github.event.head_commit.added, ' '), 'changelog/'))) && format('pinned-{0}', github.run_id) || github.ref }}
-  cancel-in-progress: >-
-    ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && !startsWith(github.event.head_commit.message, 'chore(release)') && !contains(join(github.event.head_commit.added, ' '), 'changelog/')) }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/release/next' }}
 
 jobs:
   # Which side jobs this run needs (docs/wp10-ci.md, "Scoped lanes"). One
@@ -200,15 +170,14 @@ jobs:
   # work step; only the one that says why runs. Work steps compare with `!= 'false'`,
   # so a missing output runs the lane; if this job fails, GitHub skips the jobs
   # that need it, and `ci-gate` fails on both. A pull
-  # request is the only event that can turn a lane off; any other event (a
-  # push to main, the merge queue, workflow_call) runs everything, as do the
-  # `ci:full` label and the NISH_CI_SCOPE repository variable set to `full`.
+  # request is the only event that can turn a lane off; any other event
+  # (workflow_dispatch, workflow_call) runs everything, as do the Release PR,
+  # the `ci:full` label and the NISH_CI_SCOPE repository variable set to `full`.
   # A pull request whose file list it read also defers each
   # `pullRequests: false` lane it changes none of the own paths of, and
-  # writes `rows=native`. One push turns everything off: the one that merges
-  # the Release PR, when ci-verdict.mjs finds the green dispatched run on
-  # release/next that tested its tree (`reuseRelease`); the shards' and
-  # `examples`' `--suite` step asks the same.
+  # writes `rows=native`. One that edits this file runs the lanes whose jobs
+  # the edit changes, which the script reads from the API; when it cannot tell
+  # which, it runs every lane.
   # The test shards, `examples` and `lint` are never lanes and do not wait on
   # this job; the shards and `examples` decide `suite` in a first step of
   # their own (`ci-scope.mjs --suite`), and `suite` here is for the summary.
@@ -235,22 +204,19 @@ jobs:
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
       gfx_windows: ${{ steps.scope.outputs.gfx_windows }}
       windows: ${{ steps.scope.outputs.windows }}
-      # `native` on a pull request without ci:full and on the Release PR's
-      # reused merge: `bootstrap` and `nish-cmp-elision` take only the
-      # x86_64-linux seed row (the `seeds` job's `rows_native` and
-      # `cmp_native`); `all` otherwise.
+      # `native` on a pull request without ci:full: `bootstrap` and
+      # `nish-cmp-elision` take only the x86_64-linux seed row (the `seeds`
+      # job's `rows_native` and `cmp_native`); `all` otherwise.
       rows: ${{ steps.scope.outputs.rows }}
       # `false` on a pull request every changed path of which the suite never
       # reads (SUITE_UNREAD: .claude/plans/ and the docs/*.md notes no code
-      # names), and on the Release PR's reused merge: `test` and `examples` skip.
+      # names), or that shard 1's focused run answers for (CONTROL).
       suite: ${{ steps.scope.outputs.suite }}
       why: ${{ steps.scope.outputs.why }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: |
-            scripts/ci-scope.mjs
-            scripts/ci-verdict.mjs
+          sparse-checkout: scripts/ci-scope.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Decide the lanes
@@ -379,12 +345,15 @@ jobs:
       # on a full runner queue that wait was every pull request's (run
       # 46097423926: `scope` waited 12 minutes for a runner, and the shards
       # were created after it). The number comes from the event payload and
-      # the labels and files from the API, as `scope` reads them.
+      # the labels and files from the API, as `scope` reads them. A change to
+      # nothing but the CI files and package.json writes `suite=true` with
+      # `focus=<filters>` on shard 1 and `suite=false` on the others (FOCUS).
       - name: Whether the suite runs for this change
         id: suite
         env:
           GITHUB_TOKEN: ${{ github.token }}
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
+          SHARD: ${{ matrix.shard }}
         run: node scripts/ci-scope.mjs --suite
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -512,7 +481,7 @@ jobs:
       # playground/package-lock.json) for tests/run.js's `playground` section,
       # which runs in shard 1 only; without it that section is a counted skip.
       - name: Install the playground's dependencies
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: npm ci --ignore-scripts --prefix playground
 
       # The section's page checks drive the playground in headless Chromium,
@@ -522,7 +491,7 @@ jobs:
       # browsers path follows it, so the install and the Test step share one
       # path through PLAYWRIGHT_BROWSERS_PATH.
       - name: Install Chromium for the playground's page checks
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: |
           browsers="$RUNNER_TEMP/ms-playwright"
           echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
@@ -566,13 +535,13 @@ jobs:
           sudo sysctl -w net.ipv4.tcp_migrate_req=1
           test "$(cat /proc/sys/net/ipv4/tcp_migrate_req)" = 1
 
-      # A pull request's run reads the link programs' records an earlier run of
-      # this shard kept: its own last push's first (a cache is scoped to the
-      # ref that saved it), else main's. The push to main, the Release PR's
-      # dispatched run and the release never restore one, so they build every
-      # program, and they are what a key that missed a read is caught by.
+      # A pull request's run reads the link programs' records an earlier push of
+      # its own left in this shard: a cache is scoped to the ref that saved it,
+      # and no run on main saves one, so the first run builds every program. The
+      # Release PR's dispatched run and the release never restore one, and they
+      # are what a key that missed a read is caught by.
       - name: The link programs' results from an earlier run
-        if: github.event_name == 'pull_request' && steps.suite.outputs.suite != 'false'
+        if: github.event_name == 'pull_request' && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache/link-results
@@ -604,12 +573,9 @@ jobs:
       # `--delegate-bench-timing`, which tests/run.js honours on a
       # `pull_request` event alone: there the crypto-bench section still
       # builds every twin and checks every checksum against expected.txt, and
-      # leaves the timed portable proofs to the push-to-main run of this job.
-      # A newer push to main cancels an older one's first attempt (the
-      # concurrency group above), so the proofs time the code as it stands at
-      # the next push whose run is not cancelled; the merge queue and
-      # workflow_call time them too. A check in tests/run.js fails if this job
-      # stops running on a push to main.
+      # leaves the timed portable proofs to the run release-lock.yml dispatches
+      # for the Release PR; workflow_call times them too. A check in
+      # tests/run.js fails if this job stops running on a dispatch.
       #
       # `--link-results`: the tests/link programs' records, kept between runs
       # by everything each one reads (tests/link-results.js, and
@@ -617,8 +583,7 @@ jobs:
       # compiler, harness, runtime, toolchain, directory and sources match a
       # run in which it passed replays that run's checks, under a REPLAY line,
       # instead of being built again. Only a pull request's run restores the
-      # file (the step before this one), from its own last push or else from
-      # main's; every run saves it (the step after the summary).
+      # file (the step before this one); it saves it after the summary.
       #
       # `WASI_SYSROOT=/usr` because Debian's wasi-libc installs under
       # /usr/lib/wasm32-wasi and /usr/include/wasm32-wasi rather than in a
@@ -638,7 +603,7 @@ jobs:
       # the lines after the cut were never printed, so the steps below would
       # fail on a missing line with no word of why.
       - name: Test
-        if: steps.suite.outputs.suite != 'false'
+        if: steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         env:
           WASI_SYSROOT: /usr
           SHARD: ${{ matrix.shard }}
@@ -652,6 +617,37 @@ jobs:
             exit 1
           fi
           exit "${status[0]}"
+
+      # The suite's sections that read the CI files, for a change to nothing but
+      # those and package.json: one run for each filter in FOCUS
+      # (scripts/ci-scope.mjs), since tests/run.js takes one. Every filter runs
+      # whatever the one before it did, and each must print its summary line
+      # and pass something: a filter that names no section any more would
+      # otherwise be green for having run nothing.
+      - name: Test the sections that read the CI files
+        if: steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus != ''
+        env:
+          WASI_SYSROOT: /usr
+          FOCUS: ${{ steps.suite.outputs.focus }}
+        run: |
+          set +e
+          failed=0
+          teed=0
+          : > "$RUNNER_TEMP/test.log"
+          for filter in $FOCUS; do
+            echo "== node tests/run.js $filter" | tee -a "$RUNNER_TEMP/test.log"
+            npm test -- --seed build/seed/bin/nish "$filter" | tee --output-error=warn "$RUNNER_TEMP/focus.log"
+            status=("${PIPESTATUS[@]}")
+            cat "$RUNNER_TEMP/focus.log" >> "$RUNNER_TEMP/test.log"
+            [ "${status[0]}" = 0 ] || failed="${status[0]}"
+            [ "${status[1]}" = 0 ] || teed="${status[1]}"
+            if [ "${status[0]}" = 0 ] && ! grep -Eq '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/focus.log"; then
+              echo "::error title=A filter ran nothing::npm test -- $filter exited 0 with no line saying a check passed"
+              failed=1
+            fi
+          done
+          echo "npm=$failed tee=$teed" > "$RUNNER_TEMP/test.status"
+          exit "$failed"
 
       # The shard's summary line, every FAIL line with its detail and every
       # SKIP line, copied into the job's step summary from the log the Test
@@ -692,17 +688,15 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      # What this run kept, for the next push of this pull request, or, from
-      # main, for every pull request's first; nothing restores another event's
-      # (the merge queue's, the Release PR's), so those keep none. Saved after
-      # a red run too: it
-      # holds only programs whose every check passed, so the push that fixes
-      # the failure builds the failed programs and replays the rest. And after
-      # a cancelled one: a newer merge cancels most pushes to main, and the
-      # suite writes the file whole (a rename) once the link programs are done,
-      # so a run cancelled before then has none to save.
+      # What this run kept, for the next push of this pull request; nothing
+      # restores another event's, so those keep none. Saved after a red run
+      # too: it holds only programs whose every check passed, so the push that
+      # fixes the failure builds the failed programs and replays the rest. And
+      # after a cancelled one: the suite writes the file whole (a rename) once
+      # the link programs are done, so a run cancelled before then has none to
+      # save.
       - name: Keep the link programs' results
-        if: ${{ always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}
+        if: ${{ always() && github.event_name == 'pull_request' && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/cache/link-results
@@ -752,7 +746,7 @@ jobs:
       # section stays green. These runners' kernels have Landlock ABI 3 or
       # later, so the lines that say a scope held are required here.
       - name: The Landlock directory scopes ran
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: |
           uname -r
           printf '#include <stdio.h>\n#include <sys/syscall.h>\n#include <unistd.h>\nint main(void) { printf("Landlock ABI %%ld\\n", syscall(444, NULL, 0, 1)); return 0; }\n' \
@@ -813,7 +807,7 @@ jobs:
       # -O3`, and skips without either tool. The line that says the map's loop
       # vectorised is required here, where both are installed.
       - name: parallelMapInto's element loop vectorises
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: |
           grep -E "^PASS  par_map_vector: opt -O3 vectorises parallelMapInto's element loop" "$RUNNER_TEMP/test.log"
 
@@ -822,7 +816,7 @@ jobs:
       # it would take the skip and stay green, so the line that says the binary
       # ran and printed what the baseline prints is required here.
       - name: A --cpu x86-64-v3 binary runs and prints what the baseline prints
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: |
           grep -E '^PASS  cpu level: a --cpu x86-64-v3 link of hello prints what the baseline link prints' "$RUNNER_TEMP/test.log"
 
@@ -832,7 +826,7 @@ jobs:
       # each profile's link, and the reader's own negative case, were read are
       # required here (docs/security/runtime.md, RT-HARDEN).
       - name: Every profile's link is hardened, read from its headers
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: |
           for what in "a --profile debug link" "a --profile speed link" "a --profile size link" "a nish run binary"; do
             grep -F "PASS  hardening: $what of hello is PIE, full RELRO, a non-executable stack and control-flow protected" "$RUNNER_TEMP/test.log"
@@ -855,7 +849,7 @@ jobs:
       # here can hand it a stale one, and when the suite fails this step and
       # every step after it are skipped.
       - name: Keep the compiler the suite tested
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: cp build/nish-test build/nish
 
       # bench/crc32.mjs builds bench/crc32.ts with the compiler just kept and
@@ -863,14 +857,14 @@ jobs:
       # against the one it pins: the benchmark the PR tables come from still
       # measures the same answers.
       - name: The CRC-32 benchmark answers the same on both paths
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: node bench/crc32.mjs --check
 
       # bench/adler32.mjs the same way: the bench's own kernel, the Nish loop
       # and the shipped adler32Update with NISH_ADLER32 unset, each checksum
       # against the one it pins.
       - name: The Adler-32 benchmark answers the same on every path
-        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false' && steps.suite.outputs.focus == ''
         run: node bench/adler32.mjs --check
 
       # The diagnostic-code registry's `gen-diagnostic-codes.mjs --check` and
@@ -1149,7 +1143,7 @@ jobs:
       fail-fast: false
       matrix:
         # A pull request takes the x86_64-linux row alone (scripts/ci-scope.mjs,
-        # `rows=native`); the push to main and the release take every row.
+        # `rows=native`); the Release PR and the release take every row.
         seed: ${{ fromJSON(needs.scope.outputs.rows == 'native' && needs.seeds.outputs.rows_native != '[]' && needs.seeds.outputs.rows_native || needs.seeds.outputs.rows) }}
     steps:
       - name: Say why this job was not selected
@@ -1515,7 +1509,7 @@ jobs:
       fail-fast: false
       matrix:
         # A pull request takes the x86_64-linux row alone (scripts/ci-scope.mjs,
-        # `rows=native`); the push to main and the release take every row.
+        # `rows=native`); the Release PR and the release take every row.
         seed: ${{ fromJSON(needs.scope.outputs.rows == 'native' && needs.seeds.outputs.cmp_native != '[]' && needs.seeds.outputs.cmp_native || needs.seeds.outputs.cmp) }}
     steps:
       - name: Say why this job was not selected
@@ -3014,7 +3008,7 @@ jobs:
       # the head drops, fails (bench/README.md, "Raising a baseline"). A pull
       # request compares against the merge-base of its base and head, every
       # other run against HEAD's first parent: the commit before a squash on
-      # main, the queue's base, the parent of a tag or the Release PR's commit.
+      # main, the parent of a tag or the Release PR's commit.
       # The job's checkout keeps actions/checkout's default depth of 1, which
       # `--unshallow` needs (it fails on a complete clone), so this fetches the
       # commit graph alone (`--filter=tree:0`) and the one file it reads on
