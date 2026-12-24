@@ -1,0 +1,1 @@
+a.ts:18:5: error: The argument of `spawn` is `Outer`, which reaches a `Mutex` through `outer.shelf.inner.m`

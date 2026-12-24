@@ -179,9 +179,9 @@ export class RouterLimits {
 
 /**
  * What only this module can make, so only `Router` builds a `RouteHandle`:
- * it is not exported, and its method keeps an object literal from standing
- * in for one, so `new RouteHandle(...)` elsewhere is refused at build time
- * (`tests/link/net_router_handle_` `forged`, `sealed`, `shaped`, `lookalike`).
+ * it is not exported, a class of its name elsewhere is another type, and its
+ * method refuses an object literal, so `new RouteHandle(...)` elsewhere is an
+ * error (`tests/link/net_router_handle_` `forged`, `sealed`, `shaped`, `lookalike`).
  * It stands in for a private constructor, which Nish accepts and ignores.
  */
 class RouteSeal {
