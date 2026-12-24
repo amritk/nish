@@ -99,8 +99,8 @@ PASS  and an ACK that counts the mark its own request came with
 PASS  a client the kernel refuses to send to costs the one in the slot below it nothing
 PASS  nor the one in the slot above: both responses still go in that flush
 PASS  and its own datagrams reach nobody
-PASS  eight clients with 14000 bytes each, more than one batch holds, and none waits for the next flush
-PASS  eight clients with 10600 bytes each, more than one batch holds, and none waits for the next flush
+PASS  eight clients with 14000 bytes each, more than one batch holds, and each gets as much as the others in one flush
+PASS  eight clients with 10600 bytes each, more than one batch holds, and each gets as much as the others in one flush
 PASS  a slot that closes in the same flush sends its CONNECTION_CLOSE to its own client
 PASS  while the other reads its response, and no close
 PASS  the closed slot is free, the other busy

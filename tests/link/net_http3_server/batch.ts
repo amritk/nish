@@ -212,7 +212,7 @@ const crowded = (t: Suite, size: i32): void => {
     total += r.bytes;
     bytes = `${bytes} ${r.datagrams}:${r.bytes}`;
   }
-  t.eqStr(`eight clients with ${size} bytes each, more than one batch holds, and none waits for the next flush`, least === most && total > n32(76800) ? "even" : bytes, "even");
+  t.eqStr(`eight clients with ${size} bytes each, more than one batch holds, and each gets as much as the others in one flush`, least === most && total > n32(76800) ? "even" : bytes, "even");
   loop.server.stop();
 };
 

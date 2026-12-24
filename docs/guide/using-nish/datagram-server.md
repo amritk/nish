@@ -198,7 +198,8 @@ whole core.
   sends too fast slow down the tick for all of them.
 - **Send with [`udpSendBatch`](networking.md#many-datagrams-a-call-udpsendbatch-and-udprecvbatch).**
   One call hands the kernel every answer of the tick. It stops at the first
-  answer the kernel refuses, and the count tells you how many went before it.
+  answer the kernel refuses, and the count tells you how many went before it. If
+  that is the first of the batch there is no count: the call gives an `Err`.
   Go on past that one, as `answer` does. Some addresses are refused every time (a
   source port of 0, a route that went away), so a server that stops there never
   answers the peers after it, on any tick. The answer that was refused can be
