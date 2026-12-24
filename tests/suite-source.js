@@ -182,31 +182,47 @@ export const sectionWords = (statements) => {
 
 /**
  * The programs of `tests/link/` the suite compiles and then runs `opt -O2` on:
- * each whose `main.ts` a block names before a `"opt", ["-O2", ...]` call of
- * that same block.
+ * each whose `main.ts` is named before an `"opt", ["-O2", ...]` in the same
+ * block, however far before, or at most 14 statements before it in any block.
+ *
+ * The distance is what finds a call under an `if`, a `try` or a callback below
+ * the name, a name in a block above the call, and two top-level statements. It
+ * is in statements because lines move when a file is formatted. Each statement
+ * starts a line and the first of a block may share its brace's, so that one is
+ * not counted, and 14 statements are never fewer than 14 lines hold.
  */
 export const optimisedPrograms = (statements) => {
   const ts = require("typescript")
   const blockOf = (node) => (node === undefined || ts.isBlock(node) ? node : blockOf(node.parent))
-  const isOptimiser = (node) =>
-    ts.isCallExpression(node) &&
-    ts.isStringLiteral(node.arguments[0] ?? node) &&
-    node.arguments[0].text === "opt" &&
-    node.arguments[1]?.elements?.[0]?.text === "-O2"
+  const isOptimiser = (node) => {
+    const siblings = node.parent.arguments ?? node.parent.elements ?? []
+    const options = siblings[siblings.indexOf(node) + 1]
+    return node.text === "opt" && siblings.includes(node) && options?.elements?.[0]?.text === "-O2"
+  }
+  const topLevel = new Set(statements)
   const named = []
-  const programs = new Set()
+  const calls = []
+  let at = 0
   walk(statements, (node) => {
-    const [, program] = (ts.isStringLiteral(node) && /^tests\/link\/(\w+)\/main\.ts$/.exec(node.text)) || []
-    if (program !== undefined) {
-      named.push({ program, block: blockOf(node) })
-    } else if (isOptimiser(node)) {
-      const block = blockOf(node)
-      for (const earlier of named.filter((one) => block !== undefined && one.block === block)) {
-        programs.add(earlier.program)
+    if (topLevel.has(node) || node.parent.statements?.indexOf(node) > 0) {
+      at++
+    }
+    if (ts.isStringLiteral(node)) {
+      const [, program] = /^tests\/link\/(\w+)\/main\.ts$/.exec(node.text) ?? []
+      if (program !== undefined) {
+        named.push({ program, at, block: blockOf(node) })
+      } else if (isOptimiser(node)) {
+        calls.push({ at, block: blockOf(node) })
       }
     }
   })
-  return [...programs]
+  const isBefore = (name, call) =>
+    name.at <= call.at && (call.at - name.at <= 14 || (call.block !== undefined && name.block === call.block))
+  return [
+    ...new Set(
+      named.filter((name) => calls.some((call) => isBefore(name, call))).map(({ program }) => program)
+    ),
+  ]
 }
 
 /** What the top-level constant `name` of `statements` is the `&&` of. */
@@ -233,14 +249,15 @@ export const lessComments = (text) =>
 /** `text` as if each call and list in it stood on one line. */
 export const onOneLine = (text) =>
   text
+    .replace(/\s*\n\s*(?=\.\w)/g, "")
     .replace(/\s+/g, " ")
     .replace(/([([]) /g, "$1")
     .replace(/,? ([)\]])/g, "$1")
-    .replace(/ (?=\.\w)/g, "")
 
-// docs/ itself as a path, or a glob over it; root walks by the forms
+// docs/ itself as a path or an element of a list, or a glob over it; root walks by the forms
 // tests/, scripts/ and bench/ use.
-const DOCS_DIR = /["'`]docs\/?["'`](?!\s*,\s*["'`])|(^|[^\w.-])docs\/\*(?!\.mjs)/
+const DOCS_DIR =
+  /["'`]docs\/?["'`](?<=\[[^()[\]]*)|["'`]docs\/?["'`](?!\s*,\s*["'`])|(^|[^\w.-])docs\/\*(?!\.mjs)/
 const ROOT_WALK =
   /readdirSync\(\s*root\s*[,)]|["'`]ls-files["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|["'`]ls-files["'`],\s*["'`]--cached[^\]]*--exclude-standard["'`](?:\s*,\s*["'`]-z["'`])?\s*\]|walk\w*\(\s*["'`]{2}\s*\)|\bfind \. /
 const LISTING = new RegExp(`${DOCS_DIR.source}|${ROOT_WALK.source}`, "g")
