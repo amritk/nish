@@ -5881,8 +5881,10 @@ areaOf(s);
 
 - **A class instance converts where it is made or held.** A `Square` that
   `implements Shape` is assignable to `Dyn<Shape>`; the value is the pair
-  `{ i32 tag, %struct.Shape* object }`, the tag being the class's place in
-  the program's list of `Shape`'s members, numbered from 1. A class that does
+  `{ i32 tag, %struct.Shape* object }`, the tag being the class's place
+  among the classes the program converts to `Dyn<Shape>`, numbered from 1 in
+  the order they are declared, generic instances last
+  (`tests/cases/dyn_declared_order`). A class that does
   not declare `implements Shape` is
   `` a `Circle` cannot be a `Dyn<Shape>`: it does not declare `implements Shape` ``
   (NL2921; `tests/cases/reject_dyn_not_implemented`,

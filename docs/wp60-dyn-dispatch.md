@@ -1,8 +1,10 @@
 # WP60: Dynamic dispatch over interfaces — designed and measured
 
-**Status: designed and measured; nothing built.** This note recommends a
-construct in four stages: stage 1 ships now, and stages 2 and 3 are each
-gated on their own build's timing (§8, §9). Every program it measured lives
+**Status: stage 1 has shipped. Stage 2 is built and measured, and waits on
+the owner: one of its gate's 15 cases, periodic K=2, is outside the band
+([§8](#the-stage-2-gate-measured)). Stage 3 is not built.** This note
+recommends a construct in four stages; stages 2 and 3 are each gated on their
+own build's timing (§8, §9). Every program it measured lives
 in §12 and was not committed. [LANGUAGE.md](LANGUAGE.md) stays normative. The
 anchors are at `e0a1661e`. Part of #1583.
 
@@ -32,7 +34,7 @@ since WP51, an array of function references indexed by `kind`.
 > NL2908, a code of its own rather than a widened NL2556. Where this note says
 > NL2048, NL2774, NL2778, NL2780 or NL2556 for a stage 1 refusal, read those.
 
-> **As shipped, stage 2.** The codes are the next free ones when it landed:
+> **As built, stage 2.** The codes are the next free ones when it landed:
 > the escape join is NL2926 (for NL2771), a `Dyn<I>` across C or a host
 > signature NL2924 (NL2772), a class that does not declare `implements I`
 > NL2921 (NL2773), `Dyn` of an interface with no method NL2920 and of anything
@@ -1371,6 +1373,56 @@ neither lands yet.**
 - **Stage 4**: the agents' idiom and the NL2079 decision, after stage 2.
   `std/` does not adopt `Dyn` in this work package (§11).
 
+### The stage 2 gate, measured
+
+The gate was run on the stage's own compiler: K real classes `C{i} implements
+Base` and `Dyn<Base>`, against the hand program built by `main`'s compiler
+(ba916c2e), with `bench/wp60-dyn/run.sh`. The owner then asked for a stricter
+gate than the one above: **every** one of the 15 cases inside the A-vs-A band
+or below it. Nine interleaved rounds, an Intel Xeon (family 6, model 167),
+nothing else running; medians in milliseconds, `checksums ok`:
+
+| case | hand | hand's copy | `Dyn` | A-vs-A | `Dyn` / hand |
+| --- | --- | --- | --- | --- | --- |
+| strategy K=2 | 106 | 106 | 106 | ±0.1% | 1.000x |
+| strategy K=4 | 158 | 158 | 158 | ±0.1% | 1.000x |
+| strategy K=8 | 158 | 158 | 158 | ±0.1% | 1.000x |
+| strategy K=13 | 220 | 220 | 220 | ±0.1% | 1.000x |
+| strategy K=16 | 158 | 158 | 158 | ±0.1% | 1.000x |
+| **periodic K=2** | 212 | 212 | 238 | ±0.6% | **1.119x** |
+| periodic K=4 | 245 | 244 | 210 | ±0.6% | 0.856x |
+| periodic K=8 | 985 | 987 | 277 | ±0.6% | 0.281x |
+| periodic K=13 | 1505 | 1500 | 605 | ±0.6% | 0.402x |
+| periodic K=16 | 1410 | 1402 | 268 | ±0.6% | 0.190x |
+| aperiodic K=2 | 392 | 392 | 391 | ±0.2% | 0.998x |
+| aperiodic K=4 | 1340 | 1339 | 1240 | ±0.2% | 0.926x |
+| aperiodic K=8 | 1980 | 1980 | 1606 | ±0.2% | 0.811x |
+| aperiodic K=13 | 2460 | 2464 | 2144 | ±0.2% | 0.871x |
+| aperiodic K=16 | 2428 | 2424 | 1791 | ±0.2% | 0.738x |
+| reg2 (beside them) | 103 | 103 | 50 | ±0.5% | 0.482x |
+
+The geomean of the 15 is 0.735x and the worst case is 1.119x. So the gate as
+§8 words it passes, and the stricter one misses by one case.
+
+The build before it dealt tags in the order the checker met the conversions,
+and missed two: periodic K=2 at 1.258x and aperiodic K=2 at 1.011x. Dealing
+them in the order the classes are declared, as a hand-written `kind` numbers
+them, is what moved both (`TypeTable.addDynMember`).
+
+Both of §11's forms for a set of two were tried on that case, in IR:
+
+- **A `select`** changes nothing. LLVM already compiles the two-arm `switch`
+  to a `cmov`; a branch, a `select`, an `!unpredictable` branch and the arms
+  swapped all measured 267 ms on the periodic case, before the tag order
+  changed. A branch weighted 1000:1 brought it to 171 ms and the aperiodic
+  case from 396 to 930.
+- **The tag in the object** meets the band, at 1.000x on both K=2 cases, given
+  tags in declaration order. It costs a hidden field in every class converted
+  to a `Dyn`, which D3 rejects and I5 forbids.
+
+So the last 12% on periodic K=2 is the price of carrying the tag beside the
+pointer, and closing it means giving up I5. That choice is the owner's.
+
 Two conditions go with the gated stages:
 
 1. **A gate is run on the build, not on this note.** §3.6's surface and
@@ -1633,7 +1685,7 @@ widening); NL2048 is retired.
 **Stage 2: `Dyn<I>` in locals, parameters, returns and calls. Gated on the
 stage 2 gate (§8).**
 
-As shipped, the codes are those the head of this note lists, and six things
+As built, the codes are those the head of this note lists, and seven things
 differ from the design or settle what it left open:
 
 - **A set of one in a program that converts several classes keeps the pair.**
@@ -1643,6 +1695,9 @@ differ from the design or settle what it left open:
   and the call is direct, as §2.3 says. When it converts several and one class
   reaches a place, the value there is still the pair and the call goes to a
   dispatcher with one arm, which holds the direct call.
+- **Tags follow the order the classes are declared**, generic instances after
+  them, whatever order the conversions are written in (`dyn_declared_order`):
+  §2.4 does not say, and the gate depends on it (§8).
 - **A store the pass does not follow widens the place** to every class the
   program converts to that interface. It never narrows it, so the cost is a
   longer `switch`, and the debug tag check is the backstop.
@@ -1838,12 +1893,14 @@ on the stage 3 gate (§8), after stage 2.**
   with two `cmove`s; the surface loop branches. Whether the dispatcher for a
   set of two should be a `select` the backend can make branchless, and
   whether the compiler's own dispatcher already is one, is stage 2's first
-  question.
+  question. Answered: it already is one, and a `select` changes nothing
+  ([§8](#the-stage-2-gate-measured)).
 - **Thin `Dyn` over tagged classes.** When every class in a set already
   begins with a discriminated union's tag field, the tag is in the object and
   the reference could be the union's thin pointer: the hand program's own
   form, which §3.4 measured at 1.00x. It is the next stored form to try if
-  stage 3's gate fails.
+  stage 3's gate fails. In a register it measured 1.000x on both K=2 cases
+  (§8).
 - **Firing the escape-join refusal only where it changes a placement.** The
   refusal could read the escape facts at the call and fire only when the
   argument could otherwise be on the stack. WP51 did not; this note keeps its

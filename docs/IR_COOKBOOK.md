@@ -980,7 +980,7 @@ cond.true:
   %2 = getelementptr inbounds %struct.Strip, %struct.Strip* %1, i32 0, i32 0
   store i32 5, i32* %2, align 4
   %3 = bitcast %struct.Strip* %1 to %struct.Shape*
-  %4 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
+  %4 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
   %5 = insertvalue { i32, %struct.Shape* } %4, %struct.Shape* %3, 1
   br label %cond.end
 
@@ -990,7 +990,7 @@ cond.false:
   %8 = getelementptr inbounds %struct.Square, %struct.Square* %7, i32 0, i32 0
   store i32 3, i32* %8, align 4
   %9 = bitcast %struct.Square* %7 to %struct.Shape*
-  %10 = insertvalue { i32, %struct.Shape* } undef, i32 2, 0
+  %10 = insertvalue { i32, %struct.Shape* } undef, i32 1, 0
   %11 = insertvalue { i32, %struct.Shape* } %10, %struct.Shape* %9, 1
   br label %cond.end
 
@@ -1017,14 +1017,14 @@ entry:
 
 sw.case:
   %1 = extractvalue { i32, %struct.Shape* } %this, 1
-  %2 = bitcast %struct.Shape* %1 to %struct.Strip*
-  %3 = call i32 @Strip.area(%struct.Strip* %2)
+  %2 = bitcast %struct.Shape* %1 to %struct.Square*
+  %3 = call i32 @Square.area(%struct.Square* %2)
   ret i32 %3
 
 sw.default:
   %4 = extractvalue { i32, %struct.Shape* } %this, 1
-  %5 = bitcast %struct.Shape* %4 to %struct.Square*
-  %6 = call i32 @Square.area(%struct.Square* %5)
+  %5 = bitcast %struct.Shape* %4 to %struct.Strip*
+  %6 = call i32 @Strip.area(%struct.Strip* %5)
   ret i32 %6
 }
 

@@ -35691,6 +35691,7 @@ const DECLARED = [
     "tests/cases/dyn_builder_header.ts",
     "tests/cases/dyn_call.ts",
     "tests/cases/dyn_debug_info.ts",
+    "tests/cases/dyn_declared_order.ts",
     "tests/cases/dyn_eq.ts",
     "tests/cases/dyn_eq_one.ts",
     "tests/cases/dyn_escape_a.ts",
