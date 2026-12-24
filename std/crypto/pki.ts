@@ -726,6 +726,27 @@ const pkiCheckSignature = (s: PkiSearch, cert: X509Certificate, issuer: X509Cert
 // ---------------------------------------------------------------------------
 
 /**
+ * Whether the dNSName constraint `base` is one `pkiDnsWithin` can read: `""` or
+ * `.`, which are every name, or a DNS name with at most one leading and one
+ * trailing dot.
+ */
+const dnsBaseSound = (base: string): boolean =>
+  base === "" || base === "." || pkiValidDns(pkiSubtreeRoot(pkiStripDot(base)))
+
+/**
+ * Whether every dNSName in `subtrees` is a name to compare against. One that is
+ * not covers an unknown set of names, so the caller refuses the chain.
+ */
+const dnsBasesSound = (subtrees: X509GeneralSubtree[]): boolean => {
+  for (const t of subtrees) {
+    if (t.kind === X509_GN_DNS && !dnsBaseSound(t.dns)) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * Whether the DNS name `name` lies in the subtree `base`, without case: `""`
  * is every name, `.example.com` every name below example.com, and
  * `example.com` it and every name below it.
@@ -924,7 +945,8 @@ const pkiSelfIssued = (c: X509Certificate): boolean => x509NameEqual(c.subject, 
  * Whether `issuer`'s nameConstraints allow every name below it in the path
  * and the host, as a code. Each issuer's constraints are checked on their
  * own, which makes permitted subtrees an intersection down the path and
- * excluded ones a union.
+ * excluded ones a union. A dNSName constraint that is not a DNS name is
+ * refused, permitted or excluded, whatever the names below it.
  */
 const pkiConstraintsCode = (s: PkiSearch, issuer: X509Certificate): i32 => {
   if (!issuer.ncPresent) {
@@ -968,6 +990,9 @@ const pkiConstraintsCode = (s: PkiSearch, issuer: X509Certificate): i32 => {
     return PKI_ERR_BUDGET
   }
   s.nameChecks = toI32(total)
+  if (!dnsBasesSound(issuer.ncPermitted) || !dnsBasesSound(issuer.ncExcluded)) {
+    return PKI_ERR_NAME_CONSTRAINTS
+  }
   if (s.host.length > 0 && !pkiDnsAllowed(issuer, s.host)) {
     return PKI_ERR_NAME_CONSTRAINTS
   }
