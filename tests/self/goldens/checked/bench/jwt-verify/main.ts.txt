@@ -2860,6 +2860,7 @@ struct JwtVerifier (class) size=120 align=8 exported
   field hasNbf: boolean index=17 offset=114
   field hasIat: boolean index=18 offset=115
   constructor -> @nish.JwtVerifier.constructor
+  method clearClaims -> @nish.JwtVerifier.clearClaims
   method verifyString -> @nish.JwtVerifier.verifyString
   method verify -> @nish.JwtVerifier.verify
   method checkHeader -> @nish.JwtVerifier.checkHeader
@@ -3451,14 +3452,20 @@ function JwtVerifier.constructor(this: JwtVerifier, maxToken: i32): void -> @nis
   stackSites=0 stackLocals=0
   local +0:11 decoded: i32 (const)
   callee +12:16 new JwtJson -> @nish.JwtJson.constructor
+function JwtVerifier.clearClaims(this: JwtVerifier): void -> @nish.JwtVerifier.clearClaims [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function JwtVerifier.verifyString(this: JwtVerifier, key: JwtKey, token: string, now: i64): i32 -> @nish.JwtVerifier.verifyString [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: now
-  calls: nish.JwtVerifier.verify
-  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JwtVerifier.verify#0
+  calls: nish.JwtVerifier.clearClaims nish.JwtVerifier.verify
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JwtVerifier.clearClaims#0 nish.JwtVerifier.verify#0
   pointer key: size=40 writesThrough=false captured=false passedTo=nish.JwtVerifier.verify#1
   stackSites=0 stackLocals=0
+  callee -13:5 JwtVerifier.clearClaims -> @nish.JwtVerifier.clearClaims
   local -9:11 n: i32 (const)
   local -8:11 text: u8[] (const)
   local -7:14 i: i32 (let)
@@ -3466,38 +3473,41 @@ function JwtVerifier.verifyString(this: JwtVerifier, key: JwtKey, token: string,
   callee +2:12 JwtVerifier.verify -> @nish.JwtVerifier.verify
 function JwtVerifier.verify(this: JwtVerifier, key: JwtKey, src: u8[], off: i32, len: i32, now: i64): i32 -> @nish.JwtVerifier.verify [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via nish.JwtVerifier.clearClaims
   escaping: now off
-  calls: nish.JwtVerifier.checkClaims nish.JwtVerifier.checkHeader nish.hmacKeyedVerify nish.jwtClamp nish.jwtDecode nish.jwtIsHmac nish.jwtSignatureSize nish.jwtVerifyPublic
-  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JwtVerifier.checkHeader#0 nish.JwtVerifier.checkClaims#0
+  calls: nish.JwtVerifier.checkClaims nish.JwtVerifier.checkHeader nish.JwtVerifier.clearClaims nish.hmacKeyedVerify nish.jwtClamp nish.jwtDecode nish.jwtIsHmac nish.jwtSignatureSize nish.jwtVerifyPublic
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JwtVerifier.clearClaims#0 nish.JwtVerifier.checkHeader#0 nish.JwtVerifier.checkClaims#0 nish.JwtVerifier.clearClaims#0
   pointer key: size=40 writesThrough=false captured=false passedTo=nish.JwtVerifier.checkHeader#1 nish.jwtSignatureSize#0 nish.jwtVerifyPublic#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.jwtDecode#0 nish.jwtDecode#0 nish.hmacKeyedVerify#1 nish.jwtVerifyPublic#1 nish.jwtDecode#0
   stackSites=0 stackLocals=0
-  local +7:9 d1: i32 (let)
-  local +8:9 d2: i32 (let)
-  local +9:11 stop: i32 (const)
-  local +10:14 i: i32 (let)
-  local +24:11 part: u8[] (const)
-  local +25:11 headerLen: i32 (const)
-  callee +25:28 jwtDecode -> @nish.jwtDecode
-  local +29:11 header: i32 (const)
-  callee +29:25 JwtVerifier.checkHeader -> @nish.JwtVerifier.checkHeader
-  local +33:11 sigText: i64 (const)
-  local +34:11 sigSize: i32 (const)
-  callee +34:26 jwtSignatureSize -> @nish.jwtSignatureSize
-  local +39:11 sig: u8[] (const)
-  local +40:11 sigLen: i32 (const)
-  callee +40:25 jwtDecode -> @nish.jwtDecode
-  local +47:11 hmac: HmacKey | null (const)
-  callee +49:22 jwtIsHmac -> @nish.jwtIsHmac
-  local +52:11 good: boolean (const)
-  callee +54:11 hmacKeyedVerify -> @nish.hmacKeyedVerify
-  callee +55:11 jwtVerifyPublic -> @nish.jwtVerifyPublic
-  local +59:11 claims: u8[] (const)
-  local +60:11 claimsLen: i32 (const)
-  callee +60:28 jwtDecode -> @nish.jwtDecode
-  callee +69:12 JwtVerifier.checkClaims -> @nish.JwtVerifier.checkClaims
-  callee +69:40 jwtClamp -> @nish.jwtClamp
+  callee +0:5 JwtVerifier.clearClaims -> @nish.JwtVerifier.clearClaims
+  local +4:9 d1: i32 (let)
+  local +5:9 d2: i32 (let)
+  local +6:11 stop: i32 (const)
+  local +7:14 i: i32 (let)
+  local +21:11 part: u8[] (const)
+  local +22:11 headerLen: i32 (const)
+  callee +22:28 jwtDecode -> @nish.jwtDecode
+  local +26:11 header: i32 (const)
+  callee +26:25 JwtVerifier.checkHeader -> @nish.JwtVerifier.checkHeader
+  local +30:11 sigText: i64 (const)
+  local +31:11 sigSize: i32 (const)
+  callee +31:26 jwtSignatureSize -> @nish.jwtSignatureSize
+  local +36:11 sig: u8[] (const)
+  local +37:11 sigLen: i32 (const)
+  callee +37:25 jwtDecode -> @nish.jwtDecode
+  local +44:11 hmac: HmacKey | null (const)
+  callee +46:22 jwtIsHmac -> @nish.jwtIsHmac
+  local +49:11 good: boolean (const)
+  callee +51:11 hmacKeyedVerify -> @nish.hmacKeyedVerify
+  callee +52:11 jwtVerifyPublic -> @nish.jwtVerifyPublic
+  local +56:11 claims: u8[] (const)
+  local +57:11 claimsLen: i32 (const)
+  callee +57:28 jwtDecode -> @nish.jwtDecode
+  local +66:11 code: i32 (const)
+  callee +66:23 JwtVerifier.checkClaims -> @nish.JwtVerifier.checkClaims
+  callee +66:51 jwtClamp -> @nish.jwtClamp
+  callee +68:7 JwtVerifier.clearClaims -> @nish.JwtVerifier.clearClaims
 function JwtVerifier.checkHeader(this: JwtVerifier, key: JwtKey, len: i32): i32 -> @nish.JwtVerifier.checkHeader [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JwtJson.reset

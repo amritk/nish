@@ -1,0 +1,46 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "p"
+  ],
+  "properties": {
+    "p": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/A"
+        },
+        {
+          "$ref": "#/$defs/B"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "required": [
+        "k"
+      ],
+      "properties": {
+        "k": {
+          "const": "a",
+          "enum": [
+            "x"
+          ]
+        }
+      }
+    },
+    "B": {
+      "type": "object",
+      "required": [
+        "k"
+      ],
+      "properties": {
+        "k": {
+          "const": "b"
+        }
+      }
+    }
+  }
+}

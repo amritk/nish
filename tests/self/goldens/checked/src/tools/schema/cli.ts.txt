@@ -5416,6 +5416,14 @@ function map<string, string, (line) => ...>(xs: readonly string[], f: void): str
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (line) => ... -> @docLines$arrow0
+function some<string, (at) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.26.SchemaGen.isOmitted$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: SchemaGen.isOmitted$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (at) => ... -> @SchemaGen.isOmitted$arrow0
 function map<string, RootLoad, (root) => ...>(xs: readonly string[], f: void): RootLoad[] -> @nish.map$str$$RootLoad$fn.26.Compilation.loadAll$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.loadAll$arrow0
@@ -9459,9 +9467,6 @@ struct SchemaArgs (class) size=32 align=8
   field status: i32 index=2 offset=16 initialized
   field check: boolean index=3 offset=20 initialized
   field options: SchemaOptions index=4 offset=24 initialized
-function LATER_FLAGS(): string[] -> @LATER_FLAGS
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function schemaUsage(args: SchemaArgs, message: string): SchemaArgs -> @schemaUsage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:3
@@ -9482,7 +9487,7 @@ function flagValue(argv: string[], i: i32): string -> @flagValue
 function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via schemaHelp
-  calls: LATER_FLAGS flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new schemaHelp schemaUsage
+  calls: flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new schemaHelp schemaUsage
   pointer argv: size=0 writesThrough=true captured=false passedTo=flagValue#0
   stackSites=0 stackLocals=0
   local +0:9 args: SchemaArgs (const)
@@ -9508,12 +9513,11 @@ function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   callee +54:16 schemaUsage -> @schemaUsage
   callee +57:16 schemaUsage -> @schemaUsage
   callee +63:16 schemaUsage -> @schemaUsage
-  callee +85:16 LATER_FLAGS -> @LATER_FLAGS
-  callee +86:14 schemaUsage -> @schemaUsage
-  callee +88:14 schemaUsage -> @schemaUsage
-  callee +90:14 schemaUsage -> @schemaUsage
-  callee +97:12 schemaUsage -> @schemaUsage
-  callee +100:12 schemaUsage -> @schemaUsage
+  callee +92:14 schemaUsage -> @schemaUsage
+  callee +94:14 schemaUsage -> @schemaUsage
+  callee +101:12 schemaUsage -> @schemaUsage
+  callee +104:12 schemaUsage -> @schemaUsage
+  callee +107:12 schemaUsage -> @schemaUsage
 function quotedWord(word: string): string -> @quotedWord
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: word
@@ -9538,18 +9542,18 @@ function flagsLine(opts: SchemaOptions): string -> @flagsLine
   stackSites=1 stackLocals=1
   local +0:9 flags: string[] (const)
   callee +2:5 pushFlag -> @pushFlag
-  local +4:12 i: i32 (let)
-  callee +5:5 pushFlag -> @pushFlag
-  local +16:14 el: string (const)
-  callee +17:5 pushFlag -> @pushFlag
-  local +19:14 x: string (const)
-  callee +20:5 pushFlag -> @pushFlag
+  local +7:12 i: i32 (let)
+  callee +8:5 pushFlag -> @pushFlag
+  local +22:14 el: string (const)
+  callee +23:5 pushFlag -> @pushFlag
+  local +25:14 x: string (const)
+  callee +26:5 pushFlag -> @pushFlag
 function schemaCommand(argv: string[]): i32 -> @schemaCommand [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via schemaArgs
   calls: SchemaGen.constructor basename basenameWithout emitSchema flagsLine generateSchema nish.JsonDocument.constructor nish.JsonDocument.parseText nish.JsonLimits.constructor nish_alloc_struct nish_arena_release nish_read_file nish_str_concat nish_str_eq nish_str_from_i32 nish_write realPath schemaArgs schemaUsage sha256Hex writeTextFile
   pointer argv: size=0 writesThrough=true captured=false passedTo=schemaArgs#0
-  stackSites=2 stackLocals=1
+  stackSites=1 stackLocals=0
   local +0:9 args: SchemaArgs (const)
   callee +0:16 schemaArgs -> @schemaArgs
   local +4:9 inAbs: string | null (const)

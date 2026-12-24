@@ -1,0 +1,1 @@
+schema: refused/content-encoding-not-string.json: #/properties/p/contentEncoding: `contentEncoding` is not a string
