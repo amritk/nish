@@ -563,11 +563,14 @@ if (counting) {
   const counted = columns.filter((col) => col.id !== "nish-soft-copy" && runs(col))
   console.log(
     `\ninstructions: cachegrind --cache-sim=no, NISH_SIMD=${PINNED_ENV.NISH_SIMD}, glibc pinned; ` +
-      "one iteration is a run of 2N iterations less a run of N, over N"
+      "one iteration is a run of 2N iterations less a run of N, over N, the bench's own loop included"
   )
   console.log(`counted: ${counted.map((col) => col.id).join(", ")}`)
   for (const col of columns.filter((x) => !runs(x))) {
     console.log(`not counted: ${col.id}; valgrind's CPU has no ${col.needs}, so another body would run`)
+  }
+  if (counted.some((col) => col.lanes)) {
+    console.log(`openssl 8 lanes: an iteration is ${LANES} messages and a block is one in each lane`)
   }
   const W = [18, 36, 14, 12, 9]
   const row = lineOf(W)
