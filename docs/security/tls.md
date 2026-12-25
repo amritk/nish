@@ -884,8 +884,9 @@ optimisation removes, never through `give`:
 | `scratch` | `TLS_MAX_PLAINTEXT` | The record being opened, its plaintext once the tag verifies | `giveSecret(scratch, TLS_RECORD_SCRATCH_SIZE)` in `giveBackIdle`, when the connection ends: `open` may write as far as the ciphertext, so all of it |
 | reader | `TLS_MAX_RECORD` | Ciphertext records, and the ClientHello, as read off the socket | `giveSecret(buffer, TLS_MAX_RECORD)` in `TlsRecordReader.giveBack`, from `reset`, when the connection ends |
 
-`giveBackIdle` runs in `wipe`, which every failure and close reaches
-through `wipeKeys`, and in `start`, which also resets the reader;
+`giveBackIdle` runs in `wipe`, which every close, and every failure but a
+buffer its pool refuses, reaches through `wipeKeys` (that one waits for the
+slot close), and in `start`, which also resets the reader;
 `release`, which `TlsTcpServer.close` calls after the last flush and
 `wipeKeys`, drops what is left unsent or unread and gives all four back, so
 a free slot holds none when `start` hands it its next connection.
