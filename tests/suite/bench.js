@@ -1008,15 +1008,25 @@ export const benchSections = async () => {
     // js-bench.mjs is Node's side and Bun's, so its checks, its conversions and
     // its 64-bit fold in two halves are held to the same lines, where no
     // compiler is needed. typed-checked is typed with the type check on.
-    const recorded = fs
+    const expected = fs
       .readFileSync(path.join(dir, "sample.expected"), "utf8")
       .split("\n")
-      .filter((l) => /^(typed|typed-constrained|coerce|serialize) /.test(l))
-      .flatMap((l) => (l.startsWith("typed ") ? [l, l.replace("typed", "typed-checked")] : [l]))
-    for (const line of recorded) {
-      const [args, want] = line.split(": ")
-      const [workload, iterations, at] = args.split(" ")
-      const document = workload === "coerce" ? "coerce.json" : "sample.json"
+      .filter((l) => l.length > 0 && !l.startsWith("#"))
+      .map((l) => {
+        const [args, want] = l.split(": ")
+        const [workload, iterations, at] = args.split(" ")
+        return {
+          workload,
+          iterations,
+          at,
+          want,
+          document: workload === "coerce" ? "coerce.json" : "sample.json",
+        }
+      })
+    const recorded = expected
+      .filter((row) => ["typed", "typed-constrained", "coerce", "serialize"].includes(row.workload))
+      .flatMap((row) => (row.workload === "typed" ? [row, { ...row, workload: "typed-checked" }] : [row]))
+    for (const { workload, iterations, at, want, document } of recorded) {
       const r = spawnSync(
         process.execPath,
         [path.join(dir, "js-bench.mjs"), workload, path.join(dir, document), iterations, at],
@@ -1031,7 +1041,7 @@ export const benchSections = async () => {
     check(
       "json-compare: sample.expected holds js-bench.mjs's typed, typed-constrained, coerce and serialize",
       recorded.length === 5,
-      recorded.join("\n")
+      JSON.stringify(recorded)
     )
     // coerce.json is derived, so an edit to it or to the document it comes from
     // cannot leave the two apart.
@@ -1047,22 +1057,13 @@ export const benchSections = async () => {
         { cwd: root, encoding: "utf8" }
       )
       const sample = path.join(dir, "sample.json")
-      const expected = fs
-        .readFileSync(path.join(dir, "sample.expected"), "utf8")
-        .split("\n")
-        .filter((l) => l.length > 0 && !l.startsWith("#"))
-        .map((l) => {
-          const [args, want] = l.split(": ")
-          return { args: args.split(" "), want }
-        })
-      for (const { args, want } of expected) {
-        const document = args[0] === "coerce" ? "coerce.json" : "sample.json"
+      for (const { workload, iterations, at, want, document } of expected) {
         const run =
           built.status === 0
-            ? spawnSync(exe, [args[0], path.join(dir, document), args[1], args[2]], { encoding: "utf8" })
+            ? spawnSync(exe, [workload, path.join(dir, document), iterations, at], { encoding: "utf8" })
             : null
         check(
-          `json-compare: bench/json-compare/main.ts ${args[0]} on ${document} prints the checksum every comparator printed`,
+          `json-compare: bench/json-compare/main.ts ${workload} on ${document} prints the checksum every comparator printed`,
           run !== null && run.status === 0 && run.stdout.split("\n")[0] === want,
           run === null ? `${built.stdout}${built.stderr}` : `${run.stdout}${run.stderr}\nexpected ${want}`
         )
@@ -1084,7 +1085,7 @@ export const benchSections = async () => {
         folded = (folded * 31n + bytes) & mask
         length = text.length
       }
-      const serialize = expected.find((e) => e.args[0] === "serialize")
+      const serialize = expected.find((e) => e.workload === "serialize")
       check(
         "json-compare: the serialize checksum in sample.expected is the fold of JSON.stringify's bytes",
         serialize !== undefined && serialize.want === `serialize ${folded} ${length}`,
