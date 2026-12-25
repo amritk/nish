@@ -8,7 +8,7 @@ claims: when it expires, whom it was issued to, and by whom. It can also mint
 tokens of its own.
 
 It reads the compact form of RFC 7515 (JWS) under RFC 7519 (JWT), with the
-algorithms of RFC 7518 and RFC 8037:
+algorithms of RFC 7518, RFC 8037 and RFC 9964:
 
 | Algorithm | Verify | Sign | Key |
 | --- | --- | --- | --- |
@@ -17,6 +17,12 @@ algorithms of RFC 7518 and RFC 8037:
 | `ES256` | yes | yes | a P-256 key |
 | `ES384` | yes | no | a P-384 public key |
 | `EdDSA` | yes | yes | an Ed25519 key |
+| `ML-DSA-65` | yes | no | an ML-DSA-65 public key, 1,952 bytes |
+
+ML-DSA-65 is a post-quantum signature: a quantum computer that could forge the
+RSA and elliptic-curve ones is not expected to forge it. Accepting it protects
+you only once every key you accept is an ML-DSA-65 key, since a forger picks
+the weakest key you still take.
 
 A shared secret and a private key are `Secret<u8[]>` values
 ([Secrets](../../reference/language/builtins.md#secrets-nishsecret)), so the compiler keeps them
@@ -133,7 +139,9 @@ exactly, so give the spelling your issuer sends.
 and a stray bit in a part's last character are refused (`JWT_ERR_FORMAT`).
 A token longer than the verifier's limit is refused before any of it is
 decoded (`JWT_ERR_SIZE`). The limit is `JWT_MAX_TOKEN` (8 KiB), or the size
-you pass to `new JwtVerifier`.
+you pass to `new JwtVerifier`. An ML-DSA-65 signature is 4,412 characters of
+the token, which leaves 3,780 of the 8,192 for the header, the claims and the
+two dots: pass a larger limit when your issuer's claims need more.
 
 **Your own claims are yours to read.** The verifier checks the registered
 claims above and leaves the rest of the JSON in `v.claims`. It does not
@@ -154,10 +162,13 @@ with `base64urlDecode` from `nish/crypto/base64url` and build the key:
 | `"kty":"EC"`, `"crv":"P-256"`, `x`, `y` | `jwtEcKey(JWT_ALG_ES256, point)`, where `point` is the byte `4`, then `x`, then `y` |
 | `"kty":"EC"`, `"crv":"P-384"`, `x`, `y` | `jwtEcKey(JWT_ALG_ES384, point)` |
 | `"kty":"OKP"`, `"crv":"Ed25519"`, `x` | `jwtEd25519Key(x)` |
+| `"kty":"AKP"`, `"alg":"ML-DSA-65"`, `pub` | `jwtMlDsa65Key(pub)` |
 
 `jwtRsaKey(alg, der)` takes a PKCS#1 `RSAPublicKey` in DER instead. Each answers
 `null` for a key it will not use: an RSA modulus below 2048 bits, a point of
-the wrong length, an HMAC secret shorter than its hash.
+the wrong length, an ML-DSA-65 key that is not 1,952 bytes, an HMAC secret
+shorter than its hash. The OpenID Connect client does not read `AKP` keys yet,
+so build an ML-DSA-65 key yourself.
 
 When a provider has several keys, its tokens name one in the header's `kid`.
 `v.peekKid(bytes, off, len, out)` copies it into `out` and answers its length,
@@ -168,8 +179,8 @@ before any signature is checked, so it proves nothing until `verify` answers
 ## Signing a token
 
 `jwtSignString(key, claims)` signs a JSON object with an HS, ES256 or EdDSA
-key and answers the token, or `null` when the key cannot sign (an RS or
-ES384 key, or one made from a public key) or the claims are not one JSON
+key and answers the token, or `null` when the key cannot sign (an RS,
+ES384 or ML-DSA-65 key, or one made from a public key) or the claims are not one JSON
 object. Claims outside ASCII are refused too: escape such text in the JSON
 (`\u00e9`) or pass its UTF-8 bytes to `jwtSign(key, bytes)`. The header is
 `{"alg":"…","typ":"JWT"}`.
@@ -223,9 +234,15 @@ export const main = (): i32 => {
 A `JwtVerifier` sizes its buffers once, from its limit. An HS verify then
 allocates nothing past the arena block it runs in: the secret's HMAC state is
 computed once, when the key is made, and copied per token, and the tag is
-compared in constant time. An RS, ES or EdDSA verify allocates the arithmetic
-its signature check needs, which `using a = arena()` around the request
-releases. A verifier and an HS key are one thread's, since both hold working
+compared in constant time.
+
+An RS, ES, EdDSA or ML-DSA-65 verify allocates the arithmetic its signature
+check needs, and that memory is still held after the call: about 6.5 KB for
+each ES256 token and 13 KB for each EdDSA or ML-DSA-65 token on x86-64 Linux.
+You cannot release it with `using a = arena()`, which the compiler refuses
+around `verify` (NL2424), so plan for it in a server that runs for long.
+
+A verifier and an HS key are one thread's, since both hold working
 state: give each worker its own.
 
 What was checked and what is left open is in the module's

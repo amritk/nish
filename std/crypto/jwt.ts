@@ -62,9 +62,9 @@
  * once when the key was made, through `hmacKeyedVerify`, and the tag is
  * compared in constant time: an HS verify allocates nothing past its arena
  * block. An RS, ES, EdDSA or ML-DSA-65 verify allocates the signed input's
- * copy and whatever the public-key check itself allocates (bignums, points,
- * polynomials), which the caller's scope releases. One verifier is one
- * thread's: it is not safe to share while a `verify` runs.
+ * copy and what the public-key check itself allocates (bignums, points,
+ * polynomials), which no arena block of the caller's can release. A verifier
+ * is one thread's: it is not safe to share while a `verify` runs.
  *
  * **Base64url is strict**, as `nish/crypto/base64url`: no padding, no
  * whitespace, no character outside `A-Z a-z 0-9 - _`, and no stray bits in the
@@ -1366,7 +1366,7 @@ const jwtSlice = (src: u8[], off: i32, len: i32): u8[] | null => {
  * `src[off .. off + len)`. The verifiers take whole arrays, so the message and
  * the signature are copied, and the RSA, P-256, P-384, Ed25519 and ML-DSA-65
  * verifiers store allocations of their own, which no arena block may release
- * around (NL2424): a public-key verify allocates, and the collector takes it back.
+ * around (NL2424): what a public-key verify allocates outlives the call (JWT-1).
  * Only HMAC verifies allocation-free (`hmacKeyedVerify`).
  */
 const jwtVerifyPublic = (key: JwtKey, src: u8[], off: i32, len: i32, sig: u8[], sigLen: i32): boolean => {
