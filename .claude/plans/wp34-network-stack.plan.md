@@ -135,7 +135,7 @@ If this is skipped, the stage takes option 1.
 Likely files: `std/crypto/rsa.ts`, `std/crypto/x509.ts`, `std/net/tls.ts`.
 
 ## WP34 S28 — pgAsyncConnect keeps about 10 KB per connect in its caller's memory
-Issue #1325. **Owns:** `std/net/postgres-async.ts`, `std/net/postgres.ts`, `tests/link/std_postgres_async*/**`, `tests/std-panics.json`, `tests/run.js`, `tests/nish-cmp/pg-async-connect-memory.js`, `docs/security/postgres.md`, `docs/security/README.md`, `docs/guide/using-nish/postgres.md`, `bench/instructions-exempt.txt`
+Issue #1325. **Owns:** `std/net/postgres-async.ts`, `std/net/postgres.ts`, `tests/link/std_postgres_async*/**`, `tests/std-panics.json`, `tests/suite/link.js`, `tests/suite/net.js`, `tests/shard-costs.json`, `tests/runner-costs.json`, `tests/nish-cmp/pg-async-connect-memory.js`, `docs/security/postgres.md`, `docs/security/README.md`, `docs/guide/using-nish/postgres.md`, `bench/instructions-exempt.txt`
 
 **Depends on:** nothing.
 
@@ -149,14 +149,14 @@ Probed at c84ac3eb with `build/nish`, 3,000 cycles in one loop in `main`:
 
 So a connect keeps about 10 KB whether or not it works, and the query and the backend are not the cause. `Arena.used()` read in the same loop moves by under 40 bytes a cycle, so a test on it would pass today. The memory is what `pgAsyncConnect` allocates for each slot: the `PgConnection`, its buffers and the startup's strings.
 
-- **The test comes first** and fails on `main`: a `tests/link` case that reads its own resident set (as an existing link case or check in `tests/run.js` does; reuse that mechanism) after a warm-up and again after thousands of connects, on both the refused path and the accepted one. It allows a stated slack well under one connect's 10 KB times the cycles. A platform with no such reading prints the same line without measuring.
+- **The test comes first** and fails on `main`: a `tests/link` case that reads its own resident set (as an existing link case or check in `tests/suite/` does; reuse that mechanism) after a warm-up and again after thousands of connects, on both the refused path and the accepted one. It allows a stated slack well under one connect's 10 KB times the cycles. A platform with no such reading prints the same line without measuring.
 - **The fix** is in `std/`, not in `runtime/` or `src/`. Either the pool keeps one handshake connection and resets it for each slot, or the handshake runs in a region that is freed. Prefer the one that adds no public name. If `PgConnection` needs a reset it is not exported from the guide's surface.
 - **Secrets.** Every path that wiped the password copy, the nonce and the SCRAM intermediates still does, before the memory is reused or freed, and a failed startup does too.
 - **PG-34 stays as it is**: a query awaited in `main` keeps about 9 KB, and the answer is still to run it in a task.
 - `scripts/ci-scope.mjs` names `std/postgres.ts`, which moved to `std/net/`, so `postgres-live` may not run on this pull request. Run `node tests/postgres/live/run.mjs` against PostgreSQL 18 by hand and give its summary line in the PR body. The script itself is outside this stage.
 
 ## WP34 S27 — PgBatcher per-key cost for colliding int keys stays flat
-Issues #1165 and #947. **Owns:** `std/net/postgres.ts`, `tests/link/std_postgres_batch*/**`, `tests/postgres/live/live.ts`, `tests/postgres/live/run.mjs`, `tests/postgres/live/expected/**`, `bench/postgres/batch-scale.mjs`, `bench/postgres/batch-scale.ts`, `tests/std-panics.json`, `tests/run.js`, `tests/nish-cmp/pg-batcher-collide.js`, `docs/guide/using-nish/postgres.md`, `docs/security/postgres.md`, `docs/security/README.md`
+Issues #1165 and #947. **Owns:** `std/net/postgres.ts`, `tests/link/std_postgres_batch*/**`, `tests/postgres/live/live.ts`, `tests/postgres/live/run.mjs`, `tests/postgres/live/expected/**`, `bench/postgres/batch-scale.mjs`, `bench/postgres/batch-scale.ts`, `tests/std-panics.json`, `tests/suite/link.js`, `tests/suite/net.js`, `tests/shard-costs.json`, `tests/runner-costs.json`, `tests/nish-cmp/pg-batcher-collide.js`, `docs/guide/using-nish/postgres.md`, `docs/security/postgres.md`, `docs/security/README.md`
 
 **Depends on:** s28-async-reconnect-leak merged.
 
