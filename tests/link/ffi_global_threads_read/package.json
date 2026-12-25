@@ -1,0 +1,7 @@
+{
+  "name": "ffi-global-threads-read",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/level.c"] }
+  }
+}

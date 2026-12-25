@@ -76,7 +76,9 @@ import {
   T_ERROR,
   T_F32,
   T_F64,
+  T_I16,
   T_I32,
+  T_I8,
   T_I64,
   T_STRING,
   T_U16,
@@ -1714,6 +1716,8 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
 const isLayoutScalar = (t: i32): boolean =>
   t === T_I32 ||
   t === T_I64 ||
+  t === T_I8 ||
+  t === T_I16 ||
   t === T_U8 ||
   t === T_U16 ||
   t === T_U32 ||
@@ -1863,7 +1867,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     if (!isLayoutScalar(type)) {
       ctx.error(
         annotation,
-        `${what} is a fixed-length array of \`${ctx.table.typeName(type)}\`, which has no C element layout: an element of a fixed-length array is i32, i64, u8, u16, u32, u64, f32 or f64`
+        `${what} is a fixed-length array of \`${ctx.table.typeName(type)}\`, which has no C element layout: an element of a fixed-length array is i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64`
       )
       return
     }
@@ -1897,7 +1901,7 @@ const collectLayoutField = (ctx: CheckContext, owner: StructInfo, decl: Node): v
     }
     ctx.error(
       decl.children[1],
-      `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
+      `${what} has type \`${ctx.table.typeName(type)}\`, which has no C layout: a field of a \`declare class\` is i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, \`CPtr\`, \`CPtr | null\` or another \`declare class\``
     )
     return
   }
@@ -2371,6 +2375,20 @@ export const noteStructTypes = (table: TypeTable, type: i32, out: i32[]): void =
     for (const variant of table.variantsOf(type)) {
       noteStructTypes(table, variant, out)
     }
+    return
+  }
+  // A call through a reference hands over its parameters and hands back its
+  // result, so this module may read the layout of each.
+  if (table.isFnRef(type)) {
+    for (const param of table.fnRefParamsOf(type)) {
+      noteStructTypes(table, param, out)
+    }
+    noteStructTypes(table, table.fnRefResultOf(type), out)
+    return
+  }
+  // Below, `refOf` is a type. A range keeps its low bound there instead, and
+  // following that as a type would note whichever struct has that number.
+  if (table.isRanged(type)) {
     return
   }
   const inner = table.refOf(type)

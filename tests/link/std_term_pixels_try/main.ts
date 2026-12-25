@@ -1,7 +1,8 @@
 // `nish/term-pixels`: `tryFramebuffer` and `Framebuffer.tryResize` answer an
 // `Err` for a size an array of pixels cannot have (a negative side, more than
 // 2^31 - 1 pixels) and size the buffer otherwise. A refused `tryResize` leaves
-// the framebuffer as it was. Neither reaches a panic, so this builds without
+// the framebuffer as it was, and a smaller size and the first one again leave the
+// array as long as the size and black. Neither reaches a panic, so this builds without
 // `--allow-panics`. The fields are private, which `tsc` holds and nish does
 // not yet: a program that sets `width` past `pixels` anyway has `get` read
 // black and `set` drop the write, where both used to panic.
@@ -36,6 +37,11 @@ export const main = (): i32 => {
   console.log(`negative ${negative.isErr() ? negative.error : "ok"} ${shape(fb)} ${fb.get(3, 2)}`)
   const huge: Result<void, string> = fb.tryResize(46341, 46341)
   console.log(`huge ${huge.isErr() ? huge.error : "ok"} ${shape(fb)} ${fb.get(3, 2)}`)
+  const smaller: Result<void, string> = fb.tryResize(3, 2)
+  fb.set(2, 1, 0x00ff00)
+  console.log(`smaller ${smaller.isOk()} ${shape(fb)} ${fb.get(2, 1)}`)
+  const back: Result<void, string> = fb.tryResize(4, 3)
+  console.log(`back ${back.isOk()} ${shape(fb)} ${fb.pixelData().indexOf(0x00ff00)}`)
   const desync: Framebuffer = tryFramebuffer(2, 2).unwrapOr(new Framebuffer())
   desync.width = 3
   desync.set(2, 1, 0x0000ff)

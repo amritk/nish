@@ -29,6 +29,7 @@ import { checkDefiniteAssignment } from "./assignment"
 import {
   enumMemberValue,
   foldConstant,
+  reportLateConstants,
   isConstantType,
   isTableElement,
   parseIntegerLiteral,
@@ -44,6 +45,7 @@ import {
 } from "./nish-modules"
 import { DiagnosticSink, Edit, SourceFile } from "../diagnostics/diagnostics"
 import {
+  checkCGlobal,
   collectFunctionSignature,
   collectImports,
   isExported,
@@ -106,7 +108,7 @@ import {
   recheckStorage,
   storageNewNode,
 } from "../features/module-storage/storage"
-import { declarationName, lateUses, scriptMain } from "./script"
+import { lateUses, scriptMain } from "./script"
 import {
   ARRAY_SPECIFIER,
   arrayMethodLocal,
@@ -160,6 +162,7 @@ import {
 } from "./std-modules"
 import {
   AliasInfo,
+  CGlobalInfo,
   CheckedProgram,
   ConstInfo,
   DeferredInstance,
@@ -416,6 +419,7 @@ export class Checker {
         stmt.kind === NodeKind.Class ||
         stmt.kind === NodeKind.Interface ||
         stmt.kind === NodeKind.ModuleConst ||
+        stmt.kind === NodeKind.DeclareVar ||
         stmt.kind === NodeKind.FunctionDecl
       ) {
         refuseUnsupportedForms(this.ctx, stmt)
@@ -451,6 +455,8 @@ export class Checker {
         }
       } else if (stmt.kind === NodeKind.ModuleConst) {
         this.collectConstants(stmt)
+      } else if (stmt.kind === NodeKind.DeclareVar) {
+        this.collectCGlobals(stmt)
       } else if (stmt.kind === NodeKind.FunctionDecl) {
         this.collectFunction(stmt)
       } else if (
@@ -980,7 +986,8 @@ export class Checker {
       this.program.structTemplates.has(name) ||
       this.program.templates.has(name) ||
       this.ctx.sigs.has(name) ||
-      this.program.constants.has(name)
+      this.program.constants.has(name) ||
+      this.program.cGlobals.has(name)
     )
   }
 
@@ -1427,6 +1434,23 @@ export class Checker {
     }
   }
 
+  /** `declare const environ: CPtr` or `declare let optind: i32`: C extern variables (WP99 S8). */
+  collectCGlobals(stmt: Node): void {
+    for (const decl of stmt.children[0].children) {
+      const name = decl.children[0].text
+      const info = checkCGlobal(this.ctx, stmt, decl)
+      if (info === null) {
+        continue
+      }
+      if (this.nameTaken(name)) {
+        this.ctx.error(decl.children[0], `\`${name}\` is already declared in this module`)
+        continue
+      }
+      info.exported = isExported(stmt)
+      this.program.addCGlobal(name, info)
+    }
+  }
+
   /**
    * `const TAB: readonly u8[] = [0, 1, 2]` at the top level: a constant
    * table (`docs/LANGUAGE.md`, "Constant tables"). Its elements are folded
@@ -1438,7 +1462,7 @@ export class Checker {
     if (!isTableElement(elem)) {
       this.ctx.error(
         decl.children[1],
-        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
+        `Constant table \`${name}\` cannot hold ${table.typeName(elem)}: a table holds i8, i16, u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value`
       )
       return
     }
@@ -1533,6 +1557,7 @@ export class Checker {
    */
   checkBodies(): void {
     this.checkScript()
+    reportLateConstants(this.ctx)
     for (const sig of this.program.functions) {
       // WP18 G5: a method of an instantiated class is already in this list —
       // `collectStructMembers` put it where a declared class's method goes —
@@ -1564,8 +1589,17 @@ export class Checker {
       return
     }
     for (const late of lateUses(this.program.file, main)) {
-      const name = declarationName(late.decl)
+      const name = late.name
+      const constant = this.program.constant(name.text)
+      if (constant !== null) {
+        const reader = constant.lateReader
+        if (reader !== null && reader.decl.start < late.stmt.start) {
+          continue // `reportLateConstants` names the higher line, and reports it
+        }
+        constant.lateReader = null
+      }
       const line = this.program.source.lineOf(late.stmt.start)
+      this.ctx.errored = false // each declaration has to move, so each is reported
       this.ctx.error(
         name,
         `\`${name.text}\` is declared below the top-level code on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`
@@ -1920,7 +1954,11 @@ export class Checker {
         `\`${imp.localName}\` is a builtin imported from \`${imp.specifier}\`, not a type`
       )
     }
-    if (this.ctx.sigs.get(imp.localName, -1) >= 0 || this.program.constant(imp.localName) !== null) {
+    if (
+      this.ctx.sigs.get(imp.localName, -1) >= 0 ||
+      this.program.constant(imp.localName) !== null ||
+      this.program.cGlobals.has(imp.localName)
+    ) {
       this.ctx.error(imp.node, `\`${imp.localName}\` is already declared in this module`)
       return
     }
@@ -1960,6 +1998,11 @@ export class Checker {
     const constant = target.constant(imp.importedName)
     if (constant !== null && constant.exported) {
       this.bindConstantImport(index, constant)
+      return
+    }
+    const cGlobal = target.cGlobal(imp.importedName)
+    if (cGlobal !== null && cGlobal.exported && cGlobal.origin === target.source) {
+      this.bindCGlobalImport(index, cGlobal)
       return
     }
     const struct = target.struct(imp.importedName)
@@ -2190,6 +2233,7 @@ export class Checker {
         imp.sig === null &&
         imp.struct === null &&
         imp.constant === null &&
+        imp.cGlobal === null &&
         imp.builtin === null &&
         imp.template === null
       ) {
@@ -2230,6 +2274,7 @@ export class Checker {
     const localName = imp.localName
     if (
       this.program.constants.has(localName) ||
+      this.program.cGlobals.has(localName) ||
       this.ctx.sigs.has(localName) ||
       this.program.structs.has(localName)
     ) {
@@ -2245,6 +2290,28 @@ export class Checker {
     imp.constant = constant
     this.program.constants.set(localName, this.program.constantList.length)
     this.program.constantList.push(constant)
+  }
+
+  /**
+   * An imported `export declare const` or `export declare let` (WP99 S8): the
+   * importer names C's own symbol, as an imported `declare function` does, so
+   * the exporting module links nothing for it.
+   */
+  bindCGlobalImport(index: i32, info: CGlobalInfo): void {
+    const imp = this.program.imports[index]
+    const localName = imp.localName
+    if (this.nameTaken(localName)) {
+      this.ctx.error(imp.node, `\`${localName}\` is already declared in this module`)
+      return
+    }
+    if (this.program.importsUsedAsTypes.has(localName)) {
+      this.ctx.error(
+        imp.node,
+        `\`${localName}\` is a C variable imported from \`${imp.specifier}\`, not a type`
+      )
+    }
+    imp.cGlobal = info
+    this.program.addCGlobal(localName, info)
   }
 }
 

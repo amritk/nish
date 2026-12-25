@@ -301,6 +301,18 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/cross-compiling" }]
                 }
               },
+              "/releasing-binaries": {
+                "type": "page",
+                "title": "Releasing binaries",
+                "filepath": "docs/guide/using-nish/releasing-binaries.md",
+                "head": {
+                  "title": "Releasing binaries · Nish",
+                  "meta": [{ "property": "og:title", "content": "Releasing binaries" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/releasing-binaries" }
+                  ]
+                }
+              },
               "/agent-skills": {
                 "type": "page",
                 "title": "Agent skills",
@@ -341,6 +353,18 @@
                   "title": "Calling Nish from other languages · Nish",
                   "meta": [{ "property": "og:title", "content": "Calling Nish from other languages" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/interop" }]
+                }
+              },
+              "/building-a-library": {
+                "type": "page",
+                "title": "Building a library for C",
+                "filepath": "docs/guide/using-nish/building-a-library.md",
+                "head": {
+                  "title": "Building a library for C · Nish",
+                  "meta": [{ "property": "og:title", "content": "Building a library for C" }],
+                  "links": [
+                    { "rel": "canonical", "href": "https://nishlang.com/using-nish/building-a-library" }
+                  ]
                 }
               },
               "/store": {
@@ -730,6 +754,16 @@
                   "title": "Dates and times · Nish",
                   "meta": [{ "property": "og:title", "content": "Dates and times" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/dates-and-times" }]
+                }
+              },
+              "/typed-json": {
+                "type": "page",
+                "title": "Typed JSON",
+                "filepath": "docs/guide/using-nish/typed-json.md",
+                "head": {
+                  "title": "Typed JSON · Nish",
+                  "meta": [{ "property": "og:title", "content": "Typed JSON" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/typed-json" }]
                 }
               },
               "/json-lines": {
@@ -2485,6 +2519,21 @@
                               ]
                             }
                           },
+                          "/display-list": {
+                            "type": "page",
+                            "title": "display-list",
+                            "filepath": "docs/reference/ui/display-list.md",
+                            "head": {
+                              "title": "display-list · Nish",
+                              "meta": [{ "property": "og:title", "content": "display-list" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/display-list"
+                                }
+                              ]
+                            }
+                          },
                           "/layout": {
                             "type": "page",
                             "title": "layout",
@@ -2511,6 +2560,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/node"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint": {
+                            "type": "page",
+                            "title": "paint",
+                            "filepath": "docs/reference/ui/paint.md",
+                            "head": {
+                              "title": "paint · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint"
+                                }
+                              ]
+                            }
+                          },
+                          "/paint-cpu": {
+                            "type": "page",
+                            "title": "paint-cpu",
+                            "filepath": "docs/reference/ui/paint-cpu.md",
+                            "head": {
+                              "title": "paint-cpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint-cpu" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint-cpu"
                                 }
                               ]
                             }

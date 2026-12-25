@@ -41,6 +41,7 @@ import {
   snakeKeys,
   spawnNish,
   stripHeader,
+  picks,
 } from "./harness.js"
 
 export const termSections = async () => {
@@ -968,7 +969,7 @@ export const spawnFdsSections = () => {
   // (`tests/cases/spawn_fds_child` is the native half). `--emit-ts` imports it
   // from `nish/runtime`, which throws the same way, as it imports `spawnPiped`:
   // without its `AMBIENT_NAMES` entry the module calls a global Node never had.
-  if (!only || "spawn_fds".includes(only)) {
+  if (picks("spawnFds") && (!only || "spawn_fds".includes(only))) {
     const fdsDir = path.join(buildDir, "spawn-fds-prelude")
     fs.mkdirSync(fdsDir, { recursive: true })
     const entry = path.join(fdsDir, "spawn-with-fds.ts")
@@ -999,7 +1000,7 @@ export const spawnFdsSections = () => {
   // certain `misuse` lists none; a function named `misuse` is an ordinary call
   // on both counts, and `--emit-ts` does not take it for the builtin and stub
   // the generic bodies that call it.
-  if (!only || "misuse".includes(only)) {
+  if (picks("misuse") && (!only || "misuse".includes(only))) {
     const dir = path.join(buildDir, "misuse-checks")
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir, { recursive: true })
@@ -1178,7 +1179,11 @@ export const ioNishImportSections = () => {
   // differ (the source file each was compiled from) taken out.
   // Both cases have to be in the run: a filter such as `port_` selects
   // `io_nish_import_global` alone, and the comparison would read a stale file or none.
-  if (selectedCases.includes("io_nish_import") && selectedCases.includes("io_nish_import_global")) {
+  if (
+    picks("nishImport") &&
+    selectedCases.includes("io_nish_import") &&
+    selectedCases.includes("io_nish_import_global")
+  ) {
     const ir = (name) => {
       const file = caseLl(name)
       return fs.existsSync(file)
@@ -9288,6 +9293,11 @@ export const runCacheSections = async () => {
           const ed = pair("ed25519")
           const small = pair("rsa", { modulusLength: 1024 })
           const pub = (k, extra) => ({ ...k.publicKey.export({ format: "jwk" }), ...extra })
+          // The key named "a" with this `key_ops`, given as a string since the lint refuses the name as a property.
+          const withOps = (k, keyOps, extra) => ({
+            ...pub(k, { kid: "a", ...extra }),
+            ...Object.fromEntries([["key_ops", keyOps]]),
+          })
           const priv = (k, extra) => ({ ...k.privateKey.export({ format: "jwk" }), ...extra })
           const sign = (alg, key, header, payload) => {
             const h = b64(JSON.stringify({ alg, typ: "JWT", ...header }))
@@ -9394,6 +9404,26 @@ export const runCacheSections = async () => {
             useNotString: set(pub(ed, { kid: "a", use: 5 }), pub(ed, { kid: "ed" })),
             kidNotString: set(pub(ed, { kid: 5 }), pub(ed, { kid: "ed" })),
             crvNotString: set({ ...pub(ed, { kid: "a" }), crv: 5 }, pub(ed, { kid: "ed" })),
+            // key_ops (RFC 7517 section 4.3). Each set holds one good key beside "a", so a skip is a count of 1 and never NO_KEYS.
+            opsVerify: set(withOps(ed, ["verify"]), pub(ed, { kid: "ed" })),
+            opsSignVerify: set(withOps(ed, ["sign", "verify"]), pub(ed, { kid: "ed" })),
+            opsSigVerify: set(withOps(ed, ["verify"], { use: "sig" }), pub(ed, { kid: "ed" })),
+            opsVerifyOther: set(withOps(ed, ["urn:x", "verify"]), pub(ed, { kid: "ed" })),
+            opsEncrypt: set(withOps(rsa, ["encrypt"]), pub(ed, { kid: "ed" })),
+            opsEncryptAlg: set(withOps(rsa, ["encrypt"], { alg: "RS256" }), pub(ed, { kid: "ed" })),
+            opsSign: set(withOps(ed, ["sign"]), pub(ed, { kid: "ed" })),
+            opsEmpty: set(withOps(ed, []), pub(ed, { kid: "ed" })),
+            opsCase: set(withOps(ed, ["Verify"]), pub(ed, { kid: "ed" })),
+            opsSigEncrypt: set(withOps(rsa, ["encrypt"], { use: "sig" }), pub(ed, { kid: "ed" })),
+            opsEncVerify: set(withOps(rsa, ["verify"], { use: "enc" }), pub(ed, { kid: "ed" })),
+            opsString: set(withOps(ed, "verify"), pub(ed, { kid: "ed" })),
+            opsNull: set(withOps(ed, null), pub(ed, { kid: "ed" })),
+            opsObject: set(withOps(ed, { verify: true }), pub(ed, { kid: "ed" })),
+            opsNumber: set(withOps(ed, ["verify", 5]), pub(ed, { kid: "ed" })),
+            opsTwice: set(withOps(ed, ["verify", "verify"]), pub(ed, { kid: "ed" })),
+            opsTwiceApart: set(withOps(ed, ["sign", "verify", "sign"]), pub(ed, { kid: "ed" })),
+            opsEncBad: set(withOps(ed, "encrypt", { use: "enc" }), pub(ed, { kid: "ed" })),
+            opsOnly: set(withOps(rsa, ["encrypt"])),
             // An unknown type naming any algorithm nish/crypto/jwt has, HMAC included, is refused.
             algHs384: set(pub(rsa, { kid: "x", alg: "HS384" }), pub(ed, { kid: "ed" })),
             algHs512: set(pub(rsa, { kid: "x", alg: "HS512" }), pub(ed, { kid: "ed" })),
@@ -9679,6 +9709,32 @@ export const runCacheSections = async () => {
           t.eqI32("use not a string refused", jwks(doc_useNotString), OIDC_ERR_JSON)
           t.eqI32("kid not a string refused", jwks(doc_kidNotString), OIDC_ERR_JSON)
           t.eqI32("crv not a string refused", jwks(doc_crvNotString), OIDC_ERR_JSON)
+          for (const doc of [doc_opsVerify, doc_opsSignVerify, doc_opsSigVerify, doc_opsVerifyOther]) {
+            const kept: OidcKeySet = oidcParseJwks(bytes(doc))
+            t.eqI32("key_ops with verify: set taken", kept.error, OIDC_OK)
+            t.ok("key_ops with verify: key taken", kept.count() === 2 && kept.find("a") !== null)
+          }
+          for (const doc of [
+            doc_opsEncrypt,
+            doc_opsEncryptAlg,
+            doc_opsSign,
+            doc_opsEmpty,
+            doc_opsCase,
+            doc_opsSigEncrypt,
+            doc_opsEncVerify,
+          ]) {
+            const without: OidcKeySet = oidcParseJwks(bytes(doc))
+            t.eqI32("key_ops without verify, or use enc: set taken", without.error, OIDC_OK)
+            t.ok("key_ops without verify, or use enc: key skipped", without.count() === 1 && without.find("a") === null)
+          }
+          t.eqI32("key_ops a string refused", jwks(doc_opsString), OIDC_ERR_JSON)
+          t.eqI32("key_ops null refused", jwks(doc_opsNull), OIDC_ERR_JSON)
+          t.eqI32("key_ops an object refused", jwks(doc_opsObject), OIDC_ERR_JSON)
+          t.eqI32("key_ops holding a number refused", jwks(doc_opsNumber), OIDC_ERR_JSON)
+          t.eqI32("key_ops naming verify twice refused", jwks(doc_opsTwice), OIDC_ERR_JSON)
+          t.eqI32("key_ops naming sign twice refused", jwks(doc_opsTwiceApart), OIDC_ERR_JSON)
+          t.eqI32("a malformed key_ops refused whatever the use", jwks(doc_opsEncBad), OIDC_ERR_JSON)
+          t.eqI32("a set whose only key may not verify", jwks(doc_opsOnly), OIDC_ERR_NO_KEYS)
           t.eqI32("HS384 on an RSA key refused", jwks(doc_algHs384), OIDC_ERR_KEY)
           t.eqI32("HS512 on an RSA key refused", jwks(doc_algHs512), OIDC_ERR_KEY)
           for (const doc of [doc_p256UnderOkp, doc_p384UnderOkp, doc_edUnderEc]) {
@@ -10822,6 +10878,9 @@ export const main = (): number => {
 }
 
 export const buildIdSections = () => {
+  if (!picks("buildId")) {
+    return
+  }
   // The GNU build-id note (scripts/build.sh, `--build-id=sha1`): what perf, gdb
   // and debuginfod match a stripped binary to its debug file by. Every native ELF
   // profile carries one, the size and debug links included, and it is a hash of
@@ -10906,6 +10965,9 @@ export const buildIdSections = () => {
 }
 
 export const stdTermSections = () => {
+  if (!picks("stdTerm")) {
+    return
+  }
   // `nish/term` does no I/O, so a frame and a key decode are pure functions of
   // what was drawn or fed, and a program that prints them prints the same bytes
   // under runtime/nish.mjs as compiled. The comparison is of bytes, not decoded

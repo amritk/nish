@@ -51,6 +51,7 @@ import {
   stripHeader,
   wasmHostLink,
   wasmHostTools,
+  picks,
 } from "./harness.js"
 
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
@@ -285,7 +286,7 @@ export const netTcpSections = async () => {
   // and a port nobody listens on is refused, -111, read once. No peer is needed,
   // so it could be an `.out`; it runs here instead because every step waits on
   // the loop, and a lost wake must be a timeout and a SIGKILL, never a hung suite.
-  if (!only || "net_tcp_connect".includes(only)) {
+  if (picks("netTcpConnect") && (!only || "net_tcp_connect".includes(only))) {
     const netDir = path.join(buildDir, "net-connect")
     fs.rmSync(netDir, { recursive: true, force: true })
     fs.mkdirSync(netDir, { recursive: true })
@@ -332,7 +333,7 @@ export const netTcpSections = async () => {
   // `net_tcp_reuseport`'s check gives: the call throws, naming itself, and the
   // six option ids read as the numbers a native build folds them to
   // (`tests/cases/net_set_option` is the native half).
-  if (!only || "net_set_option".includes(only)) {
+  if (picks("netSetOption") && (!only || "net_set_option".includes(only))) {
     const optionDir = path.join(buildDir, "net-prelude")
     fs.mkdirSync(optionDir, { recursive: true })
     const idsEntry = path.join(optionDir, "option-ids.ts")
@@ -692,7 +693,7 @@ export const netUdpSections = async () => {
   // Elsewhere those calls answer -95, which is the documented behaviour rather
   // than a gap, so the check there requires each -95, and that none of those
   // calls put a datagram on the wire while a plain send still does.
-  if (!only || "net_udp".includes(only)) {
+  if (picks("netUdp") && (!only || "net_udp".includes(only))) {
     const netDir = path.join(buildDir, "net-udp")
     fs.rmSync(netDir, { recursive: true, force: true })
     fs.mkdirSync(netDir, { recursive: true })
@@ -883,7 +884,7 @@ export const netUdpSections = async () => {
   // cannot be listened on cannot run any of that, so the check prints why and
   // passes rather than counting a skip: the dual-stack path is not missing
   // there, it is the documented fallback.
-  if (!only || "net_dual_stack".includes(only)) {
+  if (picks("netDualStack") && (!only || "net_dual_stack".includes(only))) {
     const netDir = path.join(buildDir, "net-dual")
     fs.rmSync(netDir, { recursive: true, force: true })
     fs.mkdirSync(netDir, { recursive: true })
@@ -1004,7 +1005,7 @@ export const netUdpSections = async () => {
   // program exits 0 having printed `flat` when the arena stood where it did at the
   // top of every pass. Nothing sleeps; a lost wake is a timeout and a SIGKILL,
   // never a hang.
-  if (!only || "net_loop".includes(only)) {
+  if (picks("netLoop") && (!only || "net_loop".includes(only))) {
     const netDir = path.join(buildDir, "net-loop")
     fs.rmSync(netDir, { recursive: true, force: true })
     fs.mkdirSync(netDir, { recursive: true })
@@ -1648,7 +1649,7 @@ export const netTlsTcpSections = async () => {
   // no protected record the server sends may carry more than 512 + 16 bytes
   // (the inner plaintext and the AEAD tag). OpenSSL has no such option up to at
   // least 3.0, so most hosts skip, and say why.
-  if (!only || "net_tls_record_size_limit".includes(only)) {
+  if (picks("tlsRecordSizeLimit") && (!only || "net_tls_record_size_limit".includes(only))) {
     const help = spawnSync("openssl", ["s_client", "-help"], { encoding: "utf8" })
     const helpText = `${help.stdout ?? ""}${help.stderr ?? ""}`
     if (help.error !== undefined || !helpText.includes("-record_size_limit")) {
@@ -2330,7 +2331,12 @@ export const netTlsTcpSections = async () => {
     } else if (goVersion === null || Number(goVersion[1]) * 1000 + Number(goVersion[2]) < 1024) {
       skip("net_tls_client_tcp: Go crypto/tls, X25519MLKEM768: the `go` on PATH is older than 1.24")
     } else {
-      const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
+      const goEnv = {
+        ...process.env,
+        GOTOOLCHAIN: "local",
+        GOWORK: "off",
+        GOFLAGS: "-mod=readonly -buildvcs=false",
+      }
       // strict: `go build` builds the Go test server, not a Nish program
       const built = spawnSync(goTool, ["build", "-o", server, "."], {
         cwd: goDir,
@@ -2439,7 +2445,12 @@ export const netTlsTcpSections = async () => {
     } else if (goVersion === null || Number(goVersion[1]) * 1000 + Number(goVersion[2]) < 1024) {
       skip("net_tls_tcp: Go crypto/tls client, X25519MLKEM768: the `go` on PATH is older than 1.24")
     } else {
-      const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
+      const goEnv = {
+        ...process.env,
+        GOTOOLCHAIN: "local",
+        GOWORK: "off",
+        GOFLAGS: "-mod=readonly -buildvcs=false",
+      }
       // strict: `go build` builds the Go test client, not a Nish program
       const built = spawnSync(goTool, ["build", "-o", client, "."], {
         cwd: goDir,
@@ -2627,7 +2638,7 @@ export const netTlsTcpSections = async () => {
   // guard taken out or missing `off < 0`, and with a store to the length, to the
   // offset or to the buffer, or a call that may grow or shrink the buffer,
   // between the guard and the read, since each of those drops the fact. `net_window_guarded_len` is the golden.
-  if (!only || "net_window_ bounds".includes(only)) {
+  if (picks("netWindowBounds") && (!only || "net_window_ bounds".includes(only))) {
     const windowRead = (name, test, between, low = "off < 0 || ") => {
       const src = path.join(buildDir, `net_window_${name}.ts`)
       fs.writeFileSync(
@@ -6338,6 +6349,9 @@ export const main = (): void => {}
 }
 
 export const netMultipartSections = () => {
+  if (!picks("netMultipart")) {
+    return
+  }
   // MP-19: `nish/net/multipart-random` draws from `crypto.getRandomValues`, which
   // wasm32 refuses (NL2404), and `nish/net/multipart` must never import it: the
   // first program reads and writes a form and compiles, and the second imports
@@ -6433,6 +6447,9 @@ export const netMultipartSections = () => {
 }
 
 export const netStaticSections = async () => {
+  if (!picks("netStatic")) {
+    return
+  }
   // ---- `nish/net/static` in the http-app example, sandboxed, to curl (WP43 S3) ----
   //
   // `tests/link/net_static` drives `StaticFiles` with scripted Nish clients;
@@ -6696,6 +6713,9 @@ export const netStaticSections = async () => {
 }
 
 export const netUrlEncodeSections = () => {
+  if (!picks("netUrlEncode")) {
+    return
+  }
   // `nish/net/url`'s encoders and its form writer. The link loop runs `main.ts`
   // natively; here it runs under the Node prelude and prints the same bytes, and
   // four things `main.ts` cannot show are checked beside it: what the encoders
@@ -6832,6 +6852,9 @@ export const netUrlEncodeSections = () => {
 }
 
 export const netSseAllocSections = () => {
+  if (!picks("netSseAlloc")) {
+    return
+  }
   // --- nish/net/sse: only the constructor and lastEventId allocate ---
   // std/net/sse.ts says a parser reads a stream of any length in the memory its
   // constructor took. This reads the module's IR as tests/link/net_sse compiles
@@ -6900,6 +6923,9 @@ export const netSseAllocSections = () => {
 }
 
 export const netRelayF64Sections = async () => {
+  if (!picks("netRelayF64")) {
+    return
+  }
   // --- net_relay and net_relay_f64 share no scratch directory ---
   // The link pool runs the two at once, and both rewrite a certificate and a key
   // while a watcher polls them. When they named one directory each read the
@@ -6956,6 +6982,9 @@ export const netRelayF64Sections = async () => {
 }
 
 export const netHttpServerFlushSections = () => {
+  if (!picks("netHttpServerFlush")) {
+    return
+  }
   // WP109 S3: the answers of one server turn share a write. `count.ts` plays a
   // client and the server in one process, and `count.c`, preloaded, counts the
   // process's sends and its changes to an epoll registration. A round is 16
@@ -7055,6 +7084,9 @@ export const netHttpServerFlushSections = () => {
 }
 
 export const netHttp2TlsClockSections = () => {
+  if (!picks("netHttp2TlsClock")) {
+    return
+  }
   // -- net_http2_tls_clock: the clock reads of an `HttpServer` turn ----------------
   //
   // WP109 S4: a turn reads the clock once before its wait and once after it, and

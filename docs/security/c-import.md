@@ -10,9 +10,11 @@ written with the code, at base commit `4199a3a6`, rather than after an audit.
 It names functions rather than lines, so it holds at any commit that has them.
 
 **Result.** clang is started from an argument vector, never through a shell,
-and only to preprocess (`-E -dD`) or to check and dump the AST
-(`-fsyntax-only`), so nothing in the header is compiled to an object or run,
-and neither is the module: the command writes it and exits. What the command keeps of clang's
+and only to preprocess (`-E -dD`), to check and dump the AST
+(`-fsyntax-only`), or to compile the companion C file's text to LLVM IR it
+discards, so nothing in the header is compiled to an object or run,
+and neither is the module: the command writes it, and the companion C file
+when the module needs one, and exits. What the command keeps of clang's
 output is capped (16 MiB unless `--max-ast-bytes` says otherwise, at most
 1 GiB), the header's whole AST dump at 16 times that, each macro probe's at 16
 times that or 256 MiB, whichever is more, and each declaration's JSON at 64
@@ -32,31 +34,44 @@ trusted to describe the library: one that names nothing in the header, or
 changes nothing, is refused, but a hostile overrides file can still make a
 binding wrong (CI-A4). A module written for one data model is refused by a
 build for the other (NL3062).
+One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
-and CI-10, both Low). Four more
+and CI-10, both Low). Five more
 properties of the threat model, each Low, are recorded as accepted under
-[Accepted limits](#accepted-limits) (CI-A1 to CI-A4) and are not counted in
-the index row, and three of a C callback (CI-A5 to CI-A7) under
-[A Nish function C calls back](#a-nish-function-c-calls-back).
+[Accepted limits](#accepted-limits) (CI-A1 to CI-A4 and CI-A9) and are not counted in
+the index row; three of a C callback (CI-A5 to CI-A7) are under
+[A Nish function C calls back](#a-nish-function-c-calls-back), and one of a C
+host (CI-A8) is under
+[A C host links a Nish library](#a-c-host-links-a-nish-library).
 
 A bound library may call back into the program (WP66 S6): in a native build
 a callback runs only on a thread that is inside a call registering that
 function (CI-A5 says why "that function", not "that call"), and a panic in
 it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
+The other direction, a C host that links a Nish library (WP99 S14), is under
+[A C host links a Nish library](#a-c-host-links-a-nish-library), with one
+accepted limit (CI-A8) and one property no test reaches.
+
 ## Scope
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `selected`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimConst`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `closingParen`, `emittable`, `isIdent`, `isPrintable` and `reportLine` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `classNameWhy`, `overrideOf`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `isSelected`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `variableDecl`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `refusedWrappers`, `dropWrapper`, `dropsApart`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `macroFreer`, `takenHandle`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory` and `writeCompanion` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
-| `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal` |
+| `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber` and `Ownership.takesA`: the ownership attributes read from clang's text dump |
+| `src/tools/c-import/handles.ts` | `handleText`, `calledNames`, `isHandleMember`, `isHandleScalar`, `indented`, `unusedLocal`, `localNames`, `methodParams`, `isGuarded`, `needsMisuse`, `argList`, `nulGuard`, `callBody`: the text of a handle class |
+| `src/tools/c-import/companion.ts` | `companionHead`, `holdsWord`, `wrapperText`, `isCSpelling`, `prototypeOf`, `closingParen`, `companionPath`: the text of the companion C file |
+| `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `otherCharSignAt`, `charSignMessage` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
-| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882) |
+| `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
+| `src/checker/visibility.ts` | `charSignOfBuild`, the signedness the build's target gives a plain `char` |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
+| `runtime/runtime.c` | `nish_set_panic_hook`, `nish_panic_tell`, `nish_say`, `nish_say_escaped`, `nish_die_with`, `nish_fatal_exit`, `nish_panic`, `nish_panic_chain`, `nish_panic_claim` and `nish_init` only; [`runtime.md`](runtime.md) owns the rest of the file |
+| `scripts/build.sh` | the `--lib` branch and its export list only |
 
 Read but not owned: the spawn the CLI shares with `nish build` (recorded in
 [`cli.md`](cli.md)).
@@ -97,16 +112,23 @@ is refused`). The probe and clang's two output streams are files in a
 directory `scratchBeside` makes beside the module with mode 0700; `mkdir`
 refuses a name already taken, so a symbolic link planted there is never
 followed, and the directory is removed before the command exits. clang runs
-four ways, none of which produces an object: `-Xclang -ast-dump=json
+six ways, none of which produces an object: `-Xclang -ast-dump=json
 -fsyntax-only` over the header (its declarations), `-E -dD` over the header
 (the preprocessed text with its `#define` lines, for the list of macros),
 `-fsyntax-only` over the probe (which of its lines clang refuses), and
-`-Xclang -ast-dump=json -fsyntax-only` over the probe (the values). Each path follows a
+`-Xclang -ast-dump=json -fsyntax-only` over the probe (the values, and the
+types of a macro signature the overrides file gives), `-Xclang -ast-dump
+-fsyntax-only` over a header that has ownership attributes (`readOwnership`),
+and `-S -emit-llvm -o /dev/null` over the companion's text (`dropsWrapper`:
+clang checks a call's target features only while it generates code). Each path follows a
 `--`, so a path that begins with `-` is not read as a flag. The macro probe (`probeText`) writes, for each object-like
 macro, one `enum` line that names the macro and asks clang for its value, its
 kind, its size and its sign; the macro's own text is never copied into the
 probe, and the names in it are C identifiers `readDefine` read. The module is
-written with `writeFileSync` and never built by the command.
+written with `writeFileSync`, the companion before it with `writeTextFile`,
+and the command builds neither. `writeCompanion` refuses to replace a file at
+the companion's path that does not start with `COMPANION_MARKER`, so an import
+beside a library's own `<module>.c` keeps it.
 
 A clang that cannot start is exit 3, and a header clang refuses is exit 1 with
 clang's errors; neither writes the module.
@@ -115,8 +137,9 @@ Tests: `c-import: a CC that cannot run exits 3, the toolchain status`,
 `c-import: a header clang refuses exits 1 with clang's errors`,
 `c-import: the scratch directory beside the module is removed after a written and a refused import`,
 ``c-import: `basic.h -o no-such-dir/out.ts` exits 1 with "c-import: cannot create a scratch directory beside"``,
-`c-import: every clang run takes -D, -I and --std`, and
-`c-import: ${JSON.stringify(flags.join(" "))} is refused` (the bad values).
+`c-import: every clang run takes -D, -I and --std`, 
+`c-import: ${JSON.stringify(flags.join(" "))} is refused` (the bad values)
+and `c-import: a C file c-import did not write is kept, and the import refused`.
 
 ### A header too large or too deep to read
 
@@ -212,17 +235,17 @@ which calls `emittable` with what the string is: an identifier
 (`[A-Za-z_][A-Za-z0-9_]*`), a decimal integer, a string literal's body
 (printable ASCII, no `"` or `\`) or a comment line (printable ASCII). The
 declaration is checked with the same function before it is chosen, so one
-whose function, parameter, struct, field, enum constant or macro name is not
+whose function, variable, parameter, struct, field, enum constant or macro name is not
 an ASCII identifier is listed as not bound (`its name is not an ASCII
 identifier`), and a not-bound line whose name is not printable ASCII names it
 as `a declaration whose name is not printable ASCII` (CI-6). If a string
 fails `word` anyway, the import exits 1 and writes nothing. A parameter whose name is a Nish reserved word gets a
 trailing `_`. Any other name Nish reserves (a keyword, `eval`, `arguments`, a
 built-in type such as `Array` or `u32`, an out class name such as `OutI64`)
-is not written: the function, the struct (or the struct holding the field), the enum constant or the macro is
+is not written: the function, the variable, the struct (or the struct holding the field), the enum constant or the macro is
 listed as not bound, naming the reason. Two declarations that want one name
 are settled in a fixed order (functions, then out classes, then structs, then
-enum constants, then macros, `claimConst`); the later one is listed, so the
+variables, then enum constants, then macros, `claimName`); the later one is listed, so the
 module never declares a name twice. Numbers are the values clang computed, written as decimal
 literals of the declared width. A string macro is written only when its body
 is one literal of printable ASCII, with quotes only at its ends and no
@@ -241,20 +264,33 @@ that is not printable ASCII as its name and a fixed reason. A function from a he
 first one includes is bound only when the overrides file's `allow` names it
 (`selected`) or `--include` covers that header (`boundFile`, by the file's
 real path, so a symbolic link out of the directory does not bring its target
-in). `allow` selects functions only: structs, enums and macros come
-from the header itself and the headers `--include` covers whether or not
-`allow` is given.
+in), and so is a variable. `allow` selects functions and variables (`selected`,
+`namesVariable`), and nothing else: structs, enums and macros come from the
+header itself and the headers `--include` covers whether or not `allow` is
+given.
+
+A variable is written `declare const` or `declare let` under its own name, which
+goes through `word` as an identifier, and only when its symbol is that name: one
+that is `static`, thread-local, weak or declared with an `asm` label is listed.
+So is one whose name the runtime, the C library's functions or the start-up code
+defines, and one a plain load would misread: `volatile`, a struct with a `volatile`
+field at any depth or an array field of `volatile` elements, however typedefs name
+them (`isVolatile`), an array, a union, a type with its own alignment
+(`globals.h`). A name no declaration can take (`Error`, `Function`,
+`globalThis`) is listed too (`globals-names.h`). A `char *` variable is a `CPtr`, never a `string`,
+so no read of one copies text C may have freed (`globals.h`). On wasm32 every
+variable is listed (`globals-wasm32.h`).
 
 Three spellings carry more of the header into the module, each through the
 same `word` check. A struct the header only names becomes `declare class X {}`
 (`decideOpaque`) under the name the struct's class would have had, so it is
-claimed in the same order as any class (`claimConst`) and a name another
+claimed in the same order as any class (`claimName`) and a name another
 declaration takes leaves it a `CPtr` with the reason listed; each such struct
 gets its own class, so two C types never share one. An array field's length
 is the decimal clang wrote in the field's type (`arrayType` reads `T [N]` and
 nothing else; a length that is not plain digits, a flexible member, a zero
 length and an array of arrays are listed); the last index, the length less
-one, is written through `word` as an integer (`arrayField`), and its element is one of `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+one, is written through `word` as an integer (`arrayField`), and its element is one of `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
 `f32` or `f64`, which a `declare class` lays out inline at C's size and
 alignment for an element of that type; any other element, and an element type
 with its own `aligned` attribute, leaves the struct listed. In a
@@ -283,12 +319,58 @@ Tests: `c-import: every tests/c-import header writes its golden module`
 copied; `hostile.h`'s `get$value`, `pаss`, `wіdget`, `box.$bad`, `MODE_$B`,
 `SNEAKY` and `CAFE` are listed, and only `use_box`, `MODE_A` and `GREETING`
 are written; `attrs.h`'s `WIDE_ONE` is listed; `enums.h`'s `HIGH_A` is `u32`),
-the goldens `names.h` (reserved names and collisions), `nullability.h`
+the goldens `names.h` (reserved names and collisions), `globals.h`,
+`globals-clash.h`, `globals-wasm32.h` and `globals-allow.h` (variables), `nullability.h`
 (outer pointer only), `complex.h` and `layout.h` (types and layouts that are
 listed, not bound), `c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind`,
 `c-import: an umbrella header binds only its own function without --include`,
 `c-import: a symbolic link out of an --include directory does not bring its target in`,
 and `c-import: each of the 300 functions clang finds in sqlite3.h is bound or listed as not bound`.
+
+### What the header can write into the companion C file
+
+The companion is C that the user's build compiles, so text that ended a
+declaration early would add code of the header's choosing to it. A wrapper
+(`wrapperText`) is built only from identifiers and from type spellings that
+`isCSpelling` passes: letters, digits, `_`, spaces, `*` and brackets, so no
+quote, `;`, `{`, `#`, line break or comment. A function with any other
+spelling is listed as not bound. A macro's signature comes from the overrides
+file and must be one result and one parameter list (`prototypeOf`). A `-D`
+value becomes a `#define` line, and one that holds a quote, a backslash,
+`/*`, `*/` or a byte that is not printable ASCII is refused before clang runs.
+`dropsWrapper` compiles the same text with clang's incompatible-pointer and
+integer-to-pointer warnings as errors, so a signature that passes the macro
+the wrong kind of pointer, or an integer for a pointer, is refused. Two
+pointers whose integers differ only in sign (`char *` and `unsigned char *`)
+pass, as clang only warns of them. An arithmetic conversion (`long` to `int`,
+`double` to `int`) is C's own and passes. Those pragmas are written into the
+companion for the build's own compile. A wrapper's symbol is never the macro's or the function's own name
+(`f_macro`, `f_inline`), so it takes no libc function's place in the program,
+and a macro the header stops defining does not become a function that calls
+itself. A parameter is `nish_argN`, a name the macro's text does not capture.
+
+A handle class (`handleText`) holds only names that passed `word`, fixed text
+and types the generator chose. `ownershipMarks` reads the attributes from
+clang's text dump, and counts only the marks on top-level functions. When it
+finds another number of them than the JSON dump has, as it does when a string
+in the header is written to look like one, the import is refused, so a mark is never given to another function.
+
+The class is the only caller of the function that frees its object, as far as
+the header says. A typed macro whose text names any function marked as
+taking or holding the object's pointer, that one or another and whatever
+resource its mark names, is not bound (`macroFreer`), because it would free the
+object and leave the handle open. A C function that frees the object with no `ownership_takes` mark, and a macro that
+reaches the free through another macro, are bound as any other: c-import does
+not read what a C function does.
+
+Tests: `c-import: every tests/c-import header writes its golden module`
+(`owned.h`, `owned-globals.h`, `owned-names.h`, `owned-pick.h`, `store.h`,
+`survey.h`, `wrappers.h` and `wrappers-body.h`, each with its companion where
+it has one, and the refusals listed in `owned.refusals.json`,
+`wrappers.refusals.json` and `wrappers-body.refusals.json`),
+`c-import: a static function and a typed macro are called through the companion C file`,
+`c-import: the narrow integers keep their width and sign through a handle's methods and the companion`
+and `tests/link/c_import_zlib_wrappers`.
 
 ### An override the header does not support
 
@@ -306,20 +388,25 @@ is guessed from a parameter's name, and clang 18's JSON AST carries no `counted_
 header cannot name one. `readonly` is refused on a buffer the header lets the function
 write, and on a `const` one, which is bound `readonly` already. `"return":
 "nullable"` is refused on a result the header marks `_Nonnull` or
-`returns_nonnull`. A file with neither `allow` nor `functions`, an empty
-`"functions"` and an empty parameter object are refused. An
+`returns_nonnull`. A file with none of `allow`, `functions` and `macros`, an empty
+`"functions"` or `"macros"` and an empty parameter object are refused. In
+`macros`, a name that is not a function-like macro the header defines, or is
+also a function, is refused, and so is a signature that is not one C
+prototype, that clang refuses, that the macro does not fit, or that holds a
+nullability mark or an attribute (`claimsMemory`): whether a pointer may be
+null or is owned is the header's to say. An
 override that would change nothing is refused too (`checkOverride`, after
 every name is decided): one on a function that is not bound for any reason
-(variadic, `static` or `inline`, declared with an `asm` label or `alias`,
+(variadic, `inline` without `static`, declared with an `asm` label or `alias`,
 outside `allow`, declared only in an included
 header, a name Nish reserves, or a type the generator cannot read), one whose
 declaration comes out the same with and without it, an owned freer that is not
 bound, an empty function object, `"nullable": false`, `"readonly": false`, an
 empty `"buffer"`, `"nullable"` on a buffer, on a `_Nonnull` parameter or on one
 already bound with `| null` or as an out class, a `"return"` the result already
-has, an `allow` glob that matches no function, and a key written twice in one
-object, which JSON readers settle differently (the JSON reader refuses it while
-parsing). A stale override cannot silently bind a renamed function, or silently
+has, an `allow` glob that matches no function and no variable, and a key
+written twice in one object, which JSON readers settle differently (the JSON
+reader refuses it while parsing). A stale override cannot silently bind a renamed function, or silently
 stop applying. `-o` naming the overrides file is refused before clang runs.
 
 Tests: `c-import: the override file ${json} is refused` (twenty-one files, one per
@@ -341,6 +428,30 @@ LP64 build is tested; the other direction is the same comparison.
 
 Tests: `tests/link/c_import_data_model` (an ILP32 module in an LP64 build, the
 whole message), `c-import: the data model is read through CRLF line ends`.
+
+### A module for another plain `char`
+
+A plain `char` is signed on x86-64, on Apple's arm64 and on wasm32, and
+unsigned on AArch64 Linux, so a binding of one is right for one of the two only:
+`charSignOf` reads the target, and a module that binds a plain `char` by value,
+in a field, behind an out pointer or as a variable records it on its fourth line. So does one
+with an enumerator or a macro whose value the sign decides (`'\377'`,
+`(char)200`, or a constant spelled with one: `readsPlainChar`).
+`otherCharSignAt` makes a build whose target disagrees refuse the module with
+NL3073, rather than read a byte above 127 as another number. A module that binds
+none has no line and is not refused. A value the preprocessor chose
+(`#ifdef __CHAR_UNSIGNED__`, `CHAR_MIN`, `CHAR_MAX`) leaves nothing in clang's tree to see,
+and neither does an expression inside a type, whose array length clang prints
+already folded (`int a['\377' < 0 ? 1 : 2]`), so neither asks for a line. The other limits of the check are the data
+model's above: it guards against a stale generated module, not a forged one.
+
+Tests: `tests/link/c_import_char_sign` (a module for an unsigned `char` in a
+build where it is signed, the whole message), `tests/c-import/chars.h` for both
+targets, and in `tests/run.js` `c-import: a constant that depends on whether plain
+char is signed records the sign, and one that does not records nothing` and
+`c-import: a character constant, a cast to char or its typedef, a macro, …`.
+What `charSignOf` and `charSignOfBuild` answer for wasm32 and for Apple's arm64
+is read from the ABI and not tested.
 
 ### A Nish function C calls back
 
@@ -408,6 +519,36 @@ Accepted limits:
   `writeCBytes`, is `nish:unsafe`, and a wrong pointer reads or overwrites
   the wrong bytes.
 
+## A C host links a Nish library
+
+`--link <file> --lib static|shared` writes a library, and the host is C code
+this record trusts: it runs in the same process and could write any byte of
+the library's memory. What is defended is the host against a mistake. The
+`tests/run.js` checks named here are each run against four libraries (static
+and shared, with and without `--threads`), so `<library>` is one of four.
+
+| Property | Where | The check that fails without it |
+| --- | --- | --- |
+| The hook is given the panic's message and its length, and of an `expect` chain at most the first 1024 bytes. | `nish_panic_tell`, `nish_say` | `` interop-lib <library>: `expect` gives the hook the first 1024 bytes and stderr all of them `` |
+| A hook that panics is not entered a second time. | the exchange in `nish_panic_tell` | `interop-lib <library>: a hook that panics is not entered a second time` |
+| When the hook returns the process exits with 1 and the panicking call never returns to the host. | `nish_die_with`, `nish_panic`, `nish_panic_chain` | `` interop-lib <library>: `panic` gives the hook its message, then exits 1 through the host's atexit handler ``, and `interop-lib <library>: a failed slice gives the hook its message, then exits 1` |
+| A failed index does not run the host's `atexit` handlers. Every panic that ends in `nish_panic` does, `panic` and `expect` among them, so a handler that calls the library runs Nish code over the arena the panic left; `nish.h` and the guide forbid it, and nothing checks it. | `nish_fatal_exit` | `interop-lib <library>: a failed index gives the hook its message, then exits 1 past the host's atexit handler` |
+| `nish_init` ends a host whose `NISH_LIB_ABI` is another. | `nish_init` | `interop-lib <library>: nish_init refuses a host with another NISH_LIB_ABI, through the hook` |
+| `nish_init` ends a host whose `NISH_THREADS` setting is another, which would read the arena at the wrong address. | `nish_init` | `interop-lib <library>: nish_init refuses a host whose NISH_THREADS differs, before any export runs` |
+| The library exports the functions its header declares and `nish_` names `nish.h` declares, and no others, so a dependency's function is not callable and does not clash with the host's. | the export list in `scripts/build.sh` | `` interop-lib <library>: exports the header's functions, nish_ names, and nothing else `` and `interop-lib <library>: every nish_ name it exports is one nish.h declares` |
+| `nish --link --lib` writes no library without the header, whose checks refuse an export C cannot call: a `Builder` in a signature, a class with a union field, or two exports with one C name. | `libraryProblem` in `src/compile.ts` | `interop-lib: nish --link libno.a --lib static is refused (--lib needs --emit-header <file.h>)` |
+
+Not tested: when two threads panic at once only the first to claim the panic
+reaches the hook. That is read from `nish_panic_claim`, whose order no test
+controls.
+
+Accepted limit:
+
+- **CI-A8 (Low). A host that never calls `nish_init` is not checked.** An
+  export does not test for it, since that would cost every call. Such a host
+  built with another `NISH_THREADS` setting corrupts memory as it did before
+  the check existed. The guide's page says to call it before any export.
+
 ## Accepted limits
 
 These follow from running clang on a header the attacker wrote, and are the
@@ -440,6 +581,12 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   nullable that never is, binds a declaration that is wrong in the way a
   hand-written `declare function` can be. The file is as trusted as the
   header beside it; review it with the header.
+- **CI-A9 (Low). The header's ownership marks are trusted.** A handle class
+  closes its object with the function the header marks `ownership_takes`. A
+  header that marks the wrong function makes a program free an object the
+  wrong way, as a wrong prototype makes it call one the wrong way. The
+  companion likewise compiles the header's macros and static functions, which
+  then run when the program calls them, as the linked library's code does.
 
 ## Findings
 

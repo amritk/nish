@@ -534,6 +534,12 @@ The size of the terminal on stdout, else stderr, as a fresh array: read it again
 
 </scalar-card>
 
+<scalar-card title="to​I16" icon="phosphor/regular/function" href="#toi16">
+
+`x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into `-32768 .. 32767`.
+
+</scalar-card>
+
 <scalar-card title="to​I32" icon="phosphor/regular/function" href="#toi32">
 
 `x` as an `i32`.
@@ -543,6 +549,12 @@ The size of the terminal on stdout, else stderr, as a fresh array: read it again
 <scalar-card title="to​I64" icon="phosphor/regular/function" href="#toi64">
 
 `x` as an `i64`: a signed source is sign-extended, an unsigned one zero-extended, and a float saturates (NaN is 0, out of range clamps).
+
+</scalar-card>
+
+<scalar-card title="to​I8" icon="phosphor/regular/function" href="#toi8">
+
+`x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so `toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127` (NaN is 0).
 
 </scalar-card>
 
@@ -884,8 +896,9 @@ for a call that needs none.
 `lib.es2022`'s**, which a program is checked against: a second declaration
 would clash with it, so the interfaces at the foot of this file merge into
 lib's, adding Nish's documentation and no signature narrower than lib's.
-`nish`'s surface is lib's less what it defers — no `entries`, no `for...of`
-over a `Map` itself — with `keys()` and `values()` admitted
+`nish`'s surface is lib's less what it refuses — no `entries`, no `for...of`
+over a `Map` itself, since `forEach((value, key) => ...)` walks keys with
+values — with `keys()` and `values()` admitted
 only as the iterable of a `for...of`, and `get`'s `V | undefined` only as a
 `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
 none of which `tsc` can know (docs/LANGUAGE.md -> `Map` and `Set`).
@@ -1246,7 +1259,7 @@ never turned into a branch: `a` for an all-ones mask, `b` for zero. Every
 operand is one type, `u32` or `u64`. Both are `number` here, so one generic
 declaration stands for the two. Any other type is refused, as `` `ctEq` takes
 u32 or u64 operands (convert with toU32 or toU64), got i64 `` (NL2399):
-`i32`, `i64`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
+`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
 included, and a boolean mask in particular.
 
 Operands of two types are `` `ctSelect` needs every operand of one type, got
@@ -4111,6 +4124,27 @@ the value to convert.
 
 </scalar-field>
 
+### toI16
+
+`x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into
+`-32768 .. 32767`. Capability: none.
+
+```ts
+const toI16: (x: number | boolean) => i16
+```
+
+<scalar-field name="x" type="number | boolean" required>
+
+the value to convert.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i16">
+
+`x` in 16 signed bits.
+
+</scalar-field>
+
 ### toI32
 
 `x` as an `i32`. An integer of 32 bits or more wraps to its low 32 bits, a
@@ -4125,7 +4159,7 @@ The result of a `u8`, a `u16` or a ranged integer lies in the declared range
 of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
 `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
 Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
-number (i32, i64, u8, u16, u32, u64, f32, or f64), got string ``.
+number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``.
 Capability: none.
 
 ```ts
@@ -4163,6 +4197,28 @@ the value to convert.
 <scalar-field name="returns" type="i64">
 
 `x` in 64 signed bits.
+
+</scalar-field>
+
+### toI8
+
+`x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so
+`toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127`
+(NaN is 0). Capability: none.
+
+```ts
+const toI8: (x: number | boolean) => i8
+```
+
+<scalar-field name="x" type="number | boolean" required>
+
+the value to convert.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i8">
+
+`x` in 8 signed bits.
 
 </scalar-field>
 
@@ -4638,9 +4694,9 @@ the bytes sent, or a negative errno: -11 when the send buffer is full; -22 also 
 ### uncheckedGet
 
 `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
-which is the whole of the trade. The array holds numbers (`i32`, `i64`, `u8`,
-`u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
-`uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or
+which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
+`i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
+`uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or
 f64), got string[] `` (NL2455). The index is an `i32`, so an `f64` one is ``
 `uncheckedGet` expects an argument of type i32, got f64 ``. A `readonly`
 array may be read.
@@ -5568,15 +5624,19 @@ value type of `Map<string, Point>`".
 arguments in this version"); the type arguments are written out, except that
 a `const` or `let` annotated with the type takes them from the annotation,
 and a bare `new Map()` is refused: "`Map` is generic: it must be written with
-its type arguments". The members are JavaScript's, less `entries` (there
-is no destructuring); `forEach(f)` is the `for...of` walk with `f`, an arrow
+its type arguments". The members are JavaScript's, less `entries`;
+`forEach(f)` is the `for...of` walk with `f`, an arrow
 or a top-level function of the value and optionally the key, inlined;
 anything else is refused as if it did not exist. `set` answers the receiver,
 so calls chain.
 
 `keys()` and `values()` are iterators, admitted only as the iterable of a
 `for...of`: stored, passed, returned or dropped, they are refused (NL2372,
-NL2373, NL2374, NL2358), and `for (const e of m)` needs `entries()` (NL2375).
+NL2373, NL2374, NL2358), and `for (const e of m)` over a `Map` is refused (NL2375):
+`forEach((value, key) => ...)` visits each key with its value, and a walk
+that has to stop early, or to assign a local, walks `keys()` and calls `get`,
+since a `forEach` callback cannot `break`, `return` from the function around it,
+assign that function's locals or read its `let`s.
 The walk visits entries in insertion order, skips a deleted key not yet
 reached, visits a key set during the walk later in the same walk, and keeps a
 re-set key in its place, as JavaScript's does.
@@ -6013,6 +6073,14 @@ available in both number modes.
 type f64 = number
 ```
 
+### i16
+
+A 16-bit signed integer, C's `short`. Its overflow panics; `toI16` converts to it.
+
+```ts
+type i16 = number
+```
+
 ### i32
 
 A 32-bit signed integer: `number` in i32 mode, and the type of an array index.
@@ -6031,6 +6099,16 @@ overflow panics, and it crosses to JavaScript as a `bigint`.
 
 ```ts
 type i64 = number
+```
+
+### i8
+
+An 8-bit signed integer, C's `signed char`. It never mixes with another width
+without a conversion, and signed overflow panics, as an `i32`'s does; `toI8`
+converts to it.
+
+```ts
+type i8 = number
 ```
 
 ### integer

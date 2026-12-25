@@ -251,7 +251,7 @@ const uncheckedGet: <T extends number>(
 
 <scalar-field name="xs" type="readonly T[]" required>
 
-An array of numbers: `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+An array of numbers: `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32` or `f64` elements (NL2455 otherwise). A `readonly` array may be
   read.
 

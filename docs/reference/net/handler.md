@@ -143,6 +143,23 @@ times the cap in bodies. `docs/security/handler.md` is the record.
 
 </scalar-callout>
 
+<scalar-detail title="An overloaded server can answer the newest request first, and shed">
+
+A
+program that takes fewer requests a turn than arrive leaves the rest queued,
+and first in, first out then answers every one of them late. With
+`HandlerLimits.lifoAfterMs` set, `take` gives out the newest request while
+the oldest has waited longer than that; with `HandlerLimits.shedAfterMs`
+set, `wait` answers a request queued longer than that 503 with `Retry-After`
+itself, so none is left waiting behind newer ones for good.
+`HttpHandler.oldestWaitMs` is the age both compare. A connection has at
+most one request in the queue, so its answers keep their order. The rest of
+its pipeline may count as new or go after the other connections' requests:
+which is not promised, so newest first alone does not share the server
+fairly between connections. Ages are as of the last `wait`.
+
+</scalar-detail>
+
 <scalar-callout type="warning">
 
 **A compressed body is decoded under its own cap.** A body sent with one
@@ -228,15 +245,17 @@ class HandlerLimits
 
 | Member | |
 | --- | --- |
-| `new HandlerLimits()` | The defaults: 256 slots, a 64 KiB JSON buffer, 256 events a turn and no wait for a batch of them, a 30 second body timeout, a one MiB cap on a decoded body, and the carrier's own defaults with the body cap lowered to one MiB. Set a field to tune it. |
+| `new HandlerLimits()` | The defaults: 256 slots, a 64 KiB JSON buffer, 256 events a turn and no wait for a batch of them, a 30 second body timeout, a one MiB cap on a decoded body, a queue taken oldest first with nothing shed, and the carrier's own defaults with the body cap lowered to one MiB. Set a field to tune it. |
 | `bodyTimeout: i32` | Milliseconds from a request's head to the end of its body. A request still reading its body past it has its connection closed: the carrier's `idleTimeout` is refreshed by every byte, so a body trickled a byte at a time would otherwise hold its slot for good (HANDLER-5). It is checked each `wait`, at most once a second, so a connection may outlive it by up to a second, or until `wait` returns. |
 | `http: Http1Config` | The carrier's caps and timeouts; `http.maxBody` is the body cap, past which a request is answered 413. |
 | `jsonBytes: i32` | Bytes in the JSON scratch buffer: the largest body `json` and `problem` can write. A value past it makes `sendJson` answer 500. At least 256. |
+| `lifoAfterMs: i32` | Milliseconds the oldest queued request may have waited before `take` gives out the newest one instead: while the queue is that far behind, the requests most likely to have a client still waiting are answered first, and the oldest are answered once it catches up. 0 (the default) always takes the oldest. Ages are as of the last `wait`. A pipelined request may count as new or go after the rest of the queue: which is not promised, so this alone does not share the server fairly between connections.<br><br>Alone it also leaves an old request waiting while newer ones keep arriving, often until `http.idleTimeout` closes its connection unanswered, so set `shedAfterMs` above it too. At least 0. |
 | `maxDecoded: i32` | The most bytes a `gzip` or `deflate` request body may decode to; past it the request is answered 413 and never taken. 0 decodes nothing, so every body reaches the program as it arrived. Each slot's body buffer may grow to this as well as to `http.maxBody`. |
 | `maxEvents: i32` | The most readiness events one `wait` takes. |
 | `maxWaitMs: i32` | The most milliseconds one `wait` waits for `minEvents`, after its first event and on top of its own timeout. It is latency added to the batch's first request, and a timer or other descriptor the handler watches may be heard up to this late. 0 (the default) waits no longer than `pollWait` does. From 0 to 1000. |
 | `minEvents: i32` | The events one `wait` gathers before it returns, once the first is in: above 1, a busy ring server takes its connections' events in fewer, larger batches (`pollWaitBatch`), waiting up to `maxWaitMs` for them. A batch is at most `maxEvents` and at most 256 events, whatever this says. It acts only on a listener `listen` opened with `ring` set, on Linux; elsewhere, and at 1 (the default), `wait` is `pollWait` as before. At least 1. |
 | `ring: boolean` | Whether `listen` opens its listener with `NET_LISTEN_RING`, so each connection is accepted into an io_uring slot rather than a descriptor. Off by default. Where the kernel refuses rings, the listener serves descriptors and `netRingState` says why. A connection is then a slot handle, which `sendFd` and a C library through `nish:ffi` cannot take. |
+| `shedAfterMs: i32` | Milliseconds a whole request may wait in the queue: at the end of each `wait` the handler answers those queued longer 503 with `Retry-After: 1`, and no step runs for them. `take` does not check it, so a request that passes the limit after that `wait` may still be handed over. Call `wait(0)` while `ready()` is true: a longer `wait` may block with requests still queued, and shed them when it returns. An answer can queue the next request of its connection, so ask `ready()` after the last answer. 0 (the default) sheds nothing. At or below `lifoAfterMs` it leaves that nothing to reorder. At least 0. |
 | `slots: i32` | The most connections at once. It is the handler's own cap, not `RLIMIT_NOFILE`: with `ring` set the connections live in io_uring slots and may outnumber the descriptor limit. Past it a connection is accepted and closed at once. |
 | `listen(host: string, port: i32, backlog: i32, flags: i32): i32` | Opens a TCP listener for an `HttpHandler` with these limits: `tcpListenFlags` with `flags`, plus `NET_LISTEN_RING` when `ring` is set. |
 
@@ -284,15 +303,17 @@ class HttpHandler
 | `hungUp(r: HttpRequest): boolean` | Whether the client of `r` has hung up: its connection is closed or reused, or the peer ended its stream while `r` is held. A half-close counts, as nginx counts it, so a hung task is cancelled rather than kept for a reader who may be gone. |
 | `json(): JsonWriter` | The JSON writer, reset onto the handler's scratch buffer: write one value with it, then `sendJson`. One JSON body at a time, since every request shares the buffer. |
 | `next(): HttpRequest \| null` | The next whole request, as `take` hands it over, or null when none is `ready`. |
+| `oldestWaitMs(): i32` | How long the oldest request waiting for `take` had been queued when the last `wait` heard its sockets: the age `HandlerLimits.lifoAfterMs` and `shedAfterMs` are compared with, and a measure of overload to export. Requests whose connection closed while queued do not count. |
 | `pooled(): i32` | How many requests the pool has made: the most ever in flight at once. |
 | `problem(r: HttpRequest, status: i32, title: string, detail: string): i32` | Answers `r` with an RFC 9457 problem: `application/problem+json` with `type` `about:blank`, `title` (the status's reason, for that type), `status` and, when not empty, `detail`, a sentence for a person about this occurrence. Nothing of the request is echoed, so a detail is the program's own words. |
-| `ready(): boolean` | Whether a whole request is waiting for `take`. Requests whose connection closed while queued are handed back here, and a body that decoded past `maxDecoded` (413) or did not decode (400) is answered here. |
+| `ready(): boolean` | Whether a whole request is waiting for `take`. Requests whose connection closed while queued are handed back here as they are reached, and a body that decoded past `maxDecoded` (413) or did not decode (400) is answered here. |
 | `refuse(r: HttpRequest): i32` | Answers a request the router refused, by its `route`: 405 with an `Allow` field naming the methods the path has (RFC 9110 §15.5.6), and 404 for anything else. A parameter's malformed escape is the program's to refuse, when it decodes the parameter. |
 | `resting(): boolean` | Whether the listener is resting: an accept failed for want of a resource (EMFILE for descriptors, ENFILE for ring slots, ENOMEM), so the handler takes no connection until one closes or the 100 ms rest ends. During `drain()` a close does not end the rest, so it stays true until the 100 ms pass. |
 | `send(r: HttpRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32` | Answers `r` with `status`, a `Content-Type` of `contentType` and the body `body[off .. off + len)`, in one call. |
 | `sendFields(r: HttpRequest, status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32): i32` | Answers `r` with `status`, the fields `names[k]`: `values[k]` and the body `body[off .. off + len)`, in one call. |
 | `sendJson(r: HttpRequest, status: i32): i32` | Answers `r` with `status` and the value `json`'s writer holds, as `application/json`. A value the writer refused or did not finish — it outgrew `jsonBytes`, say — is answered as a 500 problem instead. |
 | `sends(): i64` | How many times the handler handed a connection's waiting output to its socket: one per connection per pass, however many answers it holds. |
+| `shed(): i64` | How many requests the handler answered 503 because they were queued longer than `HandlerLimits.shedAfterMs`. |
 | `start(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32` | Starts `r`'s response: `status` (200 to 599), the fields `names[k]`: `values[k]`, and a body of `bodyLength` bytes or `HTTP1_CHUNKED`; then `write` the body and `end`. Answers `HANDLER_SENT`, or `HANDLER_DROPPED` when `r`'s connection has closed — every later `write` and `end` for it then does nothing, and `end` hands it back. |
 | `take(): HttpRequest \| null` | The next whole request, which the program now owes an answer, or null when none is `ready`. |
 | `tryEmpty(r: HttpRequest, status: i32): Result<i32, string>` | `empty`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200 to 599, leaves `r` as it was. |
@@ -305,7 +326,7 @@ class HttpHandler
 | `tryStart(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): Result<i32, string>` | `start`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, a status outside 200 to 599 or a body length below `HTTP1_CHUNKED` leave `r` as it was; a field the carrier refuses closes the connection and hands `r` back. |
 | `tryWatch(fd: i32, id: i32): Result<boolean, string>` | `watch`, with an id outside the range answered as an `Err` where `watch` panics. |
 | `tryWrite(r: HttpRequest, buf: u8[], off: i32, len: i32): Result<i32, string>` | `write`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`. A response not started leaves `r` as it was. A window outside `buf`, or more bytes than the declared length leaves (whether this check or the carrier finds it), abandons the response: the head is out and the body cannot follow it as declared, so the connection is closed and `r` is the handler's again. The caller answers nothing more for `r`. |
-| `wait(timeoutMs: i32): i32` | One turn of the loop: waits up to `timeoutMs` (-1 for no limit) for a socket to be ready, accepts, reads and writes what is, closes the connections past their timeouts, and answers how many whole requests are waiting for `take`. |
+| `wait(timeoutMs: i32): i32` | One turn of the loop: waits up to `timeoutMs` (-1 for no limit) for a socket to be ready, accepts, reads and writes what is, closes the connections past their timeouts, answers 503 to the requests queued longer than `HandlerLimits.shedAfterMs`, and says how many whole requests are waiting for `take`. |
 | `watch(fd: i32, id: i32): void` | Watches `fd` for reading beside the handler's sockets, as `id` (0 to `HANDLER_MAX_WATCHED - 1`): `fired(id)` says whether it was ready in the last `wait`. For a program's own descriptors — `signalFd()` for a graceful stop, a pipe from another thread. |
 | `whyRefused(): string` | Why the last answer method answered `HANDLER_REFUSED`: which contract the call broke, as its `try` twin's `Err` says it. |
 | `write(r: HttpRequest, buf: u8[], off: i32, len: i32): i32` | Writes `buf[off .. off + len)` of `r`'s body. What the carrier has no room for is copied and sent as room comes, so `buf` is the caller's again on return. Answers `HANDLER_SENT` or `HANDLER_DROPPED`. A response not started, a window outside `buf`, or more bytes than the declared length leaves answers `HANDLER_REFUSED`, closing the connection once the head is out. |
