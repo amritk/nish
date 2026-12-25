@@ -6772,13 +6772,13 @@ export const main = (): i32 => {
 
     // Every value is written once: a copy of the text so far for each one takes
     // gigabytes here. `ulimit -v` is a no-op where the system has none.
-    const many = Array.from({ length: 2000 }, (_, i) => [
+    const largeFields = Array.from({ length: 2000 }, (_, i) => [
       `f${i}`,
       { type: "string", default: "x", examples: ["a b"], "x-a": [i] },
     ])
     fs.writeFileSync(
-      path.join(schemaDir, "many.json"),
-      JSON.stringify({ title: "Many", type: "object", properties: Object.fromEntries(many) })
+      path.join(schemaDir, "large.json"),
+      JSON.stringify({ title: "Large", type: "object", properties: Object.fromEntries(largeFields) })
     )
     const bounded = (args) =>
       spawnSync("sh", ["-c", 'ulimit -v 524288 2>/dev/null; exec "$0" "$@"', NISH, "schema", ...args], {
@@ -6786,12 +6786,12 @@ export const main = (): i32 => {
         encoding: "utf8",
         timeout: 60_000,
       })
-    const manyForward = bounded(["many.json", "-o", "many.ts"])
-    const manyReverse = bounded(["--emit-schema", "many.ts", "-o", "many-back.json"])
+    const largeForward = bounded(["large.json", "-o", "large.ts"])
+    const largeReverse = bounded(["--emit-schema", "large.ts", "-o", "large-back.json"])
     check(
       "schema: a class of 2,000 fields goes to its module and back in 512 MB",
-      manyForward.status === 0 && manyReverse.status === 0,
-      `${shown(manyForward)}\n${shown(manyReverse)}`
+      largeForward.status === 0 && largeReverse.status === 0,
+      `${shown(largeForward)}\n${shown(largeReverse)}`
     )
     const reverseNone = schema(["--emit-schema", "none.ts", "-o", "new.json"])
     check(
