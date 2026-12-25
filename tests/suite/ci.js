@@ -14,6 +14,7 @@ import * as ciScope from "../../scripts/ci-scope.mjs"
 import * as ciVerdict from "../../scripts/ci-verdict.mjs"
 import { nishCmpMain } from "../nish-cmp-main.js"
 import * as sectionReads from "../../scripts/section-reads.mjs"
+import * as related from "../ci-scope/related.js"
 import {
   adopt as adoptSplit,
   differences as splitDifferences,
@@ -956,6 +957,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const ran = (r) => lanes.filter((l) => r.lanes[l]).join()
     const CI_YML = ".github/workflows/ci.yml"
     const seedLanes = "nish_cmp,elision,bootstrap"
+    // What of the suite a selection runs, in a word or two.
+    const kindOf = (s) => {
+      if (s.everything !== null) {
+        return "all"
+      }
+      const words = s.words.length > 0 ? [s.words.join() === ciScope.FOCUS.join() ? "focus" : "words"] : []
+      return [...words, ...(ciScope.runsSuite(s) ? ["related"] : [])].join(" and ") || "none"
+    }
     const controlCases = {
       "package.json": [on(["package.json"]), "", "native", "focus"],
       "package-lock.json": [on(["package-lock.json"]), "", "native", "focus"],
@@ -985,18 +994,18 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       // An edit whose jobs it could not read fails closed.
       "ci.yml, its jobs unknown": [on([CI_YML]), lanes.join(), "all", "focus"],
       "an action, its users unknown": [on([".github/actions/x/action.yml"]), lanes.join(), "all", "focus"],
-      "package.json and src/": [on(["package.json", "src/compile.ts"]), prLanes.join(), "native", true],
+      "package.json and src/": [on(["package.json", "src/compile.ts"]), prLanes.join(), "native", "all"],
       "package.json and a note the suite reads": [
         on(["package.json", "docs/LANGUAGE.md"]),
         "",
         "native",
-        true,
+        "focus and related",
       ],
-      "a nested package.json": [on(["bench/x/package.json"]), "nish_cmp,elision,fuzz", "native", true],
+      "a nested package.json": [on(["bench/x/package.json"]), "", "native", "related"],
     }
     const controlWrong = Object.entries(controlCases)
-      .filter(([, [r, on_, rows, suite]]) => ran(r) !== on_ || r.rows !== rows || r.suite !== suite)
-      .map(([what, [r]]) => `${what}: lanes ${ran(r) || "none"}, rows ${r.rows}, suite ${r.suite}`)
+      .filter(([, [r, on_, rows, suite]]) => ran(r) !== on_ || r.rows !== rows || kindOf(r.suite) !== suite)
+      .map(([what, [r]]) => `${what}: lanes ${ran(r) || "none"}, rows ${r.rows}, suite ${kindOf(r.suite)}`)
     check(
       "ci-scope: a change to package.json, a workflow or CI's scripts runs the lanes whose jobs it edits and the sections that read it, not the suite, and every lane when those jobs are unknown",
       controlWrong.length === 0,
@@ -1057,6 +1066,32 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         noJobs === "threw",
       JSON.stringify({ jobCases, readJobs, askedFor, notMerge, refused, noJobs })
     )
+    // The related checks (docs/wp10-ci.md): tests/ci-scope/related.js holds the cases.
+    for (const [name, wrong] of [
+      [
+        "a change runs the sections, cases and programs its row of the table names, each once",
+        related.tableFailures(ciScope),
+      ],
+      [
+        "only a change to the compiler or the runtime turns the compiler's jobs on",
+        related.laneFailures(ciScope),
+      ],
+      [
+        "every guide page, link program and library module of this checkout selects its readers",
+        related.checkoutFailures(ciScope, root),
+      ],
+      [
+        "the import graph holds every import TypeScript finds, and every module loaded without one",
+        related.graphFailures(ciScope, root),
+      ],
+      [
+        "ci.yml gives each shard the tools its sections need, and a selection that cannot be read or passed on runs everything",
+        related.planFailures(ciScope, root, DEALT_SECTIONS),
+      ],
+    ]) {
+      check(`ci-scope: ${name}`, wrong.length === 0, wrong.slice(0, 30).join("\n"))
+    }
+
     // Every job a lane names is one changedJobs can find in ci.yml itself, and
     // every filter FOCUS runs is a word some section of the suite selects on.
     const unreadJobs = ciScope.LANES.flatMap((l) => l.jobs).filter(
@@ -1228,14 +1263,16 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       }),
     }
     const skippedWrongly = Object.entries(suiteRuns)
-      .filter(([, r]) => r.suite !== true)
+      .filter(([, r]) => !ciScope.runsSuite(r.suite))
       .map(([n]) => n)
     const ranWrongly = Object.entries(suiteSkips)
-      .filter(([, r]) => r.suite !== false)
+      .filter(([, r]) => kindOf(r.suite) !== "none" || r.suite.examples)
       .map(([n]) => n)
     check(
-      "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/ and docs/*.md notes SUITE_READ does not list, and run for every other change and event",
-      ranWrongly.length === 0 && skippedWrongly.length === 0 && fullCases.every(([, r]) => r.suite === true),
+      "ci-scope: the test shards and examples skip for a pull request that changes only .claude/plans/ and docs/*.md notes SUITE_READ does not list, some shard runs for every other change, and an event that is no pull request runs the whole suite",
+      ranWrongly.length === 0 &&
+        skippedWrongly.length === 0 &&
+        fullCases.every(([, r]) => r.suite.everything !== null && r.suite.examples),
       `skipped: ${skippedWrongly.join(", ") || "none"}; ran: ${ranWrongly.join(", ") || "none"}`
     )
     // What makes that skip honest: no code file names a path under
@@ -1452,7 +1489,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       return off.sort().join(" ")
     }
     const everyOutput = Object.fromEntries([...lanes, "examples"].map((l) => [l, "true"]))
-    everyOutput.shards = JSON.stringify(ciScope.shardsFor(true))
+    everyOutput.shards = "[1,2,3,4,5,6,7,8,9]"
     const offValue = (name) => (name === "shards" ? "[]" : "false")
     const outputSets = {
       "everything on": everyOutput,
@@ -1482,16 +1519,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         .join("\n") || "a job does not need scope, or one that must not does"
     )
     // ...so nothing inside a job asks again: no runner choice and no step reads
-    // a selection, only the rows of a matrix, shard 1's focus and what a receipt
-    // left the shards to run.
+    // a selection, only the rows of a matrix and what each shard has to run.
     const insideReads = scopedJobs.flatMap((job) =>
       ciJob(ciYmlText, job)
         .split("\n")
         .filter((l) => !/^ {4}if: /.test(l) && !l.trimStart().startsWith("#"))
         .flatMap((l) => {
-          const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l)
-            ? ["rows", "shards"]
-            : ["focus", ...(job === "test" ? ["filters", "rest", "shards"] : [])]
+          const planRead = job === "test" ? ["plan", "delegate", "rest", "shards"] : []
+          const allowed = /^ {8}(shard|seed): \$\{\{ fromJSON\(/.test(l) ? ["rows", "shards"] : planRead
           return [...l.matchAll(/needs\.scope\.outputs\.([a-z0-9_]+)|steps\.suite\b/g)]
             .map((m) => m[1] ?? m[0])
             .filter((name) => !allowed.includes(name))
@@ -1503,10 +1538,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       insideReads.length === 0,
       insideReads.join("\n")
     )
-    // A focused run has no built suite behind it: the steps that need one ask.
-    const wholeSuite = "needs.scope.outputs.focus == ''"
-    // The focused step: shard 1 runs each of FOCUS in turn, and a filter that
-    // selected no check, or failed one, fails the shard.
+    // What each shard has to run and which tools it needs come from the plan
+    // `scope` wrote, by the shard's number, and from nowhere else.
+    const planned = "fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)]"
+    // The focused step: each filter in turn, and one that selected no check,
+    // or failed one, fails the shard.
     const testSteps = ciJob(ciYmlText, "test").split(/\n {6}- /)
     const stepNamed = (name) => testSteps.find((st) => st.startsWith(`name: ${name}`)) ?? ""
     const focusStep = stepNamed("Test the sections that read the CI files")
@@ -1518,16 +1554,21 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       '#!/bin/sh\nfor last; do :; done\necho "$last" >> asked\necho "$*" > args\ncase "$last" in\n  bad) echo "3 passed, 1 failed."; exit 1;;\n  none) echo "0 passed, 0 failed.";;\n  skips) echo "0 passed, 0 failed, 2 skipped.";;\n  *) echo "12 passed, 0 failed.";;\nesac\n',
       { mode: 0o755 }
     )
-    const focusRun = (words, rest = "[]") => {
+    const focusRun = (words, rest = "[]", before = null) => {
       fs.rmSync(path.join(focusDir, "asked"), { force: true })
+      fs.rmSync(path.join(focusDir, "test.status"), { force: true })
+      if (before !== null) {
+        fs.writeFileSync(path.join(focusDir, "test.status"), `${before}\n`)
+      }
       const focusRan = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", focusScript], {
         cwd: focusDir,
         encoding: "utf8",
         env: {
           ...process.env,
           PATH: `${focusDir}:${process.env.PATH}`,
-          FOCUS: words,
+          WORDS: words,
           REST: rest,
+          DELEGATE: "--delegate-a --delegate-b",
           RUNNER_TEMP: focusDir,
         },
       })
@@ -1544,38 +1585,49 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const restDelegates = delegates(fs.readFileSync(path.join(focusDir, "args"), "utf8"))
     restRuns.push(focusRun("a skips"))
     const focusDelegates = delegates(fs.readFileSync(path.join(focusDir, "args"), "utf8"))
+    // Beside the Test step's lists, the summary is still told how those ended.
+    const statuses = [
+      ["a", null],
+      ["a", "npm=0 tee=0"],
+      ["a", "npm=1 tee=2"],
+      ["a bad", "npm=0 tee=0"],
+    ].map(([words, before]) => {
+      const verdict = focusRun(words, "[]", before)
+      return `${verdict.split(" ")[0]} ${fs.readFileSync(path.join(focusDir, "test.status"), "utf8").trim()}`
+    })
     fs.rmSync(focusDir, { recursive: true, force: true })
     check(
-      "ci.yml: the focused step runs every filter it is given and is red when one fails or selects no check, and the suite's own steps wait for a run that is not focused",
+      "ci.yml: the filters' step runs every filter it is given and is red when one fails or selects no check, and it and the Test step each run when their shard's plan has work for them",
       focusRuns[0] === "green a b.yml c" &&
         focusRuns[1] === "red a bad" &&
         focusRuns[2] === "red a none" &&
-        focusStep.includes("\n        if: needs.scope.outputs.focus != ''\n") &&
-        /^ {8}if: (.*)$/m.exec(stepNamed("Test\n"))?.[1] === wholeSuite &&
-        testSteps
-          .filter((st) => /if: matrix\.shard == 1\b/.test(st))
-          .every((st) => {
-            // Or the sections a receipt left to CI, whose step comes with them.
-            const [, when = ""] = /if: matrix\.shard == 1 && (.*)\n/.exec(st) ?? []
-            return (
-              when.replace(
-                /^\((.*?)(?: \|\| contains\(fromJSON\(needs\.scope\.outputs\.rest\), '[\w-]+'\))+\)$/,
-                "$1"
-              ) === wholeSuite
-            )
-          }),
+        focusStep.includes(
+          `\n        if: \${{ (success() || steps.lists.outcome == 'failure') && ${planned}.words != '' }}\n`
+        ) &&
+        focusStep.includes(`\n          WORDS: \${{ ${planned}.words }}\n`) &&
+        stepNamed("Test\n").includes(`\n        id: lists\n        if: ${planned}.args != ''\n`) &&
+        stepNamed("Test\n").includes(`\n          ARGS: \${{ ${planned}.args }}\n`),
       JSON.stringify(focusRuns)
+    )
+    check(
+      "ci.yml: the filters' step keeps a red Test step's exit status for the summary, and adds its own to a green one's",
+      statuses.join(" | ") === "green npm=0 tee=0 | green npm=0 tee=0 | green npm=1 tee=2 | red npm=1 tee=0",
+      statuses.join(" | ")
     )
     check(
       "ci.yml: a section a receipt left to CI may skip everything, and only then",
       restRuns.join(" | ") === "green a skips | red a none | red a bad | red a skips",
       restRuns.join(" | ")
     )
-    const testDelegates = delegates(stepNamed("Test\n").replace(/^ *#.*$/gm, ""))
+    const delegateEnv = "\n          DELEGATE: ${{ needs.scope.outputs.delegate }}\n"
     check(
-      "ci.yml: a section a receipt left to CI delegates what the whole suite's run does, and a focused run nothing",
-      testDelegates !== "" && restDelegates === testDelegates && focusDelegates === "",
-      `${restDelegates}\n${testDelegates}\n${focusDelegates}`
+      "ci.yml: a section a receipt left to CI delegates what the Test step does, which scope wrote, and a focused run nothing",
+      stepNamed("Test\n").includes(delegateEnv) &&
+        stepNamed("Test\n").includes('"${delegate[@]}"') &&
+        focusStep.includes(delegateEnv) &&
+        restDelegates === "--delegate-a --delegate-b" &&
+        focusDelegates === "",
+      `${restDelegates}\n${focusDelegates}`
     )
     // Shard 1 does not run behind every receipt, so the save is the first row's.
     check(
@@ -1614,14 +1666,19 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       )
       return { ran: scopeRan, lines: fs.readFileSync(output, "utf8").split("\n").filter(Boolean) }
     }
+    // Each shard's part of the plan, as `args / words / needs`.
+    const partsOf = (text) =>
+      Object.entries(JSON.parse(text))
+        .map(([key, s]) => `${key}: ${[s.args, s.words, s.needs.join()].join(" / ")}`)
+        .join("; ")
     const suiteOf = (files, event) => {
       const { ran: eventRan, lines } = runScope(files, { GITHUB_EVENT_NAME: event, PR_LABELS: "[]" })
       const outputs = Object.fromEntries(
         lines.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
       )
-      const { shards, focus, examples } = outputs
+      const { shards, plan: parts, examples } = outputs
       return {
-        said: `${eventRan.status} ${shards} ${focus} ${examples}`,
+        said: `${eventRan.status} ${shards} ${examples} ${partsOf(parts)}`.trim(),
         off: ciScope.unselected(outputs),
         rows: outputs.rows,
       }
@@ -1632,7 +1689,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ...new Set([...[...releaseOn.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), "workflow_dispatch"]),
     ]
     const plan = [".claude/plans/a.plan.md"]
-    const nine = "[1,2,3,4,5,6,7,8,9]"
+    const shardNeeds = ["browser,landlock,par-map-vector,cpu-level,hardening,whole", "simd", "wine"]
+    const nine = `0 [1,2,3,4,5,6,7,8,9] true ${Array.from(
+      { length: 9 },
+      (_, i) => `s${i + 1}: --shard ${i + 1}/9 /  / ${shardNeeds[i] ?? ""}`
+    ).join("; ")}`.trim()
     const written = {
       plans: suiteOf(plan, "pull_request").said,
       src: suiteOf(["src/compile.ts"], "pull_request").said,
@@ -1641,9 +1702,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const releaseRuns = Object.fromEntries(releaseEvents.map((event) => [event, suiteOf(plan, event)]))
     check(
       "ci-scope: scope writes no shard for a plans-only pull request, nine and examples for another change, and shard 1 with the FOCUS filters for CI's own files",
-      written.plans === "0 []  false" &&
-        written.src === `0 ${nine}  true` &&
-        written.ci === `0 [1] ${ciScope.FOCUS.join(" ")} false`,
+      written.plans === "0 [] false" &&
+        written.src === nine &&
+        written.ci === `0 [1] false s1:  / ${ciScope.FOCUS.join(" ")} /`,
       JSON.stringify(written)
     )
     // `--files` names no ci.yml job, so every lane is selected and the suite is
@@ -1651,15 +1712,13 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const ciYmlRun = suiteOf([".github/workflows/ci.yml"], "pull_request").off.sort().join(" ")
     check(
       "ci-scope: a change that selects the windows lane but only the FOCUS filters does not select windows-native",
-      ciYmlRun === "examples windows-native",
+      ciYmlRun === "windows-native",
       ciYmlRun
     )
     check(
       "ci-scope: the events release.yml calls ci.yml under and the one release-lock.mjs dispatches select every job and row",
       releaseEvents.includes("push") &&
-        Object.values(releaseRuns).every(
-          (r) => r.said === `0 ${nine}  true` && r.off.length === 0 && r.rows === "all"
-        ),
+        Object.values(releaseRuns).every((r) => r.said === nine && r.off.length === 0 && r.rows === "all"),
       JSON.stringify(releaseRuns)
     )
 
@@ -1737,8 +1796,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     ].map((m) => m[1])
     const ungated = jobIds.filter((j) => !gateNeeds.includes(j))
     check(
-      "ci-scope: the scope job outputs every lane, rows, shards, focus, filters, rest and examples, ci.yml reads no other, and ci-gate needs every job",
-      [...lanes, "rows", "shards", "focus", "filters", "rest", "examples"].every((l) =>
+      "ci-scope: the scope job outputs every lane, rows, shards, plan, delegate, rest and examples, ci.yml reads no other, and ci-gate needs every job",
+      [...lanes, "rows", "shards", "plan", "delegate", "rest", "examples"].every((l) =>
         outputs.includes(l)
       ) &&
         outputs.length === lanes.length + 6 &&
@@ -1830,7 +1889,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const goodLabels = runScope(["docs/x.md"], { PR_LABELS: "[]" })
     const carriage = runScope([".github/a\rb.yml"], { PR_LABELS: "[]" })
     const laneLines = (lines) =>
-      lines.filter((l) => !/^(why|rows|shards|focus|filters|rest|examples)=/.test(l))
+      lines.filter((l) => !/^(why|rows|shards|plan|delegate|rest|examples)=/.test(l))
     const rowsOf = (run) => run.lines.find((l) => l.startsWith("rows="))
     check(
       "ci-scope: unparseable PR_LABELS runs every lane and row, and the why= output is one line even for a path with a carriage return",
@@ -1847,7 +1906,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         carriage.lines.every(
           (l) =>
             l.startsWith("why=") ||
-            /^(rows=(all|native)|shards=\[[\d,]*\]|focus=[a-z0-9. -]*|filters=\{\}|rest=\[\]|[a-z0-9_]+=(true|false))$/.test(
+            /^(rows=(all|native)|shards=\[[\d,]*\]|plan=\{.*\}|delegate=[a-z -]*|rest=\[\]|[a-z0-9_]+=(true|false))$/.test(
               l
             )
         ),
@@ -1952,20 +2011,20 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     const someOff = runScope(["tests/postgres/x.sql"], { PR_LABELS: "[]" })
     const allOn = runScope(["src/x.ts"], { PR_LABELS: "[]" })
     const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
-    const unread = "every changed path of each is on its allowlist of paths it does not read"
+    const unread = "no changed path is one they are for"
     const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
     const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
     check(
       "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
       someOff.ran.status === 0 &&
         whyOf(someOff) ===
-          `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+          `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx, gfx_macos, gfx_windows, windows, macos_keychain, ref32_macos, cross_macos, ${rowsWhy}; ${ciScope.DEFERRED}; the test shards run the whole suite: no row of tests/section-reads.json names tests/postgres/x.sql`,
       JSON.stringify(someOff.lines)
     )
     check(
       "ci-scope: the why= output of a change to an unread note names every lane as off, the rows it defers, then the suite's skip",
       whyOf(goodLabels) ===
-        `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards and examples skip: every changed path is one the suite never reads (.claude/plans/**, docs/*.md, less the ${ciScope.SUITE_READ.length} notes SUITE_READ lists)`,
+        `why=lanes off: ${lanes.join(", ")}; ${unread}; deferred: ${rowsWhy}; ${ciScope.DEFERRED}; the test shards skip: every changed path is one the suite never reads (.claude/plans/**, docs/*.md, less the ${ciScope.SUITE_READ.length} notes SUITE_READ lists)`,
       JSON.stringify(goodLabels.lines)
     )
     check(
@@ -1975,7 +2034,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         laneLines(allOn.lines).every((l) =>
           l.endsWith(deferred.includes(l.split("=")[0]) ? "=false" : "=true")
         ) &&
-        whyOf(allOn) === `why=${deferredWhy}` &&
+        whyOf(allOn) ===
+          `why=${deferredWhy}; the test shards run the whole suite: src/x.ts is read by the whole suite` &&
         whyOf(badLabels) === "why=the pull request has the `ci:full` label",
       JSON.stringify({ allOn: allOn.lines, badLabels: whyOf(badLabels) })
     )
@@ -2315,6 +2375,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "scripts/ci-scope.mjs",
       "scripts/ci-test-summary.mjs",
       "scripts/fetch-seed.sh",
+      "scripts/section-reads.mjs",
       ".github/workflows/ci.yml",
       ".github/actions/**",
       ".github/apt-mirror.sh",
@@ -2324,6 +2385,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       "tests/pool.js",
       "tests/link-results.js",
       "tests/shard-costs.json",
+      "tests/section-reads.json",
+      "tests/panics-oracle.js",
       "tests/allow-panics.js",
       "tests/stdio.js",
       "tests/suite-source.js",
@@ -2388,7 +2451,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       same(elsewhere, ciScope.PLATFORM_LANES),
       `${elsewhere}\n${ciScope.PLATFORM_LANES}`
     )
-    const everyShardOne = [...ciScope.SHARD_ONE_SECTIONS, "simd", "windows"]
+    const withSteps = Object.values(ciScope.NEEDS).flatMap((n) => n.words.slice(0, 1))
     const takes = [
       ["a receipt that leaves nothing", judged({}), [], "receipt accepted: the test shards run nothing"],
       [
@@ -2399,9 +2462,9 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ],
       [
         "sections with a step of their own",
-        judged(line(receipt({ rest: everyShardOne }))),
-        everyShardOne,
-        `receipt accepted: the test shards run only what it left (${everyShardOne.join(", ")})`,
+        judged(line(receipt({ rest: withSteps }))),
+        withSteps,
+        `receipt accepted: the test shards run only what it left (${withSteps.join(", ")})`,
       ],
       ["no receipt", judged(line("Refs: y")), null, "no receipt"],
       [
@@ -2420,47 +2483,50 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     )
 
     const many = Array.from({ length: 12 }, (_, i) => `n${i}`)
+    const change = (...paths) =>
+      ciScope.decide({ event: "pull_request", files: paths.map((p) => ({ path: p })), jobs: new Set() }).suite
+    const [compiler, focus, unread, guide] = [
+      change("src/x.ts"),
+      change("package.json"),
+      change(".claude/plans/x.plan.md"),
+      change("docs/guide/index.md"),
+    ]
+    const wordy = (words, needs = []) => ({ args: "", words: words.join(" "), needs })
+    const nineShards = Array.from({ length: 9 }, (_, i) => ({
+      args: `--shard ${i + 1}/9`,
+      words: "",
+      needs: Object.keys(ciScope.NEEDS).filter((n) => ciScope.NEEDS[n].shard === i + 1),
+    }))
     const plans = [
-      [[true, false, []], { shards: [], filters: {}, focus: "" }],
-      [[true, true, []], { shards: [3], filters: { s3: "windows" }, focus: "windows" }],
-      [["focus", true, []], { shards: [], filters: {}, focus: "" }],
+      ["a receipt", compiler, false, [], []],
+      ["a receipt and the Windows job", compiler, true, [], [wordy(["windows"], ["wine"])]],
+      ["a receipt for ci.yml's words", focus, true, [], []],
+      ["simd left", compiler, false, ["gdb", "simd"], [wordy(["simd", "kernel", "gdb"], ["simd"])]],
+      ["windows left", compiler, true, ["windows"], [wordy(["windows"], ["wine"])]],
+      ["a guide's receipt with gdb left", guide, false, ["gdb"], [wordy(["gdb"])]],
+      ["one of the words left", focus, false, ["wp12"], [wordy(["wp12"])]],
       [
-        [true, false, ["gdb", "simd"]],
-        { shards: [1, 2], filters: { s1: "gdb", s2: "simd kernel" }, focus: "gdb simd kernel" },
+        "more than a shard's words",
+        compiler,
+        false,
+        [...many, "sandbox", "playground"],
+        [wordy(many.slice(0, 10)), wordy(["n10", "n11", "sandbox", "playground"], ["browser", "landlock"])],
       ],
-      [[true, false, ["windows"]], { shards: [3], filters: { s3: "windows" }, focus: "windows" }],
-      [
-        [true, false, [...many, "sandbox"]],
-        {
-          shards: [1, 4],
-          filters: { s1: ["sandbox", ...many.slice(0, 9)].join(" "), s4: "n9 n10 n11" },
-          focus: ["sandbox", ...many].join(" "),
-        },
-      ],
-      [
-        [true, false, [...many, "host-datagram-e2e", "realtime-bench"]],
-        {
-          shards: [1, 4],
-          filters: {
-            s1: ["host-datagram-e2e", "realtime-bench", ...many.slice(0, 8)].join(" "),
-            s4: "n8 n9 n10 n11",
-          },
-          focus: ["host-datagram-e2e", "realtime-bench", ...many].join(" "),
-        },
-      ],
-      [[true, true, null], { shards: [1, 2, 3, 4, 5, 6, 7, 8, 9], filters: {}, focus: "" }],
-      [
-        ["focus", false, null],
-        { shards: [1], filters: { s1: ciScope.FOCUS.join(" ") }, focus: ciScope.FOCUS.join(" ") },
-      ],
-      [[false, false, null], { shards: [], filters: {}, focus: "" }],
-      [[false, false, ["gdb"]], { shards: [], filters: {}, focus: "" }],
-    ].flatMap(([args, want]) => {
-      const got = ciScope.planTests(...args)
-      return same(got, want) ? [] : [`${JSON.stringify(args)}: ${JSON.stringify(got)}`]
+      ["no receipt", compiler, true, null, nineShards],
+      ["no receipt for ci.yml's words", focus, false, null, [wordy(ciScope.FOCUS)]],
+      ["nothing to run", unread, false, null, []],
+      ["nothing to run, and a receipt", unread, false, ["gdb"], []],
+    ].flatMap(([what, selection, windows, rest, want]) => {
+      const got = ciScope.planTests(selection, { windows }, rest)
+      return same(got, {
+        shards: want.map((_, i) => i + 1),
+        plan: Object.fromEntries(want.map((s, i) => [`s${i + 1}`, s])),
+      })
+        ? []
+        : [`${what}: ${JSON.stringify(got)}`]
     })
     check(
-      "ci-receipt: what a receipt leaves runs on the shards with those sections' steps, and the Windows programs are built whenever a job runs them",
+      "ci-receipt: what a receipt leaves runs on shards with those sections' steps, and the Windows programs are built whenever a job runs them",
       plans.length === 0,
       plans.join("\n")
     )
@@ -2514,19 +2580,19 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
           .filter(Boolean)
           .map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
       )
-      const { shards, focus, filters, rest, ...others } = outputs
+      const { shards, plan, delegate, rest, ...others } = outputs
       const note = /^Checks run locally: (.*)$/m.exec(fs.readFileSync(summary, "utf8"))?.[1]
-      return { tests: [ran.status, shards, focus, filters, rest, note].join(" | "), others, outputs }
+      return { tests: [ran.status, shards, plan, rest, note].join(" | "), others, outputs }
     }
     const without = scopeOf("fix(cli): a change")
     const covering = scopeOf(carrying(receipt()).message)
-    const everything = "0 | [1,2,3,4,5,6,7,8,9] |  | {} | []"
+    const everything = `0 | [1,2,3,4,5,6,7,8,9] | ${JSON.stringify(Object.fromEntries(nineShards.map((s, i) => [`s${i + 1}`, s])))} | []`
     const scopes = [
       [without, `${everything} | no receipt`],
-      [covering, "0 | [] |  | {} | [] | receipt accepted: the test shards run nothing"],
+      [covering, "0 | [] | {} | [] | receipt accepted: the test shards run nothing"],
       [
         scopeOf(carrying(receipt({ rest: ["sandbox"] })).message),
-        '0 | [1] | sandbox | {"s1":"sandbox"} | ["sandbox"] | receipt accepted: the test shards run only what it left (sandbox)',
+        '0 | [1] | {"s1":{"args":"","words":"sandbox","needs":["landlock"]}} | ["sandbox"] | receipt accepted: the test shards run only what it left (sandbox)',
       ],
       [
         scopeOf(carrying(receipt()).message, { NISH_RECEIPT_LOGINS: "" }),
@@ -2581,54 +2647,30 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       passed.join("\n")
     )
 
-    // The steps one shard alone has: one ci-local.mjs does not know would run
+    // The steps some shards alone have: one ci-local.mjs does not know would run
     // nowhere once a receipt covers its shard.
     const steps = ciLocal.testSteps(workflow)
-    const alone = steps.filter((s) => s.shard !== null).map((s) => s.name)
+    const alone = steps.filter((s) => s.need !== null).map((s) => s.name)
     const known = Object.keys(ciLocal.SHARD_STEPS)
-    const conditioned = [
-      ...workflow.matchAll(/contains\(fromJSON\(needs\.scope\.outputs\.rest\), '([\w-]+)'\)/g),
-    ].map((m) => m[1])
-    // The sections that open the playground's Playwright: each needs both of the
-    // steps that install it, wherever it is dealt.
-    const browserSections = ["playground", "host-datagram-e2e", "realtime-bench"]
-    const browserSteps = [
-      "Install the playground's dependencies",
-      "Install Chromium for the playground's page checks",
-    ]
     const stepProblems = [
-      ...browserSteps.flatMap((name) => {
-        const at = workflow.indexOf(`      - name: ${name}\n`)
-        const condition = at < 0 ? "" : /^ {8}if: (.*)$/m.exec(workflow.slice(at))[1]
-        return browserSections
-          .filter((n) => !condition.includes(`.rest), '${n}')`))
-          .map((n) => `"${name}" does not run for ${n}`)
-      }),
-      ...(ciScope.SHARD_ONE_SECTIONS.length <= 10
-        ? []
-        : ["shard 1 cannot hold every section with a step there"]),
       ...alone.filter((n) => !known.includes(n)).map((n) => `SHARD_STEPS lacks "${n}"`),
       ...known
         .filter((n) => !alone.includes(n))
-        .map((n) => `SHARD_STEPS has "${n}", no step of one shard in ci.yml`),
+        .map((n) => `SHARD_STEPS has "${n}", no step with a need in ci.yml`),
       ...steps
         .filter((s) => s.run === null && ![undefined, "ci"].includes(ciLocal.SHARD_STEPS[s.name]))
         .map((s) => `"${s.name}" has no script`),
-      ...ciScope.SHARD_ONE_SECTIONS.filter((n) => !conditioned.includes(n)).map(
-        (n) => `no step of ci.yml waits for ${n}`
-      ),
-      ...conditioned
-        .filter((n) => !ciScope.SHARD_ONE_SECTIONS.includes(n))
-        .map((n) => `SHARD_ONE_SECTIONS lacks ${n}`),
-      ...[...ciScope.SHARD_ONE_SECTIONS, "simd", "windows"]
-        .filter((n) => !names.has(n))
+      ...Object.values(ciScope.NEEDS)
+        .flatMap((n) => n.words)
+        .filter((n) => n !== "kernel" && !names.has(n))
         .map((n) => `${n} names no section`),
-      ...Object.values(ciLocal.SHARD_STEPS)
-        .filter((s) => typeof s === "object" && !["simd", ...ciScope.SHARD_ONE_SECTIONS].includes(s.section))
-        .map((s) => `${s.section} has a step, and planTests does not deal it to that step's shard`),
+      ...steps
+        .map((s) => [s, ciLocal.SHARD_STEPS[s.name]?.section])
+        .filter(([s, section]) => section !== undefined && !ciScope.NEEDS[s.need]?.words.includes(section))
+        .map(([s, section]) => `"${s.name}" reads ${section}, which is no word of its need, ${s.need}`),
     ]
     check(
-      `ci-receipt: each of the ${alone.length} steps one shard alone has is answered for in SHARD_STEPS`,
+      `ci-receipt: each of the ${alone.length} steps only some shards have is answered for in SHARD_STEPS`,
       alone.length > 0 && stepProblems.length === 0,
       stepProblems.join("\n")
     )
@@ -2636,16 +2678,14 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
     let shapeless = ""
     try {
       shapeless = ciLocal
-        .suiteArgs([{ name: "Test", shard: null, run: "node tests/run.js | tee log" }])
+        .suiteArgs([{ name: "Test", need: null, run: "node tests/run.js | tee log" }])
         .join(" ")
     } catch (err) {
       shapeless = err.message
     }
     check(
       "ci-receipt: the command takes the suite's flags from the Test step, without the ones that split or replay it",
-      flags ===
-        "--seed build/seed/bin/nish --delegate-fixed-point --delegate-sanitizers --delegate-bench-timing" &&
-        shapeless.includes("no sharded"),
+      flags === "--seed build/seed/bin/nish" && shapeless.includes("no `npm test --` line"),
       `${flags}\n${shapeless}`
     )
 
@@ -2823,16 +2863,16 @@ console.log((stub === "empty" ? 0 : 3) + " passed, " + (stub === "fails" ? 1 : m
 process.exitCode = stub === "fails" || stub === "crashes" || missed > 0 ? 1 : 0
 `
     )
-    const step = (name, shard, body) =>
-      `      - name: ${name}\n        if: matrix.shard == ${shard}\n        ${body}\n`
+    const step = (name, need, body) =>
+      `      - name: ${name}\n        if: contains(plan.needs, '${need}')\n        ${body}\n`
     const stubWorkflow = `jobs:
   test:
     steps:
       - name: Test
         run: |
           set -o pipefail
-          npm test -- --seed build/seed/bin/nish --shard "$SHARD/9" --link-results "$RUNNER_TEMP/r" --delegate-bench-timing | tee "$RUNNER_TEMP/test.log"
-${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TEMP/test.log"`)}${step("The CRC-32 benchmark answers the same on both paths", 1, 'run: test "$STUB" != bench')}${step("Upload the Windows executables", 3, "uses: actions/upload")}`
+          npm test -- --seed build/seed/bin/nish "\${args[@]}" --link-results "$RUNNER_TEMP/r" "\${delegate[@]}" | tee "$RUNNER_TEMP/test.log"
+${step("The AVX2 path ran", "simd", `run: |\n          grep '^PASS  avx2' "$RUNNER_TEMP/test.log"`)}${step("The CRC-32 benchmark answers the same on both paths", "whole", 'run: test "$STUB" != bench')}${step("Upload the Windows executables", "wine", "uses: actions/upload")}`
     write(".github/workflows/ci.yml", `${stubWorkflow}  after:\n    steps: []\n`)
     write("scripts/fetch-seed.sh", 'test "$STUB" != seedless && test "$1" = --force\n')
     write(
@@ -2845,9 +2885,28 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
       })
     )
     write(".gitignore", "node_modules\n")
-    for (const file of ["ci-local.mjs", "ci-scope.mjs"]) {
-      write(`scripts/${file}`, fs.readFileSync(path.join(root, "scripts", file), "utf8"))
+    for (const file of [
+      "scripts/ci-local.mjs",
+      "scripts/ci-scope.mjs",
+      "scripts/section-reads.mjs",
+      "tests/shard-costs.json",
+      "tests/suite/harness.js",
+      "tests/suite/sections.js",
+    ]) {
+      write(file, fs.readFileSync(path.join(root, file), "utf8"))
     }
+    // What the selection reads, small: one section reads the guide.
+    write("tests/cases/add.ts", "")
+    write("tests/link/pair/main.ts", "")
+    write(
+      "tests/section-reads.json",
+      JSON.stringify({
+        startup: { files: [] },
+        sections: Object.fromEntries(
+          sectionKeys(root).map((k) => [k, { files: k === "arenaRemoved" ? ["docs/guide/index.md"] : [] }])
+        ),
+      })
+    )
     fs.mkdirSync(path.join(repo, "node_modules"))
     fs.symlinkSync(
       path.dirname(require.resolve("typescript/package.json")),
@@ -2921,7 +2980,7 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
       ].filter(Boolean)
       return wrong.length === 0 ? [] : [`${branch}: ${wrong.join("; ")}\n${got.said.slice(-600)}`]
     }
-    const suiteRun = "--seed build/seed/bin/nish --delegate-bench-timing"
+    const suiteRun = "--seed build/seed/bin/nish"
     const old = receipt({ rest: ["simd"] })
     // CI's runner has to qualify, so there the cases run and say what it lacks.
     const lacks = process.env.GITHUB_ACTIONS === "true" ? null : ciLocal.machineLacks()
@@ -2962,6 +3021,13 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
           says: "wrote to",
           rest: [],
           runs: ciScope.FOCUS.map((f) => `${suiteRun} ${f} | /usr | local`),
+        }),
+        ...local("guide", {
+          file: "docs/guide/index.md",
+          want: 0,
+          says: "wrote to",
+          rest: [],
+          runs: [`${suiteRun} --sections arenaRemoved | /usr | local`],
         }),
         ...local("stale", {
           message: `${subject}\n\nIts prose.\n\nRefs: y\n${old}\nTests: z`,
@@ -3169,7 +3235,7 @@ ${step("The AVX2 path ran", 2, `run: |\n          grep '^PASS  avx2' "$RUNNER_TE
       ]
       fs.rmSync(hook)
       git("checkout", "--quiet", "--force", "main")
-      write(".github/workflows/ci.yml", `${stubWorkflow}${step("A step nobody listed", 2, "run: true")}`)
+      write(".github/workflows/ci.yml", `${stubWorkflow}${step("A step nobody listed", "simd", "run: true")}`)
       git("commit", "--quiet", "-am", "ci: a step")
       git("push", "--quiet", "origin", "main")
       none.push(
@@ -4300,7 +4366,9 @@ console.log(\`\${ran} ran\`, twice(import.meta.filename))
       "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}"
     check(
       "ci.yml: the `test` job restores the link programs' results on a pull request alone, by its shard's prefix, hands the suite its shard's file, and saves it under the same key on a pull request alone",
-      /^ {8}if: github\.event_name == 'pull_request' && needs\.scope\.outputs\.focus == ''$/m.test(restore) &&
+      restore.includes(
+        "\n        if: github.event_name == 'pull_request' && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''\n"
+      ) &&
         cacheKey(restore) === shardKey &&
         cacheKey(save) === shardKey &&
         prefix === "link-results-2-${{ runner.os }}-${{ runner.arch }}-shard${{ matrix.shard }}-" &&
@@ -5389,6 +5457,26 @@ export const workflowPermissionsSections = async () => {
         `lanes a tests/ci-scope change turns on: ${ciScopeRead.map((l) => l.name).join(", ") || "none"}`
     )
 
+    // The flags reach the Test step from `scope`, which passes one only while
+    // the job it delegates to runs. A flag passed with that job off is a check
+    // that runs nowhere. A flag with no lane of its own (`lane` is "") is passed
+    // on every run.
+    const passed = "\n          DELEGATE: ${{ needs.scope.outputs.delegate }}\n"
+    const flagged = (flag, lane) => {
+      const others = Object.fromEntries(ciScope.LANES.map((l) => [l.name, l.name !== lane]))
+      if (lane !== "" && ciScope.delegateFlags(others).split(" ").includes(flag)) {
+        throw new Error(`${flag} is passed while the ${lane} lane is off`)
+      }
+      return (
+        testJob.includes(flag) ||
+        (testJob.includes(passed) &&
+          ciScope
+            .delegateFlags({ [lane]: true })
+            .split(" ")
+            .includes(flag))
+      )
+    }
+
     // `--delegate-fixed-point`: `bootstrap` rebuilds src/ with the seed, then
     // with itself, and compares (scripts/bootstrap.sh --verify).
     const bootstrapJob = ciJob(ciYmlText, "bootstrap")
@@ -5402,7 +5490,7 @@ export const workflowPermissionsSections = async () => {
     check(
       "ci.yml: the `test` job delegates the fixed point only while the `bootstrap` job runs scripts/bootstrap.sh --verify",
       testJob !== "" &&
-        (!testJob.includes("--delegate-fixed-point") ||
+        (!flagged("--delegate-fixed-point", "bootstrap") ||
           (laneJob(bootstrapJob, `${gateOf("bootstrap")} && needs.seeds.outputs.rows != '[]'`) &&
             /^ {4}needs: \[seeds, scope\]$/m.test(bootstrapJob) &&
             binding(bootstrapJob, /bash scripts\/bootstrap\.sh --verify$/m) &&
@@ -5425,7 +5513,7 @@ export const workflowPermissionsSections = async () => {
     check(
       "ci.yml: the `test` job delegates the sanitizers only while `fuzz-smoke` runs scripts/fuzz.sh --smoke and node tests/run.js runtime_sanitize",
       testJob !== "" &&
-        (!testJob.includes("--delegate-sanitizers") ||
+        (!flagged("--delegate-sanitizers", "fuzz") ||
           (laneJob(fuzzSmoke, gateOf("fuzz")) &&
             binding(fuzzSmoke, /^ {8}run: bash scripts\/fuzz\.sh --smoke$/m) &&
             binding(fuzzSmoke, /^\s+node tests\/run\.js runtime_sanitize /m, "${{ !cancelled() }}") &&
@@ -5438,15 +5526,16 @@ export const workflowPermissionsSections = async () => {
     // timed portable proofs run in the Release PR's dispatched run of this same
     // job. That holds while ci.yml can be dispatched and release-lock.mjs does
     // dispatch it, the `test` job's `if:` is that `scope` gave it a shard and its
-    // Test step's one `if:` is the `focus` gate (a dispatched run has every
-    // shard and no focus), and the flag is honoured on a `pull_request` event alone.
+    // Test step's one `if:` is that the plan gave the shard lists (a dispatched
+    // run gives every shard its share), and the flag is honoured on a
+    // `pull_request` event alone.
     {
       const honoured = conditionsOf(SUITE.statements, "DELEGATE_BENCH_TIMING")
       const testStep = stepsOf(testJob).find((st) => /npm test -- /.test(st)) ?? ""
       check(
         "ci.yml: the `test` job delegates the crypto twins' timed proofs only on a pull request, and runs them in the Release PR's dispatched run",
         testJob !== "" &&
-          (!testJob.includes("--delegate-bench-timing") ||
+          (!flagged("--delegate-bench-timing", "") ||
             (/^ {2}workflow_dispatch:$/m.test(ciYmlText) &&
               /^ {2}for \(const workflow of \[[^\]]*"ci\.yml"[^\]]*\]\) \{$/m.test(
                 fs.readFileSync(path.join(root, "scripts", "release-lock.mjs"), "utf8")
@@ -5455,11 +5544,11 @@ export const workflowPermissionsSections = async () => {
               ciScope.decide({
                 event: "workflow_dispatch",
                 files: [{ path: ciScope.SUITE_UNREAD[0].replace("**", "x.md"), status: "modified" }],
-              }).suite === true &&
+              }).suite.everything !== null &&
               testStep !== "" &&
               !/^ {8}continue-on-error:/m.test(testStep) &&
               [...testStep.matchAll(/^ {8}if: (.*)$/gm)].map((m) => m[1]).join() ===
-                "needs.scope.outputs.focus == ''" &&
+                "fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''" &&
               honoured.includes('process.env.GITHUB_EVENT_NAME === "pull_request"'))),
         `Test step:\n${testStep || "(not found)"}`
       )
@@ -6135,7 +6224,9 @@ export const workflowPermissionsSections = async () => {
       (l) => l === "PR_AUTHOR: ${{ github.event.pull_request.user.login }}",
       // The link programs' results are restored on a pull request alone, so a
       // dispatched run builds every program, as the tag's would.
-      (l) => l === "if: github.event_name == 'pull_request' && needs.scope.outputs.focus == ''",
+      (l) =>
+        l ===
+        "if: github.event_name == 'pull_request' && fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].args != ''",
       // ...and saved there alone.
       (l) =>
         l ===

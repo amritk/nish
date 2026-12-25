@@ -3,8 +3,9 @@
 // lanes"). A lane is a side job, or a pair of them, that reads a known set of
 // paths; the `scope` job runs this script and writes one `<lane>=true|false`
 // line per lane to $GITHUB_OUTPUT, with the `test` shards to run (`shards`, a
-// JSON list) and whether `examples` runs. Each job's own `if:` reads them, so
-// a job that is not needed never starts a machine. The `ci-gate` job then
+// JSON list), what each of them runs (`plan`) and whether `examples` runs.
+// Each job's own `if:` reads them, so a job that is not needed never starts a
+// machine. The `ci-gate` job then
 // fails unless every selected job succeeded and every other one was skipped.
 //
 // The rule is fail-closed: a lane is off only when *every* changed path is on
@@ -26,10 +27,18 @@
 // truncated file list, and an edit to ci.yml or to an action that changes the
 // lane's own job or a key every job shares (`env`).
 //
+// The suite runs what reads a changed file (`relatedChecks`): the sections
+// `tests/section-reads.json` records as reading it, and the link programs and
+// golden cases that import it, over one to nine shards by their cost
+// (`dealRelated`). A file no row names runs all of it, and so does a checkout
+// this script cannot read. The jobs that build or compare the compiler are off
+// for a change outside `src/` and `runtime/` that they are not themselves the
+// test of (`COMPILER_FREE`).
+//
 // A change to CI itself (`CONTROL`) is no reason to run the compiler's tests.
 // It runs `lint`, the lanes whose own job of ci.yml it changes (`changedJobs`),
 // and, in one `test` shard, the sections of the suite that read those files
-// (`FOCUS`, which it writes as `focus`) in place of the suite.
+// (`FOCUS`), beside what the pull request's other files run.
 //
 //   node scripts/ci-scope.mjs                     # in the `scope` job (env below)
 //   node scripts/ci-scope.mjs --files <file>      # a newline-separated path list
@@ -50,9 +59,12 @@
 // carries what this script wrote) and EXPECT_SKIP (a JSON array of the job ids
 // skipped on this run for a reason `scope` does not decide).
 
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { SECTION_LINKS, sectionKeys } from "../tests/suite/sections.js"
+import { listsDirectory, readsFile } from "./section-reads.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -159,7 +171,10 @@ const GFX_PATHS = [
  * lane's rows took on run 44273081341 (the saving a skip buys); `reads` is
  * the lane's read set, which wins over `inert`; `unread` (optional) is what the
  * lane provably skips inside `reads`, and wins over both; `control` (optional)
- * is which `CONTROL` files its job is built from.
+ * is which `CONTROL` files its job is built from; `harness` (optional) marks a
+ * lane that tests the compiler, and is the test files its own commands are:
+ * `decide` turns it off for a change that leaves both the compiler and those
+ * alone (`COMPILER_FREE`).
  */
 export const LANES = [
   {
@@ -172,6 +187,7 @@ export const LANES = [
     // tests/nish-cmp.js, then fuzz.js --stage1 and --emit-ts over the corpus.
     reads: [...COMPILER, ...CORPUS],
     inert: [...INERT, "tests/**"],
+    harness: ["tests/nish-cmp*.js", "tests/nish-cmp/**"],
   },
   {
     name: "elision",
@@ -183,6 +199,7 @@ export const LANES = [
     // tests/differential/soundness.js over tests/cases and the differential corpus.
     reads: [...COMPILER, ...CORPUS],
     inert: [...INERT, "tests/**"],
+    harness: ["tests/nish-cmp*.js", "tests/nish-cmp/**", "tests/differential/*.js"],
   },
   {
     name: "bootstrap",
@@ -194,7 +211,8 @@ export const LANES = [
     // scripts/bootstrap.sh --verify, scripts/check-hardening.mjs and the
     // tests/nish/cli.ts contract, whose built binary compiles fixtures from
     // tests/cases and tests/link. The `test` job's fixed point is delegated
-    // here, so this set holds what that check reads (the suite pins it).
+    // here while this lane is on (`delegateFlags`), so this set holds what
+    // that check reads (the suite pins it).
     // tests/allow-panics.js is what tests/self/seed.js hands every seed build through.
     reads: [
       ...COMPILER,
@@ -205,6 +223,7 @@ export const LANES = [
       "tests/link/**",
     ],
     inert: [...INERT, "tests/**", "examples/**", "bench/**", "CHANGELOG.md", "changelog/**"],
+    harness: ["tests/nish/**", "tests/self/*.js"],
   },
   {
     name: "simd",
@@ -271,10 +290,11 @@ export const LANES = [
     names: ["fuzz-smoke"],
     minutes: 4.5,
     // scripts/fuzz.sh --smoke (tests/fuzz/**) and tests/run.js runtime_sanitize,
-    // which the `test` job delegates here (the suite pins it).
+    // which the `test` job delegates here while this lane is on (`delegateFlags`).
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+    harness: ["tests/fuzz/**"],
   },
   {
     name: "postgres",
@@ -807,22 +827,434 @@ export const byReadSet = ({ event, head = "", labels = [], mode = "", files, tru
   }
 }
 
+/** The directories whose programs `importGraph` reads: what a change to `std/` or to a program can reach. */
+const GRAPH_DIRS = ["std/", "src/", "examples/", "docs/cookbook/", "tests/cases/", "tests/link/"]
+
 /**
- * How much of the suite a change needs.
+ * The `std/` modules the compiler loads for a program that imports none of
+ * them. `node tests/run.js ci-scope` holds this against every module the
+ * checker binds that way. A change to one, or to a file one imports, runs
+ * everything: no import says which programs read it.
+ */
+export const IMPLICIT_MODULES = [
+  "array",
+  "collections",
+  "date",
+  "failure",
+  "json-constraints",
+  "math",
+  "sort",
+  "temporal",
+]
+
+/** The `nish:` modules that are a file of `std/`; every other one is the compiler's own. */
+const NISH_FILES = { "nish:region": "std/region.ts", "nish:secret": "std/secret.ts" }
+
+/** The files a module takes in with no import statement: `std/temporal-tzdata.ts` is swapped for the embedded one, which holds the zones. */
+const UNSEEN_EDGES = [
+  ["std/temporal-tzdata.ts", "std/temporal-tzdata-embedded.ts"],
+  ["std/temporal-tzdata.ts", "std/temporal-tzdata.zones"],
+]
+
+/** An import or re-export at the start of a line: `import "x"`, then `import … from "x"` and `export … from "x"`. */
+const BARE_IMPORT = /^import\s*["']([^"'\n]+)["']/gm
+const FROM_IMPORT =
+  /^(?:import|export)\s*(?:type\s+)?(?:[\w$]+\s*,?\s*)?(?:\{[^}]*\}|\*(?:\s*as\s+[\w$]+)?)?\s*from\s*["']([^"'\n]+)["']/gm
+
+/** A path of this repository in a string, which a test program opens or hands the compiler. */
+const PATH_STRING = /"((?:tests|examples|bench|docs|std|scripts|runtime)\/[^"\n]+)"/g
+
+/**
+ * The modules a program imports, in no particular order.
+ *
+ * @param {string} text the program
+ * @returns {string[]} each specifier once
+ */
+export const importsOf = (text) => [
+  ...new Set([...text.matchAll(BARE_IMPORT), ...text.matchAll(FROM_IMPORT)].map((m) => m[1])),
+]
+
+/**
+ * The file an import names.
+ *
+ * @param {string} from the importing file
+ * @param {string} spec what it imports
+ * @param {Set<string>} files every tracked file
+ * @param {Record<string, string | {default?: string}>} exported package.json's `exports`
+ * @returns {string | null | undefined} the file; null for a module of the compiler or of another
+ *   package; undefined when it names a file there is none of
+ */
+const resolveImport = (from, spec, files, exported) => {
+  if (spec.startsWith("nish:")) {
+    return NISH_FILES[spec] ?? null
+  }
+  if (spec.startsWith("nish/")) {
+    const name = spec.slice("nish/".length)
+    if (files.has(`std/${name}.ts`)) {
+      return `std/${name}.ts`
+    }
+    const entry = exported[`./${name}`]
+    const target = (typeof entry === "string" ? entry : entry?.default)?.replace(/^\.\//, "")
+    return files.has(target) ? target : undefined
+  }
+  if (!spec.startsWith(".")) {
+    return null
+  }
+  const at = path.posix.join(path.posix.dirname(from), spec)
+  return [at, `${at}.ts`, at.replace(/\.js$/, ".ts"), `${at}/index.ts`].find((p) => files.has(p))
+}
+
+/**
+ * Which file reads which, over the programs of `GRAPH_DIRS`: every import,
+ * the target variants of a module (`x.wasm32.ts` beside `x.ts`), and, for a
+ * case or a link program, every path of this repository it names in a string
+ * or in its `.args`.
+ *
+ * @param {string} dir the repository's root
+ * @param {string[]} files every tracked file
+ * @returns {{edges: Map<string, string[]>, unresolved: string[]}} what each file reads, and each
+ *   import that names no file, as `file: specifier`
+ */
+export const importGraph = (dir, files) => {
+  const known = new Set(files)
+  const exported = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).exports
+  const edges = new Map()
+  const unresolved = []
+  const add = (from, to) => edges.set(from, [...(edges.get(from) ?? []), to])
+  const named = (file, word) => {
+    const name = word.replace(/\/$/, "")
+    for (const to of known.has(name) ? [name] : files.filter((f) => f.startsWith(`${name}/`))) {
+      add(file, to)
+    }
+  }
+  for (const file of files.filter((f) => GRAPH_DIRS.some((d) => f.startsWith(d)))) {
+    const at = path.join(dir, file)
+    const test = file.startsWith("tests/")
+    // A link stays inside its own program, whose files all count as the program.
+    if (!(file.endsWith(".ts") || (test && file.endsWith(".args"))) || fs.lstatSync(at).isSymbolicLink()) {
+      continue
+    }
+    const text = fs.readFileSync(at, "utf8")
+    if (file.endsWith(".args")) {
+      for (const word of text.split(/\s+/).filter((w) => w.startsWith("tests/"))) {
+        named(file, word)
+      }
+      continue
+    }
+    for (const spec of importsOf(text)) {
+      const to = resolveImport(file, spec, known, exported)
+      if (to === undefined) {
+        unresolved.push(`${file}: ${spec}`)
+      } else if (to !== null) {
+        add(file, to)
+      }
+    }
+    if (test) {
+      for (const [, word] of text.matchAll(PATH_STRING)) {
+        named(file, word)
+      }
+    }
+    const variant = /^(.*)\.(?:wasm32|windows)\.ts$/.exec(file)
+    if (variant !== null && known.has(`${variant[1]}.ts`)) {
+      add(`${variant[1]}.ts`, file)
+    }
+  }
+  for (const [from, to] of UNSEEN_EDGES) {
+    add(from, to)
+  }
+  return { edges, unresolved }
+}
+
+/** Every file reached from `starts` over `edges`, the starts included. */
+const reached = (starts, edges) => {
+  const seen = new Set(starts)
+  for (const file of seen) {
+    for (const next of edges.get(file) ?? []) {
+      seen.add(next)
+    }
+  }
+  return seen
+}
+
+/**
+ * The section keys a file of `tests/suite/` holds.
+ *
+ * @param {string} text the file
+ * @returns {string[]} each key once
+ */
+const areaKeys = (text) => [
+  ...new Set([...text.matchAll(/\b(?:picks|dealtHere)\(\s*"(\w+)"\s*\)/g)].map((m) => m[1])),
+]
+
+/**
+ * What the selection reads of a checkout. It throws on whatever it cannot
+ * read, and `decide` then runs everything.
+ *
+ * @param {string} [dir] the repository's root
+ * @returns {object} the tracked files, `tests/section-reads.json`, `tests/shard-costs.json`, the
+ *   suite's keys, cases and link programs, and the import graph both ways
+ */
+export const readTree = (dir = root) => {
+  const files = execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28 })
+    .split("\0")
+    .filter(Boolean)
+  const json = (name) => JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))
+  const reads = json("tests/section-reads.json")
+  const costs = json("tests/shard-costs.json")
+  const { edges } = importGraph(dir, files)
+  const importers = new Map()
+  for (const [from, tos] of edges) {
+    for (const to of tos) {
+      importers.set(to, [...(importers.get(to) ?? []), from])
+    }
+  }
+  const stems = (re) => new Set(files.flatMap((f) => re.exec(f)?.[1] ?? []))
+  const tree = {
+    files: new Set(files),
+    startup: reads.startup,
+    rows: reads.sections,
+    costs,
+    sections: sectionKeys(dir),
+    areas: Object.fromEntries(
+      files
+        .filter((f) => /^tests\/suite\/[^/]+\.js$/.test(f))
+        .map((f) => [f, areaKeys(fs.readFileSync(path.join(dir, f), "utf8"))])
+    ),
+    cases: stems(/^tests\/cases\/([^/]+)\.ts$/),
+    links: stems(/^tests\/link\/([^/]+)\/main\.ts$/),
+    refused: stems(/^tests\/link\/([^/]+)\/expected\.err$/),
+    importers,
+    compiler: reached(
+      files.filter((f) => f.startsWith("src/")),
+      edges
+    ),
+    implicit: reached(
+      IMPLICIT_MODULES.map((m) => `std/${m}.ts`),
+      edges
+    ),
+  }
+  // A table that lacks a section would leave it out of every selection.
+  const unread = tree.sections.filter((key) => tree.rows[key] === undefined)
+  if (unread.length > 0 || tree.sections.length === 0 || tree.links.size === 0 || tree.cases.size === 0) {
+    throw new Error(`tests/section-reads.json has no row for ${unread.join(", ") || "any section"}`)
+  }
+  return tree
+}
+
+/** What every section reads or runs through, so a change to one runs everything. */
+const SUITE_WIDE = [
+  "src/**",
+  "runtime/**",
+  "tests/run.js",
+  "tests/suite/harness.js",
+  "tests/suite/sections.js",
+  "tests/pool.js",
+  "tests/suite-source.js",
+  "tests/link-results.js",
+]
+
+/** What the suite's start-up reads that is chosen by a rule of its own: a program, a module or a section. */
+const STARTUP_APART = ["std/**", "tests/cases/**", "tests/link/**", "tests/suite/*.js"]
+
+/** The files that hold a loop over every case and over every link program: a change to one runs them all. */
+const CASES_AREA = "tests/suite/cases.js"
+const LINK_AREA = "tests/suite/link.js"
+
+/** The self-hosting section, whose row is `everything`, so it is chosen by {@link SELF_HOSTED} instead. */
+const SELF_HOSTING = "selfHosting"
+
+/**
+ * What changes an answer of the self-hosting section: its goldens and the
+ * corpus they are made from (`CORPUS_DIRS` of `tests/self/corpus.js`).
+ */
+const SELF_HOSTED = [
+  "std/**",
+  "tests/self/**",
+  "tests/lexer/**",
+  "tests/parser/**",
+  ...["tests/cases", "examples", "docs/cookbook", "bench", "tests/differential/corpus"].flatMap((d) => [
+    `${d}/*.ts`,
+    `${d}/*.args`,
+    `${d}/*.err`,
+    `${d}/*/main.ts`,
+  ]),
+]
+
+/** What the `examples` job reads, beside the `std/` modules its programs import. */
+const EXAMPLES_READS = [
+  "examples/**",
+  "docs/cookbook/**",
+  "docs/IR_COOKBOOK.md",
+  "scripts/**",
+  "tests/smoke/**",
+  "tests/allow-panics.js",
+]
+
+/** The statuses under which a file is new, so the directory it is in lists differently. */
+const NEW = ["added", "copied"]
+
+/** The case or the link program a file belongs to, as a list and a name, or null. */
+const programOf = (file, tree) => {
+  const [, kase] = /^tests\/cases\/([^/.]+)\.[^/]+$/.exec(file) ?? []
+  const [, link] = /^tests\/link\/([^/]+)\//.exec(file) ?? []
+  if (tree.cases.has(kase)) {
+    return ["cases", kase]
+  }
+  return tree.links.has(link) ? ["links", link] : null
+}
+
+/**
+ * The directories whose listing a new file changes: its own, and the parent
+ * of each directory that holds nothing but new files.
+ */
+const changedListings = (file, added, tree) => {
+  const dirs = [path.posix.dirname(file)]
+  for (let dir = dirs[0]; dir !== "."; dir = path.posix.dirname(dir)) {
+    if ([...tree.files].some((f) => f.startsWith(`${dir}/`) && !added.has(f))) {
+      break
+    }
+    dirs.push(path.posix.dirname(dir))
+  }
+  return dirs
+}
+
+/**
+ * The selection that runs everything.
+ *
+ * @param {string} reason why
+ * @param {boolean} [closed] whether it is because the script could not tell, so that no job may be
+ *   left out on the strength of the paths alone
+ * @returns {Selection} the selection
+ */
+const wholeSuite = (reason, closed = false) => ({
+  everything: reason,
+  closed,
+  sections: [],
+  links: [],
+  cases: [],
+  words: [],
+  examples: true,
+  bootstrap: closed,
+  why: [],
+})
+
+/**
+ * What the suite runs for a change: the sections, link programs and golden
+ * cases that read one of its files, by the reads `scripts/section-reads.mjs`
+ * recorded and by the import graph (docs/wp10-ci.md, "The related checks").
+ *
+ * A file nothing is known to read, a deleted one and a renamed one run
+ * everything. A section that only lists a directory runs for a file added to
+ * it and not for one edited there, and such a listing alone is not a reader.
+ *
+ * @typedef {object} Selection
+ * @property {string | null} everything why the whole suite runs, or null
+ * @property {boolean} closed whether that is because the script could not tell
+ * @property {string[]} sections the section keys
+ * @property {string[]} links the link programs
+ * @property {string[]} cases the golden cases
+ * @property {string[]} words the `FOCUS` filters, when a file of `CONTROL` changed
+ * @property {boolean} examples whether the `examples` job runs
+ * @property {boolean} bootstrap whether the compiler may build differently, so `bootstrap` runs
+ * @property {string[]} why one line per changed file that chose something
  *
  * @param {{path: string, status?: string, previous?: string}[]} files the changed files
- * @returns {boolean | "focus"} false when the suite reads none of them; `"focus"` when what it
- *   reads of them is only `CONTROL` and `FOCUS_NOTES`, whose readers are the `FOCUS` sections
+ * @param {ReturnType<typeof readTree>} tree the checkout
+ * @returns {Selection} what runs; nothing at all when the suite reads none of the files
  */
-const suiteFor = (files) => {
-  const rest = files.filter((f) => !suiteUnread(f))
-  if (rest.length === 0) {
-    return false
+export const relatedChecks = (files, tree) => {
+  const picked = { sections: new Set(), links: new Set(), cases: new Set() }
+  const added = new Set(files.filter((f) => NEW.includes(f.status ?? "")).map((f) => f.path))
+  const why = []
+  let words = []
+  let examples = false
+  let bootstrap = false
+  for (const file of files) {
+    const p = file.path
+    if (suiteUnread(file)) {
+      continue
+    }
+    if ([p, file.previous].filter(Boolean).every((f) => matches(f, CONTROL) || matches(f, FOCUS_NOTES))) {
+      words = FOCUS
+      why.push(`${p}: ${FOCUS.join(", ")}`)
+      continue
+    }
+    if (file.status === "removed" || file.status === "renamed" || file.previous) {
+      return wholeSuite(`${p} is ${file.status === "removed" ? "deleted" : "renamed"}`, true)
+    }
+    if (matches(p, SUITE_WIDE)) {
+      return wholeSuite(`${p} is read by the whole suite`)
+    }
+    if (tree.implicit.has(p)) {
+      return { ...wholeSuite(`${p} is compiled into programs that do not import it`), bootstrap: true }
+    }
+    if (!matches(p, STARTUP_APART) && readsFile(tree.startup, p)) {
+      return wholeSuite(`${p} is read before the first section`)
+    }
+    const own = { sections: [], links: [], cases: [] }
+    const program = programOf(p, tree)
+    own.sections.push(...(tree.areas[p] ?? []))
+    for (const key of tree.sections) {
+      if (key !== SELF_HOSTING && readsFile(tree.rows[key], p)) {
+        own.sections.push(key)
+      }
+    }
+    // Its own program, and what reads it through imports: its importers, and theirs.
+    for (const user of reached([p], tree.importers)) {
+      const [list, name] = programOf(user, tree) ?? []
+      own[list]?.push(name)
+      examples ||= user !== p && (user.startsWith("examples/") || user.startsWith("docs/cookbook/"))
+    }
+    if (p === CASES_AREA) {
+      own.cases.push(...tree.cases)
+    }
+    if (p === LINK_AREA) {
+      own.links.push(...tree.links)
+    }
+    if (p.startsWith("tests/suite/") && tree.areas[p]?.length === 0) {
+      return wholeSuite(`${p} holds no section this script can name`, true)
+    }
+    if (Object.values(own).every((names) => names.length === 0)) {
+      return wholeSuite(`no row of tests/section-reads.json names ${p}`, true)
+    }
+    // Read by their whole directories, so this names no file.
+    const refusal = program?.[0] === "links" && tree.refused.has(program[1])
+    if (matches(p, SELF_HOSTED) || refusal) {
+      own.sections.push(SELF_HOSTING)
+    }
+    if (added.has(p)) {
+      const dirs = changedListings(p, added, tree)
+      own.sections.push(...tree.sections.filter((key) => dirs.some((d) => listsDirectory(tree.rows[key], d))))
+    }
+    examples ||= matches(p, EXAMPLES_READS)
+    bootstrap ||= p.startsWith("std/") && tree.compiler.has(p)
+    for (const [list, names] of Object.entries(own)) {
+      for (const name of names) {
+        picked[list].add(name)
+      }
+    }
+    why.push(`${p}: ${related(own)}`)
   }
-  const control = (f) =>
-    [f.path, f.previous].filter(Boolean).every((p) => matches(p, CONTROL) || matches(p, FOCUS_NOTES))
-  return rest.every(control) ? "focus" : true
+  return {
+    everything: null,
+    closed: false,
+    sections: [...picked.sections].sort(),
+    links: [...picked.links].sort(),
+    cases: [...picked.cases].sort(),
+    words,
+    examples,
+    bootstrap,
+    why,
+  }
 }
+
+/** The lists of a selection in words: a few names each, then how many. */
+const related = (lists) =>
+  Object.entries({ sections: "sections", links: "link programs", cases: "golden cases" })
+    .map(([list, name]) => [name, [...new Set(lists[list])].sort()])
+    .filter(([, names]) => names.length > 0)
+    .map(([name, names]) => (names.length > 6 ? `${names.length} ${name}` : `${name} ${names.join(", ")}`))
+    .join("; ")
 
 /**
  * Decides every lane for one change: `byReadSet`, then, on a pull request
@@ -839,21 +1271,21 @@ const suiteFor = (files) => {
  * @param {{path: string, status?: string, previous?: string}[] | null} change.files the changed files, or null when unknown
  * @param {boolean} [change.truncated] the file list hit the API's cap
  * @param {string[] | null} [change.jobs] the ci.yml jobs it edits (`changedJobs`), or null when unknown
- * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: boolean | "focus"}}
+ * @param {ReturnType<typeof readTree>} [change.tree] the checkout to select from, this one when absent
+ * @returns {{full: string | null, lanes: Record<string, boolean>, rows: "all" | "native", deferred: string[], suite: Selection}}
  *   `full` is why every lane its read set selects runs, or null; `rows` is whether the matrix jobs
  *   take every seed's row or only x86_64-linux's; `deferred` names the lanes its read set ran
- *   and the deferral turned off; `suite` is whether the `test` shards and `examples` run, or
- *   `"focus"` when only the `FOCUS` sections do
+ *   and the deferral turned off; `suite` is what the `test` shards run and whether `examples` does
  */
 export const decide = (change) => {
   const { full, lanes, everything } = byReadSet(change)
   // A file list it cannot read defers nothing: whether a pull request
   // changes a deferred lane's own paths is a fact about that list.
   if (everything || full !== null) {
-    return { full, lanes, rows: "all", deferred: [], suite: true }
+    return { full, lanes, rows: "all", deferred: [], suite: wholeSuite(full, true) }
   }
   const paths = change.files.flatMap((f) => [f.path, f.previous].filter(Boolean))
-  const suite = suiteFor(change.files)
+  const suite = select(change)
   const jobs = paths.some(editsJobs) ? (change.jobs ?? null) : []
   if (jobs === null) {
     return {
@@ -861,14 +1293,18 @@ export const decide = (change) => {
       lanes: Object.fromEntries(LANES.map((l) => [l.name, true])),
       rows: "all",
       deferred: [],
-      suite,
+      suite: { ...suite, examples: true },
     }
   }
+  suite.examples ||= jobs.includes("examples")
   const deferred = []
   for (const lane of LANES) {
+    const spare = (p) => inertFor(lane, p) || (matches(p, COMPILER_FREE) && !matches(p, lane.harness))
     // The lanes a seed file selects are the ones that take the `seeds` job's rows.
     if (lane.jobs.some((j) => jobs.includes(j)) || (lane.control === SEED_FILES && jobs.includes("seeds"))) {
       lanes[lane.name] = true
+    } else if (lane.harness && !suite.closed && paths.every(spare)) {
+      lanes[lane.name] = lane.name === "bootstrap" && suite.bootstrap
     } else if (
       lane.pullRequests === false &&
       lanes[lane.name] &&
@@ -878,11 +1314,51 @@ export const decide = (change) => {
       deferred.push(lane.name)
     }
   }
+  // `windows-native` runs the programs this section cross-compiles.
+  if (lanes.windows && runsSuite(suite)) {
+    suite.sections = [...new Set([...suite.sections, WINDOWS_SECTION])].sort()
+  }
   // An edit to the seeds, or to a job with a row per seed, may break any row.
   const everyRow =
     paths.some((p) => matches(p, SEED_FILES)) || [...NATIVE_ROW_JOBS, "seeds"].some((j) => jobs.includes(j))
   return { full, lanes, rows: everyRow ? "all" : "native", deferred, suite }
 }
+
+/** The programs and the prose a compiler reads or never sees: none is part of one, but for the `std/` modules `relatedChecks` names. */
+const COMPILER_FREE = [".claude/**", "docs/**", "*.md", "examples/**", "bench/**", "std/**", "tests/**"]
+
+/** This checkout, read once: `decide` is asked many times over one. */
+let checkout = null
+
+/** What the suite runs for a change, and everything when the checkout cannot be read. */
+const select = ({ files, tree }) => {
+  try {
+    checkout ??= tree ? null : readTree()
+    return relatedChecks(files, tree ?? checkout)
+  } catch (err) {
+    return wholeSuite(`the checkout could not be read (${err.message.replace(/[\r\n]+/g, " ")})`, true)
+  }
+}
+
+/** The section whose Windows programs the `windows-native` job runs, and its filter. */
+const WINDOWS_SECTION = "sqliteLink"
+const WINDOWS_WORD = "windows"
+
+/**
+ * The checks a shard hands to another job of this run, as `tests/run.js`
+ * flags. One goes only while that job runs: the shard does the work itself
+ * otherwise. The timing of the crypto bench goes to the Release PR's own run
+ * of this same job, so it always does.
+ *
+ * @param {Record<string, boolean>} lanes `decide`'s `lanes`
+ * @returns {string} the flags, separated by spaces
+ */
+export const delegateFlags = (lanes) =>
+  [
+    ...(lanes.bootstrap ? ["--delegate-fixed-point"] : []),
+    ...(lanes.fuzz ? ["--delegate-sanitizers"] : []),
+    "--delegate-bench-timing",
+  ].join(" ")
 
 /**
  * Reads a pull request's changed files from the REST API, every page.
@@ -1153,21 +1629,110 @@ const backtest = (file) => {
   return misses.length === 0 ? 0 : 1
 }
 
-/** How many ways ci.yml's Test step splits the suite (`--shard N/9`). */
+/** How many ways a run of the whole suite is split (`--shard N/9`), and the most machines any run takes. */
 const SHARDS = 9
 
 /**
- * The `test` shards a decision runs: all of them, the first alone for the
- * `FOCUS` sections, or none.
- *
- * @param {boolean | "focus"} suite `decide`'s `suite`
- * @returns {number[]} the shard numbers
+ * What a shard of the `test` job needs beside the suite: ci.yml installs a
+ * tool, or runs a step of its own, on the shard whose `needs` in the plan has
+ * its name. `sections` and `words` are the section keys and the filters that
+ * use it; `shard` is where a run of the whole suite has them, which for a
+ * section the harness pins is the harness's to say (the suite holds the two
+ * equal).
  */
-export const shardsFor = (suite) => {
-  if (suite === "focus") {
-    return [1]
+export const NEEDS = {
+  wine: { sections: [WINDOWS_SECTION], words: [WINDOWS_WORD], shard: 3 },
+  simd: { sections: ["simd"], words: ["simd", "kernel"], shard: 2 },
+  browser: {
+    sections: ["playground", "hostDatagramE2e", "realtimeBench"],
+    words: ["playground", "host-datagram-e2e", "realtime-bench"],
+    shard: 1,
+  },
+  landlock: { sections: ["sandbox"], words: ["sandbox"], shard: 1 },
+  "par-map-vector": { sections: ["parMapVector"], words: ["par_map_vector"], shard: 1 },
+  "cpu-level": { sections: ["cpuLevel"], words: ["cpu-level"], shard: 1 },
+  hardening: { sections: ["hardening"], words: ["hardening"], shard: 1 },
+  // Once in a run of the whole suite: what it keeps for later, and the timed benchmarks.
+  whole: { sections: [], words: [], shard: 1 },
+}
+
+/** The names of `NEEDS` that some sections and filters have. */
+export const needsOf = (sections, words) =>
+  Object.keys(NEEDS).filter(
+    (n) =>
+      NEEDS[n].sections.some((s) => sections.includes(s)) || NEEDS[n].words.some((w) => words.includes(w))
+  )
+
+/** Seconds of a golden case, of a link program at the least (a refused one never links), and of the `FOCUS` filters. */
+const CASE_COST = 0.06
+const LINK_COST = 0.5
+const REFUSED_COST = 0.05
+const FOCUS_COST = 150
+
+/** Seconds a check takes back when the job it is handed to does not run (`delegateFlags`). */
+const TAKEN_BACK = { sanitizers: "fuzz", selfHosting: "bootstrap" }
+const TAKEN_BACK_COST = 150
+
+/**
+ * Deals a selection over as few machines as its cost needs: none takes more
+ * than a shard of the whole suite does, unless one section alone is longer.
+ * The costs are `tests/shard-costs.json`'s.
+ *
+ * Each shard has exact lists and no `--shard`, so nothing in it depends on
+ * the shard's number. A link program a chosen section builds itself
+ * (`SECTION_LINKS`) goes with that section, and so runs once.
+ *
+ * @param {Selection} selection `relatedChecks`' answer, not one of everything
+ * @param {ReturnType<typeof readTree>} tree the checkout
+ * @param {Record<string, boolean>} lanes `decide`'s `lanes`
+ * @returns {{sections: string[], links: string[], cases: string[], words: string[]}[]} each shard's lists
+ */
+export const dealRelated = (selection, tree, lanes) => {
+  const { link, shardOne, ...sections } = tree.costs
+  const sum = (values) => values.reduce((a, b) => a + b, 0)
+  const unpriced = tree.sections.filter((key) => sections[key] === undefined)
+  const linkCost = (name) => Math.max(link[name] ?? 0, tree.refused.has(name) ? REFUSED_COST : LINK_COST)
+  const sectionCost = (key) =>
+    (sections[key] ?? shardOne / unpriced.length) + (lanes[TAKEN_BACK[key]] === false ? TAKEN_BACK_COST : 0)
+  const capacity = (sum(Object.values(sections)) + sum(Object.values(link)) + shardOne) / SHARDS
+  const left = new Set(selection.links)
+  const items = selection.sections.map((key) => {
+    const links = (SECTION_LINKS[key] ?? []).filter((name) => left.delete(name))
+    return { sections: [key], links, cases: [], cost: sectionCost(key) + sum(links.map(linkCost)) }
+  })
+  for (const name of left) {
+    items.push({ sections: [], links: [name], cases: [], cost: linkCost(name) })
   }
-  return suite ? Array.from({ length: SHARDS }, (_, i) => i + 1) : []
+  if (selection.cases.length > 0) {
+    const { cases } = selection
+    items.push({ sections: [], links: [], cases, cost: CASE_COST * cases.length })
+  }
+  const { words } = selection
+  if (items.length === 0 && words.length === 0) {
+    return []
+  }
+  const label = (item) => item.sections[0] ?? item.links[0] ?? ""
+  items.sort((a, b) => b.cost - a.cost || (label(a) < label(b) ? -1 : 1))
+  const most = Math.max(capacity, items[0]?.cost ?? 0, words.length > 0 ? FOCUS_COST : 0)
+  for (let n = 1; ; n++) {
+    const shards = Array.from({ length: n }, (_, i) => ({
+      sections: [],
+      links: [],
+      cases: [],
+      words: i === 0 ? words : [],
+      cost: i === 0 && words.length > 0 ? FOCUS_COST : 0,
+    }))
+    for (const item of items) {
+      const to = shards.reduce((a, b) => (b.cost < a.cost ? b : a))
+      for (const list of ["sections", "links", "cases"]) {
+        to[list].push(...item[list])
+      }
+      to.cost += item.cost
+    }
+    if (n === SHARDS || shards.every((s) => s.cost <= most)) {
+      return shards.map(({ cost: _, ...lists }) => lists)
+    }
+  }
 }
 
 /** The trailer `npm run ci:local` adds to the commit whose tests it ran (docs/wp10-ci.md, "A receipt for checks already run"). */
@@ -1185,6 +1750,7 @@ export const RECEIPT_VOIDS = [
   "scripts/ci-scope.mjs",
   "scripts/ci-test-summary.mjs",
   "scripts/fetch-seed.sh",
+  "scripts/section-reads.mjs",
   ".github/workflows/ci.yml",
   ".github/actions/**",
   ".github/apt-mirror.sh",
@@ -1194,6 +1760,8 @@ export const RECEIPT_VOIDS = [
   "tests/pool.js",
   "tests/link-results.js",
   "tests/shard-costs.json",
+  "tests/section-reads.json",
+  "tests/panics-oracle.js",
   "tests/allow-panics.js",
   "tests/stdio.js",
   "tests/suite-source.js",
@@ -1334,26 +1902,8 @@ export const oldestNode = (engines) => Number(/^>=(\d+)\./.exec(engines)?.[1] ??
 /** The sections one machine takes in a run of only a receipt's `rest`. */
 const REST_PER_SHARD = 10
 
-/**
- * The shards whose steps are not another section's: the first for the
- * sections with steps of their own there, then those with none. Shards 2 and 3
- * hold the pinned `simd` and `windows` groups and nothing else.
- */
-const REST_SHARDS = [1, 4, 5, 6, 7, 8, 9]
-
 /** The most sections a receipt may leave to CI. */
-export const REST_LIMIT = REST_PER_SHARD * REST_SHARDS.length
-
-/** The sections with a step of their own in shard 1, so they are dealt there first. */
-export const SHARD_ONE_SECTIONS = [
-  "playground",
-  "host-datagram-e2e",
-  "realtime-bench",
-  "sandbox",
-  "par_map_vector",
-  "cpu-level",
-  "hardening",
-]
+export const REST_LIMIT = 70
 
 /**
  * Whether a receipt stands for this run, with the reason when it does not.
@@ -1458,41 +2008,94 @@ export const spotChecked = (tree) => BigInt(`0x${tree}`) % 10n === 0n
  */
 export const SIMD_FILTERS = ["simd", "kernel"]
 
+/** The longest plan, in characters: `ci-gate` reads every job's outputs from one variable, which Linux caps at 128 KiB. */
+const PLAN_LIMIT = 90_000
+
 /**
- * What the `test` job runs: the shards, and for a run of named sections the
- * filters each takes.
+ * Exact lists as `tests/run.js` arguments. Every case is `*`, whose names alone
+ * would pass `PLAN_LIMIT`.
  *
- * @param {boolean | "focus"} suite `decide`'s `suite`
- * @param {boolean} windows whether `windows-native` runs, which reads what the windows section builds
- * @param {string[] | null} rest `judgeReceipt`'s `rest`
- * @returns {{shards: number[], filters: Record<string, string>, focus: string}} the shard numbers,
- *   the filters by shard (`s1`), and all of them, which is empty for a run of the whole suite
+ * @param {{sections: string[], links: string[], cases: string[]}} lists a shard's, or a whole `Selection`
+ * @param {ReturnType<typeof readTree>} [tree] the checkout they were selected from
+ * @returns {string} the arguments, separated by spaces; empty for empty lists
  */
-export const planTests = (suite, windows, rest) => {
-  if (!suite || rest === null) {
-    const focus = suite === "focus" ? FOCUS.join(" ") : ""
-    return { shards: shardsFor(suite), filters: focus === "" ? {} : { s1: focus }, focus }
+export const exactArgs = ({ sections, links, cases }, tree = checkout) =>
+  [
+    ["--sections", sections],
+    ["--links", links],
+    ["--cases", cases.length === tree.cases.size ? ["*"] : cases],
+  ]
+    .filter(([, names]) => names.length > 0)
+    .map(([flag, names]) => `${flag} ${names.join(",")}`)
+    .join(" ")
+
+/**
+ * What the `test` job runs: its shards, and for each, by its number (`s1`),
+ * the arguments of its suite run (empty for none), the filters it runs one at
+ * a time beside that, and the names of `NEEDS` ci.yml's steps go by.
+ *
+ * @param {Selection} suite `decide`'s `suite`
+ * @param {Record<string, boolean>} lanes `decide`'s `lanes`
+ * @param {string[] | null} rest `judgeReceipt`'s `rest`
+ * @param {ReturnType<typeof readTree>} [tree] the checkout `suite` was selected from
+ * @returns {{shards: number[], plan: Record<string, {args: string, words: string, needs: string[]}>}} the plan
+ */
+export const planTests = (suite, lanes, rest, tree = checkout) => {
+  const plan = (shards) => ({
+    shards: shards.map((_, i) => i + 1),
+    plan: Object.fromEntries(shards.map((s, i) => [`s${i + 1}`, s])),
+  })
+  const worded = (words) => ({ args: "", words: words.join(" "), needs: needsOf([], words) })
+  if (rest !== null && !focused(suite) && runsSuite(suite)) {
+    const words = [
+      ...new Set([
+        ...(lanes.windows ? [WINDOWS_WORD] : []),
+        // Together on one shard: the steps of `NEEDS.simd` read what both print.
+        ...(rest.includes("simd") ? SIMD_FILTERS : []),
+        ...rest,
+      ]),
+    ]
+    return plan(
+      Array.from({ length: Math.ceil(words.length / REST_PER_SHARD) }, (_, i) =>
+        worded(words.slice(i * REST_PER_SHARD, (i + 1) * REST_PER_SHARD))
+      )
+    )
   }
-  const byShard = new Map()
-  if (rest.includes("simd")) {
-    byShard.set(2, SIMD_FILTERS)
+  if (rest !== null) {
+    return plan(rest.length > 0 && focused(suite) ? [worded(rest)] : [])
   }
-  if (rest.includes("windows") || (windows && suite === true)) {
-    byShard.set(3, ["windows"])
+  const whole = () =>
+    plan(
+      Array.from({ length: SHARDS }, (_, i) => ({
+        args: `--shard ${i + 1}/${SHARDS}`,
+        words: "",
+        needs: Object.keys(NEEDS).filter((n) => NEEDS[n].shard === i + 1),
+      }))
+    )
+  if (suite.everything !== null) {
+    return whole()
   }
-  const others = rest.filter((n) => n !== "simd" && n !== "windows")
-  const first = others.filter((n) => SHARD_ONE_SECTIONS.includes(n))
-  const dealt = [...first, ...others.filter((n) => !first.includes(n))]
-  for (let i = 0; i * REST_PER_SHARD < dealt.length; i++) {
-    byShard.set(REST_SHARDS[i], dealt.slice(i * REST_PER_SHARD, (i + 1) * REST_PER_SHARD))
-  }
-  const shards = [...byShard.keys()].sort((a, b) => a - b)
-  return {
-    shards,
-    filters: Object.fromEntries(shards.map((n) => [`s${n}`, byShard.get(n).join(" ")])),
-    focus: shards.flatMap((n) => byShard.get(n)).join(" "),
-  }
+  const dealt = plan(
+    dealRelated(suite, tree, lanes).map((lists) => ({
+      args: exactArgs(lists, tree),
+      words: lists.words.join(" "),
+      needs: needsOf(lists.sections, lists.words),
+    }))
+  )
+  return JSON.stringify(dealt).length > PLAN_LIMIT ? whole() : dealt
 }
+
+/**
+ * Whether a selection runs any section, program or case, not only filters.
+ *
+ * @param {Selection} suite `decide`'s `suite`
+ * @returns {boolean} true when it runs one
+ */
+export const runsSuite = (suite) =>
+  suite.everything !== null || [suite.sections, suite.links, suite.cases].some((l) => l.length > 0)
+
+/** Whether a selection is the `FOCUS` filters alone. */
+const focused = (suite) => suite.words.length > 0 && !runsSuite(suite)
 
 /**
  * Reads a commit's message and tree from the REST API.
@@ -1518,33 +2121,33 @@ export const fetchCommit = async (repo, sha, token, get = fetch) => {
  * @param {ReturnType<typeof judgeReceipt>} receipt what `judgeReceipt` made of the head commit's receipt
  * @returns {void}
  */
-const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }, receipt) => {
-  const whole = suite === true
-  // `windows-native` runs the programs a shard of the whole suite builds, and
-  // a focused run builds none.
-  const written = { ...lanes, windows: lanes.windows && whole }
-  const { shards, filters, focus } = planTests(suite, written.windows, receipt.rest)
+const emit = ({ full, lanes, rows, deferred: deferredOff, suite }, receipt) => {
+  // `windows-native` runs the programs a section of the suite builds.
+  const built = suite.everything !== null || suite.sections.includes(WINDOWS_SECTION)
+  const written = { ...lanes, windows: lanes.windows && built }
+  const { shards, plan } = planTests(suite, written, receipt.rest)
+  const { examples } = suite
   const off = Object.keys(lanes).filter((k) => !lanes[k] && !deferredOff.includes(k))
   const parts = []
   if (off.length > 0) {
-    parts.push(
-      `lanes off: ${off.join(", ")}; every changed path of each is on its allowlist of paths it does not read`
-    )
+    parts.push(`lanes off: ${off.join(", ")}; no changed path is one they are for`)
   }
   if (deferredOff.length > 0 || rows === "native") {
     parts.push(
       `deferred: ${[...deferredOff, ...(rows === "native" ? ["the other platforms' bootstrap and nish-cmp elision rows"] : [])].join(", ")}; ${DEFERRED}`
     )
   }
-  if (suite === "focus") {
-    parts.push(`the test shards and examples skip but for ${focusWords}`)
-  } else if (!suite) {
-    parts.push(
-      `the test shards and examples skip: every changed path is one the suite never reads (${unreadWords()})`
-    )
+  if (suite.everything !== null && suite.everything !== full) {
+    parts.push(`the test shards run the whole suite: ${suite.everything}`)
+  } else if (focused(suite)) {
+    parts.push(`the test shards skip but for ${focusWords}`)
+  } else if (!runsSuite(suite)) {
+    parts.push(`the test shards skip: every changed path is one the suite never reads (${unreadWords()})`)
+  } else if (suite.everything === null) {
+    parts.push(`the test shards run only what reads a changed path: ${related(suite)}`)
   }
-  if (lanes.windows && !whole) {
-    parts.push("windows skips all the same: it runs the programs a shard of the whole suite builds")
+  if (lanes.windows && !built) {
+    parts.push("windows skips all the same: it runs the programs a shard of the suite builds")
   }
   // `full` alone is the reason when every lane runs; on a pull request that
   // still defers, the deferral is said too.
@@ -1556,26 +2159,33 @@ const emit = ({ full, lanes, rows, deferred: deferredOff = [], suite = true }, r
     ...Object.entries(written).map(([k, v]) => `${k}=${v}`),
     `rows=${rows}`,
     `shards=${JSON.stringify(shards)}`,
-    `focus=${focus}`,
-    `filters=${JSON.stringify(filters)}`,
+    `plan=${JSON.stringify(plan)}`,
+    `delegate=${delegateFlags(written)}`,
     `rest=${JSON.stringify(receipt.rest ?? [])}`,
-    `examples=${whole}`,
+    `examples=${examples}`,
     `why=${why.replace(/[\r\n]+/g, " ")}`,
   ]
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`)
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const table = Object.entries({ ...written, examples: whole }).map(
+    const table = Object.entries({ ...written, examples }).map(
       ([k, v]) => `| ${k} | ${v ? "runs" : "skipped"} |`
     )
+    const chosen = suite.why.slice(0, WHY_LINES).map((line) => `- ${line}`)
+    if (suite.why.length > WHY_LINES) {
+      chosen.push(`- and ${suite.why.length - WHY_LINES} more changed files`)
+    }
     fs.appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shards.join(", ") || "none"}\n\nChecks run locally: ${receipt.note}\n\nSeed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
+      `### CI scope\n\n${why}\n\n| Lane | |\n| --- | --- |\n${table.join("\n")}\n\nTest shards: ${shards.join(", ") || "none"}\n\n${chosen.length > 0 ? `What each changed file runs:\n\n${chosen.join("\n")}\n\n` : ""}Checks run locally: ${receipt.note}\n\nSeed rows: ${rows}\n\nTo run every job, add the ci:full label to the pull request, or set the NISH_CI_SCOPE repository variable to full, and use Re-run all jobs (re-running only the failed jobs does not repeat this one).\n`
     )
   }
   console.log(lines.join("\n"))
 }
+
+/** How many changed files the step summary explains. */
+const WHY_LINES = 60
 
 const main = async () => {
   const args = process.argv.slice(2)

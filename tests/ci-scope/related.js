@@ -1,0 +1,517 @@
+/**
+ * Cases for the related checks of `scripts/ci-scope.mjs` (docs/wp10-ci.md,
+ * "The related checks"): what a change to one file runs. They take the module
+ * as an argument, so a copy with one rule removed can be held against them.
+ */
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { isDeepStrictEqual } from "node:util"
+import ts from "typescript"
+import { SECTION_LINKS } from "../suite/sections.js"
+
+const PLAIN = {
+  alpha: { files: ["docs/guide/a.md", "docs/guide/b.md", "std/leaf.ts"], lists: [] },
+  beta: { files: ["tests/cases/one.ts", "tests/data/seed.txt"], lists: ["docs/guide"] },
+  gamma: {
+    files: ["bench/fast.ts", "examples/show.ts", "tests/suite/unread.js"],
+    lists: ["tests/link", "tests/data"],
+  },
+  delta: { files: ["scripts/tool.mjs", "std/orphan.ts", "tests/nish-cmp.js"], lists: ["**"] },
+  selfHosting: { everything: true },
+}
+
+/** A small checkout, whose every reader is known. */
+const small = {
+  files: new Set([
+    ...["docs/guide/a.md", "docs/guide/b.md", "bench/fast.ts", "examples/show.ts", "scripts/tool.mjs"],
+    ...["std/leaf.ts", "std/middle.ts", "std/compiler.ts", "std/math.ts", "std/orphan.ts", "src/cli.ts"],
+    ...["tests/cases/one.ts", "tests/cases/one.out", "tests/cases/two.ts", "tests/data/seed.txt"],
+    ...["tests/link/pair/main.ts", "tests/link/pair/part.ts", "tests/link/solo/main.ts"],
+    ...["tests/link/refused/main.ts", "tests/link/refused/expected.err"],
+    ...["tests/suite/first.js", "tests/suite/second.js", "tests/suite/cases.js", "tests/suite/link.js"],
+  ]),
+  startup: { files: ["tests/boot.json", "std/leaf.ts", "tests/cases/two.ts"], lists: [] },
+  rows: PLAIN,
+  costs: { shardOne: 90, link: { pair: 2, solo: 3 }, alpha: 100, beta: 100, delta: 100, selfHosting: 400 },
+  sections: Object.keys(PLAIN),
+  areas: {
+    "tests/suite/first.js": ["alpha", "beta"],
+    "tests/suite/second.js": ["gamma", "delta", "selfHosting"],
+    "tests/suite/cases.js": ["beta"],
+    "tests/suite/link.js": ["gamma"],
+    "tests/suite/unread.js": [],
+  },
+  cases: new Set(["one", "two"]),
+  links: new Set(["pair", "solo", "refused"]),
+  refused: new Set(["refused"]),
+  importers: new Map([
+    ["std/leaf.ts", ["std/middle.ts", "tests/cases/two.ts"]],
+    ["std/middle.ts", ["tests/link/pair/main.ts", "examples/show.ts"]],
+    ["std/compiler.ts", ["src/cli.ts", "tests/link/solo/main.ts"]],
+    ["tests/data/seed.txt", ["tests/link/solo/main.ts"]],
+  ]),
+  compiler: new Set(["src/cli.ts", "std/compiler.ts"]),
+  implicit: new Set(["std/math.ts"]),
+}
+
+/** The lanes that build or drive the compiler. */
+const COMPILER_LANES = ["nish_cmp", "elision", "fuzz", "bootstrap"]
+
+const ONLY = (wanted) => ({ sections: "", links: "", cases: "", words: "", extra: "", ...wanted })
+const ALL = (extra) => ({ everything: true, extra })
+
+/** One case per row of the table, and one per rule the rows leave to the code. */
+const TABLE = {
+  "a page of the guide: the sections that read it": [["docs/guide/a.md"], ONLY({ sections: "alpha" })],
+  "a file only listed, edited: not the section that lists it": [
+    ["docs/guide/b.md"],
+    ONLY({ sections: "alpha" }),
+  ],
+  "a file added beside others: the sections that list its directory too": [
+    [{ path: "docs/guide/a.md", status: "added" }],
+    ONLY({ sections: "alpha beta delta" }),
+  ],
+  "a directory added: the sections that list its parent": [
+    [
+      { path: "tests/link/pair/main.ts", status: "added" },
+      { path: "tests/link/pair/part.ts", status: "added" },
+    ],
+    ONLY({ sections: "delta gamma", links: "pair" }),
+  ],
+  "a note no section reads, though one lists every file": [
+    ["docs/guide/unread.md"],
+    ALL("closed examples bootstrap"),
+  ],
+  "a golden case: itself and its readers": [
+    ["tests/cases/one.ts"],
+    ONLY({ sections: "beta selfHosting", cases: "one" }),
+  ],
+  "a golden case's expected output: the case": [["tests/cases/one.out"], ONLY({ cases: "one" })],
+  "one link program: no other": [["tests/link/pair/part.ts"], ONLY({ links: "pair" })],
+  "a refused link program: the self-hosting section too": [
+    ["tests/link/refused/expected.err"],
+    ONLY({ sections: "selfHosting", links: "refused" }),
+  ],
+  "test data: its readers, and the programs that name it": [
+    ["tests/data/seed.txt"],
+    ONLY({ sections: "beta", links: "solo" }),
+  ],
+  "one area of the suite: its sections": [["tests/suite/first.js"], ONLY({ sections: "alpha beta" })],
+  "the cases' area: every case": [["tests/suite/cases.js"], ONLY({ sections: "beta", cases: "one two" })],
+  "the link programs' area: every one": [
+    ["tests/suite/link.js"],
+    ONLY({ sections: "gamma", links: "pair refused solo" }),
+  ],
+  "an area with no section it can name": [["tests/suite/unread.js"], ALL("closed examples bootstrap")],
+  "the harness": [["tests/suite/harness.js"], ALL("examples")],
+  "what the suite reads before its first section": [["tests/boot.json"], ALL("examples")],
+  "an example: its readers and the examples job": [
+    ["examples/show.ts"],
+    ONLY({ sections: "gamma selfHosting", extra: "examples" }),
+  ],
+  "a benchmark: its readers": [["bench/fast.ts"], ONLY({ sections: "gamma selfHosting" })],
+  "a library module: every importer, through others": [
+    ["std/leaf.ts"],
+    ONLY({ sections: "alpha selfHosting", links: "pair", cases: "two", extra: "examples" }),
+  ],
+  "a library module no program imports": [["std/orphan.ts"], ONLY({ sections: "delta selfHosting" })],
+  "a library module nothing names": [["std/unnamed.ts"], ALL("closed examples bootstrap")],
+  "a library module of the compiler: bootstrap too": [
+    ["std/compiler.ts"],
+    ONLY({ sections: "selfHosting", links: "solo", extra: "bootstrap" }),
+  ],
+  "a library module no program has to import": [["std/math.ts"], ALL("examples bootstrap")],
+  "the compiler": [["src/cli.ts"], ALL("examples")],
+  "the runtime": [["runtime/runtime.c"], ALL("examples")],
+  "a workflow: the filters that read it": [
+    ["package.json"],
+    ONLY({ words: "ci.yml wp12 wp19 third-party-licence" }),
+  ],
+  "a workflow and a page: both": [
+    ["package.json", "docs/guide/a.md"],
+    ONLY({ sections: "alpha", words: "ci.yml wp12 wp19 third-party-licence" }),
+  ],
+  "a file no row names": [["tests/unheard-of.txt"], ALL("closed examples bootstrap")],
+  "a deleted file": [[{ path: "docs/guide/a.md", status: "removed" }], ALL("closed examples bootstrap")],
+  "a renamed file": [
+    [{ path: "docs/guide/a.md", status: "renamed", previous: "docs/guide/c.md" }],
+    ALL("closed examples bootstrap"),
+  ],
+  "two files: the union": [
+    ["docs/guide/a.md", "tests/cases/one.out", "tests/link/solo/main.ts"],
+    ONLY({ sections: "alpha", links: "solo", cases: "one" }),
+  ],
+}
+
+const asFiles = (files) => files.map((f) => (typeof f === "string" ? { path: f, status: "modified" } : f))
+
+const summary = (s) => {
+  const extra = ["closed", "examples", "bootstrap"].filter((k) => s[k] === true).join(" ")
+  return s.everything === null
+    ? {
+        ...Object.fromEntries(["sections", "links", "cases", "words"].map((k) => [k, s[k].join(" ")])),
+        extra,
+      }
+    : { everything: true, extra }
+}
+
+/** The names each `--sections`, `--links` and `--cases` of some arguments has. */
+const listsOf = (args, tree) => {
+  const lists = { sections: [], links: [], cases: [] }
+  for (const [, flag, names] of args.matchAll(/--(sections|links|cases) (\S+)/g)) {
+    lists[flag].push(...(names === "*" ? tree[flag] : names.split(",")))
+  }
+  return lists
+}
+
+/** What is wrong with a selection's shards: each name has to run once, a section's own link programs with it. */
+const dealtWrong = (suite, lanes, tree, planTests) => {
+  const { shards, plan } = planTests(suite, lanes, null, tree)
+  const runs = shards.map((n) => plan[`s${n}`])
+  const dealt = runs.map((r) => listsOf(r.args, tree))
+  const wrong = []
+  for (const list of ["sections", "links", "cases"]) {
+    const got = dealt.flatMap((d) => d[list]).sort()
+    if (got.join() !== [...suite[list]].sort().join()) {
+      wrong.push(`${list}: ran ${got.length}, chose ${suite[list].length}`)
+    }
+  }
+  for (const [i, d] of dealt.entries()) {
+    const apart = d.sections.flatMap((k) =>
+      (SECTION_LINKS[k] ?? []).filter((l) => suite.links.includes(l) && !d.links.includes(l))
+    )
+    if (apart.length > 0) {
+      wrong.push(`shard ${i + 1} builds ${apart} a second time`)
+    }
+  }
+  if (runs.some((r) => r.args === "" && r.words === "")) {
+    wrong.push("a shard has nothing to run")
+  }
+  if (runs.some((r) => r.args.includes("--shard"))) {
+    wrong.push("a shard's lists depend on its number")
+  }
+  if (runs.map((r) => r.words).join("") !== suite.words.join(" ")) {
+    wrong.push("the filters do not run once")
+  }
+  return wrong
+}
+
+/**
+ * The table's cases a build of the script fails, over the small checkout.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const tableFailures = ({ decide, planTests }) =>
+  Object.entries(TABLE).flatMap(([name, [files, want]]) => {
+    const { suite, lanes } = decide({ event: "pull_request", files: asFiles(files), jobs: [], tree: small })
+    const got = summary(suite)
+    const keys = Object.keys(want)
+    const wrong = keys.every((k) => want[k] === got[k]) && keys.length === Object.keys(got).length
+    return [
+      ...(wrong ? [] : [`${name}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`]),
+      ...(suite.everything === null
+        ? dealtWrong(suite, lanes, small, planTests).map((w) => `${name}: ${w}`)
+        : []),
+    ]
+  })
+
+/**
+ * What is wrong with the lanes that build the compiler: off for a change
+ * outside it, on for one inside or one the script cannot place.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @returns {string[]} one line per failure
+ */
+export const laneFailures = ({ decide }) => {
+  const want = {
+    "docs/guide/a.md": "",
+    "tests/link/pair/main.ts": "",
+    "tests/cases/one.ts": "",
+    "examples/show.ts": "",
+    "bench/fast.ts": "",
+    "std/leaf.ts": "",
+    "std/compiler.ts": "bootstrap",
+    "std/math.ts": "bootstrap",
+    "src/cli.ts": "nish_cmp elision fuzz bootstrap",
+    "runtime/runtime.c": "nish_cmp elision fuzz bootstrap",
+    "tests/nish-cmp.js": "nish_cmp elision",
+    "std/unnamed.ts": "nish_cmp elision fuzz bootstrap",
+    "lib/unheard-of.txt": "nish_cmp elision fuzz bootstrap",
+  }
+  return Object.entries(want).flatMap(([file, lanes]) => {
+    const on = decide({ event: "pull_request", files: asFiles([file]), jobs: [], tree: small }).lanes
+    const got = COMPILER_LANES.filter((l) => on[l]).join(" ")
+    return got === lanes ? [] : [`${file}: ${got || "none"}, want ${lanes || "none"}`]
+  })
+}
+
+/**
+ * What is wrong with the selection over this repository: the files whose
+ * readers the acceptance list names, by a second reading of the imports.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {string} root the repository
+ * @returns {string[]} one line per failure
+ */
+export const checkoutFailures = (ciScope, root) => {
+  const tree = ciScope.readTree(root)
+  const wrong = []
+  const of = (file, status = "modified") => {
+    const r = ciScope.decide({ event: "pull_request", files: [{ path: file, status }], jobs: [], tree })
+    return {
+      ...r,
+      on: Object.keys(r.lanes).filter((l) => r.lanes[l]),
+      ...ciScope.planTests(r.suite, r.lanes, null, tree),
+    }
+  }
+  const guide = [...tree.files].filter((f) => /^docs\/guide\/.*\.md$/.test(f))
+  for (const f of guide) {
+    const r = of(f)
+    if (r.on.length > 0 || r.shards.length > 1 || r.suite.examples) {
+      wrong.push(`${f}: lanes ${r.on}, ${r.shards.length} shards, examples ${r.suite.examples}`)
+    }
+  }
+  for (const link of tree.links) {
+    const r = of(`tests/link/${link}/main.ts`)
+    if (r.suite.links.join() !== link && !r.suite.links.every((l) => reads(root, l, `tests/link/${link}`))) {
+      wrong.push(`tests/link/${link}: builds ${r.suite.links}`)
+    }
+    if (r.suite.everything !== null) {
+      wrong.push(`tests/link/${link}: ${r.suite.everything}`)
+    }
+  }
+  const direct = directImporters(root, tree)
+  const std = [...tree.files].filter((f) => /^std\/.*\.ts$/.test(f) && !tree.implicit.has(f))
+  for (const f of std) {
+    const r = of(f)
+    if (r.suite.everything !== null) {
+      wrong.push(`${f}: ${r.suite.everything}`)
+      continue
+    }
+    const missing = (direct.get(f) ?? []).filter(([list, name]) => !r.suite[list].includes(name))
+    if (missing.length > 0) {
+      wrong.push(`${f}: leaves out ${missing.map(([, name]) => name).join(", ")}`)
+    }
+    const compiler = r.on.filter((l) => COMPILER_LANES.includes(l)).join()
+    if (compiler !== (tree.compiler.has(f) ? "bootstrap" : "")) {
+      wrong.push(`${f}: lanes ${compiler}`)
+    }
+    wrong.push(...dealtWrong(r.suite, r.lanes, tree, ciScope.planTests).map((w) => `${f}: ${w}`))
+  }
+  // The other half of a module that has one per target.
+  for (const f of std) {
+    const base = f.replace(/\.(?:wasm32|windows)\.ts$/, ".ts")
+    const { suite } = of(f)
+    const missing = (direct.get(base) ?? []).filter(([list, name]) => !suite[list].includes(name))
+    if (base !== f && missing.length > 0) {
+      wrong.push(`${f}: leaves out ${missing.map(([, name]) => name).join(", ")}, which import ${base}`)
+    }
+  }
+  // A case opens a file by its path from the repository, and by its directory.
+  const opened = of("tests/cases/bytes_read.bin").suite.cases
+  if (!["bytes_read", "bytes_read_import", "os_mtime"].every((name) => opened.includes(name))) {
+    wrong.push(`tests/cases/bytes_read.bin: runs only the cases ${opened}`)
+  }
+  const src = of("src/cli.ts")
+  if (src.shards.length !== 9 || !COMPILER_LANES.every((l) => src.on.includes(l))) {
+    wrong.push(`src/cli.ts: ${src.shards.length} shards, lanes ${src.on}`)
+  }
+  const zones = [...tree.files].filter((f) => f.startsWith("std/temporal-tzdata"))
+  for (const f of zones) {
+    const { suite } = of(f)
+    if (suite.everything === null && !suite.links.includes("std_temporal_tzdata_embedded")) {
+      wrong.push(`${f}: leaves out the program with the zones embedded`)
+    }
+  }
+  if (std.length < 50 || guide.length < 10 || zones.length < 2) {
+    wrong.push(`found only ${std.length} modules, ${guide.length} pages and ${zones.length} zone files`)
+  }
+  const nowhere = tree.sections.filter((k) => !Object.values(tree.areas).some((keys) => keys.includes(k)))
+  if (nowhere.length > 0) {
+    wrong.push(`no file of tests/suite/ holds ${nowhere}`)
+  }
+  return wrong
+}
+
+/** Whether a link program names a directory of another in its files. */
+const reads = (root, link, dir) => {
+  const at = path.join(root, "tests/link", link)
+  return (
+    `tests/link/${link}` === dir ||
+    fs
+      .readdirSync(at, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .some((e) => {
+        const text = fs.readFileSync(path.join(e.parentPath, e.name), "utf8")
+        return text.includes(dir) || text.includes(`../${path.basename(dir)}/`)
+      })
+  )
+}
+
+const programs = (tree) =>
+  [...tree.files].filter((f) =>
+    /^(std|src|examples|docs\/cookbook|tests\/cases|tests\/link)\/.*\.ts$/.test(f)
+  )
+
+/** TypeScript's own reading of a file's imports. */
+const tsImports = (text) => ts.preProcessFile(text, true, false).importedFiles.map((i) => i.fileName)
+
+/** Whether an import names a file of this repository; a refused case may import one there is none of. */
+const names = (tree, file, spec) =>
+  spec.startsWith("nish") || tree.files.has(`${path.posix.join(path.posix.dirname(file), spec)}.ts`)
+
+/** For each `std/` module, the cases and link programs that import it by its `nish/` name, as TypeScript reads them. */
+const directImporters = (root, tree) => {
+  const direct = new Map()
+  for (const file of programs(tree).filter((f) => f.startsWith("tests/"))) {
+    const at = path.join(root, file)
+    const link = /^tests\/link\/([^/]+)\/(?!node_modules)/.exec(file)?.[1]
+    const kase = /^tests\/cases\/([^/]+)\.ts$/.exec(file)?.[1]
+    const user = kase ? ["cases", kase] : ["links", link]
+    if (!(kase || tree.links.has(link)) || fs.lstatSync(at).isSymbolicLink()) {
+      continue
+    }
+    for (const spec of tsImports(fs.readFileSync(at, "utf8")).filter((s) => s.startsWith("nish/"))) {
+      const module = `std/${spec.slice("nish/".length)}.ts`
+      direct.set(module, [...(direct.get(module) ?? []), user])
+    }
+  }
+  return direct
+}
+
+/**
+ * Where the import graph disagrees with TypeScript or with the checker.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {string} root the repository
+ * @returns {string[]} one line per failure
+ */
+export const graphFailures = (ciScope, root) => {
+  const tree = ciScope.readTree(root)
+  const wrong = []
+  const files = programs(tree).filter((f) => !fs.lstatSync(path.join(root, f)).isSymbolicLink())
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(root, file), "utf8")
+    const got = ciScope.importsOf(text)
+    // One more than TypeScript finds costs a run and hides nothing.
+    const missed = tsImports(text).filter((s) => !got.includes(s) && names(tree, file, s))
+    if (missed.length > 0) {
+      wrong.push(`${file}: misses its import of ${missed}`)
+    }
+  }
+  if (files.length < 1000) {
+    wrong.push(`read only ${files.length} programs`)
+  }
+  const { unresolved } = ciScope.importGraph(root, [...tree.files])
+  // The page's half of the graphics module, which the compiler supplies.
+  const known = "std/gfx/framebuffer.ts: nish/gfx/page"
+  wrong.push(
+    ...unresolved
+      .filter((u) => /^(std|src|examples)\//.test(u) && u !== known)
+      .map((u) => `an import that names no file: ${u}`)
+  )
+  const sources = [...tree.files].filter((f) => /^src\/.*\.ts$/.test(f))
+  const text = sources.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n")
+  const specifiers = Object.fromEntries(
+    [...text.matchAll(/const (\w+_SPECIFIER): string = "([^"]+)"/g)].map((m) => [m[1], m[2]])
+  )
+  const checker = fs.readFileSync(path.join(root, "src/checker/checker.ts"), "utf8")
+  const bound = [...checker.matchAll(/new ImportBinding\(\s*(\w+)/g)].map((m) => specifiers[m[1]] ?? m[1])
+  const implicit = [...new Set(bound)].sort().join(" ")
+  const listed = ciScope.IMPLICIT_MODULES.map((m) => `nish/${m}`)
+    .sort()
+    .join(" ")
+  if (implicit !== listed) {
+    wrong.push(`the checker loads ${implicit} without an import, the script lists ${listed}`)
+  }
+  return wrong
+}
+
+/** The names a step of ci.yml goes by, `contains(<the shard's needs>, '<name>')`. */
+const NEED =
+  /contains\(fromJSON\(needs\.scope\.outputs\.plan\)\[format\('s\{0\}', matrix\.shard\)\]\.needs, '([\w-]+)'\)/
+
+/**
+ * What is wrong with how a selection reaches ci.yml: the needs its steps go
+ * by, the files the `scope` job checks out, and the plan when something fails.
+ *
+ * @param {typeof import("../../scripts/ci-scope.mjs")} ciScope the module
+ * @param {string} root the repository
+ * @param {Record<string, {pinned?: number}>} dealt the harness's `DEALT_SECTIONS`
+ * @returns {string[]} one line per failure
+ */
+export const planFailures = (ciScope, root, dealt) => {
+  const wrong = []
+  const workflow = fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8")
+  const steps = workflow.split(/\n {6}- /)
+  const needOf = (step) => NEED.exec(step)?.[1]
+  const asked = [...new Set(steps.map(needOf).filter(Boolean))].sort().join()
+  const known = Object.keys(ciScope.NEEDS).sort().join()
+  if (asked !== known) {
+    wrong.push(`the steps go by ${asked}, NEEDS has ${known}`)
+  }
+  const installs = steps.filter((s) => / --prefix playground\b/.test(s))
+  if (installs.length < 2 || installs.some((s) => needOf(s) !== "browser")) {
+    wrong.push(`${installs.length} steps install the browser: ${installs.map(needOf)}`)
+  }
+  const tree = ciScope.readTree(root)
+  for (const [name, { sections, shard }] of Object.entries(ciScope.NEEDS)) {
+    for (const key of sections) {
+      if (!tree.sections.includes(key)) {
+        wrong.push(`${name}: the suite has no section ${key}`)
+      }
+      if ((dealt[key]?.pinned ?? (dealt[key] ? 0 : 1)) !== shard) {
+        wrong.push(
+          `${name}: a run of the whole suite has ${key} in shard ${dealt[key]?.pinned ?? 1}, not ${shard}`
+        )
+      }
+      const needs = ciScope.needsOf([key], [])
+      if (!needs.includes(name)) {
+        wrong.push(`${key} alone does not ask for ${name}`)
+      }
+    }
+  }
+
+  // The `scope` job's checkout: links to the paths it lists, and the index.
+  const scopeJob = /\n {2}scope:\n[\s\S]*?(?=\n {2}[\w-]+:\n)/.exec(workflow)?.[0] ?? ""
+  const listed = /sparse-checkout: \|\n((?: {12}\S+\n)+)/.exec(scopeJob)?.[1].trim().split(/\s+/) ?? []
+  const sparse = fs.mkdtempSync(path.join(os.tmpdir(), "nish-scope-"))
+  try {
+    for (const name of [".git", ...listed.map((l) => l.replace(/\/$/, ""))]) {
+      fs.mkdirSync(path.dirname(path.join(sparse, name)), { recursive: true })
+      fs.symlinkSync(path.join(root, name), path.join(sparse, name))
+    }
+    if (!isDeepStrictEqual(ciScope.readTree(sparse), tree)) {
+      wrong.push("the scope job's checkout reads as another repository")
+    }
+  } catch (err) {
+    wrong.push(`the scope job's checkout cannot be read: ${err.message}`)
+  } finally {
+    fs.rmSync(sparse, { recursive: true, force: true })
+  }
+
+  // Whatever fails on the way to a plan ends in a run of everything.
+  const whole = (r) => r.suite.everything !== null && r.suite.examples
+  const page = { event: "pull_request", files: asFiles(["docs/guide/a.md"]), jobs: [] }
+  const broken = {
+    "a checkout with no reads on record": { ...page, tree: { ...small, rows: undefined } },
+    "a file list GitHub cut short": { ...page, truncated: true, tree: small },
+    "no file list": { ...page, files: null, tree: small },
+    "an empty file list": { ...page, files: [], tree: small },
+  }
+  for (const [name, change] of Object.entries(broken)) {
+    if (!whole(ciScope.decide(change))) {
+      wrong.push(`${name} does not run everything`)
+    }
+  }
+  const cases = Array.from({ length: 9000 }, (_, i) => `a_long_name_of_a_golden_case_${i}`)
+  const wide = { ...small, cases: new Set([...cases, "one"]) }
+  const { suite, lanes } = ciScope.decide({ ...page, files: asFiles(["tests/cases/one.out"]), tree: wide })
+  const { shards, plan } = ciScope.planTests({ ...suite, cases }, lanes, null, wide)
+  if (shards.length !== 9 || !shards.every((n) => plan[`s${n}`].args === `--shard ${n}/9`)) {
+    wrong.push(`a plan too long for a job output runs ${shards.length} shards of lists`)
+  }
+  return wrong
+}
