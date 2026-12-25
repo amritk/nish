@@ -2619,6 +2619,7 @@ statement prepared once. Text is copied into one reused buffer, with
 | `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Its C twin is `twin-cursor.c`. |
 | `feed-cursor-count` | 10,000 | Does the same walk as `feed-cursor-walk`, but counts the 20 posts' likes with one `Cursor.countRange` over their id span. Nish only. |
 | `feed-cursor-row` | 10,000 | Does the same walk as `feed-cursor-walk`, but reads each post's and each author's columns with one `Cursor.readRow` call. `selectRow` runs once per cursor, before the timed loop. Nish only. |
+| `feed-cursor-record` | 10,000 | Reads the same rows by whole records: the 20 newest posts from the end of `posts` with `previousRowid`, one `Cursor.countRange` for their likes, and each author on a cursor of its own. Its 22 cursors are opened once, before the timed loop. Nish only. |
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
 | `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
 | the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
@@ -2638,13 +2639,16 @@ bytes.
 four cursors before the timed loop, and calls `endRead` after it, so a call is
 the seeks and steps alone. `feed-cursor` is the shape of a request: each call
 takes a read transaction and opens the four cursors, each checking its schema,
-and `endRead` closes them. `feed-cursor-count` and `feed-cursor-row` open their
-cursors once, as `feed-cursor-walk` does. All four walk
-`posts_created_at_id_idx` newest first.
-For each post they seek `posts` and `users` by rowid, and count the entries in
-`likes_post_id_idx`: `feed-cursor-count` for all 20 posts in one call, the
-others post by post. They fold each row in `POST_SQL`'s order, so each must
-print `feed`'s row count and checksum, and `--validate` checks that.
+and `endRead` closes them. `feed-cursor-count`, `feed-cursor-row` and
+`feed-cursor-record` open their cursors once, as `feed-cursor-walk` does.
+`feed-cursor-record` walks `posts` itself back from its last row, since the 20
+newest posts have the 20 highest ids in this database; the other four walk
+`posts_created_at_id_idx` newest first and seek `posts` by rowid for each
+entry. All five seek `users` by rowid, and count the entries in
+`likes_post_id_idx`: `feed-cursor-count` and `feed-cursor-record` for all 20
+posts in one call, the others post by post. They fold each row in `POST_SQL`'s
+order, so each must print `feed`'s row count and checksum, and `--validate`
+checks that.
 `feed-cursor-walk` has a C twin, `twin-cursor.c`; the others run on the build
 and its copy only. The report sets each against `feed`'s build times from the
 same rounds. Their figures are in
@@ -2724,13 +2728,20 @@ database with the same flags and PRAGMAs.
 **The protocol.**
 
 - A warm-up round runs first and is not counted. Then come `--rounds` rounds,
-  rounded up to a multiple of 6.
-- Each round runs every workload on the build, its copy and the C twin (and
-  the THREADSAFE=2 group's three binaries when it runs). The order rotates by
-  round, so over a multiple of the number of binaries each goes first equally
-  often. `feed-cursor-walk` and `feed-cursor` run on the build and its copy
-  only, and they alternate, which balances only over an even count: hence the
-  multiple of 6, a multiple of 3, 6 and 2.
+  rounded up to a multiple of every rotation's length (below): over all the
+  workloads that is 6, 30 with the THREADSAFE=2 group, or 12 with a Nish
+  `--variant` or `--base`.
+- Each round runs every workload that `twin.c` has on the build, its copy and
+  the C twin (and the THREADSAFE=2 group's three binaries when it runs). The
+  order rotates by round, so over a multiple of the number of binaries each
+  goes first equally often.
+- `feed-cursor-walk` and `walk-seek-random` run on the build, its copy and
+  `twin-cursor.c` (and, with the THREADSAFE=2 group, the `--threads` build and
+  its cursor twin). The workloads with no twin, `feed-cursor` and the other
+  `feed-cursor-*` among them, run on the build and its copy, which alternate;
+  the `walk-next` to `walk-seek-down` ones also run on the `--threads` build
+  when the THREADSAFE=2 group runs. A Nish `--variant` or `--base` runs every
+  workload.
 - A run times its own loop. Every run of a workload must print the same row
   count and checksum.
 - The report is ns per call: min, median and interquartile range over the

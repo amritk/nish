@@ -6032,6 +6032,9 @@ The last two columns are as the script printed them, from unrounded timings, so 
 | `feed-cursor-row` | 10,936 / 15,003 (3,041) | 11,752 / 14,096 (2,963) | 816 / 907 |
 
 **A gain from `readRow` is not shown.** `feed-cursor-row` less `feed-cursor-walk` is +1,836 ns at the median and +36 ns at the min; between the copies it is +1,229 and +1,185. At the median the build's difference is more than both noise bands (300 and 907) but less than both builds' IQRs (3,041 and 3,638), so this run shows `readRow` no faster and does not resolve the slowdown beyond that spread. This run was noisier than the one at `143cf516` (`feed`'s band went from 49 to 1,734 ns at the median), so it does not show whether reading each `Mem` once moved the time either. What the row walk still does that the per-column walk does not is decode a 9-byte slot a column into `ints` and `spans`; this run does not measure how much of the time that is.
+
+Tried without the slots on 2026-12-25: [no gain shown](#cursorreadrow-without-a-slot-per-column-tried-no-gain-shown-2262).
+
 ### `feed-cursor-walk` against a C cursor twin
 
 `bench/sqlite/twin-cursor.c` is `feed-cursor-walk` written in C against SQLite's B-tree functions (`sqlite3BtreeFirst`, `sqlite3BtreeNext`, `sqlite3BtreeTableMoveto`, `sqlite3BtreeIndexMoveto`, `sqlite3BtreePayloadFetch`), with no adapter between: those functions are static in the amalgamation, so it `#include`s `sqlite3.c` and is compiled as one unit with the flags and `SQLITE_*` options the C twin compiles `sqlite3.c` with, in each threading mode. It finds each root page through `sqlite_schema` with the public API, opens one read transaction and four cursors before the timed loop, as the Nish side does, and must print `feed`'s line: every run here printed `rows 200000 checksum 1510587328`. It keeps the adapter's per-cursor state and does the adapter's work on it: a move drops the row's header, the first column read of a row checks `sqlite3BtreeCursorHasMoved` and walks the header once (to the cursor's key columns and one more), each column read makes the adapter's range, alias and field-count checks, an index entry's rowid is read off its record's end, and the seek key's `Mem` is cleared and set as `keyReset` and `keyI64` do. What still differs is the adapter's work around those calls and the Nish side's own: each exported call's handle-table lookup and the connection mutex it enters and leaves, the adapter's NULL-handle and no-row checks on a move, the module's calls into the adapter and the `Result` around each answer, and the Nish-compiled walk and fold. Two of the twin's paths are never taken on this database, and match the adapter only by reading the same code: a NULL text column (length 0, as `columnInto` answers) and a column read as an integer that holds text or a REAL (converted through `sqlite3VdbeSerialGet`, as the adapter converts it). The twin stops when `BEGIN` did not take the read lock (`sqlite3_txn_state`).
@@ -9464,7 +9467,9 @@ index 098e8dac..90289780 100755
 
 </details>
 
-## `Cursor.readRow` without a slot per column: tried, no gain (#2262)
+<a id="cursorreadrow-without-a-slot-per-column-tried-no-gain-shown-2262"></a>
+
+## `Cursor.readRow` without a slot per column: tried, no gain shown (#2262)
 
 Measured on 2026-12-25. `Cursor.readRow` crosses the FFI once a row. The
 adapter writes each column as a 9-byte slot (a type byte and 8 bytes of value
@@ -9472,12 +9477,23 @@ or length), and `std/sqlite.ts` decodes the slots into the caller's `ints` and
 `spans`. The change tried here takes the slots out: the adapter writes the
 type, offset and length straight into `spans`, and each integer as two `u32`
 halves into a `u32[]` the cursor keeps, in two passes so a refused row still
-writes nothing. The buffer goes from 11 to 16 bytes a column.
+writes nothing. The buffer goes from 11 to 16 bytes a column. The record of the
+slots themselves is
+[One call per row: `readRow`](#one-call-per-row-readrow), which left open how
+much of the time their decode is.
 
-**It is no faster, so it is not in the tree.** `feed-cursor-row` is the
-workload that calls `readRow`. With the change it was 67 ns slower a call at
-the median in run A and 79 ns faster in run B, and slower at the minimum in
-both, by 34 ns and 3 ns.
+**No gain was shown beyond the noise, so it is not in the tree.**
+`feed-cursor-row` is the workload that calls `readRow`. With the change it was
+67 ns slower a call at the median in run A and 79 ns faster in run B. At the
+minimum no difference was shown: 34 ns and 3 ns, inside those runs' bands of 43
+and 15 ns.
+
+The comparison moves more between runs than a band says. A band is two builds
+of the same code within one run, at most 40 ns at the median here. Base less
+change went from -67 to +79 ns at the median, 146 ns apart, and from -34 to
+-3 ns at the minimum, 31 ns apart, on the same two sides. With the base's code
+on every side it was still +27 ns at the median and +3 ns at the minimum. So
+these runs do not rule out a gain or a loss smaller than that spread.
 
 The base is `d34466dfe`; the change is the patch below, applied to it. The
 command, which builds the base's `main.ts` on its own `std/` and `runtime/`

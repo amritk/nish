@@ -579,10 +579,14 @@ Tests:
   in `readRow`, the record header's in `row_of`, and those of `record`,
   `withRecord`'s lend and a table's `rowid`.
 
-A column of a row whose record header was read before the write is answered
-from that header, with no moved check (`row_of` returns at `unpacked`), so
-that read is not `SQLITE_ABORT`. A Nish program cannot get there: a write
-through `exec` or a statement closes the connection's cursors first.
+When the row's record header was read before the write, a later column read
+makes no moved check (`row_of` returns at `unpacked`), so it is not
+`SQLITE_ABORT`. The adapter keeps only the header's types and offsets and a
+pointer to the record. For a record that lies whole on its page, the bytes are
+read from that page as it is at the time of the read, so the answer can be
+made of another row's bytes. A record that overflows its page is read from the
+cursor's own copy. A Nish program cannot get there: a write through `exec` or a
+statement closes the connection's cursors first.
 
 Untested: an index entry's rowid of 0 for a moved row; `SQLITE_CORRUPT`
 for an oversized record, and the `SQLITE_NOMEM` paths, each of which needs a
