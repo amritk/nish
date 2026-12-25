@@ -11,6 +11,14 @@ function map<i32, string, (arg) => ...>(xs: readonly i32[], f: void): string[] -
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (arg) => ... -> @TypeTable.structName$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.15.hasArrow$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasArrow$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @hasArrow$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -3836,7 +3844,7 @@ function storesEverySlot(block: Node, k: i32, a: string, length: Node): boolean 
   escaping: a
   calls: nish_panic_index nish_panic_overflow nish_str_eq onlyStatement src_analysis_fill_dead$.assigns src_analysis_fill_dead$.isName src_analysis_fill_dead$.mentions src_analysis_fill_dead$.stepsByOne unwrapParens
   pointer block: size=40 writesThrough=false captured=false
-  pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 src_analysis_fill_dead$.isName#0
   stackSites=0 stackLocals=0
   local +0:9 loop: Node (const)
   local +4:9 init: Node (const)
@@ -3891,8 +3899,8 @@ function enclosingBlock(node: Node, target: Node): Node | null -> @src_analysis_
 function fillIsOverwritten(fn: Node, target: Node): boolean -> @fillIsOverwritten [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: declaringIndex nish_panic_index nish_panic_overflow src_analysis_fill_dead$.enclosingBlock storesEverySlot
-  pointer fn: size=40 writesThrough=true captured=true passedTo=src_analysis_fill_dead$.enclosingBlock#0
-  pointer target: size=40 writesThrough=false captured=false passedTo=src_analysis_fill_dead$.enclosingBlock#1 declaringIndex#1
+  pointer fn: size=40 writesThrough=true captured=true passedTo=src_analysis_fill_dead$.enclosingBlock#0 declaringIndex#0 storesEverySlot#0
+  pointer target: size=40 writesThrough=false captured=false passedTo=src_analysis_fill_dead$.enclosingBlock#1 declaringIndex#0 storesEverySlot#0 declaringIndex#1
   stackSites=0 stackLocals=0
   local +0:9 block: Node | null (const)
   callee +0:17 enclosingBlock -> @src_analysis_fill_dead$.enclosingBlock

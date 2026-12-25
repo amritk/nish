@@ -10,6 +10,14 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @writesLocalIn$arrow0
+function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.15.hasArrow$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: hasArrow$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (child) => ... -> @hasArrow$arrow0
 function map<AnalysisUnit, CheckedProgram, (unit) => ...>(xs: readonly AnalysisUnit[], f: void): CheckedProgram[] -> @nish.map$$AnalysisUnit$$CheckedProgram$fn.26.settleBuilderScopes$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow settleBuilderScopes$arrow0
@@ -4376,7 +4384,7 @@ function noteStore(program: CheckedProgram, ctx: CheckContext, target: Node, sca
   calls: nish_array_grow nish_str_eq recordStoreType unwrapBoundsParens
   pointer program: size=1016 writesThrough=false captured=false passedTo=recordStoreType#0
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
+  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 recordStoreType#2
   pointer scan: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:9 t: Node (const)
