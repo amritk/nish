@@ -29,14 +29,16 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import {
-  FOCUS,
   REST_LIMIT,
   SIMD_FILTERS,
   SECTION_NAME,
   decide,
+  exactArgs,
   formatReceipt,
+  needsOf,
   oldestNode,
   parseReceipt,
+  runsSuite,
   sectionNames,
   spotChecked,
   suiteFiles,
@@ -45,8 +47,8 @@ import {
 } from "./ci-scope.mjs"
 
 /**
- * The steps of the `test` job that one shard alone runs, each with what stands
- * for it once a receipt covers that shard: the section whose lines it reads,
+ * The steps of the `test` job that only the shard with their tool or section
+ * runs, each with what stands for it once a receipt covers that shard: the section whose lines it reads,
  * which goes in `rest` when the step fails here; `run` for a step that must
  * pass here, having no section CI could run instead; or `ci` for one that
  * prepares or ships what only CI has. `node tests/run.js ci-receipt` fails on a
@@ -79,8 +81,8 @@ export const SHARD_STEPS = {
  * The steps of `ci.yml`'s `test` job, as text.
  *
  * @param {string} workflow the text of ci.yml
- * @returns {{name: string, shard: number | null, run: string | null}[]} each named step, the shard its
- *   `if:` names, and its script
+ * @returns {{name: string, need: string | null, run: string | null}[]} each named step, the need its
+ *   `if:` names (`NEEDS` of scripts/ci-scope.mjs), and its script
  */
 export const testSteps = (workflow) => {
   const job = workflowBlocks(workflow).get("jobs.test") ?? ""
@@ -92,17 +94,17 @@ export const testSteps = (workflow) => {
       if (name === undefined) {
         return []
       }
-      const shard = /^ {8}if: .*\bmatrix\.shard == (\d+)/m.exec(step)?.[1]
+      const need = /^ {8}if: .*\.needs, '([\w-]+)'\)/m.exec(step)?.[1] ?? null
       const line = /^ {8}run: (?!\|)(.*)$/m.exec(step)?.[1]
       const block = /^ {8}run: \|\n((?: {10}.*\n|[ ]*\n)*)/m.exec(step)?.[1]
       const run = line ?? block?.replace(/^ {10}/gm, "") ?? null
-      return [{ name, shard: shard === undefined ? null : Number(shard), run }]
+      return [{ name, need, run }]
     })
 }
 
 /**
  * The suite's arguments as the `Test` step passes them, less the ones that
- * split it across machines or replay another run's results.
+ * choose its share, hand a check to another job or replay another run's results.
  *
  * @param {ReturnType<typeof testSteps>} steps the `test` job's steps
  * @returns {string[]} the arguments after `npm test --`; throws when the step no longer has that shape
@@ -110,10 +112,11 @@ export const testSteps = (workflow) => {
 export const suiteArgs = (steps) => {
   const run = steps.find((s) => s.name === "Test")?.run ?? ""
   const args = /^npm test -- (.*?) \|/m.exec(run)?.[1].split(/\s+/)
-  if (args === undefined || !args.includes("--shard")) {
-    throw new Error("ci.yml's Test step has no sharded `npm test --` line to take the suite's flags from")
+  const lists = ['"${args[@]}"', '"${delegate[@]}"']
+  if (args === undefined || !lists.every((list) => args.includes(list))) {
+    throw new Error("ci.yml's Test step has no `npm test --` line to take the suite's flags from")
   }
-  return args.filter((arg, i) => ![arg, args[i - 1]].some((a) => a === "--shard" || a === "--link-results"))
+  return args.filter((arg, i) => !lists.includes(arg) && ![arg, args[i - 1]].includes("--link-results"))
 }
 
 /** What a gate says of a filter: whether the filter may pass it, and whether the gate names the filter. */
@@ -594,17 +597,18 @@ const runSuite = async ({ root, args, env, temp, nameOf, rest }) => {
 }
 
 /**
- * Runs the scripts of the steps one shard alone has, on the log of the run.
+ * Runs the scripts of the steps the selection needs, on the log of the run.
  *
  * @param {object} run
  * @param {string} run.root the repository's root
  * @param {ReturnType<typeof testSteps>} run.steps the `test` job's steps
+ * @param {string[] | null} run.needs the needs whose steps run, or null for every one
  * @param {NodeJS.ProcessEnv} run.env the environment
  * @param {Map<string, string[]>} run.rest what is left to CI, which a failed step adds its section to
  * @returns {void} throws `Stop` when a step that must pass here fails, or is one SHARD_STEPS does not know
  */
-const runShardSteps = ({ root, steps, env, rest }) => {
-  for (const { name, run } of steps.filter((s) => s.shard !== null)) {
+const runShardSteps = ({ root, steps, needs, env, rest }) => {
+  for (const { name, run } of steps.filter((s) => s.need !== null && (needs?.includes(s.need) ?? true))) {
     const kind = Object.hasOwn(SHARD_STEPS, name) ? SHARD_STEPS[name] : undefined
     if (kind === undefined || (kind !== "ci" && run === null)) {
       throw new Stop(
@@ -651,7 +655,7 @@ const checkBranch = async (root) => {
   const base = mergeBase(root, head)
   const files = changedFiles(git(root, ["diff", "--name-status", "-z", "-M", base, head]))
   const { suite } = decide({ event: "pull_request", head: branch, labels: [], mode: "", files })
-  if (!suite) {
+  if (!runsSuite(suite) && suite.words.length === 0) {
     return "CI runs no `test` shard for this change, so there is nothing to check here and no receipt to write"
   }
   const voided = voidedBy(files)
@@ -688,11 +692,15 @@ const checkBranch = async (root) => {
       throw new Stop("scripts/fetch-seed.sh fetched no seed to build the compiler with: no receipt", 1)
     }
     const rest = new Map()
-    for (const filter of suite === "focus" ? FOCUS.map((f) => [f]) : [[]]) {
-      await runSuite({ root, args: [...args, ...filter], env, temp, nameOf, rest })
+    // The words first: a step reads the log of the run it follows.
+    for (const word of suite.words) {
+      await runSuite({ root, args: [...args, word], env, temp, nameOf, rest })
     }
-    if (suite === true) {
-      runShardSteps({ root, steps, env, rest })
+    if (runsSuite(suite)) {
+      const lists = suite.everything === null ? exactArgs(suite).split(" ") : []
+      await runSuite({ root, args: [...args, ...lists], env, temp, nameOf, rest })
+      const needs = suite.everything === null ? needsOf(suite.sections, []) : null
+      runShardSteps({ root, steps, needs, env, rest })
     }
     if (rest.size > REST_LIMIT) {
       throw new Stop(
