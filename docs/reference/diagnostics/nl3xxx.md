@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 71 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 72 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -960,4 +960,12 @@ The message of an error contains:
 
 ```log
 …; the linker has one symbol of a name, so rename the function or correct the declaration
+```
+
+## NL3073
+
+The message of an error contains:
+
+```log
+… above 127 is another number there, so regenerate the module with `nish c-import --target` for this build
 ```

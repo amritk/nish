@@ -1882,6 +1882,28 @@ export const fnrefSections = () => {
         .filter((l) => l.includes("Enumer") || l.includes("enumeration"))
         .join("\n") || gLl.slice(0, 2000)
     )
+    // The small signed integers' own DWARF types (WP99 S2).
+    const narrowSrc = path.join(fnrefDir, "small_signed_g.ts")
+    fs.writeFileSync(
+      narrowSrc,
+      "const widen = (a: i8, b: i16): i32 => toI32(a) + toI32(b)\nexport const main = (): i32 => widen(toI8(1), toI16(2))\n"
+    )
+    const narrowOut = path.join(fnrefDir, "narrow-ir") + path.sep
+    const narrowIr = spawnNish([narrowSrc, "-g", "-o", narrowOut], { cwd: root, encoding: "utf8" })
+    const narrowLlPath = path.join(narrowOut, "small_signed_g.ll")
+    const narrowG =
+      narrowIr.status === 0 && fs.existsSync(narrowLlPath)
+        ? fs.readFileSync(narrowLlPath, "utf8")
+        : shown(narrowIr)
+    check(
+      "-g: an i8 is a signed 8-bit DWARF integer and an i16 a 16-bit one",
+      narrowG.includes('!DIBasicType(name: "signed char", size: 8, encoding: DW_ATE_signed_char)') &&
+        narrowG.includes('!DIBasicType(name: "short", size: 16, encoding: DW_ATE_signed)'),
+      narrowG
+        .split("\n")
+        .filter((l) => l.includes("DIBasicType"))
+        .join("\n") || narrowG.slice(0, 2000)
+    )
     // A nullable reference's tag 0 is `null`: its enumeration names it, so a
     // debugger prints `h = null` rather than `0`.
     const gnSrc = path.join(fnrefDir, "fnref_gn.ts")
@@ -2271,6 +2293,55 @@ export const unsafeGetSetSections = () => {
       `${name}: runs under runtime/nish.mjs and prints the native .out`,
       run.status === 0 && run.stdout === want,
       `--- native (.out)\n${want}--- node\n${shown(run)}`
+    )
+  }
+
+  // ---- small_signed_prelude: toI8 and toI16 under Node ---------------------------
+  //
+  // An `i64` or `u64` is a BigInt under `runtime/nish.mjs`, where a conversion wraps
+  // it as the native one does; a number clamps, and NaN is 0. #2793.
+  if (!only || "small_signed_prelude".includes(only)) {
+    const probe =
+      "process.stdout.write([toI8(300n), toI8(-1n), toI8(-129n), toI16(40000n), toI16(-1n), " +
+      "toI8(300), toI8(-300), toI8(NaN), toI16(40000), toI16(-40000)].join(' '))"
+    const ran = spawnSync("node", ["--import", path.join(root, "runtime", "nish.mjs"), "-e", probe], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check(
+      "small_signed_prelude: under runtime/nish.mjs toI8 and toI16 wrap a BigInt and clamp a number",
+      ran.status === 0 && ran.stdout === "44 -1 127 -25536 -1 127 -128 0 32767 -32768",
+      shown(ran)
+    )
+    // The hint names two ways out, and each one compiles: a guard never proves an
+    // `i8` or `i16` operation, the same sum in `i32` is proven from 0 up, and
+    // where an operand may be negative `wrappingAdd` on the `i32`s is no site.
+    const hintDir = path.join(buildDir, "small_signed_prelude")
+    fs.rmSync(hintDir, { recursive: true, force: true })
+    fs.mkdirSync(hintDir, { recursive: true })
+    const guard = "  if (x < 0 || x > 60 || y < 0 || y > 60) {\n    return toI8(0)\n  }\n"
+    const build = (name, body, imports = "") => {
+      const file = path.join(hintDir, `${name}.ts`)
+      fs.writeFileSync(file, `${imports}export const add = (a: i8, b: i8): i8 => {\n${body}}\n`)
+      // strict: the hint is the default build's, so this one takes no `--allow-panics`.
+      return spawnSync(NISH, [file, "-o", path.join(hintDir, `${name}.ll`)], { encoding: "utf8" })
+    }
+    const inI8 = build("narrow", `  const x = a\n  const y = b\n${guard}  return x + y\n`)
+    const inI32 = build("wide", `  const x = toI32(a)\n  const y = toI32(b)\n${guard}  return toI8(x + y)\n`)
+    const wrapped = build(
+      "wrapped",
+      "  return toI8(wrappingAdd(toI32(a), toI32(b)))\n",
+      'import { wrappingAdd } from "nish:unsafe"\n'
+    )
+    check(
+      "small_signed_prelude: a guarded i8 sum is refused with the hint to compute in i32, and both sums the hint describes compile",
+      inI8.status === 1 &&
+        inI8.stderr.includes(
+          "no `i8` operation is ever proven, so compute in `i32` and convert the result with `toI8`, which keeps its low bits: a guard that holds each `i32` between 0 and a limit proves the operation, and where one may be negative, `wrappingAdd(x, y)` from `nish:unsafe` is exact on widened `i8`s"
+        ) &&
+        inI32.status === 0 &&
+        wrapped.status === 0,
+      `${shown(inI8)}\n${shown(inI32)}\n${shown(wrapped)}`
     )
   }
 }
