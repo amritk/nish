@@ -45,6 +45,7 @@
     "std-threads": { "n": 20000, "instructions": 112248348, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "std-json-typed": { "n": 2000, "instructions": 158431891, "commit": "1d20163c1", "valgrind": "valgrind-3.22.0" },
     "std-json-constraints": { "n": 180, "instructions": 153602014, "commit": "46170ee4", "valgrind": "valgrind-3.22.0" },
+    "std-json-coerce": { "n": 500, "instructions": 136916174, "commit": "ff4a237c", "valgrind": "valgrind-3.22.0" },
     "std-cli-args": { "n": 20000, "instructions": 78877248, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
     "std-http1": { "n": 8000, "instructions": 112572234, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-router": { "n": 150000, "instructions": 148631405, "commit": "b25fb1ef", "valgrind": "valgrind-3.26.0" },
