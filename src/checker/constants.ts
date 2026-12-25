@@ -812,6 +812,53 @@ export const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
   return isTwoTo63(literalBits(withoutSeparators(operand.text)))
 }
 
+/**
+ * Note that `info`'s initialiser reads `target`, when both are of one module
+ * and `target` is declared after it. Folding is by need, so the native value
+ * would be right; under Node the initialiser runs where it stands and the read
+ * throws (#4058). Only the reader highest in the file is kept, since folding
+ * reaches them in no order of the source and the message says how far up the
+ * declaration must go. `reportLateConstants` refuses it.
+ *
+ * Another module's constant is not judged: which of two modules in an import
+ * cycle runs first depends on the program's entry, not on either file.
+ */
+const noteLateRead = (info: ConstInfo, target: ConstInfo): void => {
+  if (target.origin !== info.origin || target.decl.start < info.decl.start) {
+    return
+  }
+  const known = target.lateReader
+  if (known === null || info.decl.start < known.decl.start) {
+    target.lateReader = info
+  }
+}
+
+/**
+ * Refuse each constant of `ctx`'s module that one above it reads, once every
+ * constant has folded. The wording and its code are `checkScript`'s
+ * (`src/checker/checker.ts`), which runs first and takes the constants its own
+ * code reaches from a higher line. A declaration is reported once, where it
+ * stands: the reader is cleared, because a module that imports itself lists a
+ * constant again for each name it gives it.
+ */
+export const reportLateConstants = (ctx: CheckContext): void => {
+  for (const late of ctx.program.constantList) {
+    const reader = late.lateReader
+    if (reader === null || late.origin !== ctx.program.source) {
+      continue
+    }
+    const name = late.decl.children[0]
+    const line = late.origin.lineOf(reader.decl.start)
+    ctx.sink.report(
+      late.origin,
+      name.start,
+      name.end,
+      `\`${late.name}\` is declared below the module constant \`${reader.name}\` on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`
+    )
+    late.lateReader = null
+  }
+}
+
 const foldIdentifier = (ctx: CheckContext, info: ConstInfo, expr: Node): ConstValue => {
   const scope = info.scope
   const target: ConstInfo | null = scope?.constant(expr.text) ?? null
@@ -824,6 +871,9 @@ const foldIdentifier = (ctx: CheckContext, info: ConstInfo, expr: Node): ConstVa
     )
   }
   foldConstant(ctx, target)
+  if (!ctx.errored) {
+    noteLateRead(info, target) // a cycle has its own error, and no order fixes it
+  }
   const value = new ConstValue(target.type)
   value.intValue = target.intValue
   value.floatValue = target.floatValue

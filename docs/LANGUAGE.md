@@ -1906,11 +1906,12 @@ or `IfStatement` (`tests/cases/reject_top_level_stmt`); a top-level `let`
 names the reason instead (`` Top-level `let` is not supported; a module has no
 top-level code, so only `const` is available ``,
 `reject_const_top_level_let`), and `var` is refused wherever it is written
-([Forbidden constructs](#forbidden-constructs-phase-0-validator)). Modules have no top-level code, so there is no
-initialisation order to worry about — which is exactly why a top-level `const`
-must be a value the compiler can compute for itself. The one piece of state a
-module keeps is [module storage](#module-storage), a `const` array laid out
-and zero-filled at compile time, which is a declaration, not code.
+([Forbidden constructs](#forbidden-constructs-phase-0-validator)). A module has
+no top-level code to run, which is why a top-level `const` must be a value the
+compiler can compute for itself; the one order it keeps is that a constant
+[stands below the constants it reads](#module-constants). The one piece of
+state a module keeps is [module storage](#module-storage), a `const` array laid
+out and zero-filled at compile time, which is a declaration, not code.
 
 ### Top-level code
 
@@ -2174,7 +2175,8 @@ global variable**: no symbol is emitted, no initialiser runs, and every use of
 the name lowers to the value itself — `AREA` below is the literal `64` in the
 IR, not a load (`tests/cases/const_basic`, `const_fold`, `dump_checked_const`).
 That is what lets a module keep its table of kinds and limits while still
-having no top-level code and therefore no initialisation order.
+having no top-level code. Under Node the declarations do run, from the top, so
+their order is held to what works there (below).
 
 - **The type annotation is required**, as on every other top-level declaration
   (`` Module constant `answer` needs a type annotation ``,
@@ -2190,7 +2192,7 @@ having no top-level code and therefore no initialisation order.
   [module storage](#module-storage).
 - **The initialiser is an ordinary Nish expression restricted to literals
   and other constants**: the operators of [Operators](#operators) over numeric,
-  boolean, and string literals, other module constants (declared anywhere in
+  boolean, and string literals, other module constants (declared above it in
   the module, or imported), parentheses, and the
   [numeric conversions](#numeric-conversions) `toI32`, `toI64`, `toU8`,
   `toU16`, `toU32`, `toU64`, `toF32` and `toF64`. Anything else — any other
@@ -2263,10 +2265,32 @@ having no top-level code and therefore no initialisation order.
   (`tests/cases/reject_const_assign`, `reject_const_incdec`).
 - **A local shadows a constant of the same name**, as it would in TypeScript:
   the scope chain is consulted first (`tests/cases/const_shadow`).
-- **A constant may name a constant declared later**, in the same module or in
-  an imported one, because folding is by need rather than in source order. A
-  cycle is `` Module constant `A` is defined in terms of itself ``
-  (`tests/cases/reject_const_cycle`).
+- **A constant names only constants declared above it.** Under Node an
+  initialiser runs where it stands, so reading a constant further down the file
+  throws as the module loads. That read is refused, for a native build too:
+  `` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it ``
+  (NL2657, `tests/cases/reject_const_declared_below`). It is the wording
+  [top-level code](#top-level-code) has, and the fix is the same: move the
+  constant that is read up. The rule holds for a constant table's elements and
+  for a module storage's length (`reject_const_declared_below_table`,
+  `reject_const_declared_below_storage`), and for an operand that `&&` or `||`
+  would skip (`reject_const_declared_below_skipped`).
+  - A function or arrow body and a class field's initialiser run later, so
+    they may read a constant declared anywhere in the module
+    (`tests/link/const_read_later`). In a file with
+    [top-level code](#top-level-code), declare constants above the first
+    statement: a call that runs before the constant's line fails under Node.
+    The compiler looks for one by name within the file, so it does not see a
+    call made through another module.
+  - **An imported constant is not checked for order**
+    (`tests/link/const_import_order`). A module runs after the modules it
+    imports, except in an import cycle, where the program's entry decides
+    which runs first and one of them can read the other's constant too early.
+    The compiler does not report that: the native program runs, and under
+    Node the read throws `Cannot access 'Z' before initialization`. A
+    constants module that imports nothing is in no cycle.
+  - A cycle is `` Module constant `A` is defined in terms of itself ``
+    (`tests/cases/reject_const_cycle`).
 - **A string constant is a value**, so it is a receiver like any other string:
   `NAME.length` is the folded literal's byte length
   (`tests/cases/const_string_member`).
@@ -2584,7 +2608,8 @@ program twice, with one golden between them.
   `interface Point` instead.
 - **Order does not matter.** An alias may name a class, an interface or an
   alias declared further down the file, because resolution is by need rather
-  than in source order — the rule module constants follow. A cycle is
+  than in source order: a type is erased, so no order can fail under Node as
+  a [module constant](#module-constants)'s can. A cycle is
   `` Type alias `Feet` is defined in terms of itself ``
   (`tests/cases/reject_type_alias_cycle`), the wording the constant cycle uses,
   because it is the same mistake.
@@ -21791,6 +21816,9 @@ messages are exact for the cases cited; other entries quote the checker
 - **constant initialiser that is not constant**:
   `A module constant's initialiser must be a literal, another constant, or arithmetic over them`
   (`reject_const_not_constant`)
+- **a constant that reads one declared below it**:
+  `` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line ``
+  (`reject_const_declared_below`, `_table`, `_storage`, `_skipped`)
 - **constant cycle**: `` Module constant `A` is defined in terms of itself ``
   (`reject_const_cycle`)
 - **assignment to a module constant**:

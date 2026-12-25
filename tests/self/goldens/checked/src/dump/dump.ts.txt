@@ -3909,7 +3909,7 @@ function constantSyntax(table: TypeTable, info: ConstInfo): string -> @constantS
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ConstInfo.intIsExact TypeTable.typeName jsonQuote nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_f64 nish_str_from_i64 nish_str_from_u64
   pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.typeName#0
-  pointer info: size=112 writesThrough=false captured=false passedTo=ConstInfo.intIsExact#0
+  pointer info: size=128 writesThrough=false captured=false passedTo=ConstInfo.intIsExact#0
   stackSites=1 stackLocals=1
   callee +0:25 TypeTable.typeName -> @TypeTable.typeName
   local +4:11 parts: string[] (const)

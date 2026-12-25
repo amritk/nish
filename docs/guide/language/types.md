@@ -117,6 +117,41 @@ export const main = (): i32 => {
 A constant that would panic at run time is refused instead: a signed
 overflow, a division by zero, or a literal that does not fit its type.
 
+A constant reads only constants declared above it. Node runs a file from the
+top, so an initializer that names a constant further down would throw as the
+module loads, and Nish refuses it:
+
+<!-- nish:err NL2657 -->
+```ts
+const COUNT: i32 = LAST + 1;   // `LAST` is declared below the module constant `COUNT`
+const LAST: i32 = 7;
+
+export const main = (): i32 => {
+  console.log(`${COUNT}`);
+  return 0;
+};
+```
+
+Move the constant that is read up:
+
+<!-- nish:ok -->
+```ts
+const LAST: i32 = 7;
+const COUNT: i32 = LAST + 1;
+
+export const main = (): i32 => {
+  console.log(`${COUNT}`);   // 8
+  return 0;
+};
+```
+
+The body of a function may read a constant declared further down the file. In a
+file with top-level code, declare constants above the first statement.
+
+A constant imported from another module is not checked for order: when modules
+import each other in a cycle, reading one too early still fails under Node. Keep
+shared constants in a module that imports nothing.
+
 An `i64` or `u64` literal inside a function is read exactly too, in any radix,
 so the extremes are written as they are:
 

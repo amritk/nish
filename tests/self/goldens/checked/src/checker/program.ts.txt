@@ -4140,7 +4140,7 @@ struct CGlobalWrite (class) size=24 align=8 exported
   field source: SourceFile index=1 offset=8
   field at: Node index=2 offset=16
   constructor -> @CGlobalWrite.constructor
-struct ConstInfo (class) size=112 align=8 exported
+struct ConstInfo (class) size=128 align=8 exported
   field name: string index=0 offset=0
   field type: i32 index=1 offset=8
   field intValue: i64 index=2 offset=16
@@ -4152,13 +4152,14 @@ struct ConstInfo (class) size=112 align=8 exported
   field scope: CheckedProgram | null index=8 offset=64
   field folded: boolean index=9 offset=72
   field folding: boolean index=10 offset=73
-  field storage: boolean index=11 offset=74
-  field storageElem: i32 index=12 offset=76
-  field storageSymbol: string index=13 offset=80
-  field root: boolean index=14 offset=88
-  field table: boolean index=15 offset=89
-  field tableInts: i64[] index=16 offset=96
-  field tableFloats: f64[] index=17 offset=104
+  field lateReader: ConstInfo | null index=11 offset=80
+  field storage: boolean index=12 offset=88
+  field storageElem: i32 index=13 offset=92
+  field storageSymbol: string index=14 offset=96
+  field root: boolean index=15 offset=104
+  field table: boolean index=16 offset=105
+  field tableInts: i64[] index=17 offset=112
+  field tableFloats: f64[] index=18 offset=120
   constructor -> @ConstInfo.constructor
   method intIsExact -> @ConstInfo.intIsExact
 struct AliasInfo (class) size=40 align=8 exported
@@ -4781,13 +4782,13 @@ function CGlobalWrite.constructor(this: CGlobalWrite, info: CGlobalInfo, source:
 function ConstInfo.constructor(this: ConstInfo, name: string, type: i32, decl: Node, origin: SourceFile): void -> @ConstInfo.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: decl name origin type
-  pointer this: size=112 writesThrough=true captured=false
+  pointer this: size=128 writesThrough=true captured=false
   pointer decl: size=40 writesThrough=true captured=true
   pointer origin: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function ConstInfo.intIsExact(this: ConstInfo): boolean -> @ConstInfo.intIsExact [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function AliasInfo.constructor(this: AliasInfo, name: string, decl: Node, origin: SourceFile, home: CheckContext): void -> @AliasInfo.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
@@ -5137,7 +5138,7 @@ function CheckedProgram.addConstant(this: CheckedProgram, info: ConstInfo): void
   escaping: info
   calls: StringMap.set nish_array_grow
   pointer this: size=1048 writesThrough=false captured=false
-  pointer info: size=112 writesThrough=true captured=true
+  pointer info: size=128 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:5 StringMap.set -> @StringMap.set
 function CheckedProgram.cGlobal(this: CheckedProgram, name: string): CGlobalInfo | null -> @CheckedProgram.cGlobal [exported method]

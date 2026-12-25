@@ -4016,7 +4016,7 @@ function signedArithmetic(node: Node): boolean -> @signedArithmetic
 function valueText(constant: ConstInfo): string -> @valueText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: intText numberText
-  pointer constant: size=112 writesThrough=false captured=false
+  pointer constant: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:29 numberText -> @numberText
   callee +0:63 intText -> @intText
