@@ -360,7 +360,7 @@ Every PR body names the closest existing project it knows of and says function b
 | S10 | after S3 | S3, S4 |
 | S11 | after the rest except S10 | S2, S4–S9 |
 
-**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/guide/using-nish/game-sound.md`, `docs/guide/using-nish/standard-library.md`, `bench/run.mjs`, `bench/instructions.json`, `docs/BENCHMARKS.md`, `tests/run.js`, `tests/nish-cmp.js` (`DECLARED`), `tests/runner-costs.json`, `tests/shard-costs.json`, `scripts/old-idioms.txt`, `docs/wp48-layout-survey.txt`, `scripts/ci-scope.mjs`.
+**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/guide/using-nish/game-sound.md`, `docs/guide/using-nish/standard-library.md`, `bench/run.mjs`, `bench/instructions.json`, `docs/BENCHMARKS.md`, `tests/run.js`, `tests/nish-cmp/` (`DECLARED`), `tests/runner-costs.json`, `tests/shard-costs.json`, `scripts/old-idioms.txt`, `docs/wp48-layout-survey.txt`, `scripts/ci-scope.mjs`.
 
 **Generated, never edited by hand, rebuilt by any stage:** `tests/self/goldens/checked/**`, `docs/reference/**`, `docs/site/break/**`, `examples/break-web/help.ts`, `demos/manifest.json`.
 
