@@ -62,7 +62,7 @@ entry:
   ret i32 %3
 }
 
-define internal noundef i32 @mapped(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a) #0 {
+define internal noundef i32 @mapped(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %a) #0 {
 entry:
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.nish_array* @nish.map$i32$i32$fn.13.mapped$arrow0(%struct.nish_array* %a)
@@ -96,25 +96,25 @@ entry:
   ret i32 %3
 }
 
-define internal noundef zeroext i1 @anyBig(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a) #1 {
+define internal noundef zeroext i1 @anyBig(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %a) #1 {
 entry:
   %0 = call i1 @nish.some$i32$fn.13.anyBig$arrow0(%struct.nish_array* %a)
   ret i1 %0
 }
 
-define internal noundef zeroext i1 @allSet(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a) #1 {
+define internal noundef zeroext i1 @allSet(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %a) #1 {
 entry:
   %0 = call i1 @nish.every$i32$fn.13.allSet$arrow0(%struct.nish_array* %a)
   ret i1 %0
 }
 
-define internal noundef i32 @firstOne(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a) #1 {
+define internal noundef i32 @firstOne(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %a) #1 {
 entry:
   %0 = call i32 @nish.findIndex$i32$fn.15.firstOne$arrow0(%struct.nish_array* %a)
   ret i32 %0
 }
 
-define internal noundef i32 @sortFirst(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %a) #0 {
+define internal noundef i32 @sortFirst(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %a) #0 {
 entry:
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.nish_array* @nish.sortWith$i32$fn.16.sortFirst$arrow0(%struct.nish_array* %a)

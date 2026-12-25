@@ -13,7 +13,7 @@ only the guide your task touches; the rules there are authoritative:
 | add a construct | [`.claude/architecture.md`](.claude/architecture.md) |
 | copy or port code in | [`.claude/licensing.md`](.claude/licensing.md) |
 | work in `std/crypto`, `std/net` or `docs/security/` | [`docs/security/README.md`](docs/security/README.md) |
-| change what `src/` emits, accepts or refuses, or change any `std/*.ts` file | selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens): `DECLARED` entries in `tests/nish-cmp.js`, the pins a PR lists, the `std/` line pins |
+| change what `src/` emits, accepts or refuses, or change any `std/*.ts` file | selfhost.md → ["The goldens"](.claude/selfhost.md#the-goldens): `DECLARED` entries in a file of its own under `tests/nish-cmp/`, the pins a PR lists, the `std/` line pins |
 | edit a walk in `src/emit-ts/` | selfhost.md → ["Soundness rules that review keeps missing"](.claude/selfhost.md#soundness-rules-that-review-keeps-missing) |
 | add a diagnostic code, an error path or a gfx check, or change a diagnostic message | testing.md → ["What every construct ships with"](.claude/testing.md#what-every-construct-ships-with) |
 | write that code allocates nothing | testing.md → ["The performance gate"](.claude/testing.md#the-performance-gate) |
@@ -241,7 +241,7 @@ Tests: tests/cases/arr_alias_domains
   the body in public notes.
 - Only conventional subjects become entries; `pr-title.yml` checks the PR
   title, which a squash merge lands.
-- **A squash subject keeps the PR's release-note words.** `tests/nish-cmp.js`
+- **A squash subject keeps the PR's release-note words.** `tests/nish-cmp/`
   `DECLARED` entries match their `changelog` text against `CHANGELOG.md` and
   the pending notes, so the subject must contain every `changelog:` string
   the PR adds, verbatim: read them from the diff before writing it.

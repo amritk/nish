@@ -427,7 +427,7 @@ function lines<string>(e: string): i32 -> @lines$str [instance]
 function logged<AppCode>(f: Failure<AppCode>): string -> @logged$en$AppCode [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.failureToLogJson$en$AppCode nish.failureToPublicJson$en$AppCode nish_str_concat
-  pointer f: size=72 writesThrough=false captured=false
+  pointer f: size=72 writesThrough=true captured=true passedTo=nish.failureToPublicJson$en$AppCode#0 nish.failureToLogJson$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:49 failureToPublicJson<AppCode> -> @nish.failureToPublicJson$en$AppCode
   callee +0:69 failureToLogJson<AppCode> -> @nish.failureToLogJson$en$AppCode
