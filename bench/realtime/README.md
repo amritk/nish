@@ -41,8 +41,8 @@ Until then the harness lists it under "No code to run yet".
 | Encoding a frame (`encoding`) | `frame` | The part of that spent replaying the recorded frame, on a small canvas | 305 µs, S6's reading | S5 |
 | Uploading a frame's instances (`upload`) | `frame` | Writing 1,150 instances to the GPU, in blocks of 20 frames: `writeBuffer` against a ring of mapped buffers, 32 bytes an instance against 16 | recorded, no budget: it races the paths | S6 |
 | Garbage a frame (`garbage`) | `frame` | Bytes allocated over 2,000 frames under Node, on a fake device that returns the same objects each call, with collection held off | 64 B | S5 |
-| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99, 640x360. The page stands in for the pointer lock, because headless Chromium answers a real one by moving its own cursor without end | p50 14 ms, p99 38 ms, S9's baseline; S7 may not raise it | S9 |
-| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99, 640x360 | 44 ms, S9's baseline; S7 has to lower it | S9 |
+| Input to draw (`input-to-draw`) | `latency` | A mouse event's timestamp to the submit of the first frame that uses it, p50 and p99, 640x360. The page stands in for the pointer lock, because headless Chromium answers a real one by moving its own cursor without end | p50 14 ms, p99 38 ms, S9's baseline | S9 |
+| Frame interval under page work (`frame-interval`) | `latency` | Time between submits with 4 ms of work injected on the page's thread each frame, p99, 640x360 | 44 ms, S9's baseline; [S7's worker](#wp111-s7-the-worker-layout-was-not-shipped) did not ship | S9 |
 | First-paint download (`first-paint`) | `start` | Bytes the page downloads before its first frame, gzipped as they are served, comments included. The same with comments stripped, as `scripts/page-sizes.mjs` does, is recorded beside it with no budget | 100 kB | S5 |
 | Time to first frame (`first-frame`) | `start` | Navigation to first presented frame, cold cache, loopback | 615 ms, S6's reading | S5 |
 | GPU time a frame (`gpu-time`) | `gpu` | `--gpu`, on a real GPU named in the result | recorded, no budget | S5 |
@@ -618,3 +618,97 @@ This machine was already over two of the budgets before S5, so it is slower
 than the one they were set on. S5 puts all three over, by more than that
 difference explains. The budgets are unchanged, and a later stage needs a new
 baseline before it can be held to them.
+
+## WP111 S7: the worker layout was not shipped
+
+S7 wrote a second page layout, `startGfxWorker`, and raced it against
+`startGfx`. The game ran whole in a worker, on an `OffscreenCanvas`, and the page
+kept what a worker may not do: input, gamepads, sound and the canvas's size.
+The stage's rule was fixed before the race. The worker wins if the p99 frame
+interval under page work falls outside the noise band, input to draw does not
+rise outside it, and first paint and first frame stay in budget. **It passed all
+of that but first paint, so it was removed** and `startGfx` is unchanged.
+
+Input reached the worker over one of two channels: a `SharedArrayBuffer`, which
+needs a cross-origin isolated page, or `postMessage`, which does not.
+
+All figures are from one Intel(R) Xeon(R) Processor, 4 cores, Linux x64, Node
+v22.24.0, 5 rounds of A and A′, interleaved. Chromium drew in software, so they
+say nothing about a GPU, and a real one could change the sizes of the
+differences. To fit the stage's time, the frame interval ran 40 warm-up and 400
+worked frames a timing, where the harness runs 100 and 1,000, with 200 idle
+frames between them that the harness does not run. Input to draw ran as the
+harness runs it: 100 warm-up frames, then 600 mouse events.
+
+**What was measured.** The page layout is the one in the repository, on
+`ba916c2e6`, `main` with S5 and S9 in it, plus S6's changes up to `7e8972bd6`, a
+commit of its pull request ([#3991](https://github.com/amritk/nish/pull/3991)).
+Its input listeners had been moved into a function the worker's page could
+share. The worker layout is not in the repository. The latency rows raced it at
+`544901b39` and the start rows at `f5d5f7799`, which adds sound. Both are commits of
+S7's pull request ([#4005](https://github.com/amritk/nish/pull/4005)) and not of
+`main`. `node bench/realtime/run.mjs --only latency`, and `--only start`, time
+the page layout on the commit that adds this section, at the harness's own frame
+counts. To time both layouts, run `--only latency` at `544901b39` and
+`--only start` at `f5d5f7799`: the bench rows for the worker are in those
+commits and not on `main`.
+
+| Metric | Layout | Median | A | A′ | Band |
+| --- | --- | --- | --- | --- | --- |
+| Frame interval p99, 4 ms of page work | page | 110.6 ms | 110.7 (109.7 to 112.1) | 110.4 (109.6 to 111.8) | 0.24 |
+| | worker, shared memory | 101.8 ms | 102 (94.76 to 105) | 101.3 (95.36 to 115.7) | 0.66 |
+| | worker, `postMessage` | 103.1 ms | 105.3 (91.94 to 108.9) | 103 (95.83 to 107.7) | 2.25 |
+| Frame interval p99, idle page | page | 99.73 ms | 106.9 (91.35 to 108.6) | 93.38 (89.74 to 106.4) | 13.48 |
+| | worker, shared memory | 89.52 ms | 89.29 (83.51 to 91.75) | 89.76 (81.61 to 101.1) | 0.47 |
+| | worker, `postMessage` | 92.38 ms | 95.02 (88.09 to 96.74) | 91.74 (88.26 to 95) | 3.28 |
+| Input to draw p50, idle page | page | 38.86 ms | 38.9 (38.71 to 42.38) | 38.33 (36.54 to 41.38) | 0.57 |
+| | worker, shared memory | 37.63 ms | 39.75 (35.56 to 41.3) | 34.99 (34.67 to 39.45) | 4.76 |
+| | worker, `postMessage` | 37.29 ms | 37.69 (36.13 to 40.88) | 36.86 (36.63 to 38.51) | 0.83 |
+| Input to draw p99, idle page | page | 86.4 ms | 86.78 (85.03 to 98.53) | 86.39 (84.36 to 88.26) | 0.40 |
+| | worker, shared memory | 77.1 ms | 80.9 (71.26 to 86.44) | 72.16 (70.63 to 86.57) | 8.75 |
+| | worker, `postMessage` | 74.98 ms | 79.52 (73.25 to 88.54) | 74.38 (72.96 to 78.9) | 5.14 |
+
+Under page work the worker's p99 was 7.5 to 8.8 ms lower, outside every band.
+The two channels were 1.3 ms apart, inside the `postMessage` band, so the
+simpler one, `postMessage`, went on to the start rows:
+
+| Metric | Layout | Median | A | A′ | Band | Budget |
+| --- | --- | --- | --- | --- | --- | --- |
+| Time to first frame | page | 560.7 ms | 540.4 (517.8 to 571.8) | 579.1 (552.8 to 630.5) | 38.71 | 615 ms |
+| | worker | 563.6 ms | 566.5 (522 to 574.7) | 560.7 (547.1 to 650.4) | 5.76 | 615 ms |
+| First-paint download | page | 87.94 kB | 87.94 | 87.94 | 0 | 100 kB |
+| | worker | **148.7 kB** | 148.7 | 148.7 | 0 | 100 kB |
+| First-paint download, comments stripped | page | 65.14 kB | 65.14 | 65.14 | 0 | none |
+| | worker | 103.4 kB | 103.4 | 103.4 | 0 | none |
+
+**Why the download grew.** The page and its worker each load the worker file,
+`page-gfx.mjs`, `page.mjs` and `page-parts.mjs`, and the harness's server sends
+no caching headers, so each file crosses the network twice. With
+`Cache-Control: max-age=600` added to that server, the worker's page downloaded
+95.09 kB, inside the budget. That was tried after the row had failed, in 2
+rounds, which this page does not count as a recorded run. So it explains the
+loss and does not overturn it: a race's harness is not changed to pass a
+candidate.
+
+**How far to trust the win on frame interval.** Less than its band suggests:
+
+- An earlier race found the worker far slower, 155 to 157 ms against the page's
+  94.84. The worker waited about 100 ms for a frame Chromium had held back. That
+  was found by looking for why it lost, fixed, and the race was run again.
+- The page's own p99 went from 94.84 to 110.6 ms between those two races with no
+  change to the page layout. That is more than the worker's margin, so the band
+  inside one race understates how much the machine moves between two.
+- The start rows were measured on a later version of the worker than the
+  latency rows, with sound added.
+
+Every row of the first table that has a latency budget is over it, the page's
+included, for the reason in "What S5's scene does to the latency rows". S9 set
+no budget for the idle page's frame interval. The page's rows in that table are
+the newest baseline for them, with the frame interval at the shorter counts.
+
+**What would reopen it.** A page whose host serves these files cacheable, with a
+first-paint budget that says so before the race, or a smaller page half. Giving
+the page and the worker separate files was estimated, not measured, at about
+100 kB, so that alone may not be enough. Either should repeat the interval race
+on a machine with a GPU. Input, sound and resizing across the worker were not tested for loss: that
+check was to be written for the layout that won.

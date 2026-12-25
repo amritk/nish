@@ -405,7 +405,7 @@ function main(): i32 -> @nish_main [exported entry]
 function hidden<IoCode>(why: Failure<IoCode>): Failure<AppCode> -> @hidden$en$IoCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
   calls: nish.failureWrap$en$AppCode
-  pointer why: size=72 writesThrough=false captured=false
+  pointer why: size=72 writesThrough=true captured=true passedTo=nish.failureWrap$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:58 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
 function shown<AppCode>(f: Failure<AppCode>): string -> @shown$en$AppCode [instance]
@@ -418,54 +418,54 @@ function shown<AppCode>(f: Failure<AppCode>): string -> @shown$en$AppCode [insta
 function hidden<string>(why: Failure<string>): Failure<AppCode> -> @hidden$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
   calls: nish.failureWrap$en$AppCode
-  pointer why: size=80 writesThrough=false captured=false
+  pointer why: size=80 writesThrough=true captured=true passedTo=nish.failureWrap$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:58 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
 function hiddenToo<string>(why: Failure<string>): Failure<AppCode> -> @hiddenToo$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
   calls: nish.failureWrap$en$AppCode
-  pointer why: size=80 writesThrough=false captured=false
+  pointer why: size=80 writesThrough=true captured=true passedTo=nish.failureWrap$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:61 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
 function hiddenToo<IoCode>(why: Failure<IoCode>): Failure<AppCode> -> @hiddenToo$en$IoCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
   calls: nish.failureWrap$en$AppCode
-  pointer why: size=72 writesThrough=false captured=false
+  pointer why: size=72 writesThrough=true captured=true passedTo=nish.failureWrap$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:61 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
 function told<IoCode>(why: Failure<IoCode>): Failure<AppCode> -> @told$en$IoCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
   calls: nish.failureWrap$en$AppCode
-  pointer why: size=72 writesThrough=false captured=false
+  pointer why: size=72 writesThrough=true captured=true passedTo=nish.failureWrap$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:56 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
 function told<string>(why: Failure<string>): Failure<AppCode> -> @told$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
   calls: nish.failureWrap$en$AppCode
-  pointer why: size=80 writesThrough=false captured=false
+  pointer why: size=80 writesThrough=true captured=true passedTo=nish.failureWrap$en$AppCode#0
   stackSites=0 stackLocals=0
   callee +0:56 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
 function coded<string>(why: string, code: string): Failure<string> -> @coded$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=80
-  escaping: code
+  escaping: code why
   calls: nish.failureWrapText$str$str
   stackSites=0 stackLocals=0
   callee +0:56 failureWrapText<string, string> -> @nish.failureWrapText$str$str
 function coded<AppCode>(why: string, code: AppCode): Failure<AppCode> -> @coded$en$AppCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
-  escaping: code
+  escaping: code why
   calls: nish.failureWrapText$str$en$AppCode
   stackSites=0 stackLocals=0
   callee +0:56 failureWrapText<string, AppCode> -> @nish.failureWrapText$str$en$AppCode
 function codedToo<AppCode>(why: string, code: AppCode): Failure<AppCode> -> @codedToo$en$AppCode [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=72
-  escaping: code
+  escaping: code why
   calls: nish.failureWrapText$str$en$AppCode
   stackSites=0 stackLocals=0
   callee +0:59 failureWrapText<string, AppCode> -> @nish.failureWrapText$str$en$AppCode
 function codedToo<string>(why: string, code: string): Failure<string> -> @codedToo$str [instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=80
-  escaping: code
+  escaping: code why
   calls: nish.failureWrapText$str$str
   stackSites=0 stackLocals=0
   callee +0:59 failureWrapText<string, string> -> @nish.failureWrapText$str$str

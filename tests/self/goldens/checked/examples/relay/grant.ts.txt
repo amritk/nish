@@ -127,8 +127,8 @@ function grantHmac(key: u8[], message: u8[]): u8[] -> @grantHmac [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via grantHmac
   calls: grantHmac grantPadHash grantSha256 nish.wipe$arr.u8
-  pointer key: size=0 writesThrough=false captured=false passedTo=grantSha256#0 grantPadHash#0 grantPadHash#0
-  pointer message: size=0 writesThrough=false captured=false passedTo=grantHmac#1 grantPadHash#2
+  pointer key: size=0 writesThrough=false captured=false passedTo=grantSha256#0 grantHmac#0 nish.wipe$arr.u8#0 grantPadHash#0 grantPadHash#2 nish.wipe$arr.u8#0 grantPadHash#0
+  pointer message: size=0 writesThrough=false captured=false passedTo=grantHmac#1 grantPadHash#2 grantPadHash#2 nish.wipe$arr.u8#0
   stackSites=0 stackLocals=0
   local +0:11 hashed: u8[] (const)
   callee +0:26 grantSha256 -> @grantSha256
@@ -144,7 +144,7 @@ function grantTagHolds(key: u8[], signed: u8[]): boolean -> @grantTagHolds$
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via grantHmac
   calls: grantHmac nish.timingSafeEqualAt nish.wipe$arr.u8 nish_arena_mark nish_arena_release nish_array_grow
-  pointer key: size=0 writesThrough=false captured=false passedTo=grantHmac#0
+  pointer key: size=0 writesThrough=false captured=false passedTo=grantHmac#0 nish.timingSafeEqualAt#0 nish.wipe$arr.u8#0
   pointer signed: size=0 writesThrough=false captured=false passedTo=nish.timingSafeEqualAt#2
   stackSites=1 stackLocals=1
   local +0:9 n: i32 (const)

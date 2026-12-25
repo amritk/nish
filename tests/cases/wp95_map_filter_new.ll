@@ -47,13 +47,13 @@ entry:
   ret void
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #1 {
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #1 {
 entry:
   %0 = call %struct.nish_array* @nish.map$i32$i32$fn.14.doubled$arrow0(%struct.nish_array* %xs)
   ret %struct.nish_array* %0
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @costs(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %items) #1 {
+define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @costs(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %items) #1 {
 entry:
   %0 = call %struct.nish_array* @nish.map$$Item$i32$fn.12.costs$arrow0(%struct.nish_array* %items)
   ret %struct.nish_array* %0

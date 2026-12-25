@@ -402,50 +402,50 @@ ovf.fail:
 define hidden noundef i32 @kept$(i32 noundef %k) #0 {
 entry:
   %own.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %arr.data = alloca [2 x i32], align 8
   %xs.addr = alloca %struct.nish_array*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call i8* @nish_alloc_struct(i64 24)
-  %1 = bitcast i8* %0 to %struct.nish_array*
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
-  store i64 2, i64* %2, align 8, !alias.scope !8, !noalias !9, !tbaa !13
-  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
-  store i64 2, i64* %3, align 8, !alias.scope !8, !noalias !9, !tbaa !14
-  %4 = call i8* @nish_alloc_struct(i64 8)
-  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 2
-  store i8* %4, i8** %5, align 8, !alias.scope !8, !noalias !9, !tbaa !15
-  %6 = bitcast i8* %4 to i32*
-  %7 = getelementptr inbounds i32, i32* %6, i64 0
-  store i32 0, i32* %7, align 4, !alias.scope !9, !noalias !8, !tbaa !17
-  %8 = getelementptr inbounds i32, i32* %6, i64 1
-  store i32 0, i32* %8, align 4, !alias.scope !9, !noalias !8, !tbaa !17
-  store %struct.nish_array* %1, %struct.nish_array** %own.addr, align 8
-  %9 = load %struct.nish_array*, %struct.nish_array** %own.addr, align 8
-  %10 = call %struct.nish_array* @keep(%struct.nish_array* %9, i32 1)
-  store %struct.nish_array* %10, %struct.nish_array** %xs.addr, align 8
-  %11 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
-  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
-  %13 = load i64, i64* %12, align 8, !alias.scope !8, !noalias !9, !tbaa !13
-  %14 = icmp ult i64 1, %13
-  br i1 %14, label %bounds.ok, label %bounds.fail
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 2, i64* %0, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 2, i64* %1, align 8, !alias.scope !8, !noalias !9, !tbaa !14
+  %2 = bitcast [2 x i32]* %arr.data to i8*
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %2, i8** %3, align 8, !alias.scope !8, !noalias !9, !tbaa !15
+  %4 = bitcast i8* %2 to i32*
+  %5 = getelementptr inbounds i32, i32* %4, i64 0
+  store i32 0, i32* %5, align 4, !alias.scope !9, !noalias !8, !tbaa !17
+  %6 = getelementptr inbounds i32, i32* %4, i64 1
+  store i32 0, i32* %6, align 4, !alias.scope !9, !noalias !8, !tbaa !17
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %own.addr, align 8
+  %7 = load %struct.nish_array*, %struct.nish_array** %own.addr, align 8
+  %8 = call %struct.nish_array* @keep(%struct.nish_array* %7, i32 1)
+  store %struct.nish_array* %8, %struct.nish_array** %xs.addr, align 8
+  %9 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 0
+  %11 = load i64, i64* %10, align 8, !alias.scope !8, !noalias !9, !tbaa !13
+  %12 = icmp ult i64 1, %11
+  br i1 %12, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 1, i64 %13)
+  call void @nish_panic_index(i64 1, i64 %11)
   unreachable
 
 bounds.ok:
-  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 2
-  %16 = load i8*, i8** %15, align 8, !alias.scope !8, !noalias !9, !tbaa !15
-  %17 = bitcast i8* %16 to i32*
-  %18 = getelementptr inbounds i32, i32* %17, i64 1
-  store i32 %k, i32* %18, align 4, !alias.scope !9, !noalias !8, !tbaa !17
-  %19 = load %struct.nish_array*, %struct.nish_array** %own.addr, align 8
-  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %19, i64 0, i32 2
-  %21 = load i8*, i8** %20, align 8, !alias.scope !8, !noalias !9, !tbaa !15
-  %22 = bitcast i8* %21 to i32*
-  %23 = getelementptr inbounds i32, i32* %22, i64 1
-  %24 = load i32, i32* %23, align 4, !alias.scope !9, !noalias !8, !tbaa !17
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 2
+  %14 = load i8*, i8** %13, align 8, !alias.scope !8, !noalias !9, !tbaa !15
+  %15 = bitcast i8* %14 to i32*
+  %16 = getelementptr inbounds i32, i32* %15, i64 1
+  store i32 %k, i32* %16, align 4, !alias.scope !9, !noalias !8, !tbaa !17
+  %17 = load %struct.nish_array*, %struct.nish_array** %own.addr, align 8
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 2
+  %19 = load i8*, i8** %18, align 8, !alias.scope !8, !noalias !9, !tbaa !15
+  %20 = bitcast i8* %19 to i32*
+  %21 = getelementptr inbounds i32, i32* %20, i64 1
+  %22 = load i32, i32* %21, align 4, !alias.scope !9, !noalias !8, !tbaa !17
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %24
+  ret i32 %22
 }
 
 define hidden noundef i32 @declared$(i32 noundef %n) #0 {

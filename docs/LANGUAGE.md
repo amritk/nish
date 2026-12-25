@@ -2618,9 +2618,8 @@ program twice, with one golden between them.
   generic class's instantiation, which the exporter instantiates even when an
   importer asks first (`alias_export_generic`), a chain of aliases across
   modules resolves by need (`alias_export_chain`: `Table` is `Line[]`, `Line`
-  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and unlike a
-  class an alias may be renamed on import — `import { Conn as Handle }` —
-  because it has no symbol for its name to be part of (`alias_export_rename`).
+  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and an alias may
+  be renamed on import — `import { Conn as Handle }` (`alias_export_rename`).
   Nothing is emitted in either module, so the importer's IR is
   byte-identical to the same program with every alias written out
   (`alias_export_ir` and `alias_export_ir_local`, whose `.ll` goldens are the
@@ -2861,9 +2860,8 @@ and their `.ll` goldens are byte-identical files.
   `kinds.ts` gave it, and a `Kind` crosses a call between the two modules as
   itself (`tests/link/enum_export_uses`). One enum reached along two import
   paths is one type (`enum_export_diamond`), two modules may import each
-  other's enums (`enum_export_cycle`), and unlike a class an enum may be
-  renamed on import — `import { Kind as Level }` — because it has no symbol
-  for its name to be part of (`enum_export_rename`). Nothing is emitted in
+  other's enums (`enum_export_cycle`), and an enum may be renamed on import —
+  `import { Kind as Level }` (`enum_export_rename`). Nothing is emitted in
   either module, so the importer's IR is byte-identical to the same program
   with the enum declared in it (`enum_export_ir` and `enum_export_ir_local`,
   whose `.ll` goldens are the same files).
@@ -3491,15 +3489,30 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   folded into every use site in the importing module exactly as it is in the
   exporting one (`tests/link/const_export`,
   `tests/differential/corpus/const_modules`).
-- Functions may be renamed on import (`as`); classes and interfaces may not,
-  because the type name is part of the ABI (`%struct.Point`,
-  `@Point.constructor`): `` Classes cannot be renamed on import ``
-  (`tests/link/class_import_rename`).
+- Anything a module exports may be renamed on import (`as`), a class or an
+  interface included (`tests/link/class_import_rename`,
+  `tests/link/iface_import_rename`). The local name is a binding of the
+  importing module and nothing more: `import { Point as P }` binds the type
+  `Point`, whose symbols are still `%struct.Point` and `@Point.constructor`.
+  - Two modules that import one class under different names pass its values to
+    each other (`class_import_rename_pair`), and one module may import it under
+    two names, which are one type.
+  - The import does not bind the declared name. `Point` alone can then be an
+    unknown name or type (`class_import_rename_unbound`,
+    `class_import_rename_unbound_type`), the importing module's own private
+    `Point` (`class_import_rename_private`), or something else imported as
+    `Point` (`class_import_rename_swap`).
+  - A local name should be one that nothing else in the module has. One that is
+    also the name of a class the module declares
+    (`class_import_rename_taken`), or two classes imported under one name
+    (`class_import_rename_twice`), are refused when the classes are not
+    generic. Not every other clash is reported.
+  - A diagnostic may use either name.
+  - The rename changes neither the C header nor the `.d.ts`. `--emit-ts` writes
+    the import with its `as`.
 - Importing a name the module declares but does not export, or does not
   declare at all, is an error with distinct messages
-  (`tests/link/not_exported`, `tests/link/unknown_export`); importing the
-  same local name twice, or a name also declared locally, is an error
-  (`tests/link/duplicate_import`).
+  (`tests/link/not_exported`, `tests/link/unknown_export`).
 - An imported class or interface brings the **layouts** of the classes and
   interfaces its own members mention — field types, and the parameter and
   return types of its methods and constructor, through arrays and nullables —
@@ -4150,10 +4163,10 @@ export const main = (): i32 => {
   is the one a generic function's is: `%struct.Box$i32` and every
   `@Box$i32.*` symbol are defined once, by the module that declares `Box<T>`,
   and `declare`d by every module that holds one (`tests/link/generic_import`,
-  `tests/link/package_generic_import`). Unlike a declared class it may be
-  renamed on import, because the name that crosses the ABI is the template's
-  and not the caller's. Named without its type arguments it is refused in the
-  same words a locally declared template is
+  `tests/link/package_generic_import`). It may be renamed on import, as a
+  declared class may: the name that crosses the ABI is the template's and not
+  the caller's. Named without its type arguments it is refused in the same
+  words a locally declared template is
   (`tests/link/generic_import_no_args`).
 
 ### Generic methods
@@ -11092,7 +11105,8 @@ emit-ts differential holds that subset to the same lines. The reference for each
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
 two spellings are the same type. A module that declares a private `PlainDate` of
 its own keeps it, and `Temporal.PlainDate` is still the library's
-(`tests/link/temporal_global_own_class`). An *exported* one, or any under
+(`tests/link/temporal_global_own_class`). An *exported* class or
+interface of that name that is not generic, or any non-generic one under
 `--no-strict-exports`, does not compile beside the global: the error is that
 `PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
 declaration, not the program's, as it does for a program that imports
@@ -12386,6 +12400,13 @@ each of the six calls that take one (`tests/link/region_capture_refused`,
 the six reads none of `f`'s own locals either, as in any arrow inside an arrow
 (NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
 arrows read its locals as any function's do.
+A function parameter of the function around the arrow is refused the same way,
+and it is not a value, so unlike a local it cannot come in as `arg` either
+(`tests/link/region_capture_function_param`). A call of it can be made
+outside the arrow instead, and its answer handed in as `arg`, when the answer is
+a number, a `boolean` or an `enum`, the call's arguments exist outside the arrow
+and it makes no child region
+(`tests/link/region_capture_function_param_fixes`).
 So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
@@ -14947,7 +14968,32 @@ The sort costs one scratch array of `n` elements, allocated once at full size
 (`new Array<T>(n)` for any `T`, which `sortWith` alone may write: the copy
 after it fills every slot before one is read) from the function's arena and
 released before `sortWith` returns, so a sort leaves `Arena.used()` where it was
-and a loop that sorts keeps its per-pass scope (`arr_sort_edge`). The scratch is
+(`arr_sort_edge`). A loop that makes an array, sorts it and drops the answer or
+only reads it, directly or through a variable the loop's body declares, gives
+the array back at the end of each pass (`arr_sort_loop`), and an array small
+enough for the stack stays there (`arr_sort_loop_stack`). That holds for an
+answer assigned back to the array's own variable (`xs = xs.sort(cmp)`), for one
+name given to either of two sorts, and for a function that sorts its parameter
+and answers it, whether its body is one expression or a block
+(`arr_sort_loop_again`). A call to a function or a constructor that sorts its
+parameter is the same when what it answers is not the array: a number, a ranged
+integer, a boolean, an enum, a string literal, another parameter's field, or an
+object that stored only a number (`arr_sort_loop_answer`). A pass whose answer
+is returned, stored, captured, assigned to a variable declared outside the loop,
+or handed to a function that keeps or returns it for longer than the pass, gives
+nothing back (`arr_sort_loop_answer_kept`, `arr_sort_loop_again_kept`). An
+answer written straight into an object literal, a constructor's argument, an
+array literal or `Ok(...)` gives nothing back either, even when that value is
+dropped with the pass. Neither does a pass that keeps an object, a string or a
+nested array it read out of the answer, or one whose comparator keeps an element
+(`arr_sort_loop_kept`), nor one that hands its array to a function that gives
+its parameter a second name as it is, alone or as one of two arms
+(`const ys = xs`, `const ys = up ? xs.sort(cmp) : xs`), nor one that assigns
+such a choice back to the array's own variable (`xs = up ? xs.sort(cmp) : xs`).
+What keeps a pass's memory without a sort keeps it with one: an element the pass
+allocated (an object, a nested array, a built string), or a `push` onto a `let`.
+`e.wrap(code, message)` keeps `e` as the new error's `cause`, so a loop that
+wraps an error gives neither back, even when it drops the answer. The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts
 runs of 32 from the scratch into the array, then bottom-up passes merge pairs
 of runs back and forth between the two. A pair already in order (the last of
