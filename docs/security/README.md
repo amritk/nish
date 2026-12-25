@@ -535,8 +535,8 @@ the record that found it. The notes below the table name each such finding.
     without a subjectKeyIdentifier accepted, as one Mozilla ships is.
     PKI-29 (Informational), a common name not checked against the SANs, is
     not counted. PKI-1 to PKI-16 are properties checked and found to hold.
-25. JWT-1 (Low), the memory of a public-key verify that a caller cannot free
-    (NL2424), and JWT-14 (Low), an application can call `verifyOnce`, are open.
+25. JWT-1 (Low), the memory of a public-key verify, which a caller that keeps
+    its key or its verifier cannot free (NL2424, NL2610, NL2615), and JWT-14 (Low), an application can call `verifyOnce`, are open.
     JWT-2 to JWT-5 (Low) are accepted, with the reason in their record, and are
     not counted: the public token is read in variable time, unregistered
     members may repeat, `peekKid`'s `kid` is unauthenticated by design, and

@@ -21,8 +21,8 @@ algorithms of RFC 7518, RFC 8037 and RFC 9964:
 
 ML-DSA-65 is a post-quantum signature: a quantum computer that could forge the
 RSA and elliptic-curve ones is not expected to forge it. Accepting it protects
-you only once every key you accept is an ML-DSA-65 key, since a forger picks
-the weakest key you still take.
+you only once you accept no `RS`, `ES` or `EdDSA` key, since a forger picks the
+weakest key you still take.
 
 A shared secret and a private key are `Secret<u8[]>` values
 ([Secrets](../../reference/language/builtins.md#secrets-nishsecret)), so the compiler keeps them

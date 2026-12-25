@@ -35,9 +35,10 @@ wiped key still computed tags under its zeroed pads, which anyone can reproduce
 HMAC check (JWT-7, Low). Four properties are recorded rather than changed,
 JWT-2 to JWT-5, all Low and accepted: the token is processed in variable time,
 unregistered members may repeat, `peekKid` is unauthenticated, and what the
-wipes cannot reach. Two findings are open, both Low: a caller cannot free what
-a public-key verify allocates (JWT-1), and `verifyOnce`, which exists for the
-RFC 9964 vectors, can be called by an application (JWT-14).
+wipes cannot reach. Two findings are open, both Low: a caller that keeps its
+key or its verifier between tokens cannot free what a public-key verify
+allocates (JWT-1), and `verifyOnce`, which exists for the RFC 9964 vectors, can
+be called by an application (JWT-14).
 
 ## Scope
 
@@ -61,7 +62,10 @@ set, which the caller does. The JSON reader for the header and the claims,
 The attacker controls every byte of the token, its length, and the window of
 the caller's array it sits in. They may also hold valid tokens from the same
 issuer for other audiences, subjects or times, and they know every public
-key. They do not hold an HMAC secret or a private key. A win is any of:
+key. They do not hold an HMAC secret or a private key. An attacker with a
+quantum computer is covered only as far as the caller's keys allow: a verifier
+that still accepts an RS, ES or EdDSA key is as weak as that key, whatever its
+other tokens are signed with. A win is any of:
 
 - a token accepted that the key's holder did not sign (forgery), including by
   persuading the verifier to use another algorithm than the key's;
@@ -141,7 +145,7 @@ target under libFuzzer weekly.
 
 | ID | Severity | Where | Finding | Status |
 | --- | --- | --- | --- | --- |
-| JWT-1 | Low | `jwtVerifyPublic` | **A caller cannot free what a public-key verify allocates.** Only an HS verify is allocation-free past its arena block. An RS, ES, EdDSA or ML-DSA-65 verify copies the signed input and the signature and allocates what the signature check allocates (bignums, points, polynomials). This row used to say that the caller releases it with `using a = arena()` around the request; NL2424 refuses that block around `verify` and `verifyString`, and `nish:region` refuses the call too. Measured on x86-64 Linux, 8,000 refused tokens against 2,000: about 6.5 KB kept a token under ES256, and about 13 KB under EdDSA and under ML-DSA-65 (of which about 8 KB is MLDSA-5 in [crypto-mldsa.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mldsa.md)), still held when the call has returned. The amount a token is bounded by the verifier's `maxToken` and the key's size; the number of tokens is not. | **Open.** It was accepted on the arena advice, which does not hold. An API that takes the caller's scratch in each public-key module would close it. |
+| JWT-1 | Low | `jwtVerifyPublic` | **A caller that keeps its key or its verifier cannot free what a public-key verify allocates.** Only an HS verify is allocation-free past its arena block. An RS, ES, EdDSA or ML-DSA-65 verify copies the signed input and the signature and allocates what the signature check allocates (bignums, points, polynomials). This row used to say that the caller releases it with `using a = arena()` around the request; NL2424 refuses that block around `verify` and `verifyString`. `nish:region` refuses the call when the key, the verifier or the token's bytes come from outside the region (NL2610, NL2615). It accepts a call whose key, verifier and copy of the token are all made inside `regionWith`, in a program built with `--allow-panics`, and freeing that region frees everything: under ML-DSA-65, 32,000 tokens left the process no larger than 2,000 did. Measured on x86-64 Linux, 8,000 refused tokens against 2,000: about 6.5 KB kept a token under ES256, and about 13 KB under EdDSA and under ML-DSA-65 (of which about 8 KB is MLDSA-5 in [crypto-mldsa.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mldsa.md)), still held when the call has returned. The amount a token is bounded by the verifier's `maxToken` and the key's size; the number of tokens is not. | **Open.** It was accepted on the arena advice, which does not hold. A region for each token bounds the memory, but makes the key and the verifier again every time, and the guide's pattern of one key and one verifier for the whole program cannot use it. An API that takes the caller's scratch in each public-key module would close it. |
 | JWT-2 | Low | `JwtVerifier.verify`, `jwtDecode`, `checkHeader`, `checkClaims` | The token is decoded and parsed in variable time: the base64url decoder, the JSON reader and the claim checks branch on its bytes, and the RS, ES, EdDSA and ML-DSA-65 checks run in variable time over the public key and signature. | Accepted: every one of those values is public, sent by the attacker or published by the key's owner. The value derived from a secret, the HMAC tag, is compared with `timingSafeEqualAt` (JWT-P7). |
 | JWT-3 | Low | `checkHeader`, `checkClaims` | A header member other than `alg`, `typ`, `kid`, `crit` and `b64`, and a claim other than the seven registered ones, may appear more than once: they are skipped, not refused. A caller that reads its own claims from `claims` with a last-wins parser could read a different value than another reader of the same token would. | Accepted: RFC 7519 §4 lets a parser either refuse duplicates or keep the last, and every member this verifier decides on is refused when repeated, plainly or escaped. The guide tells the caller to read private claims first-wins or refusing duplicates. |
 | JWT-4 | Low | `JwtVerifier.peekKid` | `peekKid` reads the header's `kid` before any signature is checked, so its answer is the attacker's. | Accepted: it is documented as choosing the key only. A `kid` naming a key the attacker does not hold fails `verify`; one naming a key of another algorithm fails on `alg` (JWT-P1, JWT-P2). |

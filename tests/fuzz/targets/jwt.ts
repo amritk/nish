@@ -71,7 +71,7 @@ const keyFor = (which: i32): JwtKey => {
   } else if (which === 2) {
     key = jwtEd25519Key(decoded(ED_X))
   } else if (which === 3) {
-    // Any 1,952 bytes are a key; no token verifies under these, so its paths here are the refusals.
+    // Any 1,952 bytes are a key. No corpus token is signed for this one, so it mostly reaches the refusals.
     key = jwtMlDsa65Key(new Array<u8>(1952))
   } else {
     const raw: Secret<u8[]> = secret(decoded(HS_KEY))
