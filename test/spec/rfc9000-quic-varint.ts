@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: c0de6ea5df7f6f2be991a43b1748a865afdb596d775884015f2924cbf9c62186
+// vector-contract-sha256: afb5eeab3dbad6bd4f2a961e56de52326401e09203934db98c29001f2cae5823
 
 import { Suite } from "nish/testing";
 import { quicPacketNumberDecode, quicVarintPut, quicVarintRead, quicVarintSize } from "nish/net/quic-packet";
