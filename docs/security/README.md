@@ -77,7 +77,7 @@ the record that found it. The notes below the table name each such finding.
 | JSON Web Tokens, and HMAC's keyed state | [crypto-jwt.md](crypto-jwt.md) | `std/crypto/jwt.ts`; `std/crypto/hmac.ts`'s `HmacKey` section | 0 / 0 / 1 / 3 | 0 / 0 / 0 / 0 ²⁵ |
 | OpenID Connect discovery and the JWK Set | [oidc.md](oidc.md) | `std/net/oidc.ts` | 0 / 0 / 1 / 4 | 0 / 0 / 0 / 0 ²⁹ |
 | HTTP request handler | [handler.md](handler.md) | `std/net/handler.ts` | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
-| Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 1 |
+| Async server | [serve.md](serve.md) | `std/net/serve.ts` | 0 / 1 / 1 / 1 | 0 / 0 / 0 / 2 |
 | One HTTP server for HTTP/1.1, 2 and 3 | [http-server.md](http-server.md) | `std/net/http-server.ts` | 0 / 0 / 7 / 2 | 0 / 0 / 1 / 5 |
 | Upstream HTTP calls | [upstream.md](upstream.md) | `std/net/upstream.ts` | 0 / 0 / 3 / 1 | 0 / 0 / 0 / 0 ²⁶ |
 | The wasm-host boundary: module storage, windows, panics and `nish/page` | [wasm-host.md](wasm-host.md) | `runtime/page.mjs`, `runtime/page.d.ts`, `std/host/ring.ts`; the `nish.panic` import in `runtime/runtime-wasm.c`; the generated loader's `panicText`, `panicOf`, `guardLoader` (`refuse`, `typedIn`, `stringOut`), `payloadIn`, `resultIn`, `arrayIn`, `hostImportsOf` (`text`), `pushHostEntry` and `layoutLoader`, and the wrapper's `wasmTypedIn`, `wasmPayloadWriter` and `refused`, in `src/interop/wasm.ts`; `emitHostWindow` and `emitHostString` in `src/codegen/strings.ts`, `hostWindowProven` in `src/analysis/attributes.ts`, `src/features/module-storage/storage.ts`, and `std/host/text.ts`; root storage's keep (`nish_runtime_root_keep` and its trace) in `runtime/runtime-wasm.c` and its descriptors in `src/features/module-storage/root.ts` | 0 / 1 / 3 / 5 ²⁸ | 0 / 0 / 0 / 2 |
@@ -99,7 +99,7 @@ the record that found it. The notes below the table name each such finding.
 | std/crypto under Valgrind | [ct-memcheck.md](https://github.com/amritk/nish/blob/main/docs/security/ct-memcheck.md) | `tests/ct-memcheck.js`, `tests/ct-memcheck/`, the `ct_memcheck` section of `tests/run.js` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | Server-sent events | [sse.md](https://github.com/amritk/nish/blob/main/docs/security/sse.md) | `std/net/sse.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 ⁴¹ |
 | `nish schema`: the text of the module and the messages it writes | [schema.md](https://github.com/amritk/nish/blob/main/docs/security/schema.md) | `src/tools/schema/emit.ts`, `src/tools/schema/cli.ts` | 0 / 0 / 0 / 1 | 0 / 0 / 0 / 1 |
-| **Total** ⁸ | | | **3 / 25 / 133 / 295** | **0 / 1 / 7 / 133** |
+| **Total** ⁸ | | | **3 / 25 / 133 / 295** | **0 / 1 / 7 / 134** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -846,6 +846,7 @@ only.
 | CRED-8 | Low | `std/credential.ts` (`findItem`), `runtime/runtime-os.c` (`nish_spawn_piped_within`) | A buffer the runtime outgrew while reading `security`'s answer keeps part of the secret until the arena reuses it | — |
 | CRED-10 | Low | `std/credential.ts` (`get`, `remove`) | The index alone says the Keychain holds an account, and not in which file, so a lost index or another keychain path leaves an item that `delete` answers is not there | — |
 | SERVE-14 | Low | `std/net/serve.ts` (`serveOn`, `serveFreeSlot`) | No per-peer share of `inFlight`: one client with `inFlight` connections, each holding a slow request, has every other request answered 503 | #1278 |
+| SERVE-22 | Low | `std/net/http1-server.ts` (`nextRequest`), `std/net/serve.ts` (`turnAt`) | A partial head pipelined behind an answer that fits the output buffer loses from `headTimeout` the time the handler before it took, computing or awaiting, and a pipelined request's body loses from its 30 s the time handlers of the same pass held the thread, so either connection can be closed early | — |
 | STATIC-9 | Low | `std/net/static.ts` (`staticFill`) | A file streamed from disk that shrinks while it is sent goes out at its declared length, the missing tail as zero bytes: no carrier offers an abort | — |
 | STATIC-10 | Low | `std/net/static.ts` (`staticResolve`) | The path is checked by `realpathSync` and then opened by name, so a writer of the served directory can swap a link between the two | — |
 | STATIC-11 | Low | `std/net/static.ts` (`staticLoad`, `staticTag`) | A file rewritten with the same size within the same millisecond keeps its cache slot and its ETag | — |

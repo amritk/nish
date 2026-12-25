@@ -110,6 +110,7 @@ import {
   selfCheckVersions,
   withoutOwnRoot,
 } from "./nish-cmp.js"
+import { nishCmpMain } from "./nish-cmp-main.js"
 import { adopt as adoptSplit, differences as splitDifferences, split as splitSuite } from "../scripts/split-suite.mjs"
 import { rewrite as arrowify } from "../scripts/arrowify.mjs"
 import {
@@ -61496,6 +61497,11 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
     `${waiters.length} jobs need it; the job:\n${sitePublish}`
   )
 }
+if (selects("nish-cmp-main", "release.yml", "ci.yml")) {
+  for (const [label, failure] of nishCmpMain()) {
+    check(`nish-cmp-main: ${label}`, failure === null, String(failure))
+  }
+}
 // release.yml runs ci.yml again only when no green run tested the tag's tree
 // (docs/wp10-ci.md, "The release reuses the Release PR's run"). These checks
 // hold scripts/ci-verdict.mjs to taking only a dispatched, green ci.yml run of
@@ -61671,7 +61677,9 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
       ifOf(job("npm")) === "${{ !cancelled() && needs.targets.result == 'success' && needs.release.result == 'success' }}" &&
       JSON.stringify(permsOf(job("ci"))) ===
         JSON.stringify(["attestations: read", "contents: read", "statuses: write"]) &&
-      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 1 &&
+      // The one other job with an `actions` scope dispatches nish-cmp-main.yml.
+      JSON.stringify(permsOf(job("nish-cmp-main"))) === JSON.stringify(["actions: write"]) &&
+      (releaseText.match(/^ {6}actions: /gm) ?? []).length === 2 &&
       /^ {6}actions: read$/m.test(verdictJob),
     `verdict permissions: ${permsOf(verdictJob).join(", ")}\nci permissions: ${permsOf(job("ci")).join(", ")}\nci if: ${ifOf(job("ci"))}\n` +
       `binaries needs: ${needsOf(job("binaries"))}\nrelease if: ${ifOf(job("release"))}`
@@ -65812,6 +65820,44 @@ if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode"
   }
 }
 
+// WP49 stage 6: a turn of `serveOn` reads each clock once for all the
+// connections it reads, and the monotonic one once more for each batch it
+// sends. The program answers 128 connections one request each and then a burst
+// of four each, 640 answers, with its client in the same process; `clocks.c`,
+// preloaded, counts its readings. 261 of the wall clock and 1,807 of the
+// monotonic one were read when this was written; the merge base of stage 6 read
+// 897 and 2,315. The bounds sit between: without `pinDate` the first is 896,
+// and without a `tick` the second is 1,931 (the one in `flush`), 2,191 (the one
+// in `turn`) or 2,315 (both).
+if (!only || "net_serve_many_bursts".includes(only) || only.startsWith("net_serve_many_bursts")) {
+  const name = "link/net_serve_many_bursts: a turn that answers many connections reads the clocks once a turn and once a sent batch, not once a connection"
+  if (process.platform === "linux" && HAS_CLANG) {
+    const outDir = path.join(buildDir, "net_serve_many_bursts_clocks") + path.sep
+    fs.mkdirSync(outDir, { recursive: true })
+    const dir = path.join(linkDir, "net_serve_many_bursts")
+    const exe = path.join(outDir, "app")
+    const clocks = path.join(outDir, "clocks.so")
+    const so = spawnSync("clang", ["-shared", "-fPIC", "-O2", "-Wall", "-Werror", path.join(dir, "clocks.c"), "-o", clocks, "-ldl"], {
+      encoding: "utf8",
+    })
+    const built = spawnNish([path.join(dir, "main.ts"), "-o", outDir, "--link", exe, ...linkProfile("net_serve_many_bursts")], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120_000,
+    })
+    const failed = [so, built].find((step) => step.status !== 0) ?? null
+    const run = failed ?? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, env: { ...process.env, LD_PRELOAD: clocks } })
+    const read = /^clocks: (\d+) wall, (\d+) monotonic$/m.exec(run.stderr)
+    check(
+      name,
+      failed === null && run.status === 0 && read !== null && Number(read[1]) > 0 && Number(read[1]) < 500 && Number(read[2]) < 1900,
+      shown(run)
+    )
+  } else {
+    skip(`${name}: counted with an LD_PRELOAD library, on Linux with clang only`)
+  }
+}
+
 // WP38 S1: `indexOfAny` from `nish/text` is the runtime kernel natively and
 // the walker `std/text.ts` writes under Node, so the four programs that call it
 // print the same and exit the same both ways: the edges, and the empty, long
@@ -66885,6 +66931,7 @@ if (!only || "std_json_value".includes(only)) {
     "duplicates -30@7",
     'last {"a":2,"b":0}',
     "isIntegral 1 0 1 1 0 0 isI64 false",
+    "isFinite 1 1 1 1 1 0",
     'stale 0 0 "" fresh two',
     "maxValues -34@3 1",
     "set 0 0 0",
@@ -75819,6 +75866,26 @@ if (selects("gfx-page-scope")) {
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
+}
+
+// The YAML options answer under Node what they answer natively: a resolved key
+// is spelled with JavaScript's own number text there, and NaN and the
+// infinities are V8's. The program names each check it makes, so its native
+// `expected.out` is the oracle.
+if (selects("yaml-json-options-node", "std_yaml_json_options")) {
+  const dir = path.join(linkDir, "std_yaml_json_options")
+  const out = path.join(buildDir, "yaml-json-options-node")
+  fs.rmSync(out, { recursive: true, force: true })
+  const emitted = spawnNish([path.join(dir, "main.ts"), "--allow-panics", "--emit-ts", out], { cwd: root, encoding: "utf8", timeout: 120_000 })
+  const run =
+    emitted.status === 0
+      ? spawnSync("node", [...emitTsNodeFlags, path.join(out, "entry.ts")], { cwd: root, encoding: "utf8", timeout: 120_000 })
+      : emitted
+  check(
+    "yaml-json-options-node: the options program prints its native output under --emit-ts and Node",
+    run.status === 0 && run.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+    shown(run)
+  )
 }
 
 // --- a rewrite in the checker that moves a node's children has the parent links taken again ---

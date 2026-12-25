@@ -44,6 +44,7 @@ const JSON_VALUE_FIRST_SLOTS: i32 = 4
 const JSON_VALUE_I32_MAX: i32 = 2147483647
 const JSON_VALUE_RESERVE_LIMIT: i32 = 1073741824
 const JSON_VALUE_DIGIT_0: i32 = 48
+const JSON_VALUE_DIGIT_9: i32 = 57
 const JSON_VALUE_NO_WORD: i32 = 0
 const JSON_VALUE_TRUE_WORD: i32 = 1
 const JSON_VALUE_MINUS: i32 = 45
@@ -137,7 +138,10 @@ struct JsonDocument (class) size=248 align=8 exported
   method u64 -> @nish.JsonDocument.u64
   method unsigned -> @nish.JsonDocument.unsigned
   method isIntegral -> @nish.JsonDocument.isIntegral
+  method isFinite -> @nish.JsonDocument.isFinite
   method f64 -> @nish.JsonDocument.f64
+  method nonFiniteAt -> @nish.JsonDocument.nonFiniteAt
+  method nonFiniteF64 -> @nish.JsonDocument.nonFiniteF64
   method readNumber -> @nish.JsonDocument.readNumber
   method textOf -> @nish.JsonDocument.textOf
   method bytesEqual -> @nish.JsonDocument.bytesEqual
@@ -871,16 +875,50 @@ function JsonDocument.isIntegral(this: JsonDocument, v: i32): boolean -> @nish.J
   callee +0:12 JsonDocument.readNumber -> @nish.JsonDocument.readNumber
   callee +0:28 JsonDocument.index -> @nish.JsonDocument.index
   callee +0:46 JsonTokenizer.isIntegral -> @nish.JsonTokenizer.isIntegral
+function JsonDocument.isFinite(this: JsonDocument, v: i32): boolean -> @nish.JsonDocument.isFinite [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: v
+  calls: nish.JsonDocument.index nish.JsonDocument.kindAt nish.JsonDocument.nonFiniteAt
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.index#0 nish.JsonDocument.kindAt#0 nish.JsonDocument.nonFiniteAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 x: i32 (const)
+  callee +0:20 JsonDocument.index -> @nish.JsonDocument.index
+  callee +1:12 JsonDocument.kindAt -> @nish.JsonDocument.kindAt
+  callee +1:53 JsonDocument.nonFiniteAt -> @nish.JsonDocument.nonFiniteAt
 function JsonDocument.f64(this: JsonDocument, v: i32): f64 -> @nish.JsonDocument.f64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.readNumber
   escaping: v
-  calls: nish.JsonDocument.index nish.JsonDocument.readNumber nish.JsonTokenizer.numberF64
-  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.readNumber#0 nish.JsonDocument.index#0
+  calls: nish.JsonDocument.index nish.JsonDocument.kindAt nish.JsonDocument.nonFiniteF64 nish.JsonDocument.readNumber nish.JsonTokenizer.numberF64
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.index#0 nish.JsonDocument.readNumber#0 nish.JsonDocument.kindAt#0 nish.JsonDocument.nonFiniteF64#0
   stackSites=0 stackLocals=0
-  callee +0:10 JsonDocument.readNumber -> @nish.JsonDocument.readNumber
-  callee +0:26 JsonDocument.index -> @nish.JsonDocument.index
-  callee +3:12 JsonTokenizer.numberF64 -> @nish.JsonTokenizer.numberF64
+  local +0:11 x: i32 (const)
+  callee +0:20 JsonDocument.index -> @nish.JsonDocument.index
+  callee +1:10 JsonDocument.readNumber -> @nish.JsonDocument.readNumber
+  callee +2:14 JsonDocument.kindAt -> @nish.JsonDocument.kindAt
+  callee +2:53 JsonDocument.nonFiniteF64 -> @nish.JsonDocument.nonFiniteF64
+  callee +4:12 JsonTokenizer.numberF64 -> @nish.JsonTokenizer.numberF64
+function JsonDocument.nonFiniteAt(this: JsonDocument, x: i32): boolean -> @nish.JsonDocument.nonFiniteAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: nish.jsonValueEnd nish.jsonValueGet
+  pointer this: size=248 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 bytes: u8[] (const)
+  local +1:11 end: i32 (const)
+  callee +1:22 jsonValueEnd -> @nish.jsonValueEnd
+  callee +1:35 jsonValueGet -> @nish.jsonValueGet
+  callee +1:64 jsonValueGet -> @nish.jsonValueGet
+function JsonDocument.nonFiniteF64(this: JsonDocument, x: i32): f64 -> @nish.JsonDocument.nonFiniteF64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  escaping: x
+  calls: nish.JsonDocument.textOf nish.jsonValueGet nish_arena_mark nish_arena_release nish_parse_number nish_str_eq
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.textOf#0
+  stackSites=0 stackLocals=0
+  local +0:11 text: string (const)
+  callee +0:26 JsonDocument.textOf -> @nish.JsonDocument.textOf
+  callee +0:38 jsonValueGet -> @nish.jsonValueGet
+  callee +0:67 jsonValueGet -> @nish.jsonValueGet
 function JsonDocument.readNumber(this: JsonDocument, x: i32): boolean -> @nish.JsonDocument.readNumber [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.reset
@@ -1346,7 +1384,7 @@ function JsonDocument.storeText(this: JsonDocument, s: string): i32 -> @nish.Jso
   local +1:9 k: i32 (let)
   local +2:14 i: i32 (let)
 function JsonDocument.write(this: JsonDocument, v: i32, w: JsonWriter): void -> @nish.JsonDocument.write [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.writeAt
   escaping: v
   calls: nish.JsonDocument.index nish.JsonDocument.writeAt
@@ -1356,40 +1394,43 @@ function JsonDocument.write(this: JsonDocument, v: i32, w: JsonWriter): void -> 
   callee +0:5 JsonDocument.writeAt -> @nish.JsonDocument.writeAt
   callee +0:18 JsonDocument.index -> @nish.JsonDocument.index
 function JsonDocument.writeAt(this: JsonDocument, x: i32, w: JsonWriter): void -> @nish.JsonDocument.writeAt [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonWriter.nullValue
   escaping: x
-  calls: nish.JsonDocument.kindAt nish.JsonDocument.writeAt nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.keyBytes nish.JsonWriter.nullValue nish.JsonWriter.raw nish.JsonWriter.stringBytes nish.jsonValueEnd nish.jsonValueGet
-  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.kindAt#0 nish.JsonDocument.writeAt#0
-  pointer w: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.nullValue#0 nish.JsonWriter.boolean#0 nish.JsonWriter.raw#0 nish.JsonWriter.stringBytes#0 nish.JsonWriter.beginObject#0 nish.JsonWriter.beginArray#0 nish.JsonWriter.keyBytes#0 nish.JsonDocument.writeAt#2 nish.JsonWriter.endObject#0 nish.JsonWriter.endArray#0
+  calls: nish.JsonDocument.kindAt nish.JsonDocument.nonFiniteAt nish.JsonDocument.nonFiniteF64 nish.JsonDocument.writeAt nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.f64 nish.JsonWriter.keyBytes nish.JsonWriter.nullValue nish.JsonWriter.raw nish.JsonWriter.stringBytes nish.jsonValueEnd nish.jsonValueGet
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.kindAt#0 nish.JsonDocument.nonFiniteAt#0 nish.JsonDocument.nonFiniteF64#0 nish.JsonDocument.writeAt#0
+  pointer w: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.nullValue#0 nish.JsonWriter.boolean#0 nish.JsonWriter.f64#0 nish.JsonWriter.raw#0 nish.JsonWriter.stringBytes#0 nish.JsonWriter.beginObject#0 nish.JsonWriter.beginArray#0 nish.JsonWriter.keyBytes#0 nish.JsonDocument.writeAt#2 nish.JsonWriter.endObject#0 nish.JsonWriter.endArray#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDocument.kindAt -> @nish.JsonDocument.kindAt
   callee +5:7 JsonWriter.nullValue -> @nish.JsonWriter.nullValue
   callee +7:7 JsonWriter.boolean -> @nish.JsonWriter.boolean
   callee +7:17 jsonValueGet -> @nish.jsonValueGet
-  callee +9:7 JsonWriter.raw -> @nish.JsonWriter.raw
-  callee +9:25 jsonValueGet -> @nish.jsonValueGet
-  callee +9:54 jsonValueGet -> @nish.jsonValueGet
-  callee +11:7 JsonWriter.stringBytes -> @nish.JsonWriter.stringBytes
-  callee +11:33 jsonValueGet -> @nish.jsonValueGet
-  callee +11:62 jsonValueGet -> @nish.jsonValueGet
-  local +14:13 object: boolean (const)
-  local +15:13 start: i32 (const)
-  callee +15:26 jsonValueGet -> @nish.jsonValueGet
-  local +17:13 end: i32 (const)
-  callee +17:24 jsonValueEnd -> @nish.jsonValueEnd
-  callee +17:44 jsonValueGet -> @nish.jsonValueGet
-  callee +19:9 JsonWriter.beginObject -> @nish.JsonWriter.beginObject
-  callee +21:9 JsonWriter.beginArray -> @nish.JsonWriter.beginArray
-  local +23:16 s: i32 (let)
-  callee +25:11 JsonWriter.keyBytes -> @nish.JsonWriter.keyBytes
-  callee +25:34 jsonValueGet -> @nish.jsonValueGet
-  callee +25:67 jsonValueGet -> @nish.jsonValueGet
-  callee +27:9 JsonDocument.writeAt -> @nish.JsonDocument.writeAt
-  callee +27:22 jsonValueGet -> @nish.jsonValueGet
-  callee +30:9 JsonWriter.endObject -> @nish.JsonWriter.endObject
-  callee +32:9 JsonWriter.endArray -> @nish.JsonWriter.endArray
+  callee +9:11 JsonDocument.nonFiniteAt -> @nish.JsonDocument.nonFiniteAt
+  callee +10:9 JsonWriter.f64 -> @nish.JsonWriter.f64
+  callee +10:15 JsonDocument.nonFiniteF64 -> @nish.JsonDocument.nonFiniteF64
+  callee +12:9 JsonWriter.raw -> @nish.JsonWriter.raw
+  callee +12:27 jsonValueGet -> @nish.jsonValueGet
+  callee +12:56 jsonValueGet -> @nish.jsonValueGet
+  callee +15:7 JsonWriter.stringBytes -> @nish.JsonWriter.stringBytes
+  callee +15:33 jsonValueGet -> @nish.jsonValueGet
+  callee +15:62 jsonValueGet -> @nish.jsonValueGet
+  local +18:13 object: boolean (const)
+  local +19:13 start: i32 (const)
+  callee +19:26 jsonValueGet -> @nish.jsonValueGet
+  local +21:13 end: i32 (const)
+  callee +21:24 jsonValueEnd -> @nish.jsonValueEnd
+  callee +21:44 jsonValueGet -> @nish.jsonValueGet
+  callee +23:9 JsonWriter.beginObject -> @nish.JsonWriter.beginObject
+  callee +25:9 JsonWriter.beginArray -> @nish.JsonWriter.beginArray
+  local +27:16 s: i32 (let)
+  callee +29:11 JsonWriter.keyBytes -> @nish.JsonWriter.keyBytes
+  callee +29:34 jsonValueGet -> @nish.jsonValueGet
+  callee +29:67 jsonValueGet -> @nish.jsonValueGet
+  callee +31:9 JsonDocument.writeAt -> @nish.JsonDocument.writeAt
+  callee +31:22 jsonValueGet -> @nish.jsonValueGet
+  callee +34:9 JsonWriter.endObject -> @nish.JsonWriter.endObject
+  callee +36:9 JsonWriter.endArray -> @nish.JsonWriter.endArray
 function JsonDocument.stringify(this: JsonDocument, v: i32): string -> @nish.JsonDocument.stringify [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.write
@@ -8365,6 +8406,7 @@ const JSON_NUMBER_ERR_SYNTAX: i32 = -10 [exported]
 const JSON_NUMBER_ERR_EXPONENT: i32 = -11 [exported]
 const JSON_NUMBER_ERR_DIVISOR: i32 = -12 [exported]
 const JSON_NUMBER_ERR_GAP: i32 = -13 [exported]
+const JSON_NUMBER_ERR_NAN: i32 = -14 [exported]
 const JSON_NUMBER_MAX_EXPONENT: i64 = 1000000000000000 [exported]
 const JSON_NUMBER_MAX_STEPS: i64 = 1048576 [exported]
 const JSON_NUMBER_SMALL_DIVISOR: i32 = 18
@@ -8530,19 +8572,46 @@ function jsonNumberSign(p: JsonNumberParts<JsonNumberString>): i32 -> @nish.json
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer p: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function infinitySign(text: string): i32 -> @nish.infinitySign
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function compareRefused(a: string, b: string, code: i32): i32 -> @nish.compareRefused
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: a b code
+  calls: nish.infinitySign nish.isNumberText nish_str_eq
+  stackSites=0 stackLocals=0
+  local +0:9 x: i32 (const)
+  callee +0:18 infinitySign -> @nish.infinitySign
+  local +1:9 y: i32 (const)
+  callee +1:18 infinitySign -> @nish.infinitySign
+  local +2:9 nan: boolean (const)
+  callee +7:8 isNumberText -> @nish.isNumberText
+  callee +7:28 isNumberText -> @nish.isNumberText
+function isNumberText(text: string): boolean -> @nish.isNumberText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: text
+  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.infinitySign nish_str_eq
+  stackSites=2 stackLocals=1
+  callee +0:26 infinitySign -> @nish.infinitySign
+  local +3:9 source: JsonNumberString (const)
+  callee +3:18 new JsonNumberString -> @nish.JsonNumberString.constructor
+  callee +4:10 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
 function jsonNumberCompare(a: string, b: string): i32 -> @nish.jsonNumberCompare [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: a b
-  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.jsonNumberCompareSize nish.jsonNumberSign
+  calls: nish.JsonNumberParts$$JsonNumberString.constructor nish.JsonNumberString.constructor nish.compareRefused nish.jsonNumberCompareSize nish.jsonNumberSign
   stackSites=4 stackLocals=4
   local +0:9 aText: JsonNumberString (const)
   callee +0:17 new JsonNumberString -> @nish.JsonNumberString.constructor
   local +1:9 x: JsonNumberParts<JsonNumberString> (const)
   callee +1:13 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  callee +3:12 compareRefused -> @nish.compareRefused
   local +5:9 bText: JsonNumberString (const)
   callee +5:17 new JsonNumberString -> @nish.JsonNumberString.constructor
   local +6:9 y: JsonNumberParts<JsonNumberString> (const)
   callee +6:13 new JsonNumberParts<JsonNumberString> -> @nish.JsonNumberParts$$JsonNumberString.constructor
+  callee +8:12 compareRefused -> @nish.compareRefused
   local +10:9 sx: i32 (const)
   callee +10:19 jsonNumberSign -> @nish.jsonNumberSign
   local +11:9 sy: i32 (const)

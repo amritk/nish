@@ -2130,16 +2130,19 @@ export const main = (): i32 => {
 ```
 
 `jsonEqual(da, a, db, b)` compares a value of one document with a value of
-another, or of the same one (a document's handles last until it parses again, so two parsed texts take two documents); a handle that names no value is equal to
-nothing. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
+another, or of the same one; a handle that names no value is equal to nothing.
+A document's handles last until it parses again, so two parsed texts take two
+documents. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
 element equal to an earlier one, `-1` when there is none, so `uniqueItems`
 holds exactly when it is `-1`.
 
 `jsonEqualCanonical` is a text that is the same for exactly the values
 `jsonEqual` calls equal, which makes it a key for a `Map` or `Set` of JSON
-values; it is not JSON. `jsonEqualHash` is a 64-bit FNV-1a hash of it. The
-hash is not keyed, so anyone can make values that collide: use the canonical
-text, not the hash, as a table's key when the values come from someone else.
+values; it is not JSON. The exception is a NaN that `nonFinite` loaded: two of
+them share a text and are not equal, nor are two values that hold one.
+`jsonEqualHash` is a 64-bit FNV-1a hash of the text. The hash is not keyed, so
+anyone can make values that collide: use the canonical text, not the hash, as a
+table's key when the values come from someone else.
 
 A number past the exponent bound of `nish/json-number` is equal only to the
 same text. None of the functions recurses, so a document as deep as its
@@ -2412,9 +2415,9 @@ answers the root, with every value's range (`start`, `end`) and every key's
 
 A scalar is typed by the core schema: `0x1F` and `0o17` load as the exact
 decimal numbers `31` and `15`, and `.inf`, `-.inf` and `.nan`, which JSON
-cannot hold, are refused. An alias loads as a copy of its anchor's value, a
+cannot hold, are refused by default. An alias loads as a copy of its anchor's value, a
 `<<` merge key adds the merged maps' keys the map does not have itself, and a
-key that is not a string loads as its source text (`1`, `[ a, b ]`).
+key that is not a string loads as its source text (`1`, `[ a, b ]`) by default.
 
 Because the ranges are byte offsets into the text either way, one
 `YamlLineIndex` turns them into `line:column` whether the document came from
@@ -2452,12 +2455,49 @@ It prints `json 3:11, yaml 2:7`.
 **A load fails whole.** A negative answer is a code, also in `failed`, with
 the range it is about in `errorStart` and `errorEnd`, and the document is left
 empty; `yamlJsonErrorName` names it. A document with a YAML error is
-`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE`, and
+`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE` unless
+`nonFinite` is set, and
 nesting past `maxDepth` (64) `YAML_JSON_ERR_DEPTH`. **An alias bomb is refused
 before anything is built**: the values the aliases expand to are counted
 first, and past the document's `maxValues` the load is
 `YAML_JSON_ERR_EXPANSION` at the alias; copies whose text passes the
 document's `JsonLimits.maxTotalBytes` are refused the same way.
+
+**Two options load YAML as a JavaScript program sees it**, both `false` on a
+new loader:
+
+- `loader.nonFinite = true` loads `.inf`, `-.inf` and `.nan` as numbers.
+  `doc.isFinite(v)` is `false` for them and `doc.f64(v)` is the infinity or
+  NaN. `isI64` and `isIntegral` are `false`. `jsonEqual` finds `Infinity` equal
+  to itself and NaN equal to nothing. `stringify` writes `null`, as
+  `JSON.stringify` does, and `stringifyYaml` writes `.inf`, `-.inf` and `.nan`.
+- `loader.resolvedKeys = true` spells a number, boolean or null key as
+  JavaScript's `String()` of its value: `0x10` is `"16"`, `1.0` is `"1"`,
+  `.inf` is `"Infinity"` and `~` is `"null"`. An integer keeps every digit.
+  Two keys with one value, such as `0x10` and `16`, are then a repeated key.
+  `parseYaml` still refuses keys that repeat in the default spelling, such as
+  `1.0` and `"1.0"`, unless `uniqueKeys` is off in its options.
+
+<!-- nish:ok -->
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+import { parseYaml } from "nish/yaml";
+import { YamlJsonLoader } from "nish/yaml-json";
+
+export const main = (): i32 => {
+  const doc = new JsonDocument(new JsonLimits());
+  const loader = new YamlJsonLoader();
+  loader.nonFinite = true;
+  loader.resolvedKeys = true;
+  const root = loader.load(parseYaml("0x10: .inf\n1.0: 2\n"), 0, doc);
+  console.log(doc.stringify(root));
+  console.log(`${doc.isFinite(doc.get(root, "16"))}`);
+  return root < 0 ? 1 : 0;
+};
+```
+
+It prints `{"16":null,"1":2}` and `false`.
 
 ### Writing YAML
 
