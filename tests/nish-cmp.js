@@ -28455,7 +28455,6 @@ const DECLARED = [
       "examples/relay/main.ts": ["bytes.ll", "frame.ll", "hpack.ll", "json.ll", "peers.ll"],
       "tests/cases/ovf_loop_guard.ts": ["ovf_loop_guard.ll"],
       "tests/cases/storage_lend_bytes.ts": ["storage_lend_bytes.ll"],
-      "tests/link/crypto_p384/main.ts": ["der.ll"],
       "tests/link/json_encode_keys/main.ts": ["bytes.ll"],
       "tests/link/json_enum_string/main.ts": ["bytes.ll"],
       "tests/link/json_merge_patch/main.ts": ["bytes.ll"],
