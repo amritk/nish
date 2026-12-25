@@ -1896,18 +1896,22 @@ const sliceAdvice = (program: CheckedProgram, node: Node): string => {
 /**
  * A signed operation not proven to fit: bound it so the bounds walk proves it,
  * or, where it is meant to wrap, say so with an unsigned type of its width or
- * the drop-in `nish:unsafe` form of its operator, which is never checked. Those
- * forms are `i32`'s and `i64`'s, so an `i8` or `i16` is computed in `i32` and
- * narrowed.
+ * the drop-in `nish:unsafe` form of its operator, which is never checked. The
+ * walk proves no `i8` or `i16` operation and those forms are `i32`'s and
+ * `i64`'s, so a narrow one is computed in `i32` and converted back.
  */
 const overflowAdvice = (program: CheckedProgram, table: TypeTable, node: Node): string => {
   const op = node.text
   const type = program.nodeTypes[node.children[0].id]
   const signed = type >= 0 ? table.typeName(table.baseOf(type)) : "i32"
-  const narrow = type >= 0 && isNarrowSigned(table.baseOf(type))
-  const wraps = narrow
-    ? `compute in \`i32\` and narrow the result with \`toI${signed.slice(1)}\``
-    : `compute in \`${signed === "i64" ? "u64" : "u32"}\` or write it as \`${wrappingForm(node)}\` from \`nish:unsafe\``
+  if (type >= 0 && isNarrowSigned(table.baseOf(type))) {
+    return (
+      `this \`${op}\` is not proven to fit \`${signed}\` here, and a signed overflow panics: no \`${signed}\` ` +
+      "operation is ever proven, so compute in `i32`, from `i32` locals a guard bounds, and convert the result with " +
+      `\`toI${signed.slice(1)}\`, which keeps its low bits`
+    )
+  }
+  const wraps = `compute in \`${signed === "i64" ? "u64" : "u32"}\` or write it as \`${wrappingForm(node)}\` from \`nish:unsafe\``
   return (
     `this \`${op}\` is not proven to fit \`${signed}\` here, and a signed overflow panics: bound its operands with a ` +
     "test the checker reads — a loop below a length or a limit, or a guard on the value — so the result is proven to fit, " +

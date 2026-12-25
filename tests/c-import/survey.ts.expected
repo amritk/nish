@@ -26,6 +26,8 @@ declare class survey_vtable {
 export const SURVEY_READ: i32 = 0
 export const SURVEY_WRITE: i32 = 2
 
+export declare let survey_global: i32
+
 export declare function survey_i32(a: i32, b: i32): i32
 export declare function survey_u32(a: u32): u32
 export declare function survey_i64(a: i64): i64
@@ -65,7 +67,6 @@ export declare function survey_flags_get(f: CPtr): i32
  *   struct survey_anon: an anonymous member
  *   survey_printf: variadic
  *   survey_vprintf: parameter `ap` is a `va_list`
- *   survey_global: a variable, which the generator does not bind
  *   SURVEY_OPEN: a function-like macro
  *   survey_twice: has no symbol to link (static or inline)
  *   survey_on_event: parameter `cb` is a function pointer

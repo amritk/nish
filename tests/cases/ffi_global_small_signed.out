@@ -1,0 +1,5 @@
+read -5 -300 true -32000
+in C -128 -32000 0
+after C -7 -1000 true
+arithmetic 94 -1301, in C 94 -1301
+bits -60 -82, in C -60 -82

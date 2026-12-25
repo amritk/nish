@@ -53,6 +53,7 @@ export const helpText = (style: Style, guide: string): string => {
 
   menu.section("Build")
   menu.row("--link", "<exe>", "link a native binary; the entry exports main")
+  menu.row("--lib", "static|shared", "--link a C library; needs --emit-header")
   menu.row("--profile", "speed|size|debug|wasi", "the link recipe; speed is -O3 with LTO")
   menu.row("--cpu", "x86-64-v3", "allow AVX2; such a binary needs it to start")
   menu.row("--pgo-generate", "", "link a binary that writes a .profraw per run")

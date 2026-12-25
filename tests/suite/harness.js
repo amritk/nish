@@ -816,6 +816,9 @@ export const reportCase = ({ steps }) => {
       case "log":
         console.log(step.text)
         break
+      case "off-host":
+        skip(step.offHost)
+        break
       case "specimen":
         keepSpecimen(step.key, step.specimen)
         break
@@ -1438,6 +1441,12 @@ export const linkProfile = (name, args = []) =>
 // harness compares the process exit code with `expected.code`; `expected.out` is the
 // expected stdout (empty for now). Other optional files:
 //   expected.err   compile must fail and stderr must contain this text
+//   expected.status  beside expected.err: the status the refused compile exits with, 1
+//                  (a diagnostic) without the file; 2 is a usage error. Any other
+//                  value, or no expected.err, fails the case. With it the
+//                  compile runs with NISH_SYSROOT empty, and the case is a counted
+//                  skip where its `--target` is the host's own or the host is not
+//                  Linux, since what `--link --target` refuses depends on the host
 //   expected.json  beside expected.err: the `--json` diagnostics of the refused compile,
 //                  one object per line and paths relative to the repository, compared
 //                  whole. One needle pins one diagnostic; this pins a program that has
@@ -1635,6 +1644,27 @@ export const runLinkProgram = async (name) => {
     record.irDelegated = true
     return record
   }
+  const usageRefusal = fs.existsSync(side("expected.status"))
+  const statusText = usageRefusal ? read("expected.status").trim() : "1"
+  if ((statusText !== "1" && statusText !== "2") || (usageRefusal && !fs.existsSync(side("expected.err")))) {
+    expect(
+      `link/${name}: expected.status is 1 or 2, beside an expected.err`,
+      false,
+      `expected.status: ${JSON.stringify(statusText)}`
+    )
+    return record
+  }
+  const refusedStatus = Number(statusText)
+  if (usageRefusal && targetAt >= 0) {
+    const hostTriple = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-gnu`
+    if (process.platform !== "linux" || args[targetAt + 1] === hostTriple) {
+      steps.push({
+        kind: "off-host",
+        offHost: `link/${name}: \`--link --target ${args[targetAt + 1]}\` is not refused this way on ${process.platform} ${process.arch}`,
+      })
+      return record
+    }
+  }
   // The link reads the suite's runtime cache, which concurrent links share
   // safely (CLI-5; see above).
   const r = await spawnAsync(
@@ -1648,16 +1678,16 @@ export const runLinkProgram = async (name) => {
       ...linkProfile(name, linkArgs),
       ...capsArgs,
     ]),
-    { cwd: root }
+    { cwd: root, ...(usageRefusal ? { env: { ...process.env, NISH_SYSROOT: "" } } : {}) }
   )
   const stderr = String(r.stderr)
 
   if (fs.existsSync(side("expected.err"))) {
     const needle = read("expected.err").trim()
     expect(
-      `link/${name}: rejected with "${needle}"`,
-      r.status === 1 && stderr.includes(needle),
-      stderr || "(compiled successfully)"
+      `link/${name}: rejected with "${needle}"${refusedStatus === 1 ? "" : `, exit ${refusedStatus}`}`,
+      r.status === refusedStatus && stderr.includes(needle),
+      `exit ${r.status}: ${stderr || "(compiled successfully)"}`
     )
     if (fs.existsSync(side("expected.json"))) {
       const json = await spawnAsync(NISH, panicScope([side("main.ts"), "-o", outDir, "--json", ...args]), {

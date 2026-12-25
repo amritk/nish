@@ -266,6 +266,12 @@ other Linux architecture's triple (`aarch64-unknown-linux-gnu` on x86-64,
 given its C library in `NISH_SYSROOT` and `ld.lld` on `PATH`:
 [Cross-compiling](cross-compiling.md).
 
+**`--lib static` or `--lib shared`** — makes `--link <file>` write a library
+for a C host, a `.a` or a `.so`/`.dylib`, that shows only the program's
+exported functions and the runtime's `nish_` entry points. It needs
+`--emit-header <file.h>` too, and exits 2 without it:
+[Building a library for C](building-a-library.md).
+
 **`--host <file.ts>`** — makes that file a host module: a TypeScript file
 of the page's whose exported functions a `--target wasm32` build imports
 from the page. Repeat it for each one; a root `package.json`'s

@@ -2312,6 +2312,29 @@ export const unsafeGetSetSections = () => {
       ran.status === 0 && ran.stdout === "44 -1 127 -25536 -1 127 -128 0 32767 -32768",
       shown(ran)
     )
+    // The hint names a way out that works: a guard never proves an `i8` or `i16`
+    // operation, and the same sum guarded and computed in `i32` compiles.
+    const hintDir = path.join(buildDir, "small_signed_prelude")
+    fs.rmSync(hintDir, { recursive: true, force: true })
+    fs.mkdirSync(hintDir, { recursive: true })
+    const guard = "  if (x < -60 || x > 60 || y < -60 || y > 60) {\n    return toI8(0)\n  }\n"
+    const build = (name, body) => {
+      const file = path.join(hintDir, `${name}.ts`)
+      fs.writeFileSync(file, `export const add = (a: i8, b: i8): i8 => {\n${body}}\n`)
+      // Not `spawnNish`: that passes `--allow-panics`, and the hint is the default build's.
+      return spawnSync(NISH, [file, "-o", path.join(hintDir, `${name}.ll`)], { encoding: "utf8" })
+    }
+    const inI8 = build("narrow", `  const x = a\n  const y = b\n${guard}  return x + y\n`)
+    const inI32 = build("wide", `  const x = toI32(a)\n  const y = toI32(b)\n${guard}  return toI8(x + y)\n`)
+    check(
+      "small_signed_prelude: a guarded i8 sum is refused with the hint to compute in i32, and the sum the hint describes compiles",
+      inI8.status === 1 &&
+        inI8.stderr.includes(
+          "no `i8` operation is ever proven, so compute in `i32`, from `i32` locals a guard bounds, and convert the result with `toI8`, which keeps its low bits"
+        ) &&
+        inI32.status === 0,
+      `${shown(inI8)}\n${shown(inI32)}`
+    )
   }
 }
 

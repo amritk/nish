@@ -167,8 +167,9 @@ operands, compute in `u32`/`u64` (the width's unsigned type), or write the
 operator's drop-in `nish:unsafe` form: `wrappingAdd(x, y)`, `wrappingSub(x, y)`,
 `wrappingMul(x, y)`, `x = wrappingAdd(x, y)` for an `op=`, `wrappingSub(0, x)`
 for a negation and `x = wrappingAdd(x, 1)` or `x = wrappingSub(x, 1)` for `++`
-and `--`. An `i8` or `i16` operator has no such form: its hint is to compute in
-`i32` and narrow the result.
+and `--`. An `i8` or `i16` operator is never proven, whatever bounds its
+operands, and has no such form: its hint is to compute in `i32`, from `i32`
+locals a guard bounds, and convert the result with `toI8` or `toI16`.
 
 A proven one is accepted, and so is every `wrapping*` call, which is defined to
 wrap and is not a site (`tests/cases/reject_deny_panics_overflow`,

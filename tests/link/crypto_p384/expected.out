@@ -40,15 +40,18 @@ PASS  a compressed prefix 0x02 is refused
 PASS  a hybrid prefix 0x06 is refused
 PASS  the identity's 0x00 is refused
 PASS  (0, 0) is refused
-wycheproof ecdsa_secp384r1_sha384: 504 cases, 194 valid verified, 310 invalid refused (235 by derSignatureRS384, 75 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
+PASS  DER r = 1, s = 1 is read
+PASS  an r of 00 01 is refused
+PASS  an s of 00 01 is refused
+wycheproof ecdsa_secp384r1_sha384: 504 cases, 194 valid verified, 310 invalid refused (235 by x509DerSignatureRSWidth, 75 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
 PASS  wycheproof sha384: every case answers what the file expects
 wycheproof ecdsa_secp384r1_sha384_p1363: 280 cases, 193 valid verified, 87 invalid refused (all 87 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
 PASS  wycheproof sha384_p1363: every case answers what the file expects
-wycheproof ecdsa_secp384r1_sha256: 472 cases, 162 valid verified, 310 invalid refused (234 by derSignatureRS384, 76 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
+wycheproof ecdsa_secp384r1_sha256: 472 cases, 162 valid verified, 310 invalid refused (234 by x509DerSignatureRSWidth, 76 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
 PASS  wycheproof sha256: every case answers what the file expects
-wycheproof ecdsa_secp384r1_sha512: 542 cases, 231 valid verified, 311 invalid refused (236 by derSignatureRS384, 75 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
+wycheproof ecdsa_secp384r1_sha512: 542 cases, 231 valid verified, 311 invalid refused (236 by x509DerSignatureRSWidth, 75 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
 PASS  wycheproof sha512: every case answers what the file expects
 wycheproof ecdsa_secp384r1_sha512_p1363: 318 cases, 230 valid verified, 88 invalid refused (all 88 by p384Verify), 0 acceptable (0 verified, 0 refused), 0 filtered out
 PASS  wycheproof sha512_p1363: every case answers what the file expects
 PASS  the hex helper round-trips
-p384: 48 passed, 0 failed, 0 skipped
+p384: 51 passed, 0 failed, 0 skipped
