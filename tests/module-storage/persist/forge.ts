@@ -1,9 +1,14 @@
 // WP55 root storage under a page that forges the kept graph (WH-10,
-// docs/security/wasm-host.md): tests/persist/drive.mjs, forge, finds the
-// root's cell by its magic word, rewrites a root slot, a pointer field or an
-// array's length and cap in linear memory, then calls `churn`, whose garbage
-// makes the keep after it compact. The trace must refuse each forgery with a
-// panic before it reads or rewrites a byte outside the arena.
+// docs/security/wasm-host.md), driven by tests/persist/drive.mjs, forge.
+// Over two memories, the wasm-host default (WP59), the arena is in the memory
+// the module keeps to itself: the driver finds no cell in the one it exports,
+// fills all of that with random bits between every pair of calls, and every
+// answer stays as it was. Built with `--memories 1`, the Safari fallback, the
+// driver finds the root's cell by its magic word, rewrites a root slot, a
+// pointer field or an array's length and cap in linear memory, then calls
+// `churn`, whose garbage makes the keep after it compact: the trace must
+// refuse each forgery with a panic before it reads or rewrites a byte outside
+// the arena.
 
 class Cell {
   magic: i32 = 0

@@ -442,9 +442,11 @@ of the typed-array names, is module storage**: a fixed array the module keeps
 between calls, laid out by the compiler and zero-filled before the first call,
 so no code runs to build it and the module still has no top-level code
 (`tests/cases/storage_module`, `docs/wp50-wasm-host.md` §5). It is the one
-place a module keeps state, and the place a page reads and writes a wasm
-module's memory in place ([Host modules](#host-modules-the-functions-a-page-supplies)).
-It is legal in every build, native included.
+place a module keeps state, and the state a page reads and writes with no call
+into the module: through a copy the loader keeps in step at each crossing, or
+in place under `--memories 1`
+([Host modules](#host-modules-the-functions-a-page-supplies)). It is legal in
+every build, native included.
 
 ```ts
 interface Body { x: f32; vx: f32; hits: u32; alive: boolean }
@@ -1269,10 +1271,11 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   whose symbol carries the package, may have any of these names
   (`tests/link/export_c_symbol_allowed`). `main` is the entry's alone
   (`tests/link/main_in_import`), and emitted as `@nish_main`.
-- **A wasm module's function is not named `memory`.** `wasm-ld` exports the
-  module's linear memory as `memory`, and `scripts/build.sh --profile wasm`
-  links with `--export-all` (`--profile wasm-host` with an export list of the
-  module's exported functions and `memory`), so in that module an exported
+- **A wasm module's function is not named `memory`.** The module exports its
+  linear memory as `memory` (the second one, where a `wasm-host` module has
+  two), and `scripts/build.sh --profile wasm` links with `--export-all`
+  (`--profile wasm-host` with an export list of the module's exported
+  functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
   `wasi` command module exports only `memory` and `_start`, so the function
@@ -7268,6 +7271,18 @@ from a host module**: a TypeScript file of the page's, named by `--host
 (`tests/host-import`, `docs/wp50-wasm-host.md` §3). An import from any other
 file is an ordinary Nish import.
 
+**A page module has two memories by default**
+([design note](https://github.com/amritk/nish/blob/main/docs/wp59-wasm-arena-memory.md)): under a `--target wasm32` compile
+and a `--profile wasm-host` link, without `--threads`. Memory 0 holds the
+arena, the stack and [module storage](#module-storage). The module does not
+export it, so no page reads or writes it. Memory 1 is exported as `memory` and
+holds a copy of module storage and the *exchange area*, through which every
+string and array crosses, and every buffer window that is not in module
+storage. `--memories 1`, given to both `nish` and `scripts/build.sh`, builds
+the module with one memory, exported whole, for an engine that cannot run two.
+A `--threads` module has one, and `--profile wasm` links only a module
+compiled for one. What the page sees in each case is stated below.
+
 ```ts
 // host.ts, the page's
 import type { f64, u32 } from "nish";
@@ -7298,9 +7313,10 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   crosses only as a buffer window, below.
 - **A `string` argument is its UTF-8 bytes, lent for the call.** It lowers to
   two wasm values, the address of the string's bytes and their count, read
-  from the string's own header, so nothing is copied on the module's side;
-  the loader's wrapper decodes them with `TextDecoder` into a JS string before
-  the page's function runs, and an invalid sequence becomes U+FFFD. The
+  from the string's own header. With two memories the module copies the bytes
+  into the exchange area and passes that address; with `--memories 1` nothing
+  is copied on the module's side. The loader's wrapper decodes them with
+  `TextDecoder` into a JS string before the page's function runs, and an invalid sequence becomes U+FFFD. The
   string may be a literal, a concatenation or a template; one the module
   built lives in the export's arena, which is released after the export
   returns (`tests/cases/host_import_string`; `tests/run.js`, section
@@ -7353,7 +7369,8 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
   is a buffer window as below, so `gfxPresentPixels` lends the caller's array
-  to the page with no copy. In a build no page instantiates, a native one or
+  to the page as any window is lent: a copy with two memories, the array itself
+  with `--memories 1`. In a build no page instantiates, a native one or
   `--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
   linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
   does. A call to it is no `ffi` call: it only takes the caller's pixels for
@@ -7375,9 +7392,11 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   ```
 
 **An array crosses as a buffer window: the array, then `at: u32, n: u32`**
-(`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The host lends the page
-the elements `[at, at + n)` of the array the program passes, in place, with no
-copy:
+(`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The program lends the
+page the elements `[at, at + n)` of the array it passes, for the length of the
+call. With two memories the page gets a copy of them in `memory`, and what it
+writes there is copied back when the host function returns; with
+`--memories 1` it gets the elements in place, with no copy:
 
 ```ts
 // host.ts, the page's
@@ -7413,30 +7432,42 @@ export const tick = (): void => { doubleF32(DATA, 16, 8) }
   and emits no check. A window of module storage always keeps the check,
   even `0, toU32(DATA.length)`: the range pass proves facts about locals,
   not about storage.
-- **What the page gets is a view of all of memory and an index.** The
-  loader's adapter passes a whole-memory view of the element type, the
-  array's first element plus `at` as the index, and `n`, so the host
-  function's `xs[at]` is the program's `DATA[at]`. A page that indexes outside
-  `[at, at + n)` reaches the rest of the module: the page is trusted, and it
-  reads only its window ([security record](../../security/wasm-host.md)).
+- **What the page gets is a view of all of `memory` and an index.** The
+  loader's adapter passes a view of the element type over the whole exported
+  memory, the index in it of the window's first element, and `n`. That index
+  is not the `at` the program passed, but the host function's `xs[at]` is the
+  program's `DATA[at]`. With two memories the window is a copy, made before
+  the host function runs and copied back after it, so the page does not keep
+  the view. An index outside `[at, at + n)` then reaches the copies of module
+  storage and the values that are crossing, never the arena, the stack or the
+  storage itself; with `--memories 1` it reaches the rest of the module.
+  Either way the page is trusted, and reads and writes only its window
+  ([security record](../../security/wasm-host.md)).
 - **Module storage lends to a window** like any array of a lending element,
   and so does a local array. A record storage does not.
 
-**Module storage is the page's view of the module.** Under
+**Module storage is the page's view of the module.** With two memories the
+page reads and writes a copy of it in `memory`, which the loader keeps in step
+at each crossing. The module's writes reach the page when an export returns or
+throws, or when the module calls a host function. The page's writes reach the
+module when the page next calls an export, or when the host function that made
+them returns. With `--memories 1` both sides share the storage itself. Under
 `--profile wasm-host` the link exports each storage's data, and `--emit-dts`
 types what the loader builds from it:
 
 - **`layout`**, a `Layout` with one entry per storage, keyed by its name (by
   its symbol when two modules export the same name):
   `{ at, length, stride, fields? }`, where `at` is the byte address in
-  `memory`, `stride` the element's size, and `fields` each record field's
+  `memory` (of the copy, with two memories, which sits at the storage's own
+  offset), `stride` the element's size, and `fields` each record field's
   byte offset within the element. `length`, `stride` and each offset are
   literal types in the `.d.ts`, so a page that hard-codes one, or reads a
   field the module does not have, fails `tsc` once the layout changes. `at`
   is read from the instance at load and never moves. A record field is read
-  through the whole-memory view of its width:
+  through the view of `memory` of its width:
   `views().f32[(layout.bodies.at + i * layout.bodies.stride + layout.bodies.fields.x) >> 2]`.
-- **`views()`**, the whole memory as `buffer` and as each typed array (`u8`,
+- **`views()`**, the whole of the exported `memory` as `buffer` and as each
+  typed array (`u8`,
   `i8`, `u16`, `i16`, `u32`, `i32`, `f32`, `f64`, `i64`, `u64`), and
   `storage.<key>`, a typed view of each scalar storage (a `boolean` one as
   `Uint8Array`, an enum or range as `Int32Array`, a `HostHandle` as
@@ -7451,7 +7482,7 @@ program with [module storage](#module-storage) or a
 `NishPanic`, the dead module, `NishReentry` (below), and the `onPanic` and
 `sites` options of `load` and `loadSync` are for such a program only;
 `loadSync` itself is in every loader.
-Any other program gets the `.wasm`, loader and `.d.ts` it got before: a panic
+Any other program gets a loader and a `.d.ts` without them: a panic
 is a bare `RuntimeError` trap, the module stays usable, and its next call
 runs. The module of such a program imports one function
 from module `nish`, `panic`, and every runtime panic calls it with its kind
@@ -7467,7 +7498,9 @@ exception:
   module that died some other way) and `site`, the panic site's number
   (-1 for none). An array's `xs.slice` out of range throws with `kind`
   `panic`, not `slice`: its check is `std/array.ts`'s own `panic(...)`,
-  though the message reads as string `slice`'s does.
+  though the message reads as string `slice`'s does. With two memories a
+  `panic(…)`'s words are cut at 4 KiB, before any character that would be
+  split.
 - **Before it throws, the loader calls `onPanic`.** `load(bytes, { onPanic,
   sites })` takes the reporter; the default, `reportPanic` from `nish/page`,
   writes `nish: <message>` to `console.error`, as a native program writes it
@@ -7481,11 +7514,13 @@ exception:
   imports nothing and each panic is a bare trap, with no message and no
   site; the same loader still marks the module dead on it, so later calls
   throw as above.
-- **A panic ends the module.** Its memory survives, as it was, for a page
-  that reads it, but every later call throws `NishPanic`
-  (`the module is dead: …`) before the module runs. An exception a host
-  import throws out of a call ends the module the same way, since the call it
-  interrupted never finished.
+- **A panic ends the module.** `memory` survives for a page that reads it:
+  with two memories, the copy of module storage, brought up to date as the
+  call ends, while the arena and the stack stay out of reach; with
+  `--memories 1`, the whole of the module's memory as it was. Every later
+  call throws `NishPanic` (`the module is dead: …`) before the module runs. An
+  exception a host import throws out of a call ends the module the same way,
+  since the call it interrupted never finished.
 - **A bad argument does not end it.** The loader checks every argument's
   shape before the module runs: a number of the wrong type or range, a
   `Result` that is not an object with a boolean `ok` and a payload of its arm's

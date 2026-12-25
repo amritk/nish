@@ -467,10 +467,13 @@ boundary: it is arena memory the next call may recycle.
 
 **A wasm export's `string` result is a JS string; a `string` parameter is
 not bridged** (`docs/wp50-wasm-host.md` §7). The loader decodes the result's
-UTF-8 bytes with `TextDecoder` straight out of the arena, before it releases
-the call's mark, so the page never holds module memory; an invalid sequence
-becomes U+FFFD. An export that takes a `string` is left out of the `.d.ts`
-and the loader with
+UTF-8 bytes with `TextDecoder` before it releases the call's mark, so the page
+never holds module memory; an invalid sequence becomes U+FFFD. With two
+memories, the default for a page module
+([Host modules](declarations.md#host-modules-the-functions-a-page-supplies)), it decodes the
+copy the module makes in the exchange area; with `--memories 1`, the string
+itself, straight out of the arena. An export that takes a `string` is left out
+of the `.d.ts` and the loader with
 `` argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`) ``:
 the page writes the text into a `u8[]` module storage and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
