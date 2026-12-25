@@ -91,7 +91,7 @@ export class PortabilityFinding {
  * - `parents` finds a node's parent, which the tree itself does not carry.
  * - `sig` and `body` are the function being walked and its body, which is
  *   the root to scan when a row needs what happens before or after a node.
- * - `bound` holds each of `toI32`, `toU8`, `toU16` and `toU32` that the
+ * - `bound` holds each of `toI32`, `toI8`, `toI16`, `toU8`, `toU16` and `toU32` that the
  *   module names as anything but the builtin (`boundConversionNames`), where
  *   a review edit that writes the name would call the module's own.
  */

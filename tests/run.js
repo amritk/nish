@@ -42,8 +42,8 @@ import {
   delegate,
   irDelegated,
   linkShard,
-  linkTests,
   only,
+  pickedLinkTests,
   sectionShard,
   shardJob,
   summarise,
@@ -178,7 +178,8 @@ import {
   arrowCorpusSections,
   gatheredGuardSections,
 } from "./suite/selfhost.js"
-import { ciScopeSections, workflowPermissionsSections } from "./suite/ci.js"
+import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
+import { markStartUpOver } from "./suite/sections.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -186,6 +187,7 @@ import {
   playgroundSections,
 } from "./suite/docs.js"
 
+markStartUpOver()
 await fileSections()
 await termSections()
 await netTcpSections()
@@ -202,7 +204,7 @@ rejectConstRefusedInitializerSections()
 await diagnosticsSections()
 await memAwfySections()
 portabilitySections()
-const linkDealtAway = linkTests.filter((name) => (!only || name.includes(only)) && linkShard(name) !== SHARD)
+const linkDealtAway = pickedLinkTests.filter((name) => linkShard(name) !== SHARD)
 await poolLinkSelectedSections()
 await selfHostingSections()
 
@@ -268,6 +270,7 @@ if (SHARD > 1) {
   summarise()
 }
 await ciScopeSections()
+sectionReadsSections()
 classPrivateSections()
 await workflowPermissionsSections()
 stdRelativeImportSections()

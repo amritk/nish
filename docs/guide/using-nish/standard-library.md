@@ -3414,8 +3414,8 @@ page of its own, [Native UI](ui.md). [`nish/ui/app`](#nishuiapp) gives it the wi
 
 Runs a `nish/ui/node` tree in a window, on `nish/gfx`'s frame loop: a `UiApp`
 asks for a frame at the first change, so a program that waits for events sleeps
-until there is one. Your program draws the nodes in its `painter`. See
-[A tree in a window](ui.md#a-tree-in-a-window).
+until there is one. It draws the nodes too, unless your program sets a `painter`
+to do that. See [A tree in a window](ui.md#a-tree-in-a-window).
 
 ## `nish/ui/layout`
 
@@ -3423,6 +3423,14 @@ Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
 `basis`, wrapping, alignment, margins and limits. `ui.dirty.frame()` runs it, and
 a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
 [Native UI](ui.md#where-each-box-goes).
+
+## `nish/ui/paint`, `nish/ui/paint-cpu` and `nish/ui/display-list`
+
+The picture of that tree, which is what a `UiApp` with no `painter` shows. A
+`Paint` makes a `DisplayList` of what the nodes draw and works out which parts
+changed, and a `CpuPainter` draws the list into memory, with no window. A list
+can also hold round corners, gradients, shadows, arcs, images and clips of your
+own. See [Drawing a tree](ui.md#drawing-a-tree).
 
 ## `nish/credential`
 

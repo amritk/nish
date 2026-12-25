@@ -146,7 +146,7 @@ class UiNode
 | `readonly children: UiNode[]` | The nodes in this one, in order. |
 | `click: Handler \| null` | The handler `onClick` set. |
 | `error: UiError` | Why the first setter that was refused was. |
-| `fill: i32` | The colour behind the content. |
+| `fill: i32` | The colour behind the content. Below 0, what is under the node shows there. |
 | `fontPx: i32` | The font size. |
 | `gapPx: i32` | What `gap` was last given. |
 | `heightPx: i32` | The height that was set, or -1 when it is a percentage or as high as the content. |
@@ -161,7 +161,7 @@ class UiNode
 | `widthPx: i32` | The width that was set, or -1 when it is a percentage or as wide as the content. |
 | `absolute(): UiNode` | Takes the node out of its line. Its siblings do as if it were not there, and `left`, `top`, `right` and `bottom` place it from the edges of the parent. |
 | `aspectRatio(v: f64): UiNode` | Sets the width for each pixel of height, for when only one of the two is known. |
-| `background(v: i32): UiNode` | Sets the colour behind the content. |
+| `background(v: i32): UiNode` | Sets the colour behind the content, padding and border. |
 | `basis(v: i32): UiNode` | Sets the size along the line that `grow` and `shrink` start from. |
 | `basisAuto(): UiNode` | Starts from the width, or from the height in a column. This is how a node starts. |
 | `basisPct(p: f64): UiNode` | Sets the size along the line that `grow` and `shrink` start from as a share of the parent's content. |

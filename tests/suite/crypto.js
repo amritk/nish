@@ -35,6 +35,7 @@ import {
   shown,
   skip,
   spawnNish,
+  picks,
 } from "./harness.js"
 
 export const cryptoBenchSections = async () => {
@@ -2848,6 +2849,9 @@ export const cryptoChecksSections = () => {
 }
 
 export const cryptoX509RandomWasmSections = () => {
+  if (!picks("cryptoX509RandomWasm")) {
+    return
+  }
   // X509-6: `nish/crypto/x509-random` draws from `crypto.getRandomValues`, so
   // `tests/link/crypto_x509_random_wasm` (a wasm32 build importing it) is refused
   // by the link loop above. This is the other half: `nish/crypto/x509` alone
@@ -2869,6 +2873,9 @@ export const cryptoX509RandomWasmSections = () => {
 }
 
 export const cryptoPkiSections = () => {
+  if (!picks("cryptoPki")) {
+    return
+  }
   // `nish/crypto/pki` reads no file, so a wasm32 build that imports it without
   // `nish/crypto/pki-roots` compiles: a TLS client there brings its own roots.
   if (!only || "crypto_pki".includes(only)) {
@@ -2887,6 +2894,9 @@ export const cryptoPkiSections = () => {
 }
 
 export const cryptoPkiPublicSuffixSections = () => {
+  if (!picks("cryptoPkiPublicSuffix")) {
+    return
+  }
   // --- the Public Suffix List behind nish/crypto/pki (PKI-28) ---
   // `--check` reads the module and the clock, never the network. The rest runs on
   // copies in a temporary directory, so no check here writes to the tree.
@@ -2992,6 +3002,9 @@ github.io
 }
 
 export const ctAsmConstantTimeSections = async () => {
+  if (!picks("ctAsmConstantTime")) {
+    return
+  }
   // The std/crypto modules themselves, not copies of them (CT-23 in
   // docs/security/ct-verification.md): each is compiled by the compiler under test
   // and every function it defines is read, or named with why it is not
@@ -3014,6 +3027,9 @@ export const ctAsmConstantTimeSections = async () => {
 }
 
 export const cryptoDitSections = () => {
+  if (!picks("cryptoDit")) {
+    return
+  }
   const DIT_CROSS = ["--target=aarch64-linux-gnu", "-static", "-fuse-ld=lld"]
   const DIT_EMULATOR = "qemu-aarch64"
   /**
