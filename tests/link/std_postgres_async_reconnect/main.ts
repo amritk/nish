@@ -1,6 +1,6 @@
 // A program that reconnects a `PgAsyncPool` from one loop in `main` holds its
 // resident set flat, whether each connect works, is refused or fails its
-// handshake (PG-35, #1325). `pgAsyncConnect` runs in its caller, so what it
+// handshake (PG-50, #1325). `pgAsyncConnect` runs in its caller, so what it
 // allocated for each handshake used to stay until `main` returned: `Arena.used()`
 // does not count it, so this reads the resident set the kernel counts, past a
 // warm-up and again after `RUNS` more connects, on each path:
@@ -10,10 +10,14 @@
 //             answers an ErrorResponse, so the connection dies mid-handshake
 //   trust     the server accepts, and the connection is released with
 //             `reusable` false, so the next pass connects again
-//   scram     the same after a whole SCRAM-SHA-256 exchange
+//   scram     the same after a whole SCRAM-SHA-256 exchange, of two iterations
+//             and a password longer than SHA-256's block, which HMAC hashes
+//             first; the server answers it with `nish/crypto/scram`
 //
-// Each path may grow by `SLACK` KiB, a tenth of what a handshake that is kept
-// costs over `RUNS` passes. The resident set is read from /proc, so off Linux
+// `answered` counts the connections whose server got to its last message, so
+// `fails` is a handshake the server refused and not a socket that never opened.
+// Each path may grow by `SLACK` KiB, a thirtieth of what `RUNS` handshakes that
+// are kept cost (about 10 KiB each). The resident set is read from /proc, so off Linux
 // the paths run and the same lines are printed, without a measurement.
 import { readable, spawn } from "nish:async"
 import { netClose, netLocalPort, tcpAccept, tcpListen } from "nish:net"
@@ -35,6 +39,16 @@ const FAILS: i32 = 1
 const TRUST: i32 = 2
 const SCRAM: i32 = 3
 const PATHS: i32 = 4
+
+/** The SCRAM iteration count the server asks for. */
+const ITERATIONS: i32 = 2
+/** 70 bytes, past SHA-256's block of 64. */
+const PASSWORD: string = "a password of seventy bytes, which HMAC-SHA-256 has to hash before use"
+
+/** How many connections one path's server answered to the end. */
+class Tally {
+  answered: i32 = 0
+}
 
 declare function open(path: string, flags: i32): i32
 declare function read(fd: i32, buf: u8[], n: u64): i64
@@ -83,13 +97,13 @@ const authentication = (o: Out, code: i32, text: string): void => {
   o.finish()
 }
 
-/** The whole SCRAM-SHA-256 exchange for the password `pw`, up to AuthenticationOk; false when the peer left. */
+/** The whole SCRAM-SHA-256 exchange for `PASSWORD`, up to AuthenticationOk; false when the peer left. */
 async function scram(fd: i32, w: Wire, o: Out): Promise<boolean> {
   // `n,,n=,r=<nonce>` follows the mechanism's 14 bytes and a 4-byte length.
   const bare: string = String.fromBytes(w.buf, w.body + 14 + 4 + 3, w.stop)
   const both: string = `${bare.substring(5)}server`
   const salt: u8[] = bytesOf("0123456789abcdef")
-  const first: string = `r=${both},s=${base64StdPadEncode(salt)},i=1`
+  const first: string = `r=${both},s=${base64StdPadEncode(salt)},i=${ITERATIONS}`
   authentication(o, 11, first)
   const sent: boolean = await flush(fd, o)
   if (!sent) {
@@ -99,8 +113,8 @@ async function scram(fd: i32, w: Wire, o: Out): Promise<boolean> {
   if (typed !== 112) {
     return false
   }
-  const password = secret(bytesOf("pw"))
-  const salted = scramSha256SaltedPassword(password, salt, 1)
+  const password = secret(bytesOf(PASSWORD))
+  const salted = scramSha256SaltedPassword(password, salt, ITERATIONS)
   wipe(password)
   if (salted === null) {
     return false
@@ -112,7 +126,7 @@ async function scram(fd: i32, w: Wire, o: Out): Promise<boolean> {
 }
 
 /** Accepts one connection on `listen`, answers its startup the way `path` says, and waits for the peer to leave. */
-async function serve(listen: i32, path: i32): Promise<void> {
+async function serve(listen: i32, path: i32, tally: Tally): Promise<void> {
   const peer: u8[] = new Array<u8>(32)
   let fd: i32 = tcpAccept(listen, peer)
   while (fd === -11) {
@@ -158,7 +172,8 @@ async function serve(listen: i32, path: i32): Promise<void> {
     o.ready(73)
   }
   if (ready) {
-    await flush(fd, o)
+    const sent: boolean = await flush(fd, o)
+    tally.answered += sent ? 1 : 0
     await nextMessage(fd, w, true)
   }
   netClose(fd)
@@ -180,10 +195,11 @@ export async function main(): Promise<i32> {
   const config = new PgConfig()
   config.user = "app"
   config.minIterations = 1
-  const password = secret(bytesOf("pw"))
+  const password = secret(bytesOf(PASSWORD))
   const pool = new PgAsyncPool(1)
   let flat: boolean = true
   for (let path: i32 = 0; path < PATHS; path++) {
+    const tally = new Tally()
     let connected: i32 = 0
     let before: i64 = 0
     for (let i: i32 = 0; i < WARM + RUNS; i++) {
@@ -191,7 +207,7 @@ export async function main(): Promise<i32> {
         before = rssKib()
       }
       if (path !== REFUSED) {
-        spawn(serve(listen, path))
+        spawn(serve(listen, path, tally))
       }
       const live: i32 = await pgAsyncConnect(pool, config, password, path === REFUSED ? shut : open)
       if (live > 0) {
@@ -207,7 +223,9 @@ export async function main(): Promise<i32> {
       console.error(`${nameOf(path)}: ${grew} KiB over ${RUNS} connects`)
     }
     const held: boolean = before >= 0 && grew < SLACK
-    console.log(`${nameOf(path)}: ${connected} of ${WARM + RUNS} connected, resident set flat: ${held}`)
+    console.log(
+      `${nameOf(path)}: ${WARM + RUNS} dialled, ${tally.answered} answered, ${connected} connected, resident set flat: ${held}`
+    )
     flat = flat && held
   }
   wipe(password)

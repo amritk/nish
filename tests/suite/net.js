@@ -3864,6 +3864,63 @@ export const netStartupSections = () => {
         )
       }
     }
+
+    // A pool's handshakes compute in memory the pool keeps, so key material left
+    // behind would last as long as the pool. `roots` are the functions that wipe
+    // it and how many volatile stores each must reach after `opt -O2`, a callee
+    // counted once for each call: a wipe removed or weakened, here or by the
+    // optimiser, lowers a count, and one added raises it.
+    if (!only || "std_postgres_async".includes(only)) {
+      if (has("opt")) {
+        const dir = path.join(buildDir, "link", "std_postgres_async.wipes")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        const program = path.join(linkDir, "std_postgres_async_reconnect", "main.ts")
+        const emitted = spawnNish(withAllowPanics(NISH, [program, "-o", dir + path.sep]), {
+          cwd: root,
+          encoding: "utf8",
+        })
+        const bodies = new Map()
+        let failure = emitted.status === 0 ? "" : shown(emitted)
+        for (const module of failure === "" ? ["postgres.ll", "postgres-async.ll"] : []) {
+          const optimised = spawnSync(
+            "opt",
+            ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", path.join(dir, module)],
+            { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+          )
+          failure += optimised.status === 0 ? "" : optimised.stderr
+          for (const m of optimised.stdout.matchAll(/^define [^\n]*?@"?([\w.$]+)"?\([\s\S]*?\n\}/gm)) {
+            bodies.set(m[1], m[0])
+          }
+        }
+        // None of these functions recurses.
+        const wipesUnder = (symbol) => {
+          const body = bodies.get(symbol) ?? ""
+          let count = (body.match(/call void @llvm\.memset[^\n]*i1 true\)|call void @nish_wipe\(/g) ?? [])
+            .length
+          for (const m of body.matchAll(/call [^\n]*?@"?(nish\.(?:Pg|pg)[\w.$]+)"?\(/g)) {
+            count += wipesUnder(m[1])
+          }
+          return count
+        }
+        const roots = [
+          ["nish.PgScramScratch.prove", 17],
+          ["nish.PgHandshake.step", 20],
+          ["nish.pgAsyncConnect.resume", 24],
+        ]
+        const wrong = roots.filter(([symbol, want]) => wipesUnder(symbol) !== want)
+        check(
+          "std_postgres_async: the wipes survive opt -O2 (the hashers, the keys, the pads, the proof, the signature and the nonce)",
+          failure === "" && wrong.length === 0,
+          failure ||
+            wrong
+              .map(([symbol, want]) => `${symbol}: ${wipesUnder(symbol)} volatile wipes, want ${want}`)
+              .join("\n")
+        )
+      } else {
+        skip("std_postgres_async: no opt to show the wipes survive -O2")
+      }
+    }
   }
 }
 

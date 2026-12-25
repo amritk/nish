@@ -6002,6 +6002,7 @@
     "std_postgres_async_double_release_panic": 3.2,
     "std_postgres_async_flat": 3.3,
     "std_postgres_async_pipeline": 4.3,
+    "std_postgres_async_reconnect": 3.5,
     "std_postgres_async_release_closed_panic": 3.3,
     "std_postgres_async_release_panic": 3.3,
     "std_postgres_async_seat_statement_panic": 3.4,
