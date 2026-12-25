@@ -360,9 +360,9 @@ Every PR body names the closest existing project it knows of and says function b
 | S10 | after S3 | S3, S4 |
 | S11 | after the rest except S10 | S2, S4–S9 |
 
-**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/guide/using-nish/game-sound.md`, `docs/guide/using-nish/standard-library.md`, `bench/run.mjs`, `bench/instructions.json`, `docs/BENCHMARKS.md`, `tests/run.js`, `tests/nish-cmp/` (`DECLARED`), `tests/runner-costs.json`, `tests/shard-costs.json`, `scripts/old-idioms.txt`, `docs/wp48-layout-survey.txt`, `scripts/ci-scope.mjs`.
+**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `scalar.config.json`, `docs/guide/using-nish/game-sound.md`, `docs/guide/using-nish/standard-library.md`, `bench/run.mjs`, `bench/instructions.json`, `docs/BENCHMARKS.md`, `bench/README.md`, `tests/suite/*.js` (the suite was split out of `tests/run.js`, which takes no new checks), `tests/gfx.js`, `tests/nish-cmp/*.js` (one new file for each change), `tests/section-reads.json` (rows refreshed by `npm run section-reads -- <key>`), `docs/guide/index.md`, `docs/README.md`, `THIRD_PARTY_NOTICES.md`, `tests/runner-costs.json`, `tests/shard-costs.json`, `scripts/old-idioms.txt`, `docs/wp48-layout-survey.txt`, `scripts/ci-scope.mjs`.
 
-**Generated, never edited by hand, rebuilt by any stage:** `tests/self/goldens/checked/**`, `docs/reference/**`, `docs/site/break/**`, `examples/break-web/help.ts`, `demos/manifest.json`.
+**Generated, never edited by hand, rebuilt by any stage:** `tests/self/goldens/checked/**`, `docs/reference/**`, `docs/site/break/**`, `examples/break-web/help.ts`, `demos/**`.
 
 Every stage that adds a `nish/sound` module registers it in the shared lists above, adds its guide section, and reaches the module from a counted bench, so `bench/instructions-exempt.txt` needs no line for it.
 
@@ -385,7 +385,7 @@ Tests measure rather than compare by ear: pitch within 1 cent, noise slope withi
 
 ## WP112 S2 — a live stereo stream, on the desktop and in the browser
 
-**Owns:** `std/gfx/stream.ts`, `std/gfx/stream.wasm32.ts`, `std/gfx/audio.ts`, `runtime/gfx/nish-gfx.c`, `runtime/page-gfx-stream.*`, `runtime/page-gfx.*`, `runtime/page-gfx-audio.*`, `scripts/page-sizes.mjs`, `scripts/security-scope.mjs`, `package.json`, `examples/gfx/demos/build.mjs`, `examples/break-web/build.mjs`, `tests/gfx/checks/stream.js`, `tests/gfx/checks/audio.js`, `tests/gfx/checks/page-files.js`, `tests/gfx/stream*`, `tests/gfx/audio-page.mjs`, `tests/link/gfx_stream/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `docs/security/gfx.md`, `docs/security/README.md`, `docs/guide/using-nish/gfx-games.md`, `docs/guide/using-nish/browser-games.md`, `bench/instructions-exempt.txt`
+**Owns:** `std/gfx/stream.ts`, `std/gfx/stream.wasm32.ts`, `std/gfx/audio.ts`, `runtime/gfx/nish-gfx.c`, `runtime/page-gfx-stream.*`, `runtime/page-gfx.*`, `runtime/page-gfx-audio.*`, `scripts/page-sizes.mjs`, `scripts/security-scope.mjs`, `package.json`, `examples/gfx/demos/build.mjs`, `examples/break-web/build.mjs`, `tests/gfx/checks/stream.js`, `tests/gfx/checks/audio.js`, `tests/gfx/checks/page-files.js`, `tests/gfx/stream*`, `tests/gfx/audio-page.mjs`, `tests/link/gfx_stream/**`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`, `docs/security/gfx.md`, `docs/security/README.md`, `docs/guide/using-nish/gfx-games.md`, `docs/guide/using-nish/browser-games.md`, `bench/instructions-exempt.txt`, `runtime/gfx/README.md`, `tests/suite/bench.js` (the `EXEMPT_LINES` constant only)
 
 Interface: `gfxStreamNeeds()` says how many frames to make this turn, `gfxStreamPush(samples, frames)` hands them over, and `gfxStreamLead()` and `gfxStreamUnderruns()` report.
 
@@ -393,7 +393,7 @@ Interface: `gfxStreamNeeds()` says how many frames to make this turn, `gfxStream
 - **Browser.** The twin writes blocks to storage named `GFX_STREAM`. `audioFor` in [runtime/page-gfx.mjs](../../runtime/page-gfx.mjs), which already loads the audio file only when the module keeps `GFX_AUDIO`, also loads `page-gfx-stream.mjs` when it keeps `GFX_STREAM`. That file copies blocks into pooled `AudioBuffer`s and starts each on the exact frame the last one ends. It is not a `PARTS` entry: parts load before the audio exists and are handed no context. The code that makes the context, master gain and limiter becomes an export of `page-gfx-audio.mjs`, used by both, so a game with a stream and no one-shot works too. `audioFor`'s answer runs both in `unlock`, `play` and `close`.
 - **Lead.** Starts at 20–33 ms, grows when it runs dry, stops at 100 ms. Running dry gives silence and adds one to the counter.
 - **`gfxAddSound32`** takes `readonly f32[]`, so a library sound becomes a one-shot without a copy to `f64`.
-- `std/gfx/stream.ts` needs a device, so it takes a reasoned line in `bench/instructions-exempt.txt` and moves `EXEMPT_LINES` in `tests/run.js`, as `std/gfx/audio.ts` did. The page file joins the size ceilings, `PAGE` lists, exports and `ci-scope` lanes where `page-gfx-audio.mjs` already appears; grep for that name to find them all.
+- `std/gfx/stream.ts` needs a device, so it takes a reasoned line in `bench/instructions-exempt.txt` and moves `EXEMPT_LINES` in `tests/suite/bench.js`, as `std/gfx/audio.ts` did. The page file joins the size ceilings, `PAGE` lists, exports and `ci-scope` lanes where `page-gfx-audio.mjs` already appears; grep for that name to find them all.
 
 The dummy driver keeps nothing and the SDL build has no disk driver, so the desktop samples are read by a small harness, `tests/gfx/stream-capture.c`. It includes `nish-gfx.c`, unbinds the stream from the device and pulls the samples out with `SDL_GetAudioStreamData`. The shim gains no test hook. Level through the limit is read with the existing `nishgfx_audio_peak`.
 
