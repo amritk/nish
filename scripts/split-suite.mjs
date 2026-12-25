@@ -46,6 +46,7 @@ const AREAS = {
       "fs.mkdirSync(buildDir)",
       "fs.rmSync(suiteCache)",
       "process.env.XDG_CACHE_HOME",
+      "delete process.env.NISH_SKIP_REPORT",
       "RETIRED.length > 0",
       "SHARDS < 1 || SHARD < 1 || SHARD > SHARDS",
       "seed.error !== undefined",
@@ -330,6 +331,7 @@ const AREAS = {
     about: "CI: which jobs a change runs, how the shards are dealt, and the workflow files.",
     blocks: [
       "ci-scope",
+      "ci-receipt",
       "verify-memo",
       "split-suite",
       "link-results",
