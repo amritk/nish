@@ -27,8 +27,8 @@ does not name, entry by entry, for the one directory the root resolves the packa
 name to, and a key the reader does not know is refused
 rather than skipped. The run cache key holds the link set, each source's
 bytes and every file `clang -M` lists for the compile of that source, so a
-changed source, or anything it `#include`s, links again. Each property PL-1
-to PL-6 names the tests that pin it; a claim with no test beside it is stated
+changed source, or anything it `#include`s, links again. Each property, PL-1
+to PL-6 and PL-11 and PL-12, names the tests that pin it; a claim with no test beside it is stated
 from the code alone. Two findings were fixed before merge (PL-F1 and PL-F2,
 Low), and one after it (PL-F3, Medium). Five limits are accepted: PL-7 (the C runs with every power the
 program has), PL-8 (`-l` takes whatever the linker finds), PL-9 (a
