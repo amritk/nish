@@ -89,53 +89,21 @@ export const gfxSections = () => {
   }
 }
 
-export const gfxMat4AllocSections = () => {
-  // --- nish/gfx/mat4: no function allocates ---
-  // std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
-  // reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
-  // must be an LLVM intrinsic or a function the module itself defines, so a call
-  // into the runtime (an allocation is one) fails it, by name.
-  if (!only || "gfx_mat4_alloc".includes(only)) {
-    const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
-    fs.rmSync(dir, { recursive: true, force: true })
-    const built = spawnNish(
-      [path.join(root, "tests", "link", "gfx_mat4", "main.ts"), "--deny-panics", "-o", dir],
-      {
-        cwd: root,
-        encoding: "utf8",
-      }
-    )
-    const ll = path.join(dir, "mat4.ll")
-    const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
-    const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
-    const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
-    const outside = called.filter((name) => !name.startsWith("llvm.") && !defined.has(name))
-    const exported = ["Identity", "Perspective", "LookAt", "Multiply", "Translate", "Scale", "RotateY"]
-    const missing = exported.filter((name) => !defined.has(`nish.mat4${name}`))
-    check(
-      "nish/gfx/mat4: no function allocates",
-      ir !== "" && missing.length === 0 && called.length > 0 && outside.length === 0,
-      ir === ""
-        ? shown(built)
-        : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
-    )
-  }
-}
-
-export const uiThereAreBindingsSections = () => {
-  // --- WP92 S3: std/ui/node and std/ui/dirty ---
-  // Each `tests/cases/ui_app_*/`, `ui_bind_*/` and `ui_scenario_*/` is one program, a directory
+export const uiProgramsSections = () => {
+  // --- WP92 S3, S4 and S6: std/ui/node, std/ui/dirty, std/ui/app and std/ui/layout ---
+  // Each `tests/cases/ui_app_*/`, `ui_bind_*/`, `ui_layout_*/` and `ui_scenario_*/` is one program, a directory
   // because it imports `nish/ui/node`. The entry's IR is pinned as `expected.ll`,
   // every module it brings in is given to llvm-as, and it prints the same in both
   // number modes, because a setter takes i32 pixels whatever a bare literal is.
-  {
+  if (dealtHere("uiPrograms")) {
     const programs = fs
       .readdirSync(casesDir)
       .filter(
-        (name) => /^ui_(app|bind|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts"))
+        (name) =>
+          /^ui_(app|bind|layout|scenario)_/.test(name) && fs.existsSync(path.join(casesDir, name, "main.ts"))
       )
       .filter((name) => !only || name.includes(only))
-    if (!only || "ui_app_ ui_bind_ ui_scenario_".includes(only)) {
+    if (!only || "ui_app_ ui_bind_ ui_layout_ ui_scenario_".includes(only)) {
       check("ui: there are bindings and scenarios to run", programs.length > 0, `none under ${casesDir}`)
     }
     for (const name of programs) {
@@ -217,6 +185,39 @@ export const uiThereAreBindingsSections = () => {
         )
       }
     }
+  }
+}
+
+export const gfxMat4AllocSections = () => {
+  // --- nish/gfx/mat4: no function allocates ---
+  // std/gfx/mat4.ts says its seven functions allocate nothing on any path. This
+  // reads the module's IR as tests/link/gfx_mat4 compiles it: every `call` there
+  // must be an LLVM intrinsic or a function the module itself defines, so a call
+  // into the runtime (an allocation is one) fails it, by name.
+  if (!only || "gfx_mat4_alloc".includes(only)) {
+    const dir = path.join(buildDir, "gfx_mat4_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "gfx_mat4", "main.ts"), "--deny-panics", "-o", dir],
+      {
+        cwd: root,
+        encoding: "utf8",
+      }
+    )
+    const ll = path.join(dir, "mat4.ll")
+    const ir = built.status === 0 && fs.existsSync(ll) ? fs.readFileSync(ll, "utf8") : ""
+    const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
+    const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
+    const outside = called.filter((name) => !name.startsWith("llvm.") && !defined.has(name))
+    const exported = ["Identity", "Perspective", "LookAt", "Multiply", "Translate", "Scale", "RotateY"]
+    const missing = exported.filter((name) => !defined.has(`nish.mat4${name}`))
+    check(
+      "nish/gfx/mat4: no function allocates",
+      ir !== "" && missing.length === 0 && called.length > 0 && outside.length === 0,
+      ir === ""
+        ? shown(built)
+        : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+    )
   }
 }
 

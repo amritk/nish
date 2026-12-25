@@ -153,8 +153,8 @@ import { sqliteObjectsSections, sqliteWalFullSections } from "./suite/sqlite.js"
 import {
   gfxDemosSections,
   gfxSections,
+  uiProgramsSections,
   gfxMat4AllocSections,
-  uiThereAreBindingsSections,
   gfxPageScopeSections,
 } from "./suite/gfx.js"
 import {
@@ -253,6 +253,7 @@ sqliteWalFullSections()
 gfxSections()
 await hostSocketSections()
 jsonCoerceCorpusSections()
+uiProgramsSections()
 
 // A filtered run's `tail` groups are shard 1's, and the line below names them.
 for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
@@ -313,7 +314,6 @@ await closureSignalsWasiSections()
 genConstraintIfaceMethodSections()
 cryptoPkiPublicSuffixSections()
 signalsSections()
-uiThereAreBindingsSections()
 netSseAllocSections()
 await ctAsmConstantTimeSections()
 tfbLockStressSections()

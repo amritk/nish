@@ -1328,6 +1328,7 @@ export const DEALT_SECTIONS = {
     name: "the json-coerce-corpus section",
     selected: selects("json-coerce-corpus", "json_coerce"),
   },
+  uiPrograms: { name: "the std/ui programs", selected: true, tail: true },
 }
 /**
  * The shard each link program runs in, and the shard each of `DEALT_SECTIONS`
