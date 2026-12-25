@@ -10,7 +10,7 @@
     {
       "id": "rfc6901-json-pointer",
       "path": "../specs/rfc6901-json-pointer.xml",
-      "sha256": "127a8060d4c66770317a23a300f8523ea59b2c0a14e0f39f6623529815a7593a"
+      "sha256": "86b16f8c8a4eede30c96a47f2becb223cc2f1787b1edad13c8f0a34d123a52a6"
     },
     {
       "id": "rfc6901",
@@ -555,6 +555,26 @@
       "args": [
         {
           "str": "/~2"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "N-TILDE-3",
+      "title": "\"~\" and another digit",
+      "covers": ["R-ERROR", "R-ESCAPED", "R-UNESCAPED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '\"/~3\"'"
+      },
+      "section": "6",
+      "sectionSource": "rfc6901-json-pointer",
+      "call": "isJsonPointer",
+      "args": [
+        {
+          "str": "/~3"
         }
       ],
       "expect": {

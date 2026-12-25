@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 38954a749b4b738ef11f2d5bd86e38a78bdf99a6d49b74a73ba7fe0d12392f88
+// vector-contract-sha256: 03d2e713c8710fbc9e32e2caaf736049b987bcdb4628f69b40b6abff484c54a9
 
 import { Suite } from "nish/testing";
 import { isJsonPointer, jsonPointerEscape } from "nish/json-pointer";
@@ -347,6 +347,21 @@ const clause_N_LEAD_ESCAPE = (t: Suite): boolean => t.eqBool("[N-LEAD-ESCAPE] an
  *   unescaped = %x00-2E / %x30-7D / %x7F-10FFFF
  */
 const clause_N_TILDE_2 = (t: Suite): boolean => t.eqBool("[N-TILDE-2] \"~\" and a digit past \"1\" (R-ERROR, R-ESCAPED, R-UNESCAPED)", isJsonPointer("/~2"), false);
+
+/**
+ * "~" and another digit
+ *
+ * R-ERROR — RFC 6901 §3, DEFINITION:
+ *   It is an error condition if a JSON Pointer value does not conform to
+ *   this syntax (see Section 7).
+ *
+ * R-ESCAPED — RFC 6901 §3, DEFINITION:
+ *   escaped = "~" ( "0" / "1" )
+ *
+ * R-UNESCAPED — RFC 6901 §3, DEFINITION:
+ *   unescaped = %x00-2E / %x30-7D / %x7F-10FFFF
+ */
+const clause_N_TILDE_3 = (t: Suite): boolean => t.eqBool("[N-TILDE-3] \"~\" and another digit (R-ERROR, R-ESCAPED, R-UNESCAPED)", isJsonPointer("/~3"), false);
 
 /**
  * "~" and a character below "0"
@@ -1560,6 +1575,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_N_FRAGMENT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_LEAD_ESCAPE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_N_TILDE_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_DOT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_N_TILDE_LATE_END(t) ? "1" : "0"}`;

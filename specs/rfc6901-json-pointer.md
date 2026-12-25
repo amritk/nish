@@ -205,6 +205,7 @@ vector matches no value that begins or ends with whitespace against a Source.
 | N-FRAGMENT | `isJsonPointer("#/foo")` | `false` | R-ERROR, R-POINTER | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"#/foo"'` | a URI fragment identifier (§6) is not the pointer it encodes |
 | N-LEAD-ESCAPE | `isJsonPointer("~1foo")` | `false` | R-ERROR, R-POINTER | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"~1foo"'` | an escaped "/" is no "/" |
 | N-TILDE-2 | `isJsonPointer("/~2")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~2"'` | "~" and a digit past "1" |
+| N-TILDE-3 | `isJsonPointer("/~3")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~3"'` | "~" and another digit |
 | N-TILDE-DOT | `isJsonPointer("/~.")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~."'` | "~" and a character below "0" |
 | N-TILDE-END | `isJsonPointer("/~")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/~"'` | "~" at the end of the pointer |
 | N-TILDE-LATE-END | `isJsonPointer("/foo~")` | `false` | R-ERROR, R-ESCAPED, R-UNESCAPED | `python3 -I ../specs/rfc6901-json-pointer.ref.py pointer '"/foo~"'` | "~" at the end of a longer token |
