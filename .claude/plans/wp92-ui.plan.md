@@ -91,22 +91,22 @@ stages:
     todos:
       - id: s6-engine
         content: Add std/ui/layout.ts — the flexbox algorithm over flat f64 arrays, with a measure hook for text and images — see WP92 S6
-        status: pending
+        status: completed
       - id: s6-incremental
         content: Wire std/ui/dirty.ts to the layout pass so only dirty subtrees up to the nearest fixed-size box re-run — see WP92 S6
-        status: pending
+        status: completed
       - id: s6-fixtures
         content: Port a set of Taffy's flexbox fixtures to tests/cases/ui_layout_*.ts with the upstream MIT notice and THIRD_PARTY_NOTICES.md rows — see WP92 S6
-        status: pending
+        status: completed
       - id: s6-bench
         content: Add bench/ui-layout and its docs/BENCHMARKS.md table — see WP92 S6
-        status: pending
+        status: completed
       - id: s6-docs
         content: Register ui/layout, add the layout section to docs/guide/using-nish/ui.md, regenerate docs/reference and the goldens — see WP92 S6
-        status: pending
+        status: completed
   - id: s7-paint-cpu
     title: WP92 S7 — the display list and the CPU reference painter
-    goal: Paint turns dirty nodes into a backend-neutral display list, and a CPU painter renders it into a nish/raster framebuffer with the same signed-distance maths the GPU shader will use, redrawing only the damaged rects
+    goal: Paint turns dirty nodes into a backend-neutral display list, and a CPU painter renders it into a nish/term-pixels Framebuffer with the same signed-distance maths the GPU shader will use, redrawing only the damaged rects
     verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js ui_paint && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2429
     todos:
@@ -117,10 +117,10 @@ stages:
         content: Add std/ui/paint.ts — the walk from dirty nodes to display-list ops and the damage-rect union — see WP92 S7
         status: pending
       - id: s7-cpu
-        content: Add std/ui/paint-cpu.ts — SDF coverage for each op into a nish/raster framebuffer, clipped to the damage rect — see WP92 S7
+        content: Add std/ui/paint-cpu.ts — SDF coverage for each op into a nish/term-pixels Framebuffer, clipped to the damage rect — see WP92 S7
         status: pending
       - id: s7-goldens
-        content: Add tests/ui-pixels with one golden image per op and a tests/run.js section ui_paint that compares them — see WP92 S7
+        content: Add tests/ui-pixels with one golden image per op and a section ui_paint in tests/suite/gfx.js that compares them — see WP92 S7
         status: pending
       - id: s7-docs
         content: Register the paint modules, add the painting section to docs/guide/using-nish/ui.md, regenerate docs/reference and the goldens — see WP92 S7
@@ -204,7 +204,7 @@ stages:
         content: Add the token importer as a standalone Nish program run with nish run, generating a typed preset module — see WP92 S11 and its decision
         status: pending
       - id: s11-tests
-        content: Add tests/cases/ui_tokens_*.ts and a tests/run.js check that the generated module equals the run-time Theme — see WP92 S11
+        content: Add tests/cases/ui_tokens_*.ts and a tests/suite/ check that the generated module equals the run-time Theme — see WP92 S11
         status: pending
       - id: s11-docs
         content: Add docs/guide/using-nish/ui-theming.md with its route and the importer's command line, and regenerate the reference pages — see WP92 S11
@@ -243,7 +243,7 @@ stages:
         content: Record the clipboard and IME inputs in docs/security/gfx.md with their bounds and failing checks, and update its index row — see WP92 S13
         status: pending
       - id: s13-tests
-        content: Add tests/cases/ui_text_input_*.ts and the shim checks in tests/run.js — see WP92 S13
+        content: Add tests/cases/ui_text_input_*.ts and the shim checks in tests/suite/gfx.js — see WP92 S13
         status: pending
       - id: s13-docs
         content: Add the textInput section to docs/guide/using-nish/ui-text.md, regenerate docs/reference and the goldens — see WP92 S13
@@ -631,7 +631,7 @@ The owner chose both on 2026-12-21: `.gap(8)` sets a value and `.bindGap(r: Ref<
 
 ## WP92 S7 — the display list and the CPU reference painter
 
-**Owns:** `std/ui/display-list.ts` (new), `std/ui/paint.ts` (new), `std/ui/paint-cpu.ts` (new), `std/ui/app.ts`, `std/ui/node.ts`, `std/ui/dirty.ts`, `tests/ui-pixels/**` (new), `tests/cases/ui_paint_*`, `tests/cases/ui_bind_*`, `tests/cases/ui_scenario_*`, `bench/std-ui-paint.*` (new)
+**Owns:** `std/ui/display-list.ts` (new), `std/ui/paint.ts` (new), `std/ui/paint-cpu.ts` (new), `std/ui/app.ts`, `std/ui/node.ts`, `std/ui/dirty.ts`, `tests/ui-pixels/**` (new), `tests/cases/ui_paint_*`, `tests/cases/ui_bind_*`, `tests/cases/ui_scenario_*`, `bench/std-ui-paint.*` (new), `tests/cases/ui_app_*`, `tests/cases/ui_layout_*`, `examples/ui/**`, `tests/gfx/checks/ui.js`, `tests/suite/gfx.js` (the `std/ui` sections), `bench/instructions.json` (the `std-ui-*` rows and their raises), `std/README.md` (the `ui/*` rows), `docs/guide/using-nish/ui.md` (sentences the painter makes untrue), `docs/wp92-signals.md` section 7 (the same), `docs/security/gfx.md` (the "nish/ui/app" section and its rows), `docs/wp10-ci.md` (the sentence that lists the `std/ui` programs)
 
 **Done when:** Pixel goldens for every display-list op match in node tests/run.js ui_paint, a paint-only write repaints only its damage rect, and the S3 paint stub is gone.
 
@@ -660,8 +660,9 @@ The owner chose both on 2026-12-21: `.gap(8)` sets a value and `.bindGap(r: Ref<
 - **Presenting.** Until S14, `std/ui/app.ts` (S4) presents this painter's framebuffer through WP89 S8's `std/gfx/framebuffer.ts`.
 - **Goldens.**
   - `tests/ui-pixels/<case>.png` holds one image per op and per clip and damage case.
-  - A `tests/run.js` section, `ui_paint`, runs each program, takes its RGBA output and compares it, decoding the golden with `node:zlib`.
+  - A section, `ui_paint`, in `tests/suite/gfx.js` runs each program, takes its RGBA output and compares it, decoding the golden with `node:zlib`.
   - `--update` rewrites them. They are generated, never edited by hand.
+  - `uiProgramsSections` in `tests/suite/gfx.js` picks its programs by the pattern `ui_(app|bind|layout|scenario)_`, so `ui_paint_*` joins it, or no check runs those programs.
 - **Docs.** Register the three modules, add the painting section to the ui guide page, and regenerate `docs/reference` and the goldens.
 
 ## WP92 S8 — TrueType fonts, the glyph atlas and text layout
@@ -760,7 +761,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 - **Untrusted bytes.** The module is clean under `--deny-panics`, with a fuzz target at `tests/fuzz/targets/png.ts`.
 - **Specs.** It cites the W3C specification, not RFC 2083. If the PR does cite RFC 2083, the module lands spec-first under `node scripts/rfc-specs.mjs`.
 - **Tests.**
-  - `tests/cases/png_*.ts` decode images that a `tests/run.js` helper writes with `node:zlib`, covering every colour type, depth, filter and interlace. No third-party image set is needed.
+  - `tests/cases/png_*.ts` decode images that a `tests/suite/` helper writes with `node:zlib`, covering every colour type, depth, filter and interlace. No third-party image set is needed.
   - Each case asserts its pixels and the error for a truncated, a bad-CRC, an over-budget and an oversized file. One case sets IHDR to 16,384×16,384 at 16-bit RGBA and asserts the error, so the checked size arithmetic is reached.
 - **Docs.** Register `png`, add its rows in `std/README.md` and `standard-library.md`, add `image(png)` to the controls section, and regenerate `docs/reference` and the goldens.
 
@@ -799,7 +800,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 The owner chose on 2026-12-21 to ship the importer as `std/ui/import-tokens.ts`, beside `std/ui/tokens.ts`, and to teach `nish run` to accept a std module name. Users run `nish run nish/ui/import-tokens tokens.json -o theme.ts --name Brand`. The compiler does not import or carry the token parser, and `tokens.ts` stays outside the rolling freeze.
 - **Tests.**
   - `tests/cases/ui_tokens_*.ts` cover each token type, aliases, a cycle, a bad type, and the hot-swap dirty sets.
-  - A `tests/run.js` check runs the importer on a fixture and compiles the output. It asserts the output equals `themeFromTokens` on the same file, field by field.
+  - A `tests/suite/` check runs the importer on a fixture and compiles the output. It asserts the output equals `themeFromTokens` on the same file, field by field.
 - **Docs and generated files.**
   - Add `docs/guide/using-nish/ui-theming.md` with its route: the Figma, Tokens Studio or Variables export to the importer workflow, with its command line.
   - Regenerate `docs/reference` and the goldens. Document `nish run nish/<module>` in `nish --help` and `docs/guide/using-nish/cli.md`, regenerate `examples/break-web/help.ts` and `docs/site/break/`, and run `node tests/run.js wasi` and `node tests/run.js performance`.
@@ -850,7 +851,7 @@ The owner chose on 2026-12-21 to ship the importer as `std/ui/import-tokens.ts`,
   - **Browser.** The host gets a hidden `<textarea>` that receives composition events, and the paste and copy events.
   - **Wrappers.** Their std/gfx wrappers.
 - **Security.** The clipboard holds another process's data, and IME text comes from the input method. Both are new outside inputs to the shim.
-  - Each gets a row in [docs/security/gfx.md](../../docs/security/gfx.md)'s "What reaches the shim from outside": a byte cap, UTF-8 validation, and the failing `tests/run.js` check for each bound.
+  - Each gets a row in [docs/security/gfx.md](../../docs/security/gfx.md)'s "What reaches the shim from outside": a byte cap, UTF-8 validation, and the failing `tests/suite/` check for each bound.
   - Update the record's row in `docs/security/README.md`.
   - Run `node tests/run.js c-symbols`. If `tests/runtime-budgets.js` has a row for the shim, move its ceiling with the measurement.
 - **Tests.**
@@ -968,7 +969,7 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 
 One stage is one PR. S5 is folded into S2 and has no PR of its own; its issue closes with S2's.
 
-**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `docs/README.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/ui.md`, `docs/guide/index.md`, `scalar.config.json`, `tests/run.js`, `tests/gfx.js`, `tests/nish-cmp.js`, `docs/BENCHMARKS.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `THIRD_PARTY_NOTICES.md`, `bench/run.mjs`, `bench/README.md`, `bench/instructions.json`, `bench/instructions-exempt.txt`, `web/modules.mjs`, `scripts/ci-scope.mjs`, `scripts/old-idioms.txt`
+**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `docs/README.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/ui.md`, `docs/guide/index.md`, `scalar.config.json`, `tests/run.js`, `tests/suite/*.js`, `tests/gfx.js`, `tests/nish-cmp/*.js` (one new file for each change), `docs/BENCHMARKS.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `THIRD_PARTY_NOTICES.md`, `bench/run.mjs`, `bench/README.md`, `bench/instructions.json`, `bench/instructions-exempt.txt`, `web/modules.mjs`, `scripts/ci-scope.mjs`, `scripts/old-idioms.txt`
 
 S3 creates `docs/guide/using-nish/ui.md`; each later stage adds its own section.
 
@@ -979,7 +980,7 @@ S3 creates `docs/guide/using-nish/ui.md`; each later stage adds its own section.
 - S16 lands after S14 because both edit `std/ui/app.ts`.
 - S15 and S16 share no owned file: the arc and opacity ops S15 draws with are S7's (CPU) and S14's (GPU), and its place in the frame is S4's.
 
-**Each new std module is counted or exempted.** A module a counted program can reach gets one: the stage adds or extends a `bench/std-*.ts` program with its `.args`, its row in `bench/run.mjs` and `bench/instructions.json`, and its line in `bench/README.md`. A module that reaches nish/gfx or nish/gpu (`ui/app`, `ui/paint-gpu` and what imports them) cannot run under the counter, so it gets a line in `bench/instructions-exempt.txt`, and `EXEMPT_LINES` in `tests/run.js` rises with it, as that check's comment says.
+**Each new std module is counted or exempted.** A module a counted program can reach gets one: the stage adds or extends a `bench/std-*.ts` program with its `.args`, its row in `bench/run.mjs` and `bench/instructions.json`, and its line in `bench/README.md`. A module that reaches nish/gfx or nish/gpu (`ui/app`, `ui/paint-gpu` and what imports them) cannot run under the counter, so it gets a line in `bench/instructions-exempt.txt`, and `EXEMPT_LINES` in `tests/suite/bench.js` rises with it, as that check's comment says.
 
 **Each guide page's programs are run.** A stage that writes a guide page or a section runs every complete program on it and compares the output with what the page prints; its PR body names each one.
 
