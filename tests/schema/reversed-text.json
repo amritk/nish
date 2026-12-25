@@ -10,7 +10,7 @@
         "s"
       ]
     },
-    "docs": {
+    "linked": {
       "type": "string",
       "externalDocs": {}
     },
@@ -43,7 +43,7 @@
   },
   "required": [
     "quoted",
-    "docs",
+    "linked",
     "spaced",
     "nullFirst",
     "large"

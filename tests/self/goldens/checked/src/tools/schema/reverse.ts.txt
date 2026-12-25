@@ -9166,15 +9166,24 @@ function map<string, string, (line) => ...>(xs: readonly string[], f: void): str
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (line) => ... -> @proseJson$arrow0
-function map<ReadClass, string, (cls) => ...>(xs: readonly ReadClass[], f: void): string[] -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+function map<string, AllowedTag, (name) => ...>(xs: readonly string[], f: void): AllowedTag[] -> @nish.map$str$$AllowedTag$fn.31.SchemaWriter.constructor$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: SchemaWriter.constructor$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: AllowedTag[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @SchemaWriter.constructor$arrow0
+function map<ReadClass, string, (cls) => ...>(xs: readonly ReadClass[], f: void): string[] -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: SchemaWriter.constructor$arrow1 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (cls) => ... -> @SchemaWriter.constructor$arrow0
+  callee +3:14 (cls) => ... -> @SchemaWriter.constructor$arrow1
 function filter<string, (line) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.28.SchemaWriter.property$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: SchemaWriter.property$arrow0 nish_array_grow
@@ -9185,22 +9194,14 @@ function filter<string, (line) => ...>(xs: readonly string[], pred: void): strin
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (line) => ... -> @SchemaWriter.property$arrow0
-function some<string, (line) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.20.hasDefaultTag$arrow0 [exported instance]
+function some<string, (line) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.16.anyStarts$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: hasDefaultTag$arrow0
+  calls: anyStarts$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
-  callee +2:9 (line) => ... -> @hasDefaultTag$arrow0
-function some<string, (line) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.20.isPlaceholder$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isPlaceholder$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (line) => ... -> @isPlaceholder$arrow0
+  callee +2:9 (line) => ... -> @anyStarts$arrow0
 function map<string, string, (line) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.15.docLines$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: docLines$arrow0 nish_array_grow
@@ -9264,11 +9265,16 @@ struct DocParts (class) size=48 align=8
   field keys: string[] index=4 offset=32 initialized
   field values: string[] index=5 offset=40 initialized
   method tag -> @DocParts.tag
-struct SchemaWriter (class) size=32 align=8 exported
+struct AllowedTag (class) size=16 align=8
+  field name: string index=0 offset=0
+  field lead: string index=1 offset=8
+  constructor -> @AllowedTag.constructor
+struct SchemaWriter (class) size=40 align=8 exported
   field reader: ModuleReader index=0 offset=0
   field names: string[] index=1 offset=8 initialized
   field carriers: ObjectText index=2 offset=16 initialized
-  field failure: string index=3 offset=24 initialized
+  field allowed: AllowedTag[] index=3 offset=24 initialized
+  field failure: string index=4 offset=32 initialized
   constructor -> @SchemaWriter.constructor
   method refuse -> @SchemaWriter.refuse
   method refTo -> @SchemaWriter.refTo
@@ -9280,6 +9286,7 @@ struct SchemaWriter (class) size=32 align=8 exported
   method addUnion -> @SchemaWriter.addUnion
   method addFields -> @SchemaWriter.addFields
   method document -> @SchemaWriter.document
+  method brokenPlace -> @SchemaWriter.brokenPlace
   method generated -> @SchemaWriter.generated
   method findCarried -> @SchemaWriter.findCarried
   method write -> @SchemaWriter.write
@@ -9413,37 +9420,35 @@ function opensJson(line: string, i: i32): boolean -> @opensJson
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 c: i32 (const)
-function tagValueAt(line: string, name: string): i32 -> @tagValueAt
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+function AllowedTag.constructor(this: AllowedTag, name: string): void -> @AllowedTag.constructor [constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: name
-  calls: nish_arena_mark nish_arena_release nish_str_at nish_str_concat schemaDocText
+  calls: nish_str_concat schemaDocText
+  pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +0:9 lead: string (const)
-  callee +0:20 schemaDocText -> @schemaDocText
-function readKeyTag(parts: DocParts, line: string, allowed: string[]): boolean -> @readKeyTag
+  callee +0:21 schemaDocText -> @schemaDocText
+function readKeyTag(parts: DocParts, line: string, allowed: AllowedTag[]): boolean -> @readKeyTag
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tagJson
   escaping: line
-  calls: DocParts.tag lastSpace nish_panic_overflow nish_str_new opensJson replaced tagJson tagValueAt
+  calls: DocParts.tag lastSpace nish_str_at nish_str_new opensJson replaced tagJson
   pointer parts: size=48 writesThrough=false captured=false passedTo=DocParts.tag#0 DocParts.tag#0
   pointer allowed: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 tries: i32 (let)
-  local +1:14 name: string (const)
-  local +2:11 at: i32 (const)
-  callee +2:36 tagValueAt -> @tagValueAt
-  local +5:13 value: string (const)
-  callee +5:21 tagJson -> @tagJson
-  callee +7:9 DocParts.tag -> @DocParts.tag
-  local +12:9 last: i32 (const)
-  callee +12:16 lastSpace -> @lastSpace
-  local +13:12 i: i32 (let)
-  callee +14:53 opensJson -> @opensJson
-  local +16:13 value: string (const)
-  callee +16:21 tagJson -> @tagJson
-  callee +18:9 DocParts.tag -> @DocParts.tag
-  callee +18:19 replaced -> @replaced
-function readTag(parts: DocParts, line: string, allowed: string[]): boolean -> @readTag
+  local +1:14 tag: AllowedTag (const)
+  local +4:13 value: string (const)
+  callee +4:21 tagJson -> @tagJson
+  callee +6:9 DocParts.tag -> @DocParts.tag
+  local +11:9 last: i32 (const)
+  callee +11:16 lastSpace -> @lastSpace
+  local +12:12 i: i32 (let)
+  callee +13:53 opensJson -> @opensJson
+  local +15:13 value: string (const)
+  callee +15:21 tagJson -> @tagJson
+  callee +17:9 DocParts.tag -> @DocParts.tag
+  callee +17:19 replaced -> @replaced
+function readTag(parts: DocParts, line: string, allowed: AllowedTag[]): boolean -> @readTag
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: line
@@ -9516,7 +9521,7 @@ function readProse(parts: DocParts, prose: string[], optional: boolean, name: st
   callee +21:47 isBlankSchemaText -> @isBlankSchemaText
   callee +22:21 proseJson -> @proseJson
   callee +23:27 proseJson -> @proseJson
-function docParts(doc: string[], optional: boolean, name: string, allowed: string[]): DocParts | null -> @docParts
+function docParts(doc: string[], optional: boolean, name: string, allowed: AllowedTag[]): DocParts | null -> @docParts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name
@@ -9564,23 +9569,25 @@ function initialJson(f: ReadField): string -> @initialJson
   pointer f: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function SchemaWriter.constructor(this: SchemaWriter, reader: ModuleReader): void -> @SchemaWriter.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: reader
-  calls: StringBuilder.constructor nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0 nish_alloc_struct
-  pointer this: size=32 writesThrough=true captured=false
+  calls: StringBuilder.constructor nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow1 nish.map$str$$AllowedTag$fn.31.SchemaWriter.constructor$arrow0 nish_alloc_struct
+  pointer this: size=40 writesThrough=true captured=false
   pointer reader: size=64 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  callee +0:18 map<ReadClass, string, (cls) => ...> -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0
+  callee +0:20 map<string, AllowedTag, (name) => ...> -> @nish.map$str$$AllowedTag$fn.31.SchemaWriter.constructor$arrow0
+  callee +0:82 new AllowedTag -> @AllowedTag.constructor
+  callee +1:18 map<ReadClass, string, (cls) => ...> -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow1
 function SchemaWriter.refuse(this: SchemaWriter, why: string): string -> @SchemaWriter.refuse [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: why
-  pointer this: size=32 writesThrough=true captured=false
+  pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function SchemaWriter.refTo(this: SchemaWriter, name: string): string -> @SchemaWriter.refTo [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: jsonQuote nish_str_concat nish_str_eq
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 names: string[] (const)
   local +1:11 root: boolean (const)
@@ -9590,7 +9597,7 @@ function SchemaWriter.addType(this: SchemaWriter, into: ObjectText, type: string
   sharedWrite: via ObjectText.add
   escaping: type
   calls: ObjectText.add ReadPairs.valueOf SchemaWriter.element SchemaWriter.refTo derivedInteger isIntegerType nish_str_at nish_str_concat nish_str_eq nish_str_new
-  pointer this: size=32 writesThrough=false captured=false passedTo=SchemaWriter.refTo#0 SchemaWriter.refTo#0 SchemaWriter.element#0 SchemaWriter.element#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=SchemaWriter.refTo#0 SchemaWriter.refTo#0 SchemaWriter.element#0 SchemaWriter.element#0
   pointer into: size=8 writesThrough=false captured=false passedTo=ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0
   pointer limits: size=16 writesThrough=false captured=false passedTo=ReadPairs.valueOf#0 ReadPairs.valueOf#0 ReadPairs.valueOf#0 ReadPairs.valueOf#0 derivedInteger#0
   stackSites=0 stackLocals=0
@@ -9630,7 +9637,7 @@ function SchemaWriter.element(this: SchemaWriter, type: string): string -> @Sche
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: ObjectText.add ObjectText.toText SchemaWriter.addType StringBuilder.constructor nish_alloc_struct nish_str_concat
-  pointer this: size=32 writesThrough=false captured=false passedTo=SchemaWriter.addType#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=SchemaWriter.addType#0
   stackSites=0 stackLocals=0
   local +0:11 o: ObjectText (const)
   local +1:11 hint: string (const)
@@ -9642,7 +9649,7 @@ function SchemaWriter.addNotes(this: SchemaWriter, into: ObjectText, holder: Obj
   sharedWrite: via ObjectText.add
   escaping: holder into
   calls: ObjectText.add jsonQuote nish_alloc_struct nish_str_eq
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   pointer into: size=8 writesThrough=true captured=true passedTo=ObjectText.add#0 ObjectText.add#0 ObjectText.add#0
   pointer holder: size=8 writesThrough=true captured=true
   pointer comments: size=0 writesThrough=false captured=false
@@ -9659,7 +9666,7 @@ function SchemaWriter.property(this: SchemaWriter, owner: ReadClass, f: ReadFiel
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via docParts
   calls: ObjectText.add ObjectText.isEmpty ObjectText.toText SchemaWriter.addNotes SchemaWriter.addType SchemaWriter.refuse StringBuilder.constructor derivedFieldName docParts initialJson jsonQuote nish.filter$str$fn.28.SchemaWriter.property$arrow0 nish_alloc_struct nish_str_concat nish_str_eq schemaDocText stringOf tagJson
-  pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.refuse#0 SchemaWriter.addNotes#0 SchemaWriter.addType#0
+  pointer this: size=40 writesThrough=true captured=false passedTo=SchemaWriter.refuse#0 SchemaWriter.addNotes#0 SchemaWriter.addType#0
   pointer owner: size=56 writesThrough=false captured=false
   pointer f: size=72 writesThrough=false captured=false passedTo=initialJson#0
   stackSites=0 stackLocals=0
@@ -9702,7 +9709,7 @@ function SchemaWriter.addClass(this: SchemaWriter, into: ObjectText, cls: ReadCl
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via docParts
   calls: ObjectText.add ObjectText.isEmpty ObjectText.toText SchemaWriter.addFields SchemaWriter.addNotes SchemaWriter.addUnion SchemaWriter.refuse StringBuilder.constructor docParts jsonQuote nish_alloc_struct nish_str_concat nish_str_eq pascalOf stringOf tagJson
-  pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.refuse#0 SchemaWriter.addNotes#0 SchemaWriter.addUnion#0 SchemaWriter.addFields#0
+  pointer this: size=40 writesThrough=true captured=false passedTo=SchemaWriter.refuse#0 SchemaWriter.addNotes#0 SchemaWriter.addUnion#0 SchemaWriter.addFields#0
   pointer into: size=8 writesThrough=true captured=true passedTo=SchemaWriter.addNotes#1 SchemaWriter.addNotes#2 ObjectText.add#0 SchemaWriter.addUnion#1 SchemaWriter.addFields#1 ObjectText.add#0
   pointer cls: size=56 writesThrough=false captured=false passedTo=SchemaWriter.addUnion#2 SchemaWriter.addFields#2
   stackSites=0 stackLocals=0
@@ -9728,7 +9735,7 @@ function SchemaWriter.addUnion(this: SchemaWriter, into: ObjectText, cls: ReadCl
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ObjectText.add
   calls: ObjectText.add SchemaWriter.refTo nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer this: size=32 writesThrough=false captured=false passedTo=SchemaWriter.refTo#0
+  pointer this: size=40 writesThrough=false captured=false passedTo=SchemaWriter.refTo#0
   pointer into: size=8 writesThrough=false captured=false passedTo=ObjectText.add#0 ObjectText.add#0
   pointer cls: size=56 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -9744,7 +9751,7 @@ function SchemaWriter.addFields(this: SchemaWriter, into: ObjectText, cls: ReadC
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ObjectText.add
   calls: ObjectText.add ObjectText.quoted ObjectText.toText SchemaWriter.property StringBuilder.constructor nish_alloc_struct nish_array_grow nish_str_concat
-  pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.property#0
+  pointer this: size=40 writesThrough=true captured=false passedTo=SchemaWriter.property#0
   pointer into: size=8 writesThrough=false captured=false passedTo=ObjectText.add#0 ObjectText.add#0 ObjectText.add#0 ObjectText.add#0
   pointer cls: size=56 writesThrough=false captured=false passedTo=SchemaWriter.property#1
   stackSites=1 stackLocals=1
@@ -9763,7 +9770,7 @@ function SchemaWriter.document(this: SchemaWriter): string -> @SchemaWriter.docu
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: ObjectText.add ObjectText.addAll ObjectText.isEmpty ObjectText.toText SchemaWriter.addClass StringBuilder.constructor jsonQuote nish_alloc_struct
-  pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.addClass#0 SchemaWriter.addClass#0
+  pointer this: size=40 writesThrough=true captured=false passedTo=SchemaWriter.addClass#0 SchemaWriter.addClass#0
   stackSites=0 stackLocals=0
   local -1:11 reader: ModuleReader (const)
   local +1:11 out: ObjectText (const)
@@ -9783,12 +9790,30 @@ function SchemaWriter.document(this: SchemaWriter): string -> @SchemaWriter.docu
   callee +20:7 ObjectText.add -> @ObjectText.add
   callee +20:24 ObjectText.toText -> @ObjectText.toText
   callee +22:12 ObjectText.toText -> @ObjectText.toText
+function SchemaWriter.brokenPlace(this: SchemaWriter): string -> @SchemaWriter.brokenPlace [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via SchemaWriter.property
+  calls: SchemaWriter.property initialJson isJson nish_str_concat
+  pointer this: size=40 writesThrough=true captured=false passedTo=SchemaWriter.property#0
+  stackSites=0 stackLocals=0
+  local +0:11 classes: ReadClass[] (const)
+  local +1:14 i: i32 (let)
+  local +2:13 cls: ReadClass (const)
+  local +4:13 root: boolean (const)
+  local +5:13 open: string (const)
+  local +6:13 close: string (const)
+  local +7:11 tag: string (let)
+  local +8:18 f: ReadField (const)
+  local +9:13 value: string (let)
+  callee +11:42 initialJson -> @initialJson
+  callee +11:59 SchemaWriter.property -> @SchemaWriter.property
+  callee +14:14 isJson -> @isJson
 function SchemaWriter.generated(this: SchemaWriter, text: string, probe: boolean): SchemaGen | null -> @SchemaWriter.generated [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.parseText
   escaping: probe text
-  calls: SchemaGen.constructor SchemaWriter.refuse generateSchema nish.JsonDocument.constructor nish.JsonDocument.parseText nish.JsonLimits.constructor nish_alloc_struct nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new
-  pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.refuse#0 SchemaWriter.refuse#0
+  calls: SchemaGen.constructor SchemaWriter.brokenPlace SchemaWriter.refuse generateSchema nish.JsonDocument.constructor nish.JsonDocument.parseText nish.JsonLimits.constructor nish_alloc_struct nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new
+  pointer this: size=40 writesThrough=true captured=false passedTo=SchemaWriter.refuse#0 SchemaWriter.brokenPlace#0 SchemaWriter.refuse#0
   stackSites=1 stackLocals=0
   local +0:11 doc: JsonDocument (const)
   callee +0:17 new JsonDocument -> @nish.JsonDocument.constructor
@@ -9796,6 +9821,7 @@ function SchemaWriter.generated(this: SchemaWriter, text: string, probe: boolean
   local +1:11 root: i32 (const)
   callee +1:18 JsonDocument.parseText -> @nish.JsonDocument.parseText
   callee +3:7 SchemaWriter.refuse -> @SchemaWriter.refuse
+  callee +3:42 SchemaWriter.brokenPlace -> @SchemaWriter.brokenPlace
   local +6:11 gen: SchemaGen (const)
   callee +6:17 new SchemaGen -> @SchemaGen.constructor
   callee +8:5 generateSchema -> @generateSchema
@@ -9806,7 +9832,7 @@ function SchemaWriter.findCarried(this: SchemaWriter, gen: SchemaGen): boolean -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: hasDefaultTag isPlaceholder nish_str_eq startsAs
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=40 writesThrough=false captured=false
   pointer gen: size=240 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -17:11 classes: ReadClass[] (const)
@@ -9829,7 +9855,7 @@ function SchemaWriter.write(this: SchemaWriter, module: string): string -> @Sche
   sharedWrite: via SchemaWriter.document
   escaping: module
   calls: SchemaGen.pretty SchemaWriter.document SchemaWriter.findCarried SchemaWriter.generated SchemaWriter.refuse StringBuilder.add StringBuilder.constructor StringBuilder.toText differsAt emitSchema nish_str_concat nish_str_from_i32 plainText
-  pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.document#0 SchemaWriter.generated#0 SchemaWriter.findCarried#0 SchemaWriter.document#0 SchemaWriter.generated#0 SchemaWriter.refuse#0
+  pointer this: size=40 writesThrough=true captured=false passedTo=SchemaWriter.document#0 SchemaWriter.generated#0 SchemaWriter.findCarried#0 SchemaWriter.document#0 SchemaWriter.generated#0 SchemaWriter.refuse#0
   stackSites=1 stackLocals=1
   local +0:11 first: string (const)
   callee +0:19 SchemaWriter.document -> @SchemaWriter.document
@@ -9850,12 +9876,19 @@ function SchemaWriter.write(this: SchemaWriter, module: string): string -> @Sche
   callee +21:5 StringBuilder.add -> @StringBuilder.add
   callee +23:12 plainText -> @plainText
   callee +23:22 StringBuilder.toText -> @StringBuilder.toText
+function anyStarts(lines: string[], start: string): boolean -> @anyStarts
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.some$str$fn.16.anyStarts$arrow0
+  pointer lines: size=0 writesThrough=true captured=false passedTo=nish.some$str$fn.16.anyStarts$arrow0#0
+  stackSites=0 stackLocals=0
+  callee +0:3 some<string, (line) => ...> -> @nish.some$str$fn.16.anyStarts$arrow0
 function hasDefaultTag(doc: string[]): boolean -> @hasDefaultTag
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.some$str$fn.20.hasDefaultTag$arrow0
-  pointer doc: size=0 writesThrough=true captured=false passedTo=nish.some$str$fn.20.hasDefaultTag$arrow0#0
+  calls: anyStarts
+  pointer doc: size=0 writesThrough=true captured=false passedTo=anyStarts#0
   stackSites=0 stackLocals=0
-  callee +0:3 some<string, (line) => ...> -> @nish.some$str$fn.20.hasDefaultTag$arrow0
+  callee +0:51 anyStarts -> @anyStarts
 function startsAs(f: ReadField, init: string): boolean -> @startsAs
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: init
@@ -9865,10 +9898,10 @@ function startsAs(f: ReadField, init: string): boolean -> @startsAs
   callee +0:70 plainText -> @plainText
 function isPlaceholder(f: ReadField): boolean -> @isPlaceholder
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.some$str$fn.20.isPlaceholder$arrow0
+  calls: anyStarts
   pointer f: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:3 some<string, (line) => ...> -> @nish.some$str$fn.20.isPlaceholder$arrow0
+  callee +0:50 anyStarts -> @anyStarts
 function differsAt(module: string, again: string): i32 -> @differsAt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: again module
@@ -9887,7 +9920,13 @@ function (line) => ...(line: string): string -> @proseJson$arrow0
   stackSites=0 stackLocals=0
   callee +0:53 replaced -> @replaced
   callee +0:62 unescapedTag -> @unescapedTag
-function (cls) => ...(cls: ReadClass): string -> @SchemaWriter.constructor$arrow0
+function (name) => ...(name: string): AllowedTag -> @SchemaWriter.constructor$arrow0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: name
+  calls: AllowedTag.constructor nish_alloc_struct
+  stackSites=0 stackLocals=0
+  callee +0:82 new AllowedTag -> @AllowedTag.constructor
+function (cls) => ...(cls: ReadClass): string -> @SchemaWriter.constructor$arrow1
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer cls: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -9895,11 +9934,7 @@ function (line) => ...(line: string): boolean -> @SchemaWriter.property$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at
   stackSites=0 stackLocals=0
-function (line) => ...(line: string): boolean -> @hasDefaultTag$arrow0
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_at
-  stackSites=0 stackLocals=0
-function (line) => ...(line: string): boolean -> @isPlaceholder$arrow0
+function (line) => ...(line: string, start: string): boolean -> @anyStarts$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at
   stackSites=0 stackLocals=0

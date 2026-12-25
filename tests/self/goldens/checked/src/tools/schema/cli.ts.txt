@@ -5599,15 +5599,24 @@ function map<string, string, (line) => ...>(xs: readonly string[], f: void): str
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (line) => ... -> @proseJson$arrow0
-function map<ReadClass, string, (cls) => ...>(xs: readonly ReadClass[], f: void): string[] -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+function map<string, AllowedTag, (name) => ...>(xs: readonly string[], f: void): AllowedTag[] -> @nish.map$str$$AllowedTag$fn.31.SchemaWriter.constructor$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: SchemaWriter.constructor$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: AllowedTag[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (name) => ... -> @SchemaWriter.constructor$arrow0
+function map<ReadClass, string, (cls) => ...>(xs: readonly ReadClass[], f: void): string[] -> @nish.map$$ReadClass$str$fn.31.SchemaWriter.constructor$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: SchemaWriter.constructor$arrow1 nish_array_grow
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
-  callee +3:14 (cls) => ... -> @SchemaWriter.constructor$arrow0
+  callee +3:14 (cls) => ... -> @SchemaWriter.constructor$arrow1
 function filter<string, (line) => ...>(xs: readonly string[], pred: void): string[] -> @nish.filter$str$fn.28.SchemaWriter.property$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: SchemaWriter.property$arrow0 nish_array_grow
@@ -5618,22 +5627,14 @@ function filter<string, (line) => ...>(xs: readonly string[], pred: void): strin
   local +2:12 i: i32 (let)
   local +3:11 x: string (const)
   callee +4:9 (line) => ... -> @SchemaWriter.property$arrow0
-function some<string, (line) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.20.hasDefaultTag$arrow0 [exported instance]
+function some<string, (line) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.16.anyStarts$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: hasDefaultTag$arrow0
+  calls: anyStarts$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
-  callee +2:9 (line) => ... -> @hasDefaultTag$arrow0
-function some<string, (line) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.20.isPlaceholder$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: isPlaceholder$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (line) => ... -> @isPlaceholder$arrow0
+  callee +2:9 (line) => ... -> @anyStarts$arrow0
 function some<string, (dir) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.28.Compilation.underRoot$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.underRoot$arrow0
@@ -9756,7 +9757,7 @@ function flagValue(argv: string[], i: i32): string -> @flagValue
 function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via schemaHelp
-  calls: flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new schemaHelp schemaUsage
+  calls: SchemaOptions.takesSwitch flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new schemaHelp schemaUsage
   pointer argv: size=0 writesThrough=true captured=false passedTo=flagValue#0
   stackSites=0 stackLocals=0
   local +0:9 args: SchemaArgs (const)
@@ -9782,12 +9783,13 @@ function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   callee +57:16 schemaUsage -> @schemaUsage
   callee +60:16 schemaUsage -> @schemaUsage
   callee +66:16 schemaUsage -> @schemaUsage
-  callee +98:14 schemaUsage -> @schemaUsage
-  callee +100:14 schemaUsage -> @schemaUsage
-  callee +107:12 schemaUsage -> @schemaUsage
-  callee +110:12 schemaUsage -> @schemaUsage
-  callee +113:12 schemaUsage -> @schemaUsage
-  callee +116:12 schemaUsage -> @schemaUsage
+  callee +76:16 SchemaOptions.takesSwitch -> @SchemaOptions.takesSwitch
+  callee +79:14 schemaUsage -> @schemaUsage
+  callee +81:14 schemaUsage -> @schemaUsage
+  callee +88:12 schemaUsage -> @schemaUsage
+  callee +91:12 schemaUsage -> @schemaUsage
+  callee +94:12 schemaUsage -> @schemaUsage
+  callee +97:12 schemaUsage -> @schemaUsage
 function quotedWord(word: string): string -> @quotedWord
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: word
