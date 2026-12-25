@@ -20,7 +20,7 @@ stages:
         content: Show in the golden .ll that xs[a & 3] over a four-element array has no bounds check, extending src/analysis/bounds.ts only if it does not already — see WP111 S1
         status: pending
       - id: s1-pins
-        content: Add the DECLARED entries in tests/nish-cmp.js for what is newly accepted and regenerate the self and differential goldens in the same commit — see WP111 S1
+        content: Add the DECLARED entries in a file of its own under tests/nish-cmp/ for what is newly accepted and regenerate the self and differential goldens in the same commit — see WP111 S1
         status: pending
       - id: s1-docs
         content: Correct the accepted index forms in docs/LANGUAGE.md and docs/AI.md and regenerate docs/reference — see WP111 S1

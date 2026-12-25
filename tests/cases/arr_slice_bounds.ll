@@ -45,7 +45,7 @@ slow:
   ret i8* %grown
 }
 
-define internal noundef nonnull align 8 i8* @show(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #0 {
+define internal noundef nonnull align 8 i8* @show(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
 entry:
   %join.total = alloca i64, align 8
   %join.at = alloca i64, align 8

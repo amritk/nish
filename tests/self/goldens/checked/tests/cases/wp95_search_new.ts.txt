@@ -32,14 +32,14 @@ function anyOver(xs: i32[], limit: i32): boolean -> @anyOver
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: limit
   calls: nish.some$i32$fn.14.anyOver$arrow0
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.some$i32$fn.14.anyOver$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:53 some<i32, (x) => ...> -> @nish.some$i32$fn.14.anyOver$arrow0
 function firstCostly(items: Item[], limit: i32): i32 -> @firstCostly
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: limit
   calls: nish.findIndex$$Item$fn.18.firstCostly$arrow0
-  pointer items: size=0 writesThrough=false captured=false
+  pointer items: size=0 writesThrough=true captured=false passedTo=nish.findIndex$$Item$fn.18.firstCostly$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:57 findIndex<Item, (it) => ...> -> @nish.findIndex$$Item$fn.18.firstCostly$arrow0
 function main(): i32 -> @nish_main [exported entry]

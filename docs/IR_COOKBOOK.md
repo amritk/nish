@@ -13318,7 +13318,10 @@ declare noundef zeroext i1 @nish.JsonDocument.isU64(%struct.JsonDocument* nounde
 declare noundef i64 @nish.JsonDocument.u64(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef i64 @nish.JsonDocument.unsigned(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.JsonDocument.isIntegral(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.JsonDocument.isFinite(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #3
 declare noundef double @nish.JsonDocument.f64(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
+declare noundef zeroext i1 @nish.JsonDocument.nonFiniteAt(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #3
+declare noundef double @nish.JsonDocument.nonFiniteF64(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef zeroext i1 @nish.JsonDocument.readNumber(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 i8* @nish.JsonDocument.textOf(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #0
 declare noundef zeroext i1 @nish.JsonDocument.bytesEqual(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8 nocapture) #2
@@ -17102,8 +17105,15 @@ import is called, the module holds `at + n` against the array's length.
 Both are zero-extended and added in `i64`, so `at = 0xFFFFFFF0, n = 0x20`
 sums to `0x100000010` and fails, where a 32-bit sum would wrap to 16 and pass
 (`docs/security/wasm-host.md`, WH-1). A failure is a `panic` with the
-message naming the parameters; the operand is then the array's data pointer,
-which the loader turns into an index into its whole-memory view.
+message naming the parameters.
+
+This is a two-memory module, the default, so the program's call reaches the
+import through `__wrap_scale`: it hands the page an address in memory 1, the
+exported `memory`, which the loader turns into an index into its view of all of
+it. A window in module storage is lent where the storage's copy already lies;
+any other is copied into the exchange area before the import runs and copied
+back after it. Compiled with `--memories 1` there is no wrapper, and
+the operand is the array's own data pointer.
 
 The host module, [`docs/cookbook/host/scale.ts`](cookbook/host/scale.ts), is
 the page's: `scale(xs, at, n)` doubles the `n` elements of `xs` from `at`.
@@ -17132,7 +17142,25 @@ target triple = "wasm32-unknown-unknown"
 @nish_storage_0_DATA = internal global %struct.nish_array { i64 64, i64 64, i8* bitcast ([64 x float]* @nish_storage_0_DATA.data to i8*) }, align 8
 @.str.0 = private unnamed_addr constant { i64, [85 x i8] } { i64 84, [85 x i8] c"`scale`: argument 2 (at) plus argument 3 (n) reaches past the end of argument 1 (xs)\00" }, align 8
 
+declare i32 @nish_import_begin()
+declare i32 @nish_import_text(i8*, i32)
+declare void @nish_import_lend(i8*, i32, i32, i32)
+declare void @nish_import_place()
+declare i32 @nish_import_block(i32)
+declare void @nish_import_end(i32)
 declare void @scale(i8*, i32, i32) #1
+declare void @__real_scale(i8*, i32, i32)
+define weak hidden void @__wrap_scale(i8* %p0, i32 %p1, i32 %p2) {
+entry:
+  %mark = call i32 @nish_import_begin()
+  call void @nish_import_lend(i8* %p0, i32 %p1, i32 %p2, i32 4)
+  call void @nish_import_place()
+  %b0 = call i32 @nish_import_block(i32 0)
+  %w0 = inttoptr i32 %b0 to i8*
+  call void @__real_scale(i8* %w0, i32 0, i32 %p2)
+  call void @nish_import_end(i32 %mark)
+  ret void
+}
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 declare void @nish_panic_index(i64 noundef, i64 noundef) #2
 
@@ -26871,7 +26899,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sortScores(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
+define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @sortScores(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %xs) #0 {
 entry:
   %0 = call %struct.nish_array* @nish.sortWith$i32$fn.9.ascending(%struct.nish_array* %xs)
   ret %struct.nish_array* %0
@@ -27861,7 +27889,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #0 {
+define noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @doubled(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %xs) #0 {
 entry:
   %0 = call %struct.nish_array* @nish.map$i32$i32$fn.6.double(%struct.nish_array* %xs)
   ret %struct.nish_array* %0
@@ -34978,6 +35006,7 @@ const native = (): boolean => mulHighIsNative()
 ```llvm
 target datalayout = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20"
 target triple = "wasm32-unknown-unknown"
+
 
 define internal noundef i64 @high(i64 noundef %a, i64 noundef %b) #0 {
 entry:

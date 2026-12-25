@@ -1634,6 +1634,8 @@ The message of an error contains:
 `): the type name is part of the ABI
 ```
 
+**Retired**: `Classes cannot be renamed on import ... the type name is part of the ABI`, the refusal WP57 S3e lifted; a class or interface renamed on import keeps its declared symbol (tests/link/class_import_rename, tests/link/iface_import_rename)
+
 ## NL2121
 
 The message of an error contains:
@@ -5006,6 +5008,33 @@ export const main = (): i32 => {
 
 ```log
 The arrow uses `extra`, which belongs to the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured; a value can come in as `regionWith`'s, `enterWith`'s or `childWith`'s argument, a function can be declared at the top level, and a result can leave as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md
+```
+
+[`nl2335_region_function_param.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_region_function_param.ts):
+
+```ts
+// NL2335: an arrow given to `region` calls a function parameter of the function
+// it is written in, which cannot be handed in as an argument either.
+import { free, region } from "nish:region";
+class Item {
+  size: i32;
+  constructor(size: i32) {
+    this.size = size;
+  }
+}
+const make = (f: () => i32): void => {
+  const r = region((): Item => new Item(f()));
+  free(r);
+};
+const two = (): i32 => 2;
+export const main = (): i32 => {
+  make(two);
+  return 0;
+};
+```
+
+```log
+The arrow uses `f`, a function parameter of the function it is written in: an arrow given to `region`, `regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's top-level names, so nothing of the function around it is captured, and a function parameter is not a value `regionWith`, `enterWith` or `childWith` can take as its argument; a call of `f` can be made outside the arrow instead, when its arguments exist there and it makes no child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument; any other use of `f` has to stay outside the arrow
 ```
 
 [`nl2335_secret_expose_capture.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2335_secret_expose_capture.ts):
