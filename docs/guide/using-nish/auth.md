@@ -179,11 +179,11 @@ before any signature is checked, so it proves nothing until `verify` answers
 ## Signing a token
 
 `jwtSignString(key, claims)` signs a JSON object with an HS, ES256 or EdDSA
-key and answers the token, or `null` when the key cannot sign (an RS,
-ES384 or ML-DSA-65 key, or one made from a public key) or the claims are not one JSON
-object. Claims outside ASCII are refused too: escape such text in the JSON
-(`\u00e9`) or pass its UTF-8 bytes to `jwtSign(key, bytes)`. The header is
-`{"alg":"…","typ":"JWT"}`.
+key and answers the token, or `null` when the key cannot sign (an RS, ES384
+or ML-DSA-65 key, or one made from a public key) or the claims are not one
+JSON object. Claims outside ASCII are refused too: escape such text in the
+JSON (`\u00e9`) or pass its UTF-8 bytes to `jwtSign(key, bytes)`. The header
+is `{"alg":"…","typ":"JWT"}`.
 `jwtSignKid(key, kid, bytes)` adds a `kid`. The claims are signed as given,
 so put the `exp` in yourself.
 

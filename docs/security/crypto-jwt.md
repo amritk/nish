@@ -3,10 +3,11 @@
 The record of `nish/crypto/jwt` (#1114): verifying and signing JSON Web
 Tokens in the JWS compact serialization (RFC 7519, RFC 7515), over the
 algorithms of RFC 7518, RFC 8037 and, to verify only, RFC 9964's ML-DSA-65,
-with the checks RFC 8725 recommends. It also covers the keyed-state API this module added to `nish/crypto/hmac`
-(`HmacKey`). It sets down what the module refuses and why, what it does not
-claim, and the test that pins each property. It is written with the code
-rather than after an audit, so that the audit starts from evidence.
+with the checks RFC 8725 recommends. It also covers the keyed-state API this
+module added to `nish/crypto/hmac` (`HmacKey`). It sets down what the module
+refuses and why, what it does not claim, and the test that pins each property.
+It is written with the code rather than after an audit, so that the audit
+starts from evidence.
 
 Anchors are function names in `std/crypto/jwt.ts` and `std/crypto/hmac.ts` on
 the head that merges this record, which branches from `73e4282`. ML-DSA-65
@@ -87,7 +88,8 @@ hashers' blocks and schedules) is wiped before the function returns, and
 
 **Specifications.** RFC 7515 §4.1, §5.2, §7.1 and Appendix A; RFC 7519 §4.1,
 §7.2; RFC 7518 §3.2 to §3.5 (key sizes, the HS, RS and ES algorithms);
-RFC 8037 §2, §3.1 and A.4; RFC 9964 §3 and §5; RFC 8725 §2.1, §2.2, §3.1, §3.2, §3.9, §3.11.
+RFC 8037 §2, §3.1 and A.4; RFC 9964 §3 and §5; RFC 8725 §2.1, §2.2, §3.1,
+§3.2, §3.9, §3.11.
 
 **Design.** The verifier reads in the order RFC 7515 §5.2 gives, and refuses
 at the first step that fails: the window and the size limit, exactly two

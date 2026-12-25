@@ -128,15 +128,9 @@ const mlDsa65Refusals = (t: Suite, v: JwtVerifier, hs: JwtKey): void => {
     return;
   }
   const input: string = tok.substring(0, sigAt);
-  const long: u8[] = [];
-  const short: u8[] = [];
-  for (let i: i32 = 0; i < toI32(sig.length); i++) {
-    long.push(sig[i]);
-    if (i < toI32(sig.length) - 1) {
-      short.push(sig[i]);
-    }
-  }
+  const long: u8[] = sig.slice(0, sig.length);
   long.push(toU8(0));
+  const short: u8[] = sig.slice(0, sig.length - 1);
   t.eqStr("ML-DSA-65: a signature one byte short is refused", codeOf(v, pq, input + base64urlEncode(short)), want(JWT_ERR_SIGNATURE));
   t.eqStr("ML-DSA-65: a signature one byte long is refused", codeOf(v, pq, input + base64urlEncode(long)), want(JWT_ERR_SIGNATURE));
   t.eqStr(
@@ -154,15 +148,9 @@ const mlDsa65Refusals = (t: Suite, v: JwtVerifier, hs: JwtKey): void => {
   // The token verifies under its own key, so the answer is verifyOnce's and not the token's.
   t.eqStr("verifyOnce: an Ed25519 key's own token is refused", edTok === null ? "null" : want(ed.verifyOnce(edTok, NOW)), want(JWT_ERR_ALG));
 
-  const longPub: u8[] = [];
-  const shortPub: u8[] = [];
-  for (let i: i32 = 0; i < toI32(pub.length); i++) {
-    longPub.push(pub[i]);
-    if (i < toI32(pub.length) - 1) {
-      shortPub.push(pub[i]);
-    }
-  }
+  const longPub: u8[] = pub.slice(0, pub.length);
   longPub.push(toU8(0));
+  const shortPub: u8[] = pub.slice(0, pub.length - 1);
   t.ok("jwtMlDsa65Key: the key less its last byte is refused", jwtMlDsa65Key(shortPub) === null);
   t.ok("jwtMlDsa65Key: the key and one more byte is refused", jwtMlDsa65Key(longPub) === null);
   ed.wipe();
