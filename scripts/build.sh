@@ -1382,14 +1382,11 @@ llvm_tool() {                          # <name>: LLVM's, beside $CC or on PATH, 
   command -v "$1" || { echo "error: --lib needs llvm-$1 or $1" >&2; return 1; }
 }
 build_library() {
-  local i n=0 darwin=0 objects=() joined=() flags=(${cross_flags[@]+"${cross_flags[@]}"}) linker=() defines=() name threaded nm ar objcopy
+  local i n=0 darwin=0 objects=() joined=() flags=(${cross_flags[@]+"${cross_flags[@]}"}) defines=() name threaded nm ar objcopy
   case "$(uname -s)" in Darwin) darwin=1 ;; esac
   nm=$(llvm_tool nm)
   if [ "$lib" = static ]; then ar=$(llvm_tool ar); fi
   if [ "$darwin" = 0 ]; then objcopy=$(llvm_tool objcopy); fi
-  for i in "${common[@]}"; do
-    case "$i" in -fuse-ld=*) linker+=("$i") ;; esac
-  done
   # Joining objects does not compare a thread-local `nish_arena` with a plain
   # one, which the ordinary link refuses, so a half-threaded build stops here.
   for i in ${lls[@]+"${lls[@]}"}; do
@@ -1426,7 +1423,7 @@ build_library() {
   "$CC" -E -P ${defines[@]+"${defines[@]}"} ${flags[@]+"${flags[@]}"} "$lib_runtime/nish.h" > "$work/nish.i" || exit 1
   grep -oE 'nish_[A-Za-z0-9_]+' "$work/nish.i" > "$work/entries"
 
-  flags+=(${linker[@]+"${linker[@]}"})
+  if [ "$lld" = 1 ]; then flags+=(-fuse-ld=lld); fi
   "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "${objects[@]}" -o "$work/all.o" || exit 1
   # Mach-O spells a C name with a leading underscore, and ld64 fails on a
   # listed name nothing defines, so the list is cut to what is defined.
