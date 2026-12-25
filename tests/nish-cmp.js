@@ -16364,6 +16364,7 @@ const FETCH_H2_ALPN_DECLARED = [
     "tests/link/net_fetch_gzip_split_header/main.ts",
     "tests/link/net_http_fetch/main.ts",
     "tests/link/net_http_fetch_f64/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
     "tests/link/net_outbound/main.ts",
     "tests/link/net_outbound_f64/main.ts",
     "tests/link/net_sse_fetch/main.ts",
@@ -16379,6 +16380,7 @@ const FETCH_H2_ALPN_DECLARED = [
   ...[
     "tests/link/net_fetch_async_coding/main.ts",
     "tests/link/net_fetch_gzip_split_header/main.ts",
+    "tests/link/net_http_fetch_no_panic/main.ts",
     "tests/link/net_sse_fetch/main.ts",
   ].flatMap((program) =>
     ["fetch.ll", "main.ll", "main.h"].map((file) => ({
