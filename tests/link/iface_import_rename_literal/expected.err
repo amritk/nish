@@ -1,0 +1,1 @@
+`Measured` declares methods, so a `Measured` is made only by `new` of a class that implements it: an object literal would be a plain object under Node, with none of the methods. Write `new Sq(...)` for a class that `implements M`

@@ -1,0 +1,43 @@
+PASS  ?application_name=x: accepted
+PASS  ?application_name=x: tls
+PASS  ?sslmode=disable: accepted
+PASS  ?sslmode=disable: tls
+PASS  ?sslmode=allow: accepted
+PASS  ?sslmode=allow: tls
+PASS  ?sslmode=prefer: accepted
+PASS  ?sslmode=prefer: tls
+PASS  ?sslmode=require: accepted
+PASS  ?sslmode=require: tls
+PASS  ?sslmode=verify-ca: accepted
+PASS  ?sslmode=verify-ca: tls
+PASS  ?sslmode=verify-full: accepted
+PASS  ?sslmode=verify-full: tls
+PASS  ?ssl%6dode=requir%65: accepted
+PASS  ?ssl%6dode=requir%65: tls
+PASS  ?sslmode=require&application_name=x: accepted
+PASS  ?sslmode=require&application_name=x: tls
+PASS  ?sslmode=disable&sslmode=verify-full: accepted
+PASS  ?sslmode=disable&sslmode=verify-full: tls
+PASS  a target made without a URL asks for nothing
+PASS  ?sslmode=: refused
+PASS  ?sslmode=Require: refused
+PASS  ?sslmode=required: refused
+PASS  ?sslmode=verify_full: refused
+PASS  ?sslmode=on: refused
+PASS  ?sslmode=1: refused
+PASS  an unknown value before a known one: refused
+PASS  a Unix socket with sslmode=require: accepted
+PASS  a Unix socket with sslmode=require: tls
+PASS  a Unix socket with an unknown sslmode: refused
+PASS  disable under disable
+PASS  prefer under disable
+PASS  disable under require
+PASS  require under disable
+PASS  require under require
+PASS  verify-ca under require
+PASS  verify-full under disable
+PASS  verify-full under require
+PASS  require under verify-full
+PASS  verify-full under verify-full
+PASS  a Unix socket with sslmode=require under disable
+postgres sslmode: 42 passed, 0 failed, 0 skipped

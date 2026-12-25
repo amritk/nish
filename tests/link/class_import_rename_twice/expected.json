@@ -1,0 +1,1 @@
+{"file":"tests/link/class_import_rename_twice/main.ts","line":2,"column":22,"endLine":2,"endColumn":31,"severity":"error","code":"NL2076","doc":"docs/reference/diagnostics/nl2xxx.md#nl2076","message":"`S` is already declared in this module"}

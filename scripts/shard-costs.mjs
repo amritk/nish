@@ -89,6 +89,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { suiteSource } from "../tests/suite-source.js"
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 const argv = process.argv.slice(2)
@@ -353,6 +354,7 @@ const RECOGNIZERS = {
   hostSocket: /^host-socket: /,
   netReadSplit: /^net_read_split: /,
   jsonCoerceCorpus: /^json-coerce-corpus: /,
+  uiPrograms: /^ui: there are bindings and scenarios to run/,
 }
 /**
  * The check after the golden cases' own: a section before the link programs
@@ -382,6 +384,7 @@ const SHARD_ONE_STARTS = [
   /^par_map_vector: opt -O3 vectorises/,
   /^nish\/gfx\/mat4: no function allocates/,
   /^json_tok_lanes: the lane program/,
+  /^nish\/net\/sse: only the constructor/,
 ]
 /**
  * The steps after the suite that the `test` job's shard 1 ran until they moved
@@ -398,37 +401,40 @@ const fail = (message) => {
 }
 
 /**
- * `DEALT_SECTIONS` as `tests/run.js` declares it: each key, the name a shard
+ * `DEALT_SECTIONS` as the suite declares it: each key, the name a shard
  * that does not run it delegates it by, whether it is `pinned`, and whether it
  * runs before the link programs. Read from the source so the table this writes
  * has exactly the keys the deal reads.
  */
 const sections = (() => {
-  const source = fs.readFileSync(path.join(root, "tests", "run.js"), "utf8")
-  const start = source.indexOf("const DEALT_SECTIONS = {")
-  const end = source.indexOf("\n}\n", start)
-  const pool = source.indexOf("await pool(linkSelected")
-  if (start < 0 || end < 0 || pool < 0) {
-    fail("tests/run.js no longer declares DEALT_SECTIONS or runs the link pool where this looks")
+  // In the order a run reaches them, whichever of the suite's files each is in.
+  const { statements } = suiteSource(root)
+  const table = statements
+    .flatMap((statement) => [...(statement.declarationList?.declarations ?? [])])
+    .find((declared) => declared.name.getText() === "DEALT_SECTIONS")
+  const pool = statements.findIndex((statement) => statement.getText().includes("await pool(linkSelected"))
+  if (table === undefined || pool < 0) {
+    fail("the suite no longer declares DEALT_SECTIONS or runs the link pool where this looks")
   }
-  const out = []
-  for (const m of source.slice(start, end).matchAll(/\n {2}(\w+): \{\s*name:\s*"([^"]+)",([^}]*)\}/g)) {
-    const at = source.indexOf(`dealtHere("${m[1]}")`)
+  const out = table.initializer.properties.map((entry) => {
+    const key = entry.name.getText()
+    const field = (name) => entry.initializer.properties.find((property) => property.name.getText() === name)
+    const at = statements.findIndex((statement) => statement.getText().includes(`dealtHere("${key}")`))
     if (at < 0) {
-      fail(`DEALT_SECTIONS.${m[1]} has no dealtHere("${m[1]}") block`)
+      fail(`DEALT_SECTIONS.${key} has no dealtHere("${key}") block`)
     }
-    if (RECOGNIZERS[m[1]] === undefined) {
-      fail(`DEALT_SECTIONS.${m[1]} has no recognizer: add the first check it prints to RECOGNIZERS`)
+    if (RECOGNIZERS[key] === undefined) {
+      fail(`DEALT_SECTIONS.${key} has no recognizer: add the first check it prints to RECOGNIZERS`)
     }
-    out.push({
-      key: m[1],
-      name: m[2],
-      pinned: /pinned:/.test(m[3]),
-      tail: /tail:/.test(m[3]),
+    return {
+      key,
+      name: field("name").initializer.text,
+      pinned: field("pinned") !== undefined,
+      tail: field("tail") !== undefined,
       at,
       beforeLink: at < pool,
-    })
-  }
+    }
+  })
   return out.sort((a, b) => a.at - b.at)
 })()
 

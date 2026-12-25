@@ -1,0 +1,15 @@
+{
+  "title": "Root",
+  "$ref": "#/$defs/A",
+  "x-\u001b[31m\u202e\nnote": 1,
+  "$defs": {
+    "A": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

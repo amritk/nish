@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 102 programs, and the
+//     --instructions    count the instructions each of the 104 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -1009,6 +1009,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-tls13", family: "handshake", kernel: "tls13" },
   { name: "crypto-x509-parse", family: "x509", kernel: "x509-parse" },
   { name: "crypto-mlkem768-decaps", family: "kem", kernel: "mlkem768-decaps" },
+  { name: "crypto-mldsa65-verify", family: "mldsa", kernel: "mldsa65-verify" },
   { name: "crypto-jwt-verify", family: "jwt-verify", kernel: "verify", main: "jwt-verify/main.ts" },
 ]
 
@@ -1152,6 +1153,7 @@ const STD_COUNTED = [
   },
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
+  { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "std-failure",
@@ -1244,6 +1246,10 @@ const STD_COUNTED = [
   {
     name: "std-ui-node",
     what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
+  },
+  {
+    name: "std-ui-layout",
+    what: "a wrapping page of 24 cards over nish/ui/layout: a title of another width and a frame a round, and the window's width one round in 16",
   },
   {
     name: "std-ui-app",

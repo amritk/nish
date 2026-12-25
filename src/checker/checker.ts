@@ -1840,10 +1840,9 @@ export class Checker {
    * imported enum is the exporter's enum: the same record and the same type
    * id under the importer's local name, so `Kind.If` folds to the exporter's
    * integer here and a `Kind` value crosses the boundary as itself; an
-   * imported alias is the exporter's alias, and so the type it names. Unlike
-   * a class either may be renamed, because neither has a symbol for a name to
-   * be part of. `earlier` holds the imports written above this one that pass
-   * 1b will bind.
+   * imported alias is the exporter's alias, and so the type it names. Either
+   * may be renamed, as a class may. `earlier` holds the imports written above
+   * this one that pass 1b will bind.
    */
   claimTypeImport(imp: ImportBinding, exported: boolean, earlier: ImportBinding[]): boolean {
     // Reported, and bound all the same, as an unexported class is: the name
@@ -2032,9 +2031,10 @@ export class Checker {
   }
 
   /**
-   * An imported class or interface joins this module's registry under its own
-   * name: the LLVM type `%struct.<name>` and the method symbols are fixed by
-   * the exporter, so `import { P as Q }` cannot be honoured.
+   * An imported class or interface joins this module's registry under the name
+   * the import gives it, and only that one: after `import { P as Q }` the module
+   * can write `Q` and not `P`. The LLVM type `%struct.<name>` and the method
+   * symbols are the exporter's either way, because the type carries its symbol.
    */
   bindStructImport(index: i32, struct: StructInfo): void {
     const imp = this.program.imports[index]
@@ -2046,14 +2046,6 @@ export class Checker {
       this.ctx.error(
         imp.node,
         `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
-      )
-    }
-    // A class the global `Temporal` binds keeps its dotted spelling (WP64 S2).
-    if (imp.localName !== imp.importedName && imp.localName !== `${TEMPORAL_GLOBAL}.${imp.importedName}`) {
-      const what = struct.kind === STRUCT_CLASS ? "Classes" : "Interfaces"
-      this.ctx.error(
-        imp.node,
-        `${what} cannot be renamed on import (\`${imp.importedName} as ${imp.localName}\`): the type name is part of the ABI`
       )
     }
     if (this.program.structs.has(imp.localName) || this.ctx.sigs.has(imp.localName)) {
@@ -2122,11 +2114,10 @@ export class Checker {
    * no layout — `Box` is not a type here any more than it is in the module that
    * wrote it, and `Box<i32>` is.
    *
-   * Unlike a declared class it *may* be renamed on import. The ABI a declared
-   * class pins is its own name; a template has no symbol at all, and the
-   * instantiation that does is named after the template's source name wherever
-   * the request came from, so `import { Box as B }` and `B<i32>` still name
-   * `%struct.Box$i32`.
+   * It may be renamed on import, as a declared class may. A template has no
+   * symbol at all, and the instantiation that does is named after the
+   * template's source name wherever the request came from, so
+   * `import { Box as B }` and `B<i32>` still name `%struct.Box$i32`.
    */
   bindStructTemplateImport(index: i32, template: StructTemplateInfo): void {
     const imp = this.program.imports[index]

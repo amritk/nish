@@ -1,0 +1,165 @@
+# `main` against the release that was just published. ci.yml's `nish-cmp` job
+# compares a pull request with the newest release, so publishing one moves the
+# reference under `main` itself: whatever merged after the release was cut, and
+# every program the release before it did not have, is undeclared from that
+# moment, and every up-to-date pull request is red for a reason none of them
+# caused. After 0.75.0 that lasted eight hours (#3995). This run says so at once,
+# in one issue labelled `nish-cmp-main` that a rerun updates and a green run
+# closes (scripts/nish-cmp-main.mjs).
+#
+# It reports and nothing more: it pushes, merges and publishes nothing, and the
+# declarations are a pull request somebody writes.
+#
+# release.yml's `nish-cmp-main` job dispatches it on `main` once the release is
+# published. `on: release` would never fire, because that release is made with
+# GITHUB_TOKEN, whose events start no workflow; `workflow_dispatch` is the
+# exception GitHub makes, and the one release-pr.yml already starts release.yml
+# with. To run it again: `gh workflow run nish-cmp-main.yml --ref main`.
+name: nish-cmp on main
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so that two runs cannot each open the issue.
+concurrency:
+  group: nish-cmp-main
+  cancel-in-progress: false
+
+# soundness-fuzz.yml says why these two are set.
+env:
+  NODE_COMPILE_CACHE: /tmp/nish-node-compile-cache
+  APT_OPTS: -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
+
+jobs:
+  # The rows ci.yml's `nish-cmp` gets, from the script that gives it them.
+  seeds:
+    name: seeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      cmp: ${{ steps.matrix.outputs.cmp }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Which seeds the last release attaches
+        id: matrix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/seed-matrix.sh
+
+  compare:
+    name: compare (${{ matrix.seed.asset }})
+    needs: seeds
+    if: needs.seeds.outputs.cmp != '[]'
+    runs-on: ${{ matrix.seed.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # gh attestation verify, for the seed scripts/fetch-seed.sh checks.
+      attestations: read
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(needs.seeds.outputs.cmp) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Install LLVM 18 + lld
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-18 lld-18 llvm-18
+
+      - name: Link the LLVM 18 tools by their plain names
+        run: |
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld; do
+            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Download the seed
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+          TAG: ${{ matrix.seed.tag }}
+          TARBALL: ${{ matrix.seed.tarball }}
+        run: |
+          bash scripts/fetch-seed.sh "${TAG#v}" --expect-tarball "$TARBALL"
+          echo "path=$PWD/build/seed/bin/nish" >> "$GITHUB_OUTPUT"
+
+      # ci.yml's two passes with `--report` added. A difference exits 1 and is
+      # the finding, so it does not stop the second pass or this job: `report`
+      # turns the run red. A pass that never finished leaves no report, which
+      # `report` names as a row with no result.
+      - name: The release and main write the same bytes, with and without sidecars
+        env:
+          NISH_BOOTSTRAP: ${{ steps.download.outputs.path }}
+          ASSET: ${{ matrix.seed.asset }}
+        run: |
+          mkdir -p reports
+          code=0
+          node tests/nish-cmp.js --jobs 4 --verbose --report "reports/$ASSET.json" || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+          jq -r '.refused[]' "reports/$ASSET.json" > "$RUNNER_TEMP/refused"
+          mapfile -t refused < "$RUNNER_TEMP/refused"
+          [ "${#refused[@]}" -gt 0 ] || exit 0
+          code=0
+          node tests/nish-cmp.js --jobs 4 --no-sidecars --candidate build/self/compile \
+            --report "reports/$ASSET.no-sidecars.json" "${refused[@]}" || code=$?
+          [ "$code" -le 1 ] || exit "$code"
+
+      - name: Keep the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nish-cmp-${{ matrix.seed.asset }}
+          path: reports
+          if-no-files-found: ignore
+
+  report:
+    name: report
+    needs: [seeds, compare]
+    # Also when `seeds` or a row failed, which the issue then says. `[]` is
+    # seed-matrix.sh's answer for a release nish-cmp may not compare against.
+    if: ${{ !cancelled() && needs.seeds.outputs.cmp != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # The history and the tags, to list the commits after the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # With no report at all this step may fail; the next one then says so.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: nish-cmp-*
+          path: reports
+          merge-multiple: true
+
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ROWS: ${{ needs.seeds.outputs.cmp }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/nish-cmp-main.mjs --rows "$ROWS" --reports reports --commit "$GITHUB_SHA" --run "$RUN_URL"

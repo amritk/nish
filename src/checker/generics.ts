@@ -150,6 +150,7 @@ import { rewrittenArrayMethod } from "./std-modules"
 import { Local, STORAGE_PARAM, Scope, TypeOrigin, unknownOrigin } from "./symbols"
 import {
   intBits,
+  isNumeric,
   K_ARRAY,
   K_NULLABLE,
   K_RESULT,
@@ -2445,7 +2446,7 @@ const resolveFunctionArgument = (
     if (outer !== null && !capturesNothing(ctx.arrowMode())) {
       refuseOnce(ctx, arg, notFunctionLocal(ctx, lead, name, ctx.arrowOuterScopes[0].typeOf(outer)))
     } else {
-      refuseOnce(ctx, arg, outerFunctionMessage(ctx, name))
+      refuseOnce(ctx, arg, outerFunctionMessage(ctx, name, false))
     }
     return null
   }
@@ -3052,8 +3053,57 @@ const regionCapturedMessage = (name: string): string =>
   "as what `enter` or `enterWith` answers, within the rules under Regions in docs/LANGUAGE.md"
 
 /** The refusal for an arrow of mode `mode`, which captures nothing, reading `name`. */
-export const noCaptureMessage = (mode: i32, name: string): string =>
+const noCaptureMessage = (mode: i32, name: string): string =>
   mode === CAPTURE_REGION ? regionCapturedMessage(name) : capturedMessage(name)
+
+/**
+ * What an arrow given to one of the six region calls is told about `name`, a
+ * function parameter of a function around it, before `rest` says what can be
+ * done. It is refused as a local is, but the local's remedy, handing it in as
+ * the argument, would not compile: a function parameter is not a value.
+ */
+const regionFunctionMessage = (name: string, rest: string): string =>
+  `The arrow uses \`${name}\`, a function parameter of the function it is written in: an arrow given to \`region\`, ` +
+  "`regionWith`, `enter`, `enterWith`, `child` or `childWith` reads only its own parameters and the module's " +
+  "top-level names, so nothing of the function around it is captured, and a function parameter is not a value " +
+  `\`regionWith\`, \`enterWith\` or \`childWith\` can take as its argument; ${rest}`
+
+/**
+ * What to do about `name`, bound to `fn`, instead of using it in a region
+ * arrow. Only a direct call has a fix, and only where its answer is copied
+ * into the region: region memory may not keep outer memory. A nested arrow is
+ * told of none, because the arrow around it cannot call `name` either. Nor is a
+ * generic function's: `fn` is this instantiation's, so an answer written `T`
+ * cannot be told from one written `i32`, and the diagnostic stands for every
+ * instantiation, where another `T` may not be copied.
+ */
+const regionFunctionRemedy = (ctx: CheckContext, name: string, fn: FunctionSig, called: boolean): string => {
+  const answer = ctx.table.baseOf(fn.returnType)
+  const copied = isNumeric(answer) || answer === T_BOOL || ctx.table.isEnum(answer)
+  return called && copied && ctx.arrowFns.length === 1 && ctx.typeBindings.size() === 0
+    ? `a call of \`${name}\` can be made outside the arrow instead, when its arguments exist there and it makes no ` +
+        "child region, and its answer handed in as `regionWith`'s or `enterWith`'s argument; " +
+        `any other use of \`${name}\` has to stay outside the arrow`
+    : `whatever uses \`${name}\` has to be done in the function it belongs to, outside the arrow`
+}
+
+/** What `name`, a function parameter of a function around the region arrow being checked, is bound to, or `null`. */
+export const regionOuterFunction = (ctx: CheckContext, name: string): FunctionSig | null =>
+  ctx.arrowMode() === CAPTURE_REGION ? ctx.outerFunction(name) : null
+
+/** The refusal for an arrow that captures nothing using `name` of a function around it, other than to assign it. */
+const uncapturedMessage = (ctx: CheckContext, name: string, called: boolean): string => {
+  const fn = regionOuterFunction(ctx, name)
+  return fn === null
+    ? noCaptureMessage(ctx.arrowMode(), name)
+    : regionFunctionMessage(name, regionFunctionRemedy(ctx, name, fn, called))
+}
+
+/** The refusal for an arrow that captures nothing assigning `name` of a function around it. */
+export const uncapturedWriteMessage = (ctx: CheckContext, name: string): string =>
+  regionOuterFunction(ctx, name) !== null
+    ? regionFunctionMessage(name, "a function parameter cannot be assigned, inside the arrow or outside it")
+    : noCaptureMessage(ctx.arrowMode(), name)
 
 /** The refusal for `this` in an arrow argument, by the arrow's `CAPTURE_*` mode. */
 export const thisCaptureMessageFor = (mode: i32): string => {
@@ -3072,12 +3122,11 @@ export const thisCaptureMessageFor = (mode: i32): string => {
 /**
  * The refusal for a function parameter of the function around an arrow that
  * the arrow names: `expose`'s arrow is told it captures nothing, any other the
- * reason a function parameter is out of its reach.
+ * reason a function parameter is out of its reach. `called` says the arrow
+ * calls it, rather than passing it on, which decides what a region arrow is told.
  */
-export const outerFunctionMessage = (ctx: CheckContext, name: string): string =>
-  capturesNothing(ctx.arrowMode())
-    ? noCaptureMessage(ctx.arrowMode(), name)
-    : functionParamCaptureMessage(name)
+export const outerFunctionMessage = (ctx: CheckContext, name: string, called: boolean): string =>
+  capturesNothing(ctx.arrowMode()) ? uncapturedMessage(ctx, name, called) : functionParamCaptureMessage(name)
 
 /**
  * WP29: `expr` names `name` in a function an arrow argument is written inside
@@ -3099,7 +3148,7 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
     depth > ctx.arrowModes.length ||
     capturesNothing(mode)
   ) {
-    refuseOnce(ctx, expr, noCaptureMessage(mode, name))
+    refuseOnce(ctx, expr, uncapturedMessage(ctx, name, false))
     return null
   }
   if (depth > 1 || ctx.arrowOuterScopes.length !== 1) {

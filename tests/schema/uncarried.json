@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Uncarried",
+  "type": "object",
+  "properties": {
+    "scores": {
+      "type": "object",
+      "title": "Scores",
+      "description": "Kept on the field.",
+      "readOnly": true,
+      "x-order": 3,
+      "additionalProperties": {
+        "type": "integer",
+        "description": "A score.",
+        "x-unit": "points",
+        "deprecated": false
+      }
+    },
+    "byRef": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Code"
+      }
+    },
+    "note": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "The note."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "size": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Width",
+          "title": "Beside a ref"
+        },
+        {
+          "type": "object",
+          "deprecated": true,
+          "properties": {
+            "h": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            }
+          }
+        }
+      ]
+    },
+    "pet": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Cat"
+        },
+        {
+          "$ref": "#/$defs/Dog"
+        }
+      ]
+    }
+  },
+  "required": [
+    "pet"
+  ],
+  "$defs": {
+    "Code": {
+      "type": "string",
+      "title": "A code",
+      "externalDocs": {
+        "url": "https://example.com/codes"
+      }
+    },
+    "Width": {
+      "type": "object",
+      "properties": {
+        "w": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        }
+      }
+    },
+    "Unused": {
+      "type": "string",
+      "description": "Nothing reads this.",
+      "examples": [
+        "a"
+      ]
+    },
+    "Cat": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "const": "cat",
+          "description": "The tag."
+        }
+      },
+      "required": [
+        "k"
+      ]
+    },
+    "Dog": {
+      "type": "object",
+      "properties": {
+        "k": {
+          "const": "dog"
+        }
+      },
+      "required": [
+        "k"
+      ]
+    }
+  }
+}

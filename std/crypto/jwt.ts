@@ -1399,9 +1399,8 @@ export class JwtVerifier {
   /** Whether a token without `exp` is refused; on by default. */
   requireExp: boolean
   /**
-   * Whether the last token's payload carried `exp`. Cleared at the start of
-   * each `verify` and set as the claims are read, so a token refused for its
-   * claims may leave it set.
+   * Whether the last token's payload carried `exp`; false after any refusal,
+   * which also leaves `exp`, `nbf` and `iat` at 0.
    */
   hasExp: boolean
   /** Whether the last token's payload carried `nbf`, as `hasExp`. */
@@ -1442,6 +1441,17 @@ export class JwtVerifier {
     this.tok = new JwtJson(this.part, JWT_MAX_DEPTH)
   }
 
+  /** Forgets the last token's claims: before a token is read, and once its claims are refused. */
+  private clearClaims(): void {
+    this.claimsLen = 0
+    this.exp = toI64(0)
+    this.nbf = toI64(0)
+    this.iat = toI64(0)
+    this.hasExp = false
+    this.hasNbf = false
+    this.hasIat = false
+  }
+
   /**
    * `verify` on the bytes of `token`, copied into the verifier's own buffer
    * first; a token longer than `maxToken` is refused before the copy.
@@ -1453,6 +1463,7 @@ export class JwtVerifier {
    * @returns `JWT_OK`, or the reason the token was refused, as `verify`.
    */
   verifyString(key: JwtKey, token: string, now: i64): i32 {
+    this.clearClaims()
     if (toI32(token.length) > this.maxToken) {
       return JWT_ERR_SIZE
     }
@@ -1496,10 +1507,7 @@ export class JwtVerifier {
    * @returns `JWT_OK`, or the reason the token was refused.
    */
   verify(key: JwtKey, src: u8[], off: i32, len: i32, now: i64): i32 {
-    this.claimsLen = 0
-    this.hasExp = false
-    this.hasNbf = false
-    this.hasIat = false
+    this.clearClaims()
     if (len < 0 || len > this.maxToken || off < 0 || off > toI32(src.length) - len) {
       return JWT_ERR_SIZE
     }
@@ -1565,7 +1573,11 @@ export class JwtVerifier {
     if (claimsLen < 0) {
       return JWT_ERR_FORMAT
     }
-    return this.checkClaims(claimsLen, jwtClamp(now, toI64(0), toI64(JWT_MAX_NOW)))
+    const code: i32 = this.checkClaims(claimsLen, jwtClamp(now, toI64(0), toI64(JWT_MAX_NOW)))
+    if (code !== JWT_OK) {
+      this.clearClaims()
+    }
+    return code
   }
 
   /** The header in `part[0 .. len)` checked against `key`'s algorithm and the verifier's `typ`. */

@@ -1446,7 +1446,7 @@ standing steps for it: `node tests/self/goldens.js --update` and
 `node tests/differential/goldens.js --update` for its new positive cases,
 `tests/differential/emit-ts-known.txt` regenerated under CI's Node if a
 verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
-`node tests/run.js performance` before it is pushed.
+`node tests/run.js selfhost` before it is pushed.
 
 **Stage 1: interface method signatures and `<T extends I>`.** No IR moves.
 
@@ -1887,7 +1887,7 @@ on the stage 3 gate (§8), after stage 2.**
   a question for after stage 2 measures its own dispatchers.
 - **`std/` adoption.** A `std/` module that dispatches by hand over classes
   could take `Dyn`, but each adoption moves the IR of every program that uses
-  the module and needs `DECLARED` entries in `tests/nish-cmp.js`; the brief's
+  the module and needs `DECLARED` entries in `tests/nish-cmp/`; the brief's
   I1 asks for none, so it is later work with its own measurement.
 - **A set of two, drawn at random.** §3.6's aperiodic K=2 hand loop selects
   with two `cmove`s; the surface loop branches. Whether the dispatcher for a

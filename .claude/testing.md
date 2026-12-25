@@ -92,20 +92,22 @@ test is **data, not code**: a source file next to the output it must produce.
   A discrepancy that is a deliberate semantic difference (documented in
   `docs/wp13-differential.md`) goes in `known-failures.txt`; anything else is a
   bug.
-- **An intended change to emitted IR is declared wherever HEAD is compared
-  with the released seed**, and there are two such places: `tests/nish-cmp.js`'s
-  `DECLARED` for the corpus, and `DECLARED` in `tests/differential/fuzz.js` for
-  generated programs, which names the function and its attribute group's text
-  on each side. Each entry carries a `why` and the `changelog` words the
-  release notes carry for the change, which both lists check against
-  `CHANGELOG.md` and the pending notes; a declared difference is reported, an
-  undeclared one fails, and nish-cmp's full run names each entry that matches
-  nothing, which the reseed after the release retires. A nish-cmp entry names a
-  program, a file or an `undo`: one naming none excuses every difference, and
-  the tool refuses it before compiling. The PR that moves the IR declares it
-  ([`CLAUDE.md`](../CLAUDE.md#definition-of-done)). Declare only what the
-  comparison reaches. CI's `nish-cmp` job runs both against the seed,
-  since the `test` job has none.
+- **An intended change to emitted IR is declared wherever HEAD is compared with
+  the released seed**, and there are two such places: a file of the change's
+  own under [`tests/nish-cmp/`](../tests/nish-cmp/README.md) for the corpus
+  (`tests/nish-cmp.js` reads it beside its older `DECLARED` list), and
+  `DECLARED` in `tests/differential/fuzz.js` for generated programs, which
+  names the function and its attribute group's text on each side. Each entry
+  carries a `why` and the `changelog` words the release notes carry for the
+  change, which both lists check against `CHANGELOG.md` and the pending notes;
+  a declared difference is reported, an undeclared one fails, and nish-cmp's
+  full run names each entry that matches nothing, which the reseed after the
+  release retires: delete the change's file. A nish-cmp entry names a program,
+  a file or an `undo`: one naming none excuses every difference, and the tool
+  refuses it before compiling. The PR that moves the IR declares it
+  ([`selfhost.md`](./selfhost.md#the-goldens)). Declare only what the
+  comparison reaches. CI's `nish-cmp` job runs both against the seed, since the
+  `test` job has none.
 - **Minimize mocking.** There is nothing to mock: the compiler is a pure
   function from source to IR, and the runtime is exercised by running real
   binaries. Prefer a smaller golden to a stub.
@@ -201,9 +203,9 @@ PR adding a construct is not finished without all of them:
 6. One implementation, in `src/`. There is no second compiler to compare it
    with, so the golden and the native round trip are the proof, and
    `tests/nish-cmp.js` — the last release against this tree — reports every
-   corpus program whose output the change moves, and fails unless its `DECLARED`
-   list names the difference (the header of `tests/nish-cmp.js` says what an
-   entry carries). `src/` may not use the construct in its own source until the
+   corpus program whose output the change moves, and fails unless a
+   file under `tests/nish-cmp/` names the difference (its `README.md` says what
+   an entry carries). `src/` may not use the construct in its own source until the
    next release (the rolling freeze, `.claude/selfhost.md`).
 7. A case that *reaches* each new wording, not only a code for it.
    `tests/diagnostic-coverage.js` compiles the negatives, the `perf_*`
@@ -243,9 +245,10 @@ before pushing.
 
 **A shortened rule is compiled before it lands.** An edit that shortens or
 restates a language or library rule in `docs/AI.md`, `docs/guide/` or
-`skills/` compiles one program per sentence it changes, the accepted form and
-the refused one, and names the diagnostic the compiler prints. A cut
-exception is named in the PR body with the page that still states it.
+`skills/` compiles two programs for each sentence it changes, the accepted
+form and the refused one, and the PR body names the diagnostic the compiler
+prints for the refused one. A cut exception is named in the PR body with the
+page that still states it.
 
 **A new error path lands with the check that provokes it.** A `std/` change
 that adds an error code or a new failing return lands with a `tests/link`
@@ -626,8 +629,12 @@ they move, and they have.
 
 ## Fuzzing
 
-The parsers that take untrusted bytes have libFuzzer targets, one file each in
-`tests/fuzz/targets/`: list the directory for what is covered.
+Some of the parsers that take untrusted bytes have a libFuzzer target, one file
+each in `tests/fuzz/targets/`: JSON, regular expressions, collation, time zone
+files, URLs, HTTP/1, HPACK, WebSocket, QUIC packets and frames, TLS records and
+handshakes, X.509 and JWT. The others have none, among them YAML, DNS messages,
+HTTP/2 frames, QPACK, protobuf, multipart and the PostgreSQL protocol. The
+directory is the current list.
 `tests/fuzz/README.md` is the full guide. It covers the target interface,
 adding a target, regressions and the corpus, CI's jobs, and "Reading a crash".
 The rules a change has to keep:

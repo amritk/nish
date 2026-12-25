@@ -1,5 +1,6 @@
-# Sharing a module's state with a page
+# The Nish store: sharing state with a page
 
+The Nish store lets a web page render from the state a Nish module keeps.
 A Nish module in a page keeps its state in its own memory. The page can call
 the module to read that state, but nothing tells it when a call has changed
 it. The `store` option of [`nish/vite`](interop.md#building-with-vite) does: it makes

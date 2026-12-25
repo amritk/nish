@@ -490,3 +490,22 @@ for a process a group. These races took that set-up as given and did not run
 it again. Everything ran on one virtual machine over loopback, so the gain on a
 real network, and what the mark does when a queue on the way is full, are not
 measured.
+
+## 10. S6's budgets
+
+The budget table in section 2 says "set from S5's commit" for two rows. S6 set
+them from its own first readings, rounded up to the next 5: 305 µs for encoding a
+frame and 615 ms for the time to first frame. The readings, and the race against
+S5's commit, are in
+[`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s6-the-stage-against-s5).
+
+## 11. The worker layout did not ship (S7)
+
+S7 raced a page layout that runs the game in a worker. It lowered the p99 frame
+interval under page work, but the page downloaded 148.7 kB before its first
+frame against a budget of 100 kB, so by the stage's rule it was removed. There is
+no `startGfxWorker` (section 5) and no `page-gfx-worker.mjs` (section 6), and the
+two latency budgets in section 2 stand as S9 set them: what that table says S7
+must or may not do to them no longer applies. The figures, and what
+would reopen it, are in
+[`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s7-the-worker-layout-was-not-shipped).
