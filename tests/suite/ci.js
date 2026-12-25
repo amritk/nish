@@ -736,6 +736,8 @@ export const ciScopeSections = async () => {
           '["a,ab","l,m","c"]',
         ],
         ["an empty list beside another", lists(["--sections", "", "--links", "l"]), '["","l",""]'],
+        ["a * for a whole list", lists(["--sections", "a", "--links", "*"]), '["a","l,m",""]'],
+        ["a * among names", lists(["--links", "l,*"]), "--links: no such name: *"],
         ["part of a name", lists(["--sections", "a,b"]), "--sections: no such name: b"],
         ["a name of another list", lists(["--links", "a"]), "--links: no such name: a"],
         ["an empty name", lists(["--cases", "c,"]), '--cases: no such name: ""'],

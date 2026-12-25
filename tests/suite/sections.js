@@ -154,6 +154,74 @@ export const creditedList = (names, dir, fileOf) => {
   })
 }
 
+/** `indexOfAny`'s edge sets (empty, over 16 bytes, non-ASCII), each a link program run under Node after the loop. */
+export const INDEX_OF_ANY_EDGES = [
+  "std_text_index_of_any_empty_set",
+  "std_text_index_of_any_long_set",
+  "std_text_index_of_any_non_ascii_set",
+]
+
+/** `split`'s empty separator and the pads' non-ASCII fill, each a link program run under Node after the loop. */
+export const TEXT_EDGES = [
+  "std_text_split_empty_separator",
+  "std_text_pad_non_ascii_fill",
+  "std_text_pad_start_non_ascii_fill",
+  "std_text_split_limit_empty_separator",
+]
+
+/** `toFixed`'s refused digit counts, each a link program and its panic (read after the loop). */
+export const TEXT_REFUSALS = [
+  ["std_text_to_fixed_negative_digits", "toFixed: digits must be 0 to 100"],
+  ["std_text_to_fixed_too_many_digits", "toFixed: digits must be 0 to 100"],
+]
+
+/**
+ * The link programs whose output a section after the loop reads, by the
+ * section's key: by path, from `build/test/link/<name>/`. They always run in
+ * shard 1, the shard that makes those checks, and an exact run that picks the
+ * section runs them too. A new check that reads another program's output adds
+ * its name here, or it reads nothing in a sharded run. It is in this file so
+ * that `scripts/ci-scope.mjs` can read it without starting the suite.
+ */
+export const SECTION_LINKS = {
+  parDstShort: ["par_dst_short"],
+  netTlsResumeBench: ["net_tls_resume_bench"],
+  threadChannelStringMany: [
+    "async_await_all_retain",
+    "async_poller_fail",
+    "par_map_idle",
+    "par_map_join_small",
+    "par_map_reclaim",
+    "par_map_release",
+    "thread_channel_string_many",
+    "thread_scope_reclaim",
+    "thread_task_release",
+  ],
+  stdJsonTokenizer: ["std_json_tokenizer"],
+  stdTextIndexOf: [
+    ...INDEX_OF_ANY_EDGES,
+    ...TEXT_EDGES,
+    ...TEXT_REFUSALS.map(([name]) => name),
+    "std_compress_node",
+    "std_gzip_into",
+    "std_gzip_small",
+    "std_json_conformance",
+    "std_json_typed",
+    "std_json_value",
+    "std_temporal_zoned",
+  ],
+  rangeExport: [
+    "range_exit_export",
+    "range_export",
+    "range_export_dts",
+    "range_export_foreign",
+    "range_export_header",
+    "range_export_napi",
+    "range_export_napi_async",
+    "range_export_unproven",
+  ],
+}
+
 /** The three exact lists, by the flag that gives each. */
 const EXACT_FLAGS = { sections: "--sections", links: "--links", cases: "--cases" }
 
@@ -184,7 +252,9 @@ export const withoutExact = (argv) => {
  * `sections`, `links` and `cases`, `null` when no flag is given, or the
  * `error` the run stops with. A name is taken whole and has to be one of
  * `known`, so a misspelt name never passes as a run that checked nothing. One
- * list may be empty (`--sections ""`) as long as another is not.
+ * list may be empty (`--sections ""`) as long as another is not, and `*` as a
+ * whole list is every name there is: all 4,400 cases would not fit in the one
+ * environment variable CI passes a list in.
  *
  * @param {string[]} argv the suite's arguments
  * @param {{ sections: string[], links: string[], cases: string[] }} known every name there is
@@ -203,7 +273,9 @@ export const exactLists = (argv, known, filter) => {
     if (argv.lastIndexOf(flag) !== at) {
       return { error: `${flag} is given twice; name everything in one list` }
     }
-    const names = at < 0 || argv[at + 1] === "" ? [] : argv[at + 1].split(",")
+    const given = at < 0 ? "" : argv[at + 1]
+    const listed = given === "" ? [] : given.split(",")
+    const names = given === "*" ? known[list] : listed
     const unknown = names.filter((name) => !known[list].includes(name))
     if (unknown.length > 0) {
       return { error: `${flag}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }

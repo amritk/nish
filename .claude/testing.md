@@ -541,7 +541,8 @@ key of `tests/suite/sections.js`, a program of `tests/link/`, a case of
 `tests/cases/`. Together they run the union, and nothing they do not name.
 `--cases` limits the plain golden run only; a section that reads the same case
 is asked for by its key. An unknown name or an empty selection is an error, so
-a typo never passes as a run of nothing. With `--shard I/N` each shard runs its
+a typo never passes as a run of nothing; a list that is just `'*'` is every name
+it could hold. With `--shard I/N` each shard runs its
 own part of the selection. The one-word filter is the loose form, for a person
 at a prompt, and the two do not combine.
 
