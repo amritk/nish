@@ -1,54 +1,68 @@
 ---
 name: WP32 — Map and Set
-overview: Map and Set landed; one open follow-up accepts a key/value walk, for (const [k, v] of m.entries()), now that destructuring has landed, without a pair allocation or a second lookup.
+overview: Map and Set landed; what is left rewords the two refusals of a key/value for...of over a Map, so they state a rule and name forEach, since no new walk is added.
 spec: docs/wp32-map.md
 priority: 80
 issue: 1862
 stages:
   - id: s8-map-entries-walk
-    title: WP32 S8 — accept for (const [k, v] of m.entries()) and for (const [k, v] of m)
-    goal: The exact [k, v] pattern over a Map walks the table once with the value read in place, with no allocation, no pair and no second lookup, and every other entries() use stays refused.
-    verification: node tests/run.js map && node tests/run.js performance && node tests/nish-cmp.js && npm run check && npm run lint
+    title: WP32 S8 — the refusals of a Map's entries read as rules
+    goal: A for...of over a Map and any use of entries() are refused with a message that states the rule and names every rewrite, forEach included, and no message, guide page or reference page says the form is missing from this version.
+    verification: node tests/run.js reject_ && node tests/diagnostic-coverage.js --require-coverage --strict-refusals && node scripts/gen-diagnostic-codes.mjs --check && node scripts/gen-reference.mjs --check && node tests/run.js selfhost && npm run check && npm run lint
     status: pending
-    labels: [needs-decision]
     issue: 1575
     todos:
-      - id: s8-lower
-        content: Lower the [k, v] for...of head over a Map as the keys() table walk with the value slot read in place in src/ — see WP32 S8
+      - id: s8-messages
+        content: Reword the NL2375 message in src/checker/statements.ts and the NL2356 message in src/checker/members.ts to the exact texts in the stage, and update their fragments in src/diagnostics/codes.ts under the same codes, in the table's length order — see WP32 S8
         status: pending
-      - id: s8-negatives
-        content: Add negatives for entries() stored, returned or spread, defaults, rest, nesting and assignment patterns, and drop the needs-destructuring wording from NL2375 — see WP32 S8
-        status: pending
-      - id: s8-ir-measure
-        content: Pin a golden .ll with no allocation, no pair alloca and one table walk, and measure against the keys() plus get loop with a noise band — see WP32 S8
+      - id: s8-pins
+        content: Re-pin the .err files that quote the two messages (six under tests/cases, two under tests/wordings) and correct the header comments of the programs that give the tuple as the reason — see WP32 S8
         status: pending
       - id: s8-docs
-        content: Update the LANGUAGE.md rule, cookbook entry, Map guide page and AI.md Map note, and register the case with the differential goldens — see WP32 S8
+        content: State the rule in docs/LANGUAGE.md, docs/AI.md, runtime/nish.d.ts, docs/wp32-map.md and the two guide pages, and regenerate docs/reference and the self goldens — see WP32 S8
         status: pending
 ---
 
 # WP32 — Map and Set
 
+**Run:** defaults
+
 ## Context
-S1 to S7 (global `Map` and `Set`, iteration, fusion, `nish/map`, `StringMap`, measured against Node) and `Map` reads inside a parallel body have landed (#227 to #244). See [the design note](../../docs/wp32-map.md). Spec: [design note](../../docs/wp32-map.md). No open roadmap boxes; stage id S8 is this plan's numbering.
+S1 to S7 (global `Map` and `Set`, iteration, fusion, `nish/map`, `StringMap`, measured against Node) and `Map` reads inside a parallel body have landed (#227 to #244). See [the design note](../../docs/wp32-map.md). Stage id S8 is this plan's numbering.
 
-## WP32 S8 — accept for (const [k, v] of m.entries()) and for (const [k, v] of m)
-Issue #1575. Both forms are refused today (`reject_map_entries`, `reject_map_iter_entries_call`, NL2375 `reject_map_iter_entries`); the workaround the plan was written against is `keys()` plus `get`, a second lookup per key. That is no longer the only walk: `m.forEach((v, k) => ...)` compiles and is the walk with the value read in place, and both refusals already name it as the rewrite. Destructuring declarations have landed (`tests/cases/destructure_array`), so the blocker named in the issue is gone. Only the exact `[k, v]` pattern (or a hole, `[, v]`) in a `const`/`let` head is accepted; `Set` stays as is.
-Hard conditions from the issue: every program that compiles today keeps its IR (nish-cmp moves are defects, not `DECLARED` entries); the new loop allocates nothing and does one table walk; it is measured against the workaround on `Map<string, i32>` and `Map<i32, i32>` with a self-baseline noise band; peak RSS and allocation count do not rise; no new NL9xxx warning.
-Likely files: `src/` Map for...of lowering, `docs/LANGUAGE.md` (around the NL2375 note), `docs/AI.md`.
+## Decisions
 
-### Decision — whether S8 adds a spelling
+- **2026-11-25, owner (#1862):** signed off; agents may build this plan.
+- **2026-12-21, owner (#1575):** no new spelling. S8 adds no key/value walk, because `m.forEach((v, k) => ...)` already is one, with no allocation and no second lookup. The stage shrinks to rewording the NL2375 and `entries()` refusals as rules, dropping "in this version".
+- **2026-12-25, refinement:** the exact texts below, and the tuple reason goes with "in this version", as option 1 of the decision said. NL2375 gains `forEach` as a rewrite: today it names only `keys()` and `values()`, which is the second lookup the decision rests on avoiding.
 
-Probed with the seed (nish 0.73.0) on a `Map<i32, i32>`:
+## WP32 S8 — the refusals of a Map's entries read as rules
+Issue #1575, as the owner's decision of 2026-12-21 narrows it. The issue's own text asks for a new loop form; that is **not** built.
 
-- `for (const [k, v] of m.entries())` exits 1: "`entries` is not available on `Map<i32, i32>`: … `forEach((value, key) => ...)` visits each key with its value".
-- `for (const [k, v] of m)` exits 1: "`for...of` over `Map<i32, i32>` needs `entries()` … walk `keys()` or `values()` instead".
-- ``m.forEach((v, k) => { console.log(`${k} ${v}`); });`` compiles. Its IR calls `@nish.forEachEntry$i32$i32$fn.16.nish_main$arrow0`, one template instantiated for that callback. The walk allocates nothing and does no closure call, and the value is read in place without a second lookup (`docs/LANGUAGE.md:15325`, "`forEach` is the `for...of` walk with the callback inlined").
+**Owns:** `src/checker/members.ts`, `src/checker/statements.ts`, `src/diagnostics/codes.ts`, `tests/cases/reject_map_entries.*`, `tests/cases/reject_set_entries.*`, `tests/cases/reject_map_iter_entries.*`, `tests/cases/reject_map_iter_entries_call.*`, `tests/cases/reject_map_iter_recovery.*`, `tests/cases/reject_destructure_for_of_map.*`, `tests/cases/reject_thread_region_parent_map_entries_walk.*`, `tests/wordings/nl2356_map_entries.*`, `tests/wordings/nl2375_map_iter_entries.*`, `tests/nish-cmp/map-entries-refusals.js`, `docs/LANGUAGE.md`, `docs/AI.md`, `docs/wp32-map.md`, `docs/guide/language/maps-and-sets.md`, `docs/guide/language/destructuring.md`, `runtime/nish.d.ts`
 
-So S8 as written adds two more spellings of a walk the language already has: the `entries()` head and the bare `of m` head. What the stage would really buy is a key/value walk that can `break` or `return` from the enclosing function, which a `forEach` callback cannot.
+**Generated:** `tests/self/goldens/**`, `docs/reference/**`, `scalar.config.json`
 
-1. **No new spelling (Recommended).** S8 closes as not planned. `forEach((v, k) => ...)` is the one key/value walk. A walk that must stop early uses `keys()` plus `get` and pays the second lookup. Both refusals stay. Their wording loses "in this version" and the tuple reason, so they read as rules, not as a missing feature, and the stage shrinks to that wording change plus its `tests/wordings` pins.
-2. **One head only.** Accept `for (const [k, v] of m)` under the hard conditions above, and keep `m.entries()` refused for good. That adds one spelling, which buys `break` and `return`.
-3. **Both heads, as written.** Two new spellings.
+**Model:** sonnet
 
-Default if skipped: option 1.
+Probed with the seed (nish 0.75.0) at c84ac3eb: `for (const [k, v] of m)` and `for (const e of m)` exit 1 with NL2375; `m.entries()` and `s.entries()` anywhere exit 1 with NL2356; `m.forEach((v, k) => ...)` compiles.
+
+The new texts, for a `Map<string, i32>` called `m`:
+
+- **NL2375** (`src/checker/statements.ts`, `checkCollectionWalk`): `` `for...of` over `Map<string, i32>` is refused: walk `keys()` or `values()`, as in `for (const k of m.keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value ``
+- **NL2356** (`src/checker/members.ts`): `` `entries` is not available on `Map<string, i32>`: a `Map` or `Set` has no `entries`; `forEach((value, key) => ...)` visits each key with its value ``
+
+Rules for the change:
+
+- **Same codes, same places.** Each fragment in `src/diagnostics/codes.ts` is replaced in place of the old one under its own number, chosen as the header of `scripts/gen-diagnostic-codes.mjs` says and sorted where its new length puts it. No program changes from refused to accepted or back, and no IR moves.
+- **Pins.** The files that quote the old texts are `reject_map_entries`, `reject_map_iter_entries_call`, `reject_map_iter_entries`, `reject_map_iter_recovery`, `reject_destructure_for_of_map` and `reject_thread_region_parent_map_entries_walk` in `tests/cases/`, and `nl2356_map_entries` and `nl2375_map_iter_entries` in `tests/wordings/`. `reject_set_entries.err` pins only the first words and stays. Header comments that give the tuple as the reason say the rule instead.
+- **The pages say the same rule.** `docs/LANGUAGE.md` near 15501 and 15832, `docs/AI.md` near 2638, `docs/wp32-map.md` near 357, `runtime/nish.d.ts` near 36, 7184 ("there is no destructuring", which is no longer true) and 7192, `docs/guide/language/maps-and-sets.md` near 217 and `docs/guide/language/destructuring.md` near 96. Each names `forEach` for a walk of keys with values, and `keys()` with `get` for one that has to stop early, since a `forEach` callback cannot `break` or `return` out of the enclosing function.
+- **Out of scope:** the four iterator refusals (NL2358, NL2372 to NL2374) and NL2355 for `new Map(entries)`, which also say "in this version". The decision names two refusals.
+- `tests/nish-cmp/map-entries-refusals.js` is written only if `node tests/nish-cmp.js` reports a difference.
+
+## Acceptance criteria
+
+1. Compiling `for (const [k, v] of m)` and `for (const e of m)` over a `Map<string, i32>` exits 1 with NL2375, and the message names `keys()`, `values()` and `forEach((value, key) => ...)` and does not contain "in this version", "this version does not have" or "tuple".
+2. Compiling `m.entries()` on a `Map` and `s.entries()` on a `Set`, as a statement and as a `for...of` iterable, exits 1 with NL2356, and the message names `forEach` and contains none of those three phrases.
+3. Following each message works: a program rewritten with `forEach((value, key) => ...)`, and one with `keys()` and `get`, compile and print every key with its value in insertion order.
+4. A reader of the Maps and sets guide page, the destructuring page, the language reference and the diagnostics reference finds the same rule and the same rewrites, and none of them says the walk is missing from this version or that Nish lacks destructuring.
