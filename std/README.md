@@ -23,15 +23,15 @@ a call loads without an import (`collections.ts`, `array.ts`, `sort.ts`,
 | [`json.ts`](https://github.com/amritk/nish/blob/main/std/json.ts) | `jsonField(object, name)`: the value of one field of one flat JSON object, which is the shape the compiler's own `--json` diagnostics have. A reader and not a parser — it answers text, answers `null` for a field that is not there, and does not validate. `JsonWriter` is the other direction: any JSON value written into a caller-owned `u8[]`, commas and colons included, byte for byte what `JSON.stringify` writes, and allocating nothing per call except an `f64`'s digits, a temporary string the call gives back before it returns (`text()` and `jsonStringifyString` build strings by design); misuse and a full buffer set a sticky negative `JSON_WRITE_*` code in `failed` rather than panicking. `setIndent(n)` and `setIndentTab()` write what `JSON.stringify(v, null, n)` or `(v, null, "\t")` writes, with no allocation for the indent, and `setStrict(true)` makes NaN and the infinities the sticky `JSON_WRITE_NON_FINITE` instead of `null`; both modes are off by default and kept by `reset`. `jsonStringifyString(s)` is the string rule answered as a string. `stringBytes(bytes, off, len)` and `keyBytes(bytes, off, len)` write a window of a byte array as `string` and `key` write a string of those bytes, allocating nothing, and refuse a window outside the array with `JSON_WRITE_BAD_WINDOW` |
 | [`json-tokenizer.ts`](https://github.com/amritk/nish/blob/main/std/json-tokenizer.ts) | `JsonTokenizer`: a validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. `next()` answers one `JSON_TOK_*` token at a time — object and array openers and closers, keys, strings, numbers and the three literals — then `JSON_TOK_END`, or a negative `JSON_TOK_ERR_*` code that sticks in `failed`, with the byte in `errorAt`. Strings are checked as UTF-8 and a lone surrogate escape is refused; `stringInto` decodes the current string into the caller's array and `keyEquals` compares it with a name, neither allocating. `numberF64` is correctly rounded; `isInteger` and `numberI64` read an integer that fits an `i64`, and `isU64` and `numberU64` one that fits a `u64`. `isIntegral` asks whether a number's value is whole however it is written (`1.0`, `1e2`, `1e400`), JSON Schema's "integer", from the text and at any exponent. `skipValue` steps over a value. `JsonLimits` caps nesting depth, string, number and total bytes, each with its own code; `reset` reuses the tokenizer, so a reused body keeps the arena flat. Duplicate keys are reported as tokens. No input panics and no byte outside the window is read; [`docs/security/json.md`](../docs/security/json.md) is its record, and `tests/link/std_json_tokenizer` runs JSONTestSuite and a seeded fuzz |
 | [`json-typed.ts`](https://github.com/amritk/nish/blob/main/std/json-typed.ts) | `jsonDecode(d, out)` and `jsonEncode(w, value)`: one JSON object read into a class and written back, with code the compiler writes at each call from the class's fields — scalars (`u64` exact to 2^64 - 1), strings, enums (a numeric one as its number, a string one as its member's string), nested classes, arrays of those, `Map<string, V>` of those and `\| null` — through `JsonDecoder` (a `JsonTokenizer` and a sticky error) and `JsonWriter`. A class's one `static readonly json` literal renames a field's key and makes a key optional, a missing one setting its field to the initializer; otherwise every field is required, each key once, an unknown key refused unless `ignoreUnknown`, and every outcome a sticky `JSON_DECODE_*` or `JSON_TOK_ERR_*` code with its byte in `errorAt`; decoding into a reused object reuses its objects, arrays and equal strings, so the arena stays flat (a map's entries are made anew, at most `maxMapKeys` over all the maps of one decode, 4,096 by default); a key is sent to its field by its length, then one byte. A `JsonNumber` field keeps a number's text byte for byte. Under Node the types are erased and both calls panic ([`docs/LANGUAGE.md`](../docs/reference/language/builtins.md#typed-json-nishjson-typed), [`docs/security/json.md`](../docs/security/json.md)) |
-| [`json-value.ts`](https://github.com/amritk/nish/blob/main/std/json-value.ts) | `JsonDocument`: any JSON document parsed into a tree of `JsonValue` handles (`i32`s into the document), read with `kind`, `boolean`, `string`, `stringEquals`, `length`, `at`, `keyAt` and `get`, built with the `new*` methods, `push` and `set`, and written back through `JsonWriter` with `write`, or as text with `stringify`. A number keeps its source text and is read on request as an `i64` or `u64` that fits (`isI64`, `isU64`), the nearest `f64`, or the text, and `isIntegral` asks whether its value is whole however it is written (`1.0`, `1e2`), so integers and decimals wider than any type round-trip byte for byte. Objects keep insertion order; a repeated key is `JSON_VALUE_ERR_DUPLICATE` unless `duplicates` is `JSON_VALUE_DUPLICATE_LAST`, `JSON.parse`'s rule. Every parse error and limit is the tokenizer's, with the depth held to the writer's 64 so that whatever parses writes back, nothing panics, and a value is in at most one container, so a tree built through `push` and `set` cannot hold itself. A handle carries the generation of the document it came from, so one kept across a `parse` or `clear` reads as nothing; `maxValues` (262,144 by default, `JSON_VALUE_ERR_VALUES` past it) bounds the memory a document keeps. `parseRanged` and `parseTextRanged` also record each value's byte range (`start`, `end`) and each key's (`keyStart`, `keyEnd`), 20 bytes more per value, and `setRange` and `setKeyRange` give built values theirs; after `parse` or `parseText` every range reads `-1`. Each `parse` reuses the document's arrays, so a reused document keeps the arena flat. `tests/link/std_json_value` runs JSONTestSuite through it ([`docs/security/json.md`](../docs/security/json.md)) |
+| [`json-value.ts`](https://github.com/amritk/nish/blob/main/std/json-value.ts) | `JsonDocument`: any JSON document parsed into a tree of `JsonValue` handles (`i32`s into the document), read with `kind`, `boolean`, `string`, `stringEquals`, `length`, `at`, `keyAt` and `get`, built with the `new*` methods, `push` and `set`, and written back through `JsonWriter` with `write`, or as text with `stringify`. A number keeps its source text and is read on request as an `i64` or `u64` that fits (`isI64`, `isU64`), the nearest `f64`, or the text, `isFinite` tells a YAML `.inf` or `.nan` apart, and `isIntegral` asks whether its value is whole however it is written (`1.0`, `1e2`), so integers and decimals wider than any type round-trip byte for byte. Objects keep insertion order; a repeated key is `JSON_VALUE_ERR_DUPLICATE` unless `duplicates` is `JSON_VALUE_DUPLICATE_LAST`, `JSON.parse`'s rule. Every parse error and limit is the tokenizer's, with the depth held to the writer's 64 so that whatever parses writes back, nothing panics, and a value is in at most one container, so a tree built through `push` and `set` cannot hold itself. A handle carries the generation of the document it came from, so one kept across a `parse` or `clear` reads as nothing; `maxValues` (262,144 by default, `JSON_VALUE_ERR_VALUES` past it) bounds the memory a document keeps. `parseRanged` and `parseTextRanged` also record each value's byte range (`start`, `end`) and each key's (`keyStart`, `keyEnd`), 20 bytes more per value, and `setRange` and `setKeyRange` give built values theirs; after `parse` or `parseText` every range reads `-1`. Each `parse` reuses the document's arrays, so a reused document keeps the arena flat. `tests/link/std_json_value` runs JSONTestSuite through it ([`docs/security/json.md`](../docs/security/json.md)) |
 | [`json-recover.ts`](https://github.com/amritk/nish/blob/main/std/json-recover.ts) | `JsonRecoverReader`: a broken JSON text read past its errors into a `JsonDocument`, for a linter or an editor. `read(text, doc)` answers the root of what could be read, and `errorCount`, `errorCode`, `errorStart` and `errorEnd` the errors jsonc-parser 2.2 gives for the same text, as `@stoplight/json` drives it, with every repeated key among them; `jsonRecoverErrorName` is the code's name there. `comments` accepts comments, `maxDepth` (64, and at most that) and `maxErrors` bound what a hostile text costs. For a text the strict parser refused, not instead of it |
 | [`json-pointer.ts`](https://github.com/amritk/nish/blob/main/std/json-pointer.ts) | RFC 6901 JSON Pointers over a `JsonDocument`: `jsonPointerParse` (the decoded tokens, or `null`), `jsonPointerEscape` (one token, `~0` and `~1`), and `jsonPointerResolve` (the value, `JSON_POINTER_NONE` when the pointer names nothing, `JSON_POINTER_ERR_SYNTAX` when it is not one); `isJsonPointer` and `isRelativeJsonPointer` check JSON Schema's `json-pointer` and `relative-json-pointer` forms, reading the text once and allocating nothing. A resolve costs the pointer's length plus each object step's size. `tests/link/std_json_pointer` runs the suite's two format files through it |
-| [`json-equal.ts`](https://github.com/amritk/nish/blob/main/std/json-equal.ts) | JSON Schema's value equality for `const`, `enum` and `uniqueItems`: `jsonEqual` across two documents (numbers by value, `1` is `1.0`; member order ignored; `true` is not `1`), `jsonEqualCanonical` (a text equal for exactly the equal values), `jsonEqualHash` (64-bit FNV-1a of it, unkeyed) and `jsonEqualFirstDuplicate` (`-1` when the items are unique). Nothing recurses, so any depth a document holds compares; a call costs the values' sizes plus sorting object keys. `tests/link/std_json_equal` runs the suite's `const`, `enum` and `uniqueItems` |
-| [`json-number.ts`](https://github.com/amritk/nish/blob/main/std/json-number.ts) | Exact arithmetic on JSON number texts, never through `f64`: `jsonNumberCompare` (`-1`, `0`, `1`), `jsonNumberCanonical` (digits and exponent, equal for equal values) and `jsonNumberMultipleOf` (`1` or `0`). It refuses rather than guesses: `JSON_NUMBER_ERR_SYNTAX`, `JSON_NUMBER_ERR_EXPONENT` past `JSON_NUMBER_MAX_EXPONENT` (10^15), `JSON_NUMBER_ERR_DIVISOR` for zero, and `JSON_NUMBER_ERR_GAP` when `multipleOf` would take more than `JSON_NUMBER_MAX_STEPS` (2^20) digit steps (`1e1000000000` by `7`). A compare costs the texts' digits. `tests/link/std_json_number` runs the suite's `multipleOf`, bounds, `bignum` and `float-overflow` |
+| [`json-equal.ts`](https://github.com/amritk/nish/blob/main/std/json-equal.ts) | JSON Schema's value equality for `const`, `enum` and `uniqueItems`: `jsonEqual` across two documents (numbers by value, `1` is `1.0`, and NaN equals nothing; member order ignored; `true` is not `1`), `jsonEqualCanonical` (a text equal for exactly the equal values, NaN aside), `jsonEqualHash` (64-bit FNV-1a of it, unkeyed) and `jsonEqualFirstDuplicate` (`-1` when the items are unique). Nothing recurses, so any depth a document holds compares; a call costs the values' sizes plus sorting object keys. `tests/link/std_json_equal` runs the suite's `const`, `enum` and `uniqueItems` |
+| [`json-number.ts`](https://github.com/amritk/nish/blob/main/std/json-number.ts) | Exact arithmetic on JSON number texts, never through `f64`: `jsonNumberCompare` (`-1`, `0`, `1`, the infinities at the ends and `JSON_NUMBER_ERR_NAN` for NaN), `jsonNumberCanonical` (digits and exponent, equal for equal values) and `jsonNumberMultipleOf` (`1` or `0`). It refuses rather than guesses: `JSON_NUMBER_ERR_SYNTAX`, `JSON_NUMBER_ERR_EXPONENT` past `JSON_NUMBER_MAX_EXPONENT` (10^15), `JSON_NUMBER_ERR_DIVISOR` for zero, and `JSON_NUMBER_ERR_GAP` when `multipleOf` would take more than `JSON_NUMBER_MAX_STEPS` (2^20) digit steps (`1e1000000000` by `7`). A compare costs the texts' digits. `tests/link/std_json_number` runs the suite's `multipleOf`, bounds, `bignum` and `float-overflow` |
 | [`json-format.ts`](https://github.com/amritk/nish/blob/main/std/json-format.ts) | `jsonFormatCheck(id, value)` and `jsonFormatValidate(name, value)`: JSON Schema draft 2020-12's `format` checks, answering `JSON_FORMAT_VALID`, `JSON_FORMAT_INVALID`, or `JSON_FORMAT_UNKNOWN` for `idn-email`, `idn-hostname`, `json-pointer`, `relative-json-pointer` and any other name; `jsonFormatId(name)` resolves a name once per schema. Each format is a predicate too: `isDateTime`, `isDate`, `isTime`, `isDuration` (RFC 3339, the duration ABNF as written, so `P1Y1D` is invalid), `isEmail` (RFC 5321), `isHostname` (RFC 1123), `isIpv4`, `isIpv6`, `isUuid`, `isUri`, `isUriReference`, `isIri`, `isIriReference` (RFC 3986 and 3987, walked here because `nish/net/url` refuses valid URIs a client should not follow), `isUriTemplate` (RFC 6570) and `isRegex` (what `nish/regex` compiles, so lookaround and backreferences are false negatives). All but `isRegex` are linear and allocate nothing. `tests/link/std_json_format` runs JSON-Schema-Test-Suite's `optional/format` through it |
 | [`json-lines.ts`](https://github.com/amritk/nish/blob/main/std/json-lines.ts) | `jsonLineSpans(src)`: each NDJSON record of a buffer as an offset and a length, found with `indexOfByte` (a carriage return before the newline dropped, blank lines skipped, a last line with no newline kept), reading no byte outside the array and building under `--deny-panics`, as `jsonLinesCheck` does. `jsonLinesCheck(src, spans)`: one code per record, `0` or its `JSON_TOK_ERR_*` code under the default `JsonLimits`, the records tokenized in groups of 32 per `parallelMap` element and the answer the same at any thread count. Decoding each record in parallel is the caller's own `parallelFrom` ([the guide](../docs/guide/using-nish/json-lines.md), [`docs/security/json.md`](../docs/security/json.md)) |
 | [`yaml.ts`](https://github.com/amritk/nish/blob/main/std/yaml.ts) | `parseYaml(text)` and `parseYamlWith(text, options)`: a YAML 1.2 stream parsed into a `YamlStream` of documents, nodes and diagnostics, struct of arrays with `i32` handles and `-1` for none. Every node and diagnostic keeps its byte range; a scalar is decoded (`text`) and resolved against the core schema (`type`) only when read. `keyText`, `pathNode`, `pathPair` and `pathMatch` find a key by path through aliases and `<<` merge keys (the map's own keys first, then each merged map in order). A parse never fails or panics on its input: errors and warnings carry the `YAML_ERR_*` codes other YAML tooling reports (`yamlErrorName`), with `maxDepth`, `uniqueKeys`, `merge`, `keepComments` and `firstDocumentOnly` in `YamlOptions`. A merge key's value must name maps (`BAD_MERGE`); tabs are not indentation. |
-| [`yaml-json.ts`](https://github.com/amritk/nish/blob/main/std/yaml-json.ts) | `YamlJsonLoader.load(stream, d, doc)`: document `d` of a `YamlStream` loaded into a `json-value` `JsonDocument`, with `setRange` and `setKeyRange` from the nodes' byte ranges. Core-schema scalars; hex and octal ints as exact decimal; `.inf` and `.nan` refused (`NOT_FINITE`); aliases copied and `<<` merges applied, own keys winning; a non-string key as its source text. The expansion is counted before anything is built, so an alias bomb is `EXPANSION` at the alias, past `maxValues` or `maxTotalBytes`. A failed load keeps nothing and answers a `YAML_JSON_ERR_*` code with its range. |
+| [`yaml-json.ts`](https://github.com/amritk/nish/blob/main/std/yaml-json.ts) | `YamlJsonLoader.load(stream, d, doc)`: document `d` of a `YamlStream` loaded into a `json-value` `JsonDocument`, with `setRange` and `setKeyRange` from the nodes' byte ranges. Core-schema scalars; hex and octal ints as exact decimal; `.inf` and `.nan` refused (`NOT_FINITE`), or loaded as numbers with `nonFinite` set; aliases copied and `<<` merges applied, own keys winning; a non-string key as its source text, or with `resolvedKeys` set as JavaScript's `String()` of its value (`0x10` as `"16"`). The expansion is counted before anything is built, so an alias bomb is `EXPANSION` at the alias, past `maxValues` or `maxTotalBytes`. A failed load keeps nothing and answers a `YAML_JSON_ERR_*` code with its range. |
 | [`yaml-lines.ts`](https://github.com/amritk/nish/blob/main/std/yaml-lines.ts) | `YamlLineIndex`: byte offsets turned into 1-based `line` and `column` (characters) or `byteColumn`, or into a zero-based `line0` and a UTF-16 `utf16Column` (1-based) or `utf16Column0`, by binary search over line starts found once with `indexOf`. LF, CR LF and a lone CR each break a line. `line` and `line0` clamp an offset to the text; the columns answer a `Result`, an `Err` for an offset outside the text. |
 | [`yaml-write.ts`](https://github.com/amritk/nish/blob/main/std/yaml-write.ts) | `stringifyYaml(doc, v)`: a `json-value` value written as block-style YAML that `parseYaml` reads back as the same tree. A string YAML would read as something else (a null, bool or number word, an indicator, a `: ` or ` #`, an edge space, a control character) is double-quoted and escaped; a key over 1024 bytes is an explicit `? key`. `""` for a no-value handle or a tree deeper than `JSON_WRITER_MAX_DEPTH`. |
 | [`pair.ts`](https://github.com/amritk/nish/blob/main/std/pair.ts) | `Pair<A, B>`: an interface with `first` and `second`, for a function that answers two values from one call. A type and nothing else — the caller writes an object literal at the return — and for returning two values rather than storing them side by side |
@@ -46,8 +46,9 @@ a call loads without an import (`collections.ts`, `array.ts`, `sort.ts`,
 | [`cli-args.ts`](https://github.com/amritk/nish/blob/main/std/cli-args.ts) | a command tree for a large command-line tool. `Cli` declares it with a builder — `group`, `command(parent, name, id, description)`, `alias`, `flag`, `globalFlag`, `argument`, then `defaultValue`, `required`, `repeatable`, `negatable` and `epilog` on what they answer — every declaration an `i32` handle. A declaration mistake panics nowhere: a call that answers a handle answers `NO_HANDLE`, the first mistake is kept for `declarationError()`, and `parse` then answers `PARSE_ERROR` with exit code 2 and the mistake as its message. `parse(argv, start)` walks the arguments once and answers a `ParseResult`: the reached command's id and path, each flag's value with its `source` (the command line, its default or unset), the positionals and what follows `--`, or the first error with a did-you-mean. `finish` prints help (laid out by `HelpMenu`), the version or the error and exits 0 or 2. `parse` reaches no capability (`tests/link/std_cli_args`, `examples/api-cli`; [guide](../docs/guide/using-nish/standard-library.md#nishcli-args)) |
 | [`cli-flags.ts`](https://github.com/amritk/nish/blob/main/std/cli-flags.ts) | `nish/cli-flags`: a command line read against a declared table. `FlagTable` declares `string`, `number` (an `f64`), `boolean` (`--name` / `--no-name`) and `repeatable` flags and `command` paths of one or more words; `parse(args)` (or `parseFrom(process.argv, 1)`) answers a `ParsedFlags` with the longest matched `command`, the `positionals` and each flag by name (`str`, `num`, `bool`, `all`, `has`). `--name value`, `--name=value`, `--` and a lone `-` follow the GNU long-option grammar; there are no short options. A usage error (unknown flag, missing value, not a number, given twice, value on a boolean, unknown command) is carried as `code`, `message` and `argument`, and `exitUsage()` writes it to stderr and exits 2. `writeHelp(menu)` adds the table's rows to a `nish/cli` `HelpMenu`. Reaches `exit` only through `exitUsage` (`tests/link/std_cli_flags`, `std_cli_flags_bad_*`; [guide](../docs/guide/using-nish/standard-library.md#parsing-flags)) |
 | [`signals.ts`](https://github.com/amritk/nish/blob/main/std/signals.ts) | A reactive runtime: signals, computeds, effects and handlers over one graph kept in flat `i32` columns, ported from alien-signals ([`LICENSE-alien-signals`](https://github.com/amritk/nish/blob/main/std/LICENSE-alien-signals)). An `Rt` owns the graph: `begin` / `end` batch writes, `close` frees it. `signal(rt, v)` makes a `Signal`, and `Text` one that edits its bytes in place. A `Store<C>`, one per context type, makes `computedI32`, `computedF64`, `computedBool`, `computedStr` (written into a reused `TextBuf`), `effect` and `handler`; `setCtxI32` and its kin point a computed at another context. A `Scope` frees every node made inside it. A misuse answers `false`, `Err(Stale)` or a dead handle. Checked by `tests/cases/signals_*`, upstream's own suite among them |
-| [`ui/node.ts`](https://github.com/amritk/nish/blob/main/std/ui/node.ts) | `nish/ui/node`: a retained tree of rows, columns and texts over `nish/signals`. `makeUi(rt)` answers the graph's one `Ui`, whose `row`, `column` and `text` make a `UiNode`. Each property has a value setter (`gap(8)`), which adds nothing to the graph, and a bind setter (`bindGap(ref)`), which makes one effect in the current scope that sets the same property. A refused setter changes nothing and leaves its reason in `error`. No position is computed and nothing is drawn yet |
+| [`ui/node.ts`](https://github.com/amritk/nish/blob/main/std/ui/node.ts) | `nish/ui/node`: a retained tree of rows, columns and texts over `nish/signals`. `makeUi(rt)` answers the graph's one `Ui`, whose `row`, `column` and `text` make a `UiNode`. Each property has a value setter (`gap(8)`), which adds nothing to the graph, and a bind setter (`bindGap(ref)`), which makes one effect in the current scope that sets the same property. A refused setter changes nothing and leaves its reason in `error`. `x()`, `y()`, `w()` and `h()` answer where the last frame's layout put the node (`nish/ui/layout`). Nothing is drawn yet |
 | [`ui/dirty.ts`](https://github.com/amritk/nish/blob/main/std/ui/dirty.ts) | `nish/ui/dirty`: which nodes of a `nish/ui/node` tree the next frame lays out and which it only paints. `Dirty` marks a node that can move others together with its ancestors up to the nearest box of fixed size, marks one that only looks different alone, calls `requestRedraw` at the first mark after a frame, and `frame()` visits what is marked and lists it in `laidOut` and `painted` |
+| [`ui/layout.ts`](https://github.com/amritk/nish/blob/main/std/ui/layout.ts) | `nish/ui/layout`: where each box of a `nish/ui/node` tree goes, by the rules of CSS flexbox. `Dirty.frame()` runs it over the marked nodes, and a node then answers `x()`, `y()`, `w()` and `h()`. It has the keyword constants a bind setter takes (`FLOW_COL`, `PACK_CENTER`, `ALIGN_END`) and `Layout.measure`, the hook that sizes a text or an image. It keeps what it asked each box, so a frame asks again only what a change can have moved. Checked by `tests/cases/ui_layout_*`, 514 of Taffy's flexbox fixtures among them ([`LICENSE-taffy`](https://github.com/amritk/nish/blob/main/tests/cases/LICENSE-taffy)) |
 | [`ui/app.ts`](https://github.com/amritk/nish/blob/main/std/ui/app.ts) | `nish/ui/app`: runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. `UiApp` asks the loop for a frame at the first change since the last one, so an app in `GFX_RUN_WAIT_EVENTS` sleeps while nothing changes, and its `draw()` hands the window's events to `onEvent`, lays out and paints what is marked, and calls `painter` |
 | [`sqlite.ts`](https://github.com/amritk/nish/blob/main/std/sqlite.ts) | SQLite, vendored in `runtime/sqlite/` and linked into a program that imports the module, through the C adapter `runtime/sqlite/nish-sqlite.c`. `openDatabase(path, flags)` answers a `Database`: `exec`, `begin` / `commit` / `rollback`, `prepare` into a `Statement`, `lastInsertRowid`, `changes` and `close`, which finalizes the connection's statements. A `Statement` binds (`bindI64`, `bindF64`, `bindNull`, `bindText`, `bindTextBytes`, `bindBlob`), steps, resets and reads columns (`columnType`, `columnI64`, `columnF64`, `columnBytes`, `columnText`, and `columnInto`, a copy into the caller's `u8[]`), so a row allocates nothing. Every failure is a `Result` of SQLite's extended code, and `error(code)` builds the `SqliteError` with its message. A handle is an `i32` into the adapter's thread-local tables, and one used after `close` or `finalize` answers `SQLITE_MISUSE`. Reaches `ffi`; links natively and under `--profile wasi` (`tests/link/std_sqlite*`; [`docs/LANGUAGE.md`](../docs/reference/language/declarations.md#sqlite-nishsqlite)) |
 | [`credential.ts`](https://github.com/amritk/nish/blob/main/std/credential.ts) | `nish/credential`: a program's secrets by service and account, kept between runs. `new CredentialStore(service, CRED_BACKEND_FILE)` has `get(account)`, a `Secret<u8[]>` or null, `set`, `delete`, `accounts` and `breakLock`, and answers failures as `CRED_E_*` codes, with `detail()` to say why. One 0600 file for each secret in a 0700 directory under `$XDG_CONFIG_HOME`, `$HOME/.config` or macOS's Application Support, not encrypted, replaced whole by a rename under a lock file; or, with `CRED_BACKEND_KEYCHAIN`, an item in the macOS Keychain, through `/usr/bin/security -i` with the secret on its standard input. A link, another user's file or one others can reach is refused. The record is [`docs/security/credential.md`](../docs/security/credential.md) |
@@ -148,72 +149,81 @@ is listed in [`SECURITY.md`](https://github.com/amritk/nish/blob/main/SECURITY.m
 
 Three rules hold across the modules:
 
-- **A digest ends the computation.** After `digest()` on a hasher or an HMAC, a
-  further `update` or `digest` panics rather than answering a hash over the
-  padding, and so does a window outside its buffer. `Sha256.copy()` on a
-  digested hasher panics too; `Sha512.copy()` and `Sha384.copy()` answer a copy
-  that is itself spent, so any `update` or `digest` on it panics. Either way,
-  copy *before* `digest` when the computation has to go on.
-- **An all-zero X25519 result is returned, not refused.** It is what a
-  low-order `u` gives, and RFC 7748 §6.1 leaves the check to the protocol.
-  `nish/net/tls` makes that check (below); every other caller doing a key
-  exchange must refuse an all-zero answer itself, with `timingSafeEqual`
-  against 32 zero bytes, since the answer is a secret.
-- **Constant time by construction, and verified where the check reaches.** No
-  module branches on, or indexes by, a secret: comparisons OR the differences
-  into one word and test it once, the ladder swaps with a mask and always runs
-  255 steps, AES reads no table, P-256's comb and window read every entry of
-  a table and keep one by mask, and base64url maps characters by arithmetic on range masks
-  rather than a table. Every branch is on a length, a loop counter or a bit
-  position.
+**A digest ends the computation.** After `digest()` on a hasher or an HMAC, a
+further `update` or `digest` panics rather than answering a hash over the
+padding, and so does a window outside its buffer. `Sha256.copy()` on a
+digested hasher panics too; `Sha512.copy()` and `Sha384.copy()` answer a copy
+that is itself spent, so any `update` or `digest` on it panics. Either way,
+copy *before* `digest` when the computation has to go on.
 
-  A test checks that the machine code kept that shape:
-  `tests/ct-asm.js` disassembles golden fixtures on x86-64 and aarch64 and
-  refuses a branch, a call, a secret-addressed load, or a divide or square
-  root of a secret (whose latency follows its operands) in them. It reads what
-  `clang -O2` emits for each target's baseline CPU, and only the functions a
-  fixture names: the fixtures are copies of each module's straight-line cores,
-  so the module functions themselves, and every loop, rest on review.
-  [`docs/security/ct-verification.md`](../docs/security/ct-verification.md)
-  lists every secret-handling function no fixture reads. What it holds, per
-  module, is what that module's header says:
-  - `tests/cases/ct_asm_mac` pins the two loop shapes the others are built
-    from, a full tag compare and a masked table read; `crypto/hmac.ts`'s
-    verifiers compare in the first shape.
-  - `tests/cases/ct_asm_k1_ct`: copies of `timingSafeEqual`'s loop at 32 and
-    48 bytes and `timingSafeEqualAt`'s at a 16-byte window.
-  - `tests/cases/ct_asm_k1_base64url`: the two character maps verbatim, and
-    one encode group and one decode group. The length-driven loops, the
-    decoder's store guard and the encoder's string building remain discipline.
-  - `tests/cases/ct_asm_x25519`: X25519's field multiply, square, add,
-    subtract and multiply by a24, its conditional swap, and one step of the
-    Montgomery ladder, the check following each call into the field functions.
-    The 255-step loop that drives the ladder, the inversion and the encodings
-    remain discipline.
-  - `tests/cases/ct_asm_chacha20poly1305`: Poly1305's key clamp, one block,
-    the final reduction with `s`, and the tag compare. The ChaCha20 rounds and
-    the loops that drive both halves remain discipline.
-  - `tests/cases/ct_asm_aes`: one full bitsliced round, one GHASH multiply and
-    the tag compare. Packing, the key schedule and the loops over blocks
-    remain discipline.
-  - `tests/cases/ct_asm_p256`: fiat's field multiply, square, add and subtract,
-    its scalar multiply and its conditional move; the sixteen-entry table read
-    by a secret digit; the complete doubling and addition; and one window step
-    of the scalar multiplication (four doublings, the table read and an
-    addition); and the fixed-base comb that multiplies G for a public key or a
-    signature: its digit, the fifteen-entry read of the precomputed table, the
-    mixed addition, the masked keep, and one whole comb step; and the nonce's
-    safegcd inversion: thirty divsteps, held to the module's loop body, and
-    both matrix updates. The check follows each call into the field functions.
+**An all-zero X25519 result is returned, not refused.** It is what a
+low-order `u` gives, and RFC 7748 §6.1 leaves the check to the protocol.
+`nish/net/tls` makes that check (below); every other caller doing a key
+exchange must refuse an all-zero answer itself, with `timingSafeEqual`
+against 32 zero bytes, since the answer is a secret.
 
-    The 64-window and 4-row loops, the window's table build, the field
-    inversion, safegcd's limb conversions, the encodings and RFC 6979's nonce
-    derivation remain discipline.
+**Constant time by construction, and verified where the check reaches.** No
+module branches on, or indexes by, a secret: comparisons OR the differences
+into one word and test it once, the ladder swaps with a mask and always runs
+255 steps, AES reads no table, P-256's comb and window read every entry of
+a table and keep one by mask, and base64url maps characters by arithmetic on range masks
+rather than a table. Every branch is on a length, a loop counter or a bit
+position.
 
-  The SHA-2 hashes and HKDF are additions, rotations and xors that branch
-  only on lengths, and are not in a fixture either; nor is `crypto/x509.ts`,
-  whose one secret, a private key, is base64-decoded by range masks and
-  otherwise only copied and handed to `crypto/p256.ts`.
+A test checks that the machine code kept that shape:
+`tests/ct-asm.js` disassembles golden fixtures on x86-64 and aarch64 and
+refuses a branch, a call, a secret-addressed load, or a divide or square
+root of a secret (whose latency follows its operands) in them. It reads what
+`clang -O2` emits for each target's baseline CPU, and only the functions a
+fixture names: the fixtures are copies of each module's straight-line cores,
+so the module functions themselves, and every loop, rest on review.
+[`docs/security/ct-verification.md`](../docs/security/ct-verification.md)
+lists every secret-handling function no fixture reads. What it holds, per
+module, is what that module's header says:
+
+`tests/cases/ct_asm_mac` pins the two loop shapes the others are built
+from, a full tag compare and a masked table read; `crypto/hmac.ts`'s
+verifiers compare in the first shape.
+
+`tests/cases/ct_asm_k1_ct`: copies of `timingSafeEqual`'s loop at 32 and
+48 bytes and `timingSafeEqualAt`'s at a 16-byte window.
+
+`tests/cases/ct_asm_k1_base64url`: the two character maps verbatim, and
+one encode group and one decode group. The length-driven loops, the
+decoder's store guard and the encoder's string building remain discipline.
+
+`tests/cases/ct_asm_x25519`: X25519's field multiply, square, add,
+subtract and multiply by a24, its conditional swap, and one step of the
+Montgomery ladder, the check following each call into the field functions.
+The 255-step loop that drives the ladder, the inversion and the encodings
+remain discipline.
+
+`tests/cases/ct_asm_chacha20poly1305`: Poly1305's key clamp, one block,
+the final reduction with `s`, and the tag compare. The ChaCha20 rounds and
+the loops that drive both halves remain discipline.
+
+`tests/cases/ct_asm_aes`: one full bitsliced round, one GHASH multiply and
+the tag compare. Packing, the key schedule and the loops over blocks
+remain discipline.
+
+`tests/cases/ct_asm_p256`: fiat's field multiply, square, add and subtract,
+its scalar multiply and its conditional move; the sixteen-entry table read
+by a secret digit; the complete doubling and addition; and one window step
+of the scalar multiplication (four doublings, the table read and an
+addition); and the fixed-base comb that multiplies G for a public key or a
+signature: its digit, the fifteen-entry read of the precomputed table, the
+mixed addition, the masked keep, and one whole comb step; and the nonce's
+safegcd inversion: thirty divsteps, held to the module's loop body, and
+both matrix updates. The check follows each call into the field functions.
+
+The 64-window and 4-row loops, the window's table build, the field
+inversion, safegcd's limb conversions, the encodings and RFC 6979's nonce
+derivation remain discipline.
+
+The SHA-2 hashes and HKDF are additions, rotations and xors that branch
+only on lengths, and are not in a fixture either; nor is `crypto/x509.ts`,
+whose one secret, a private key, is base64-decoded by range masks and
+otherwise only copied and handed to `crypto/p256.ts`.
 
 ## `nish/compress` — gzip, zlib and DEFLATE
 
@@ -469,58 +479,63 @@ What a contribution to `std/` has to meet, beyond the repository-wide
 checklist in
 [`CONTRIBUTING.md`](https://github.com/amritk/nish/blob/main/CONTRIBUTING.md):
 
-- **Spell the widths — and then convert what the builtins hand you.** `i32`,
-  `i64`, `f64`, never `number`, so the module means the same thing under
-  `--number-mode f64` as it does by default (`examples/arrays.ts` says that
-  half for the same reason). It is necessary and **not sufficient**:
-  `s.length`, `a.length` and `s.charCodeAt(i)` answer `number`, which *is*
-  `f64` in that mode, so a module that declares every width of its own and
-  still writes `let end: i32 = text.length` or `while (i < text.length)` does
-  not compile there at all. Read each of those through `toI32` — `const length:
-  i32 = toI32(text.length)`, once per function rather than once per iteration —
-  and the module means one program in both modes. The default mode pays nothing
-  for it, because `toI32` on an `i32` is identity. `tests/link/std_text_f64` is
-  what keeps this from being prose.
-- **Name the private helpers as though they were exported.** A `std/` module
-  belongs to package `nish`, so its symbols no longer collide with the
-  importing program's (`tests/link/std_package_scope`), but every `std/` module
-  shares that one package's flat namespace: a function name is unique across
-  the package whether or not it is exported, because the whole-program
-  attribute analysis is keyed by symbol name. A helper called `isBlank` in one
-  module would stop another `std/` module that declares its own `isBlank` from
-  compiling, which is why `text.ts` calls it `isTextBlankByte`. Keep the
-  helpers few and their names distinctive. Module constants are
-  exempt — `NEWLINE` and `SPACE` fold at their uses.
-- **It is an Nish program**, so the constraints are the language's: a function is
-  an arrow bound to a module-level `const`, an arrow reads no `let` of the
-  function around it (it copies each `const` and parameter it names), there is
-  no `try` / `catch`, and there are no optional parameters (`x?: T`; a default
-  is a constant, an earlier parameter or `null` only). A top-level
-  function is a value, apart from the kinds "What a reference can hold" lists
-  in [Function references](../docs/reference/language/declarations.md#function-references),
-  a generic one among them.
-  Those constraints shape an API here more than any style preference — see the
-  header of `testing.ts` for what they did to that one, which has one
-  assertion per type. A new module can use
-  [generic functions and classes](../docs/reference/language/declarations.md#generic-functions);
-  `pair.ts` exports a generic type.
-- **Ship it with a `tests/link/` case.** `tests/link/<name>/` is the only place a
-  multi-module program is exercised end to end, and it is also what puts the
-  module into the corpus the compiler's regression checks compile: a `std/`
-  module with no importer in `tests/link/` is compiled on no run.
+**Spell the widths — and then convert what the builtins hand you.** `i32`,
+`i64`, `f64`, never `number`, so the module means the same thing under
+`--number-mode f64` as it does by default (`examples/arrays.ts` says that
+half for the same reason). It is necessary and **not sufficient**:
+`s.length`, `a.length` and `s.charCodeAt(i)` answer `number`, which *is*
+`f64` in that mode, so a module that declares every width of its own and
+still writes `let end: i32 = text.length` or `while (i < text.length)` does
+not compile there at all. Read each of those through `toI32` — `const length:
+i32 = toI32(text.length)`, once per function rather than once per iteration —
+and the module means one program in both modes. The default mode pays nothing
+for it, because `toI32` on an `i32` is identity. `tests/link/std_text_f64` is
+what keeps this from being prose.
 
-  `testing.ts` has two, one per outcome — `tests/link/std_testing` (exit 0) and
-  `tests/link/std_testing_fail` (exit 1, and the wording of every failure
-  message) — and `text.ts` and `json.ts` have `tests/link/std_text` and
-  `tests/link/std_json`, each of which uses `Suite` to check the module, the way a
-  user would. `pair.ts` has five, `tests/link/std_pair_*`, one per shape of
-  instantiation, each returning a `Pair` from a sibling module and pinned by its
-  stdout. `tests/link/std_text_f64` is the same corpus under
-  `--number-mode f64`, which is where a module that spelled its widths and forgot
-  a `toI32` is caught.
-- **`std/` is not on the compiler's dependency list.** Nothing in `src/`
-  imports it, and nothing should: the compiler is the thing that has to
-  build before the library means anything.
+**Name the private helpers as though they were exported.** A `std/` module
+belongs to package `nish`, so its symbols no longer collide with the
+importing program's (`tests/link/std_package_scope`), but every `std/` module
+shares that one package's flat namespace: a function name is unique across
+the package whether or not it is exported, because the whole-program
+attribute analysis is keyed by symbol name. A helper called `isBlank` in one
+module would stop another `std/` module that declares its own `isBlank` from
+compiling, which is why `text.ts` calls it `isTextBlankByte`. Keep the
+helpers few and their names distinctive. Module constants are
+exempt — `NEWLINE` and `SPACE` fold at their uses.
+
+**It is an Nish program**, so the constraints are the language's: a function is
+an arrow bound to a module-level `const`, an arrow reads no `let` of the
+function around it (it copies each `const` and parameter it names), there is no
+`try` / `catch`, and there are no optional parameters (`x?: T`; a
+default is a constant, an earlier parameter or `null` only). A top-level
+function is a value, apart from the kinds "What a reference can hold" lists in
+[Function references](../docs/reference/language/declarations.md#function-references),
+a generic one among them.
+
+Those constraints shape an API here more than any style preference — see the
+header of `testing.ts` for what they did to that one, which has one
+assertion per type. A new module can use
+[generic functions and classes](../docs/reference/language/declarations.md#generic-functions);
+`pair.ts` exports a generic type.
+
+**Ship it with a `tests/link/` case.** `tests/link/<name>/` is the only place a
+multi-module program is exercised end to end, and it is also what puts the
+module into the corpus the compiler's regression checks compile: a `std/`
+module with no importer in `tests/link/` is compiled on no run.
+
+`testing.ts` has two, one per outcome — `tests/link/std_testing` (exit 0) and
+`tests/link/std_testing_fail` (exit 1, and the wording of every failure
+message) — and `text.ts` and `json.ts` have `tests/link/std_text` and
+`tests/link/std_json`, each of which uses `Suite` to check the module, the way a
+user would. `pair.ts` has five, `tests/link/std_pair_*`, one per shape of
+instantiation, each returning a `Pair` from a sibling module and pinned by its
+stdout. `tests/link/std_text_f64` is the same corpus under
+`--number-mode f64`, which is where a module that spelled its widths and forgot
+a `toI32` is caught.
+
+**`std/` is not on the compiler's dependency list.** Nothing in `src/`
+imports it, and nothing should: the compiler is the thing that has to
+build before the library means anything.
 
 ## Who reads the library, and what each reader proved
 

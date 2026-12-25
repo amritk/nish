@@ -267,27 +267,32 @@ have. `KeyDecoder.feedEvents(bytes, count, nowMs)` and `pollEvents(nowMs)`
 read the same bytes as one stream of `TermEvent`s, whose `type` is an
 `EVENT_` constant:
 
-- `EVENT_KEY`, a key with its `KEY_` kind and `code`, its `MOD_` bits
-  (`MOD_SHIFT`, `MOD_ALT`, `MOD_CTRL`, `MOD_SUPER`, `MOD_HYPER`, `MOD_META`)
-  and its `ACTION_` (`ACTION_PRESS`, `ACTION_REPEAT`, `ACTION_RELEASE`):
-  legacy keys, xterm's modified keys and modifyOtherKeys
-  (`ESC [ 27 ; m ; c ~`), and the kitty keyboard protocol's
-  `ESC [ code ; mods:event ; text u` (sw.kovidgoyal.net/kitty/keyboard-protocol);
-- `EVENT_MOUSE`, an SGR report `ESC [ < b ; x ; y M|m` (xterm ctlseqs, mode
-  1006, or 1016 in pixels with `pixelMouse` set) with its `MOUSE_` button,
-  `ACTION_PRESS`, `ACTION_RELEASE` or `ACTION_MOVE`, and cell `x`, `y`;
-- `EVENT_PASTE`, everything between `ESC [ 200 ~` and `ESC [ 201 ~` (xterm
-  ctlseqs, "Bracketed Paste Mode") as one `text`, never as keys;
-- `EVENT_FOCUS`, `ESC [ I` or `ESC [ O` (mode 1004), `gained` or not;
-- `EVENT_REPLY`, every answer a terminal sends to a query — DA, DSR, CPR,
-  DECRPM, the kitty flags, XTVERSION and DECRQSS (DCS), OSC, APC — with its
-  `introducer`, `prefix`, `params`, `intermediate`, final byte `reply` and
-  `text`. A reply never reaches the program as a key. `ESC [ row ; col R` is
-  both a cursor position report and F3 with modifiers, so a caller that asks
-  for one (`ESC [ 6 n`) adds 1 to `cprOutstanding`, and while it is above 0
-  the next `R` is the reply, taking 1 off. Nothing expires it: a caller
-  that gives up waiting for a report sets it back to 0;
-- `EVENT_RESIZE` and `EVENT_QUIT`, which the caller and `KeyState` make.
+`EVENT_KEY`, a key with its `KEY_` kind and `code`, its `MOD_` bits
+(`MOD_SHIFT`, `MOD_ALT`, `MOD_CTRL`, `MOD_SUPER`, `MOD_HYPER`, `MOD_META`)
+and its `ACTION_` (`ACTION_PRESS`, `ACTION_REPEAT`, `ACTION_RELEASE`):
+legacy keys, xterm's modified keys and modifyOtherKeys
+(`ESC [ 27 ; m ; c ~`), and the kitty keyboard protocol's
+`ESC [ code ; mods:event ; text u` (sw.kovidgoyal.net/kitty/keyboard-protocol);
+
+`EVENT_MOUSE`, an SGR report `ESC [ < b ; x ; y M|m` (xterm ctlseqs, mode
+1006, or 1016 in pixels with `pixelMouse` set) with its `MOUSE_` button,
+`ACTION_PRESS`, `ACTION_RELEASE` or `ACTION_MOVE`, and cell `x`, `y`;
+
+`EVENT_PASTE`, everything between `ESC [ 200 ~` and `ESC [ 201 ~` (xterm
+ctlseqs, "Bracketed Paste Mode") as one `text`, never as keys;
+
+`EVENT_FOCUS`, `ESC [ I` or `ESC [ O` (mode 1004), `gained` or not;
+
+`EVENT_REPLY`, every answer a terminal sends to a query — DA, DSR, CPR,
+DECRPM, the kitty flags, XTVERSION and DECRQSS (DCS), OSC, APC — with its
+`introducer`, `prefix`, `params`, `intermediate`, final byte `reply` and
+`text`. A reply never reaches the program as a key. `ESC [ row ; col R` is
+both a cursor position report and F3 with modifiers, so a caller that asks
+for one (`ESC [ 6 n`) adds 1 to `cprOutstanding`, and while it is above 0
+the next `R` is the reply, taking 1 off. Nothing expires it: a caller
+that gives up waiting for a report sets it back to 0;
+
+`EVENT_RESIZE` and `EVENT_QUIT`, which the caller and `KeyState` make.
 
 </scalar-detail>
 

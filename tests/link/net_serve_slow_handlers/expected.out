@@ -1,0 +1,6 @@
+idle: 200 [text/plain; charset=utf-8] slow, then 100 ms later 200 [text/plain; charset=utf-8] quick
+body: read whole true
+linger: 200 [text/plain; charset=utf-8] slower than the lingering close, then 400, still read 300 ms later true
+head: 65568 characters, then 100 ms later 200 [text/plain; charset=utf-8] quick
+batch: dated apart true, then 100 ms later 200 [text/plain; charset=utf-8] quick
+dates: apart true

@@ -138,7 +138,7 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
 | --- | --- |
 | [`nish/json-value`](../std/json-value.ts) | `JsonDocument`: the schema as a tree, every number kept as its text (`std/json-value.ts:1`), so a `default` of `1e400` or a `minimum` of `0.1` is read exactly |
 | [`nish/json-pointer`](../std/json-pointer.ts) | `jsonPointerResolve` (`:246`) for `$ref`, and `jsonPointerEscape` (`:195`) to name the schema location in every diagnostic |
-| [`nish/json-number`](../std/json-number.ts) | `jsonNumberCompare` (`:295`) to decide whether `minimum`/`maximum` fit `i32`, `u32` or `u64`, and whether a `default` fits its field |
+| [`nish/json-number`](../std/json-number.ts) | `jsonNumberCompare` (`:496`) to decide whether `minimum`/`maximum` fit `i32`, `u32` or `u64`, and whether a `default` fits its field |
 | [`nish/json-format`](../std/json-format.ts) | `jsonFormatId` (`:1046`) to refuse a `format` the decoder could not check |
 
 ### 2.3 Doc comments today

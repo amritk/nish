@@ -460,7 +460,7 @@ compiled program and UTF-16 units under Node, so on text that is not ASCII
 the two differ: `padStart("é", 3, " ")` is `" é"` compiled and `"  é"` under
 Node. `--warn-portability` does not flag a pad call, because the length it
 reads is read inside the library and the result is a string
-([portability warnings](../../reference/language/semantics-decisions.md#diagnostics-and-debugging-flags)),
+([portability warnings](../../reference/language/semantics-decisions/diagnostics-and-debugging-flags.md)),
 so pad only ASCII text, or work out the width with `codePointLength`. A
 `fill` that is not ASCII is cut only where a character starts, so the result
 can fall short of `width` rather than end in half a character.
@@ -957,30 +957,34 @@ document answers a negative `JSON_TOK_ERR_*` code instead; the code stays in
 answers it again. Nothing in the input can make it panic or read outside the
 window you gave it.
 
-- **Strings.** `stringInto(out, at)` copies the current key or string into
-  your array with its escapes decoded, and `keyEquals(name)` compares it
-  without copying. Strings must be valid UTF-8, and a `\u` escape of half a
-  surrogate pair on its own is refused, so what you copy out is always valid
-  UTF-8.
-- **Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
-  correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
-  `i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
-  no minus sign, that fits in a `u64`, up to `18446744073709551615`.
-  Those go by how the number is written, so `1.0` and `1e2` are not
-  integers to them. `isIntegral()` asks whether the value is whole however it
-  is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
-  not. That is JSON Schema's "integer". It reads the text, not a double, so it
-  holds at any size and any exponent.
-- **Skipping.** `skipValue()` steps over whatever value comes next, however
-  deeply it nests: use it for a field you do not want.
-- **Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
-  (1 MiB), in one number (256) and in the whole input (16 MiB). Each of
-  the four has its own error code, and you can lower or raise each field
-  before you make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
-  [`constraints`](#checking-values-as-they-are-read-constraints), and a value
-  past it fails with `JSON_DECODE_CONSTRAINT`.
-- **Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
-  both, and what to do with the second is your decision.
+**Strings.** `stringInto(out, at)` copies the current key or string into
+your array with its escapes decoded, and `keyEquals(name)` compares it
+without copying. Strings must be valid UTF-8, and a `\u` escape of half a
+surrogate pair on its own is refused, so what you copy out is always valid
+UTF-8.
+
+**Numbers.** `numberF64()` reads the current number as `JSON.parse` would,
+correctly rounded. `isInteger()` and `numberI64()` read one that fits in an
+`i64`, and `isU64()` and `numberU64()` read one written in digits alone, with
+no minus sign, that fits in a `u64`, up to `18446744073709551615`.
+Those go by how the number is written, so `1.0` and `1e2` are not
+integers to them. `isIntegral()` asks whether the value is whole however it
+is written: `1.0`, `1e2`, `100e-2` and `1e400` are, `1.5` and `10e-2` are
+not. That is JSON Schema's "integer". It reads the text, not a double, so it
+holds at any size and any exponent.
+
+**Skipping.** `skipValue()` steps over whatever value comes next, however
+deeply it nests: use it for a field you do not want.
+
+**Limits.** `JsonLimits` caps nesting depth (128), the bytes in one string
+(1 MiB), in one number (256) and in the whole input (16 MiB). Each of the
+four has its own error code, and you can lower or raise each field before you
+make the tokenizer. A fifth, `maxMultipleOfSteps`, is for a class's
+[`constraints`](#checking-values-as-they-are-read-constraints), and a value past
+it fails with `JSON_DECODE_CONSTRAINT`.
+
+**Duplicate keys.** `{"a":1,"a":2}` is two keys. The tokenizer reports
+both, and what to do with the second is your decision.
 
 Its security record is [docs/security/json.md](../../security/json.md).
 
@@ -2130,16 +2134,19 @@ export const main = (): i32 => {
 ```
 
 `jsonEqual(da, a, db, b)` compares a value of one document with a value of
-another, or of the same one (a document's handles last until it parses again, so two parsed texts take two documents); a handle that names no value is equal to
-nothing. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
+another, or of the same one; a handle that names no value is equal to nothing.
+A document's handles last until it parses again, so two parsed texts take two
+documents. `jsonEqualFirstDuplicate(doc, array)` is the position of the first
 element equal to an earlier one, `-1` when there is none, so `uniqueItems`
 holds exactly when it is `-1`.
 
 `jsonEqualCanonical` is a text that is the same for exactly the values
 `jsonEqual` calls equal, which makes it a key for a `Map` or `Set` of JSON
-values; it is not JSON. `jsonEqualHash` is a 64-bit FNV-1a hash of it. The
-hash is not keyed, so anyone can make values that collide: use the canonical
-text, not the hash, as a table's key when the values come from someone else.
+values; it is not JSON. The exception is a NaN that `nonFinite` loaded: two of
+them share a text and are not equal, nor are two values that hold one.
+`jsonEqualHash` is a 64-bit FNV-1a hash of the text. The hash is not keyed, so
+anyone can make values that collide: use the canonical text, not the hash, as a
+table's key when the values come from someone else.
 
 A number past the exponent bound of `nish/json-number` is equal only to the
 same text. None of the functions recurses, so a document as deep as its
@@ -2412,9 +2419,9 @@ answers the root, with every value's range (`start`, `end`) and every key's
 
 A scalar is typed by the core schema: `0x1F` and `0o17` load as the exact
 decimal numbers `31` and `15`, and `.inf`, `-.inf` and `.nan`, which JSON
-cannot hold, are refused. An alias loads as a copy of its anchor's value, a
+cannot hold, are refused by default. An alias loads as a copy of its anchor's value, a
 `<<` merge key adds the merged maps' keys the map does not have itself, and a
-key that is not a string loads as its source text (`1`, `[ a, b ]`).
+key that is not a string loads as its source text (`1`, `[ a, b ]`) by default.
 
 Because the ranges are byte offsets into the text either way, one
 `YamlLineIndex` turns them into `line:column` whether the document came from
@@ -2452,12 +2459,49 @@ It prints `json 3:11, yaml 2:7`.
 **A load fails whole.** A negative answer is a code, also in `failed`, with
 the range it is about in `errorStart` and `errorEnd`, and the document is left
 empty; `yamlJsonErrorName` names it. A document with a YAML error is
-`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE`, and
+`YAML_JSON_ERR_YAML`, a non-finite number `YAML_JSON_ERR_NOT_FINITE` unless
+`nonFinite` is set, and
 nesting past `maxDepth` (64) `YAML_JSON_ERR_DEPTH`. **An alias bomb is refused
 before anything is built**: the values the aliases expand to are counted
 first, and past the document's `maxValues` the load is
 `YAML_JSON_ERR_EXPANSION` at the alias; copies whose text passes the
 document's `JsonLimits.maxTotalBytes` are refused the same way.
+
+**Two options load YAML as a JavaScript program sees it**, both `false` on a
+new loader:
+
+- `loader.nonFinite = true` loads `.inf`, `-.inf` and `.nan` as numbers.
+  `doc.isFinite(v)` is `false` for them and `doc.f64(v)` is the infinity or
+  NaN. `isI64` and `isIntegral` are `false`. `jsonEqual` finds `Infinity` equal
+  to itself and NaN equal to nothing. `stringify` writes `null`, as
+  `JSON.stringify` does, and `stringifyYaml` writes `.inf`, `-.inf` and `.nan`.
+- `loader.resolvedKeys = true` spells a number, boolean or null key as
+  JavaScript's `String()` of its value: `0x10` is `"16"`, `1.0` is `"1"`,
+  `.inf` is `"Infinity"` and `~` is `"null"`. An integer keeps every digit.
+  Two keys with one value, such as `0x10` and `16`, are then a repeated key.
+  `parseYaml` still refuses keys that repeat in the default spelling, such as
+  `1.0` and `"1.0"`, unless `uniqueKeys` is off in its options.
+
+<!-- nish:ok -->
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+import { parseYaml } from "nish/yaml";
+import { YamlJsonLoader } from "nish/yaml-json";
+
+export const main = (): i32 => {
+  const doc = new JsonDocument(new JsonLimits());
+  const loader = new YamlJsonLoader();
+  loader.nonFinite = true;
+  loader.resolvedKeys = true;
+  const root = loader.load(parseYaml("0x10: .inf\n1.0: 2\n"), 0, doc);
+  console.log(doc.stringify(root));
+  console.log(`${doc.isFinite(doc.get(root, "16"))}`);
+  return root < 0 ? 1 : 0;
+};
+```
+
+It prints `{"16":null,"1":2}` and `false`.
 
 ### Writing YAML
 
@@ -3493,7 +3537,8 @@ the same calls give the same samples on every run.
 
 `nish/host/game` is the memory a game built with `--target wasm32` shares with
 the page that runs it. Each piece is module storage, which the page reads and
-writes in place through the loader's `views().storage`:
+writes through the loader's `views().storage` (in a two-memory module, a copy
+brought up to date at the edges of each call):
 
 | Storage | Written by | Holds |
 | --- | --- | --- |
@@ -3523,6 +3568,9 @@ To run on a page, compile with `--target wasm32` and link with
 which exports the storage for the loader. Pin the memory with `--memory <MiB>`
 so the page's views of it never go stale: the storage alone is about 2.5 MB
 (the frame is 2 MB), so give it at least 4 MiB plus what the game allocates.
+A two-memory module (the default) also exports the memory the page reads, which
+holds a copy of that storage and the exchange area (`--exchange`, 1 MiB unless
+you pass it), so the page's footprint is `--memory` plus about 3.5 MB.
 The `GAME_*` names are the keys the page reads, so keep them for this module.
 When two modules declare storage of one name, the later one's is keyed by its
 symbol instead, and a program's own `GAME_FRAME` could move this module's off
@@ -4168,6 +4216,13 @@ Runs a `nish/ui/node` tree in a window, on `nish/gfx`'s frame loop: a `UiApp`
 asks for a frame at the first change, so a program that waits for events sleeps
 until there is one. Your program draws the nodes in its `painter`. See
 [A tree in a window](ui.md#a-tree-in-a-window).
+
+## `nish/ui/layout`
+
+Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
+`basis`, wrapping, alignment, margins and limits. `ui.dirty.frame()` runs it, and
+a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
+[Native UI](ui.md#where-each-box-goes).
 
 ## `nish/credential`
 
