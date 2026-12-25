@@ -752,7 +752,7 @@ and `jsonDecodeCoerce(d, out)`, which keep the repair state, so a strict
 | `string` | a number, `true` or `false`, as the text it was written in |
 
 The number grammar is JSON's, so `" 1"`, `"0x10"` and `"1e"` stay strings
-and and their field takes its default. A missing key takes its default too. A
+and their field takes its default. A missing key takes its default too. A
 repeated key of a class keeps its first value, one repeated in a `Map` stops
 the reading there, and an unknown key is skipped. A `null`
 in a field that is not `| null` takes its default, and so does a value that
