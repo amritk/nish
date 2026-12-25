@@ -2550,6 +2550,21 @@
                               ]
                             }
                           },
+                          "/atlas": {
+                            "type": "page",
+                            "title": "atlas",
+                            "filepath": "docs/reference/ui/atlas.md",
+                            "head": {
+                              "title": "atlas · Nish",
+                              "meta": [{ "property": "og:title", "content": "atlas" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/atlas"
+                                }
+                              ]
+                            }
+                          },
                           "/dirty": {
                             "type": "page",
                             "title": "dirty",
@@ -2636,6 +2651,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/paint-cpu"
+                                }
+                              ]
+                            }
+                          },
+                          "/text": {
+                            "type": "page",
+                            "title": "text",
+                            "filepath": "docs/reference/ui/text.md",
+                            "head": {
+                              "title": "text · ui · Nish",
+                              "meta": [{ "property": "og:title", "content": "text · ui" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/text"
                                 }
                               ]
                             }

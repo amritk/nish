@@ -84,6 +84,7 @@ import {
   WRAP_REVERSE,
   slot,
 } from "./layout"
+import { Face, TextLines } from "./text"
 
 /** Why a node refused a setter. */
 export enum UiError {
@@ -218,6 +219,11 @@ export class UiNode {
   mark: Mark = Mark.None
   /** Why the first setter that was refused was. */
   error: UiError = UiError.None
+  /**
+   * The font of the text. With `null`, which is how a node of a `Ui` without a font
+   * starts, the text is on one line in `nish/raster`'s font.
+   */
+  face: Face | null = null
   /** What `gap` was last given. */
   gapPx: i32 = 0
   /** What `padding` was last given. */
@@ -228,6 +234,8 @@ export class UiNode {
   heightPx: i32 = -1
   /** The font size. */
   fontPx: i32 = 16
+  /** What `maxLines` was last given: 0 for as many lines as the text takes. */
+  lineLimit: i32 = 0
   /** The colour of the text. */
   ink: i32 = 0
   /** The colour behind the content. Below 0, what is under the node shows there. */
@@ -1127,6 +1135,39 @@ export class UiNode {
   }
 
   /**
+   * Sets the font of the text, which then breaks into lines where the node ends. Each
+   * node of a tree can have its own.
+   *
+   * @param face - the font. `Ui.font` sets it for every text that is made after.
+   * @returns the node.
+   */
+  font(face: Face): UiNode {
+    const now = this.face
+    if (now === null || now !== face) {
+      this.face = face
+      this.ui.dirty.content(this)
+    }
+    return this
+  }
+
+  /**
+   * Limits how many lines a text has. One that needs more ends in an ellipsis. It
+   * changes nothing for a node without a font, whose text is on one line.
+   *
+   * @param v - the lines. 0 is as many as it takes, which is how a node starts, and a
+   *   negative value counts as 0.
+   * @returns the node.
+   */
+  maxLines(v: i32): UiNode {
+    const to = atLeast(0, v)
+    if (to !== this.lineLimit) {
+      this.lineLimit = to
+      this.ui.dirty.content(this)
+    }
+    return this
+  }
+
+  /**
    * Sets the colour of the text.
    *
    * @param v - the colour.
@@ -1989,9 +2030,9 @@ export class UiNode {
     return this.ui.layout.box(this.id, 3)
   }
 
+  // How many bytes the text has. `nish/raster` draws one glyph for each.
   /** @internal */
   glyphs(): i32 {
-    // `nish/raster` draws one glyph for each byte too.
     const bytes = this.bytes
     return bytes === null ? toI32(this.label.length) : bytes.length
   }
@@ -2003,6 +2044,25 @@ export class UiNode {
       return bytes.byte(i)
     }
     return i >= 0 && i < toI32(label.length) ? toU8(label.charCodeAt(i)) : 0
+  }
+
+  // The text in lines, or `null` for a node without a font. The next node that is asked
+  // takes the place of the answer.
+  /** @internal */
+  lines(room: f64): TextLines | null {
+    const { face } = this
+    if (face === null) {
+      return null
+    }
+    const lines = this.ui.lines
+    const count = this.glyphs()
+    lines.open(face)
+    for (let i: i32 = 0; i < count; i++) {
+      lines.byte(toI32(this.glyph(i)))
+    }
+    lines.close()
+    lines.fit(toF64(this.fontPx), room, this.lineLimit)
+    return lines
   }
 
   /**
@@ -2241,6 +2301,11 @@ export class Ui {
   windowH: i32 = -1
   /** @internal */
   scale: f64 = 1
+  // The font of the texts that are made from here on.
+  private face: Face | null = null
+  // Lent to one text after another, to break it into lines.
+  /** @internal */
+  readonly lines: TextLines = new TextLines()
   // Lent to `Layout.resize` for the tops it finds, and empty between two calls.
   private readonly stale: UiNode[] = []
 
@@ -2283,7 +2348,19 @@ export class Ui {
    * @returns the node, which is in no tree yet.
    */
   text(s: string): UiNode {
-    return this.make(true).text(s)
+    const n = this.make(true)
+    n.face = this.face
+    return n.text(s)
+  }
+
+  /**
+   * Sets the font of each text that `text` makes from here on. The nodes there are
+   * keep theirs.
+   *
+   * @param face - the font.
+   */
+  font(face: Face): void {
+    this.face = face
   }
 
   /**

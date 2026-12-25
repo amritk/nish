@@ -3431,6 +3431,13 @@ Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
 a node then answers `x()`, `y()`, `w()` and `h()`. The page is the same,
 [Native UI](ui.md#where-each-box-goes).
 
+## `nish/ui/text` and `nish/ui/atlas`
+
+Text in a font of your own. A `Face` shares a font between the texts of a tree, and
+a `TextLines` breaks a text into lines, with kerning, and measures it. A
+`GlyphAtlas` keeps the bitmaps of the glyphs that are drawn. See
+[Text in your own font](ui-text.md).
+
 ## `nish/ui/paint`, `nish/ui/paint-cpu` and `nish/ui/display-list`
 
 The picture of that tree, which is what a `UiApp` with no `painter` shows. A

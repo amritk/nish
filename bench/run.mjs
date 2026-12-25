@@ -1033,7 +1033,7 @@ const FIXED_KEY = "fixed-key.so"
  */
 const PINNED_THREADS = "1"
 
-/** The font bench/std-font.ts reads, placed in `dir`, where the program runs. */
+/** The font bench/std-font.ts and bench/std-ui-text.ts read, placed in `dir`, where the program runs. */
 const fontFile = (dir) => {
   fs.copyFileSync(path.join(root, "tests", "fonts", "roboto-subset.ttf"), path.join(dir, "font.ttf"))
   return {}
@@ -1269,6 +1269,11 @@ const STD_COUNTED = [
   {
     name: "std-font",
     what: "nish/font/ttf and nish/font/raster over a Roboto subset: a line measured with its kerning and a glyph drawn a round, and the font read again one round in 32",
+    fixture: fontFile,
+  },
+  {
+    name: "std-ui-text",
+    what: "a column of 8 texts in a font over nish/ui/text and nish/ui/atlas: a text changed, broken into lines and redrawn a round, the width one round in 32 and a font size one in 64",
     fixture: fontFile,
   },
   {

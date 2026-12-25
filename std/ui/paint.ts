@@ -30,10 +30,10 @@
  * tree without a window or with a painter of its own.
  *
  * **What a node draws**, in this order: its background, its border in the colour
- * of its text, and its text in `nish/raster`'s font. Its children are drawn over
- * it, in order, and may be outside its box. A tree is drawn over the ones whose
- * top was made before its own. An image, and the look of a node that is checked
- * or pressed, are not drawn yet.
+ * of its text, and its text, in the font of the node or else in `nish/raster`'s. Its
+ * children are drawn over it, in order, and may be outside its box. A tree is drawn
+ * over the ones whose top was made before its own. An image, and the look of a node
+ * that is checked or pressed, are not drawn yet.
  *
  * **Opacity** makes each thing in the node fainter on its own. Where two of them
  * overlap, the lower one shows through the upper one.
@@ -617,9 +617,19 @@ export class Paint {
     }
     const glyphs = n.glyphs()
     if (glyphs > 0 && n.fontPx > 0) {
-      const size = (toF64(n.fontPx) / FONT_HIGH) * scale
       const textX = x + left + larger(layout.length(id, slot(PAD, 0)), NOTHING) * scale
       const textY = y + top + larger(layout.length(id, slot(PAD, 1)), NOTHING) * scale
+      // As wide as it was measured for, so that it breaks where it did.
+      const lines = n.lines(layout.inside(id))
+      if (lines !== null) {
+        list.typeset(textX, textY, scale, opaque(n.ink), lines)
+        // A glyph may stick out of its line by half the size, and `typeset` lets no more show.
+        const past = lines.size * scale * 0.5
+        const { width, height } = lines
+        this.reach(textX - past, textY - past, width * scale + past * 2, height * scale + past * 2)
+        return
+      }
+      const size = (toF64(n.fontPx) / FONT_HIGH) * scale
       list.run(textX, textY, size, opaque(n.ink))
       for (let i: i32 = 0; i < glyphs; i++) {
         list.glyph(n.glyph(i))

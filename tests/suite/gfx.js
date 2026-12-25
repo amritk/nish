@@ -147,7 +147,7 @@ const uiPixelChecks = () => {
     if (built.status !== 0) {
       return null
     }
-    const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+    const ran = spawnSync(exe, [], { cwd: root, encoding: "utf8", timeout: 120000 })
     check(`ui_paint: the pictures are drawn in ${mode} mode`, ran.status === 0, ran.stderr)
     return ran.status === 0 ? ran.stdout : null
   })
