@@ -192,7 +192,8 @@ Each of those is HTTP/2's COMPRESSION_ERROR, which closes the connection, so
 the code is sticky: every later `decode` answers it again without reading
 anything. So is `HPACK_ERR_COPY_BUDGET`, a block that would make the table
 copy more than `HPACK_COPY_FACTOR` times the larger of its size and the
-block's length, which HTTP/2 answers with ENHANCE_YOUR_CALM.
+block's length, and more than the decoder's `copyFloor`, which HTTP/2
+answers with ENHANCE_YOUR_CALM.
 
 </scalar-callout>
 
@@ -885,8 +886,9 @@ What an entry costs beyond its name and value (§4.1).
 
 A block that asked the table to take more octets than its copy budget
 allows: `HPACK_COPY_FACTOR` times the larger of the table's maximum size
-and the block's own length. Valid HPACK, but no encoder needs it, and
-HTTP/2 answers it with ENHANCE_YOUR_CALM, not COMPRESSION_ERROR.
+and the block's own length, or `HpackDecoder.copyFloor` where that is more.
+Valid HPACK, but no encoder needs it, and HTTP/2 answers it with
+ENHANCE_YOUR_CALM, not COMPRESSION_ERROR.
 
 </scalar-card>
 
