@@ -56,7 +56,7 @@ import {
   unroutedCompiles,
   picks,
 } from "./harness.js"
-import { dealtKeys, exactLists, sectionKeys, withoutExact } from "./sections.js"
+import { dealtKeys, exactLists, START_MARK, sectionKeys, withoutExact } from "./sections.js"
 
 export const ciScopeSections = async () => {
   if (!picks("ciScope")) {
@@ -130,7 +130,15 @@ export const ciScopeSections = async () => {
       walk(statement, (node) => makesCheck(node) && checks.push(node), skips)
       return checks
     }
-    return { isDeclaration, isCheck, isNamedFunction, walk, checksIn }
+    /** The operands of a chain of `&&`, or the expression itself. */
+    const conjuncts = (node) => {
+      const inner = ts.skipParentheses(node)
+      return ts.isBinaryExpression(inner) &&
+        inner.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+        ? [...conjuncts(inner.left), ...conjuncts(inner.right)]
+        : [inner]
+    }
+    return { isDeclaration, isCheck, isNamedFunction, walk, checksIn, conjuncts }
   }
 
   /**
@@ -171,16 +179,9 @@ export const ciScopeSections = async () => {
    */
   const dealProblems = (statements) => {
     const ts = require("typescript")
-    const { isDeclaration, isCheck, isNamedFunction, walk, checksIn } = checksOf(statements)
+    const { isDeclaration, isCheck, isNamedFunction, walk, checksIn, conjuncts } = checksOf(statements)
     const late = []
     const early = []
-    const conjuncts = (node) => {
-      const inner = ts.skipParentheses(node)
-      return ts.isBinaryExpression(inner) &&
-        inner.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-        ? [...conjuncts(inner.left), ...conjuncts(inner.right)]
-        : [inner]
-    }
     const isDealt = (node) => ts.isCallExpression(node) && node.expression.getText() === "dealtHere"
     /** A name in an expression, so not `env.SHARD` or the key of `{ SHARD: "1/9" }`. */
     const isRead = (node, readNames) =>
@@ -364,7 +365,7 @@ export const ciScopeSections = async () => {
    */
   const keyProblems = (statements, keys) => {
     const ts = require("typescript")
-    const { isDeclaration, walk, checksIn } = checksOf(statements)
+    const { isDeclaration, checksIn, conjuncts } = checksOf(statements)
     const problems = []
     const sections = new Map(keys.map((key) => [key, new Set()]))
     if (sections.size < keys.length) {
@@ -376,13 +377,6 @@ export const ciScopeSections = async () => {
       const [, key] = first?.getText().match(/^if \(!picks\("(\w+)"\)\) \{\s*return\s*\}$/) ?? []
       return key !== undefined && block.parent?.parent?.name?.getText() === `${key}Sections` ? key : undefined
     }
-    const conjuncts = (node) => {
-      const inner = ts.skipParentheses(node)
-      return ts.isBinaryExpression(inner) &&
-        inner.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-        ? [...conjuncts(inner.left), ...conjuncts(inner.right)]
-        : [inner.getText()]
-    }
     const endsRun = (statement) =>
       ts.isIfStatement(statement) &&
       statement.elseStatement === undefined &&
@@ -393,18 +387,14 @@ export const ciScopeSections = async () => {
       if (inGroup !== undefined) {
         asked.add(inGroup)
       }
-      const plain = ts.isIfStatement(statement) ? conjuncts(statement.expression) : []
-      const head = ts.isForOfStatement(statement) ? [statement.expression.getText()] : []
-      for (const text of plain) {
-        const [, key] = text.match(/^(?:picks|dealtHere)\("(\w+)"\)$/) ?? []
-        if (key !== undefined) {
-          asked.add(key)
-        }
-      }
-      for (const text of head) {
-        const [, key] = text.match(/^picks\("(\w+)"\)\s*\?/) ?? []
-        if (key !== undefined) {
-          asked.add(key)
+      const plain = ts.isIfStatement(statement) ? conjuncts(statement.expression).map((c) => c.getText()) : []
+      const head = ts.isForOfStatement(statement) ? statement.expression.getText() : ""
+      for (const match of [
+        ...plain.map((text) => text.match(/^(?:picks|dealtHere)\("(\w+)"\)$/)),
+        head.match(/^picks\("(\w+)"\)\s*\?/),
+      ]) {
+        if (match !== null) {
+          asked.add(match[1])
         }
       }
       for (const key of asked) {
@@ -1159,11 +1149,9 @@ export const ciScopeSections = async () => {
     })
       .toString()
       .split("\0")
-      .filter((f) => fs.existsSync(path.join(root, f)))
+      .filter((f) => CODE_FILE.test(f) && fs.existsSync(path.join(root, f)))
     const codeFiles = allFiles.filter(isCode)
-    const exempt = allFiles.filter(
-      (f) => CODE_FILE.test(f) && !/^(changelog|\.claude\/plans)\//.test(f) && !isCode(f)
-    )
+    const exempt = allFiles.filter((f) => !/^(changelog|\.claude\/plans)\//.test(f) && !isCode(f))
     check(
       "ci-scope: scripts/ci-scope.mjs, the recorded pull requests and the section-reads table are the only code files exempt by name from the read check",
       exempt.sort().join() ===
@@ -4312,7 +4300,7 @@ export const sectionReadsSections = () => {
         [...files, ...[...lists].map((listed) => `${listed}/`)].sort().join(" ")
       return `${shown(reads.startup)} | ${shown(reads.section)}`
     }
-    const marked = `7 access("${sectionReads.START_MARK}", F_OK) = -1 ENOENT (No such file or directory)`
+    const marked = `7 access("${START_MARK}", F_OK) = -1 ENOENT (No such file or directory)`
     const at = '7 openat(AT_FDCWD</r>, "a", O_RDONLY) = 3</r/a>'
     const traceCases = [
       ["an open", [at], "/r/a | "],
@@ -4435,11 +4423,10 @@ export const sectionReadsSections = () => {
       (s) => s.getSourceFile().fileName === "tests/run.js" && !s.getText().startsWith("import ")
     )
     const harness = fs.readFileSync(path.join(root, "tests/suite/harness.js"), "utf8")
-    const [, mark] = harness.match(/^export const markStartUpOver = .*?existsSync\("(.*?)"\)/ms) ?? []
     check(
-      "section-reads: the suite marks the end of start-up, with the recorder's path, before anything else",
-      first.getText() === "markStartUpOver()" && mark === sectionReads.START_MARK,
-      `${first.getText()}\n${mark}`
+      "section-reads: the suite marks the end of start-up, before anything else",
+      first.getText() === "markStartUpOver()" && harness.includes("fs.existsSync(START_MARK)"),
+      first.getText()
     )
 
     // The command, over a checkout of its own whose suite is a stub, with a
@@ -4462,7 +4449,9 @@ export const sectionReadsSections = () => {
     write(".gitignore", "build/\nbin/\nran\nbroken\n")
     write(
       "tests/suite/sections.js",
-      'export const sectionKeys = () => ["good", "hand", "traceless", "unmarked"]\n'
+      `export const START_MARK = "${START_MARK}"
+export const sectionKeys = () => ["good", "hand", "traceless", "unmarked"]
+`
     )
     write(
       "tests/run.js",
@@ -4474,7 +4463,7 @@ fs.appendFileSync("ran", key + (trace ? " traced\\n" : " plain\\n"))
 fs.appendFileSync(skips, key === "good" ? '{"reason":"no such tool"}\\n' : "")
 const open = (name) => \`7 openat(AT_FDCWD<\${process.cwd()}>, "\${name}", O_RDONLY) = 3<\${process.cwd()}/\${name}>\\n\`
 if (trace) {
-  const mark = broken === "unmarked" && key === broken ? "" : '7 access("${sectionReads.START_MARK}", F_OK) = -1 ENOENT\\n'
+  const mark = broken === "unmarked" && key === broken ? "" : '7 access("${START_MARK}", F_OK) = -1 ENOENT\\n'
   fs.writeFileSync(trace, open("package.json") + mark + open("top.txt"))
 }
 process.exit(broken === "all" || (broken === key && key === "traceless" && trace) ? 1 : 0)
@@ -4559,7 +4548,7 @@ section-reads: traceless passes, but not under strace (${log("traceless")}): giv
     wants(
       "a run that never marks the end of start-up gets no row",
       `${unmarked.status} ${unmarked.out}`,
-      `1 section-reads: the run of unmarked never opened ${sectionReads.START_MARK}, which tests/run.js does before its first section\n`
+      `1 section-reads: the run of unmarked never opened ${START_MARK}, which tests/run.js does before its first section\n`
     )
     fs.rmSync(scratch, { recursive: true, force: true })
   }

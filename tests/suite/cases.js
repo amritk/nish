@@ -21,7 +21,6 @@ import {
   WASI_SYSROOT,
   buildCaseIn,
   buildDir,
-  caseArgs,
   caseCompile,
   caseCompileArgs,
   caseCompiles,
@@ -57,6 +56,7 @@ import {
   shown,
   skip,
   spawnNish,
+  specimensOf,
   stripHeader,
   EXACT,
   goldenCases,
@@ -131,12 +131,7 @@ export const fileSections = async () => {
     const kindOf = (name) =>
       ["err", "stdout"].find((ext) => exists(name, ext)) ?? (exists(name, "out") ? "linked" : "compiled")
     const byKind = Map.groupBy(goldenCases, kindOf)
-    const specimens = [false, true]
-      .map((threads) =>
-        (byKind.get("linked") ?? []).find((name) => caseArgs(name).includes("--threads") === threads)
-      )
-      .filter((name) => name !== undefined)
-    const shardOf = new Map(specimens.map((name) => [name, 1]))
+    const shardOf = new Map(specimensOf(byKind.get("linked") ?? []).map((name) => [name, 1]))
     for (const group of byKind.values()) {
       let next = 0
       for (const name of group.filter((other) => !shardOf.has(other))) {

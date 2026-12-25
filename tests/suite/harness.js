@@ -14,7 +14,7 @@ import { extraArgs as corpusArgs } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
-import { exactFlagsAt, exactLists, sectionKeys } from "./sections.js"
+import { exactFlagsAt, exactLists, START_MARK, sectionKeys } from "./sections.js"
 
 export const require = createRequire(import.meta.url)
 
@@ -662,7 +662,7 @@ export const picks = (key) => EXACT === null || EXACT.sections.has(key)
  * and the attempt to open it is all there is to see.
  */
 export const markStartUpOver = () => {
-  fs.existsSync("/nish-section-start")
+  fs.existsSync(START_MARK)
 }
 
 // ---- The compiler under test -----------------------------------------------------
@@ -772,6 +772,11 @@ export const caseEnv = (file) => {
 }
 
 export const selectedCases = cases.filter((name) => !only || name.includes(only))
+/** The first of the `linked` cases without `--threads` and the first with it: what `linkSpecimensSize0` links again. */
+export const specimensOf = (linked) =>
+  [false, true]
+    .map((threads) => linked.find((name) => caseArgs(name).includes("--threads") === threads))
+    .filter((name) => name !== undefined)
 /**
  * The cases of the golden run: the filter's, or in an exact run those `--cases`
  * names. `linkSpecimensSize0` links again what the run linked, so an exact run
@@ -784,9 +789,7 @@ export const goldenCases = (() => {
   const linked = picks("linkSpecimensSize0")
     ? cases.filter((name) => fs.existsSync(path.join(casesDir, `${name}.out`)))
     : []
-  const specimens = [false, true].map((threads) =>
-    linked.find((name) => caseArgs(name).includes("--threads") === threads)
-  )
+  const specimens = specimensOf(linked)
   return cases.filter((name) => EXACT.cases.has(name) || specimens.includes(name))
 })()
 // Only when a file case can run: no filter, a filter naming one, the guard of
@@ -888,7 +891,9 @@ export const reportCase = ({ steps }) => {
 // each case its golden run leaves out at `null` too, so a section that reads
 // one compiles it.
 export const caseCompiles = new Map(
-  selectedCases.filter((name) => !goldenCases.includes(name)).map((name) => [name, null])
+  EXACT === null
+    ? []
+    : selectedCases.filter((name) => !goldenCases.includes(name)).map((name) => [name, null])
 )
 
 /**
@@ -1122,6 +1127,7 @@ export const noGetrandomHelper = (dir, label, allowed) => {
 // before the first dealt section, the `term-io` one below, because a section
 // that every shard used to repeat is dealt too: what decides where it runs has
 // to be known before it is reached.
+
 /** `indexOfAny`'s edge sets (empty, over 16 bytes, non-ASCII), each a link program run under Node after the loop. */
 export const INDEX_OF_ANY_EDGES = [
   "std_text_index_of_any_empty_set",

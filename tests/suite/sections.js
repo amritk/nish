@@ -112,6 +112,13 @@ export const KEYED_SECTIONS = [
   "netHttp2TlsClock",
 ]
 
+/**
+ * The path the harness opens when start-up is over, for the trace
+ * `scripts/section-reads.mjs` reads. It does not exist: only a trace sees the
+ * attempt.
+ */
+export const START_MARK = "/nish-section-start"
+
 /** The three exact lists, by the flag that gives each. */
 const EXACT_FLAGS = { sections: "--sections", links: "--links", cases: "--cases" }
 

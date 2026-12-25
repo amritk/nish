@@ -40,12 +40,9 @@ import os from "node:os"
 import path from "node:path"
 import readline from "node:readline"
 import { fileURLToPath } from "node:url"
-import { sectionKeys } from "../tests/suite/sections.js"
+import { START_MARK, sectionKeys } from "../tests/suite/sections.js"
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-
-/** The path the harness opens when start-up is over. It does not exist: only a trace sees the attempt. */
-export const START_MARK = "/nish-section-start"
 
 /** The share of the tracked files past which a section reads `everything`. */
 const EVERYTHING = 0.5
@@ -65,6 +62,10 @@ export const BY_HAND = {
       "tests/suite/sections.js",
     ],
     lists: ["**"],
+  },
+  tlsRecordSizeLimit: {
+    reason: "its interop run needs an openssl whose s_client has -record_size_limit",
+    files: ["runtime/**", "std/**", "tests/link/net_tls_record_tcp/**"],
   },
 }
 
@@ -168,7 +169,12 @@ const directories = (files) => {
   const under = new Map()
   for (const file of files) {
     for (let dir = path.posix.dirname(file); dir !== "."; dir = path.posix.dirname(dir)) {
-      under.set(dir, [...(under.get(dir) ?? []), file])
+      const inside = under.get(dir)
+      if (inside === undefined) {
+        under.set(dir, [file])
+      } else {
+        inside.push(file)
+      }
     }
   }
   return under
@@ -182,7 +188,7 @@ export const rowOf = (reads, root, tracked) => {
   if (read.length > tracked.length * EVERYTHING) {
     return { everything: true }
   }
-  const whole = new Map(directories(read))
+  const whole = directories(read)
   const under = directories(tracked)
   for (const [dir, files] of whole) {
     if (files.length < 2 || files.length < under.get(dir).length) {
