@@ -1,4 +1,4 @@
-// The Nish side of bench/json-compare: three workloads over one JSON document,
+// The Nish side of bench/json-compare: six workloads, each over one JSON document,
 // each a loop whose input changes on every iteration and whose output is
 // folded into a printed checksum that every comparator must print too.
 //
@@ -12,10 +12,16 @@
 //                decode into a fresh value
 //   typed-reuse  the same, into one `Catalog` reused from one iteration to the
 //                next, as nish/json-typed lets a server do; its own row
+//   typed-constrained  the same decode into twin classes that give
+//                `constraints`, so a value past a limit is refused in the same
+//                pass; it must print typed's checksum
 //   serialize    the same classes, decoded once, written back minified with
 //                `jsonEncode` into one reused buffer
+//   coerce       coerce.json, a page of users with some numbers and booleans
+//                spelled as strings and some members left out, decoded with
+//                `jsonDecodeCoerce` into a fresh `Page` every iteration
 //
-// Before each tokenize or typed iteration the byte at offset `at` (a digit
+// Before each iteration but a serialize one the byte at offset `at` (a digit
 // that bench/json-compare/run.mjs picks) is set to the digit `iteration % 10`;
 // before each serialize iteration one performance's `start` moves on by one.
 // The checksum folds are run.mjs's header's, byte for byte, in every program.
@@ -29,7 +35,7 @@ import {
   JsonLimits,
   JsonTokenizer,
 } from "nish/json-tokenizer"
-import { JsonDecoder, jsonDecode, jsonEncode } from "nish/json-typed"
+import { JsonCoerceDecoder, JsonDecoder, jsonDecode, jsonDecodeCoerce, jsonEncode } from "nish/json-typed"
 
 class Price {
   amount: i64 = 0
@@ -77,6 +83,129 @@ class Catalog {
 
   constructor() {
     this.performances = []
+  }
+}
+
+// The twins of the classes above, with limits on their fields. Every document
+// the bench decodes is inside them.
+
+class LimitedPrice {
+  static readonly json = {
+    constraints: {
+      amount: { minimum: 0 },
+      audienceSubCategoryId: { minimum: 0 },
+      seatCategoryId: { minimum: 0 },
+    },
+  }
+  amount: i64 = 0
+  audienceSubCategoryId: i64 = 0
+  seatCategoryId: i64 = 0
+}
+
+class LimitedArea {
+  static readonly json = {
+    constraints: { areaId: { minimum: 0 }, blockIds: { maxItems: 1024 } },
+  }
+  areaId: i64 = 0
+  blockIds: i64[]
+
+  constructor() {
+    this.blockIds = []
+  }
+}
+
+class LimitedSeatCategory {
+  static readonly json = {
+    constraints: { areas: { maxItems: 64 }, seatCategoryId: { minimum: 0 } },
+  }
+  areas: LimitedArea[]
+  seatCategoryId: i64 = 0
+
+  constructor() {
+    this.areas = []
+  }
+}
+
+class LimitedPerformance {
+  static readonly json = {
+    constraints: {
+      eventId: { minimum: 0 },
+      id: { minimum: 0 },
+      logo: { maxLength: 256 },
+      name: { maxLength: 256 },
+      prices: { maxItems: 64 },
+      seatCategories: { maxItems: 64 },
+      seatMapImage: { maxLength: 256 },
+      start: { minimum: 0 },
+      venueCode: { minLength: 1, maxLength: 64 },
+    },
+  }
+  eventId: i64 = 0
+  id: i64 = 0
+  logo: string | null = null
+  name: string | null = null
+  prices: LimitedPrice[]
+  seatCategories: LimitedSeatCategory[]
+  seatMapImage: string | null = null
+  start: i64 = 0
+  venueCode: string = ""
+
+  constructor() {
+    this.prices = []
+    this.seatCategories = []
+  }
+}
+
+class LimitedCatalog {
+  performances: LimitedPerformance[]
+
+  constructor() {
+    this.performances = []
+  }
+}
+
+// coerce.json: every member has a default, which a coerce class needs.
+
+class Address {
+  static readonly json = { coerce: true }
+  street: string = ""
+  city: string = ""
+  postalCode: string = ""
+  country: string = ""
+}
+
+class User {
+  static readonly json = { coerce: true }
+  id: i64 = 0
+  login: string = ""
+  name: string = ""
+  email: string = ""
+  score: f64 = 0
+  createdAt: string = ""
+  avatarUrl: string | null = null
+  address: Address
+  roles: string[]
+  followers: i64 = 0
+  admin: boolean = false
+  verified: boolean = false
+
+  constructor() {
+    this.address = new Address()
+    this.roles = []
+  }
+}
+
+class Page {
+  static readonly json = { coerce: true }
+  status: string = ""
+  page: i64 = 0
+  perPage: i64 = 0
+  total: i64 = 0
+  next: string = ""
+  users: User[]
+
+  constructor() {
+    this.users = []
   }
 }
 
@@ -176,6 +305,57 @@ const foldCatalog = (c: Catalog): u64 => {
   return h
 }
 
+/** `foldCatalog` over the twin classes: the same fields in the same order. */
+const foldLimited = (c: LimitedCatalog): u64 => {
+  let h: u64 = 0
+  for (const p of c.performances) {
+    h = fold(fold(h, toU64(p.eventId)), toU64(p.id))
+    h = foldString(foldString(h, p.logo), p.name)
+    h = fold(h, toU64(p.prices.length))
+    for (const price of p.prices) {
+      h = fold(
+        fold(fold(h, toU64(price.amount)), toU64(price.audienceSubCategoryId)),
+        toU64(price.seatCategoryId)
+      )
+    }
+    h = fold(h, toU64(p.seatCategories.length))
+    for (const sc of p.seatCategories) {
+      h = fold(h, toU64(sc.areas.length))
+      for (const area of sc.areas) {
+        h = fold(fold(h, toU64(area.areaId)), toU64(area.blockIds.length))
+        for (const b of area.blockIds) {
+          h = fold(h, toU64(b))
+        }
+      }
+      h = fold(h, toU64(sc.seatCategoryId))
+    }
+    h = foldString(h, p.seatMapImage)
+    h = foldString(fold(h, toU64(p.start)), p.venueCode)
+  }
+  return h
+}
+
+/** Every field of the page and of every user, in declaration order; a score as whole hundredths. */
+const foldPage = (c: Page): u64 => {
+  let h: u64 = foldString(toU64(0), c.status)
+  h = fold(fold(fold(h, toU64(c.page)), toU64(c.perPage)), toU64(c.total))
+  h = fold(foldString(h, c.next), toU64(c.users.length))
+  for (const u of c.users) {
+    h = foldString(foldString(foldString(fold(h, toU64(u.id)), u.login), u.name), u.email)
+    h = fold(h, toU64(toI64(u.score * 100.0)))
+    h = foldString(foldString(h, u.createdAt), u.avatarUrl)
+    const a: Address = u.address
+    h = foldString(foldString(foldString(foldString(h, a.street), a.city), a.postalCode), a.country)
+    h = fold(h, toU64(u.roles.length))
+    for (const role of u.roles) {
+      h = foldString(h, role)
+    }
+    h = fold(h, toU64(u.followers))
+    h = fold(fold(h, toU64(u.admin ? 1 : 0)), toU64(u.verified ? 1 : 0))
+  }
+  return h
+}
+
 const decodeInto = (d: JsonDecoder, doc: u8[], c: Catalog): void => {
   d.reset(doc, 0, toI32(doc.length))
   d.ignoreUnknown = true
@@ -230,6 +410,49 @@ const runTyped = (doc: u8[], iterations: i32, at: i32, reuse: boolean): i64 => {
   return elapsed
 }
 
+/** Typed decode into the classes with constraints, a fresh `LimitedCatalog` per iteration. */
+const runConstrained = (doc: u8[], iterations: i32, at: i32): i64 => {
+  const d = new JsonDecoder(doc, 0, toI32(doc.length), new JsonLimits())
+  let c = new LimitedCatalog()
+  let h: u64 = 0
+  const t0: i64 = monotonicNanos()
+  for (let r: i32 = 0; r < iterations; r += 1) {
+    mutate(doc, at, r)
+    c = new LimitedCatalog()
+    d.reset(doc, 0, toI32(doc.length))
+    d.ignoreUnknown = true
+    const code: i32 = jsonDecode(d, c)
+    if (code !== 0) {
+      panic(`typed-constrained: decoding failed with code ${code} at byte ${d.errorAt}`)
+    }
+    h = fold(h, foldLimited(c))
+  }
+  const elapsed: i64 = monotonicNanos() - t0
+  console.log(`typed ${h} ${c.performances.length}`)
+  return elapsed
+}
+
+/** Coercing decode; how many values it converted or defaulted is folded in after the page. */
+const runCoerce = (doc: u8[], iterations: i32, at: i32): i64 => {
+  const d = new JsonCoerceDecoder(doc, 0, toI32(doc.length), new JsonLimits())
+  let c = new Page()
+  let h: u64 = 0
+  const t0: i64 = monotonicNanos()
+  for (let r: i32 = 0; r < iterations; r += 1) {
+    mutate(doc, at, r)
+    c = new Page()
+    d.reset(doc, 0, toI32(doc.length))
+    jsonDecodeCoerce(d, c)
+    if (d.stopped !== 0) {
+      panic(`coerce: decoding stopped with code ${d.stopped} at byte ${d.errorAt}`)
+    }
+    h = fold(fold(h, foldPage(c)), toU64(d.repairCount))
+  }
+  const elapsed: i64 = monotonicNanos() - t0
+  console.log(`coerce ${h} ${c.users.length} ${d.repairCount}`)
+  return elapsed
+}
+
 /** Only the encode is timed: every byte of every output is folded in outside the clock. */
 const runSerialize = (doc: u8[], iterations: i32): i64 => {
   const d = new JsonDecoder(doc, 0, toI32(doc.length), new JsonLimits())
@@ -261,7 +484,9 @@ const runSerialize = (doc: u8[], iterations: i32): i64 => {
 
 export const main = (): number => {
   if (process.argv.length < 5) {
-    console.error("usage: main <tokenize|typed|typed-reuse|serialize> <file> <iterations> <at>")
+    console.error(
+      "usage: main <tokenize|typed|typed-reuse|typed-constrained|serialize|coerce> <file> <iterations> <at>"
+    )
     return 2
   }
   const workload: string = process.argv[1]
@@ -278,6 +503,10 @@ export const main = (): number => {
     elapsed = runTokenize(doc, iterations, at)
   } else if (workload === "typed" || workload === "typed-reuse") {
     elapsed = runTyped(doc, iterations, at, workload === "typed-reuse")
+  } else if (workload === "typed-constrained") {
+    elapsed = runConstrained(doc, iterations, at)
+  } else if (workload === "coerce") {
+    elapsed = runCoerce(doc, iterations, at)
   } else if (workload === "serialize") {
     elapsed = runSerialize(doc, iterations)
   } else {

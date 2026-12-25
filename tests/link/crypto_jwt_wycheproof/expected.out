@@ -1,0 +1,41 @@
+wycheproof json_web_signature tcId 367: invalid there, accepted here (upstream: marked invalid, byte for byte the valid case 357)
+wycheproof json_web_signature tcId 370: invalid there, accepted here (upstream: marked invalid, byte for byte the valid case 357)
+wycheproof json_web_signature tcId 372: valid there, refused here (upstream: marked valid, with a ? inside the base64url)
+wycheproof json_web_signature tcId 373: valid there, refused here (upstream: marked valid, with a ? inside the base64url)
+wycheproof json_web_signature: 401 JWS cases, 26 valid accepted, 294 invalid refused, 4 named exceptions
+PASS  json_web_signature: every case agrees or is a named exception
+PASS  json_web_signature: PS256 cases left out, no such algorithm
+PASS  json_web_signature: PS384 cases left out, no such algorithm
+PASS  json_web_signature: PS512 cases left out, no such algorithm
+PASS  json_web_signature: ES512 cases left out, no such algorithm
+PASS  json_web_signature: named exceptions
+PASS  json_web_signature: every case is counted once
+PASS  json_web_signature 353: a key for encryption is not taken
+PASS  json_web_signature 354: a key for encryption is not taken
+PASS  json_web_signature 355: a key for encryption is not taken
+PASS  json_web_signature 356: a key for encryption is not taken
+wycheproof json_web_key tcId 1: invalid there, accepted here (the set is at fault and is refused; the HMAC key alone verifies)
+wycheproof json_web_key tcId 4: invalid there, accepted here (the set is at fault and is refused; the HMAC key alone verifies)
+wycheproof json_web_key tcId 7: invalid there, accepted here (ROCA: a weak RSA key Nish does not detect)
+wycheproof json_web_key: 26 JWS cases, 5 valid accepted, 17 invalid refused, 3 named exceptions
+PASS  json_web_key: every case agrees or is a named exception
+PASS  json_web_key: ES512 cases left out, no such algorithm
+PASS  json_web_key: named exceptions
+PASS  json_web_key: every case is counted once
+PASS  json_web_key 6: the key is not taken
+PASS  json_web_key 19: the key is not taken
+PASS  json_web_key 20: the key is not taken
+PASS  json_web_key 21: the key is not taken
+PASS  json_web_key 8: the key is refused
+PASS  json_web_key 9: the key is refused
+PASS  json_web_key 23: the key is refused
+PASS  json_web_key 24: the key is refused
+PASS  json_web_key 22: a point off the curve is taken
+wycheproof json_web_crypto tcId 46: invalid there, accepted here (ROCA: a weak RSA key Nish does not detect)
+wycheproof json_web_crypto tcId 47: invalid there, accepted here (the set is at fault and is refused; the HMAC key alone verifies)
+wycheproof json_web_crypto: 49 JWS cases, 4 valid accepted, 43 invalid refused, 2 named exceptions
+PASS  json_web_crypto: every case agrees or is a named exception
+PASS  json_web_crypto: JWE cases left out, no JWE
+PASS  json_web_crypto: named exceptions
+PASS  json_web_crypto: every case is counted once
+jwt wycheproof: 28 passed, 0 failed, 0 skipped
