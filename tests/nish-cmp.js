@@ -35848,6 +35848,7 @@ const DECLARED = [
     json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
     json_coerce_differential: ["json-typed.ll", "main.ll"],
     json_coerce_stops: ["json-typed.ll"],
+    schema_presence: ["main.ll"],
     std_json_writer_arena: ["main.ll"],
     std_json_writer_plain: ["main.ll"],
   }).flatMap(([dir, files]) =>
@@ -35858,6 +35859,16 @@ const DECLARED = [
       why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in their importers' declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`; a function that builds that argument leaves its arena scope to its caller",
     }))
   ),
+  // The same change in two programs only the IR-only pass (--no-sidecars) compares: both compilers refuse their sidecars.
+  ...[
+    ["tests/link/net_static_slow_reader/main.ts", "handler.ll"],
+    ["tests/link/schema_coerce/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a faster JSON writer",
+    why: "std/json.ts's writer copies four bytes at a time through `wordAt` in loops the compiler does not count, so `JsonWriter.string`, `key`, `beginObject` and their siblings lose `willreturn` in this importer's declarations, and `keyQuoted`'s `quoted`, now handed to `copyText`, loses `nocapture`",
+  })),
 ]
 
 /**
