@@ -7602,6 +7602,9 @@ console.log(JSON.stringify(out))
 }
 
 export const cImport2Sections = () => {
+  if (!picks("cImport2")) {
+    return
+  }
   // --- WP99 S8: a variable only a Windows target can refuse ---
   // `goldens.js` writes every header for one target, and `__declspec(dllimport)`
   // is an attribute only a Windows target's AST carries, so this header is read
@@ -7730,6 +7733,9 @@ export const cImport2Sections = () => {
 }
 
 export const interopLibSections = async () => {
+  if (!picks("interopLib")) {
+    return
+  }
   // --- WP99 S14: a library a C host links, `--lib static|shared` ---
   // The library is written here and its host is tests/interop/lib-output/host.c.
   // Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the
