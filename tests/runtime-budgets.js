@@ -102,9 +102,15 @@
  * text and newline leave in one `write` when they fit 4,096 bytes, so two processes
  * on one pipe never mix them (docs/security/runtime.md, RT-11). Measured 2,660
  * against 2,587 on 2026-12-22 with clang 18.1.3 on linux-x64.
+ *
+ * Raised by 320, to 2,980, for the host's panic hook and `nish_init` (WP99 S14,
+ * docs/wp99-native-interop.md D5), measured 2,980 against 2,660 on 2026-12-25 with
+ * clang 18.1.3 on linux-x64. A native panic now hands its message to the hook, so
+ * the range panics format into a buffer, and `nish_panic_chain` keeps the first 1,024
+ * bytes of what it writes. It is the core's because every panic is.
  */
 // TEXT here is the .text section of the core runtime.c, not runtime-text.c (next).
-const RUNTIME_TEXT_BUDGET = 2660
+const RUNTIME_TEXT_BUDGET = 2980
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-text.c`:
  * strings (`nish_str_*`) and the number formatting (`nish_f64_format`, the Zmij tables'
@@ -299,8 +305,12 @@ const RUNTIME_OS_TEXT_BUDGET = 6144
  *
  * Raised by 73, to 2,877, for `nish_write`'s line buffer (as above), measured 2,877
  * against 2,804 on 2026-12-22 with clang 18.1.3 on linux-x64.
+ *
+ * Raised by 308, to 3,185, for the panic hook and `nish_init` (as above): 279, and 29
+ * for the thread-local flag that lets a hook that panics end the process, measured
+ * 3,185 against 2,877 on 2026-12-25 with clang 18.1.3 on linux-x64.
  */
-const RUNTIME_THREADS_TEXT_BUDGET = 2877
+const RUNTIME_THREADS_TEXT_BUDGET = 3185
 /**
  * Ceilings on the sum of the `.text*` sections of `clang -Oz -DNISH_ARENA_RANGE=1 -c
  * runtime/runtime.c`, alone and with `-DNISH_THREADS=1`: the compact-class runtime of
@@ -333,9 +343,13 @@ const RUNTIME_THREADS_TEXT_BUDGET = 2877
  *
  * Raised to 3,261 and 3,494 (73 more each) for `nish_write`'s line buffer (as above),
  * measured on 2026-12-22 with clang 18.1.3 on linux-x64 against 3,188 and 3,421.
+ *
+ * Raised to 3,581 and 3,802 (320 and 308 more) for the panic hook and `nish_init` (as
+ * above), measured on 2026-12-25 with clang 18.1.3 on linux-x64 against 3,261 and
+ * 3,494.
  */
-const RUNTIME_RANGE_TEXT_BUDGET = 3261
-const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3494
+const RUNTIME_RANGE_TEXT_BUDGET = 3581
+const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3802
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c
  * runtime/runtime-parallel.c` -- the half that divides a range of work across

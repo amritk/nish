@@ -97,8 +97,9 @@ compiles anything, and names what is missing.
   ```
 
 - **A macOS target.** A macOS binary links against Apple's SDK, so it is
-  built on a Mac. Without `--link`, `--target aarch64-apple-darwin` still
-  writes the IR.
+  built on a Mac, which a GitHub Actions macOS runner can be:
+  [Releasing binaries](releasing-binaries.md) has the workflow. Without
+  `--link`, `--target aarch64-apple-darwin` still writes the IR.
 - **A Linux target from macOS.** A Mac does not link a Linux binary yet;
   build it on Linux.
 
@@ -125,6 +126,9 @@ you are on:
 ```sh
 nish app.ts --link app --target x86_64-apple-darwin
 ```
+
+This needs a Nish release newer than 0.75.0. That one builds for the Mac you are
+on, whichever of the two you name.
 
 One macOS SDK holds both architectures, so there is nothing to download for the
 other one. `nish` compiles and links against the SDK that
