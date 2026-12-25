@@ -833,9 +833,9 @@ export class CredentialStore {
    * An item in the system's store goes first, then the file, then the line in
    * the list. An account that may have an item there is not deleted while that
    * store cannot be asked: the answer is an error and nothing is removed. After
-   * another `CRED_E_STORE` some of it may be gone. `get` tells whether the secret
-   * is, and a second `delete` finishes the work once what `detail()` names is
-   * put right: `CRED_E_NOT_FOUND` if the secret was already gone.
+   * another `CRED_E_STORE` some of it may be gone, and `get` may be an error too. A
+   * second `delete` finishes the work once what `detail()` names is put right:
+   * `CRED_E_NOT_FOUND` if the secret was already gone.
    *
    * @param account Whose secret.
    * @returns `CRED_OK`, `CRED_E_NOT_FOUND` when there was none, or an error code.
