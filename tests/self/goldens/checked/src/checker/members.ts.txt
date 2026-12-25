@@ -4759,8 +4759,9 @@ function refuseCollectionMember(ctx: CheckContext, info: StructInfo, at: Node, c
   local +21:11 spelled: string (const)
   callee +22:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
   callee +22:62 iteratorPlaceReason -> @iteratorPlaceReason
-  callee +26:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee +32:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  local +27:11 walk: string (const)
+  callee +30:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee +36:3 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
 function iteratorPlaceReason(ctx: CheckContext, access: Node, call: boolean): string -> @iteratorPlaceReason
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ParentTable.constructor

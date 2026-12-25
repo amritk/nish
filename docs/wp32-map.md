@@ -354,7 +354,9 @@ fall-through, `break` and every `return` out of an enclosing walk (`panic` and
 next one compacts. Iterators are not values, so every walk is a lexical loop and
 the count is exact, nested walks and walks in a callee included, at two stores
 a loop. `keys()` and `values()` are allowed only as a `for...of` iterable; there
-is no `entries()`. `m.forEach((value, key) => ...)` is the key/value walk: the
+is no `entries()`, and `for...of` over a `Map` itself is refused. A walk that
+stops early walks `keys()` and calls `get`. `m.forEach((value, key) => ...)` is
+the key/value walk: the
 checker rewrites it to a template of `std/collections.ts` (`forEachEntry`)
 whose body is this same loop, with the callback inlined (`docs/LANGUAGE.md`,
 "`forEach` is the `for...of` walk with the callback inlined"). The NL2338

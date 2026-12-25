@@ -5666,13 +5666,13 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+…`: a `Map` or `Set` has no `entries`; …
 ```
 
 [`nl2356_map_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2356_map_entries.ts):
 
 ```ts
-// NL2356: `entries` on the global `Map`; a `[key, value]` pair is a two-type tuple.
+// NL2356: `entries` on the global `Map`, which `forEach` stands in for.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   m.entries();
@@ -5681,7 +5681,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`entries` is not available on `Map<string, i32>`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
+`entries` is not available on `Map<string, i32>`: a `Map` or `Set` has no `entries`; `forEach((value, key) => ...)` visits each key with its value
 ```
 
 ## NL2357
@@ -6093,13 +6093,13 @@ export const main = (): i32 => keysOf(new Set<i32>()).length;
 The message of an error contains:
 
 ```log
-…`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of …
+….keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 [`nl2375_map_iter_entries.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2375_map_iter_entries.ts):
 
 ```ts
-// NL2375: `for...of` over the global `Map` itself, which would need `entries()`.
+// NL2375: `for...of` over the global `Map` itself.
 export const main = (): i32 => {
   const m = new Map<string, i32>();
   for (const e of m) {
@@ -6109,7 +6109,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`for...of` over `Map<string, i32>` needs `entries()`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of m.keys())`
+`for...of` over `Map<string, i32>` is refused: walk `keys()` or `values()`, as in `for (const k of m.keys())`, or call `forEach((value, key) => ...)`, which visits each key with its value
 ```
 
 ## NL2376

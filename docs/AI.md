@@ -2636,8 +2636,11 @@ console.log(`${total}`);                 // 121
 
 - An iterator is not a value: `keys()` / `values()` stored, passed, returned or
   spread are refused. Pass the map itself and walk it where it is used.
-- `for (const e of m)` over a `Map` itself is refused, because its
-  `[key, value]` pairs are two-type tuples: walk `m.keys()` and call `m.get(k)`.
+- `for (const e of m)` over a `Map` itself is refused, and there is no
+  `entries()`: `m.forEach((value, key) => ...)` visits each key with its value.
+  To stop early, or to assign a local, walk `m.keys()` and call `m.get(k)`: a
+  `forEach` callback cannot `break`, `return` from the function around it, assign
+  that function's locals or read its `let`s.
 
 <!-- nish:err-body NL2375 -->
 ```ts
