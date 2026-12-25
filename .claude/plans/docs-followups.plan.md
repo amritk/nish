@@ -17,28 +17,69 @@ stages:
       - id: s1-decide-links
         content: Done. LANGUAGE.md and INSTALL.md are routed, other unrouted targets are GitHub URLs, and docs/check-links.mjs enforces it; #591 closed 2026-12-06 — see DOCS S1 — give the guide a site-wide sidebar
         status: done
-  - id: s2-long-pages
-    title: DOCS S2 — apply the 120-word paragraph rule as a CI check and split the long reference pages
-    goal: A lint check fails on any paragraph or list item over 120 words in guide pages, generated reference pages and hand-written reference pages, every current breach is rewritten, and the long single pages are split as the decision below says.
+  - id: s2-paragraph-check
+    title: DOCS S2a — fail CI on a paragraph or list item over 120 words, with today's breaches listed
+    goal: node docs/check-links.mjs fails when a file the 120-word rule binds holds more breaches than a checked-in list allows, the list can only be lowered by its --update, and docs/INSTALL.md and docs/RUN_UNDER_NODE.md hold none.
+    verification: node docs/check-links.mjs && node tests/check-links.test.mjs && npm run lint && npm run lint:dead
+    status: pending
+    issue: 1296
+    todos:
+      - id: s2a-check
+        content: Add scripts/long-paragraphs.mjs, which counts each paragraph and each list item (the bullet line plus its continuation lines, nested items counted apart) over 120 words, and call it from docs/check-links.mjs so CI's lint job runs it with no edit to package.json or a workflow — see DOCS S2
+        status: pending
+      - id: s2a-list
+        content: Add scripts/long-paragraphs.txt, one line per file with its count today, and an --update that lowers or drops a line and refuses to raise or add one — see DOCS S2
+        status: pending
+      - id: s2a-self-test
+        content: Add cases to tests/check-links.test.mjs where a 121-word paragraph fails, a 121-word list item fails, 120 words of each pass, a nested item is counted apart, a listed file over its count fails and one at its count passes — see DOCS S2
+        status: pending
+      - id: s2a-rule
+        content: Write the rule, its scope, the list and --update into docs/README.md beside the 100-word list item rule — see DOCS S2
+        status: pending
+      - id: s2a-rewrite
+        content: Rewrite the over-long paragraphs of docs/INSTALL.md and docs/RUN_UNDER_NODE.md so neither is in the list, losing no fact — see DOCS S2
+        status: pending
+  - id: s2-rewrites
+    title: DOCS S2b — rewrite the over-long paragraphs of std/README.md and the bench docs, and fix the wrong citations
+    goal: std/README.md, docs/BENCHMARKS.md and the bench READMEs are not in scripts/long-paragraphs.txt, and every file:line citation in crypto-x509.md, json.md and yaml.md names the line it describes.
+    verification: node docs/check-links.mjs && node tests/check-links.test.mjs && npm run lint && npm run lint:dead
+    status: pending
+    issue: 1296
+    todos:
+      - id: s2b-rewrite
+        content: Rewrite the over-long paragraphs of std/README.md, docs/BENCHMARKS.md, the generated sections of bench/run.mjs and the bench READMEs — see DOCS S2
+        status: pending
+      - id: s2b-markers
+        content: Add the missing x:begin and x:end markers for Scheduling a divided region (docs/BENCHMARKS.md:271) — see DOCS S2
+        status: pending
+      - id: s2b-citations
+        content: Fix the stale line citations in docs/security/crypto-x509.md, json.md and yaml.md, each checked against main first — see DOCS S2
+        status: pending
+  - id: s2-page-splits
+    title: DOCS S2c — split the four long single pages into one page per top-level section
+    goal: The builtins reference, std/README.md, standard-library.md and tls.md are one page per top-level section with a route each, and gen-reference.mjs --check fails on a generated page over a stated size.
     verification: node scripts/gen-reference.mjs --check && node docs/check-links.mjs && npm run lint && npm run lint:dead
     status: pending
     issue: 1296
-    labels: [needs-decision]
     todos:
-      - id: s2-rule-check
-        content: Write the owner's 2026-11-23 rule into docs/README.md and add a check to npm run lint that counts each paragraph and each list item (the bullet line plus its continuation lines, nested items counted apart) in docs/guide/, docs/reference/ and the hand-written reference pages, with a self-test that a 121-word paragraph and a 121-word list item fail and a 120-word one passes — see DOCS S2 — apply the 120-word paragraph rule
+      - id: s2c-split
+        content: Split the four pages in scripts/gen-reference.mjs and scalar.config.json, keeping every anchor working and moving text without rewording it — see DOCS S2
         status: pending
-      - id: s2-split-reference
-        content: Rewrite the over-long paragraphs the check finds, starting with std/README.md, docs/INSTALL.md, docs/RUN_UNDER_NODE.md and the generated sections of bench/run.mjs, and add the missing x:begin and x:end markers for "Scheduling a divided region" (docs/BENCHMARKS.md:271) — see DOCS S2 — apply the 120-word paragraph rule
+      - id: s2c-size
+        content: Make gen-reference.mjs --check fail on a generated page over a stated size — see DOCS S2
         status: pending
-      - id: s2-split-pages
-        content: Split the long single pages (generated builtins reference, std/README.md, the standard-library guide page, docs/security/tls.md) in scripts/gen-reference.mjs and scalar.config.json as the page-split decision says — see DOCS S2 — apply the 120-word paragraph rule
+  - id: s2-long-pages
+    title: DOCS S2d — rewrite the over-long paragraphs of the guide and LANGUAGE.md
+    goal: No file under docs/guide/ or docs/reference/, nor docs/LANGUAGE.md, is in scripts/long-paragraphs.txt.
+    verification: node scripts/gen-reference.mjs --check && node docs/check-links.mjs && npm run lint && npm run lint:dead
+    status: pending
+    issue: 1296
+    todos:
+      - id: s2d-guide
+        content: Rewrite the over-long paragraphs of docs/guide/, in small pull requests by directory — see DOCS S2
         status: pending
-      - id: s2-list-items
-        content: Split the http-client.md list items over 120 words (124, 185 and 122 as #1463 counted them), which the rule now binds — see DOCS S2 — apply the 120-word paragraph rule
-        status: pending
-      - id: s2-wrong-facts
-        content: Fix the stale line citations in docs/security/crypto-x509.md (x509.ts:753, pemToDer is at 1354), json.md and yaml.md, each checked against main first — see DOCS S2 — apply the 120-word paragraph rule
+      - id: s2d-language
+        content: Rewrite the over-long paragraphs of docs/LANGUAGE.md and the JSDoc the reference pages are generated from — see DOCS S2
         status: pending
   - id: s3-trim-builtins
     title: DOCS S3 — trim LANGUAGE.md Builtins to its rules and settle the spec inconsistencies
@@ -128,8 +169,33 @@ The wrong-fact items, checked on main: `crypto-x509.md` cites `x509.ts:753` for 
 Pins this stage moves: `docs/reference/` and its routes in `scalar.config.json` (regenerate with `node scripts/gen-reference.mjs`), and every anchor into a heading that a split renames (`node docs/check-links.mjs`).
 Likely files: `docs/README.md`, a new `scripts/` check wired into `npm run lint`, `bench/run.mjs`, `scripts/gen-reference.mjs`, `scalar.config.json`.
 
-### Decision needed — how to cut S2
-Counted on `main` at 986770c3e (paragraphs, and list items without their nested items, fences, tables and headings left out): about 1,000 are over 120 words. 411 are in `docs/LANGUAGE.md`, 286 in `docs/security/`, 126 in `docs/BENCHMARKS.md`, 108 in `docs/guide/`, 73 in the other generated reference pages and 10 in the remaining hand-written pages. Rewriting them all and splitting four pages is not one reviewable PR. The decision request on #1296 holds the options.
+### Decided — how to cut S2
+**Decided** (owner, 2026-12-22, on #1296): check first, with a shrinking list. Three pull requests: (a) the 120-word check with today's breaches listed, a list that may only shrink, plus the rewrites of `std/README.md`, `INSTALL.md` and the bench docs and the wrong citations; (b) the four page splits; (c) the breaches in the guide and `LANGUAGE.md`. `docs/security/` stays listed until a page is next edited. The owner merges the PR that adds the check.
+
+### Run 3 (2026-12-25): the check goes first
+Other live runs and open pull requests hold most of the files, so (a) is built in two parts: S2a has only files nobody holds, and S2b takes the rest of (a). S2c is (b) and S2d is (c). Only the pull request that finishes S2d carries `Fixes #1296`.
+
+- **S2a**, model opus. **Owns:** `scripts/long-paragraphs.mjs` · `scripts/long-paragraphs.txt` · `docs/check-links.mjs` · `tests/check-links.test.mjs` · `docs/README.md` · `docs/INSTALL.md` · `docs/RUN_UNDER_NODE.md`. Starts now.
+- **S2b.** **Owns:** `std/README.md` · `docs/BENCHMARKS.md` · `bench/**/*.md` · `bench/run.mjs` · `docs/security/crypto-x509.md` · `docs/security/json.md` · `docs/security/yaml.md` · `scripts/long-paragraphs.txt`. Held: `std/README.md` by #4032, #3996, #3763; `docs/BENCHMARKS.md` by #4032, #3527; `crypto-x509.md` by run #3910; `json.md` and `yaml.md` by #3763.
+- **S2c.** **Owns:** `scripts/gen-reference.mjs` · `scalar.config.json` · `docs/reference/**` · `std/README.md` · `docs/guide/using-nish/standard-library.md` · `docs/security/tls.md` · `scripts/long-paragraphs.txt`. After S2b. Held by #3996, #3763, #3924, #3822, #3682.
+- **S2d.** **Owns:** `docs/guide/**` · `docs/LANGUAGE.md` · `docs/reference/**` · `runtime/nish.d.ts` · `scripts/long-paragraphs.txt`. After S2c. Held by #4025, #3996, #3924, #3838, #3822, #3682, #3649.
+
+**Shared (append-only):** none.
+
+How the check behaves:
+
+- **Scope:** `docs/guide/**`, `docs/reference/**`, `docs/LANGUAGE.md`, `docs/security/**`, `std/README.md`, `docs/INSTALL.md`, `docs/RUN_UNDER_NODE.md`, `docs/BENCHMARKS.md` and the READMEs under `bench/`. Design notes (`docs/wp*.md`) and `docs/README.md` are not in the owner's list.
+- **Over the listed count fails; under it prints a notice** naming `--update` and exits 0. Many open pull requests edit these pages, and a count that had to match exactly would fail one for removing a long paragraph.
+- **The paths live in `docs/check-links.mjs` and the list, not in the new module**, and the module takes the repository root as an argument: `tests/check-links.test.mjs` runs the check in a small copy where `scripts/` is a symlink, and the `ci-scope` section reads code files for the names of notes. A listed file that does not exist is not an error of its own.
+
+Findings of #1296 dropped, checked on `main` at d34466dfe: the p256 and p384 split and the `modules.md` examples (#1434), the `http-client.md` list items (none over 120 words now), the FetchPool paragraph, 0.20.0 in `installation.md`, and the empty `## [Unreleased]` (not a fault).
+
+#### Acceptance criteria of run 3
+1. A 121-word paragraph and a 121-word list item, each added to a guide page, make `node docs/check-links.mjs` exit non-zero and name the file and line; 120 words of each pass.
+2. A listed file cannot gain a breach: one more long paragraph in it fails, and `--update` refuses to raise a count or add a file.
+3. CI's `lint` job runs the check on every pull request, with no edit to `package.json` or `.github/`.
+4. `docs/INSTALL.md` and `docs/RUN_UNDER_NODE.md` have no line in the list, and every command, path, flag and condition they stated at d34466dfe is still stated.
+5. `docs/README.md` states the limit, what it binds, how items are counted, and how the list shrinks.
 
 ### Decided — splitting the long single pages
 **Decided** (owner, 2026-12-21, on #1296): option 1, one page per top-level section with a route each, and `gen-reference.mjs --check` fails on a generated page over a stated size.
