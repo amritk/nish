@@ -85,40 +85,40 @@ stages:
     title: DOCS S3 — trim LANGUAGE.md Builtins to its rules and settle the spec inconsistencies
     goal: The 12 named LANGUAGE.md Builtins subsections keep every rule and drop the reference text the JSDoc now carries, with links to the generated reference, and each of the seven spec inconsistencies reads as src/ enforces it.
     verification: node scripts/gen-reference.mjs --check && node docs/check-links.mjs && node tests/run.js panics && node tests/run.js dts && npm run lint && npm run check
-    status: pending
+    status: done
     issue: 1252
     todos:
       - id: s3-grep-pointers
         content: Grep src/, tests/, docs/, std/, .claude/ and CLAUDE.md for quotes and anchors of the text to be cut, including checks in tests/run.js that read LANGUAGE.md literally — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
-        status: pending
+        status: done
       - id: s3-trim
         content: Trim the 12 subsections of docs/LANGUAGE.md under Builtins to rules only, keep headings, and point links at the generated reference pages — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
-        status: pending
+        status: done
       - id: s3-inconsistencies
         content: Make each of the seven inconsistencies (Math.random effect, never returns, spawnWithFds row, setCpuAffinity, toI32 row, the older using passage, the NET_ constants row) say what src/ enforces, citing the src/ line in the PR body; where src/ itself disagrees with itself, stop and open a decision block for that item — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
-        status: pending
+        status: done
       - id: s3-regen
         content: Regenerate docs/reference with node scripts/gen-reference.mjs and check anchors still resolve — see DOCS S3 — trim LANGUAGE.md Builtins to its rules
-        status: pending
+        status: done
   - id: s4-stale-lines
     title: DOCS S4 — fix the stale lines the issue sweep missed
     goal: Each stale line named on the acceptance issue is corrected against what main now holds.
     verification: node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && npm run lint
-    status: pending
+    status: done
     issue: 1837
     todos:
       - id: s4-wp39
         content: Replace the claim that no figures are in BENCHMARKS.md in the G8 row of docs/wp39-http-server.md (line 242), linking the BENCHMARKS.md section that now answers it — see DOCS S4 — fix the stale lines the issue sweep missed
-        status: pending
+        status: done
       - id: s4-p384-list
         content: Done on main. The nish/crypto module list in docs/LANGUAGE.md (near line 3299) names p384 — see DOCS S4 — fix the stale lines the issue sweep missed
         status: done
       - id: s4-x509
         content: Update the "planned as nish/crypto/pki" text in docs/security/crypto-x509.md (the X509-5 row, line 173, and line 265) to say std/crypto/pki.ts exists — see DOCS S4 — fix the stale lines the issue sweep missed
-        status: pending
+        status: done
       - id: s4-regex-fuzz
         content: Fix docs/security/regex.md line 115 to say tests/fuzz/targets/regex.ts exists, and add a Fuzzed line only for a fuzz.yml run whose regex job succeeded (48924976867 did; 50436829392, 47472758347, 46102417150 and 44860632868 failed), naming the run; in the same edit record the regex job's repeated libFuzzer timeout in Regex.addThread as an open finding and move the regex row's counts in docs/security/README.md — see DOCS S4 — fix the stale lines the issue sweep missed
-        status: pending
+        status: done
   - id: s5-emit-ts-node
     title: DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
     goal: Following docs/AI.md's --emit-ts check with a compiler from install.sh runs the emitted program under Node instead of failing with ERR_MODULE_NOT_FOUND.
