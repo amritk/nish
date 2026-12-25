@@ -20,6 +20,12 @@ const SMALL_FETCH_KIB: i64 = toI64(32768);
 
 const FRAMES: string = "a header section in more than 64 frames and one more for every 1024 bytes of it";
 
+// Why the HTTP/1.1 fetch refuses a response, as its error says it.
+const FIELDS: string = "more fields than the limit";
+const HEAD: string = "a header section over the limit";
+const TRAILERS: string = "a trailer section over the limit";
+const INTERIMS: string = "more interim responses than the limit";
+
 /** This process's peak resident set in KiB, the `VmHWM` line of /proc/self/status; 0 off Linux, -1 unread. */
 const peakKib = (): i64 => {
   if (platform !== "linux") {
@@ -82,23 +88,31 @@ const both = (t: Tally, h2: string, h1: string, trusted: string, limit: i32, pat
   expects(t, alone(h2, trusted, limit, path), wanted, `h2: ${text}`);
 };
 
+/** Asks both sites for `path` and checks that each refuses the head or the `rest`, over HTTP/1.1 for `why`. */
+const neither = (t: Tally, h2: string, h1: string, trusted: string, limit: i32, path: string, part: string, why: string, text: string): void => {
+  const cap: i32 = limit > 0 ? limit : 65536;
+  const h2Why: string = why === INTERIMS ? "too many interim responses" : `a header section over maxHeaderBytes (${cap}) or 256 fields`;
+  expects(t, alone(h1, trusted, limit, path), `${part} refused: protocol: the response broke HTTP/1.1: ${why}`, `http/1.1: ${text}`);
+  expects(t, alone(h2, trusted, limit, path), `${part} refused: protocol: the response broke HTTP/2: ${h2Why}`, `h2: ${text}`);
+};
+
 const heads = (t: Tally, h2: string, h1: string, trusted: string): void => {
   both(t, h2, h1, trusted, 0, "/limits-256-1", "200, 256 fields, body", "a head of 256 fields is read");
-  both(t, h2, h1, trusted, 0, "/limits-257-1", "head refused", "and one of 257 is not");
+  neither(t, h2, h1, trusted, 0, "/limits-257-1", "head", FIELDS, "and one of 257 is not");
   both(t, h2, h1, trusted, 0, "/limits-200-1-56-1", "200, 200 fields, body", "256 fields in the head and the trailers together are read");
-  both(t, h2, h1, trusted, 0, "/limits-200-1-57-1", "rest refused", "and 257 are not");
+  neither(t, h2, h1, trusted, 0, "/limits-200-1-57-1", "rest", FIELDS, "and 257 are not");
   both(t, h2, h1, trusted, 0, "/limits-41-1600", "200, 41 fields, body", "a head just under the default maxHeaderBytes is read");
-  both(t, h2, h1, trusted, 0, "/limits-42-1600", "head refused", "and one past it is not");
+  neither(t, h2, h1, trusted, 0, "/limits-42-1600", "head", HEAD, "and one past it is not");
   both(t, h2, h1, trusted, 0, "/limits-2-65500", "200, 2 fields, body", "one value that fills the head is read");
-  both(t, h2, h1, trusted, 0, "/limits-2-65600", "head refused", "and one past it is not");
+  neither(t, h2, h1, trusted, 0, "/limits-2-65600", "head", HEAD, "and one past it is not");
   both(t, h2, h1, trusted, 0, "/limits-30-1600-30-1600", "200, 30 fields, body", "the head and the trailers each have maxHeaderBytes of their own");
-  both(t, h2, h1, trusted, 0, "/limits-2-1-41-1600", "rest refused", "trailers past maxHeaderBytes are not read");
+  neither(t, h2, h1, trusted, 0, "/limits-2-1-41-1600", "rest", TRAILERS, "trailers past maxHeaderBytes are not read");
   both(t, h2, h1, trusted, 0, "/limits-30-1600-0-0-32", "200, 30 fields, body", "32 interim responses with long heads are skipped");
-  both(t, h2, h1, trusted, 0, "/limits-2-1-0-0-33", "head refused", "and a 33rd is not");
+  neither(t, h2, h1, trusted, 0, "/limits-2-1-0-0-33", "head", INTERIMS, "and a 33rd is not");
   both(t, h2, h1, trusted, RAISED, "/limits-30-40000", "200, 30 fields, body", "a head of 1.2 MB is read under a maxHeaderBytes of 4 MB");
-  both(t, h2, h1, trusted, RAISED, "/limits-101-40000", "head refused", "and one just past 4 MB is not");
+  neither(t, h2, h1, trusted, RAISED, "/limits-101-40000", "head", HEAD, "and one just past 4 MB is not");
   both(t, h2, h1, trusted, RAISED, "/limits-90-40000-90-40000", "200, 90 fields, body", "a head and trailers of 3.6 MB each are read");
-  both(t, h2, h1, trusted, RAISED, "/limits-2-1-101-40000", "rest refused", "trailers past 4 MB are not");
+  neither(t, h2, h1, trusted, RAISED, "/limits-2-1-101-40000", "rest", TRAILERS, "trailers past 4 MB are not");
 };
 
 /** What only HTTP/2 has: the frames of a header block and its compression. */
@@ -131,7 +145,8 @@ const changes = (t: Tally, site: string, name: string, trusted: string): void =>
   client.close();
   bodyOf(client.fetch(get(`${site}/a`)));
   options.maxHeaderBytes = 1000;
-  expects(t, outcome(client, `${site}/limits-2-2000`), "head refused", `${name}: and so does a lowered one`);
+  const lowered: string = name === "h2" ? "HTTP/2: a header section over maxHeaderBytes (1000)" : `HTTP/1.1: ${HEAD}`;
+  expects(t, outcome(client, `${site}/limits-2-2000`), `head refused: protocol: the response broke ${lowered}`, `${name}: and so does a lowered one`);
   client.close();
   bodyOf(client.fetch(get(`${site}/a`)));
   options.maxBodyBytes = toI64(3);

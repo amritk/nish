@@ -291,7 +291,7 @@ Revocation is not checked.
 
 An https fetch offers the server HTTP/2 and HTTP/1.1, and speaks the one the
 server picks. The response, the options, the errors and the redirects are the
-same over both. Three things you may notice:
+same over both. Four things you may notice:
 
 - `reason` is `""` over HTTP/2, which has no reason phrase. Decide on `status`.
 - Header names are sent in lower case, and the fields that describe an HTTP/1.1
@@ -299,6 +299,10 @@ same over both. Three things you may notice:
   `TE` other than `trailers`) are left out.
 - A request the server says it did not process is sent once more on a fresh
   connection, a POST included.
+- A header section, or the trailers, that the server cuts into more than 64
+  frames and one more for every 1,024 bytes of it is refused with
+  `HTTP_E_PROTOCOL`, even under `maxHeaderBytes`. HTTP/1.1 has no frames, and so
+  no such limit.
 
 Each fetch is one request on its connection: a `FetchSyncClient` sends the next
 request over the same connection, and `await fetch` opens one for each https

@@ -31,6 +31,8 @@ PASS  h2: a head longer than the output is sent whole
 PASS  h2: a Host the caller set is :authority
 PASS  h2: a head near maxHeaderBytes is taken however many fields it is in
 PASS  h2: and one past it is an error that names it, as from fetchSync
+PASS  h2: a head of 1.2 MB is read under a maxHeaderBytes of 4 MB
+PASS  h2: and one past it is an error that names it, as from fetchSync
 PASS  h2: maxBodyBytes ends a body with no length
 PASS  h2: decodeContent decodes a gzip body
 PASS  h2: a server that never answers is a read timeout
@@ -44,4 +46,4 @@ PASS  h2: whose maxBodyBytes holds
 good: GET /beside HTTP/1.1
 silent: io
 PASS  the silent handshake fails only once its listener closes, and the good fetch beside it answered first
-fetch async https: 44 passed, 0 failed, 0 skipped
+fetch async https: 46 passed, 0 failed, 0 skipped

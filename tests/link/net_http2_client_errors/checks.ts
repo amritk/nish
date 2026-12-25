@@ -510,7 +510,8 @@ const boundChecks = (t: Suite): void => {
   connectionCase(t, "a header block that copies its table over and over", bomb, 11);
   t.ok("whose list would be too large", bomb.conn.headersTooLarge);
   const ample: Http2ClientConfig = new Http2ClientConfig();
-  ample.maxHeaderListSize = 100000;
+  // The list is 43802 octets, and the table copies 82950: nearly twice it, the most a list within the limit can cost.
+  ample.maxHeaderListSize = 44000;
   const kept: Scripted = waitingWith(ample);
   kept.wire.headersPart(ONE, copies, ZERO, toI32(copies.length), H2_FLAG_END_HEADERS);
   t.eqStr("the same block is read where maxHeaderListSize has room for its list", kept.outcome(), "response 1 200 | ");

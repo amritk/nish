@@ -158,6 +158,14 @@ async function h2Checks(t: Tally, port: i32, goodPort: i32, trusted: string): Pr
   const heavier: Outcome = await get(`${site}/heavy-210`, options)
   t.check(heavier.text.indexOf("over maxHeaderBytes (65536)") > 0 && same(heavier, `${site}/heavy-210`, options, HTTP_E_PROTOCOL), "h2: and one past it is an error that names it, as from fetchSync")
 
+  const roomy: HttpOptions = trusting(trusted)
+  roomy.maxHeaderBytes = 4000000
+  const large: Outcome = await get(`${site}/limits-30-40000`, roomy)
+  const largeRes: FetchResponse | null = large.res
+  t.check(largeRes !== null && toI32(largeRes.names.length) === 30, "h2: a head of 1.2 MB is read under a maxHeaderBytes of 4 MB")
+  const larger: Outcome = await get(`${site}/limits-101-40000`, roomy)
+  t.check(larger.text.indexOf("over maxHeaderBytes (4000000)") > 0 && same(larger, `${site}/limits-101-40000`, roomy, HTTP_E_PROTOCOL), "h2: and one past it is an error that names it, as from fetchSync")
+
   const limited: HttpOptions = trusting(trusted)
   limited.maxBodyBytes = toI64(H2_BIG - 1)
   const over: Outcome = await get(`${site}/big`, limited)
