@@ -10798,12 +10798,12 @@ function Paint.update(this: Paint, width: i32, height: i32, shrink: f64): void -
   calls: nish.Paint.pack nish.Paint.renew nish.Paint.restart nish.Paint.whole nish.less
   pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.whole#0 nish.Paint.restart#0 nish.Paint.renew#0 nish.Paint.renew#0 nish.Paint.pack#0
   stackSites=0 stackLocals=0
-  local -10:11 ui: Ui (const)
-  local -9:11 scale: f64 (const)
-  local -8:11 frames: f64 (const)
-  local -8:21 laidOut: UiNode[] (const)
-  local -8:30 painted: UiNode[] (const)
-  local -7:11 isSame: boolean (const)
+  local -7:11 ui: Ui (const)
+  local -6:11 scale: f64 (const)
+  local -5:11 frames: f64 (const)
+  local -5:21 laidOut: UiNode[] (const)
+  local -5:30 painted: UiNode[] (const)
+  local -4:11 isSame: boolean (const)
   local -2:11 isNext: boolean (const)
   local -1:11 isSeen: boolean (const)
   callee +10:7 Paint.whole -> @nish.Paint.whole
@@ -12781,9 +12781,9 @@ function Framebuffer.hold(this: Framebuffer, count: i32): void -> @nish.Framebuf
   calls: nish_array_grow
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:11 room: i32 (const)
-  local -6:11 length: integer<0, 2147483647> (let)
-  local -3:15 spare: i32 (const)
+  local -10:11 room: i32 (const)
+  local -8:11 length: integer<0, 2147483647> (let)
+  local -5:15 spare: i32 (const)
   local +3:11 pixels: i32[] (const)
 function Framebuffer.set(this: Framebuffer, x: i32, y: i32, colour: i32): void -> @nish.Framebuffer.set [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true

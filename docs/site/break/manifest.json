@@ -32,7 +32,7 @@
     "std/random.ts": "ca09ff71df26311dadeda12fd3d4e7976c310a5aef8a1ecc5934a04f6596239e",
     "std/raster.ts": "0234082a59170a2acd130084d9e7b292d6a55569be75d1da658fa12590c92f19",
     "std/synth.ts": "ab54dc2da8ae24809c7f61cca540e1830406c07c1ce5624baabd602deee7e7e7",
-    "std/term-pixels.ts": "8db0f2bc2846dfec2e87caf1daa56aea330be55d6728bd9344ead4c7124c07d6",
+    "std/term-pixels.ts": "be476c9c4fffa0bb2156dae43607ac67bd198709c9af64e1a74f9237e0fdcc0f",
     "std/term-rate.ts": "7ad6cc72e6ba682449c997594c3d3416efbc028c223854fa56f23d559acdaaa6",
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
   },

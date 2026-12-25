@@ -262,7 +262,9 @@ export class Framebuffer {
       // Past this many pixels, half as many again may not fit an i32.
       if (room >= 0 && room <= 1000000000) {
         const spare: i32 = room + (room >> 1)
-        if (spare >= 0 && spare > count) { length = spare }
+        if (spare >= 0 && spare > count) {
+          length = spare
+        }
       }
       this.pixels = new Array<i32>(length)
       this.room = length

@@ -786,8 +786,7 @@ const browserChecks = (helpers) => {
   const large = drivePageMutant(helpers, "uncapped", LENDS, lendDriver, SHRINKS, "")
   check(
     "gfx: in a page, a mutant of nish/ui/app that makes no picture smaller lends nothing to a canvas past what the page takes",
-    large.status === 0 &&
-      large.stdout.startsWith(`${LENT_LINES.slice(0, 3).join("\n")}\nnothing\nnothing\n`),
+    large.status === 0 && large.stdout.startsWith(`${LENT_LINES.slice(0, 3).join("\n")}\nnothing\nnothing\n`),
     shown(large)
   )
   const list = drawInChromium(helpers, dirs.todos, 1)

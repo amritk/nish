@@ -189,10 +189,7 @@ export class Paint {
     const scale = ui.scale * shrink
     const { frames, laidOut, painted } = ui.dirty
     const isSame =
-      this.width === width &&
-      this.height === height &&
-      this.scale === scale &&
-      this.behind === this.backdrop
+      this.width === width && this.height === height && this.scale === scale && this.behind === this.backdrop
     const isNext = frames === this.frames + 1
     const isSeen = frames === this.frames
     this.frames = frames

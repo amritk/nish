@@ -127,9 +127,9 @@ function Framebuffer.hold(this: Framebuffer, count: i32): void -> @nish.Framebuf
   calls: nish_array_grow
   pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:11 room: i32 (const)
-  local -6:11 length: integer<0, 2147483647> (let)
-  local -3:15 spare: i32 (const)
+  local -10:11 room: i32 (const)
+  local -8:11 length: integer<0, 2147483647> (let)
+  local -5:15 spare: i32 (const)
   local +3:11 pixels: i32[] (const)
 function Framebuffer.set(this: Framebuffer, x: i32, y: i32, colour: i32): void -> @nish.Framebuffer.set [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
