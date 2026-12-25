@@ -1,0 +1,16 @@
+{
+  "name": "caps-same-name-narrow",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "http": [
+          "net=10.0.0.1"
+        ],
+        "pkg_app": [
+          "net"
+        ]
+      }
+    }
+  }
+}
