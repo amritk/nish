@@ -2965,9 +2965,10 @@ its fix:
   below a length, a guard on the value), compute in `u32`/`u64`, or write
   `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`. An `i8` or
   `i16` operation is never proven: widen the operands to `i32` locals, compute
-  there, and convert the result with `toI8` or `toI16`. A guard proves the `i32`
-  operation only when it holds each operand between 0 and a limit; where one may
-  be negative use `wrappingAdd(x, y)`, which is exact on widened values.
+  there, and convert the result with `toI8` or `toI16`. A guard that holds each
+  operand between 0 and a limit proves the `i32` operation; where one may be
+  negative use the matching `wrapping*` function, which is exact on widened
+  values.
 - **Swap `expect` for `orReturn` or `unwrapOr`**, which hand the error on or
   supply a value instead of stopping.
 
