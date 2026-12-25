@@ -20,19 +20,19 @@
                 "clock": [
                   { "function": "main", "at": "main.ts:64:12", "calls": "logout" },
                   { "function": "logout", "at": "main.ts:46:7", "calls": "CredentialStore.delete" },
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:830:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1380:51", "calls": "wallClockNanos" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:849:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1463:51", "calls": "wallClockNanos" }
                 ],
                 "entropy": [
                   { "function": "main", "at": "main.ts:64:12", "calls": "logout" },
                   { "function": "logout", "at": "main.ts:46:7", "calls": "CredentialStore.delete" },
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:830:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1374:9", "calls": "crypto.getRandomValues" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:849:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1457:9", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
                   { "function": "main", "at": "main.ts:56:34", "calls": "CredentialStore.constructor" },
-                  { "function": "CredentialStore.constructor", "at": "std/credential.ts:708:26", "calls": "baseDirectory" },
-                  { "function": "baseDirectory", "at": "std/credential.ts:282:32", "calls": "getenv" }
+                  { "function": "CredentialStore.constructor", "at": "std/credential.ts:728:26", "calls": "baseDirectory" },
+                  { "function": "baseDirectory", "at": "std/credential.ts:290:32", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "main", "at": "main.ts:58:12", "calls": "login" },
@@ -43,14 +43,15 @@
                   { "function": "main", "at": "main.ts:58:12", "calls": "login" },
                   { "function": "login", "at": "main.ts:19:35", "calls": "save" },
                   { "function": "save", "at": "main.ts:13:21", "calls": "CredentialStore.set" },
-                  { "function": "CredentialStore.set", "at": "std/credential.ts:802:5", "calls": "mkdirSyncMode" }
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:818:5", "calls": "mkdirSyncMode" }
                 ],
                 "process.spawn": [
                   { "function": "main", "at": "main.ts:61:12", "calls": "show" },
                   { "function": "show", "at": "main.ts:33:38", "calls": "CredentialStore.get" },
-                  { "function": "CredentialStore.get", "at": "std/credential.ts:763:14", "calls": "CredentialStore.findItem" },
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.get", "at": "std/credential.ts:774:42", "calls": "CredentialStore.read" },
+                  { "function": "CredentialStore.read", "at": "std/credential.ts:1012:14", "calls": "CredentialStore.findItem" },
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
@@ -215,28 +216,20 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.accounts", "at": "std/credential.ts:895:9", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.accounts", "at": "std/credential.ts:899:38", "calls": "CredentialStore.readEntries" },
+                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1237:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.accounts", "at": "std/credential.ts:895:9", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.accounts", "at": "std/credential.ts:899:38", "calls": "CredentialStore.readEntries" },
+                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1237:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:877:27", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:890:9", "allowed": true },
-                { "kind": "slice", "at": "std/credential.ts:890:28", "proven": true },
-                { "kind": "oom", "at": "std/credential.ts:890:28", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:892:9", "allowed": true },
-                { "kind": "slice", "at": "std/credential.ts:892:28", "proven": true },
-                { "kind": "oom", "at": "std/credential.ts:892:28", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:895:17", "allowed": true },
-                { "kind": "slice", "at": "std/credential.ts:895:32", "proven": true },
-                { "kind": "oom", "at": "std/credential.ts:895:32", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:897:9", "allowed": true },
-                { "kind": "slice", "at": "std/credential.ts:897:28", "proven": true },
-                { "kind": "oom", "at": "std/credential.ts:897:28", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:895:27", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:910:16", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:913:9", "allowed": true }
               ]
             },
             {
@@ -245,8 +238,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1096:33", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1098:33", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1164:33", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1166:33", "allowed": true }
               ]
             },
             {
@@ -255,7 +248,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1033:33", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1101:33", "allowed": true }
               ]
             },
             {
@@ -264,17 +257,17 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.backendOf", "at": "std/credential.ts:858:59", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.backendOf", "at": "std/credential.ts:872:59", "calls": "CredentialStore.settled" },
+                  { "function": "CredentialStore.settled", "at": "std/credential.ts:991:40", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.backendOf", "at": "std/credential.ts:858:59", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.backendOf", "at": "std/credential.ts:872:59", "calls": "CredentialStore.settled" },
+                  { "function": "CredentialStore.settled", "at": "std/credential.ts:991:40", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ]
               },
-              "panics": [
-                { "kind": "oom", "at": "std/credential.ts:856:26", "allowed": true }
-              ]
+              "panics": []
             },
             {
               "name": "CredentialStore.breakLock",
@@ -282,29 +275,29 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
               "witnesses": {
                 "clock": [
-                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:926:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1380:51", "calls": "wallClockNanos" }
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:942:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1463:51", "calls": "wallClockNanos" }
                 ],
                 "entropy": [
-                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:926:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1374:9", "calls": "crypto.getRandomValues" }
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:942:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1457:9", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:915:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:931:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:915:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:931:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:922:21", "calls": "unlinkSync" }
+                  { "function": "CredentialStore.breakLock", "at": "std/credential.ts:938:21", "calls": "unlinkSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:920:40", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:922:32", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:924:40", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:936:40", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:938:32", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:940:40", "allowed": true }
               ]
             },
             {
@@ -313,23 +306,23 @@
               "capabilities": ["env", "fs.read", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1146:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1214:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1146:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1214:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1146:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1214:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1142:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1146:58", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1210:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1214:58", "allowed": true }
               ]
             },
             {
@@ -345,7 +338,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:995:42", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1063:42", "allowed": true }
               ]
             },
             {
@@ -354,12 +347,12 @@
               "capabilities": ["env"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.constructor", "at": "std/credential.ts:708:26", "calls": "baseDirectory" },
-                  { "function": "baseDirectory", "at": "std/credential.ts:282:32", "calls": "getenv" }
+                  { "function": "CredentialStore.constructor", "at": "std/credential.ts:728:26", "calls": "baseDirectory" },
+                  { "function": "baseDirectory", "at": "std/credential.ts:290:32", "calls": "getenv" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:711:16", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:731:16", "allowed": true }
               ]
             },
             {
@@ -368,30 +361,30 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write", "process.spawn"],
               "witnesses": {
                 "clock": [
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:830:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1380:51", "calls": "wallClockNanos" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:849:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1463:51", "calls": "wallClockNanos" }
                 ],
                 "entropy": [
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:830:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1374:9", "calls": "crypto.getRandomValues" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:849:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1457:9", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:827:9", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:846:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:827:9", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:846:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:830:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1380:18", "calls": "createFileSync" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:849:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1463:18", "calls": "createFileSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.delete", "at": "std/credential.ts:834:5", "calls": "CredentialStore.remove" },
-                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1348:25", "calls": "CredentialStore.clearItem" },
-                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1146:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.delete", "at": "std/credential.ts:853:5", "calls": "CredentialStore.remove" },
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1427:25", "calls": "CredentialStore.clearItem" },
+                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1214:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": []
@@ -409,24 +402,24 @@
               "capabilities": ["env", "fs.read", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1122:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1126:41", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1133:33", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1190:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1194:41", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1201:33", "allowed": true }
               ]
             },
             {
@@ -442,22 +435,23 @@
               "capabilities": ["env", "fs.read", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.get", "at": "std/credential.ts:765:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.get", "at": "std/credential.ts:774:42", "calls": "CredentialStore.read" },
+                  { "function": "CredentialStore.read", "at": "std/credential.ts:1014:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.get", "at": "std/credential.ts:765:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.get", "at": "std/credential.ts:774:42", "calls": "CredentialStore.read" },
+                  { "function": "CredentialStore.read", "at": "std/credential.ts:1014:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.get", "at": "std/credential.ts:763:14", "calls": "CredentialStore.findItem" },
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.get", "at": "std/credential.ts:774:42", "calls": "CredentialStore.read" },
+                  { "function": "CredentialStore.read", "at": "std/credential.ts:1012:14", "calls": "CredentialStore.findItem" },
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
-              "panics": [
-                { "kind": "oom", "at": "std/credential.ts:756:26", "allowed": true }
-              ]
+              "panics": []
             },
             {
               "name": "CredentialStore.item",
@@ -465,7 +459,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:990:12", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1058:12", "allowed": true }
               ]
             },
             {
@@ -474,19 +468,37 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1005:17", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1073:17", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1005:17", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1073:17", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1000:24", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1011:11", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1020:9", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1068:24", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1079:11", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1088:9", "allowed": true }
               ]
+            },
+            {
+              "name": "CredentialStore.lineOf",
+              "exported": true,
+              "capabilities": ["env", "fs.read"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.lineOf", "at": "std/credential.ts:979:38", "calls": "CredentialStore.readEntries" },
+                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1237:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.lineOf", "at": "std/credential.ts:979:38", "calls": "CredentialStore.readEntries" },
+                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1237:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
+                ]
+              },
+              "panics": []
             },
             {
               "name": "CredentialStore.lock",
@@ -494,31 +506,31 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write"],
               "witnesses": {
                 "clock": [
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1380:51", "calls": "wallClockNanos" }
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1463:51", "calls": "wallClockNanos" }
                 ],
                 "entropy": [
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1374:9", "calls": "crypto.getRandomValues" }
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1457:9", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1366:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1449:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1366:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1449:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1380:18", "calls": "createFileSync" }
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1463:18", "calls": "createFileSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1370:33", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1373:25", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1379:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1380:39", "allowed": true },
-                { "kind": "divide", "at": "std/credential.ts:1380:51", "proven": true },
-                { "kind": "oom", "at": "std/credential.ts:1386:33", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1390:34", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1453:33", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1456:25", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1462:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1463:39", "allowed": true },
+                { "kind": "divide", "at": "std/credential.ts:1463:51", "proven": true },
+                { "kind": "oom", "at": "std/credential.ts:1469:33", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1473:34", "allowed": true }
               ]
             },
             {
@@ -527,23 +539,23 @@
               "capabilities": ["env", "fs.read", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1111:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1179:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1111:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1179:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1111:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1179:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1105:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1111:59", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1173:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1179:59", "allowed": true }
               ]
             },
             {
@@ -552,31 +564,32 @@
               "capabilities": ["env", "fs.read", "fs.write", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1303:38", "calls": "CredentialStore.findItem" },
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1384:38", "calls": "CredentialStore.findItem" },
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1303:38", "calls": "CredentialStore.findItem" },
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1384:38", "calls": "CredentialStore.findItem" },
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1315:7", "calls": "CredentialStore.removeFile" },
-                  { "function": "CredentialStore.removeFile", "at": "std/credential.ts:1283:21", "calls": "unlinkSync" }
+                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1396:7", "calls": "CredentialStore.removeFile" },
+                  { "function": "CredentialStore.removeFile", "at": "std/credential.ts:1364:21", "calls": "unlinkSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1303:38", "calls": "CredentialStore.findItem" },
-                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1126:9", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.moveToFile", "at": "std/credential.ts:1384:38", "calls": "CredentialStore.findItem" },
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1309:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1313:42", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1330:38", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1390:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1394:42", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1404:39", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1411:38", "allowed": true }
               ]
             },
             {
@@ -585,12 +598,12 @@
               "capabilities": ["fs.write"],
               "witnesses": {
                 "fs.write": [
-                  { "function": "CredentialStore.putFile", "at": "std/credential.ts:1276:30", "calls": "replaceFile" },
-                  { "function": "replaceFile", "at": "std/credential.ts:363:7", "calls": "createFileSync" }
+                  { "function": "CredentialStore.putFile", "at": "std/credential.ts:1357:30", "calls": "replaceFile" },
+                  { "function": "replaceFile", "at": "std/credential.ts:371:7", "calls": "createFileSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1278:75", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1359:75", "allowed": true }
               ]
             },
             {
@@ -599,22 +612,45 @@
               "capabilities": ["env", "fs.read", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.putItem", "at": "std/credential.ts:1161:11", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.putItem", "at": "std/credential.ts:1229:11", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.putItem", "at": "std/credential.ts:1161:11", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.putItem", "at": "std/credential.ts:1229:11", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.putItem", "at": "std/credential.ts:1160:35", "calls": "security" },
-                  { "function": "security", "at": "std/credential.ts:650:23", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.putItem", "at": "std/credential.ts:1228:35", "calls": "security" },
+                  { "function": "security", "at": "std/credential.ts:670:23", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1157:26", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1225:26", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.read",
+              "exported": true,
+              "capabilities": ["env", "fs.read", "process.spawn"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.read", "at": "std/credential.ts:1014:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.read", "at": "std/credential.ts:1014:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
+                ],
+                "process.spawn": [
+                  { "function": "CredentialStore.read", "at": "std/credential.ts:1012:14", "calls": "CredentialStore.findItem" },
+                  { "function": "CredentialStore.findItem", "at": "std/credential.ts:1194:9", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:1006:26", "allowed": true }
               ]
             },
             {
@@ -623,19 +659,19 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1169:23", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1237:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1169:23", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.readEntries", "at": "std/credential.ts:1237:23", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1168:28", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1174:33", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1177:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1189:33", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1236:28", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1242:33", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1245:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1257:33", "allowed": true }
               ]
             },
             {
@@ -644,7 +680,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:978:35", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1046:35", "allowed": true }
               ]
             },
             {
@@ -653,7 +689,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:968:38", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1036:38", "allowed": true }
               ]
             },
             {
@@ -662,25 +698,25 @@
               "capabilities": ["env", "fs.read", "fs.write", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1341:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1433:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1341:24", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1433:24", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1355:35", "calls": "unlinkSync" }
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1438:35", "calls": "unlinkSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1348:25", "calls": "CredentialStore.clearItem" },
-                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1146:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.remove", "at": "std/credential.ts:1427:25", "calls": "CredentialStore.clearItem" },
+                  { "function": "CredentialStore.clearItem", "at": "std/credential.ts:1214:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1340:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1356:40", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1421:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1439:40", "allowed": true }
               ]
             },
             {
@@ -689,11 +725,11 @@
               "capabilities": ["fs.write"],
               "witnesses": {
                 "fs.write": [
-                  { "function": "CredentialStore.removeFile", "at": "std/credential.ts:1283:21", "calls": "unlinkSync" }
+                  { "function": "CredentialStore.removeFile", "at": "std/credential.ts:1364:21", "calls": "unlinkSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1285:35", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1366:35", "allowed": true }
               ]
             },
             {
@@ -702,12 +738,12 @@
               "capabilities": ["process.spawn"],
               "witnesses": {
                 "process.spawn": [
-                  { "function": "CredentialStore.runItem", "at": "std/credential.ts:1055:25", "calls": "security" },
-                  { "function": "security", "at": "std/credential.ts:650:23", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.runItem", "at": "std/credential.ts:1123:25", "calls": "security" },
+                  { "function": "security", "at": "std/credential.ts:670:23", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1050:26", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1118:26", "allowed": true }
               ]
             },
             {
@@ -716,24 +752,24 @@
               "capabilities": ["env", "fs.read", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1072:26", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1140:26", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1080:11", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1080:27", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1081:11", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1082:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1083:25", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1083:25", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1148:11", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1148:27", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1149:11", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1150:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1151:25", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1151:25", "allowed": true }
               ]
             },
             {
@@ -742,35 +778,53 @@
               "capabilities": ["clock", "entropy", "env", "fs.read", "fs.write", "process.spawn"],
               "witnesses": {
                 "clock": [
-                  { "function": "CredentialStore.set", "at": "std/credential.ts:804:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1380:51", "calls": "wallClockNanos" }
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:820:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1463:51", "calls": "wallClockNanos" }
                 ],
                 "entropy": [
-                  { "function": "CredentialStore.set", "at": "std/credential.ts:804:27", "calls": "CredentialStore.lock" },
-                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1374:9", "calls": "crypto.getRandomValues" }
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:820:27", "calls": "CredentialStore.lock" },
+                  { "function": "CredentialStore.lock", "at": "std/credential.ts:1457:9", "calls": "crypto.getRandomValues" }
                 ],
                 "env": [
-                  { "function": "CredentialStore.set", "at": "std/credential.ts:797:25", "calls": "CredentialStore.itemInput" },
-                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1005:17", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:663:32", "calls": "getenv" }
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:813:25", "calls": "CredentialStore.itemInput" },
+                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1073:17", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:683:32", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.set", "at": "std/credential.ts:797:25", "calls": "CredentialStore.itemInput" },
-                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1005:17", "calls": "secretTool" },
-                  { "function": "secretTool", "at": "std/credential.ts:669:23", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:813:25", "calls": "CredentialStore.itemInput" },
+                  { "function": "CredentialStore.itemInput", "at": "std/credential.ts:1073:17", "calls": "secretTool" },
+                  { "function": "secretTool", "at": "std/credential.ts:689:23", "calls": "lstatOwnerModeSync" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.set", "at": "std/credential.ts:802:5", "calls": "mkdirSyncMode" }
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:818:5", "calls": "mkdirSyncMode" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.set", "at": "std/credential.ts:806:7", "calls": "CredentialStore.store" },
-                  { "function": "CredentialStore.store", "at": "std/credential.ts:1230:72", "calls": "CredentialStore.lookFor" },
-                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1111:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.set", "at": "std/credential.ts:822:7", "calls": "CredentialStore.store" },
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:1300:34", "calls": "CredentialStore.lookFor" },
+                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1179:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:795:40", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:811:40", "allowed": true }
+              ]
+            },
+            {
+              "name": "CredentialStore.settled",
+              "exported": true,
+              "capabilities": ["env", "fs.read"],
+              "witnesses": {
+                "env": [
+                  { "function": "CredentialStore.settled", "at": "std/credential.ts:991:40", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
+                ],
+                "fs.read": [
+                  { "function": "CredentialStore.settled", "at": "std/credential.ts:991:40", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "std/credential.ts:989:26", "allowed": true }
               ]
             },
             {
@@ -779,27 +833,28 @@
               "capabilities": ["env", "fs.read", "fs.write", "process.spawn"],
               "witnesses": {
                 "env": [
-                  { "function": "CredentialStore.store", "at": "std/credential.ts:1217:9", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:306:17", "calls": "geteuid" }
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:1285:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:314:17", "calls": "geteuid" }
                 ],
                 "fs.read": [
-                  { "function": "CredentialStore.store", "at": "std/credential.ts:1217:9", "calls": "inspect" },
-                  { "function": "inspect", "at": "std/credential.ts:300:18", "calls": "lstatOwnerModeSync" }
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:1285:9", "calls": "inspect" },
+                  { "function": "inspect", "at": "std/credential.ts:308:18", "calls": "lstatOwnerModeSync" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.store", "at": "std/credential.ts:1249:16", "calls": "CredentialStore.removeFile" },
-                  { "function": "CredentialStore.removeFile", "at": "std/credential.ts:1283:21", "calls": "unlinkSync" }
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:1325:16", "calls": "CredentialStore.removeFile" },
+                  { "function": "CredentialStore.removeFile", "at": "std/credential.ts:1364:21", "calls": "unlinkSync" }
                 ],
                 "process.spawn": [
-                  { "function": "CredentialStore.store", "at": "std/credential.ts:1230:72", "calls": "CredentialStore.lookFor" },
-                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1111:27", "calls": "CredentialStore.runTool" },
-                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1083:25", "calls": "spawnPipedWithin" }
+                  { "function": "CredentialStore.store", "at": "std/credential.ts:1300:34", "calls": "CredentialStore.lookFor" },
+                  { "function": "CredentialStore.lookFor", "at": "std/credential.ts:1179:27", "calls": "CredentialStore.runTool" },
+                  { "function": "CredentialStore.runTool", "at": "std/credential.ts:1151:25", "calls": "spawnPipedWithin" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1216:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1220:28", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1223:13", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1284:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1288:28", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1291:13", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1311:18", "allowed": true }
               ]
             },
             {
@@ -808,16 +863,16 @@
               "capabilities": ["fs.read", "fs.write"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "CredentialStore.unlock", "at": "std/credential.ts:1398:33", "calls": "readText" },
-                  { "function": "readText", "at": "std/credential.ts:348:29", "calls": "readWhole" },
-                  { "function": "readWhole", "at": "std/credential.ts:318:18", "calls": "fileOpen" }
+                  { "function": "CredentialStore.unlock", "at": "std/credential.ts:1481:33", "calls": "readText" },
+                  { "function": "readText", "at": "std/credential.ts:356:29", "calls": "readWhole" },
+                  { "function": "readWhole", "at": "std/credential.ts:326:18", "calls": "fileOpen" }
                 ],
                 "fs.write": [
-                  { "function": "CredentialStore.unlock", "at": "std/credential.ts:1400:7", "calls": "unlinkSync" }
+                  { "function": "CredentialStore.unlock", "at": "std/credential.ts:1483:7", "calls": "unlinkSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1397:26", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1480:26", "allowed": true }
               ]
             },
             {
@@ -826,13 +881,13 @@
               "capabilities": ["fs.write"],
               "witnesses": {
                 "fs.write": [
-                  { "function": "CredentialStore.writeEntries", "at": "std/credential.ts:1202:10", "calls": "replaceFile" },
-                  { "function": "replaceFile", "at": "std/credential.ts:363:7", "calls": "createFileSync" }
+                  { "function": "CredentialStore.writeEntries", "at": "std/credential.ts:1270:10", "calls": "replaceFile" },
+                  { "function": "replaceFile", "at": "std/credential.ts:371:7", "calls": "createFileSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/credential.ts:1196:26", "allowed": true },
-                { "kind": "oom", "at": "std/credential.ts:1203:33", "allowed": true }
+                { "kind": "oom", "at": "std/credential.ts:1264:26", "allowed": true },
+                { "kind": "oom", "at": "std/credential.ts:1271:33", "allowed": true }
               ]
             }
           ]

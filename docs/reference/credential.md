@@ -53,7 +53,9 @@ on macOS. The directory is mode 0700 and every file in it 0600:
 - `<hex of the account>` — the secret's bytes, as they are. The file backend
   writes these; the other two do not.
 - `credentials.index` — the accounts and the backend that holds each, ending
-  in a count line. It holds no secret.
+  in a count line. It holds no secret. A line that starts with `file+` is an
+  account whose secret is in a file and who may still have an item in the
+  store the line names, which `delete` removes too.
 - `credentials.lock` — there while a writer works.
 
 A directory or file that is a link, that another user owns, or that has any
@@ -97,9 +99,11 @@ while its collection is unlocked.
 
 **The auto backend** tries the system's own store, the Keychain on macOS and
 the Secret Service on Linux, and **keeps the secret in a file, unencrypted,**
-when that store cannot be reached or refuses it. `backendOf` says where an
-account's secret is. A later `set` tries the system's store again, and
-removes the file once the secret is there.
+when that store cannot be reached or refuses it. The exception is an account
+whose secret that store already holds: when the old secret cannot be read or
+removed, `set` answers `CRED_E_STORE`. `backendOf` says where an account's
+secret is. A later `set` tries the system's store again, and removes the file
+once the secret is there.
 
 </scalar-detail>
 
@@ -133,7 +137,7 @@ class CredentialStore
 | `backendOf(account: string): i32` | Which backend holds an account's secret: with `CRED_BACKEND_AUTO`, whether it is in a file. The Keychain and the Secret Service are not asked, as for `accounts`. |
 | `breakLock(): i32` | Removes the lock, whoever holds it, and the temporary files its holder left. Call it only when the holder is known to be gone: two writers at once can lose one of their changes. |
 | `code(): i32` | What the last call answered. |
-| `delete(account: string): i32` | Removes an account's secret.<br><br>The secret goes first, then the list, so `CRED_E_STORE` can mean only the list was not written. `get` tells which. Once the disk can be written, a second `delete` finishes the work: `CRED_E_NOT_FOUND` if the secret was already gone. |
+| `delete(account: string): i32` | Removes an account's secret.<br><br>An item in the system's store goes first, then the file, then the line in the list. An account that may have an item there is not deleted while that store cannot be asked: the answer is an error and nothing is removed. After another `CRED_E_STORE` some of it may be gone. `get` tells whether the secret is, and a second `delete` finishes the work once what `detail()` names is put right: `CRED_E_NOT_FOUND` if the secret was already gone. |
 | `detail(): string` | Why the last call failed, for a person to read. It never holds a secret. |
 | `get(account: string): Secret<u8[]> \| null` | Reads a secret. |
 | `set(account: string, value: Secret<u8[]>): i32` | Stores a secret, in place of the one the account had. When another backend than this store's holds one, or cannot be asked, the answer is `CRED_E_STORE`: `delete` it first. With `CRED_BACKEND_AUTO` the secret moves between the system's store and a file, and the old copy is removed. |
