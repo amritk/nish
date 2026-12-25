@@ -13,14 +13,16 @@
  *     }
  *     wipe(token)
  *
- * Two backends keep the secrets: files (`CRED_BACKEND_FILE`), and the macOS
- * Keychain (`CRED_BACKEND_KEYCHAIN`). Both keep one directory for a service:
+ * Three backends keep the secrets: files (`CRED_BACKEND_FILE`), the macOS
+ * Keychain (`CRED_BACKEND_KEYCHAIN`) and the Linux Secret Service
+ * (`CRED_BACKEND_SECRET_SERVICE`). `CRED_BACKEND_AUTO` picks one for each
+ * account. All keep one directory for a service:
  * `$XDG_CONFIG_HOME/<service>` when that variable is an absolute path, else
  * `$HOME/.config/<service>`, and `$HOME/Library/Application Support/<service>`
  * on macOS. The directory is mode 0700 and every file in it 0600:
  *
  * - `<hex of the account>` — the secret's bytes, as they are. The file backend
- *   writes these; the Keychain backend does not.
+ *   writes these; the other two do not.
  * - `credentials.index` — the accounts and the backend that holds each, ending
  *   in a count line. It holds no secret.
  * - `credentials.lock` — there while a writer works.
@@ -41,6 +43,19 @@
  * `security` can be read by whatever runs `security` as this user while the
  * Keychain is unlocked.
  *
+ * **The Secret Service backend** runs `secret-tool`, from libsecret, and sends
+ * it the secret on its standard input, in the same form. The program is looked
+ * for in the absolute entries of `PATH` only. Its item has the attributes
+ * `service` and `account`. The tool keeps 8,192 bytes of what it is sent and
+ * drops the rest, so a secret there is at most 6,129 bytes. Any program on this
+ * user's session bus can read the item while its collection is unlocked.
+ *
+ * **The auto backend** tries the system's own store, the Keychain on macOS and
+ * the Secret Service on Linux, and **keeps the secret in a file, unencrypted,**
+ * when that store cannot be reached or refuses it. `backendOf` says where an
+ * account's secret is. A later `set` tries the system's store again, and
+ * removes the file once the secret is there.
+ *
  * **The lock.** `set` and `delete` hold it, and a second writer is answered
  * `CRED_E_LOCKED` at once, to try again. A lock whose holder was killed is
  * never removed on a guess about its age: `detail()` says how old it is, and
@@ -58,12 +73,13 @@ import {
   fileSize,
   mkdirSyncMode,
   readdirSync,
+  realpathSync,
   renameSync,
   statMtimeSync,
   unlinkSync,
   writeFileSync,
 } from "nish:fs"
-import { expose, exposeWith, Secret, secret } from "nish:secret"
+import { expose, exposeWith, Secret, secret, wipe } from "nish:secret"
 import { base64StdPadDecodeRange, base64StdPadEncodeRange } from "nish/crypto/base64url"
 import { split } from "nish/text"
 
@@ -82,7 +98,7 @@ export const CRED_E_STORE: i32 = -3
 /** No usable directory: no absolute base in the environment, a service name that is no directory name, or a keychain path that is refused. */
 export const CRED_E_LOCATION: i32 = -4
 
-/** The account name is empty, longer than `CRED_MAX_ACCOUNT` bytes, or has a control character the Keychain backend refuses. */
+/** The account name is empty, longer than `CRED_MAX_ACCOUNT` bytes, or has a control character, which only the file backend takes. */
 export const CRED_E_ACCOUNT: i32 = -5
 
 /** Keep secrets in files only this user can read. */
@@ -91,10 +107,16 @@ export const CRED_BACKEND_FILE: i32 = 1
 /** Keep secrets in the macOS Keychain. A store made with it on another system cannot be used. */
 export const CRED_BACKEND_KEYCHAIN: i32 = 2
 
+/** Keep secrets in the Linux Secret Service, through `secret-tool`. A store made with it on another system cannot be used. */
+export const CRED_BACKEND_SECRET_SERVICE: i32 = 3
+
+/** Keep secrets in the system's own store, and in a file, unencrypted, when that store cannot be reached or refuses one. */
+export const CRED_BACKEND_AUTO: i32 = 4
+
 /** The longest account name, in bytes: its hex and a temporary suffix fit one 255-byte file name. */
 export const CRED_MAX_ACCOUNT: i32 = 100
 
-/** The largest secret, in bytes. What the Keychain backend takes is smaller: see the module's comment. */
+/** The largest secret, in bytes. What the Keychain and Secret Service backends take is smaller: see the module's comment. */
 export const CRED_MAX_SECRET: i32 = 65536
 
 /** The largest index read or written, in bytes: some five thousand of the longest names. */
@@ -121,6 +143,7 @@ const INDEX_HEADER: string = "nish-credential 1"
 /** What an index line starts with: the backend that holds the account, and a space. */
 const FILE_PREFIX: string = "file "
 const KEYCHAIN_PREFIX: string = "keychain "
+const SERVICE_PREFIX: string = "secret-service "
 
 /** macOS's Keychain tool, by its whole path: a bare name would run whatever `PATH` finds first. */
 const SECURITY: string = "/usr/bin/security"
@@ -131,11 +154,17 @@ const SECURITY_NOT_FOUND: i32 = 44
 /** `errSecInteractionNotAllowed`, -25308, as an exit status: a locked Keychain that cannot ask. */
 const SECURITY_LOCKED: i32 = 36
 
-/** Why an account name the Keychain could not hold is refused. */
-const CONTROL_IN_ACCOUNT: string = "the Keychain backend takes no control character in an account name"
+/** libsecret's tool, which is looked for in the absolute entries of `PATH`. */
+const SECRET_TOOL: string = "secret-tool"
 
-/** How long one command may take, in milliseconds. macOS may be asking the user to unlock the Keychain. */
-const SECURITY_TIMEOUT: i32 = 60000
+/** Why nothing can be asked of the Secret Service. */
+const NO_SECRET_TOOL: string = "no absolute PATH entry has secret-tool"
+
+/** Why an account name that a tool could not be given is refused. */
+const CONTROL_IN_ACCOUNT: string = "only the file backend takes a control character in an account name"
+
+/** How long one command may take, in milliseconds. The system may be asking the user to unlock its store. */
+const COMMAND_TIMEOUT: i32 = 60000
 
 /**
  * The longest command line, in bytes, with its newline. `security` reads a line
@@ -144,7 +173,13 @@ const SECURITY_TIMEOUT: i32 = 60000
 const MAX_COMMAND: i32 = 4000
 
 /**
- * What a Keychain item's value starts with, before the base64. With it the value
+ * The longest value `secret-tool` is sent, in bytes. It keeps the first 8192 of
+ * a longer one, says so, and exits 0.
+ */
+const MAX_VALUE: i32 = 8191
+
+/**
+ * What an item's value starts with, before the base64. With it the value
  * is always printable, so `security` never prints it as hex, and a value the
  * store did not write is told apart.
  */
@@ -157,6 +192,11 @@ const KIND_FILE: i64 = 0x8000
 const PATH_MISSING: i32 = 0
 const PATH_PRIVATE: i32 = 1
 const PATH_REFUSED: i32 = 2
+
+/** What writing an item came to: stored, not stored, or no telling which. */
+const ITEM_STORED: i32 = 0
+const ITEM_REFUSED: i32 = 1
+const ITEM_UNKNOWN: i32 = 2
 
 /** The value of a lowercase hex digit, or -1. */
 const hexValue = (c: i32): i32 => {
@@ -372,7 +412,10 @@ const nameOf = (entry: string): string => {
   if (toI32(entry.length) >= 5 && entry.startsWith(FILE_PREFIX)) {
     return entry.slice(5)
   }
-  return toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX) ? entry.slice(9) : ""
+  if (toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX)) {
+    return entry.slice(9)
+  }
+  return toI32(entry.length) >= 15 && entry.startsWith(SERVICE_PREFIX) ? entry.slice(15) : ""
 }
 
 /** The line of `entries` that names `name`, or "". */
@@ -416,16 +459,20 @@ const parseIndex = (text: string): string[] | null => {
   return null
 }
 
-/** The index file that lists `entries`, less the line `dropped` ("" drops none). */
-const indexText = (entries: readonly string[], dropped: string): string => {
+/** The index file that lists `entries` with the line `had` made `line`: "" for `had` adds it, "" for `line` drops it. */
+const indexText = (entries: readonly string[], had: string, line: string): string => {
   // Not `filter`: it has an index site that a caller compiled under
   // `--number-mode f64` cannot prove, and this module may not panic.
   const lines: string[] = [INDEX_HEADER]
   for (const entry of entries) {
-    if (entry === dropped) {
-      continue
+    if (entry !== had) {
+      lines.push(entry)
+    } else if (line !== "") {
+      lines.push(line)
     }
-    lines.push(entry)
+  }
+  if (had === "" && line !== "") {
+    lines.push(line)
   }
   lines.push(`end ${lines.length - 1}`)
   return `${lines.join("\n")}\n`
@@ -502,14 +549,16 @@ const quoted = (text: string): string => {
   return String.fromBytes(out, 0, out.length)
 }
 
-/** What goes before and after the secret's base64 in the command that stores it. */
-class CommandEnds {
+/** What goes before and after the secret's base64 in what a tool is sent, and the most bytes it takes. */
+class InputEnds {
   readonly head: string
   readonly tail: string
+  readonly most: i32
 
-  constructor(head: string, tail: string) {
+  constructor(head: string, tail: string, most: i32) {
     this.head = head
     this.tail = tail
+    this.most = most
   }
 }
 
@@ -524,20 +573,20 @@ const putText = (out: u8[], at: i32, text: string): i32 => {
 }
 
 /**
- * The command line that stores `bytes`, or an empty array when it would pass
- * `MAX_COMMAND`. It is made once, at its size, so the secret is in no array but
+ * What a tool is sent to store `bytes`, or an empty array when it would pass
+ * `ends.most`. It is made once, at its size, so the secret is in no array but
  * this one, which the caller zeroes.
  */
-const addCommand = (bytes: u8[], ends: CommandEnds): u8[] => {
+const toolInput = (bytes: u8[], ends: InputEnds): u8[] => {
   const empty: u8[] = []
   const count: i32 = toI32(bytes.length)
   const before: i32 = toI32(ends.head.length)
   const after: i32 = toI32(ends.tail.length)
-  if (count > MAX_COMMAND || before > MAX_COMMAND || after > MAX_COMMAND) {
+  if (count > MAX_VALUE || before > MAX_VALUE || after > MAX_VALUE) {
     return empty
   }
   const size: i32 = before + ((count + 2) / 3) * 4 + after
-  if (size < 0 || size > MAX_COMMAND) {
+  if (size < 0 || size > MAX_VALUE || size > ends.most) {
     return empty
   }
   const line: u8[] = new Array<u8>(size)
@@ -547,17 +596,21 @@ const addCommand = (bytes: u8[], ends: CommandEnds): u8[] => {
   return line
 }
 
-/** The secret in what `find-generic-password -w` printed, or null when it is not a value `addCommand` wrote. */
-const decodeAnswer = (answer: u8[]): u8[] | null => {
+/**
+ * The secret in the value a tool printed, or null when it is not one
+ * `toolInput` made. `security` ends the value with a newline, and `secret-tool`
+ * adds nothing: `after` is how many bytes follow it.
+ */
+const decodeAnswer = (answer: u8[], after: integer<0, 1>): u8[] | null => {
   const count: i32 = toI32(answer.length)
   const prefix: string = VALUE_PREFIX
   // The prefix's length, as a constant the bounds prover can read.
   const from: i32 = 16
-  if (count > MAX_COMMAND || count <= from || toI32(prefix.length) !== from) {
+  if (count > MAX_VALUE + 1 || toI32(prefix.length) !== from) {
     return null
   }
-  const chars: i32 = count - from - 1
-  if (chars < 0 || chars > MAX_COMMAND || chars % 4 !== 0) {
+  const chars: i32 = count - from - after
+  if (chars < 0 || chars > MAX_VALUE || chars % 4 !== 0) {
     return null
   }
   let same: boolean = true
@@ -565,12 +618,16 @@ const decodeAnswer = (answer: u8[]): u8[] | null => {
     same = same && toI32(answer[i]) === toI32(prefix.charCodeAt(i))
   }
   const end: i32 = from + chars
-  if (!same || end < 0 || end >= toI32(answer.length) || answer[end] !== 10) {
+  if (end >= 0 && end < toI32(answer.length)) {
+    same = same && answer[end] === 10
+  }
+  if (!same) {
     return null
   }
   let pad: integer<0, 2> = 0
-  if (end >= 2 && end - 1 < toI32(answer.length) && answer[end - 1] === 61) {
-    pad = answer[end - 2] === 61 ? 2 : 1
+  const last: i32 = end - 1
+  if (last >= 1 && last < toI32(answer.length) && answer[last] === 61) {
+    pad = answer[last - 1] === 61 ? 2 : 1
   }
   const size: i32 = (chars >> 2) * 3 - pad
   if (size < 0) {
@@ -592,13 +649,33 @@ const decodeAnswer = (answer: u8[]): u8[] | null => {
  */
 const security = (line: readonly u8[], answer: u8[]): i32 => {
   const errors: u8[] = []
-  const status: i32 = spawnPipedWithin([SECURITY, "-i"], line, answer, errors, SECURITY_TIMEOUT)
+  const status: i32 = spawnPipedWithin([SECURITY, "-i"], line, answer, errors, COMMAND_TIMEOUT)
   secureZero(errors)
   return status
 }
 
 /**
- * Whether a status leaves open what `security` did. Below 0 it was stopped, or
+ * The path of the first `secret-tool` that is a file someone may run in an
+ * absolute entry of `PATH`, or "". An empty or relative entry is skipped: it
+ * names whatever the working directory holds.
+ */
+const secretTool = (): string => {
+  for (const dir of split(getenv("PATH") ?? "", ":")) {
+    if (!dir.startsWith("/")) {
+      continue
+    }
+    const path: string = `${dir}/${SECRET_TOOL}`
+    // The entry may be a link, so what it leads to is looked at.
+    const mode: i64 = lstatOwnerModeSync(realpathSync(path).unwrapOr(path)).unwrapOr(toI64(0))
+    if ((mode & 0xf000) === KIND_FILE && (mode & 0o111) !== 0) {
+      return path
+    }
+  }
+  return ""
+}
+
+/**
+ * Whether a status leaves open what a tool did. Below 0 it was stopped, or
  * could not be started or waited for, which the runtime does not tell apart.
  * Above 128 it was ended by a signal, or gave an error with such a low byte.
  */
@@ -612,7 +689,10 @@ export class CredentialStore {
   private readonly keychain: string
   private lastDetail: string
   private lastCode: i32
+  /** Where a secret is put first: never `CRED_BACKEND_AUTO`, but what that means on this system. */
   private readonly backend: i32
+  /** Whether a file takes what `backend` does not. */
+  private readonly auto: boolean
   private readonly usable: boolean
 
   /**
@@ -621,7 +701,7 @@ export class CredentialStore {
    * at once.
    *
    * @param service The program the secrets belong to, which names a directory: no `/`, `..`, NUL or control character.
-   * @param backend Where `set` keeps a secret: `CRED_BACKEND_FILE` or `CRED_BACKEND_KEYCHAIN`. `get` and `delete` ask the one that holds the account.
+   * @param backend Where `set` keeps a secret: `CRED_BACKEND_FILE`, `CRED_BACKEND_KEYCHAIN`, `CRED_BACKEND_SECRET_SERVICE` or `CRED_BACKEND_AUTO`. `get` and `delete` ask the one that holds the account.
    * @param keychain The absolute path of the Keychain file to use, for a test that must not touch the user's own; "" is the user's. The list of accounts does not say which file holds one, so give a service the same path every time.
    */
   constructor(service: string, backend: i32, keychain: string = "") {
@@ -630,7 +710,15 @@ export class CredentialStore {
     this.base = base
     this.dir = `${base}/${service}`
     this.service = service
-    this.backend = backend
+    // The system's own store, or files where there is none this module runs.
+    let own: i32 = CRED_BACKEND_FILE
+    if (process.platform === "darwin") {
+      own = CRED_BACKEND_KEYCHAIN
+    } else if (process.platform === "linux") {
+      own = CRED_BACKEND_SECRET_SERVICE
+    }
+    this.auto = backend === CRED_BACKEND_AUTO
+    this.backend = backend === CRED_BACKEND_AUTO ? own : backend
     this.keychain = keychain
     this.lastCode = CRED_OK
     this.lastDetail = ""
@@ -640,10 +728,7 @@ export class CredentialStore {
     } else if (base === "") {
       this.lastCode = CRED_E_LOCATION
       this.lastDetail = "neither XDG_CONFIG_HOME nor HOME gives an absolute path"
-    } else if (
-      backend !== CRED_BACKEND_FILE &&
-      (backend !== CRED_BACKEND_KEYCHAIN || process.platform !== "darwin")
-    ) {
+    } else if (backend !== CRED_BACKEND_FILE && backend !== CRED_BACKEND_AUTO && backend !== own) {
       this.lastCode = CRED_E_STORE
       this.lastDetail = "this build has no such backend"
     } else if (keychain !== "" && (!keychain.startsWith("/") || hasControl(keychain))) {
@@ -674,8 +759,8 @@ export class CredentialStore {
       this.refuse(PATH_MISSING, path)
       return null
     }
-    if (entry.startsWith(KEYCHAIN_PREFIX)) {
-      return this.findItem(account)
+    if (!entry.startsWith(FILE_PREFIX)) {
+      return this.findItem(entry, account)
     }
     const state: i32 = inspect(path, KIND_FILE)
     if (state !== PATH_PRIVATE) {
@@ -693,12 +778,14 @@ export class CredentialStore {
   }
 
   /**
-   * Stores a secret, in place of the one the account had. An account the other
-   * backend holds is answered `CRED_E_STORE`: `delete` it first.
+   * Stores a secret, in place of the one the account had. When another backend
+   * than this store's holds one, or cannot be asked, the answer is
+   * `CRED_E_STORE`: `delete` it first. With `CRED_BACKEND_AUTO` the secret
+   * moves between the system's store and a file, and the old copy is removed.
    *
-   * @param account Whose secret: 1 to `CRED_MAX_ACCOUNT` bytes, with no control character for the Keychain backend.
+   * @param account Whose secret: 1 to `CRED_MAX_ACCOUNT` bytes, with no control character for any backend but the file's.
    * @param value The secret, of at most `CRED_MAX_SECRET` bytes. It is borrowed: the caller still wipes it.
-   * @returns `CRED_OK` or an error code. After an error the account's old secret is still the one stored, unless `detail()` says that `security` did not finish, when either may be.
+   * @returns `CRED_OK` or an error code. After an error the account's old secret is still the one stored, unless `detail()` says that a tool did not finish, when either may be, or that an old copy could not be removed.
    */
   set(account: string, value: Secret<u8[]>): i32 {
     if (!this.ready(account)) {
@@ -707,23 +794,19 @@ export class CredentialStore {
     if (expose(value, (bytes: u8[]): i32 => toI32(bytes.length)) > CRED_MAX_SECRET) {
       return this.finish(CRED_E_STORE, `the secret is over ${CRED_MAX_SECRET} bytes`)
     }
-    let line: u8[] = []
-    if (this.backend === CRED_BACKEND_KEYCHAIN) {
-      const command: string = `add-generic-password -U${this.item(account)} -w ${VALUE_PREFIX}`
-      line = exposeWith(value, new CommandEnds(command, this.commandEnd()), addCommand)
-      if (line.length === 0) {
-        return this.finish(CRED_E_STORE, "the secret is too long for the Keychain backend")
-      }
+    const input: u8[] = this.itemInput(account, value)
+    if (this.backend !== CRED_BACKEND_FILE && !this.auto && input.length === 0) {
+      return this.lastCode
     }
     // The base is one level at most: XDG asks for 0700 when it has to be made.
     mkdirSyncMode(this.base, 0o700).isOk()
     mkdirSyncMode(this.dir, 0o700).isOk()
     const token: string = this.lock()
     if (token !== "") {
-      this.store(hexOf(bytesOf(account)), value, line, token)
+      this.store(account, value, input, token)
       this.unlock(token)
     }
-    secureZero(line)
+    secureZero(input)
     return this.lastCode
   }
 
@@ -754,9 +837,39 @@ export class CredentialStore {
   }
 
   /**
+   * Which backend holds an account's secret: with `CRED_BACKEND_AUTO`, whether
+   * it is in a file. The Keychain and the Secret Service are not asked, as for
+   * `accounts`.
+   *
+   * @param account Whose secret.
+   * @returns `CRED_BACKEND_FILE`, `CRED_BACKEND_KEYCHAIN` or `CRED_BACKEND_SECRET_SERVICE`, or a `CRED_E` code, which is below 0.
+   */
+  backendOf(account: string): i32 {
+    if (!this.ready(account)) {
+      return this.lastCode
+    }
+    const entries: string[] | null = this.readEntries()
+    if (entries === null) {
+      return this.lastCode
+    }
+    const name: string = hexOf(bytesOf(account))
+    const path: string = `${this.dir}/${name}`
+    const entry: string = entryOf(entries, name)
+    if (entry === "" || (entry.startsWith(FILE_PREFIX) && inspect(path, KIND_FILE) === PATH_MISSING)) {
+      return this.refuse(PATH_MISSING, path)
+    }
+    this.finish(CRED_OK, "")
+    if (entry.startsWith(FILE_PREFIX)) {
+      return CRED_BACKEND_FILE
+    }
+    return entry.startsWith(KEYCHAIN_PREFIX) ? CRED_BACKEND_KEYCHAIN : CRED_BACKEND_SECRET_SERVICE
+  }
+
+  /**
    * The accounts that have a secret, in the order they were first stored. The
-   * Keychain is not asked: an account is listed though its item was removed by
-   * another program, and `get` then answers `CRED_E_NOT_FOUND`.
+   * Keychain and the Secret Service are not asked: an account is listed though
+   * its item was removed by another program, and `get` then answers
+   * `CRED_E_NOT_FOUND`.
    *
    * @returns Their names; empty after an error, which `code()` tells from a store that is empty.
    */
@@ -775,6 +888,8 @@ export class CredentialStore {
     for (const entry of entries) {
       if (toI32(entry.length) >= 9 && entry.startsWith(KEYCHAIN_PREFIX)) {
         out.push(accountOf(entry.slice(9)))
+      } else if (toI32(entry.length) >= 15 && entry.startsWith(SERVICE_PREFIX)) {
+        out.push(accountOf(entry.slice(15)))
       } else if (
         toI32(entry.length) >= 5 &&
         inspect(`${this.dir}/${entry.slice(5)}`, KIND_FILE) !== PATH_MISSING
@@ -863,7 +978,7 @@ export class CredentialStore {
       this.finish(CRED_E_ACCOUNT, `an account name is 1 to ${CRED_MAX_ACCOUNT} bytes`)
       return false
     }
-    if (this.backend === CRED_BACKEND_KEYCHAIN && hasControl(account)) {
+    if (this.backend !== CRED_BACKEND_FILE && hasControl(account)) {
       this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
       return false
     }
@@ -880,10 +995,39 @@ export class CredentialStore {
     return this.keychain === "" ? "\n" : ` ${quoted(this.keychain)}\n`
   }
 
+  /** What this store's tool is sent to store `value`, or an empty array: for a file, or with why in the code. */
+  private itemInput(account: string, value: Secret<u8[]>): u8[] {
+    const none: u8[] = []
+    if (this.backend === CRED_BACKEND_FILE) {
+      return none
+    }
+    const mac: boolean = this.backend === CRED_BACKEND_KEYCHAIN
+    if (!mac && secretTool() === "") {
+      this.finish(CRED_E_STORE, NO_SECRET_TOOL)
+      return none
+    }
+    const ends = mac
+      ? new InputEnds(
+          `add-generic-password -U${this.item(account)} -w ${VALUE_PREFIX}`,
+          this.commandEnd(),
+          MAX_COMMAND
+        )
+      : new InputEnds(VALUE_PREFIX, "", MAX_VALUE)
+    const input: u8[] = exposeWith(value, ends, toolInput)
+    if (input.length === 0) {
+      this.finish(
+        CRED_E_STORE,
+        `the secret is too long for the ${mac ? "Keychain" : "Secret Service"} backend`
+      )
+    }
+    return input
+  }
+
   /**
-   * Runs the `command` that finds or deletes an account's item, and answers
-   * the exit status. An index line names the Keychain here whatever backend this
-   * store was made with, so the account and the system are checked again.
+   * Runs the `command` that finds or deletes an account's Keychain item, and
+   * answers the exit status. An index line names the Keychain here whatever
+   * backend this store was made with, so the account and the system are checked
+   * again.
    */
   private runItem(command: string, account: string, answer: u8[]): i32 {
     if (process.platform !== "darwin") {
@@ -894,7 +1038,7 @@ export class CredentialStore {
       this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
       return -1
     }
-    const line: string = `${command}${this.commandEnd()}`
+    const line: string = `${command}${this.item(account)}${this.commandEnd()}`
     if (toI32(line.length) > MAX_COMMAND) {
       this.finish(CRED_E_STORE, "the command is too long for the Keychain backend")
       return -1
@@ -904,36 +1048,119 @@ export class CredentialStore {
       this.finish(CRED_E_NOT_FOUND, "no secret for that account")
       return status
     }
-    return this.answered(status)
+    return this.answered(SECURITY, status)
   }
 
-  /** Records what `security`'s exit status means, and answers it. */
-  private answered(status: i32): i32 {
+  /**
+   * Runs one `secret-tool` command on an account's item, with `input` on its
+   * standard input, and answers the exit status. The attributes go after `--`,
+   * or an account that starts with `-` would be read as an option. The account
+   * and the system are checked again, as in `runItem`.
+   */
+  private runTool(command: string, account: string, input: readonly u8[], answer: u8[]): i32 {
+    if (process.platform !== "linux") {
+      this.finish(CRED_E_STORE, "a Linux Secret Service holds that account")
+      return -1
+    }
+    if (hasControl(account)) {
+      this.finish(CRED_E_ACCOUNT, CONTROL_IN_ACCOUNT)
+      return -1
+    }
+    const tool: string = secretTool()
+    if (tool === "") {
+      this.finish(CRED_E_STORE, NO_SECRET_TOOL)
+      return -1
+    }
+    const { service } = this
+    const args: string[] =
+      command === "store"
+        ? [tool, command, `--label=${service}`, "--", "service", service, "account", account]
+        : [tool, command, "--", "service", service, "account", account]
+    const errors: u8[] = []
+    const status: i32 = spawnPipedWithin(args, input, answer, errors, COMMAND_TIMEOUT)
+    // `search` prints a secret too, and may print it to either stream.
+    secureZero(errors)
+    return this.answered(tool, status)
+  }
+
+  /** Records what a tool's exit status means, and answers it. */
+  private answered(tool: string, status: i32): i32 {
     if (status === 0) {
       this.finish(CRED_OK, "")
-    } else if (status === SECURITY_LOCKED) {
+    } else if (status === SECURITY_LOCKED && tool === SECURITY) {
       this.finish(CRED_E_STORE, "the Keychain is locked")
     } else if (unfinished(status)) {
-      this.finish(CRED_E_STORE, `${SECURITY} did not finish: status ${status}`)
+      this.finish(CRED_E_STORE, `${tool} did not finish: status ${status}`)
     } else {
-      this.finish(CRED_E_STORE, `${SECURITY} ended with status ${status}`)
+      this.finish(CRED_E_STORE, `${tool} ended with status ${status}`)
     }
     return status
   }
 
-  /** `get` for an account the Keychain holds. */
-  private findItem(account: string): Secret<u8[]> | null {
+  /** Whether the item that the index line `entry` names is there: `CRED_OK`, `CRED_E_NOT_FOUND`, or why there is no telling. */
+  private lookFor(entry: string, account: string): i32 {
     const answer: u8[] = []
-    const status: i32 = this.runItem(`find-generic-password${this.item(account)} -w`, account, answer)
-    const bytes: u8[] | null = status === 0 ? decodeAnswer(answer) : null
-    secureZero(answer)
-    if (bytes === null) {
-      if (status === 0) {
-        this.finish(CRED_E_STORE, "the Keychain item is not one this store wrote")
+    if (entry.startsWith(KEYCHAIN_PREFIX)) {
+      this.runItem("find-generic-password", account, answer)
+    } else {
+      // `lookup` and `clear` end with 1 for an item that is not there, one that
+      // is locked and no service at all. `search` tells them apart.
+      const status: i32 = this.runTool("search", account, [], answer)
+      if (status === 0 && answer.length === 0) {
+        this.finish(CRED_E_NOT_FOUND, "no secret for that account")
       }
-      return null
     }
-    return secret(bytes)
+    secureZero(answer)
+    return this.lastCode
+  }
+
+  /** `get` for an account whose index line names an item. */
+  private findItem(entry: string, account: string): Secret<u8[]> | null {
+    const answer: u8[] = []
+    const mac: boolean = entry.startsWith(KEYCHAIN_PREFIX)
+    const status: i32 = mac
+      ? this.runItem("find-generic-password -w", account, answer)
+      : this.runTool("lookup", account, [], answer)
+    const bytes: u8[] | null = status === 0 ? decodeAnswer(answer, mac ? 1 : 0) : null
+    secureZero(answer)
+    if (bytes !== null) {
+      return secret(bytes)
+    }
+    if (status === 0) {
+      this.finish(CRED_E_STORE, `the ${mac ? "Keychain" : "Secret Service"} item is not one this store wrote`)
+    } else if (!mac && !unfinished(status) && this.lookFor(entry, account) === CRED_OK) {
+      this.finish(CRED_E_STORE, "the Secret Service item is locked or could not be read")
+    }
+    return null
+  }
+
+  /** Removes the item that the index line `entry` names: `CRED_OK`, `CRED_E_NOT_FOUND` when there was none, or why it may still be there. */
+  private clearItem(entry: string, account: string): i32 {
+    const answer: u8[] = []
+    if (entry.startsWith(KEYCHAIN_PREFIX)) {
+      this.runItem("delete-generic-password", account, answer)
+    } else {
+      const status: i32 = this.runTool("clear", account, [], answer)
+      if (status !== 0 && !unfinished(status) && this.lookFor(entry, account) === CRED_OK) {
+        this.finish(CRED_E_STORE, "the Secret Service item is locked or could not be removed")
+      }
+    }
+    secureZero(answer)
+    return this.lastCode
+  }
+
+  /** Stores an item in this store's own backend. */
+  private putItem(account: string, input: readonly u8[]): i32 {
+    const answer: u8[] = []
+    const status: i32 =
+      this.backend === CRED_BACKEND_KEYCHAIN
+        ? this.answered(SECURITY, security(input, answer))
+        : this.runTool("store", account, input, answer)
+    secureZero(answer)
+    if (status === 0) {
+      return ITEM_STORED
+    }
+    return unfinished(status) ? ITEM_UNKNOWN : ITEM_REFUSED
   }
 
   /** The index's lines, empty when nothing was stored yet, or null with the code set. */
@@ -964,10 +1191,10 @@ export class CredentialStore {
     return entries
   }
 
-  /** Writes the index less the line `dropped` ("" drops none), setting the code when it cannot. */
-  private writeEntries(entries: readonly string[], dropped: string, token: string): boolean {
+  /** Writes the index with the line `had` made `line`, as `indexText` does, setting the code when it cannot. */
+  private writeEntries(entries: readonly string[], had: string, line: string, token: string): boolean {
     const path: string = `${this.dir}/${INDEX_NAME}`
-    const text: string = indexText(entries, dropped)
+    const text: string = indexText(entries, had, line)
     if (toI32(text.length) > MAX_INDEX) {
       this.finish(CRED_E_STORE, "the store is full")
       return false
@@ -979,47 +1206,131 @@ export class CredentialStore {
     return true
   }
 
-  /** `set` with the lock held. `line` is the Keychain's command, or empty for the file backend. */
-  private store(name: string, value: Secret<u8[]>, line: readonly u8[], token: string): i32 {
+  /** `set` with the lock held. `input` is what this store's tool is sent; when it is empty, a file takes the secret. */
+  private store(account: string, value: Secret<u8[]>, input: readonly u8[], token: string): i32 {
     const entries: string[] | null = this.readEntries()
     if (entries === null) {
       return this.lastCode
     }
+    const name: string = hexOf(bytesOf(account))
     const path: string = `${this.dir}/${name}`
     if (inspect(path, KIND_FILE) === PATH_REFUSED) {
       return this.refuse(PATH_REFUSED, path)
     }
-    const entry: string = `${this.backend === CRED_BACKEND_KEYCHAIN ? KEYCHAIN_PREFIX : FILE_PREFIX}${name}`
+    const inFile: string = `${FILE_PREFIX}${name}`
+    let own: string = inFile
+    if (this.backend !== CRED_BACKEND_FILE) {
+      own = `${this.backend === CRED_BACKEND_KEYCHAIN ? KEYCHAIN_PREFIX : SERVICE_PREFIX}${name}`
+    }
     const had: string = entryOf(entries, name)
-    if (had === "") {
-      entries.push(entry)
-      if (!this.writeEntries(entries, "", token)) {
+    // The line that names the old secret; "" when there is none to keep.
+    let held: string = had
+    if (had !== "" && had !== own && (!this.auto || had !== inFile)) {
+      const code: i32 =
+        had === inFile ? this.refuse(inspect(path, KIND_FILE), path) : this.lookFor(had, account)
+      if (code !== CRED_E_NOT_FOUND) {
+        return this.finish(CRED_E_STORE, "another backend holds that account: delete it first")
+      }
+      held = ""
+    }
+    if (input.length > 0) {
+      if (held === "" && !this.writeEntries(entries, had, own, token)) {
         return this.lastCode
       }
-    } else if (had !== entry) {
-      return this.finish(CRED_E_STORE, "another backend holds that account: delete it first")
+      const put: i32 = this.putItem(account, input)
+      const { lastCode, lastDetail } = this
+      if (put === ITEM_STORED) {
+        if (held === inFile && !this.writeEntries(entries, had, own, token)) {
+          // The file is still the copy the list names.
+          const failed: string = this.lastDetail
+          this.clearItem(own, account)
+          return this.finish(CRED_E_STORE, failed)
+        }
+        return this.removeFile(path)
+      }
+      // A run that did not finish may have stored the item, so its line stays
+      // and no file is written beside it. The line may be the old file's, which
+      // names no item: one that was stored is then removed.
+      if (put === ITEM_UNKNOWN) {
+        if (held === inFile) {
+          this.clearItem(own, account)
+        }
+        return this.finish(lastCode, lastDetail)
+      }
+      if (!this.auto) {
+        if (held === "") {
+          this.writeEntries(entries, had, "", token)
+        }
+        return this.finish(lastCode, lastDetail)
+      }
     }
-    if (this.backend === CRED_BACKEND_KEYCHAIN) {
-      return this.addItem(line, entries, had === "" ? entry : "", token)
+    if (held === own && own !== inFile) {
+      return this.moveToFile(entries, own, inFile, account, value, token)
     }
+    if (held === "" && !this.writeEntries(entries, had, inFile, token)) {
+      return this.lastCode
+    }
+    return this.putFile(path, value, token)
+  }
+
+  /** Writes the file that holds an account's secret. */
+  private putFile(path: string, value: Secret<u8[]>, token: string): i32 {
     const plain: u8[] = expose(value, plainCopy)
     const written: boolean = replaceFile(path, plain, token)
     secureZero(plain)
     return written ? this.finish(CRED_OK, "") : this.finish(CRED_E_STORE, `${path} could not be written`)
   }
 
-  /** Stores a Keychain item. When `security` refuses, `added`, the line just put in the index, is taken out. */
-  private addItem(line: readonly u8[], entries: readonly string[], added: string, token: string): i32 {
-    const answer: u8[] = []
-    const status: i32 = this.answered(security(line, answer))
-    secureZero(answer)
-    // A run that did not finish may have stored the item, so its line stays.
-    if (added !== "" && status !== 0 && !unfinished(status)) {
-      const { lastCode, lastDetail } = this
-      this.writeEntries(entries, added, token)
-      return this.finish(lastCode, lastDetail)
+  /** Removes the file an account has, if it has one, once its secret is somewhere else. */
+  private removeFile(path: string): i32 {
+    const removed = unlinkSync(path)
+    return removed.isErr() && removed.error !== 2
+      ? this.finish(CRED_E_STORE, `${path}, an old copy, could not be removed`)
+      : this.finish(CRED_OK, "")
+  }
+
+  /**
+   * Stores in a file what the system's store refused, for an account whose old
+   * secret is there. The old one is read first: when it cannot be, it could not
+   * be removed either, so it stays and nothing is written. The item goes last,
+   * so that at every step the list names a copy that exists.
+   */
+  private moveToFile(
+    entries: readonly string[],
+    own: string,
+    inFile: string,
+    account: string,
+    value: Secret<u8[]>,
+    token: string
+  ): i32 {
+    const old: Secret<u8[]> | null = this.findItem(own, account)
+    if (old !== null) {
+      wipe(old)
+    } else if (this.lastCode !== CRED_E_NOT_FOUND) {
+      return this.lastCode
     }
-    return this.lastCode
+    const path: string = `${this.dir}/${nameOf(inFile)}`
+    if (this.putFile(path, value, token) !== CRED_OK) {
+      return this.lastCode
+    }
+    if (!this.writeEntries(entries, own, inFile, token)) {
+      const failed: string = this.lastDetail
+      this.removeFile(path)
+      return this.finish(CRED_E_STORE, failed)
+    }
+    if (old === null || this.clearItem(own, account) !== CRED_E_STORE) {
+      return this.finish(CRED_OK, "")
+    }
+    const why: string = this.lastDetail
+    const left: i32 = this.lookFor(own, account)
+    if (left === CRED_E_NOT_FOUND) {
+      return this.finish(CRED_OK, "")
+    }
+    if (left === CRED_OK && this.writeEntries(entries, own, own, token)) {
+      this.removeFile(path)
+      return this.finish(CRED_E_STORE, why)
+    }
+    return this.finish(CRED_E_STORE, `the secret is in a file, and an old copy may be left: ${why}`)
   }
 
   /** `delete` with the lock held. */
@@ -1030,26 +1341,24 @@ export class CredentialStore {
     }
     const name: string = hexOf(bytesOf(account))
     const path: string = `${this.dir}/${name}`
-    let there: boolean = false
-    const entry: string = entryOf(entries, name)
-    if (entry.startsWith(KEYCHAIN_PREFIX)) {
-      const answer: u8[] = []
-      const status: i32 = this.runItem(`delete-generic-password${this.item(account)}`, account, answer)
-      if (status !== 0 && status !== SECURITY_NOT_FOUND) {
-        return this.lastCode
-      }
-      there = status === 0
-    } else {
-      const state: i32 = inspect(path, KIND_FILE)
-      if (state === PATH_REFUSED) {
-        return this.refuse(PATH_REFUSED, path)
-      }
-      if (state === PATH_PRIVATE && unlinkSync(path).isErr()) {
-        return this.finish(CRED_E_STORE, `${path} could not be removed`)
-      }
-      there = state === PATH_PRIVATE
+    const state: i32 = inspect(path, KIND_FILE)
+    if (state === PATH_REFUSED) {
+      return this.refuse(PATH_REFUSED, path)
     }
-    if (entry !== "" && !this.writeEntries(entries, entry, token)) {
+    let there: boolean = state === PATH_PRIVATE
+    const entry: string = entryOf(entries, name)
+    if (entry !== "" && !entry.startsWith(FILE_PREFIX)) {
+      const code: i32 = this.clearItem(entry, account)
+      if (code !== CRED_OK && code !== CRED_E_NOT_FOUND) {
+        return code
+      }
+      there = code === CRED_OK
+    }
+    // A file beside an item is one that a `set` stopped short of removing.
+    if (state === PATH_PRIVATE && unlinkSync(path).isErr()) {
+      return this.finish(CRED_E_STORE, `${path} could not be removed`)
+    }
+    if (entry !== "" && !this.writeEntries(entries, entry, "", token)) {
       return this.lastCode
     }
     return there ? this.finish(CRED_OK, "") : this.refuse(PATH_MISSING, path)

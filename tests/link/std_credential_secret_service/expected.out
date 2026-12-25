@@ -1,0 +1,70 @@
+PASS  the backend
+PASS  get
+PASS  set
+PASS  wrote no index
+PASS  auto
+PASS  auto keeps it in a file
+PASS  reads it
+PASS  replaces it
+PASS  the index
+PASS  a secret no tool takes
+PASS  is in a file
+PASS  and goes
+PASS  where nothing is
+PASS  a control character
+PASS  no part of the PATH that is not absolute was run
+PASS  accounts lists every backend's
+PASS  where each is
+PASS  get of a Secret Service account
+PASS  delete of it
+PASS  auto over it
+PASS  auto over a Keychain account
+PASS  a file store over it
+PASS  none of them changed the index
+PASS  where a file that is gone is
+PASS  a new secret over its line
+PASS  the line "secret-service "
+PASS  the line "secret-service zz"
+PASS  the line "secret-service 6"
+PASS  the line "secret-service"
+PASS  the line "secret-services 61"
+PASS  the line "Secret-service 61"
+PASS  the line "secret-service 64617665"
+PASS  a list that cannot be read has no backend
+PASS  no such backend
+credential: a system with no secret-tool: 34 passed, 0 failed, 0 skipped
+PASS  the backend
+PASS  get
+PASS  set
+PASS  wrote no index
+PASS  auto
+PASS  auto keeps it in a file
+PASS  reads it
+PASS  replaces it
+PASS  the index
+PASS  a secret no tool takes
+PASS  is in a file
+PASS  and goes
+PASS  where nothing is
+PASS  a control character
+PASS  no part of the PATH that is not absolute was run
+PASS  accounts lists every backend's
+PASS  where each is
+PASS  get of a Secret Service account
+PASS  delete of it
+PASS  auto over it
+PASS  auto over a Keychain account
+PASS  a file store over it
+PASS  none of them changed the index
+PASS  where a file that is gone is
+PASS  a new secret over its line
+PASS  the line "secret-service "
+PASS  the line "secret-service zz"
+PASS  the line "secret-service 6"
+PASS  the line "secret-service"
+PASS  the line "secret-services 61"
+PASS  the line "Secret-service 61"
+PASS  the line "secret-service 64617665"
+PASS  a list that cannot be read has no backend
+PASS  no such backend
+credential: a system with no secret-tool: 34 passed, 0 failed, 0 skipped

@@ -159,6 +159,7 @@ const AREAS = {
       "byte-ring",
       "std_json_value_ranges",
       "credential-keychain",
+      "credential-secret-service",
     ],
   },
   cli: {
