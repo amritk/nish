@@ -198,8 +198,9 @@ stall every connection for one slow peer, drives `nish/net/http1-client-codec`'s
 parser from its own loop instead. Every wait is bounded: `connectTimeoutMs`
 for the lookup and the connect (one budget across every address the name
 has), `readTimeoutMs` for each wait on the peer, and `totalTimeoutMs`, when
-set, for the whole fetch, redirects and body included, so a server that
-drips one byte a second cannot hold a fetch forever.
+set, for the whole fetch, redirects and body included. Only the last of them
+ends a fetch whose server drips one byte a second, or answers with HTTP/2
+PING frames alone: each byte starts `readTimeoutMs` again.
 
 </scalar-detail>
 
@@ -659,10 +660,10 @@ class HttpOptions
 | `followRedirects: boolean` | Follow a redirect rather than answer it; only to the same origin unless `crossOriginRedirects` is set. |
 | `http2: boolean` | Offer HTTP/2 to an https server beside HTTP/1.1, and speak it when the server picks it in the TLS handshake (see the module comment). Clear it to stay on HTTP/1.1. Plain http is HTTP/1.1 either way. |
 | `maxBodyBytes: i64` | 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`. With `decodeContent` it bounds the decoded bytes too. |
-| `maxHeaderBytes: i32` | The status line and the header section, each at most this. |
+| `maxHeaderBytes: i32` | The status line and the header section, each at most this, counted as HTTP/1.1 writes them. |
 | `maxRedirects: i32` | The most redirect hops one fetch follows; past them the fetch fails. |
 | `outbound: OutboundPolicy \| null` | For a URL the program did not choose: only the addresses and hosts the policy allows are reached, no proxy is used, and its caps apply (see `nish/net/outbound`). Null for none. |
-| `readTimeoutMs: i32` | The longest wait for the server to send or take a byte; 0 or less for none. |
+| `readTimeoutMs: i32` | The longest wait for the server to send or take a byte, started again by each one; 0 or less for none. |
 | `rootsPemPath: string \| null` | A PEM file of the roots an https server's chain must end at; null for the system's. |
 | `totalTimeoutMs: i32` | The budget for a whole fetch, its body included; 0 or less for none. |
 | `useEnvProxy: boolean` | Read the proxy settings from the environment (see the module comment). |
