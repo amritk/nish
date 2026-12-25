@@ -536,6 +536,21 @@ tests.
 Ported from alien-signals 3.2.1 (https://github.com/stackblitz/alien-signals). Copyright (c) 2024-present Johnson Chu. Used under the MIT License; see std/LICENSE-alien-signals.
 ```
 
+### `tests/cases/LICENSE-taffy`
+
+[Taffy](https://github.com/DioxusLabs/taffy), Copyright (c) 2018 Visly Inc. and
+(c) 2026 Taffy Authors, under the MIT License. The licence text is upstream's
+`LICENSE`, verbatim. 514 of its flexbox fixtures at commit
+`6552ae5054ca75803adb724dccb2df611c01de94` are ported to the
+`tests/cases/ui_layout_*` programs listed under [Files](#files), with the boxes
+upstream measured in Chrome. `std/ui/layout.ts` is written from the CSS
+specifications and derives from no code of Taffy's; the programs ship in no
+package.
+
+```notice
+Fixtures from Taffy at 6552ae5 (https://github.com/DioxusLabs/taffy). Copyright (c) 2018 Visly Inc., (c) 2026 Taffy Authors. Used under the MIT License; see tests/cases/LICENSE-taffy.
+```
+
 ### `tests/json-suite/LICENSE-jsontestsuite`
 
 [JSONTestSuite](https://github.com/nst/JSONTestSuite)'s parsing corpus,
@@ -883,6 +898,20 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 | `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
 | `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
+| `tests/cases/ui_layout_absolute/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_align/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_aspect/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 20 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_baseline/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 22 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_box/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_content/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 57 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_flex/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 44 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_gap/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 29 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_justify/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 40 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_lines/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 44 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_margin/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 36 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_measure/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
+| `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 
 ## IETF RFCs

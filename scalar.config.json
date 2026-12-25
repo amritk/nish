@@ -2497,6 +2497,21 @@
                               ]
                             }
                           },
+                          "/layout": {
+                            "type": "page",
+                            "title": "layout",
+                            "filepath": "docs/reference/ui/layout.md",
+                            "head": {
+                              "title": "layout · Nish",
+                              "meta": [{ "property": "og:title", "content": "layout" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/layout"
+                                }
+                              ]
+                            }
+                          },
                           "/node": {
                             "type": "page",
                             "title": "node",

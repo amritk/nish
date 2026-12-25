@@ -57,20 +57,20 @@ const walks = (rt: Rt): void => {
   same('its own width marks what is around it', tree.marked(), 'box:layout page:layout')
   tree.frame()
 
-  box.flex(1)
-  same('and so does a flex', tree.marked(), 'box:layout page:layout')
+  box.grow(1)
+  same('and so does a grow', tree.marked(), 'box:layout page:layout')
   tree.frame()
   label.text('c')
   same('with one the box is not fixed', tree.marked(), 'label:layout row:layout box:layout page:layout')
   tree.frame()
-  box.flex(0)
+  box.grow(0)
   same('losing it marks around the box too', tree.marked(), 'box:layout page:layout')
   tree.frame()
 
   label.text('d')
   box.height(-1)
   same('a marked box that stops being fixed marks on', tree.marked(), 'label:layout row:layout box:layout page:layout')
-  same('and is laid out once', tree.frame(), 'layout page box row label, paint')
+  same('and is laid out once, and what it pushed down is painted', tree.frame(), 'layout page box row label, paint below')
   label.text('dd')
   same('a width alone is not fixed', tree.marked(), 'label:layout row:layout box:layout page:layout')
   tree.frame()
@@ -93,7 +93,7 @@ const walks = (rt: Rt): void => {
   tree.frame()
   label.text('h')
   other.gap(1)
-  same('two trees are two starts', tree.frame(), 'layout box other row label, paint')
+  same('two trees are two starts', tree.frame(), 'layout other box row label, paint')
 }
 
 // Two fixed boxes, one in the other, where only what is inside the inner one and what
@@ -109,7 +109,7 @@ const nested = (rt: Rt): void => {
   label.text('b')
   page.gap(3)
   same('a box between two marked parts is left alone', tree.marked(), 'label:layout inner:layout page:layout')
-  same('and each part is laid out once', tree.frame(), 'layout inner page label, paint')
+  same('and each part is laid out once', tree.frame(), 'layout page inner label, paint')
 }
 
 // A frame, one write to a fixed box in a column, and the frame after it.
@@ -127,19 +127,20 @@ const contents = (rt: Rt): void => {
   const b = tree.as('box', ui.row()).width(10).height(10)
   const bound = tree.as('bound', ui.text('')).width(10).height(10).bindText(words.ref)
   const spaced = tree.as('spaced', ui.row()).width(10).height(10)
-  spaced.bindGap(px.ref).bindPadding(px.ref).bindFontSize(px.ref)
+  spaced.bindGap(px.ref).bindFontSize(px.ref)
   tree.as('column', ui.column()).child(b).child(bound).child(spaced)
   const alone = 'layout box, paint'
   box(tree, 'a gap of a fixed box is its own', b, (b: UiNode): void => { b.gap(1) }, alone)
-  box(tree, 'so is a padding', b, (b: UiNode): void => { b.padding(1) }, alone)
-  box(tree, 'a font size', b, (b: UiNode): void => { b.fontSize(1) }, alone)
+  box(tree, 'so is a font size', b, (b: UiNode): void => { b.fontSize(1) }, alone)
   box(tree, 'and a text', b, (b: UiNode): void => { b.text('b') }, alone)
   box(tree, 'a width is not', b, (b: UiNode): void => { b.width(11) }, 'layout column box, paint')
-  box(tree, 'nor is a height', b, (b: UiNode): void => { b.height(11) }, 'layout column box, paint')
+  box(tree, 'nor is a height', b, (b: UiNode): void => { b.height(11) }, 'layout column box, paint bound spaced')
+  box(tree, 'nor is a padding', b, (b: UiNode): void => { b.padding(1) }, 'layout column box, paint')
+  box(tree, 'nor is a border', b, (b: UiNode): void => { b.border(1) }, 'layout column box, paint')
   const kid = tree.as('kid', ui.row())
   tree.frame()
   b.child(kid)
-  same('a new child marks the box and not the column', tree.marked(), 'box:layout')
+  same('a new child marks the box and not the column', tree.marked(), 'box:layout kid:layout')
   tree.frame()
   b.child(tree.as('late', ui.row()))
   same('and is laid out in it', tree.frame(), 'layout box late, paint')
@@ -159,8 +160,8 @@ const sizes = (rt: Rt): void => {
   const both = 'layout column kid, paint'
   box(tree, 'a width marks a parent that is fixed', kid, (n: UiNode): void => { n.width(20) }, both)
   box(tree, 'so does a height', kid, (n: UiNode): void => { n.height(20) }, both)
-  box(tree, 'and a flex', kid, (n: UiNode): void => { n.flex(1) }, both)
-  box(tree, 'and the end of one', kid, (n: UiNode): void => { n.flex(0) }, both)
+  box(tree, 'and a grow', kid, (n: UiNode): void => { n.grow(1) }, both)
+  box(tree, 'and the end of one', kid, (n: UiNode): void => { n.grow(0) }, both)
 }
 
 const foreign = (mine: Ui, theirs: Ui): void => {
@@ -193,7 +194,7 @@ const kinds = (rt: Rt): void => {
   same('and is then not painted twice', tree.frame(), 'layout page a, paint b')
   a.text('AA').color(2)
   same('nor when layout came first', tree.marked(), 'a:layout page:layout')
-  same('the marks are gone after a frame', tree.frame(), 'layout page a, paint')
+  same('the marks are gone after a frame', tree.frame(), 'layout page a, paint b')
   same('and the next has nothing to do', tree.frame(), 'layout, paint')
 
   ui.dirty.paint(b)
