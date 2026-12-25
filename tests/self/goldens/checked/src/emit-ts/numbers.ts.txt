@@ -3787,6 +3787,7 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 import ConstInfo from "../checker/program" -> struct ConstInfo
 import Operands from "./edits" -> struct Operands
 import Walk from "./edits" -> struct Walk
+import atomic from "./records" -> function @atomic
 import elementArguments from "./records" -> function @elementArguments
 import idxArguments from "./records" -> function @idxArguments
 import bigLiteral from "../codegen/util" -> function @bigLiteral
@@ -4128,20 +4129,30 @@ function binaryRow(walk: Walk, node: Node, operands: Operands): string | null ->
   callee +35:36 typeOf -> @typeOf
   callee +35:56 Operands.at -> @Operands.at
   callee +35:72 Operands.at -> @Operands.at
+function joined(site: Node, b: string): string -> @joined
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: b
+  calls: atomic isCompound nish_panic_index nish_str_concat
+  pointer site: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:4 isCompound -> @isCompound
+  callee +2:3 atomic -> @atomic
 function operation(walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string | null -> @operation
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via helper
   escaping: a b op type
-  calls: arithmetic helper isInteger nish_str_concat nish_str_eq shift wrapTo
+  calls: arithmetic helper isInteger joined nish_str_concat nish_str_eq shift wrapTo
   pointer walk: size=280 writesThrough=false captured=false passedTo=helper#0 helper#0 arithmetic#0 shift#0
-  pointer site: size=40 writesThrough=false captured=false passedTo=arithmetic#1
+  pointer site: size=40 writesThrough=false captured=false passedTo=joined#0 arithmetic#1 shift#1 joined#0
   stackSites=0 stackLocals=0
-  callee +0:8 isInteger -> @isInteger
-  callee +4:12 helper -> @helper
+  callee +0:35 joined -> @joined
+  callee +3:8 isInteger -> @isInteger
   callee +7:12 helper -> @helper
-  callee +10:12 arithmetic -> @arithmetic
-  callee +13:12 shift -> @shift
-  callee +16:12 wrapTo -> @wrapTo
+  callee +10:12 helper -> @helper
+  callee +13:12 arithmetic -> @arithmetic
+  callee +16:12 shift -> @shift
+  callee +19:12 wrapTo -> @wrapTo
+  callee +19:39 joined -> @joined
 function opName(op: string): string -> @opName
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -4149,10 +4160,10 @@ function opName(op: string): string -> @opName
 function arithmetic(walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string -> @arithmetic
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via helper
-  escaping: op type
-  calls: helper isSigned nish_str_concat nish_str_eq opName unchecked wrapTo
+  escaping: b op type
+  calls: helper isSigned joined nish_str_concat nish_str_eq opName unchecked wrapTo
   pointer walk: size=280 writesThrough=false captured=false passedTo=unchecked#0 helper#0
-  pointer site: size=40 writesThrough=false captured=false passedTo=unchecked#1
+  pointer site: size=40 writesThrough=false captured=false passedTo=unchecked#1 joined#0
   stackSites=0 stackLocals=0
   local +0:9 signed: boolean (const)
   callee +0:18 isSigned -> @isSigned
@@ -4160,18 +4171,24 @@ function arithmetic(walk: Walk, site: Node, op: string, type: i32, a: string, b:
   callee +2:12 helper -> @helper
   callee +2:35 opName -> @opName
   callee +7:10 wrapTo -> @wrapTo
-function shift(walk: Walk, op: string, type: i32, a: string, b: string): string | null -> @shift
+  callee +7:37 joined -> @joined
+function shift(walk: Walk, site: Node, op: string, type: i32, a: string, b: string): string | null -> @shift
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via helper
-  escaping: type
-  calls: helper nish_str_concat nish_str_eq wrapTo
+  escaping: b type
+  calls: helper joined nish_str_concat nish_str_eq wrapTo
   pointer walk: size=280 writesThrough=false captured=false passedTo=helper#0 helper#0
+  pointer site: size=40 writesThrough=false captured=false passedTo=joined#0 joined#0 joined#0 joined#0
   stackSites=0 stackLocals=0
-  local +0:11 count: string (const)
-  callee +1:26 wrapTo -> @wrapTo
-  local +3:9 name: string (const)
-  callee +5:12 helper -> @helper
-  callee +7:10 helper -> @helper
+  callee +0:41 joined -> @joined
+  callee +3:39 joined -> @joined
+  callee +3:80 joined -> @joined
+  local +6:11 count: string (const)
+  callee +6:23 joined -> @joined
+  callee +7:26 wrapTo -> @wrapTo
+  local +9:9 name: string (const)
+  callee +11:12 helper -> @helper
+  callee +13:10 helper -> @helper
 function unaryRow(walk: Walk, node: Node, operands: Operands): string | null -> @unaryRow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via stepped
