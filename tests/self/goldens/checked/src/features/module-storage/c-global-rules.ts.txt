@@ -3808,14 +3808,11 @@ function isCFunctionName(name: string): boolean -> @isCFunctionName [exported]
   stackSites=0 stackLocals=0
   callee +0:44 isCLibrarySymbol -> @isCLibrarySymbol
   callee +0:71 isCLibraryVariable -> @isCLibraryVariable
-function typeText(table: TypeTable, info: CGlobalInfo): string -> @typeText
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.typeName
-  pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.typeName#0
+function storageType(info: CGlobalInfo): i32 -> @src_features_module_storage_c_global_rules$.storageType
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 layout: StructInfo | null (const)
-  callee +1:28 TypeTable.typeName -> @TypeTable.typeName
 function refuseThreadedWrites(programs: CheckedProgram[], sink: DiagnosticSink): void -> @refuseThreadedWrites
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
@@ -3833,19 +3830,24 @@ function refuseThreadedWrites(programs: CheckedProgram[], sink: DiagnosticSink):
   callee +9:7 DiagnosticSink.report -> @DiagnosticSink.report
 function refuseSecondType(table: TypeTable, info: CGlobalInfo, first: CGlobalInfo, sink: DiagnosticSink): void -> @refuseSecondType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via DiagnosticSink.report
-  calls: DiagnosticSink.report nish_panic_index nish_str_concat nish_str_eq typeText
-  pointer table: size=224 writesThrough=true captured=true passedTo=typeText#0 typeText#0
-  pointer info: size=40 writesThrough=false captured=false passedTo=typeText#1
-  pointer first: size=40 writesThrough=false captured=false passedTo=typeText#1
+  sharedWrite: +0:3
+  calls: DiagnosticSink.report TypeTable.typeName nish_panic_index nish_str_concat src_features_module_storage_c_global_rules$.storageType
+  pointer table: size=224 writesThrough=true captured=true passedTo=TypeTable.typeName#0 TypeTable.typeName#0
+  pointer info: size=40 writesThrough=false captured=false passedTo=src_features_module_storage_c_global_rules$.storageType#0 src_features_module_storage_c_global_rules$.storageType#0
+  pointer first: size=40 writesThrough=false captured=false passedTo=src_features_module_storage_c_global_rules$.storageType#0 src_features_module_storage_c_global_rules$.storageType#0
   pointer sink: size=48 writesThrough=false captured=false passedTo=DiagnosticSink.report#0
   stackSites=0 stackLocals=0
-  local +0:9 here: string (const)
-  callee +0:16 typeText -> @typeText
-  local +1:9 there: string (const)
-  callee +1:17 typeText -> @typeText
-  local +5:9 name: Node (const)
-  callee +6:3 DiagnosticSink.report -> @DiagnosticSink.report
+  callee -4:7 storageType -> @src_features_module_storage_c_global_rules$.storageType
+  callee -4:29 storageType -> @src_features_module_storage_c_global_rules$.storageType
+  local -1:9 viewer: string (const)
+  local +1:9 here: string (const)
+  callee +1:16 TypeTable.typeName -> @TypeTable.typeName
+  callee +1:31 storageType -> @src_features_module_storage_c_global_rules$.storageType
+  local +2:9 there: string (const)
+  callee +2:17 TypeTable.typeName -> @TypeTable.typeName
+  callee +2:32 storageType -> @src_features_module_storage_c_global_rules$.storageType
+  local +4:9 name: Node (const)
+  callee +5:3 DiagnosticSink.report -> @DiagnosticSink.report
 function isApart(program: CheckedProgram, sig: FunctionSig, strictExports: boolean): boolean -> @isApart
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

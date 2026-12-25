@@ -19,13 +19,10 @@ import { StringMap, StringSet } from "../../support/map"
 export const isCFunctionName = (name: string): boolean =>
   name === "main" || name === "_start" || (isCLibrarySymbol(name) && !isCLibraryVariable(name))
 
-/**
- * The type as the declaration wrote it; a struct variable's own is `CPtr`, its
- * address. A class name is unique in the program, so equal texts are one type.
- */
-const typeText = (table: TypeTable, info: CGlobalInfo): string => {
+/** The type the declaration gives C's storage; a struct variable's own is `CPtr`, its address. */
+const storageType = (info: CGlobalInfo): i32 => {
   const layout = info.layout
-  return layout === null ? table.typeName(info.type) : layout.name
+  return layout === null ? info.type : layout.type
 }
 
 /**
@@ -52,18 +49,25 @@ const refuseThreadedWrites = (programs: CheckedProgram[], sink: DiagnosticSink):
   }
 }
 
-/** A second declaration of one variable, which must give it the first one's type. */
+/**
+ * A second declaration of one variable, which must give it the first one's
+ * type. Ids are compared, not names: two modules may each have a private class
+ * of one name, and the message then says which module's each is.
+ */
 const refuseSecondType = (
   table: TypeTable,
   info: CGlobalInfo,
   first: CGlobalInfo,
   sink: DiagnosticSink
 ): void => {
-  const here = typeText(table, info)
-  const there = typeText(table, first)
-  if (here === there) {
+  if (storageType(info) === storageType(first)) {
     return
   }
+  const viewer = table.viewer
+  table.viewer = info.origin.path
+  const here = table.typeName(storageType(info))
+  const there = table.typeName(storageType(first))
+  table.viewer = viewer
   const name = info.decl.children[0]
   sink.report(
     info.origin,

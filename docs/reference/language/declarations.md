@@ -7373,8 +7373,9 @@ its own name or with `as`, and an importing module reads the same symbol.
 **Only the module that declares a variable writes it**, as a TypeScript import
 is read-only: export a function there that does the write
 (`tests/link/ffi_global_modules`). Two modules may each declare one variable,
-with one type. A local or a parameter of the same name hides it, as
-it hides any module name.
+with one type. A struct variable is declared in one module only, because each
+module's `Point` is a type of its own: export a function there that reads it.
+A local or a parameter of the same name hides it, as it hides any module name.
 
 A read or a write charges `ffi` to the function that makes it, so
 `--deny ffi` refuses the program with the chain from `main`
@@ -7397,7 +7398,7 @@ A read or a write charges `ffi` to the function that makes it, so
 | a name that starts `nish_` | NL2220 | `ffi_global_nish_prefix` |
 | a write in a program with threads | NL3069 | `ffi_global_threads`, `ffi_global_threads_flag` |
 | `main`, `_start`, or a C library function the compiler or its runtime calls: other C library names are not checked | NL3070 | `ffi_global_libc_function`, `ffi_global_main`, `ffi_global_start` |
-| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types` |
+| two declarations of one variable whose types differ | NL3071 | `ffi_global_two_types`, `ffi_global_two_structs` |
 | a function with the variable's name, unless it is private to a module that names no such variable (`ffi_global_private_function`) in a build without `--no-strict-exports` | NL3072 | `ffi_global_function_clash`, `ffi_global_alias_clash`, `ffi_global_public_function` |
 
 **A program with threads reads a C variable and never writes one.** Nothing in

@@ -3804,7 +3804,7 @@ import isFloat from "../../checker/types" -> function @isFloat
 import T_BOOL from "../../checker/types" -> const T_BOOL
 import FLAG_POSTFIX from "../../syntax/nodes" -> const FLAG_POSTFIX
 import Node from "../../syntax/nodes" -> struct Node
-function storageType(emitter: Emitter, info: CGlobalInfo): string -> @storageType
+function storageType(emitter: Emitter, info: CGlobalInfo): string -> @src_features_module_storage_c_globals$.storageType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
   calls: Emitter.llvm
@@ -3822,13 +3822,13 @@ function address(emitter: Emitter, info: CGlobalInfo, ty: string): string -> @ad
   callee +0:3 Emitter.declareGlobal -> @Emitter.declareGlobal
 function load(emitter: Emitter, info: CGlobalInfo): string -> @load
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via storageType
-  calls: Emitter.alignSuffix IRFunction.emitValue address nish_str_concat storageType
-  pointer emitter: size=480 writesThrough=false captured=false passedTo=storageType#0 address#0 Emitter.alignSuffix#0
-  pointer info: size=40 writesThrough=false captured=false passedTo=storageType#1 address#1
+  sharedWrite: via src_features_module_storage_c_globals$.storageType
+  calls: Emitter.alignSuffix IRFunction.emitValue address nish_str_concat src_features_module_storage_c_globals$.storageType
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#0 address#0 Emitter.alignSuffix#0
+  pointer info: size=40 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#1 address#1
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
-  callee +0:14 storageType -> @storageType
+  callee +0:14 storageType -> @src_features_module_storage_c_globals$.storageType
   local +1:9 loaded: string (const)
   callee +1:18 IRFunction.emitValue -> @IRFunction.emitValue
   callee +2:20 address -> @address
@@ -3836,14 +3836,14 @@ function load(emitter: Emitter, info: CGlobalInfo): string -> @load
   callee +4:33 IRFunction.emitValue -> @IRFunction.emitValue
 function store(emitter: Emitter, info: CGlobalInfo, value: string): void -> @store
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via storageType
+  sharedWrite: via src_features_module_storage_c_globals$.storageType
   escaping: value
-  calls: Emitter.alignSuffix IRFunction.emit IRFunction.emitValue address nish_str_concat storageType
-  pointer emitter: size=480 writesThrough=false captured=false passedTo=storageType#0 address#0 Emitter.alignSuffix#0
-  pointer info: size=40 writesThrough=false captured=false passedTo=storageType#1 address#1
+  calls: Emitter.alignSuffix IRFunction.emit IRFunction.emitValue address nish_str_concat src_features_module_storage_c_globals$.storageType
+  pointer emitter: size=480 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#0 address#0 Emitter.alignSuffix#0
+  pointer info: size=40 writesThrough=false captured=false passedTo=src_features_module_storage_c_globals$.storageType#1 address#1
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
-  callee +0:14 storageType -> @storageType
+  callee +0:14 storageType -> @src_features_module_storage_c_globals$.storageType
   local +1:9 stored: string (const)
   callee +1:41 IRFunction.emitValue -> @IRFunction.emitValue
   callee +2:3 IRFunction.emit -> @IRFunction.emit
