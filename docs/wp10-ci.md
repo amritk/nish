@@ -479,7 +479,7 @@ PR's dispatched runs.
 
 ### Shards and time limits
 
-Every job stops at 15 minutes (`timeout-minutes`) but `test` (25),
+Every job stops at 15 minutes (`timeout-minutes`) but `test` (40),
 `runtime-net` (20), interop.yml's `arena` (25: its Chromium soak of
 examples/wasm-arena runs ten minutes by design, docs/wp50-wasm-host.md §10)
 and its `quic-interop-runner` rows (30),
@@ -500,6 +500,9 @@ normally downloads nothing, and on a miss it cuts each download attempt at a
 minute and retries twice. Every Homebrew install goes through
 `.github/actions/brew-install`, which keeps the bottles in the cache the same
 way.
+
+`test`'s limit was 25 until shard 1 was cancelled at it on slow runners with no
+check failed (issue #4003). 40 lets a slow run finish and makes nothing faster.
 
 The interop server image (`tests/interop/server.dockerfile`) installs LLVM
 inside `docker build`, where `.github/actions/apt-install` does not run, and
