@@ -131,7 +131,7 @@ export class Http2ClientConnection {
 
 ## WP76 S2 — h2 negotiated by ALPN under fetchSync, FetchSyncClient and fetch, on by default
 
-**Owns:** `std/net/fetch.ts`, `std/net/http2-client.ts`, `tests/link/net_http_fetch*/**`, `tests/link/net_fetch_async*/**`, `tests/link/net_http2_client*/**`, `docs/security/fetch.md`, `docs/security/http2-client.md`, `docs/security/outbound.md`, `docs/guide/using-nish/http-client.md`, `docs/AI.md` (fetch passages), `std/README.md` (fetch passages), `tests/std-panics.json` (`std/net/fetch.ts` and `std/net/http2-client.ts` rows, only down), `scripts/old-idioms.txt` (the same files' rows, only down), `scripts/rfc-unspecified.txt` (the same files' rows)
+**Owns:** `std/net/fetch.ts`, `std/net/http2-client.ts`, `tests/link/net_http_fetch*/**`, `tests/link/net_fetch_async*/**`, `tests/link/net_http2_client*/**`, `docs/security/fetch.md`, `docs/security/http2-client.md`, `docs/security/outbound.md`, `docs/guide/using-nish/http-client.md`, `docs/AI.md` (fetch passages), `std/README.md` (fetch passages), `std/net/hpack.ts`, `std/net/http2-frame.ts`, `tests/link/net_hpack*/**`, `tests/link/net_http2_frame*/**`, `docs/security/http2.md` (passages on those two modules), `tests/std-panics.json` (the rows of those four `std/net` modules, only down), `scripts/old-idioms.txt` (the same four files' rows, only down), `scripts/rfc-unspecified.txt` (the same four files' rows)
 
 S1 merged in #3947, and no open pull request edits `std/net/fetch.ts` (checked 2026-12-25). #4010 (a streaming inflate reader) will also change that file; whichever stage merges second takes `main` and keeps both.
 
