@@ -1080,7 +1080,7 @@ const sweepForms = (ctx: CheckContext, node: Node, owner: Node | null): void => 
       refuseAtChild(ctx, node, i, owner)
       if (isMemberList(node, i)) {
         refuseMembers(ctx, node, node.children[i])
-      } else if ((node.kind === NodeKind.ModuleConst || node.kind === NodeKind.Var) && i === 0) {
+      } else if (i === 0 && isDeclaratorList(node)) {
         for (const decl of node.children[0].children) {
           refuseDeclarator(ctx, node, decl)
           sweepNested(ctx, decl)
@@ -1282,7 +1282,7 @@ const refuseDeclarator = (ctx: CheckContext, owner: Node, decl: Node): void => {
   const awaitAll = owner.kind === NodeKind.Var && (owner.flags & FLAG_CONST) !== 0 && isAwaitAllShape(decl)
   const pattern = patternOf(decl)
   if (pattern !== null && !awaitAll) {
-    if (owner.kind === NodeKind.ModuleConst) {
+    if (owner.kind === NodeKind.ModuleConst || owner.kind === NodeKind.DeclareVar) {
       ctx.error(decl, "Destructured constants are not supported")
     } else if (awaitsInitializer(decl)) {
       ctx.error(decl, awaitPatternMessage(ctx, decl, pattern))
@@ -1331,6 +1331,10 @@ const refusePattern = (ctx: CheckContext, pattern: Node): void => {
     }
   }
 }
+
+/** Whether `node`'s first child is a LIST of VAR_DECL. */
+const isDeclaratorList = (node: Node): boolean =>
+  node.kind === NodeKind.ModuleConst || node.kind === NodeKind.Var || node.kind === NodeKind.DeclareVar
 
 /** Whether child `i` of `node` is a class's or an interface's member LIST. */
 const isMemberList = (node: Node, i: i32): boolean =>
