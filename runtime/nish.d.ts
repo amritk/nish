@@ -7192,8 +7192,8 @@ interface StringConstructor {
  * `for...of`: stored, passed, returned or dropped, they are refused (NL2372,
  * NL2373, NL2374, NL2358), and `for (const e of m)` over a `Map` is refused (NL2375):
  * `forEach((value, key) => ...)` visits each key with its value, and a walk
- * that has to stop early or to add up walks `keys()` and calls `get`, since a
- * `forEach` callback cannot `break`, `return` from the function around it,
+ * that has to stop early, or to assign a local, walks `keys()` and calls `get`,
+ * since a `forEach` callback cannot `break`, `return` from the function around it,
  * assign that function's locals or read its `let`s.
  * The walk visits entries in insertion order, skips a deleted key not yet
  * reached, visits a key set during the walk later in the same walk, and keeps a
