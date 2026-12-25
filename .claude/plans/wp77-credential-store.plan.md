@@ -46,24 +46,24 @@ stages:
     title: WP77 S2 — the macOS Keychain backend through /usr/bin/security -i
     goal: On macOS the store keeps secrets in the login Keychain by sending security's interactive commands on stdin, so no secret reaches argv, and it tells a missing item from a locked or unreachable Keychain by exit status.
     verification: node tests/run.js std_credential && node tests/run.js crypto_base64url && node tests/run.js ct_asm_k1_base64url && node tests/run.js std-panics && node tests/run.js ci-scope && node tests/run.js spec && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
-    status: pending
+    status: completed
     issue: 2083
     todos:
       - id: s2-base64
         content: Add panic-free, allocation-free constant-time byte-range forms to std/crypto/base64url.ts (encode into and decode into a caller's array, answering -1 on a bad range or text, as nish/base64's base64EncodeInto does), because base64StdPadEncodeInto and base64StdPadDecodedLength reach panic sites a --deny-panics caller cannot prove away and base64StdPadDecode takes a string; spec-first, rerunning vector check and mutate on contracts/rfc4648-base64.json — never nish/base64, which is not constant time — see WP77 S2
-        status: pending
+        status: completed
       - id: s2-commands
         content: Send add-generic-password with -U, find-generic-password with -w and delete-generic-password to /usr/bin/security -i through spawnPipedWithin, never by bare name — see WP77 S2
-        status: pending
+        status: completed
       - id: s2-quoting
         content: Quote for security's line parser (double quotes, backslash escapes for backslash and quote), refuse control characters in service and account, and cap the line below the 4096-byte buffer — see WP77 S2
-        status: pending
+        status: completed
       - id: s2-encoding
         content: Store the secret base64-encoded behind a prefix so find-generic-password never answers it as hex, and read exit 44 alone as not found; build the stdin command as a u8[] (never a string) inside expose, decode the answer into an exact-size array the caller wraps with secret(), and secureZero the stdin and stdout arrays — see WP77 S2
-        status: pending
+        status: completed
       - id: s2-tests
         content: Add the macos-keychain CI job (no job of that name exists yet; #2077 reuses it later) and its check, against a throwaway keychain named by path, covering round trip, quotes and backslashes, an overlong line, a locked keychain and an argv that is only /usr/bin/security -i — see WP77 S2
-        status: pending
+        status: completed
   - id: s3-secret-service
     title: WP77 S3 — the Linux Secret Service backend through secret-tool, and the auto backend
     goal: On Linux the store keeps secrets through secret-tool found on an absolute PATH entry with the secret on stdin, and the auto backend falls back to the file backend when no Secret Service answers, recording which backend holds each account.
@@ -72,13 +72,16 @@ stages:
     issue: 2084
     todos:
       - id: s3-secret-tool
-        content: Run secret-tool store, lookup and clear with the secret on stdin, base64-encoded behind the same prefix as S2 so a binary secret or a trailing newline survives, resolving secret-tool on absolute PATH entries only and finding nothing when PATH is unset — see WP77 S3
+        content: Run secret-tool store, lookup, search and clear with the attributes after `--` and the secret on stdin, in S2's prefix and base64 and never over 8,191 bytes, telling a missing item from a locked one with a search, resolving secret-tool on absolute PATH entries only and finding nothing when PATH is unset — see WP77 S3
         status: pending
       - id: s3-auto
         content: Add CRED_BACKEND_AUTO that tries the OS store and falls back to the file on a failed write, and record the holding backend in the file's index so get and delete ask the right one — see WP77 S3
         status: pending
+      - id: s3-stale-line
+        content: Have set replace an index line whose backend holds nothing for the account, instead of refusing it (#3976 item 1) — see WP77 S3
+        status: pending
       - id: s3-tests
-        content: Add tests/run.js checks with a stub secret-tool placed ahead on PATH, proving behaviour by the stub's exit status, plus a relative PATH entry ignored — see WP77 S3
+        content: Add checks in tests/suite/link.js with a stub secret-tool placed ahead on PATH, proving behaviour by the stub's recorded calls and exit status, plus a relative PATH entry ignored, and a section against a real Secret Service that skips by name where none is installed (register it in the AREAS of scripts/split-suite.mjs) — see WP77 S3
         status: pending
       - id: s3-docs
         content: Extend docs/security/credential.md and the credentials guide page with both OS backends and auto — see WP77 S3
@@ -112,7 +115,7 @@ No `std/` module combines them, so every CLI that signs in writes its own store:
 
 The stages are a chain, S1 then S2 then S3. S2 and S3 both need S1's API, S3 stores its values in the prefix and base64 forms S2 adds, and both edit `std/credential.ts`, its record and its guide page, so they never run at the same time.
 
-**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `tests/runner-costs.json`, `tests/shard-costs.json`, `docs/security/README.md`, `std/README.md`, `docs/guide/using-nish/standard-library.md`, `docs/AI.md`
+**Shared (append-only):** `tests/suite/link.js`, `tests/nish-cmp/**` (a new file only), `tests/runner-costs.json`, `tests/shard-costs.json`, `bench/instructions.json` (the `std-credential` row only, which other runs' rows sit beside), `docs/security/README.md`, `std/README.md`, `docs/guide/using-nish/standard-library.md`, `docs/AI.md`
 
 **Generated (regenerate, never merge by hand):** `tests/self/goldens/checked/**`, `docs/reference/**` and its routes in `scalar.config.json`, `docs/site/break/**`, `examples/break-web/help.ts`
 
@@ -182,13 +185,21 @@ Decided by the owner (amritk, 2026-12-21) on [#2082](https://github.com/amritk/n
 
 ## WP77 S3 — the Linux Secret Service backend through secret-tool, and the auto backend
 
-**Owns:** `std/credential.ts`, `tests/link/std_credential*/**`, `docs/security/credential.md`, `docs/guide/using-nish/credentials.md`, `bench/instructions.json`
+**Owns:** `std/credential.ts`, `tests/link/std_credential*/**`, `docs/security/credential.md`, `docs/guide/using-nish/credentials.md`
 
 - **The index.** A third word, `secret-service`, joins `file` and `keychain`. Under `AUTO`, a `set` that moves an account from one backend to another removes the old copy, or answers `CRED_E_STORE` and leaves an index line that names a copy that exists.
-- **Commands.** `secret-tool store --label=<service> service <service> account <account>` with the secret on stdin, base64-encoded behind S2's prefix so a NUL byte or trailing newline in a binary secret survives `secret-tool`'s text handling (not yet checked against `secret-tool` itself), `secret-tool lookup service … account …` and `secret-tool clear …`. `secret-tool lookup` exits 1 both for "not found" and for some failures, so a lookup that fails is followed by a check that the service answers at all (a `secret-tool search` on a nonce attribute) before it is read as not found.
+- **Commands.** `secret-tool store --label=<service> -- service <service> account <account>` with the secret on stdin, and `lookup`, `search` and `clear`, each with `-- service <service> account <account>`. Tried on libsecret 0.21.4 with gnome-keyring under `dbus-run-session`:
+  - Without `--`, an account that starts with `-` is read as an option (exit 2). With it, the round trip works.
+  - `store` keeps the first 8,192 bytes of a longer secret, says "password is too long" on stderr and **exits 0**. So the store refuses to start `store` when the prefix and base64 come to more than 8,191 bytes: `CRED_E_STORE`, or the file under `AUTO`. The exit status can never stand in for this check.
+  - A NUL and a trailing newline did come back whole from this version. S2's prefix and base64 are used all the same: they tell an item this store wrote from another, and a value cut short from a whole one.
+  - An account that is not UTF-8 is refused with exit 2, and argv cannot carry a NUL. A control character is refused before anything starts, as for the Keychain.
+- **Missing, locked or no service.** `lookup` and `clear` exit 1 for all three. After either one fails, `secret-tool search -- service … account …` (without `--unlock`) tells them apart: a status other than 0 is no service, 0 with nothing on stdout is no such item, and 0 with output is an item that is there but could not be read or removed, which is `CRED_E_STORE`. The nonce search this plan named first would have answered "not found" for a locked item, and a `delete` would have dropped its line. For an unlocked item `search` prints the secret on stdout, so both of its streams are zeroed like `lookup`'s.
+- **A run that did not finish** (stopped at the deadline, or ended by a signal) may have stored the item. As in S2, it is `CRED_E_STORE` with the index line kept, and `AUTO` does not fall back over it. The deadline allows for a person answering an unlock prompt.
+- **A line with nothing behind it (#3976, item 1).** A `set` that finds the account under another backend asks that backend first. When it answers that it holds nothing, the line is replaced and the `set` goes on. When it holds a secret, or cannot be asked (a Keychain line on Linux, a locked item), an explicit backend still answers `CRED_E_STORE`.
 - **Lookup.** `secret-tool` is resolved on absolute PATH entries only; a relative entry (`.`, `node_modules/.bin`) is skipped, because it would run whatever the working directory holds. No PATH means no helper.
-- **AUTO.** It tries the OS store for the platform and falls back to the file when the helper is missing or a write fails. It records the holding backend in the index, and `get` and `delete` ask that backend. A delete whose clear fails but whose follow-up lookup finds nothing drops the entry and warns; one whose lookup still finds the secret is refused.
-- **Tests** in `tests/run.js` put a stub `secret-tool`, built by the test, ahead on PATH. Behaviour is proved by the stub's recorded calls and exit status, never by message text, because CI's runners are not this container (`.claude/testing.md` → "Checks that spawn a process"). Cases: store and lookup, the secret absent from the stub's argv, a relative PATH entry ignored, a missing service falling back to the file under `AUTO`.
+- **AUTO.** It tries the OS store for the platform and falls back to the file when the helper is missing or a write fails. When the OS store already holds the account's old secret, falling back also means removing that copy first; if it cannot be removed, the answer is `CRED_E_STORE` and the old secret stays the one stored. The record says that `AUTO` can put a secret in a plain file, and the store says which backend holds an account. It records the holding backend in the index, and `get` and `delete` ask that backend. A delete whose clear fails but whose follow-up lookup finds nothing drops the entry and warns; one whose lookup still finds the secret is refused.
+- **Tests** in `tests/suite/link.js` put a stub `secret-tool`, built by the test, ahead on PATH. Behaviour is proved by the stub's recorded calls and exit status, never by message text, because CI's runners are not this container (`.claude/testing.md` → "Checks that spawn a process"). Cases: store and lookup, the secret absent from the stub's argv, a relative PATH entry ignored, a missing service falling back to the file under `AUTO`, a secret at the 8,191 byte limit and one over it, a locked item (search prints, lookup fails) that is neither "not found" nor dropped by `delete`, an account that starts with `-`, a move between backends each way, and a stale line of each kind.
+- **Against a real service.** A section of its own runs the same round trips against `gnome-keyring-daemon` under `dbus-run-session`, with a home and a runtime directory it makes and removes. It skips, by name, where `secret-tool`, `gnome-keyring-daemon` or `dbus-run-session` is missing, which CI's runners are expected to be, so the PR body and the record say which checks ran against a real service, where, and which ran against the stand-in only. No workflow file changes in this stage.
 
 ## Acceptance criteria
 
