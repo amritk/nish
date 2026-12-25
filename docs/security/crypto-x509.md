@@ -13,18 +13,21 @@ bytes an attacker supplies:
 | Surface | Functions |
 | --- | --- |
 | DER reading | `x509DerRead`, `x509DerReadInto`, `x509DerExpect`, `x509DerExpectInto`, `x509DerText`, `x509DerPeek`, `x509DerIntegerMinimal`, `x509DerSmallInteger`, `x509DerBitStringOctets`, `x509DerTime`, `x509DerIsAlgorithm`, `x509DerIsAlgorithmNull`, `x509DerUnsignedPadded`, `x509DerSignatureRS` (exported since #361) and `x509DerSignatureRSWidth` (P-384's 48 octets), `x509DerBitStringSound`, `x509DerOidSound`, `x509DerNonNegative`, `x509DerIsTrue` |
-| Algorithms | the `X509SigAlg` result, `x509SignatureAlgorithm`, `x509PssParams`, `x509DerHashAlgorithm`, `x509KeyType` (X509-13) |
+| Algorithms | the `X509SigAlg` result, `x509SignatureAlgorithm`, `x509PssParams`, `x509DerHashAlgorithm`, `x509KeyType` (X509-13), `oidMlDsa65` |
 | Extensions | `x509ReadExtensions` (which replaced `x509DerExtensionsSound`), `x509ExtensionArc`, `x509ReadExtension` and the readers it calls: `x509ReadSubjectAltName`, `x509GeneralNameKind`, `x509DerIa5Name`, `x509ReadBasicConstraints`, `x509ReadKeyUsage`, `x509ReadExtKeyUsage`, `x509ReadNameConstraints`, `x509ReadSubtrees`, `x509DerBoundSound`, `x509MaskContiguous`, `x509ReadSubjectKeyId`, `x509GeneralNamesSound`, `x509ReadAuthorityKeyId` (X509-10, X509-11), and the `X509_MAX_EXTENSIONS` cap (X509-14); `x509AuthorityInfoAccessSound`, `x509NoteCritical` and the critical and presence flags on `X509Certificate` (X509-15) |
 | Names | `x509DerNameSound`, `x509NameEqual`, `x509NameIsPrefix` (X509-12, X509-13) |
 | PEM and base64 | `pemToDer`, `derToPem`; the base64 is `base64StdPadDecode` and `base64StdPadEncode` in `std/crypto/base64url.ts` |
 | Private keys | `x509ParseP256PrivateKey`, `x509Sec1Key`, `x509Pkcs8Key` |
-| Certificates | `x509ParseCertificate`, `x509ParseChain`, `x509VerifySignature`, `x509CertificateHash` |
+| Certificates | `x509ParseCertificate`, `x509ParseChain`, `x509VerifySignature`, `x509VerifyMlDsa65`, `x509MlDsaKeyUsageSound`, `x509CertificateHash` |
 | Minting | `x509MintSelfSigned`, `x509DerTimeAt`, `x509DerUnsignedInteger`, `x509IsUtf8Name` (new), `x509MintExtensions` (X509-9) |
 
 `nish/crypto/p256`'s verify and public-key functions are relied on (a key of
 the wrong length or off the curve, `r` or `s` of 0 or n and above, answer
 `false` or `null`) but belong to another stage; the corpus below exercises them
-through this module only.
+through this module only. So is `nish/crypto/mldsa`'s `mldsa65Verify`, which
+answers `false` for a key or a signature of the wrong length
+([crypto-mldsa.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mldsa.md)). Both hold public values only, so no
+function here that reads ML-DSA-65 has a secret to wipe.
 
 ## Threat model
 
@@ -58,7 +61,9 @@ or a signature check that passes for bytes nobody signed.
   (PEM), RFC 5915, RFC 5208 and RFC 5958 (private keys), RFC 3279 §2.2.3
   (ECDSA-Sig-Value), RFC 4055 §2.1 and §3.1 and RFC 8017 Appendix C (RSA
   PKCS#1 v1.5 and RSASSA-PSS parameters), RFC 5480, RFC 5758 and RFC 8410 (EC
-  and Ed25519 identifiers), and RFC 3629 with Unicode 15 §3.9 Table 3-7
+  and Ed25519 identifiers), RFC 9881 (ML-DSA-65: the algorithm identifier, the
+  raw key and signature, and §5's key usage), and RFC 3629 with Unicode 15 §3.9
+  Table 3-7
   (well-formed UTF-8).
 - **Arithmetic.** Every length and offset is `i32`, in either number mode,
   because the module spells its types. `x509DerRead` takes at most four length
@@ -149,6 +154,15 @@ or a signature check that passes for bytes nobody signed.
   one-byte certificate" now pin it. `x509ExtensionArc`'s `arc < 0x80` is
   equivalent as well, and outside the sweep's count: `x509DerOidSound` has
   already refused a final octet of `0x80` or more.
+- **The ML-DSA-65 code** came later, on base `d34466df`, and was tested from
+  its RFC: `contracts/rfc9881-mldsa-x509.json` lists RFC 9881's requirements,
+  and `test/spec/rfc9881-mldsa-x509.ts` runs a check for each. 28 mutants were
+  then made of `x509VerifyMlDsa65`, `x509MlDsaKeyUsageSound` and the constants
+  they read: 21 were killed, one did not compile, and six are equivalent, each
+  with its reason in `contracts/rfc9881-mldsa-x509.survivors.json`. The
+  recognisers in `x509SignatureAlgorithm` and `x509KeyType` were not mutated
+  that way; each was reverted by hand, and `crypto_pki`'s `pki ML-DSA-65`
+  block fails without it.
 - **wasm32 check.** Whether this module could draw randomness itself: a module
   that calls `crypto.getRandomValues` fails to compile for
   `--target wasm32-unknown-unknown` and `wasm32-wasi` (`` `crypto.getRandomValues`
@@ -198,7 +212,7 @@ Fuzzed by `tests/fuzz/targets/x509-der.ts`, `tests/fuzz/targets/x509-pem.ts`.
 
 Each target ran for 31 minutes (1,861 s, one core each, four at a time) on commit `b52b765`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too).
 
-The `x509-der` count predates X509-10, whose extension, algorithm and Name readers it has not run against at length; the change adds the OpenSSL RSA, RSASSA-PSS, P-384, Ed25519, unknown-critical and every-extension certificates to its seed corpus, which CI replays, and a campaign over them is still to run. The libFuzzer harness these targets build against lands with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
+The `x509-der` count predates X509-10, whose extension, algorithm and Name readers it has not run against at length; the change adds the OpenSSL RSA, RSASSA-PSS, P-384, Ed25519, unknown-critical and every-extension certificates to its seed corpus, which CI replays, and a campaign over them is still to run. Nor has it run against an ML-DSA-65 certificate, and no seed holds one. The libFuzzer harness these targets build against lands with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
 
 ## Properties verified
 
@@ -224,6 +238,9 @@ The `x509-der` count predates X509-10, whose extension, algorithm and Name reade
 | Each decoded extension's critical flag, policyConstraints' presence and flag, and the authorityKeyIdentifier's fields are kept; an authorityInfoAccess is held to its syntax (X509-15) | `crypto_x509` "x509 criticality, authorityKeyIdentifier fields and authorityInfoAccess" |
 | Every OpenSSL fixture reads to what `openssl x509 -text` prints for it | `crypto_x509` "x509 Web PKI algorithms and keys" and "x509 every decoded extension" |
 | A signature algorithm is named only in its one strict spelling | `crypto_x509` "x509 signature algorithms and key types" |
+| ML-DSA-65 is named only by its OID with the parameters absent, as a signature algorithm and as a key; ML-DSA-44, ML-DSA-87 and the pre-hashed form are not (RFC 9881 §2) | `node tests/run.js spec`, `rfc9881-mldsa-x509`: R-PARAMS, R-SIG-PARAMS, R-OID, R-OTHER |
+| An ML-DSA-65 signature is checked over the TBS bytes as they were read, with an empty context, under the issuer's raw key; a key or signature of another length does not verify | the same: R-SIGNED, R-CONTEXT, R-RAW-KEY, R-VERIFY, R-LENGTHS |
+| An ML-DSA-65 key's keyUsage, when there is one, names a signing use and no use for encryption or key agreement (RFC 9881 §5) | the same: R-KU, R-KU-NEED, R-KU-FORBID, R-KU-ABSENT; `crypto_pki` "a leaf with keyEncipherment", "an intermediate with keyEncipherment" |
 | Names compare byte for byte | `crypto_x509` "x509 Names", `crypto_x509_audit` block "X509-12 and X509-13" |
 | A P-256 certificate parses as it did before X509-10 | `crypto_x509` (every earlier check, unchanged), `crypto_x509_malformed` (input counts unchanged) |
 | Answers do not move under `--number-mode f64` | `crypto_x509_f64` |

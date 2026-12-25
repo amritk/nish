@@ -20,7 +20,8 @@ that merges it, whose base is `8dd49b6b`, PKI-33 on the change that fixes
 it, whose base is `187336a6`, and PKI-26 on the change that fixes it, whose
 base is `b4820e77`. PKI-34 is on the change that fixes it, whose base is
 `e3e45814`. PKI-28 is on the change that fixes it, whose base is
-PKI-26's.
+PKI-26's. What this record says of ML-DSA-65 is on the change that adds it,
+whose base is `d34466df`.
 
 **Result.** The loader reads the roots `SSL_CERT_FILE` and `SSL_CERT_DIR`
 name, or else the first system bundle and `/etc/ssl/certs`, and gives them
@@ -63,13 +64,15 @@ trust settings are not consulted (PKI-R11).
 Out of scope:
 
 - The DER, PEM and certificate parsers both modules call, `pemToDer`,
-  `x509ParseCertificate`, `x509NameEqual` and `x509NameIsPrefix`. They are in
+  `x509ParseCertificate`, `x509NameEqual` and `x509NameIsPrefix`, and its two
+  ML-DSA-65 checks, `x509VerifyMlDsa65` and `x509MlDsaKeyUsageSound`. They are in
   [crypto-x509.md](crypto-x509.md). What the path validator takes from them —
   every extension field it reads — is the parser's answer, so a parser that
   answers more than the bytes say moves a decision here; X509-10 is that
   parser's record of it.
 - The verifiers the path validator calls: `p256Verify`, `p384Verify`,
-  `ed25519Verify`, `sha256` and `sha384`, each in its own record.
+  `ed25519Verify`, `mldsa65Verify` ([crypto-mldsa.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mldsa.md)),
+  `sha256` and `sha384`, each in its own record.
 - Whether a root is fit to anchor a chain is not the loader's question. The
   path validator checks it as an issuer when it anchors a path (PKI-18,
   PKI-21).
@@ -554,6 +557,45 @@ The size of a name constraint check is the number of names below the issuer
 times its subtrees. Without a budget that is up to 1024 × 256 per issuer.
 The cost is charged before the check runs, so it can never be exceeded.
 
+**What 64 signatures cost.** The attacker also picks the algorithm. Each row
+is one `pkiVerifyServer` call on a chain built to spend all 64 checks, and
+each ends in `PKI_ERR_BUDGET`. The chain is a leaf and a pool of issuers that
+share one Name, most of which signed nothing, so the search tries each of
+them again at every level. The leaf is padded with an extension until the
+chain is at its limit, because every check over the leaf hashes all of it.
+
+- "1 MiB" is the largest chain a caller can pass, `PKI_MAX_CHAIN_BYTES`, with
+  65 issuers.
+- "TLS" is the largest a TLS client passes: one Certificate message of 64 KiB,
+  `TLS_MAX_HANDSHAKE_MESSAGE`. With ML-DSA-65 that holds 18 issuers.
+
+| Issuers sign with | 1 MiB: time | 1 MiB: peak memory | TLS: time | TLS: peak memory |
+| --- | --- | --- | --- | --- |
+| **ML-DSA-65** | **195 ms** | **7.1 MiB** | **11 ms** | **2.7 MiB** |
+| Ed25519 | 208 ms | 6.9 MiB | 28 ms | 3.0 MiB |
+| ECDSA P-256, SHA-256 | 82 ms | 6.5 MiB | 26 ms | 2.6 MiB |
+| ECDSA P-384, SHA-384 | 419 ms | 6.4 MiB | 219 ms | 2.5 MiB |
+| RSA-2048 | 72 ms | 6.2 MiB | 17 ms | 2.2 MiB |
+| RSA-4096 | 124 ms | 6.4 MiB | 67 ms | 2.3 MiB |
+| RSA-8192, exponent 65537 | 342 ms | 6.8 MiB | 278 ms | 2.5 MiB |
+| RSA-8192, 32-bit exponent, SHA-512 | 797 ms | 6.8 MiB | 631 ms | 2.6 MiB |
+
+Medians of 10 runs at `--profile speed` on a 2.10 GHz Xeon. Runs spread
+widely: ML-DSA-65 took 186 to 318 ms at 1 MiB and 10.5 to 20.3 ms at the TLS
+size. The memory is the whole process's peak, of which an idle one is
+1.4 MiB. The TLS columns time `pkiVerifyServer` on the chain such a message
+holds, not a live connection.
+
+So ML-DSA-65 raises neither the time a hostile server can cost a client,
+which RSA-8192 with a large exponent still sets, nor, beyond 0.2 MiB at the
+1 MiB limit, its memory. In a TLS message it is the cheapest row, because the
+size of its keys and signatures leaves room for few issuers and a short leaf.
+
+**Code size.** A TLS client takes in the ML-DSA-65 verifier whether or not a
+server ever sends such a chain. `examples/http-get-json.ts`, stripped, grew
+from 725,200 to 736,864 bytes (+1.6%) at `--profile speed`, and from 613,976
+to 623,096 (+1.5%) at `--profile size`.
+
 ### Choices left to the implementer
 
 RFC 5280 leaves these to the implementer, or validators answer them
@@ -638,6 +680,20 @@ module's answer.
 - **A key the parser cannot name is unsupported.** A P-521 root has key type
   unknown, so a signature under it is `PKI_ERR_UNSUPPORTED_ALGORITHM` and the
   path ends there.
+- **A root's keyUsage is not read, an ML-DSA-65 one's neither.** RFC 9881 §5
+  forbids the same uses on every certificate, but a root of the store is
+  trusted for being there (PKI-21), so the rule is held to intermediates and
+  the leaf (PKI-10).
+- **An ML-DSA-65 leaf is accepted here and refused by TLS.** The path is
+  sound, and a caller other than TLS may use the key. No signature scheme this
+  library's TLS offers can use it, so a TLS client refuses the leaf after this
+  module has accepted it ([tls.md](tls.md)).
+- **Accepting ML-DSA-65 is not protection from a quantum attacker.** The
+  chain only has to verify under some root of the store. While the store holds
+  one RSA or ECDSA root, or a root vouches for one such CA, whoever can break
+  that key can sign a chain of its own. The gain comes only to a caller whose
+  every root and every CA under them is ML-DSA-65. It does not come to a TLS
+  connection at all: its leaf key is P-256, P-384 or RSA.
 - **The common name is never read.** A host only in the subject's CN is
   refused, as RFC 6125 §6.4.4 allows, and a CN the subjectAltName lacks is
   not refused either (PKI-29).
@@ -693,9 +749,11 @@ Three facts have no test of their own:
 The module was then run against x509-limbo
 (<https://github.com/C2SP/x509-limbo>, commit `1080e565`), by
 `tests/link/crypto_pki_limbo`. Of the file's server-authentication cases it
-keeps the 670 the module claims: one expected peer name, no CRL, no
-max_chain_depth, no ML-DSA key and no key usage of their own, and one in 20 of
-the BetterTLS name-constraint cases (`generate.mjs` there says how). Each
+keeps the 671 the module claims: one expected peer name, no CRL, no
+max_chain_depth, no ML-DSA key but ML-DSA-65 and no key usage of their own,
+and one in 20 of the BetterTLS name-constraint cases (`generate.mjs` there
+says how). One case has an ML-DSA-65 key and is accepted, as limbo says; the
+four with an ML-DSA-44 key and the one with ML-DSA-87 are left out. Each
 verdict is printed with its reason, and a case whose verdict is not limbo's
 must be listed in `divergences.ts` with the finding that keeps it.
 
@@ -755,8 +813,17 @@ against crypto_pki:
   parser refuses an INTEGER that is not minimal DER, and a serial of no
   octets is not one, so the leaf never reaches the check with one.
 
-The fixtures are made by OpenSSL. The commands are in the header of
-`tests/link/crypto_pki/fixtures.ts`. The f64 twin
+The ML-DSA-65 rules were reverted one at a time, in `pki.ts` and in the
+`x509.ts` functions they call: 13 reverts, among them the algorithm
+identifier, its parameters, the key's length, the key type gate, the verdict,
+and the key usage of the leaf and of an intermediate. Each fails at least one
+case of the `pki ML-DSA-65` block of crypto_pki. The refusal of an ECDSA
+signature under an ML-DSA-65 key is older code, and the case pins it.
+
+The ML-DSA-65 fixtures are made by Python's `cryptography` 51.0.1, as the
+OpenSSL used for the others has no ML-DSA, and the script is in the header of
+`tests/link/crypto_pki/mldsa.ts`. The others are made by OpenSSL, with the
+commands in the header of `tests/link/crypto_pki/fixtures.ts`. The f64 twin
 `tests/link/crypto_pki_f64` runs the same suites in the other number mode.
 
 ### Findings
@@ -866,6 +933,11 @@ Tests:
   `pkiVerifySignature: Ed25519`, `pkiVerifySignature: P-256`,
   `pkiVerifySignature: not the root's signature` and
   `pkiVerifySignature: not a tampered P-256 signature`
+- `an ML-DSA-65 leaf, intermediate and root`, and with the last byte of the
+  leaf's signature changed, `a tampered leaf signature` of the
+  `pki ML-DSA-65` block
+- `pkiVerifySignature: ML-DSA-65` and
+  `pkiVerifySignature: not another ML-DSA-65 key's`
 
 #### PKI-6: only the offered algorithms, each under its own key type
 
@@ -873,7 +945,11 @@ ECDSA is accepted with SHA-256 or SHA-384 under P-256 or P-384, and Ed25519
 under an Ed25519 key. SHA-1, an unknown algorithm, and an algorithm the
 issuer's key cannot make are `PKI_ERR_UNSUPPORTED_ALGORITHM`. RSA is accepted
 as PKCS#1 v1.5 with SHA-256, SHA-384 or SHA-512, or as RSASSA-PSS with the
-hash and salt length the certificate names, under an RSA key only.
+hash and salt length the certificate names, under an RSA key only. ML-DSA-65
+is accepted as RFC 9881 defines it, with absent parameters and an empty
+context, under an ML-DSA-65 key only. An ML-DSA-65 key that is not 1,952 bytes
+or a signature that is not 3,309 is `PKI_ERR_BAD_SIGNATURE`. ML-DSA-44,
+ML-DSA-87 and the pre-hashed forms are unknown algorithms.
 
 `pkiRsaCode` hands the key to `nish/crypto/rsa`'s `rsaParsePublicKeyBits` at a
 1,024-bit floor, which refuses a modulus outside 1,024 to 8,192 bits as a
@@ -894,6 +970,12 @@ Tests:
 - `an RSA key under PKI_MIN_RSA_BITS`, `a tampered RSA signature`,
   `a tampered RSA-PSS signature` and
   `pkiVerifySignature: not the RSA root's signature`
+- `a P-256 leaf under ML-DSA-65 issuers`,
+  `a signature algorithm with NULL parameters`,
+  `an intermediate key one byte short`,
+  `an ML-DSA-65 signature under a P-256 key` and
+  `an ECDSA signature under an ML-DSA-65 key`, which
+  `the same ECDSA leaf under its P-256 issuer` shows is refused for the key
 
 #### PKI-7: every certificate on the path is valid now
 
@@ -933,12 +1015,19 @@ digitalSignature. When either carries an EKU, it must allow serverAuth,
 with `anyExtendedKeyUsage` accepted on an intermediate only; on the leaf it
 refuses the chain (PKI-23).
 
+When the key is ML-DSA-65 and there is a keyUsage, RFC 9881 §5 also forbids
+keyEncipherment, dataEncipherment, keyAgreement, encipherOnly and
+decipherOnly. Any of them on the leaf or an intermediate is
+`PKI_ERR_KEY_USAGE`, from `x509MlDsaKeyUsageSound`.
+
 Tests:
 
 - `an intermediate without keyCertSign` and `a leaf without digitalSignature`
 - `an intermediate for clientAuth only`, `a leaf for clientAuth only`,
   `serverAuth on an intermediate`, `anyExtendedKeyUsage on an intermediate`
   and `a leaf for anyExtendedKeyUsage only`
+- `a leaf with keyEncipherment`, `a leaf with keyAgreement` and
+  `an intermediate with keyEncipherment`, each with an ML-DSA-65 key
 
 #### PKI-11: an unknown critical extension refuses its certificate
 
@@ -1086,7 +1175,9 @@ the CAs below it (PKI-9). Its keyUsage is not read: the one limbo case with a
 root that lacks keyCertSign, `rfc5280::root-inconsistent-ca-extensions`, is
 refused before it, as its root does not parse, so the rule would have no test
 that fails without it. None of the 118 roots Debian ships from Mozilla's
-store lacks keyCertSign.
+store lacks keyCertSign. An ML-DSA-65 root is no exception:
+`a root's keyUsage is not read` is one with a keyUsage RFC 9881 §5 forbids,
+and it anchors its path.
 
 Tests: `rfc5280::validity::expired-root`,
 `rfc5280::unknown-critical-extension-root`,
@@ -1115,7 +1206,8 @@ Tests: `rfc5280::ski::intermediate-missing-ski`,
 #### PKI-23 (Low, fixed): the leaf keeps a server's profile
 
 Once a path above it is found, `pkiLeafProfileCode` holds the leaf to the
-CA/Browser Forum's Baseline Requirements §7.1: no keyUsage keyCertSign, no
+CA/Browser Forum's Baseline Requirements §7.1: no keyUsage keyCertSign (nor,
+with an ML-DSA-65 key, one RFC 9881 §5 forbids, PKI-10), no
 nameConstraints, no `anyExtendedKeyUsage`, a key a server may hold
 (PKI-24), a serial number of 1 to 20 octets that is not zero, an
 authorityKeyIdentifier unless it is self-issued, and dNSNames of letters,
@@ -1132,7 +1224,9 @@ Tests: `rfc5280::leaf-ku-keycertsign`, `rfc5280::nc::not-allowed-in-ee-critical`
 An RSA modulus whose length is not a whole number of bytes is refused as
 `PKI_ERR_WEAK_KEY` wherever it is on the path. The leaf's own key, which signs
 no certificate, is held to the keys pki verifies a signature under all the
-same: RSA of 2048 bits or more, ECDSA on P-256 or P-384, or Ed25519. A server
+same: RSA of 2048 bits or more, ECDSA on P-256 or P-384, Ed25519, or
+ML-DSA-65 of 1,952 bytes. An ML-DSA-65 key of another length is
+`PKI_ERR_BAD_SIGNATURE` (`a leaf key one byte short`). A server
 proves it holds that key by signing the handshake, and a key no verifier here
 takes cannot prove it; the BRs' list is not the reason, since it has P-521 and
 not Ed25519. A DSA or P-192 key is refused as
