@@ -43,7 +43,8 @@ profile mixes the two: each one's rounds are all from one side of the restart.
 - After it (`b3dfc0da`): the other 13, and all four second measurements.
 
 `connections-1m` was also stopped during round 2 by a time limit on the session
-that ran it, and carried on about 10 minutes later in the same boot.
+that ran it, and carried on in the same boot. The samples show it as 5 minutes
+between two starts, where about 3 is usual.
 
 ## 2. Before and after
 
@@ -80,7 +81,7 @@ a wide band ties Nish with sides that are far ahead of it.
 | `json-h2c` | 0.47 | 122.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa | 1.00 | 4.5% | 1 of 5 |
 | `baseline-h3` | 0.72 | 20.0% | 2 of 5, tied with libuvcpp | 0.86 | 14.0% | 2 of 5 |
 | `static-h3` | 0.65 | 28.1% | 2 of 5, tied with libuvcpp, genhttp-ioxide | 0.81 | 17.0% | 2 of 5 |
-| `unary-grpc` (2nd) | 0.42 | 157.7% | 1 of 4, tied with rama, libuvcpp, proa | 1.00 | 42.3% | 1 of 4, tied with rama, proa |
+| `unary-grpc` (2nd) | 0.42 | 157.7% | 1 of 4, tied with rama, libuvcpp, proa | 1.00 | 42.3% | cannot be ranked |
 | `unary-grpc-tls` (2nd) | 0.34 | 8.9% | 4 of 4 | 1.00 | 13.6% | 1 of 4, tied with proa |
 
 The best side is `proa` wherever the ratio is under 1.00, except in the first
@@ -130,9 +131,11 @@ held-connection score of 100.
 | `unary-grpc-tls`, 1st | 466,299 (347,001 to 475,956) | `proa` 377,179 (317,514 to 424,299) | 29.6% |
 | `unary-grpc-tls`, 2nd | 495,098 (477,047 to 509,744) | `proa` 455,992 (399,921 to 469,802) | 13.6% |
 
-Every side, with its CPU, latency and memory, is in the samples under
-[`results/local/`](../bench/httparena/placement/results/local/), and
-`report.mjs` prints it.
+`report.mjs` prints the score of every side. It adds CPU and latency only for
+the profiles whose score uses them: `latency-1m`, `latency-10k`, `8gbit` and
+`connections-1m`. For the others, and for the server's memory on any profile,
+read the samples under
+[`results/local/`](../bench/httparena/placement/results/local/).
 
 ## 4. The profiles that are not first
 
@@ -156,30 +159,33 @@ longer pins its workers.
 
 ## 5. What earlier stages left open
 
-- **`latency-1m` is settled.** Earlier it was 18% and 31% behind `proa`, with
-  overlapping ranges. Here Nish scores 100.0 against 95.2, with a band of 6.5%:
-  tied for first.
+- **`latency-1m` is settled.** Earlier its p99 latency was 18% and 31% behind
+  `proa`'s, with overlapping ranges. Here it is ranked by latency score, and Nish
+  has 100.0 against 95.2, with a band of 6.5%: tied for first.
 - **`baseline` is first alone, but no gain is shown.** It was 0.94 with a band of
   27.9%, and is 1.00 with 15.8%. The runs were on different machines, and the
   stages that compared builds on one machine found the profile flat.
-- **`async` memory is still open.** Nish holds 282 to 297 MiB and `proa` 105 to
-  110. It grows with connections: a run at each of 512, 1,024, 2,048 and 4,096
-  gave Nish 54, 80, 138 and 244 MiB, about 55 to 62 KiB a connection, and `proa`
-  24, 35, 55 and 95 MiB. It is in the process heap. Which buffer holds it was not
-  found.
+- **`async` memory is still open.** Nish holds a median of 288 MiB and `proa`
+  106. It grows with connections: one run at each of 512, 1,024, 2,048 and 4,096
+  gave Nish 54, 80, 138 and 244 MiB, and `proa` 24, 35, 55 and 95 MiB. From the
+  first run to the last, that is about 54 KiB for each added connection against
+  about 20. It is in the process heap. Which buffer holds it was not found.
 
-Memory fell from the first run on every profile but `static-h2`, which holds
-1.3 to 1.4 GiB where it held 1.3 to 1.5. Four of the others, in MiB:
+Memory fell from the first run on every profile but `static-h2`, whose rounds
+hold 1.3 to 1.4 GiB where they held 1.3 to 1.5. Four of the others, in MiB. Each
+figure is the median of five rounds, and Nish's is the side named `nish` in the
+samples, not its second run `nish-again`:
 
 | Profile | Nish before | Nish now | `proa` now |
 | --- | ---: | ---: | ---: |
-| `baseline` | 798 | 75 | 28 |
-| `async` | 1,007 | 282 to 297 | 105 to 110 |
-| `connections-1m` | 787 | 57 | 76 |
-| `latency-10k` | 763 | 31 | 20 |
+| `baseline` | 800 | 75 | 28 |
+| `async` | 1,007 | 288 | 106 |
+| `connections-1m` | 786 | 57 | 76 |
+| `latency-10k` | 763 | 32 | 20 |
 
 It fell least on HTTP/2. `baseline-h2`, `baseline-h2c`, `static-h2` and the gRPC
-profiles still hold 1.1 to 1.4 GiB, against 124 to 217 MiB for `proa`.
+profiles still hold 1.1 to 1.4 GiB over their rounds, against 124 to 217 MiB for
+`proa`.
 
 ## 6. Measure a profile again
 

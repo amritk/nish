@@ -81,6 +81,7 @@ const FIXTURES = [
   "no-reason",
   "no-rps",
   "no-shared-round",
+  "part-bumped",
   "part-rounds",
   "scores",
   "short-rounds",
