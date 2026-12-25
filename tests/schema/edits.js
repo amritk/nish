@@ -103,6 +103,13 @@ const ROWS = [
     "@x-owner accounts-team",
     "the JSDoc of User has a tag nish schema does not write",
   ],
+  // The key could end at the sixth quote, past the most places that are tried.
+  [
+    "basic",
+    '@x-owner "accounts-team"',
+    '@x-owner "a "a "a "a "a "b"',
+    "the JSDoc of User has a tag nish schema does not write",
+  ],
   [
     "basic",
     '{ class_: "class" }',

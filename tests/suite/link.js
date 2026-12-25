@@ -6295,7 +6295,9 @@ export const main = (): i32 => {
     fs.rmSync(schemaDir, { recursive: true, force: true })
     fs.mkdirSync(schemaDir, { recursive: true })
     const fixtures = path.join(root, "tests", "schema")
-    const usageLine = "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n"
+    const usageLine =
+      "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n" +
+      "       nish schema --emit-schema <module.ts> -o <schema.json> [--check]\n"
     const schema = (args, cwd) =>
       // strict: `nish schema` is no compile, and `--allow-panics` would be read as its argument
       spawnSync(NISH, ["schema", ...args], { cwd: cwd ?? schemaDir, encoding: "utf8", timeout: 60_000 })
@@ -6767,6 +6769,30 @@ export const main = (): i32 => {
         fs.readFileSync(back, "utf8") === "{}\n",
       shown(reverseRefused)
     )
+
+    // Every value is written once: a copy of the text so far for each one takes
+    // gigabytes here. `ulimit -v` is a no-op where the system has none.
+    const many = Array.from({ length: 2000 }, (_, i) => [
+      `f${i}`,
+      { type: "string", default: "x", examples: ["a b"], "x-a": [i] },
+    ])
+    fs.writeFileSync(
+      path.join(schemaDir, "many.json"),
+      JSON.stringify({ title: "Many", type: "object", properties: Object.fromEntries(many) })
+    )
+    const bounded = (args) =>
+      spawnSync("sh", ["-c", 'ulimit -v 524288 2>/dev/null; exec "$0" "$@"', NISH, "schema", ...args], {
+        cwd: schemaDir,
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+    const manyForward = bounded(["many.json", "-o", "many.ts"])
+    const manyReverse = bounded(["--emit-schema", "many.ts", "-o", "many-back.json"])
+    check(
+      "schema: a class of 2,000 fields goes to its module and back in 512 MB",
+      manyForward.status === 0 && manyReverse.status === 0,
+      `${shown(manyForward)}\n${shown(manyReverse)}`
+    )
     const reverseNone = schema(["--emit-schema", "none.ts", "-o", "new.json"])
     check(
       "schema: --emit-schema of a module that is not there exits 1 and writes nothing",
@@ -6795,7 +6821,7 @@ export const main = (): i32 => {
         put(content)
       }
       const ran = schema(args)
-      const lines = ran.stderr.split("\n").filter((line) => !line.startsWith("usage: "))
+      const lines = ran.stderr.replace(usageLine, "").split("\n")
       const kept = lines.length === 2 && lines[0].startsWith("schema: ") && lines[0].includes(message)
       if (ran.status === 0 || !kept) {
         leaked.push(shown(ran))

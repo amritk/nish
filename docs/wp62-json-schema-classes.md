@@ -864,7 +864,10 @@ fidelity has two halves:
    byte-identical to the first one below the header. The header cannot be: it
    names the input file, its SHA-256 and the flags. The command checks this half
    itself on every run and refuses a module that does not come back, so what the
-   reader or the writer fails to carry is a refusal and never a silent loss.
+   reader or the writer fails to carry is a refusal and never a silent loss. Two
+   kinds of module the generator wrote are refused so: an `@example` that holds a
+   U+2029, and two keys of one schema that make the same tag (`"x-a b"` beside
+   `"x-a\nb"`).
 2. **The verdicts are the same**, class against class: the class generated from
    the reverse schema decodes every corpus instance (§8.2) to the same encoding,
    or refuses it at the same byte for the same keyword, as the first class does.

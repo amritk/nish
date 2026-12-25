@@ -79,15 +79,18 @@ const stringOf = (raw: string): string => {
 /** `text` with every `from` written `to`. */
 const replaced = (text: string, from: string, to: string): string => {
   const out = new StringBuilder()
-  let rest = text
-  let at = rest.indexOf(from)
-  while (at >= 0) {
-    out.add(rest.substring(0, at))
-    out.add(to)
-    rest = rest.substring(at + from.length)
-    at = rest.indexOf(from)
+  const first = from.charCodeAt(0)
+  let i = 0
+  while (i >= 0 && i < text.length) {
+    const c = text.charCodeAt(i)
+    if (c === first && text.substring(i, i + from.length) === from) {
+      out.add(to)
+      i += from.length
+    } else {
+      out.addChar(c)
+      i++
+    }
   }
-  out.add(rest)
   return out.toText()
 }
 
@@ -153,13 +156,50 @@ class DocParts {
   }
 }
 
-/** Reads a tag whose key is the schema's own, an `x-` one or an `--allow-unknown` one. */
-const readKeyTag = (parts: DocParts, line: string): boolean => {
-  for (let i = 1; i >= 0 && i < line.length; i++) {
-    if (line.charCodeAt(i) === 32) {
+/** The most places in one tag line tried as the end of its key. */
+const TAG_TRIES: i32 = 4
+
+/** The index of the last space in `line`, or -1. */
+const lastSpace = (line: string): i32 => {
+  let i = line.length - 1
+  while (i >= 0 && i < line.length && line.charCodeAt(i) !== 32) {
+    i--
+  }
+  return i
+}
+
+/** Whether a JSON string, array or object could start at `i`: only these hold a space. */
+const opensJson = (line: string, i: i32): boolean => {
+  const c = i >= 0 && i < line.length ? line.charCodeAt(i) : 0
+  return c === 34 || c === 91 || c === 123
+}
+
+/**
+ * Reads a tag whose key is an `--allow-unknown` one, of `allowed`, an `x-` one
+ * or the schema's own. A key may hold spaces, so where it ends is a guess that
+ * the value's parse settles. Each parse reads the rest of the line, so a line
+ * that takes more than `TAG_TRIES` of them is refused: the module may be hostile.
+ */
+const readKeyTag = (parts: DocParts, line: string, allowed: string[]): boolean => {
+  let tries = 0
+  for (const name of allowed) {
+    const lead = `@${schemaDocText(name)} `
+    if (tries < TAG_TRIES && line.startsWith(lead)) {
+      tries++
+      const value = tagJson(line.substring(lead.length))
+      if (value.length > 0) {
+        parts.tag(name, value)
+        return true
+      }
+    }
+  }
+  const last = lastSpace(line)
+  for (let i = 1; i >= 0 && i < line.length && tries < TAG_TRIES; i++) {
+    if (line.charCodeAt(i) === 32 && (i === last || opensJson(line, i + 1))) {
+      tries++
       const value = tagJson(line.substring(i + 1))
       if (value.length > 0) {
-        parts.tag(unescapedTag(line.substring(1, i)), value)
+        parts.tag(replaced(line.substring(1, i), "*\\/", "*/"), value)
         return true
       }
     }
@@ -168,7 +208,7 @@ const readKeyTag = (parts: DocParts, line: string): boolean => {
 }
 
 /** Reads the tag `line` into `parts`; whether it is one nish schema writes. */
-const readTag = (parts: DocParts, line: string): boolean => {
+const readTag = (parts: DocParts, line: string, allowed: string[]): boolean => {
   if (line === "@deprecated" || line === "@readOnly" || line === "@writeOnly") {
     parts.tag(line.substring(1), "true")
   } else if (line.startsWith("@default ")) {
@@ -187,7 +227,7 @@ const readTag = (parts: DocParts, line: string): boolean => {
     }
     parts.tag("externalDocs", see.toText())
   } else {
-    return readKeyTag(parts, line)
+    return readKeyTag(parts, line, allowed)
   }
   return true
 }
@@ -264,8 +304,11 @@ const readProse = (parts: DocParts, prose: string[], optional: boolean, name: st
   parts.description = text
 }
 
-/** `doc` taken apart, or null when a tag is not one nish schema writes. `name` is a class's, or "". */
-const docParts = (doc: string[], optional: boolean, name: string): DocParts | null => {
+/**
+ * `doc` taken apart, or null when a tag is not one nish schema writes. `name`
+ * is a class's, or "", and `allowed` holds the `--allow-unknown` names.
+ */
+const docParts = (doc: string[], optional: boolean, name: string, allowed: string[]): DocParts | null => {
   const parts = new DocParts()
   let at = nextTag(doc, 0)
   const prose = linesOf(doc, 0, at)
@@ -281,7 +324,7 @@ const docParts = (doc: string[], optional: boolean, name: string): DocParts | nu
     const next = nextTag(doc, at + 1)
     if (line === "@example") {
       examples.push(exampleJson(doc, at + 1, next))
-    } else if (next !== at + 1 || !readTag(parts, line)) {
+    } else if (next !== at + 1 || !readTag(parts, line, allowed)) {
       return null
     }
     at = next
@@ -464,7 +507,7 @@ export class SchemaWriter {
 
   /** The schema of the field `f` of the class `owner`. */
   property(owner: ReadClass, f: ReadField): string {
-    const parts = docParts(f.doc, f.optional, "")
+    const parts = docParts(f.doc, f.optional, "", this.reader.options.allowUnknown)
     if (parts === null) {
       return this.refuse(`the JSDoc of ${owner.name}.${f.name} has a tag nish schema does not write`)
     }
@@ -505,7 +548,7 @@ export class SchemaWriter {
 
   /** Adds the keywords of `cls` to `into`. `root` is whether it is the document's own schema. */
   addClass(into: ObjectText, cls: ReadClass, root: boolean): void {
-    const parts = docParts(cls.doc, false, cls.name)
+    const parts = docParts(cls.doc, false, cls.name, this.reader.options.allowUnknown)
     if (parts === null) {
       this.refuse(`the JSDoc of ${cls.name} has a tag nish schema does not write`)
       return
@@ -670,7 +713,8 @@ export class SchemaWriter {
     const out = new StringBuilder()
     gen.pretty(out, gen.rootHandle, 0)
     out.add("\n")
-    return out.toText()
+    // A bidirectional character shows a reader another order than the file has.
+    return plainText(out.toText(), true)
   }
 }
 

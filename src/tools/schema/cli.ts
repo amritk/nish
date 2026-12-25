@@ -16,6 +16,7 @@ import { SchemaWriter } from "./reverse"
 import { sha256Hex } from "../../driver/run-cache"
 
 const SCHEMA_USAGE: string = "schema <schema.json> -o <out.ts> [--check] [flags]"
+const REVERSE_USAGE: string = "schema --emit-schema <module.ts> -o <schema.json> [--check]"
 
 /** The parsed command line: `status` is the exit status when it is already answered, else -1. */
 class SchemaArgs {
@@ -36,16 +37,19 @@ const sayError = (message: string): void => {
   console.error(plainText(`schema: ${message}`, false))
 }
 
-/** A usage error: the message and the usage line, status 2. */
+/** The two forms of the command. */
+const usageLines = (): string => `usage: ${CLI} ${SCHEMA_USAGE}\n       ${CLI} ${REVERSE_USAGE}`
+
+/** A usage error: the message and the usage lines, status 2. */
 const schemaUsage = (args: SchemaArgs, message: string): SchemaArgs => {
   sayError(message)
-  console.error(`usage: ${CLI} ${SCHEMA_USAGE}`)
+  console.error(usageLines())
   args.status = 2
   return args
 }
 
 const schemaHelp = (): void => {
-  console.log(`usage: ${CLI} ${SCHEMA_USAGE}`)
+  console.log(usageLines())
   console.log("  writes a Nish module of typed JSON classes from a JSON Schema (draft 2020-12 or draft-07)")
   console.log("  -o <file>                 the module to write; it may not be the schema itself")
   console.log(

@@ -1149,7 +1149,7 @@ export class SchemaGen {
     }
     const dflt = doc.get(v, "default")
     if (dflt >= 0) {
-      out.tags.push(`@default ${schemaDocText(doc.stringify(dflt))}`)
+      out.tags.push(`@default ${schemaDocText(this.jsonText(dflt))}`)
     }
     const examples = doc.get(v, "examples")
     if (examples >= 0 && doc.kind(examples) === JSON_VALUE_ARRAY) {
@@ -1188,7 +1188,7 @@ export class SchemaGen {
   keyedTag(out: SchemaDoc, v: i32, key: string): void {
     const x = this.doc.get(v, key)
     if (x >= 0) {
-      out.tags.push(`@${key} ${schemaDocText(this.doc.stringify(x))}`)
+      out.tags.push(`@${key} ${schemaDocText(this.jsonText(x))}`)
     }
   }
 
@@ -1200,7 +1200,7 @@ export class SchemaGen {
     const doc = this.doc
     const key = doc.keyAt(v, i)
     if (this.keptAsTag(key)) {
-      out.tags.push(`@${schemaDocText(key)} ${schemaDocText(doc.stringify(doc.at(v, i)))}`)
+      out.tags.push(`@${schemaDocText(key)} ${schemaDocText(this.jsonText(doc.at(v, i)))}`)
     }
   }
 
@@ -1224,13 +1224,53 @@ export class SchemaGen {
     }
   }
 
+  /**
+   * `v` as minified JSON: what `doc.stringify(v)` gives, without the buffer
+   * the size of the whole document it takes for each call. A tag or a default
+   * per field would make that the square of the schema's size.
+   */
+  jsonText(v: i32): string {
+    const out = new StringBuilder()
+    this.addJson(out, v)
+    return out.toText()
+  }
+
+  /** Adds `jsonText(v)` to `out`. */
+  addJson(out: StringBuilder, v: i32): void {
+    const doc = this.doc
+    const kind = doc.kind(v)
+    if (kind === JSON_VALUE_STRING) {
+      addJsonQuoted(out, doc.string(v))
+    } else if (kind === JSON_VALUE_NUMBER) {
+      out.add(doc.numberText(v))
+    } else if (kind === JSON_VALUE_BOOLEAN) {
+      out.add(doc.boolean(v) ? "true" : "false")
+    } else if (kind === JSON_VALUE_NULL) {
+      out.add("null")
+    } else {
+      const object = kind === JSON_VALUE_OBJECT
+      out.add(object ? "{" : "[")
+      for (let i = 0; i < doc.length(v); i++) {
+        if (i > 0) {
+          out.add(",")
+        }
+        if (object) {
+          addJsonQuoted(out, doc.keyAt(v, i))
+          out.add(":")
+        }
+        this.addJson(out, doc.at(v, i))
+      }
+      out.add(object ? "}" : "]")
+    }
+  }
+
   /** `v` as JSON, indent 2 from `depth`, empty containers as `[]` and `{}`. */
   pretty(out: StringBuilder, v: i32, depth: i32): void {
     const doc = this.doc
     const kind = doc.kind(v)
     const n = kind === JSON_VALUE_ARRAY || kind === JSON_VALUE_OBJECT ? doc.length(v) : 0
     if (n === 0) {
-      out.add(doc.stringify(v))
+      this.addJson(out, v)
       return
     }
     out.add(kind === JSON_VALUE_ARRAY ? "[" : "{")
@@ -3442,7 +3482,7 @@ export class SchemaGen {
     if (dflt >= 0) {
       const start = derived.length > 0 ? derived : t.zero
       this.warn(
-        `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}${why}; it starts at ${start}`
+        `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${this.jsonText(dflt)}${why}; it starts at ${start}`
       )
     }
     return derived
@@ -3577,10 +3617,10 @@ export class SchemaGen {
       return kind === JSON_VALUE_ARRAY && doc.length(v) === 0 ? "[]" : ""
     }
     if (type === "string") {
-      return kind === JSON_VALUE_STRING ? doc.stringify(v) : ""
+      return kind === JSON_VALUE_STRING ? this.jsonText(v) : ""
     }
     if (type === "boolean") {
-      return kind === JSON_VALUE_BOOLEAN ? doc.stringify(v) : ""
+      return kind === JSON_VALUE_BOOLEAN ? this.jsonText(v) : ""
     }
     if (kind !== JSON_VALUE_NUMBER) {
       return ""

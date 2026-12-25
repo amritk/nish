@@ -21,7 +21,7 @@ Two findings were fixed (SCHEMA-1 and SCHEMA-2, both Low) and none is open.
 | File | Functions |
 | --- | --- |
 | `src/tools/schema/emit.ts` | `emitSchema`, `addComments`, `addJsdoc`, `commentLines`, `lineBreakWidth`, `docLine`, `docLines`, `schemaDocText`, `controlAt`, `plainText`, `identifierOf`, `pascalOf`, `isRenameIdentifier`, and `SchemaGen`'s `refuse` and `warn` |
-| `src/tools/schema/cli.ts` | `schemaCommand`, `schemaArgs`, `schemaUsage`, `report`, `moduleOfSchema`, `schemaOfModule`, `flagsLine`, `quotedWord` |
+| `src/tools/schema/cli.ts` | `schemaCommand`, `schemaArgs`, `schemaUsage`, `usageLines`, `sayError`, `moduleOfSchema`, `schemaOfModule`, `flagsLine`, `quotedWord` |
 | `src/tools/schema/read-module.ts` | all: `ModuleReader`, which reads a generated module |
 | `src/tools/schema/reverse.ts` | all: `SchemaWriter`, which writes its schema and checks it |
 
@@ -63,9 +63,10 @@ U+2066 to U+2069. `emitSchema` passes the whole module through it, so no path
 into the module needs a call of its own. A line break, a tab (the module's own,
 or one in a schema's text), U+2028 and U+2029 are kept there. `refuse` passes
 each refusal through it and `SchemaGen.warn` each warning, and there all of
-those are escaped too. `report` in `cli.ts` is the one place that writes to
-stderr, and passes the whole line through it again, with the path or argument the
-line names.
+those are escaped too. `sayError` in `cli.ts` writes every message, and passes the
+whole line through it again, with the path or argument the line names. The usage
+lines beside a usage error are the only other text on stderr, and are constant.
+The schema `--emit-schema` writes goes through it as the module does.
 
 Tests:
 
@@ -78,15 +79,24 @@ Tests:
 ### `--emit-schema` fails closed
 
 The module is read by `ModuleReader`, line by line, against the layout the
-generator writes. A line that is not one of its forms is refused with its number,
-and so is a class or field name that is not an ASCII identifier. Nothing in the
-module runs, and nothing in it names a file to read.
+generator writes. A line that is not one of its forms is refused with its number.
+A comment's tags are read once the lines are, so a tag that is not one of its
+forms is refused with the class and field it stands on. So is a class or field
+name that is not an ASCII identifier. Nothing in the module runs, and nothing in
+it names a file to read.
 
 What the reader does not look at (an enum's members, a constructor's values), or
 reads and the writer does not carry, is caught by the last step: `SchemaWriter`
 generates the module again from the schema it wrote, and refuses unless every
 byte below the header is the same. So a comment, an option or a value cannot be
-dropped in silence, and the schema never claims more than the module does.
+dropped in silence. The other direction does not hold: a tag whose keyword the
+`Flags:` line gives to `--allow-unknown` is copied into the schema unread, so a
+module edited to say `@const 4` under that flag gives a schema that says `const`,
+which its class does not check. The flag's name is in the module's header.
+
+A tag's key may hold spaces, so where it ends is tried: at most four parses for
+one line, after which the module is refused. Without that bound a line of `"a `
+repeated costs a parse of the rest of the line for each.
 
 The schema's strings are JSON strings, written by `jsonQuote` and read back by
 `JsonDocument` in that same step. A key such as `__proto__` is text like any
@@ -102,8 +112,10 @@ Tests:
 
 - `schema: every tests/schema file writes its golden module and comes back from the schema of it, and every refused one its pointer`
   (`tests/schema/edits.js`: one edit for each form of refusal, with the control
-  characters that must not reach the terminal; `reversed`: text, tags, defaults
-  and keys that must come back)
+  characters that must not reach the terminal, and a tag line past the four parses;
+  `reversed`: text, tags, defaults, keys and a bidirectional character that must
+  come back; `tag-keys`: keys that hold a comment's end, an `@`, a space or a quote)
+- `schema: a class of 2,000 fields goes to its module and back in 512 MB`
 - `schema: --emit-schema refuses a module nish schema did not write, its name escaped, and leaves the schema on disk as it was`
 
 ## Findings
@@ -111,7 +123,7 @@ Tests:
 | Id | Severity | File | Finding | State |
 | --- | --- | --- | --- | --- |
 | SCHEMA-1 | Low | `src/tools/schema/emit.ts` (`emitSchema`, `refuse`) | Control and bidirectional formatting characters in a schema's text, its file name or a flag value were copied as they are into the module's comments and string literals, and from the schema into a refusal or a warning. | **Fixed.** `plainText` writes each as its `\uXXXX` escape. Before, the first three checks above fail; after, they pass. |
-| SCHEMA-2 | Low | `src/tools/schema/cli.ts` (`schemaCommand`, `schemaUsage`) | A message names the schema's path, the `-o` path or a refused argument as the command line gave it, control characters included. | **Fixed.** `report` passes every line `nish schema` writes to stderr through `plainText`. Before, the path check above fails; after, it passes. |
+| SCHEMA-2 | Low | `src/tools/schema/cli.ts` (`schemaCommand`, `schemaUsage`) | A message names the schema's path, the `-o` path or a refused argument as the command line gave it, control characters included. | **Fixed.** `sayError` passes every message `nish schema` writes to stderr through `plainText`. Before, the path check above fails; after, it passes. |
 
 ## Accepted limits
 
@@ -128,9 +140,10 @@ Not counted in the index row.
   allows them. A comment is split at them, and a message escapes them.
   The `line-separator` golden pins the literal and the comment;
   `control-characters.warn` and the refused-pointer check pin the message.
-- **`--emit-schema` is slower on one large class than on many small ones.** 4,000
-  fields in one class take 3.4 s, against 1.0 s to write that module; 500 classes
-  take 0.1 s. It is a command a developer runs on a file they chose.
+- **Time grows with the square of the fields in one class.** A class of 4,000
+  fields takes 0.2 s and 111 MB to write as a schema, one of 8,000 takes 1.3 s and
+  221 MB; writing those modules takes 0.1 s and 0.3 s. It is a command a developer
+  runs on a file they chose.
 - **Other characters that do not show, such as U+200B, are kept**, in comments
   and literals alike: they neither reorder text nor reach the terminal as a
   command.

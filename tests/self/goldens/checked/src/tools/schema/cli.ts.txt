@@ -9714,6 +9714,7 @@ import ModuleReader from "./read-module" -> struct ModuleReader
 import SchemaWriter from "./reverse" -> struct SchemaWriter
 import sha256Hex from "../../driver/run-cache" -> function @sha256Hex
 const SCHEMA_USAGE: string = "schema <schema.json> -o <out.ts> [--check] [flags]"
+const REVERSE_USAGE: string = "schema --emit-schema <module.ts> -o <schema.json> [--check]"
 struct SchemaArgs (class) size=40 align=8
   field input: string index=0 offset=0 initialized
   field out: string index=1 offset=8 initialized
@@ -9728,19 +9729,25 @@ function sayError(message: string): void -> @sayError
   calls: nish_arena_mark nish_arena_release nish_str_concat nish_write plainText
   stackSites=0 stackLocals=0
   callee +0:17 plainText -> @plainText
+function usageLines(): string -> @usageLines
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
 function schemaUsage(args: SchemaArgs, message: string): SchemaArgs -> @schemaUsage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:3
   escaping: args message
-  calls: nish_str_concat nish_write sayError
+  calls: nish_write sayError usageLines
   pointer args: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -2:3 sayError -> @sayError
+  callee -1:17 usageLines -> @usageLines
 function schemaHelp(): void -> @schemaHelp
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish_arena_mark nish_arena_release nish_print nish_str_concat
+  calls: nish_arena_mark nish_arena_release nish_print usageLines
   stackSites=0 stackLocals=0
+  callee +0:15 usageLines -> @usageLines
 function flagValue(argv: string[], i: i32): string -> @flagValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at

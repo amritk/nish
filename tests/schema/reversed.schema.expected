@@ -20,7 +20,7 @@
     "tone": {
       "type": "string",
       "enum": [
-        "‮plain",
+        "\u202eplain",
         "\u001b[0m"
       ]
     },

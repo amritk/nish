@@ -9249,6 +9249,7 @@ import Array.prototype.map from "nish/array" -> generic function map
 import Array.prototype.filter from "nish/array" -> generic function filter
 import Array.prototype.some from "nish/array" -> generic function some
 const LINE_SEPARATOR: string = " "
+const TAG_TRIES: i32 = 4
 struct ObjectText (class) size=8 align=8
   field out: StringBuilder index=0 offset=0 initialized
   method quoted -> @ObjectText.quoted
@@ -9353,17 +9354,17 @@ function stringOf(raw: string): string -> @stringOf
   callee +2:56 JsonDocument.string -> @nish.JsonDocument.string
 function replaced(text: string, from: string, to: string): string -> @replaced
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: text to
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
+  escaping: to
+  calls: StringBuilder.add StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_panic_index nish_panic_overflow nish_str_eq nish_str_new
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
-  local +1:7 rest: string (let)
-  local +2:7 at: i32 (let)
-  callee +4:5 StringBuilder.add -> @StringBuilder.add
-  callee +5:5 StringBuilder.add -> @StringBuilder.add
-  callee +9:3 StringBuilder.add -> @StringBuilder.add
-  callee +10:10 StringBuilder.toText -> @StringBuilder.toText
+  local +1:9 first: i32 (const)
+  local +2:7 i: i32 (let)
+  local +4:11 c: i32 (const)
+  callee +6:7 StringBuilder.add -> @StringBuilder.add
+  callee +9:7 StringBuilder.addChar -> @StringBuilder.addChar
+  callee +13:10 StringBuilder.toText -> @StringBuilder.toText
 function unescapedTag(line: string): string -> @unescapedTag
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: line
@@ -9405,23 +9406,44 @@ function DocParts.tag(this: DocParts, key: string, value: string): void -> @DocP
   calls: nish_array_grow
   pointer this: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function readKeyTag(parts: DocParts, line: string): boolean -> @readKeyTag
+function lastSpace(line: string): i32 -> @lastSpace
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+function opensJson(line: string, i: i32): boolean -> @opensJson
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 c: i32 (const)
+function readKeyTag(parts: DocParts, line: string, allowed: string[]): boolean -> @readKeyTag
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via tagJson
-  calls: DocParts.tag nish_str_new tagJson unescapedTag
-  pointer parts: size=48 writesThrough=false captured=false passedTo=DocParts.tag#0
+  escaping: line
+  calls: DocParts.tag lastSpace nish_str_at nish_str_concat nish_str_new opensJson replaced schemaDocText tagJson
+  pointer parts: size=48 writesThrough=false captured=false passedTo=DocParts.tag#0 DocParts.tag#0
+  pointer allowed: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:12 i: i32 (let)
-  local +2:13 value: string (const)
-  callee +2:21 tagJson -> @tagJson
-  callee +4:9 DocParts.tag -> @DocParts.tag
-  callee +4:19 unescapedTag -> @unescapedTag
-function readTag(parts: DocParts, line: string): boolean -> @readTag
+  local +0:7 tries: i32 (let)
+  local +1:14 name: string (const)
+  local +2:11 lead: string (const)
+  callee +2:22 schemaDocText -> @schemaDocText
+  local +5:13 value: string (const)
+  callee +5:21 tagJson -> @tagJson
+  callee +7:9 DocParts.tag -> @DocParts.tag
+  local +12:9 last: i32 (const)
+  callee +12:16 lastSpace -> @lastSpace
+  local +13:12 i: i32 (let)
+  callee +14:53 opensJson -> @opensJson
+  local +16:13 value: string (const)
+  callee +16:21 tagJson -> @tagJson
+  callee +18:9 DocParts.tag -> @DocParts.tag
+  callee +18:19 replaced -> @replaced
+function readTag(parts: DocParts, line: string, allowed: string[]): boolean -> @readTag
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: line
   calls: DocParts.tag ObjectText.add ObjectText.toText StringBuilder.constructor nish_alloc_struct nish_panic_overflow nish_str_at nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new proseJson readKeyTag
   pointer parts: size=48 writesThrough=true captured=false passedTo=DocParts.tag#0 DocParts.tag#0 DocParts.tag#0 readKeyTag#0
+  pointer allowed: size=0 writesThrough=false captured=false passedTo=readKeyTag#2
   stackSites=3 stackLocals=0
   callee -2:5 DocParts.tag -> @DocParts.tag
   callee +2:5 DocParts.tag -> @DocParts.tag
@@ -9488,12 +9510,13 @@ function readProse(parts: DocParts, prose: string[], optional: boolean, name: st
   callee +21:47 isBlankSchemaText -> @isBlankSchemaText
   callee +22:21 proseJson -> @proseJson
   callee +23:27 proseJson -> @proseJson
-function docParts(doc: string[], optional: boolean, name: string): DocParts | null -> @docParts
+function docParts(doc: string[], optional: boolean, name: string, allowed: string[]): DocParts | null -> @docParts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name
   calls: DocParts.tag exampleJson hasDefaultTag linesOf nextTag nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq readProse readTag
   pointer doc: size=0 writesThrough=true captured=false passedTo=nextTag#0 linesOf#0 readProse#1 hasDefaultTag#0 nextTag#0 exampleJson#0
+  pointer allowed: size=0 writesThrough=false captured=false passedTo=readTag#2
   stackSites=1 stackLocals=1
   local -4:9 parts: DocParts (const)
   local -3:7 at: i32 (let)
@@ -9804,7 +9827,7 @@ function SchemaWriter.write(this: SchemaWriter, module: string): string -> @Sche
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via SchemaWriter.document
   escaping: module
-  calls: SchemaGen.pretty SchemaWriter.document SchemaWriter.findCarried SchemaWriter.generated SchemaWriter.refuse StringBuilder.add StringBuilder.constructor StringBuilder.toText differsAt emitSchema nish_str_concat nish_str_from_i32
+  calls: SchemaGen.pretty SchemaWriter.document SchemaWriter.findCarried SchemaWriter.generated SchemaWriter.refuse StringBuilder.add StringBuilder.constructor StringBuilder.toText differsAt emitSchema nish_str_concat nish_str_from_i32 plainText
   pointer this: size=32 writesThrough=true captured=false passedTo=SchemaWriter.document#0 SchemaWriter.generated#0 SchemaWriter.findCarried#0 SchemaWriter.document#0 SchemaWriter.generated#0 SchemaWriter.refuse#0
   stackSites=1 stackLocals=1
   local +0:11 first: string (const)
@@ -9824,7 +9847,8 @@ function SchemaWriter.write(this: SchemaWriter, module: string): string -> @Sche
   callee +19:17 new StringBuilder -> @StringBuilder.constructor
   callee +20:5 SchemaGen.pretty -> @SchemaGen.pretty
   callee +21:5 StringBuilder.add -> @StringBuilder.add
-  callee +22:12 StringBuilder.toText -> @StringBuilder.toText
+  callee +23:12 plainText -> @plainText
+  callee +23:22 StringBuilder.toText -> @StringBuilder.toText
 function hasDefaultTag(doc: string[]): boolean -> @hasDefaultTag
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.some$str$fn.20.hasDefaultTag$arrow0

@@ -20,9 +20,10 @@ export const bodyOf = (module) => module.slice(module.indexOf("\n\n"))
 /** The flags of `flags` that `module`'s schema is generated with again. */
 const rerunFlags = (flags, module) => {
   const again = flags.filter((flag) => REPEATED.includes(flag))
-  const unknown = flags.indexOf("--allow-unknown")
-  if (unknown >= 0) {
-    again.push("--allow-unknown", flags[unknown + 1])
+  for (const [i, flag] of flags.entries()) {
+    if (flag === "--allow-unknown") {
+      again.push(flag, flags[i + 1])
+    }
   }
   if (module.slice(0, module.indexOf("\n\n") + 1).includes(OPENAPI)) {
     again.push("--defs-only")
