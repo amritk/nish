@@ -222,6 +222,7 @@ const AREAS = {
       "net_multipart",
       "net_static",
       "net_url_encode",
+      "net_serve_many_bursts",
       "net_sse_alloc",
       "net_relay_f64",
       "net_http_server_flush_count",

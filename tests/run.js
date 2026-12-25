@@ -65086,6 +65086,44 @@ if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode"
   }
 }
 
+// WP49 stage 6: a turn of `serveOn` reads each clock once for all the
+// connections it reads, and the monotonic one once more for each batch it
+// sends. The program answers 128 connections one request each and then a burst
+// of four each, 640 answers, with its client in the same process; `clocks.c`,
+// preloaded, counts its readings. 261 of the wall clock and 1,807 of the
+// monotonic one were read when this was written; the merge base of stage 6 read
+// 897 and 2,315. The bounds sit between: without `pinDate` the first is 896,
+// and without a `tick` the second is 1,931 (the one in `flush`), 2,191 (the one
+// in `turn`) or 2,315 (both).
+if (!only || "net_serve_many_bursts".includes(only) || only.startsWith("net_serve_many_bursts")) {
+  const name = "link/net_serve_many_bursts: a turn that answers many connections reads the clocks once a turn and once a sent batch, not once a connection"
+  if (process.platform === "linux" && HAS_CLANG) {
+    const outDir = path.join(buildDir, "net_serve_many_bursts_clocks") + path.sep
+    fs.mkdirSync(outDir, { recursive: true })
+    const dir = path.join(linkDir, "net_serve_many_bursts")
+    const exe = path.join(outDir, "app")
+    const clocks = path.join(outDir, "clocks.so")
+    const so = spawnSync("clang", ["-shared", "-fPIC", "-O2", "-Wall", "-Werror", path.join(dir, "clocks.c"), "-o", clocks, "-ldl"], {
+      encoding: "utf8",
+    })
+    const built = spawnNish([path.join(dir, "main.ts"), "-o", outDir, "--link", exe, ...linkProfile("net_serve_many_bursts")], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120_000,
+    })
+    const failed = [so, built].find((step) => step.status !== 0) ?? null
+    const run = failed ?? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, env: { ...process.env, LD_PRELOAD: clocks } })
+    const read = /^clocks: (\d+) wall, (\d+) monotonic$/m.exec(run.stderr)
+    check(
+      name,
+      failed === null && run.status === 0 && read !== null && Number(read[1]) > 0 && Number(read[1]) < 500 && Number(read[2]) < 1900,
+      shown(run)
+    )
+  } else {
+    skip(`${name}: counted with an LD_PRELOAD library, on Linux with clang only`)
+  }
+}
+
 // WP38 S1: `indexOfAny` from `nish/text` is the runtime kernel natively and
 // the walker `std/text.ts` writes under Node, so the four programs that call it
 // print the same and exit the same both ways: the edges, and the empty, long
