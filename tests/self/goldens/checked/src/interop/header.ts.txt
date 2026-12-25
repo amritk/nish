@@ -3963,6 +3963,15 @@ function prototypeComment(table: TypeTable, fn: ExternalFunction): string -> @pr
   callee +1:46 cAliasReason -> @cAliasReason
   callee +2:10 tsSignatureLine -> @tsSignatureLine
   callee +2:59 elementNotes -> @elementNotes
+function headerSymbols(compilation: Compilation, fns: ExternalFunction[]): string[] -> @headerSymbols [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: cPrototype nish_array_grow
+  pointer compilation: size=344 writesThrough=false captured=false
+  pointer fns: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 symbols: string[] (const)
+  local +1:14 fn: ExternalFunction (const)
+  callee +2:9 cPrototype -> @cPrototype
 function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFile: string): string -> @generateHeader [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via resultDefinitions
@@ -3976,19 +3985,19 @@ function generateHeader(compilation: Compilation, fns: ExternalFunction[], outFi
   callee +1:43 guardStem -> @guardStem
   local +2:9 lines: string[] (const)
   callee +3:14 banner -> @banner
-  callee +40:3 pushAll -> @pushAll
-  callee +40:18 structDefinitions -> @structDefinitions
-  callee +42:3 pushAll -> @pushAll
-  callee +42:18 resultDefinitions -> @resultDefinitions
-  callee +42:48 structFieldTypes -> @structFieldTypes
-  local +46:7 lastPath: string (let)
-  local +47:7 anyModule: boolean (let)
-  local +48:14 fn: ExternalFunction (const)
-  callee +57:9 tsSignatureLine -> @tsSignatureLine
-  local +66:11 proto: string (const)
-  callee +66:19 cPrototype -> @cPrototype
-  callee +69:9 tsSignatureLine -> @tsSignatureLine
-  callee +73:16 prototypeComment -> @prototypeComment
+  callee +54:3 pushAll -> @pushAll
+  callee +54:18 structDefinitions -> @structDefinitions
+  callee +56:3 pushAll -> @pushAll
+  callee +56:18 resultDefinitions -> @resultDefinitions
+  callee +56:48 structFieldTypes -> @structFieldTypes
+  local +60:7 lastPath: string (let)
+  local +61:7 anyModule: boolean (let)
+  local +62:14 fn: ExternalFunction (const)
+  callee +71:9 tsSignatureLine -> @tsSignatureLine
+  local +80:11 proto: string (const)
+  callee +80:19 cPrototype -> @cPrototype
+  callee +83:9 tsSignatureLine -> @tsSignatureLine
+  callee +87:16 prototypeComment -> @prototypeComment
 function (iface) => ...(iface: StructInfo): string -> @implementsClause$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer iface: size=224 writesThrough=false captured=false

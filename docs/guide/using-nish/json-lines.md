@@ -65,7 +65,7 @@ its answer, two `i32`s a record, and `jsonLinesCheck` one `i32` a record.
 `jsonLinesCheck` says which records are JSON. To read each one into a class,
 write the `parallelFrom` yourself, over the record count, with a top-level
 function that builds a `JsonDecoder` over one record's span
-([`nish/json-typed`](standard-library.md#nishjson-typed)) and answers a
+([`nish/json-typed`](typed-json.md)) and answers a
 number. The module has no map that takes your decode function as an
 argument: a `parallelFrom` body may not call a function its enclosing
 function was handed (NL2587), so the function is named at the call instead.
