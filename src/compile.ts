@@ -92,8 +92,8 @@ import {
   manifestNish,
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
-import { packageDirOf, packageNameOf } from "./driver/packages"
-import { basenameWithout, dirname, joinPath } from "./support/paths"
+import { packageDirOf } from "./driver/packages"
+import { basenameWithout, dirname, joinPath, relativePath } from "./support/paths"
 import { hexOfI64, jsonQuote, splitByte } from "./support/strings"
 import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
@@ -2367,9 +2367,12 @@ class LinkPackage {
  * The root package's link is its own to ask for. A dependency's takes effect
  * only where the root's `nish.link.dependencies` grants that package that
  * library or source (WP40's rule), and anything else it asks for is NL3061.
- * A dependency is every package the program loaded a module of, by the
- * resolver's record (`packageCopies`) and by path for one reached by a
- * relative import, so none is missed by the way it was reached.
+ * That package is a directory, the one the root resolves the name to
+ * (`rootPackageDirFor`), under whichever name the root has for it: another
+ * package of the name is granted nothing. A dependency is every package the
+ * program loaded a module of, by the resolver's record (`packageCopies`) and
+ * by each module's own (`ModuleUnit.packageDir`) for one reached by a relative
+ * import, so none is missed by the way it was reached.
  */
 const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
   const root = compilation.rootManifest()
@@ -2390,6 +2393,7 @@ const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
     const nish = manifestNish(root.text, PACKAGE_CONDITION)
     if (nish.problem.length === 0) {
       granted = manifestLink(root.text, nish.linkAt, nish.linkEnd, true)
+      granted.granteeDirs = granted.grantees.map((grantee) => compilation.rootPackageDirFor(grantee))
       reportLinkProblems(compilation, root, granted)
       addLinkRequest(compilation, root, rootDir, realRoot, granted.own, granted.own, links)
     }
@@ -2432,48 +2436,69 @@ const readDependencyLinks = (
     } else if (nish.linkAt >= 0) {
       const asked = manifestLink(text, nish.linkAt, nish.linkEnd, false)
       reportLinkProblems(compilation, source, asked)
-      const grant = granted.grantFor(dependency.name)
-      refuseUngranted(
-        compilation,
-        source,
-        dependency.name,
-        "links the C library",
-        asked.own.libraries,
-        grant.libraries
-      )
-      refuseUngranted(
-        compilation,
-        source,
-        dependency.name,
-        "compiles the C source",
-        asked.own.sources,
-        grant.sources
-      )
+      const grant = granted.grantFor(dependency.name, real)
+      const label = compilation.dependencyLabel(dependency.name, real)
+      refuseUngranted(compilation, source, label, "links the C library", asked.own.libraries, grant.libraries)
+      refuseUngranted(compilation, source, label, "compiles the C source", asked.own.sources, grant.sources)
       addLinkRequest(compilation, source, dependency.dir, real, asked.own, grant, links)
     }
   }
   readDependencyLinks(compilation, packages, at + 1, granted, skip, links)
 }
 
-/** The packages other than the root that the program loaded a module of. */
+/**
+ * The packages other than the root that the program loaded a module of, and
+ * those a module was reached under, each directory once. A manifest is read at
+ * the package's own directory: a file linked into it is spelled under another
+ * package, by whichever import came first.
+ */
 const linkPackages = (compilation: Compilation): LinkPackage[] => {
   const out: LinkPackage[] = []
-  const names: string[] = []
+  const dirs: string[] = []
   for (const copy of compilation.packageCopies) {
-    if (names.indexOf(copy.name) < 0) {
-      names.push(copy.name)
-      out.push(new LinkPackage(copy.name, copy.dir))
-    }
+    addLinkPackage(compilation, copy.name, copy.dir, copy.realDir, dirs, out)
   }
   for (const unit of compilation.modules) {
-    const dir = packageDirOf(unit.path)
-    const name = packageNameOf(unit.path)
-    if (dir.length > 0 && dir !== compilation.rootPackageDir && names.indexOf(name) < 0) {
-      names.push(name)
-      out.push(new LinkPackage(name, dir))
+    if (unit.packageDir.length > 0 && dirs.indexOf(unit.packageDir) < 0) {
+      const spelled = packageDirOf(unit.path)
+      const own = spelled.length > 0 && compilation.identityOf(spelled) === unit.packageDir
+      addLinkPackage(
+        compilation,
+        unit.packageName,
+        own ? spelled : spellDir(compilation, unit.packageDir),
+        unit.packageDir,
+        dirs,
+        out
+      )
     }
   }
+  for (const place of compilation.packagePlaces) {
+    addLinkPackage(compilation, place.name, spellDir(compilation, place.dir), place.dir, dirs, out)
+  }
   return out
+}
+
+/** The real directory `dir` as a message spells it: relative when the entry is. */
+const spellDir = (compilation: Compilation, dir: string): string =>
+  compilation.entry().path.startsWith("/") ? dir : relativePath(compilation.workingDir, dir)
+
+/**
+ * Add the package at the real directory `real`, spelled `dir`, unless `dirs`
+ * has it: under the one name the program knows the directory by, or `name`.
+ */
+const addLinkPackage = (
+  compilation: Compilation,
+  name: string,
+  dir: string,
+  real: string,
+  dirs: string[],
+  out: LinkPackage[]
+): void => {
+  if (dirs.indexOf(real) < 0) {
+    dirs.push(real)
+    const known = compilation.dependencyAt(real)
+    out.push(new LinkPackage(known === null ? name : known.name, dir))
+  }
 }
 
 /** Each refusal `manifestLink` made of `source`'s `nish.link`, reported where it is written. */
@@ -2483,11 +2508,11 @@ const reportLinkProblems = (compilation: Compilation, source: SourceFile, link: 
   }
 }
 
-/** NL3061 for each of `asked` (a dependency's `nish.link` list) that `grant` does not name. */
+/** NL3061 for each of `asked` (the `nish.link` list of the dependency `label` names) that `grant` does not name. */
 const refuseUngranted = (
   compilation: Compilation,
   source: SourceFile,
-  name: string,
+  label: string,
   verb: string,
   asked: ManifestList,
   grant: ManifestList
@@ -2500,7 +2525,7 @@ const refuseUngranted = (
         source,
         asked.offsets[i],
         asked.ends[i],
-        `the dependency \`${name}\` ${verb} \`${entry}\`${LINK_UNGRANTED}`
+        `the dependency ${label} ${verb} \`${entry}\`${LINK_UNGRANTED}`
       )
     }
     i = i + 1

@@ -5,7 +5,7 @@ stages:
   - id: s1-rule-on
     title: "feat(codegen): the compiler picks compact classes, with implements Wide and --compact off"
     goal: A native --link build narrows every class the tightened §3.1 rule picks with no source marker; a holder-only 8-byte saving no longer qualifies unless the measurements show it pays; `implements Wide` and `--compact off` refuse; the corpus and bench/goose show no program slower beyond its noise band and every picked class smaller; WP48 stage 3 is ticked.
-    verification: npm run check && npm run lint && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/run.js explain_layout && node tests/run.js cli && node tests/run.js compact && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js
+    verification: npm run check && npm run lint && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/run.js explain_layout && node tests/run.js cli && node tests/run.js compact && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/run.js selfhost && node tests/nish-cmp.js
     todos:
       - id: wire-flag
         content: Wire the rule's verdict into layout behind `--compact on|off` (default on) so both builds of one compiler can be compared — see S1, "Order of work"
@@ -193,7 +193,7 @@ tighten the rule further or stop and report, never widen the band.
 - **Goldens.** Regenerate them: `node tests/self/goldens.js --update`, and
   `node tests/differential/goldens.js --update` for any new positive case.
 - **Test runs.** Run `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`)
-  and `node tests/run.js performance`, and read the skip line. A new
+  and `node tests/run.js selfhost`, and read the skip line. A new
   NL9007 in `src/` fails the ratchet.
 
 ### Docs

@@ -273,6 +273,7 @@ shown).
 | [`nish/testing`](#nishtesting) | `Suite`, a test runner whose report is the exit code |
 | [`nish/text`](#nishtext) | `split`, `splitLines`, `splitWhitespace`, `trim`, `trimStart`, `trimEnd`, `contains`, `replaceAll`, `asciiUpper`, `asciiLower`, `padStart`, `padEnd`, `firstDifference`, `codePointLength`, `indexOfAny`, `splitLimit`, `toFixed` |
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
+| [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
 | [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
@@ -682,6 +683,103 @@ sort together as one letter, as some in Tibetan and Indic scripts do. A
 program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
 order's tables; one that does not call it carries none of them.
 
+## `nish/glob`
+
+Glob patterns, and the files they stand for. `globCompile(pattern)` reads the
+dialect of fast-glob 3.2 with `dot: true`. `minimatchCompile(pattern,
+matchBase)` reads minimatch 3's, where `matchBase` lets a pattern with no slash
+match a file's name in any directory. Each answers a `Result`: the `Glob`, or
+the reason the pattern is refused.
+
+<!-- nish:ok -->
+```ts
+import { globCompile, minimatchCompile } from "nish/glob";
+
+export const main = (): i32 => {
+  const sources = globCompile("src/**/*.{ts,tsx}");
+  const specs = minimatchCompile("*.yaml", true);
+  if (sources.isErr() || specs.isErr()) {
+    return 1;
+  }
+  console.log(`${sources.value.matches("src/a/b.tsx")}`);
+  console.log(`${sources.value.matches("lib/a.ts")}`);
+  console.log(`${specs.value.matches("api/v1/openapi.yaml")}`);
+  const bad = globCompile("");
+  if (bad.isErr()) {
+    console.log(bad.error);
+  }
+  return 0;
+};
+```
+
+```console
+$ nish run glob.ts
+true
+false
+true
+glob: the pattern is empty
+```
+
+A pattern may hold `*`, `?`, `[a-z]`, `[!a]`, `**` as a whole path segment,
+`{a,b}`, `{1..3}`, the groups `?(…)`, `*(…)`, `+(…)`, `@(…)` and `!(…)`, a
+backslash before a character that stands for itself, and a leading `!` that
+inverts the answer. The dialects differ in two ways you are likely to meet:
+
+- A name that starts with a dot is matched by `*` in fast-glob's, and in
+  minimatch's only where the pattern spells the dot.
+- `{1..12}` is the numbers 1 to 12 in minimatch's. In fast-glob's it is the
+  characters `[1-12]`, which are `1` and `2`; write the numbers out there.
+
+Both differ from the libraries they follow in a few patterns. The ones you may
+meet: `?` and `[...]` match one character, where JavaScript's match half of an
+emoji (and so does `nish/glob` where Node runs your source rather than what
+`nish --emit-ts` writes); and in fast-glob's dialect `\d`,
+`\w`, `\s` and `\x41` are the letter after the backslash, not a kind of
+character. The [reference page](../../reference/glob.md) lists the rest.
+
+A match takes time linear in the path and allocates nothing. A pattern of more
+than 10,000 bytes (UTF-16 units where Node runs your source) or states, or with
+groups more than 32 deep, is refused.
+In minimatch's dialect, braces inside `[...]`, inside a group such as `@(…)`, or
+after a `!(…)` in the same path segment are written out in full and count
+towards the 10,000, so `x!(a){b,c}{d,e}…` runs out after about ten sets. (At the
+very start of a pattern, `!` negates the whole pattern instead.)
+
+`globExpand(patterns, root)` answers the absolute paths of the files the
+patterns stand for:
+
+<!-- nish:ok -->
+```ts
+import { globExpand } from "nish/glob";
+
+export const main = (): i32 => {
+  const files = globExpand(["src/**/*.ts", "!**/*.d.ts"], ".");
+  if (files.isErr()) {
+    console.error(files.error);
+    return 1;
+  }
+  for (const file of files.value) {
+    console.log(file);
+  }
+  return 0;
+};
+```
+
+A pattern that is the path of a file is that file. A `!` pattern takes its files
+out, wherever it stands in the list. Each file comes once, in the order of the
+patterns and then of the walk, which reads each directory in the byte order of
+its names; sort the answer for another order. The walk follows links to
+directories and does not loop on one that leads back to a directory above it. It
+stops with an error after 1,000,000 directories, which can take about a minute
+where links make many paths to one directory; `globExpandWithin` takes another
+limit. A directory that cannot be read, or a `root` that is a file, is an error
+too. A link that leads nowhere, or round to itself, is left out. Where `root` is
+itself a link, the files are answered under the directory it leads to.
+
+Expanding needs the `fs.read` [capability](../../reference/language/builtins.md#capabilities), and matching needs
+none. `root` is where relative patterns start and not a fence: a pattern may lead
+out of it with `..`, with a leading `/` or through a link.
+
 ## `nish/json`
 
 `jsonField(object, name)` answers the value of one field of a flat JSON
@@ -901,6 +999,9 @@ field type is refused at the call (NL2485), an `f32`, a `Set` and a `Map` whose
 keys are not strings among them, and so is a value that is neither a class
 nor such a union (NL2486). `jsonEncode` writes a union you hand it directly;
 reading one back takes `jsonDecodeUnion`, [below](#tagged-unions).
+
+If you already have a JSON Schema, `nish schema` writes the classes and the
+options below from it: [Classes from a JSON Schema](schema-classes.md).
 
 <!-- nish:ok -->
 ```ts
@@ -4310,6 +4411,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` (`update` answers `false`, absorbing nothing, for a window outside the array or after the digest, so check the answer; `tryUpdate` is the same answer under its older name; a second `digest` answers the same digest) |
 | `nish/crypto/sha3` | SHA-3 (FIPS 202): `sha3_256` and `sha3_512`, `shake128(data, length)` and `shake256(data, length)` for as many output bytes as you ask for, and the streaming `Shake128` and `Shake256` (`absorb` the message in parts, then `squeezeInto(out, at, length)` as often as you like: the output is one stream). `absorb` once squeezing has begun, or a window outside `out`, answers `false` and changes nothing, so check the answer; `reset` starts a new message |
 | `nish/crypto/mlkem` | ML-KEM-768 (FIPS 203), a post-quantum key exchange: `mlkem768EncapsulationKey(seed)` and `mlkem768DecapsulationKey(seed)` make the receiver's two keys from 64 random bytes you draw, `mlkem768EncapsCiphertext(ek, m)` and `mlkem768EncapsSharedSecret(ek, m)` give the sender the ciphertext to send and the 32-byte shared secret from 32 random bytes `m`, and `mlkem768Decaps(dk, ct)` gives the receiver the same secret. The seed, `m`, the decapsulation key and the shared secret are each a `Secret<u8[]>`. A key or ciphertext of the wrong length, an encapsulation key with a coefficient of q or more, or a decapsulation key whose stored hash is wrong answers `null`; a tampered ciphertext of the right length is not refused but decapsulates to an unrelated secret, as FIPS 203 requires |
+| `nish/crypto/mldsa` | ML-DSA-65 (FIPS 204), a post-quantum signature, verified only: `mldsa65Verify(pub, msg, ctx, sig)` answers whether `sig` is a signature of `msg` under the public key `pub`. `ctx` is the context string the signer used, up to 255 bytes and most often empty. A key that is not `MLDSA65_PUBLIC_KEY_SIZE` (1952) bytes, a signature that is not `MLDSA65_SIGNATURE_SIZE` (3309), a longer context or a malformed signature answers `false`, like a wrong one. There is no signing or key generation, and a HashML-DSA signature does not verify |
 | `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array, allocates nothing, and answers `false` when the window does not fit; `HmacSha256.update` answers `false` for a bad window or after the tag, a second `digest` answers an empty array and a second `digestInto` answers `false`; `HmacSha384` and `HmacSha512` answer the same way), `HmacSha256Scratch` and `HmacSha384Scratch`, which compute in caller-owned memory and whose `begin`, `update` and `finishInto` answer `false` for a window outside its array (`tryBegin` and `tryFinishInto` are the same answers under their older names), `HmacKey`, a key held keyed, built as `new HmacKey(HmacHash.Sha256, secret)` (or `HmacHash.Sha384`, `HmacHash.Sha512`), whose `hmacKeyedInto` answers `false` for a wiped key or a window outside its array, and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
 | `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet. The windowed forms (`hkdfExtractInto`, `hkdfExpandInto`, `hkdfExpandLabelInto`) take the hash as `HkdfHash.Sha256` or `HkdfHash.Sha384` (`hkdfHashLength` gives its digest length; a plain number is refused at compile time). Nothing here panics on its input: `hkdfExpandLabelSha256`, its SHA-384 form and the `Secret` forms answer `null` for a label, context or length out of range, a label that is not ASCII (one byte per character, as every TLS and QUIC label is) or a key shorter than the hash, and the `Into` and `Held` forms answer `false` for that or for a window outside the output, writing nothing; the `try*` names are kept and give the same answers |
 | `nish/crypto/scram` | the SCRAM-SHA-256 client's arithmetic (RFC 5802, RFC 7677): `scramSha256SaltedPassword(password, salt, iterations)`, which takes and answers a `Secret<u8[]>` and answers `null` below one iteration, and `scramSha256ClientProof` and `scramSha256ServerSignature`, which take that and the AuthMessage you built and answer 32 plain bytes; the keys between are wiped. Compare the server's signature with `timingSafeEqual`, and cap a server's iteration count before you call. `nish/net/postgres` logs in with it |
@@ -4468,6 +4570,55 @@ $ nish run kem.ts
 true
 false
 ```
+
+ML-DSA-65 checks a post-quantum signature. Nish verifies and does not sign, so
+the key and the signature come from somewhere else: a 1,952-byte public key and
+a 3,309-byte signature, both in FIPS 204's raw encoding rather than PEM or DER.
+`mldsa65Verify` answers `false` to anything that is not a valid signature,
+input of the wrong length included. This program checks a file against a
+detached signature:
+
+<!-- nish:ok -->
+```ts
+import { mldsa65Verify } from "nish/crypto/mldsa";
+import { readBytesSync } from "nish:fs";
+
+// Ok with the verdict, or Err with the errno of a file it could not read.
+const check = (key: string, message: string, signature: string): Result<boolean, i32> => {
+  const pub: u8[] = readBytesSync(key).orReturn();
+  const msg: u8[] = readBytesSync(message).orReturn();
+  const sig: u8[] = readBytesSync(signature).orReturn();
+  // No context: the signer has to have used none either.
+  return Ok(mldsa65Verify(pub, msg, [], sig));
+};
+
+export const main = (): i32 => {
+  const args: string[] = process.argv;
+  if (args.length !== 4) {
+    console.error("usage: verify <public-key> <message> <signature>");
+    return 2;
+  }
+  const checked: Result<boolean, i32> = check(args[1], args[2], args[3]);
+  if (checked.isErr()) {
+    console.error("could not read a file");
+    return 2;
+  }
+  console.log(checked.value ? "valid" : "not valid");
+  return checked.value ? 0 : 1;
+};
+```
+
+```console
+$ nish run verify.ts release.pub release.txt release.sig
+valid
+$ nish run verify.ts release.pub other.txt release.sig
+not valid
+```
+
+`mldsa65Verify`'s `ctx` parameter is the context, up to 255 bytes that name what
+the signature is for. The signer and the verifier have to use the same one, and
+a longer one is refused. A signature made with HashML-DSA, which hashes the
+message first, is a different scheme and does not verify here.
 
 A native program uses the CPU's own instructions for three of these where
 the CPU has them, and gives the same bytes either way: `nish/crypto/sha256`

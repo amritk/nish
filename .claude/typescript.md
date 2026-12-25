@@ -9,15 +9,17 @@ them differs:
 
 - **Nish programs** — the compiler itself (`src/`), `std/`, `tests/nish/`,
   `examples/`, `tests/cases/`, `tests/link/`, `tests/layout/`,
-  `tests/differential/corpus/`, `docs/cookbook/`, `bench/*.ts`, and every
-  snippet in `docs/` and `README.md`. These are compiled by `nish`, and the
-  language reference (`docs/LANGUAGE.md`) is the style guide: a construct the
-  compiler refuses is not a style choice, it is a compile error. A function is
+  `tests/differential/corpus/`, `docs/cookbook/`, `bench/*.ts`,
+  `playground/examples/`, and every snippet in `docs/` and `README.md`. These
+  are compiled by `nish`, and the language reference (`docs/LANGUAGE.md`) is
+  the style guide: a construct the compiler refuses is not a style choice, it
+  is a compile error. A function is
   a `const` bound to an arrow (`docs/wp22-arrow-functions.md`), and a struct is
   a `class` or an `interface`, because a `type` alias only renames a type that
   already exists.
 - **The JavaScript tooling** — `tests/**/*.js`, `scripts/`, `bin/`,
-  `bench/**/*.mjs`, `web/`, `playground/`, `docs/*.mjs` and `.claude/hooks/`. This runs under Node, so the full
+  `bench/**/*.mjs`, `web/`, `playground/` outside `playground/examples/`,
+  `docs/*.mjs` and `.claude/hooks/`. This runs under Node, so the full
   language is available; the rule here is to write it *as if* Nish were the
   target wherever that costs nothing, so that the code reads like the language
   it tests and the dynamic corners are the ones a reader can point at.
@@ -125,10 +127,13 @@ adds as house rules:
   object literal is for a table that is written once.
 - **Node built-ins carry the `node:` prefix** (`node:fs`, `node:path`,
   `node:child_process`).
-- **ES modules, Node 22.18+, no bundler.** A `.js` file and an `.mjs` file are
-  both ESM, and `__dirname` is `import.meta.dirname`. The only CommonJS is the
-  two manual smokes, `tests/game-page/smoke-manual.cjs` and
-  `tests/page-frame/smoke-manual.cjs`.
+- **ES modules, Node 22.18+, no bundler.** A `.js` file that Node runs and an
+  `.mjs` file are both ESM, and `__dirname` is `import.meta.dirname`. The only
+  CommonJS is the two manual smokes, `tests/game-page/smoke-manual.cjs` and
+  `tests/page-frame/smoke-manual.cjs`. Four `.js` files are classic browser
+  scripts, with no `import` or `export` statement: `docs/site/page.js`,
+  `docs/site/site.js`, and the service worker `coi-sw.js` in `demos/` and in
+  `examples/gfx/demos/web/`.
 
 ## What differs from the sibling repos
 

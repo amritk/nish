@@ -1,0 +1,16 @@
+class A
+valid {"kind":"a"}
+valid {"more":[1,{}],"kind":"a"} => {"kind":"a"}
+tag 8 {"kind":"b"}
+missing 1 {}
+class B
+valid {"kind":"b"}
+tag 8 {"kind":"a"}
+class Envelope
+valid {"value":{"kind":"a"}}
+# `values` is omitted, so one is stepped over.
+valid {"value":{"kind":"b"},"values":[{"kind":"a"}]} => {"value":{"kind":"b"}}
+tag 17 {"value":{"kind":"c"}}
+tag 9 {"value":{}}
+type 9 {"value":"a"}
+missing 12 {"values":[]}

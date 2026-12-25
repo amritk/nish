@@ -25,7 +25,7 @@
 //
 // A change to CI itself (`CONTROL`) is no reason to run the compiler's tests.
 // It runs `lint`, the lanes whose own job of ci.yml it changes (`changedJobs`),
-// and, in one `test` shard, the sections of tests/run.js that read those files
+// and, in one `test` shard, the sections of the suite that read those files
 // (`FOCUS`, which it writes as `focus`) in place of the suite.
 //
 //   node scripts/ci-scope.mjs                     # in the `scope` job (env below)
@@ -150,7 +150,7 @@ const GFX_PATHS = [
 
 /**
  * The lanes. `jobs` are ci.yml job ids and `names` their `name:` templates,
- * verbatim (tests/run.js pins both against ci.yml); `minutes` is the runner time the
+ * verbatim (the suite pins both against ci.yml); `minutes` is the runner time the
  * lane's rows took on run 44273081341 (the saving a skip buys); `reads` is
  * the lane's read set, which wins over `inert`; `unread` (optional) is what the
  * lane provably skips inside `reads`, and wins over both; `control` (optional)
@@ -189,7 +189,7 @@ export const LANES = [
     // scripts/bootstrap.sh --verify, scripts/check-hardening.mjs and the
     // tests/nish/cli.ts contract, whose built binary compiles fixtures from
     // tests/cases and tests/link. The `test` job's fixed point is delegated
-    // here, so this set holds what that check reads (tests/run.js pins it).
+    // here, so this set holds what that check reads (the suite pins it).
     // tests/allow-panics.js is what tests/self/seed.js hands every seed build through.
     reads: [
       ...COMPILER,
@@ -232,7 +232,7 @@ export const LANES = [
       "bench/chacha20.mjs",
       "scripts/build.sh",
     ],
-    // tests/run.js's simd, float-corpus, ct_memcheck and kernel sections, bench/*.mjs and build/test/simd/*.
+    // the suite's simd, float-corpus, ct_memcheck and kernel sections, bench/*.mjs and build/test/simd/*.
     // The `crc32 kernel` section's std_compress_gzip_files gzips docs/LANGUAGE.md.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "docs/LANGUAGE.md"],
     unread: RUN_JS_UNREAD,
@@ -266,7 +266,7 @@ export const LANES = [
     names: ["fuzz-smoke"],
     minutes: 4.5,
     // scripts/fuzz.sh --smoke (tests/fuzz/**) and tests/run.js runtime_sanitize,
-    // which the `test` job delegates here (tests/run.js pins it).
+    // which the `test` job delegates here (the suite pins it).
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -352,7 +352,7 @@ export const LANES = [
     // about 800 short programs.
     minutes: 4,
     // It builds nothing: it runs the .exe files the `test` job's windows
-    // section linked (tests/run.js, so the compiler, the runtime and every
+    // section linked (all of tests/, so the compiler, the runtime and every
     // case and harness under tests/), with tests/windows/run-manifest.mjs
     // from the same artifact, which also carries tests/cases and the
     // std_ programs' fixture directories (the job checks nothing out). tests/run.js
@@ -551,7 +551,7 @@ export const otherPlatformRow = (display) => {
  * The files CI itself is built from. One selects no lane by its path and is no
  * reason to run the suite: `changedJobs` finds the lanes whose job a change to
  * ci.yml or to an action edits, a lane's `control` globs name the rest, and
- * the sections of tests/run.js that read these files run as `FOCUS`. A nested
+ * the sections of the suite that read these files run as `FOCUS`. A nested
  * package.json is not here: it belongs to the directory that holds it.
  */
 export const CONTROL = [
@@ -623,7 +623,7 @@ export const matches = (file, globs) => globs.some((g) => globRe(g).test(file))
 /**
  * A workflow's `on.pull_request.paths`, the globs GitHub runs it for on a pull
  * request: interop.yml and playground.yml are scoped by these rather than by a
- * lane, so tests/run.js checks what their jobs open against them with `matches`.
+ * lane, so the suite checks what their jobs open against them with `matches`.
  *
  * @param {string} text the workflow's YAML
  * @returns {string[] | null} the globs in order, or null when the workflow has no such list
@@ -730,7 +730,7 @@ export const inertFor = (lane, file) =>
 
 /**
  * Decides every lane for one change by its read set alone, before a pull
- * request defers anything: the rule `decide` applies, and what tests/run.js
+ * request defers anything: the rule `decide` applies, and what the suite
  * holds each lane's listed reads against.
  *
  * @param {Parameters<typeof decide>[0]} change what the pull request is

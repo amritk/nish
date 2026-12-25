@@ -1,6 +1,7 @@
 {
   "$schema": "https://registry.scalar.com/@scalar/schemas/config",
   "scalar": "2.0.0",
+  "publishOnMerge": true,
   "info": {
     "title": "Nish",
     "description": "Nish compiles TypeScript ahead of time to fast native binaries for x86_64, ARM64 and WebAssembly. No interpreter, no JIT, no garbage collector: just one small executable."
@@ -480,7 +481,7 @@
                 "type": "link",
                 "title": "Demos",
                 "icon": "phosphor/regular/play-circle",
-                "to": "https://demos.nishlang.com/",
+                "url": "https://demos.nishlang.com/",
                 "newTab": true
               },
               "/networking": {
@@ -667,6 +668,16 @@
                   "links": [
                     { "rel": "canonical", "href": "https://nishlang.com/using-nish/protobuf-classes" }
                   ]
+                }
+              },
+              "/schema-classes": {
+                "type": "page",
+                "title": "Classes from a JSON Schema",
+                "filepath": "docs/guide/using-nish/schema-classes.md",
+                "head": {
+                  "title": "Classes from a JSON Schema · Nish",
+                  "meta": [{ "property": "og:title", "content": "Classes from a JSON Schema" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/schema-classes" }]
                 }
               },
               "/websocket": {
@@ -1397,6 +1408,18 @@
                           "meta": [{ "property": "og:title", "content": "collate" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/collate" }
+                          ]
+                        }
+                      },
+                      "/glob": {
+                        "type": "page",
+                        "title": "glob",
+                        "filepath": "docs/reference/glob.md",
+                        "head": {
+                          "title": "glob · Nish",
+                          "meta": [{ "property": "og:title", "content": "glob" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/glob" }
                           ]
                         }
                       },
@@ -3619,6 +3642,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/jwt"
+                            }
+                          ]
+                        }
+                      },
+                      "/mldsa": {
+                        "type": "page",
+                        "title": "mldsa",
+                        "filepath": "docs/reference/crypto/mldsa.md",
+                        "head": {
+                          "title": "mldsa · Nish",
+                          "meta": [{ "property": "og:title", "content": "mldsa" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/mldsa"
                             }
                           ]
                         }
