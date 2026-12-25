@@ -4529,13 +4529,7 @@ class Importer {
     this.namesDecided = true
     const candidates = this.fnNames
     for (const f of this.funcs) {
-      if (
-        this.isSelected(f) &&
-        !f.noSymbol &&
-        !f.variadic &&
-        !isNameReserved(f.name) &&
-        !isOutName(f.name)
-      ) {
+      if (this.isSelected(f) && !f.noSymbol && !f.variadic && !isNameReserved(f.name) && !isOutName(f.name)) {
         candidates.add(f.symbol)
       }
     }

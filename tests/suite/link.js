@@ -6315,9 +6315,9 @@ export const main = (): i32 => {
         // of what is not bound are left out; what the overrides select is compared.
         const selected = (text) =>
           text
-            .replace(/^\/\* Not bound:[^]*?\*\/\n/gm, "")
-            .replace(/^(?:\/\*\*(?:(?!\*\/)[^])*\*\/\n)?export const Z(?:LIB)?_\w+: .*\n/gm, "")
-            .replace(/^(?:\/\*\*(?:(?!\*\/)[^])*\*\/\n)?(?:export )?declare class [^]*?\}\n/gm, "")
+            .replace(/^\/\* Not bound:[\s\S]*?\*\/\n/gm, "")
+            .replace(/^(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\n)?export const Z(?:LIB)?_\w+: .*\n/gm, "")
+            .replace(/^(?:\/\*\*(?:(?!\*\/)[\s\S])*\*\/\n)?(?:export )?declare class [\s\S]*?\}\n/gm, "")
             .replace(/\n{2,}/g, "\n")
         const differing = ["stream.ts", "stream.c"].flatMap((name) => {
           const file = path.join(zlibDir, name)

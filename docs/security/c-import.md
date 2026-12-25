@@ -59,7 +59,7 @@ accepted limit (CI-A8) and one property no test reaches.
 
 | File | Functions |
 | --- | --- |
-| `src/tools/c-import/c-import.ts` | `cImport`, `classNameWhy`, `overrideOf`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `isSelected`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `variableDecl`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `refusedWrappers`, `dropWrapper`, `dropsApart`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `macroFreer`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory` and `writeCompanion` |
+| `src/tools/c-import/c-import.ts` | `cImport`, `classNameWhy`, `overrideOf`, `parseArgs`, `takeFlag`, `takesValue`, `lacksValue`, `byteLimit`, `byteCount`, `isStdName`, `unsafePath`, `anyUnsafe`, `fileBytes`, `importCompiler`, `runClang`, `readCapped`, `scratchBeside`, and the `Importer` methods `clang`, `clangArgs`, `addSource`, `textCap`, `takeSource`, `covers`, `losesHeader`, `bindFile`, `boundFile`, `bindIncluded`, `openDump`, `parseItem`, `endDump`, `unreadable`, `tooMuch`, `dumpAst`, `trackLoc`, `trackRange`, `trackRest`, `docOf`, `readHeader`, `readDecl`, `readTypedef`, `readRecord`, `readEnum`, `readFunction`, `attrWhy`, `typeWhy`, `resolve`, `enumType`, `readMacros`, `readDefine`, `probeText`, `probePath`, `probeArgs`, `probeMacros`, `probeBatch`, `readProbe`, `readOverrides`, `readAllow`, `readFunctionOverrides`, `readReturnOverride`, `readParamOverride`, `isCountType`, `countOf`, `isNamedCount`, `isSelected`, `selected`, `allowed`, `namesVariable`, `readVariable`, `desugaredType`, `holdsVolatile`, `variableDecl`, `refuseDuplicate`, `functionDecl`, `whyNotClass`, `fieldType`, `arrayField`, `decideOpaque`, `keepCPtr`, `pointee`, `claimName`, `decideNames`, `checkOverride`, `whyNotDeclared`, `shellWord`, `word` and `emit`, and the functions `arrayType`, `firstDeclarator`, `emittable`, `isIdent`, `isPrintable` and `reportLine`; for handles and the companion, the methods `plainArgs`, `readOwnership`, `readMacroSignatures`, `typeMacros`, `isBarePrototype`, `takeMacro`, `probeErrors`, `decideWrappers`, `wrap`, `wrapperOf`, `refusedWrappers`, `dropWrapper`, `dropsApart`, `dropsWrapper`, `symbolOf`, `paramRecord`, `paramHandle`, `ownedRecord`, `freersOf`, `decideHandles`, `noteOwned`, `isKept`, `keepsFreer`, `endsHandle`, `makeHandle`, `handleNameWhy`, `macroFreer`, `takenHandle`, `handleUse`, `firstHandle`, `handleCall` and `emitHandles`, and the functions `claimsMemory` and `writeCompanion` |
 | `src/tools/c-import/cjson.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits (`parsePart` reads one declaration out of a larger buffer) |
 | `src/tools/c-import/ast-stream.ts` | `AstStream`, which reads clang's AST dump one top-level declaration at a time, with its limit on one declaration |
 | `src/tools/c-import/ownership.ts` | `ownershipMarks`, `markOf`, `smallNumber` and `Ownership.takesA`: the ownership attributes read from clang's text dump |
@@ -343,8 +343,8 @@ integer-to-pointer warnings as errors, so a signature that passes the macro
 the wrong kind of pointer, or an integer for a pointer, is refused. Two
 pointers whose integers differ only in sign (`char *` and `unsigned char *`)
 pass, as clang only warns of them. An arithmetic conversion (`long` to `int`,
-`double` to `int`) is C's own and passes. Those pragmas are written into the companion for the build's own
-compile. A wrapper's symbol is never the macro's or the function's own name
+`double` to `int`) is C's own and passes. Those pragmas are written into the
+companion for the build's own compile. A wrapper's symbol is never the macro's or the function's own name
 (`f_macro`, `f_inline`), so it takes no libc function's place in the program,
 and a macro the header stops defining does not become a function that calls
 itself. A parameter is `nish_argN`, a name the macro's text does not capture.
@@ -358,18 +358,18 @@ in the header is written to look like one, the import is refused, so a mark is n
 The class is the only caller of the function that frees its object, as far as
 the header says. A typed macro whose text names any function marked as
 taking or holding the object's pointer, that one or another and whatever
-resource its mark names, is not bound
-(`macroFreer`), because it would free the object and leave the handle open. A C
-function that frees the object with no `ownership_takes` mark, and a macro that
+resource its mark names, is not bound (`macroFreer`), because it would free the
+object and leave the handle open. A C function that frees the object with no `ownership_takes` mark, and a macro that
 reaches the free through another macro, are bound as any other: c-import does
 not read what a C function does.
 
 Tests: `c-import: every tests/c-import header writes its golden module`
-(`owned.h`, `owned-globals.h`, `owned-names.h`, `owned-pick.h`, `store.h`, `survey.h`,
-`wrappers.h` and `wrappers-body.h`, each with its companion
-where it has one, and the refusals listed in `owned.refusals.json`,
+(`owned.h`, `owned-globals.h`, `owned-names.h`, `owned-pick.h`, `store.h`,
+`survey.h`, `wrappers.h` and `wrappers-body.h`, each with its companion where
+it has one, and the refusals listed in `owned.refusals.json`,
 `wrappers.refusals.json` and `wrappers-body.refusals.json`),
-`c-import: a static function and a typed macro are called through the companion C file`
+`c-import: a static function and a typed macro are called through the companion C file`,
+`c-import: the narrow integers keep their width and sign through a handle's methods and the companion`
 and `tests/link/c_import_zlib_wrappers`.
 
 ### An override the header does not support
