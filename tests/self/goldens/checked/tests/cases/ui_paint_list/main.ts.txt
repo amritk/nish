@@ -190,7 +190,7 @@ const OP_COLOURS: i32 = 4 [exported]
 const STOPS: i32 = 4 [exported]
 const EXTRA: i32 = 8 [exported]
 const FIRST_BYTE: i32 = 3
-const OPS: i32 = 100000000
+const OPS: i32 = 100000000 [exported]
 const NONE: f64 = 0
 const FULL: f64 = 1
 const FAR: f64 = 1000000000
@@ -554,15 +554,18 @@ function DisplayList.append(this: DisplayList, source: DisplayList, from: i32, c
   local -2:14 i: i32 (let)
   callee +0:25 DisplayList.byte -> @nish.DisplayList.byte
   callee +4:5 DisplayList.move -> @nish.DisplayList.move
-function DisplayList.same(this: DisplayList, a: i32, b: i32, count: i32, aByte: i32, bByte: i32): boolean -> @nish.DisplayList.same [exported method]
+function DisplayList.same(this: DisplayList, a: i32, b: i32, count: i32): boolean -> @nish.DisplayList.same [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.fptosi.sat.i32.f64 nish.DisplayList.byte nish.DisplayList.colour nish.DisplayList.kind nish.DisplayList.num
-  pointer this: size=48 writesThrough=false captured=false passedTo=nish.DisplayList.kind#0 nish.DisplayList.kind#0 nish.DisplayList.num#0 nish.DisplayList.num#0 nish.DisplayList.colour#0 nish.DisplayList.colour#0 nish.DisplayList.num#0 nish.DisplayList.byte#0 nish.DisplayList.byte#0
+  calls: llvm.fptosi.sat.i32.f64 nish.DisplayList.byte nish.DisplayList.colour nish.DisplayList.kind nish.DisplayList.num nish.DisplayList.picture nish.isOne
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.DisplayList.kind#0 nish.DisplayList.kind#0 nish.DisplayList.picture#0 nish.DisplayList.picture#0 nish.DisplayList.num#0 nish.DisplayList.num#0 nish.DisplayList.colour#0 nish.DisplayList.colour#0 nish.DisplayList.num#0 nish.DisplayList.num#0 nish.DisplayList.num#0 nish.DisplayList.byte#0 nish.DisplayList.byte#0
   stackSites=0 stackLocals=0
   local +0:14 k: i32 (let)
   local +1:13 kind: Op (const)
   callee +1:20 DisplayList.kind -> @nish.DisplayList.kind
   callee +2:20 DisplayList.kind -> @nish.DisplayList.kind
+  callee +2:41 isOne -> @nish.isOne
+  callee +2:47 DisplayList.picture -> @nish.DisplayList.picture
+  callee +2:68 DisplayList.picture -> @nish.DisplayList.picture
   local +5:16 i: i32 (let)
   local +6:15 isByte: boolean (const)
   callee +7:24 DisplayList.num -> @nish.DisplayList.num
@@ -572,9 +575,13 @@ function DisplayList.same(this: DisplayList, a: i32, b: i32, count: i32, aByte: 
   callee +12:39 DisplayList.colour -> @nish.DisplayList.colour
   local +17:15 bytes: i32 (const)
   callee +17:29 DisplayList.num -> @nish.DisplayList.num
-  local +19:18 i: i32 (let)
-  callee +20:15 DisplayList.byte -> @nish.DisplayList.byte
-  callee +20:40 DisplayList.byte -> @nish.DisplayList.byte
+  local +18:15 aByte: i32 (const)
+  callee +18:29 DisplayList.num -> @nish.DisplayList.num
+  local +19:15 bByte: i32 (const)
+  callee +19:29 DisplayList.num -> @nish.DisplayList.num
+  local +23:18 i: i32 (let)
+  callee +24:15 DisplayList.byte -> @nish.DisplayList.byte
+  callee +24:40 DisplayList.byte -> @nish.DisplayList.byte
 function DisplayList.cut(this: DisplayList, ops: i32, bytes: i32): void -> @nish.DisplayList.cut [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -657,6 +664,11 @@ function DisplayList.shape(this: DisplayList, kind: Op, s: Shape): i32 -> @nish.
   callee +18:5 DisplayList.put -> @nish.DisplayList.put
   callee +19:5 DisplayList.put -> @nish.DisplayList.put
   callee +20:5 DisplayList.put -> @nish.DisplayList.put
+function isOne(a: Picture | null, b: Picture | null): boolean -> @nish.isOne
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer a: size=16 writesThrough=false captured=false
+  pointer b: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function fitting(fit: f64, side: f64, radii: f64): f64 -> @nish.fitting
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: fit
@@ -669,6 +681,7 @@ import Framebuffer from "../term-pixels" -> struct Framebuffer
 import tryFramebuffer from "../term-pixels" -> function @nish.tryFramebuffer
 import DisplayList from "./display-list" -> struct DisplayList
 import EXTRA from "./display-list" -> const EXTRA
+import OPS from "./display-list" -> const OPS
 import STOPS from "./display-list" -> const STOPS
 import Paint from "./paint" -> struct Paint
 const NONE: f64 = 0
@@ -1007,7 +1020,7 @@ function CpuPainter.repaint(this: CpuPainter, paint: Paint): void -> @nish.CpuPa
   sharedWrite: via nish.CpuPainter.limit
   calls: nish.CpuPainter.clear nish.CpuPainter.limit nish.CpuPainter.run nish.Paint.damageBottom nish.Paint.damageLeft nish.Paint.damageRight nish.Paint.damageTop nish.Paint.spanLength nish.Paint.spanStart nish.Paint.walk
   pointer this: size=152 writesThrough=true captured=false passedTo=nish.CpuPainter.limit#0 nish.CpuPainter.clear#0 nish.CpuPainter.run#0 nish.CpuPainter.limit#0
-  pointer paint: size=160 writesThrough=true captured=false passedTo=nish.Paint.damageLeft#0 nish.Paint.damageTop#0 nish.Paint.damageRight#0 nish.Paint.damageBottom#0 nish.Paint.walk#0 nish.Paint.spanStart#0 nish.Paint.spanLength#0
+  pointer paint: size=152 writesThrough=true captured=false passedTo=nish.Paint.damageLeft#0 nish.Paint.damageTop#0 nish.Paint.damageRight#0 nish.Paint.damageBottom#0 nish.Paint.walk#0 nish.Paint.spanStart#0 nish.Paint.spanLength#0
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   callee +1:7 CpuPainter.limit -> @nish.CpuPainter.limit
@@ -1292,7 +1305,7 @@ function CpuPainter.drawGradient(this: CpuPainter, list: DisplayList, op: i32): 
   sharedWrite: via nish.Round.load
   escaping: op
   calls: llvm.cos.f64 llvm.fptosi.sat.i32.f64 llvm.sin.f64 nish.CpuPainter.between nish.CpuPainter.blend nish.CpuPainter.box nish.CpuPainter.through nish.DisplayList.num nish.Round.coverage nish.Round.isEmpty nish.Round.load nish.size
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.CpuPainter.box#0 nish.CpuPainter.between#0 nish.CpuPainter.blend#0 nish.CpuPainter.through#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.CpuPainter.box#0 nish.CpuPainter.through#0 nish.CpuPainter.between#0 nish.CpuPainter.blend#0
   pointer list: size=48 writesThrough=false captured=false passedTo=nish.DisplayList.num#0 nish.Round.load#1 nish.DisplayList.num#0 nish.DisplayList.num#0 nish.DisplayList.num#0 nish.CpuPainter.between#1
   stackSites=0 stackLocals=0
   local +0:11 outer: Round (const)
@@ -1316,10 +1329,11 @@ function CpuPainter.drawGradient(this: CpuPainter, list: DisplayList, op: i32): 
   local +15:13 cy: f64 (const)
   local +16:16 x: i32 (let)
   local +17:15 cx: f64 (const)
-  callee +18:9 CpuPainter.between -> @nish.CpuPainter.between
-  callee +19:9 CpuPainter.blend -> @nish.CpuPainter.blend
-  callee +19:26 Round.coverage -> @nish.Round.coverage
-  callee +19:51 CpuPainter.through -> @nish.CpuPainter.through
+  local +18:15 k: f64 (const)
+  callee +18:19 Round.coverage -> @nish.Round.coverage
+  callee +18:44 CpuPainter.through -> @nish.CpuPainter.through
+  callee +20:11 CpuPainter.between -> @nish.CpuPainter.between
+  callee +21:11 CpuPainter.blend -> @nish.CpuPainter.blend
 function CpuPainter.between(this: CpuPainter, list: DisplayList, op: i32, count: i32, t: f64): void -> @nish.CpuPainter.between [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -1489,7 +1503,7 @@ function CpuPainter.drawImage(this: CpuPainter, list: DisplayList, op: i32): voi
   sharedWrite: via nish.Round.load
   escaping: op
   calls: nish.CpuPainter.blend nish.CpuPainter.box nish.CpuPainter.sample nish.CpuPainter.through nish.DisplayList.num nish.DisplayList.picture nish.Round.coverage nish.Round.isEmpty nish.Round.load nish.held
-  pointer this: size=152 writesThrough=true captured=false passedTo=nish.CpuPainter.box#0 nish.CpuPainter.sample#0 nish.CpuPainter.blend#0 nish.CpuPainter.through#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.CpuPainter.box#0 nish.CpuPainter.through#0 nish.CpuPainter.sample#0 nish.CpuPainter.blend#0
   pointer list: size=48 writesThrough=false captured=false passedTo=nish.DisplayList.picture#0 nish.Round.load#1 nish.DisplayList.num#0 nish.DisplayList.num#0
   stackSites=0 stackLocals=0
   local +0:11 outer: Round (const)
@@ -1508,12 +1522,13 @@ function CpuPainter.drawImage(this: CpuPainter, list: DisplayList, op: i32): voi
   callee +12:17 held -> @nish.held
   local +13:16 x: i32 (let)
   local +14:15 cx: f64 (const)
-  local +15:15 u: f64 (const)
-  callee +15:19 held -> @nish.held
-  callee +16:9 CpuPainter.sample -> @nish.CpuPainter.sample
-  callee +17:9 CpuPainter.blend -> @nish.CpuPainter.blend
-  callee +17:26 Round.coverage -> @nish.Round.coverage
-  callee +17:51 CpuPainter.through -> @nish.CpuPainter.through
+  local +15:15 k: f64 (const)
+  callee +15:19 Round.coverage -> @nish.Round.coverage
+  callee +15:44 CpuPainter.through -> @nish.CpuPainter.through
+  local +17:17 u: f64 (const)
+  callee +17:21 held -> @nish.held
+  callee +18:11 CpuPainter.sample -> @nish.CpuPainter.sample
+  callee +19:11 CpuPainter.blend -> @nish.CpuPainter.blend
 function CpuPainter.sample(this: CpuPainter, pixels: u32[], width: i32, u: f64, v: f64): void -> @nish.CpuPainter.sample [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4087,31 +4102,30 @@ const CLEAR: f64 = 0
 const SOLID: f64 = 1
 const FONT_HIGH: f64 = 8
 const FONT_WIDE: f64 = 6
-struct Paint (class) size=160 align=8 exported
+struct Paint (class) size=152 align=8 exported
   field ui: Ui index=0 offset=0 readonly
   field list: DisplayList index=1 offset=8 initialized
   field backdrop: i32 index=2 offset=16 initialized
   field damageCount: i32 index=3 offset=20 initialized
   field spanCount: i32 index=4 offset=24 initialized
-  field spare: DisplayList index=5 offset=32 initialized
-  field damage: i32[] index=6 offset=40 readonly initialized
-  field spans: i32[] index=7 offset=48 readonly initialized
-  field ranges: i32[] index=8 offset=56 readonly initialized
-  field looks: f64[] index=9 offset=64 readonly initialized
-  field stack: UiNode | null[] index=10 offset=72 readonly initialized
-  field box: Shape index=11 offset=80 readonly initialized
-  field frames: f64 index=12 offset=88 initialized
-  field scale: f64 index=13 offset=96 initialized
-  field left: f64 index=14 offset=104 initialized
-  field top: f64 index=15 offset=112 initialized
-  field right: f64 index=16 offset=120 initialized
-  field bottom: f64 index=17 offset=128 initialized
-  field width: i32 index=18 offset=136 initialized
-  field height: i32 index=19 offset=140 initialized
-  field behind: i32 index=20 offset=144 initialized
-  field wasted: i32 index=21 offset=148 initialized
-  field wastedBytes: i32 index=22 offset=152 initialized
-  field made: boolean index=23 offset=156 initialized
+  field wasted: i32 index=5 offset=28 initialized
+  field spare: DisplayList index=6 offset=32 initialized
+  field damage: i32[] index=7 offset=40 readonly initialized
+  field spans: i32[] index=8 offset=48 readonly initialized
+  field ranges: i32[] index=9 offset=56 readonly initialized
+  field looks: f64[] index=10 offset=64 readonly initialized
+  field stack: UiNode | null[] index=11 offset=72 readonly initialized
+  field box: Shape index=12 offset=80 readonly initialized
+  field frames: f64 index=13 offset=88 initialized
+  field scale: f64 index=14 offset=96 initialized
+  field left: f64 index=15 offset=104 initialized
+  field top: f64 index=16 offset=112 initialized
+  field right: f64 index=17 offset=120 initialized
+  field bottom: f64 index=18 offset=128 initialized
+  field width: i32 index=19 offset=136 initialized
+  field height: i32 index=20 offset=140 initialized
+  field behind: i32 index=21 offset=144 initialized
+  field wastedBytes: i32 index=22 offset=148 initialized
   constructor -> @nish.Paint.constructor
   method update -> @nish.Paint.update
   method damageLeft -> @nish.Paint.damageLeft
@@ -4130,6 +4144,7 @@ struct Paint (class) size=160 align=8 exported
   method hurt -> @nish.Paint.hurt
   method hurtNode -> @nish.Paint.hurtNode
   method hurtTree -> @nish.Paint.hurtTree
+  method begin -> @nish.Paint.begin
   method restart -> @nish.Paint.restart
   method reserve -> @nish.Paint.reserve
   method keep -> @nish.Paint.keep
@@ -4194,7 +4209,7 @@ function Paint.constructor(this: Paint, ui: Ui): void -> @nish.Paint.constructor
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: ui
   calls: nish_alloc_struct
-  pointer this: size=160 writesThrough=true captured=false
+  pointer this: size=152 writesThrough=true captured=false
   pointer ui: size=96 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Paint.update(this: Paint, width: i32, height: i32): void -> @nish.Paint.update [exported method]
@@ -4202,51 +4217,51 @@ function Paint.update(this: Paint, width: i32, height: i32): void -> @nish.Paint
   sharedWrite: +0:5
   escaping: height width
   calls: nish.Paint.pack nish.Paint.renew nish.Paint.restart nish.Paint.whole nish.less
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.whole#0 nish.Paint.restart#0 nish.Paint.renew#0 nish.Paint.renew#0 nish.Paint.pack#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.whole#0 nish.Paint.restart#0 nish.Paint.renew#0 nish.Paint.renew#0 nish.Paint.pack#0
   stackSites=0 stackLocals=0
-  local -10:11 ui: Ui (const)
-  local -9:11 frames: f64 (const)
-  local -9:21 laidOut: UiNode[] (const)
-  local -9:30 painted: UiNode[] (const)
-  local -8:11 isSame: boolean (const)
+  local -9:11 ui: Ui (const)
+  local -8:11 frames: f64 (const)
+  local -8:21 laidOut: UiNode[] (const)
+  local -8:30 painted: UiNode[] (const)
+  local -7:11 isSame: boolean (const)
   local -2:11 isNext: boolean (const)
   local -1:11 isSeen: boolean (const)
-  callee +11:7 Paint.whole -> @nish.Paint.whole
-  callee +12:7 Paint.restart -> @nish.Paint.restart
-  local +15:16 n: UiNode (const)
-  callee +16:7 Paint.renew -> @nish.Paint.renew
-  local +18:16 n: UiNode (const)
-  callee +19:7 Paint.renew -> @nish.Paint.renew
-  local +21:11 list: DisplayList (const)
-  callee +23:45 less -> @nish.less
-  callee +24:61 less -> @nish.less
-  callee +26:7 Paint.pack -> @nish.Paint.pack
+  callee +10:7 Paint.whole -> @nish.Paint.whole
+  callee +11:7 Paint.restart -> @nish.Paint.restart
+  local +14:16 n: UiNode (const)
+  callee +15:7 Paint.renew -> @nish.Paint.renew
+  local +17:16 n: UiNode (const)
+  callee +18:7 Paint.renew -> @nish.Paint.renew
+  local +20:11 list: DisplayList (const)
+  callee +22:45 less -> @nish.less
+  callee +23:61 less -> @nish.less
+  callee +25:7 Paint.pack -> @nish.Paint.pack
 function Paint.damageLeft(this: Paint, i: i32): i32 -> @nish.Paint.damageLeft [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.Paint.side
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Paint.side#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=nish.Paint.side#0
   stackSites=0 stackLocals=0
   callee +0:12 Paint.side -> @nish.Paint.side
 function Paint.damageTop(this: Paint, i: i32): i32 -> @nish.Paint.damageTop [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.Paint.side
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Paint.side#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=nish.Paint.side#0
   stackSites=0 stackLocals=0
   callee +0:12 Paint.side -> @nish.Paint.side
 function Paint.damageRight(this: Paint, i: i32): i32 -> @nish.Paint.damageRight [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.Paint.side
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Paint.side#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=nish.Paint.side#0
   stackSites=0 stackLocals=0
   callee +0:12 Paint.side -> @nish.Paint.side
 function Paint.damageBottom(this: Paint, i: i32): i32 -> @nish.Paint.damageBottom [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
   calls: nish.Paint.side
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Paint.side#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=nish.Paint.side#0
   stackSites=0 stackLocals=0
   callee +0:12 Paint.side -> @nish.Paint.side
 function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported method]
@@ -4254,7 +4269,7 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   sharedWrite: +0:5
   escaping: i
   calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish.getLength nish_array_grow
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
   stackSites=0 stackLocals=0
   local -5:11 stack: UiNode | null[] (const)
   local -5:20 looks: f64[] (const)
@@ -4291,26 +4306,26 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
 function Paint.spanStart(this: Paint, k: i32): i32 -> @nish.Paint.spanStart [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.get
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:55 get -> @nish.get
 function Paint.spanLength(this: Paint, k: i32): i32 -> @nish.Paint.spanLength [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.get
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:55 get -> @nish.get
 function Paint.side(this: Paint, i: i32, which: i32): i32 -> @nish.Paint.side [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.get
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:9 get -> @nish.get
 function Paint.word(this: Paint, id: i32, what: i32): i32 -> @nish.Paint.word [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id what
   calls: nish._________std_ui_paint$.cell nish.get
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 get -> @nish.get
   callee +0:29 cell -> @nish._________std_ui_paint$.cell
@@ -4319,14 +4334,14 @@ function Paint.setWord(this: Paint, id: i32, what: i32, v: i32): void -> @nish.P
   sharedWrite: via nish.set
   escaping: id v what
   calls: nish._________std_ui_paint$.cell nish.set
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 set -> @nish.set
   callee +0:22 cell -> @nish._________std_ui_paint$.cell
 function Paint.unstack(this: Paint): UiNode | null -> @nish.Paint.unstack [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -4:11 stack: UiNode | null[] (const)
   local -3:11 at: i32 (const)
@@ -4336,7 +4351,7 @@ function Paint.span(this: Paint, start: i32, count: i32): void -> @nish.Paint.sp
   sharedWrite: +0:7
   escaping: count start
   calls: nish._________std_ui_paint$.plus nish.get nish.set nish_array_grow
-  pointer this: size=160 writesThrough=true captured=false
+  pointer this: size=152 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -17:11 spans: i32[] (const)
   local -16:11 at: i32 (const)
@@ -4353,14 +4368,14 @@ function Paint.whole(this: Paint): void -> @nish.Paint.whole [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Paint.hurt
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.hurt#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.hurt#0
   stackSites=0 stackLocals=0
   callee +1:5 Paint.hurt -> @nish.Paint.hurt
 function Paint.hurt(this: Paint, x0: f64, y0: f64, x1: f64, y1: f64): void -> @nish.Paint.hurt [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Paint.side nish.Paint.whole nish.higher nish.less nish.lower nish.set nish.within nish_array_grow nish_ceil nish_floor
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.whole#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.whole#0
   stackSites=0 stackLocals=0
   local -26:11 damage: i32[] (const)
   local -25:9 left: i32 (let)
@@ -4405,7 +4420,7 @@ function Paint.hurtNode(this: Paint, id: i32): void -> @nish.Paint.hurtNode [exp
   sharedWrite: via nish.Paint.hurt
   escaping: id
   calls: nish.Paint.hurt nish._________std_ui_paint$.cell nish.getLength
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.hurt#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.hurt#0
   stackSites=0 stackLocals=0
   local +0:11 looks: f64[] (const)
   callee +1:5 Paint.hurt -> @nish.Paint.hurt
@@ -4422,7 +4437,7 @@ function Paint.hurtTree(this: Paint, top: UiNode): void -> @nish.Paint.hurtTree 
   sharedWrite: +0:5
   escaping: top
   calls: nish.Paint.hurtNode nish.Paint.unstack nish_array_grow
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.hurtNode#0 nish.Paint.unstack#0 nish.Paint.hurtNode#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.hurtNode#0 nish.Paint.unstack#0 nish.Paint.hurtNode#0
   pointer top: size=128 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -2:11 stack: UiNode | null[] (const)
@@ -4431,15 +4446,23 @@ function Paint.hurtTree(this: Paint, top: UiNode): void -> @nish.Paint.hurtTree 
   callee +2:17 Paint.unstack -> @nish.Paint.unstack
   local +4:20 child: UiNode (const)
   callee +5:11 Paint.hurtNode -> @nish.Paint.hurtNode
-function Paint.restart(this: Paint): void -> @nish.Paint.restart [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+function Paint.begin(this: Paint, list: DisplayList): void -> @nish.Paint.begin [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.DisplayList.clear nish.DisplayList.popOpacity nish.Paint.build nish.Paint.keep nish.Paint.reserve
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.reserve#0 nish.Paint.build#0 nish.Paint.keep#0
+  calls: nish.DisplayList.clear nish.DisplayList.popOpacity
+  pointer this: size=152 writesThrough=true captured=false
+  pointer list: size=48 writesThrough=true captured=false passedTo=nish.DisplayList.clear#0 nish.DisplayList.popOpacity#0
   stackSites=0 stackLocals=0
-  local -3:11 list: DisplayList (const)
   callee -2:5 DisplayList.clear -> @nish.DisplayList.clear
   callee -1:5 DisplayList.popOpacity -> @nish.DisplayList.popOpacity
+function Paint.restart(this: Paint): void -> @nish.Paint.restart [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Paint.begin
+  calls: nish.Paint.begin nish.Paint.build nish.Paint.keep nish.Paint.reserve
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.begin#0 nish.Paint.reserve#0 nish.Paint.build#0 nish.Paint.keep#0
+  stackSites=0 stackLocals=0
+  local +0:11 list: DisplayList (const)
+  callee +1:5 Paint.begin -> @nish.Paint.begin
   local +2:16 n: UiNode (const)
   local +3:13 id: i32 (const)
   callee +4:7 Paint.reserve -> @nish.Paint.reserve
@@ -4451,7 +4474,7 @@ function Paint.reserve(this: Paint, id: i32): void -> @nish.Paint.reserve [expor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish_array_grow
-  pointer this: size=160 writesThrough=false captured=false
+  pointer this: size=152 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 ranges: i32[] (const)
   local -5:21 looks: f64[] (const)
@@ -4460,7 +4483,7 @@ function Paint.keep(this: Paint, n: UiNode, start: i32, byteStart: i32): void ->
   sharedWrite: via nish.Paint.setWord
   escaping: byteStart start
   calls: nish.Paint.look nish.Paint.setWord nish.less
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.look#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.look#0
   pointer n: size=128 writesThrough=false captured=false passedTo=nish.Paint.look#1
   stackSites=0 stackLocals=0
   local +0:11 id: i32 (const)
@@ -4480,7 +4503,7 @@ function Paint.look(this: Paint, n: UiNode): void -> @nish.Paint.look [exported 
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Paint.setWord
   calls: nish.Paint.setWord nish._________std_ui_paint$.cell nish.setLength
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.Paint.setWord#0
+  pointer this: size=152 writesThrough=false captured=false passedTo=nish.Paint.setWord#0
   pointer n: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 id: i32 (const)
@@ -4501,7 +4524,7 @@ function Paint.renew(this: Paint, n: UiNode): void -> @nish.Paint.renew [exporte
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.DisplayList.cut nish.DisplayList.move nish.DisplayList.same nish.Paint.build nish.Paint.hurtNode nish.Paint.hurtTree nish.Paint.keep nish.Paint.look nish.Paint.reserve nish.Paint.setWord nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.plus nish.getLength nish.less
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.reserve#0 nish.Paint.build#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.hurtNode#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.look#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.keep#0 nish.Paint.hurtTree#0 nish.Paint.hurtNode#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.reserve#0 nish.Paint.build#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.hurtNode#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.look#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.keep#0 nish.Paint.hurtTree#0 nish.Paint.hurtNode#0
   pointer n: size=128 writesThrough=true captured=true passedTo=nish.Paint.build#1 nish.Paint.look#1 nish.Paint.keep#1 nish.Paint.hurtTree#1
   stackSites=0 stackLocals=0
   local -28:11 id: i32 (const)
@@ -4547,13 +4570,12 @@ function Paint.renew(this: Paint, n: UiNode): void -> @nish.Paint.renew [exporte
 function Paint.pack(this: Paint): void -> @nish.Paint.pack [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.DisplayList.append nish.DisplayList.clear nish.DisplayList.popOpacity nish.Paint.setWord nish.Paint.word
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0
+  calls: nish.DisplayList.append nish.Paint.begin nish.Paint.setWord nish.Paint.word
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.begin#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.word#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0 nish.Paint.setWord#0
   stackSites=0 stackLocals=0
-  local -14:11 from: DisplayList (const)
-  local -14:25 to: DisplayList (const)
-  callee -13:5 DisplayList.clear -> @nish.DisplayList.clear
-  callee -12:5 DisplayList.popOpacity -> @nish.DisplayList.popOpacity
+  local -13:11 from: DisplayList (const)
+  local -13:25 to: DisplayList (const)
+  callee -12:5 Paint.begin -> @nish.Paint.begin
   local -11:16 n: UiNode (const)
   local -10:13 id: i32 (const)
   local -9:13 start: i32 (const)
@@ -4573,7 +4595,7 @@ function Paint.build(this: Paint, n: UiNode): void -> @nish.Paint.build [exporte
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: llvm.copysign.f64 nish.DisplayList.border nish.DisplayList.fill nish.DisplayList.glyph nish.DisplayList.pushOpacity nish.DisplayList.run nish.Layout.length nish.Paint.reach nish.Shape.place nish.UiNode.glyph nish.UiNode.glyphs nish.UiNode.h nish.UiNode.w nish.UiNode.x nish.UiNode.y nish._________std_ui_paint$.larger nish.opaque nish.slot nish_floor
-  pointer this: size=160 writesThrough=true captured=false passedTo=nish.Paint.reach#0 nish.Paint.reach#0 nish.Paint.reach#0
+  pointer this: size=152 writesThrough=true captured=false passedTo=nish.Paint.reach#0 nish.Paint.reach#0 nish.Paint.reach#0
   pointer n: size=128 writesThrough=false captured=false passedTo=nish.UiNode.x#0 nish.UiNode.y#0 nish.UiNode.w#0 nish.UiNode.h#0 nish.UiNode.glyphs#0 nish.UiNode.glyph#0
   stackSites=0 stackLocals=0
   local -8:11 list: DisplayList (const)
@@ -4636,7 +4658,7 @@ function Paint.reach(this: Paint, x: f64, y: f64, w: f64, h: f64): void -> @nish
   sharedWrite: +0:7
   escaping: x y
   calls: nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller
-  pointer this: size=160 writesThrough=true captured=false
+  pointer this: size=152 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +6:17 smaller -> @nish._________std_ui_paint$.smaller
   callee +7:16 smaller -> @nish._________std_ui_paint$.smaller
@@ -11928,6 +11950,43 @@ function pictures(t: Suite): void -> @pictures
   callee +5:72 CpuPainter.pixel -> @nish.CpuPainter.pixel
   callee +6:3 Suite.eqI32 -> @nish.Suite.eqI32
   callee +6:37 marked -> @marked
+function sameness(t: Suite): void -> @sameness
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.DisplayList.image
+  calls: nish.DisplayList.clear nish.DisplayList.glyphs nish.DisplayList.image nish.DisplayList.same nish.Picture.constructor nish.Shape.place nish.Suite.ok nish.opaque nish_alloc_struct
+  pointer t: size=32 writesThrough=true captured=false passedTo=nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0 nish.Suite.ok#0
+  stackSites=0 stackLocals=0
+  local +0:9 s: Shape (const)
+  local +1:9 list: DisplayList (const)
+  local +2:9 none: u32[] (const)
+  local +3:9 first: Picture (const)
+  callee +3:17 new Picture -> @nish.Picture.constructor
+  callee +4:3 DisplayList.image -> @nish.DisplayList.image
+  callee +4:14 Shape.place -> @nish.Shape.place
+  callee +5:3 DisplayList.image -> @nish.DisplayList.image
+  callee +6:3 DisplayList.image -> @nish.DisplayList.image
+  callee +6:17 new Picture -> @nish.Picture.constructor
+  callee +7:3 Suite.ok -> @nish.Suite.ok
+  callee +7:50 DisplayList.same -> @nish.DisplayList.same
+  callee +8:3 Suite.ok -> @nish.Suite.ok
+  callee +8:40 DisplayList.same -> @nish.DisplayList.same
+  callee +9:3 DisplayList.clear -> @nish.DisplayList.clear
+  callee +10:3 DisplayList.glyphs -> @nish.DisplayList.glyphs
+  callee +10:24 opaque -> @nish.opaque
+  callee +11:3 DisplayList.glyphs -> @nish.DisplayList.glyphs
+  callee +11:24 opaque -> @nish.opaque
+  callee +12:3 DisplayList.glyphs -> @nish.DisplayList.glyphs
+  callee +12:24 opaque -> @nish.opaque
+  callee +13:3 DisplayList.glyphs -> @nish.DisplayList.glyphs
+  callee +13:24 opaque -> @nish.opaque
+  callee +14:3 DisplayList.glyphs -> @nish.DisplayList.glyphs
+  callee +14:24 opaque -> @nish.opaque
+  callee +15:3 DisplayList.glyphs -> @nish.DisplayList.glyphs
+  callee +15:24 opaque -> @nish.opaque
+  callee +16:3 Suite.ok -> @nish.Suite.ok
+  callee +16:72 DisplayList.same -> @nish.DisplayList.same
+  callee +17:3 Suite.ok -> @nish.Suite.ok
+  callee +17:50 DisplayList.same -> @nish.DisplayList.same
 function sizes(t: Suite): void -> @sizes
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Suite.eqI32
@@ -11970,7 +12029,7 @@ function sizes(t: Suite): void -> @sizes
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via numbers
-  calls: nish.Suite.constructor nish.Suite.done numbers pairs pictures sizes stops
+  calls: nish.Suite.constructor nish.Suite.done numbers pairs pictures sameness sizes stops
   stackSites=1 stackLocals=1
   local +0:9 t: Suite (const)
   callee +0:13 new Suite -> @nish.Suite.constructor
@@ -11978,5 +12037,6 @@ function main(): i32 -> @nish_main [exported entry]
   callee +2:3 stops -> @stops
   callee +3:3 pairs -> @pairs
   callee +4:3 pictures -> @pictures
-  callee +5:3 sizes -> @sizes
-  callee +6:10 Suite.done -> @nish.Suite.done
+  callee +5:3 sameness -> @sameness
+  callee +6:3 sizes -> @sizes
+  callee +7:10 Suite.done -> @nish.Suite.done

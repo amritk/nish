@@ -24,6 +24,10 @@ PASS  a hundred clips and opacities are kept apart
 PASS  an image with fewer pixels than its size draws nothing
 PASS  one at its own size is copied
 PASS  and nothing next to it
+PASS  two images of one picture are the same
+PASS  and of two pictures are not
+PASS  runs of the same text are the same, wherever their bytes are
+PASS  and a second run of other text is not
 PASS  a painter with no size has no pixels
 PASS  a negative size is refused
 PASS  one with no area has no pixels
@@ -32,4 +36,4 @@ PASS  the same size keeps the pixels
 PASS  and so does a refused one
 PASS  a limit is cut to the picture
 PASS  and holds what is drawn
-ui_paint_list: 34 passed, 0 failed, 0 skipped
+ui_paint_list: 38 passed, 0 failed, 0 skipped

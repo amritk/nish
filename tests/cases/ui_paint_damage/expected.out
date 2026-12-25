@@ -18,6 +18,7 @@ PASS  and a new size
 PASS  and a new scale
 PASS  which damage is measured in
 PASS  a rectangle that is not there has no size
+PASS  the first update makes the list, even of an empty black window
 PASS  eight rectangles are kept apart
 PASS  nine are the whole window
 PASS  one across three others takes them all in
@@ -31,4 +32,4 @@ PASS  a colour set while a frame is laid out is not drawn in it
 PASS  but in the next one
 PASS  where it shows
 PASS  and what is drawn after that has the whole picture
-ui_paint_damage: 33 passed, 0 failed, 0 skipped
+ui_paint_damage: 34 passed, 0 failed, 0 skipped
