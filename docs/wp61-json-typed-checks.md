@@ -660,8 +660,9 @@ class's IR is byte-identical (§6). As built, these fields live on
 After the `OK`, three new fields on the decoder say what happened. `reset`
 clears them, and none costs anything on the path where nothing goes wrong:
 
-- `reason: i32` is the first problem's code: the code the strict decode would
-  have failed with. That is `JSON_DECODE_TYPE`, `RANGE`, `CONSTRAINT`,
+- `reason: i32` is the first problem's code. It is not always the code the
+  strict decode fails with: as built, `"7.5"` for an `i32` is `RANGE` here and
+  `TYPE` there. It is `JSON_DECODE_TYPE`, `RANGE`, `CONSTRAINT`,
   `MISSING`, `DUPLICATE` or `TAG` for a value-level problem, and a
   `JSON_TOK_ERR_*` code or `JSON_DECODE_MAP_LIMIT` for a stop. It is
   `JSON_DECODE_OK` when the body needed no conversion and no default.
@@ -1006,7 +1007,7 @@ the miss is a repair.
 `bench/instructions.json` holds 158,431,891 instructions for `std-json-typed`,
 and CI on `main` counts 151,237,045, which is 4.5% fewer. The gate fails a row
 only when it goes more than 0.1% above its baseline. So the unconstrained decode
-can get about 4.8% slower with CI green, and the row does not yet do what
+can get about 4.9% slower with CI green, and the row does not yet do what
 the plan wants of it. S3 leaves the baseline alone, because its plan moves no
 existing row. Recording it again is a separate change.
 

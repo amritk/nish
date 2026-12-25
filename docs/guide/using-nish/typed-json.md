@@ -798,9 +798,12 @@ logged in the order the decode made it:
 
 - `repairAt(i)` is where the value starts, or the object's `}` for a missing
   key;
-- `repairCode(i)` is the code a strict decode would have failed with, or
-  `JSON_DECODE_RANGE` for an `f64` past the double range, which a strict decode
-  accepts;
+- `repairCode(i)` says what was wrong, as one of the [codes](#error-codes)
+  below. `JSON_DECODE_RANGE` is a number the field cannot hold, whether it was
+  written as a number or in a string (`7.5` or `"7.5"` for an `i32`, `1e999` or
+  `"1e999"` for an `f64`), or a whole number an integer field took although it
+  was written like `7.0`. A string that did convert is `JSON_DECODE_TYPE`. The
+  code is not always the one a strict decode of the same text gives;
 - `repairKeyword(i)` is the constraint's `JSON_KEYWORD_*`, otherwise 0;
 - `repairAction(i)` is `JSON_REPAIR_CONVERTED`, `JSON_REPAIR_DEFAULTED` or
   `JSON_REPAIR_DROPPED`.
@@ -813,7 +816,10 @@ body cut short; every field after that point takes its default. A stop is not
 a repair, so `repairCount` can be 0 for a body that is not JSON at all.
 `reason` and `errorAt` name the first problem of either kind: test
 `d.reason === 0` to know that the whole body was read and nothing in it was
-repaired. An unknown key sets none of them.
+repaired. A skipped unknown key sets none of them. One that a
+[`rest`](#keeping-unknown-keys-rest) field keeps can: given twice, it is a
+repair with `JSON_DECODE_DUPLICATE`, and past `maxMapKeys` it stops the reading
+with `JSON_DECODE_MAP_LIMIT`.
 
 A field's default is its initializer, so the compiler refuses a scalar,
 `string` or enum field of a `coerce` class that has none (NL2902). A class
@@ -863,7 +869,7 @@ starts both again.
 | Code | Value | What raises it | `errorAt` |
 | --- | --- | --- | --- |
 | `JSON_DECODE_OK` | 0 | nothing: the value was read whole | -1 |
-| `JSON_DECODE_TYPE` | -20 | a value of the wrong JSON type, `null` for a field that is not `\| null`, a top-level value that is not an object (for a union [told apart by JSON kind](#values-told-apart-by-their-json-kind), one of a kind no variant takes), or a string or whole number that is none of an enum's members | the value |
+| `JSON_DECODE_TYPE` | -20 | a value of the wrong JSON type, `null` for a field that is not `\| null`, a top-level value that is not an object (for a union [told apart by JSON kind](#values-told-apart-by-their-json-kind), one of a kind no variant takes; for a class with `unwrap` decoded by itself, one that is not the value it unwraps), or a string or whole number that is none of an enum's members | the value |
 | `JSON_DECODE_RANGE` | -21 | a number an integer or numeric enum field cannot hold: a fraction, an exponent, or one outside its range (for a `u64`, any with a minus sign, `-0` included) | the number |
 | `JSON_DECODE_UNKNOWN` | -22 | a key the class has no field for, when `d.ignoreUnknown` is `false` or the class says `unknown: "error"`; never for a class with `unknown: "ignore"` or a [`rest`](#keeping-unknown-keys-rest) field | the key |
 | `JSON_DECODE_DUPLICATE` | -23 | a key given twice, in an object or a `Map`; a skipped key, and the keys inside a `JsonRaw`, are not checked | the second key |
@@ -884,7 +890,10 @@ Text that is not JSON, or that is past `maxDepth`, `maxStringBytes`,
 `maxNumberBytes` or `maxTotalBytes`, gives the tokenizer's own code instead, one
 of the `JSON_TOK_ERR_*` constants
 [`nish/json-tokenizer`](standard-library.md#nishjson-tokenizer) exports, from
--1 to -13:
+-1 to -13. A decode stops at the first problem it meets, so text that is not
+JSON can still answer one of the codes above: `{"n":"x",}` read into a class
+whose `n` is an `i32` is `JSON_DECODE_TYPE`, for the string that comes before
+the stray comma. The tokenizer's codes are:
 
 | Code | Value | What raises it |
 | --- | --- | --- |
@@ -912,8 +921,9 @@ A [`coerce`](#taking-what-can-be-read-coerce) decode answers
 - `JSON_DECODE_MAP_LIMIT`, every `JSON_TOK_ERR_*` code, and
   `JSON_DECODE_DUPLICATE` for a key repeated in a `Map` stop the reading, so
   the code is in `d.stopped` too;
-- an unknown key is skipped, or kept by a `rest` field, so
-  `JSON_DECODE_UNKNOWN` does not appear.
+- `JSON_DECODE_UNKNOWN` does not appear, because an unknown key is skipped or
+  kept by a `rest` field. A kept one that is repeated is a repair with
+  `JSON_DECODE_DUPLICATE`, not a stop.
 
 ## The helpers behind `jsonEncode`
 

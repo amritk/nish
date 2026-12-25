@@ -1077,7 +1077,8 @@ export const benchSections = async () => {
     // Each document is sample.json with one field one step past one limit of
     // typed-constrained, so both sides must refuse it for that limit and still
     // read it as typed. `atLimits` has every length and count at its limit, in
-    // characters of four UTF-8 bytes, and both sides must accept it.
+    // characters of four UTF-8 bytes, and a second performance whose venueCode is
+    // as short as its minLength allows, and both sides must accept it.
     const sampleText = fs.readFileSync(path.join(dir, "sample.json"), "utf8")
     const times = (n, item) => Array.from({ length: n }, () => item)
     const price = { amount: 1, audienceSubCategoryId: 1, seatCategoryId: 1 }
@@ -1106,13 +1107,13 @@ export const benchSections = async () => {
     fs.mkdirSync(limitsDir, { recursive: true })
     const limitDocument = (name, change) => {
       const doc = JSON.parse(sampleText)
-      change(doc.performances[0])
+      change(doc.performances[0], doc.performances[1])
       const file = path.join(limitsDir, `${name.replaceAll(" ", "-")}.json`)
       fs.writeFileSync(file, JSON.stringify(doc))
       return file
     }
     const overFiles = overLimits.map(([name, change]) => [name, limitDocument(name, change)])
-    const atLimits = limitDocument("at every limit", (p) => {
+    const atLimits = limitDocument("at every limit", (p, second) => {
       p.prices = times(64, { amount: 0, audienceSubCategoryId: 0, seatCategoryId: 0 })
       p.seatCategories = times(64, seats)
       p.seatCategories[0] = {
@@ -1122,6 +1123,7 @@ export const benchSections = async () => {
       p.eventId = p.id = p.start = 0
       p.logo = p.name = p.seatMapImage = "\u{1f3ad}".repeat(256)
       p.venueCode = "\u{1f3ad}".repeat(64)
+      second.venueCode = "a"
     })
     // The limits a side does not hold, and what it answered. `run` is one
     // iteration of a workload, with no byte of the document changed.
@@ -1150,6 +1152,38 @@ export const benchSections = async () => {
       looseInJs.length === 0,
       looseInJs.join("\n")
     )
+    // coerce.json spells its booleans "true" and "false" only. This page has
+    // the numeric spellings, and must read as the same page spelled in words.
+    // Every flag defaults to false, so only a lost "1" or 1 changes the sum.
+    const flagsDocument = (name, spell) => {
+      const page = JSON.parse(coerceDocument())
+      page.users.forEach((user, i) => {
+        user.admin = spell(i % 2 === 0, i)
+        user.verified = spell(i % 3 === 0, i + 1)
+      })
+      const file = path.join(buildDir, "json-compare", `${name}.json`)
+      fs.writeFileSync(file, JSON.stringify(page))
+      return file
+    }
+    const inWords = flagsDocument("flags-in-words", (flag) => String(flag))
+    const inDigits = flagsDocument("flags-in-digits", (flag, i) =>
+      i % 4 < 2 ? String(Number(flag)) : Number(flag)
+    )
+    const coerced = (command, args, file) => {
+      const run = spawnSync(command, [...args, "coerce", file, "1", "-1"], {
+        encoding: "utf8",
+        timeout: 60_000,
+      })
+      return run.status === 0 ? run.stdout.split("\n")[0] : `exit ${run.status}: ${run.stderr}`
+    }
+    const jsBench = [path.join(dir, "js-bench.mjs")]
+    const flagsWant = coerced(process.execPath, jsBench, inWords)
+    const flagsGot = coerced(process.execPath, jsBench, inDigits)
+    check(
+      "json-compare: js-bench.mjs coerce reads a boolean spelled 1 or 0 as it reads one spelled in words",
+      flagsWant.startsWith("coerce ") && flagsGot === flagsWant,
+      `${flagsGot}\nexpected ${flagsWant}`
+    )
     const exe = path.join(buildDir, "json-compare", "main")
     if (HAS_CLANG) {
       const built = spawnNish(
@@ -1168,6 +1202,12 @@ export const benchSections = async () => {
           run === null ? `${built.stdout}${built.stderr}` : `${run.stdout}${run.stderr}\nexpected ${want}`
         )
       }
+      const flagsInNish = built.status === 0 ? coerced(exe, [], inDigits) : "main.ts did not build"
+      check(
+        "json-compare: main.ts coerce reads a boolean spelled 1 or 0 as js-bench.mjs does",
+        flagsInNish === flagsWant,
+        `${flagsInNish}\nexpected ${flagsWant}`
+      )
       const looseInNish =
         built.status === 0
           ? looseLimits(
