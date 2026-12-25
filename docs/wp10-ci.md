@@ -966,7 +966,8 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   them to 139 and 155 s in two runs of one pull request. Shard 1 of the second,
   51438772599, was cancelled at its 25 minutes with no check failed. They are a
   `tail` group now (`uiPrograms`), priced by hand at 150 s from those two logs.
-  The `ui_paint_*` programs came later and are in the group too, not priced yet.
+  The `ui_paint_*`, `ui_atlas_*`, `ui_text_*` and `font_*` programs came later and are in
+  the group too, not priced yet.
   `shardOne` stays at 594 s until the next refit, though it still counts the
   `std/ui` programs its three runs had, so shard 1 is dealt less than its even
   share rather than more.

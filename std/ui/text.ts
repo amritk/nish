@@ -59,7 +59,8 @@ const FRAMES: i32 = 1000000000
 
 // Where a line stops growing, in units of the font: far wider than any screen.
 const WIDEST: i32 = 1000000000
-// More than a glyph can move the next one, either way.
+// More than one number of a font can move a glyph, either way. Only the kerning of a font
+// with several tables that name the same pair adds up to more, and it is then left out.
 const FARTHEST: i32 = 65536
 // Lower than a font can go under its baseline.
 const DEEPEST: i32 = -65536
@@ -225,7 +226,9 @@ export class TextLines {
    *
    * @param face - the font.
    * @param text - the text, in UTF-8. A byte that is no part of a code point shows as
-   *   U+FFFD. A control character counts as a space, and a line feed ends a line.
+   *   U+FFFD. A line feed ends a line, and any other control character under U+0020
+   *   counts as a space. A space at the start of a line stays there, so a word that
+   *   does not fit after it goes to the next line and leaves that one empty.
    */
   read(face: Face, text: string): void {
     this.open(face)
@@ -402,7 +405,7 @@ export class TextLines {
       return
     }
     const font = face.font
-    // A control character is as wide as a space.
+    // A control character under U+0020 is as wide as a space.
     const glyph = code === LINE_FEED ? NO_GLYPH : font.glyphOf(code < SPACE ? SPACE : code)
     const last = toI32(glyphs.length) - 1
     const before = last >= 0 ? glyphs[last] : NO_GLYPH

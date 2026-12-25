@@ -144,14 +144,25 @@ const full = (t: Suite, atlas: GlyphAtlas): void => {
   const font = atlas.font
   atlas.reset(400)
   let last: i32 = 0
-  let held: i32 = 0
+  let refused: i32 = 0
+  const held: i32[] = []
   atlas.frame = 7
   for (let code: i32 = 65; code < 91 && last >= 0; code++) {
     last = atlas.find(font.glyphOf(code), 0)
-    held += last >= 0 ? 1 : 0
+    if (last >= 0) {
+      held.push(last)
+    } else {
+      refused = code
+    }
   }
   t.eqI32('a frame that needs more than fits is told', last, -1)
-  t.eqBool('after what does', held > 8, true)
+  // A to N fill the shelves there are, all in this frame.
+  t.eqI32('by the first letter there is no room for, an O', refused, 79)
+  let whole: i32 = 0
+  for (let i: i32 = 0; i < toI32(held.length); i++) {
+    whole += isThere(atlas, font.glyphOf(65 + i), 0, held[i]) ? 1 : 0
+  }
+  t.eqI32('and each glyph in front of it is where it was', whole, 14)
   t.eqBool('and the glyph is in `drawn`', atlas.drawn.width > 100, true)
   atlas.frame = 8
   t.eqBool('the next frame has room', atlas.find(font.glyphOf(90), 0) >= 0, true)

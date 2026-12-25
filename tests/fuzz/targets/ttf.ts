@@ -6,9 +6,10 @@
 // The whole input is one font file, with no framing: a seed is a font. A font that
 // is read is held to what the reader promises, for a few characters, the first and
 // last glyphs and the pairs of them: every glyph a character has is one of the
-// font's, a metric is inside its 16 bits, an outline's contours rise to its last
-// point, reading a glyph a second time gives the same outline, and a bitmap is
-// inside its caps with every pixel readable.
+// font's, an advance is inside its 16 bits, a pair is kerned by no more than the sum of
+// the tables that are read, an outline's contours rise to its last point, reading a glyph
+// a second time gives the same outline, and a bitmap is inside its caps with every pixel
+// readable.
 import { Font, Outline, FONT_MAX_POINTS, parseFont } from "nish/font/ttf"
 import { Coverage, COVERAGE_MAX_SIDE, coverGlyph } from "nish/font/raster"
 
@@ -17,6 +18,10 @@ import { Coverage, COVERAGE_MAX_SIDE, coverGlyph } from "nish/font/raster"
 const CODES: readonly i32[] = [65, 86, 102, 103, 233, 8230, 65536, 1114111, 0, -1]
 // Pixels an em, which is the size small fonts are read at.
 const SIZE: f64 = 24
+// The least and the most that 256 numbers of 16 bits add up to: a pair is looked up in
+// that many tables, and each that has it adds its own.
+const KERN_LEAST: i32 = -8388608
+const KERN_MOST: i32 = 8388352
 // The pixels an input is drawn for.
 const PIXELS: i32 = 8388608
 
@@ -121,8 +126,8 @@ export const fuzzOne = (data: u8[]): void => {
   let pixels: i32 = PIXELS
   for (const glyph of glyphs) {
     const kern = font.kern(before, glyph)
-    if (kern < -32768 || kern > 32767) {
-      panic("ttf: a kerning outside 16 bits")
+    if (kern < KERN_LEAST || kern > KERN_MOST) {
+      panic("ttf: a kerning over what its tables add up to")
     }
     pixels -= probe(font, glyph, out, again, bitmap)
     if (pixels < 0) {

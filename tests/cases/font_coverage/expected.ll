@@ -36,12 +36,14 @@
 @.str.25 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" edges: \00" }, align 8
 @.str.26 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
 @.str.27 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
-@.str.28 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"tests/fonts/roboto-subset.ttf\00" }, align 8
-@.str.29 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"tests/fonts/roboto-subset.ttf is not there\00" }, align 8
-@.str.30 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ag&@\00" }, align 8
-@.str.31 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" at 14\00" }, align 8
-@.str.32 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"R at 12 and \00" }, align 8
-@.str.33 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c" quarters\00" }, align 8
+@.str.28 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"two bars a pixel apart\00" }, align 8
+@.str.29 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"an arm on a stem\00" }, align 8
+@.str.30 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"tests/fonts/roboto-subset.ttf\00" }, align 8
+@.str.31 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"tests/fonts/roboto-subset.ttf is not there\00" }, align 8
+@.str.32 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"ag&@\00" }, align 8
+@.str.33 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c" at 14\00" }, align 8
+@.str.34 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"R at 12 and \00" }, align 8
+@.str.35 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c" quarters\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
@@ -98,8 +100,10 @@ declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare noundef i32 @nish_read_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array** noundef nonnull nocapture writeonly) #0
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
 declare void @nish_panic_slice(i64 noundef, i64 noundef, i64 noundef) #5
+declare extern_weak void @nish_panic_overflow(i32 noundef) #5
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #6
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #6 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #7 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -799,6 +803,184 @@ for.end:
   ret void
 }
 
+define internal void @box(%struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture %out, double noundef %left, double noundef %bottom, double noundef %right, double noundef %top) #0 {
+entry:
+  %at.addr = alloca i32, align 4
+  %i.addr = alloca i32, align 4
+  %0 = getelementptr inbounds %struct.Outline, %struct.Outline* %out, i32 0, i32 0
+  %1 = load i32, i32* %0, align 4, !tbaa !24
+  store i32 %1, i32* %at.addr, align 4
+  store i32 0, i32* %i.addr, align 4
+  br label %for.cond
+
+for.cond:
+  %2 = load i32, i32* %i.addr, align 4
+  %3 = icmp slt i32 %2, 4
+  br i1 %3, label %for.body, label %for.end
+
+for.body:
+  call void @nish.Outline.point(%struct.Outline* %out, i32 1)
+  br label %for.inc
+
+for.inc:
+  %4 = load i32, i32* %i.addr, align 4
+  %5 = add nsw i32 %4, 1
+  store i32 %5, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  %6 = load i32, i32* %at.addr, align 4
+  call void @nish.Outline.place(%struct.Outline* %out, i32 %6, double %left, double %bottom)
+  %7 = load i32, i32* %at.addr, align 4
+  %8 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %7, i32 1)
+  %9 = extractvalue { i32, i1 } %8, 0
+  %10 = extractvalue { i32, i1 } %8, 1
+  br i1 %10, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  call void @nish.Outline.place(%struct.Outline* %out, i32 %9, double %left, double %top)
+  %11 = load i32, i32* %at.addr, align 4
+  %12 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %11, i32 2)
+  %13 = extractvalue { i32, i1 } %12, 0
+  %14 = extractvalue { i32, i1 } %12, 1
+  br i1 %14, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  call void @nish.Outline.place(%struct.Outline* %out, i32 %13, double %right, double %top)
+  %15 = load i32, i32* %at.addr, align 4
+  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %15, i32 3)
+  %17 = extractvalue { i32, i1 } %16, 0
+  %18 = extractvalue { i32, i1 } %16, 1
+  br i1 %18, label %ovf.fail, label %ovf.ok.2
+
+ovf.ok.2:
+  call void @nish.Outline.place(%struct.Outline* %out, i32 %17, double %right, double %bottom)
+  %19 = load i32, i32* %at.addr, align 4
+  %20 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %19, i32 4)
+  %21 = extractvalue { i32, i1 } %20, 0
+  %22 = extractvalue { i32, i1 } %20, 1
+  br i1 %22, label %ovf.fail, label %ovf.ok.3
+
+ovf.ok.3:
+  call void @nish.Outline.close(%struct.Outline* %out, i32 %21)
+  ret void
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+define internal void @columns() #0 {
+entry:
+  %out.addr = alloca %struct.Outline*, align 8
+  %c.addr = alloca %struct.Coverage*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = call i8* @nish_alloc_struct(i64 48)
+  %1 = bitcast i8* %0 to %struct.Outline*
+  %2 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 0
+  store i32 0, i32* %2, align 4, !tbaa !24
+  %3 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 1
+  store i32 0, i32* %3, align 4, !tbaa !25
+  %4 = call i8* @nish_alloc_struct(i64 24)
+  %5 = bitcast i8* %4 to %struct.nish_array*
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 0
+  store i64 0, i64* %6, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 1
+  store i64 0, i64* %7, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %5, i64 0, i32 2
+  store i8* null, i8** %8, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %9 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 2
+  store %struct.nish_array* %5, %struct.nish_array** %9, align 8, !tbaa !26
+  %10 = call i8* @nish_alloc_struct(i64 24)
+  %11 = bitcast i8* %10 to %struct.nish_array*
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
+  store i64 0, i64* %12, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 1
+  store i64 0, i64* %13, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 2
+  store i8* null, i8** %14, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %15 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 3
+  store %struct.nish_array* %11, %struct.nish_array** %15, align 8, !tbaa !27
+  %16 = call i8* @nish_alloc_struct(i64 24)
+  %17 = bitcast i8* %16 to %struct.nish_array*
+  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 0
+  store i64 0, i64* %18, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 1
+  store i64 0, i64* %19, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 2
+  store i8* null, i8** %20, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %21 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 4
+  store %struct.nish_array* %17, %struct.nish_array** %21, align 8, !tbaa !28
+  %22 = call i8* @nish_alloc_struct(i64 24)
+  %23 = bitcast i8* %22 to %struct.nish_array*
+  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
+  store i64 0, i64* %24, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 1
+  store i64 0, i64* %25, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
+  store i8* null, i8** %26, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %27 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 5
+  store %struct.nish_array* %23, %struct.nish_array** %27, align 8, !tbaa !29
+  %28 = getelementptr inbounds %struct.Outline, %struct.Outline* %1, i32 0, i32 6
+  store i32 0, i32* %28, align 4, !tbaa !30
+  store %struct.Outline* %1, %struct.Outline** %out.addr, align 8
+  %29 = call i8* @nish_alloc_struct(i64 40)
+  %30 = bitcast i8* %29 to %struct.Coverage*
+  %31 = call i8* @nish_alloc_struct(i64 24)
+  %32 = bitcast i8* %31 to %struct.nish_array*
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 0
+  store i64 0, i64* %33, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 1
+  store i64 0, i64* %34, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 2
+  store i8* null, i8** %35, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %36 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 0
+  store %struct.nish_array* %32, %struct.nish_array** %36, align 8, !tbaa !31
+  %37 = call i8* @nish_alloc_struct(i64 24)
+  %38 = bitcast i8* %37 to %struct.nish_array*
+  %39 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 0
+  store i64 0, i64* %39, align 8, !alias.scope !13, !noalias !14, !tbaa !18
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 1
+  store i64 0, i64* %40, align 8, !alias.scope !13, !noalias !14, !tbaa !19
+  %41 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %38, i64 0, i32 2
+  store i8* null, i8** %41, align 8, !alias.scope !13, !noalias !14, !tbaa !20
+  %42 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 1
+  store %struct.nish_array* %38, %struct.nish_array** %42, align 8, !tbaa !32
+  %43 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 2
+  store i32 0, i32* %43, align 4, !tbaa !8
+  %44 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 3
+  store i32 0, i32* %44, align 4, !tbaa !9
+  %45 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 4
+  store i32 0, i32* %45, align 4, !tbaa !6
+  %46 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 5
+  store i32 0, i32* %46, align 4, !tbaa !7
+  %47 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %30, i32 0, i32 6
+  store double 0x0000000000000000, double* %47, align 8, !tbaa !33
+  store %struct.Coverage* %30, %struct.Coverage** %c.addr, align 8
+  %48 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @box(%struct.Outline* %48, double 0x0000000000000000, double 0x0000000000000000, double 0x3FF0000000000000, double 0x3FF0000000000000)
+  %49 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @box(%struct.Outline* %49, double 0x4000000000000000, double 0x0000000000000000, double 0x4008000000000000, double 0x3FF0000000000000)
+  %50 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  %51 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %52 = call i1 @nish.coverGlyph(%struct.Outline* %50, double 0x3FF0000000000000, double 0x0000000000000000, %struct.Coverage* %51)
+  %53 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  call void @show(i8* bitcast ({ i64, [23 x i8] }* @.str.28 to i8*), %struct.Coverage* %53)
+  %54 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @nish.Outline.clear(%struct.Outline* %54)
+  %55 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @box(%struct.Outline* %55, double 0x0000000000000000, double 0x0000000000000000, double 0x4000000000000000, double 0x4008000000000000)
+  %56 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  call void @box(%struct.Outline* %56, double 0x4000000000000000, double 0x3FF0000000000000, double 0x4014000000000000, double 0x3FF8000000000000)
+  %57 = load %struct.Outline*, %struct.Outline** %out.addr, align 8
+  %58 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  %59 = call i1 @nish.coverGlyph(%struct.Outline* %57, double 0x3FF0000000000000, double 0x0000000000000000, %struct.Coverage* %58)
+  %60 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
+  call void @show(i8* bitcast ({ i64, [17 x i8] }* @.str.29 to i8*), %struct.Coverage* %60)
+  call void @nish_arena_release(i64 %arena.mark)
+  ret void
+}
+
 define internal noundef i32 @roboto() #0 {
 entry:
   %read.addr = alloca %struct.nish_result.arr.u8.i32*, align 8
@@ -811,7 +993,7 @@ entry:
   %i.addr = alloca i32, align 4
   %quarter.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
-  %0 = call i32 @nish_read_bytes(i8* bitcast ({ i64, [30 x i8] }* @.str.28 to i8*), %struct.nish_array** %read.out)
+  %0 = call i32 @nish_read_bytes(i8* bitcast ({ i64, [30 x i8] }* @.str.30 to i8*), %struct.nish_array** %read.out)
   %1 = load %struct.nish_array*, %struct.nish_array** %read.out, align 8
   %2 = call i8* @nish_alloc_struct(i64 24)
   %3 = bitcast i8* %2 to %struct.nish_result.arr.u8.i32*
@@ -831,7 +1013,7 @@ entry:
   br i1 %12, label %if.then, label %if.end
 
 if.then:
-  call void @nish_print(i8* bitcast ({ i64, [43 x i8] }* @.str.29 to i8*))
+  call void @nish_print(i8* bitcast ({ i64, [43 x i8] }* @.str.31 to i8*))
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
@@ -939,7 +1121,7 @@ if.end.1:
   %72 = getelementptr inbounds %struct.Coverage, %struct.Coverage* %55, i32 0, i32 6
   store double 0x0000000000000000, double* %72, align 8, !tbaa !33
   store %struct.Coverage* %55, %struct.Coverage** %c.addr, align 8
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.30 to i8*), i8** %text.addr, align 8
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.32 to i8*), i8** %text.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
 
@@ -996,7 +1178,7 @@ if.end.2:
   %112 = getelementptr inbounds i8, i8* %103, i64 8
   %113 = getelementptr inbounds i8, i8* %112, i64 %107
   %114 = call i8* @nish_str_new(i8* %113, i64 %111)
-  %115 = call i8* @nish_str_concat(i8* %114, i8* bitcast ({ i64, [7 x i8] }* @.str.31 to i8*))
+  %115 = call i8* @nish_str_concat(i8* %114, i8* bitcast ({ i64, [7 x i8] }* @.str.33 to i8*))
   %116 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
   call void @show(i8* %115, %struct.Coverage* %116)
   br label %for.inc
@@ -1046,8 +1228,8 @@ for.body.1:
   %140 = call i1 @nish.coverGlyph(%struct.Outline* %130, double %135, double %138, %struct.Coverage* %139)
   %141 = load i32, i32* %quarter.addr, align 4
   %142 = call i8* @nish_str_from_i32(i32 %141)
-  %143 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.32 to i8*), i8* %142)
-  %144 = call i8* @nish_str_concat(i8* %143, i8* bitcast ({ i64, [10 x i8] }* @.str.33 to i8*))
+  %143 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.34 to i8*), i8* %142)
+  %144 = call i8* @nish_str_concat(i8* %143, i8* bitcast ({ i64, [10 x i8] }* @.str.35 to i8*))
   %145 = load %struct.Coverage*, %struct.Coverage** %c.addr, align 8
   call void @show(i8* %144, %struct.Coverage* %145)
   br label %for.inc.1
@@ -1066,6 +1248,7 @@ for.end.1:
 define noundef i32 @nish_main() #0 {
 entry:
   call void @steps()
+  call void @columns()
   %0 = call i32 @made()
   %1 = call i32 @roboto()
   %2 = add nsw i32 %0, %1
@@ -1152,7 +1335,8 @@ attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #3 = { nounwind readonly "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
 attributes #5 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #6 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!37, !38, !39, !40, !41}
 !0 = !{!"nish TBAA"}

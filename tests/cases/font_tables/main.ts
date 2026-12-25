@@ -2,7 +2,7 @@
 // the last record, in a gap between two, or in a table of a format that is not read,
 // with bytes after each that would answer if they were taken for a record.
 import { Font, Outline, parseFont } from "nish/font/ttf"
-import { Bytes, madeGlyphs, madeHead, madeHhea, Tables } from "../font_made/make"
+import { Bytes, compositeGlyph, madeGlyphs, madeHead, madeHhea, Tables } from "../font_made/make"
 
 const COUNT: i32 = 20
 const CODES: readonly i32[] = [1, 2, 4, 9]
@@ -12,6 +12,12 @@ const words = (vs: i32[]): Bytes => new Bytes().u16s(vs)
 
 /** A character map of one segment, 2 to 4 for glyphs 3 to 5. */
 const segment = (delta: i32): Bytes => words([4, 24, 0, 2, 0, 0, 0, 4, 0, 2, delta, 0, 0, 0])
+
+/** A character map of one character, whose glyph is `delta` more. */
+const lone = (code: i32, delta: i32): Bytes => words([4, 24, 0, 2, 0, 0, 0, code, 0, code, delta, 0])
+
+/** A character map of one segment, 2 to 4, whose glyphs are listed 1 too low, 3 as missing. */
+const listed = (): Bytes => words([4, 30, 0, 2, 0, 0, 0, 4, 0, 2, 1, 2, 5, 0, 6])
 
 /** One group, 2 to 4, with a second that its count leaves out. */
 const group = (glyph: i32): Bytes =>
@@ -150,6 +156,12 @@ const kerned = (title: string, table: Bytes): void => {
 /** Every glyph from 1 to 9 is covered. */
 const allCovered = (): Bytes => words([2, 1, 1, 9, 0])
 
+/** The glyphs of 2, 3 and 4. */
+const showThree = (font: Font): string => `${font.glyphOf(2)} ${font.glyphOf(3)} ${font.glyphOf(4)}`
+
+/** A subtable of pairs of a `kern` table: how far the second glyph is from the first. */
+const kernTable = (left: i32, right: i32, by: i32): Bytes => words([0, 20, 1, 1, 0, 0, 0, left, right, by])
+
 const maps = (): void => {
   shown("past the last segment", plain(mapped([segment(1)])).file(), showCodes)
   shown("past the last group", plain(mapped([group(1)])).file(), showCodes)
@@ -157,6 +169,14 @@ const maps = (): void => {
   shown("the first of two narrow maps", plain(mapped([segment(1), segment(7)])).file(), showCodes)
   shown("a narrow map after a wide one", plain(mapped([group(7), segment(1)])).file(), showCodes)
   shown("a wide map after a narrow one", plain(mapped([segment(1), group(7)])).file(), showCodes)
+  // 40000 and 25539 are 65539, which goes around to 3.
+  shown("a glyph past 65535", plain(mapped([lone(40000, 25539)])).file(), (font: Font): string =>
+    `${font.glyphOf(40000)}`
+  )
+  shown("a listed glyph that is missing", plain(mapped([listed()])).file(), showThree)
+  // 2 is the last glyph of the font, and the others are after it.
+  shown("glyphs the font has not got", plain(mapped([segment(COUNT - 3)])).file(), showThree)
+  shown("glyphs of a wide map it has not got", plain(mapped([group(COUNT - 1)])).file(), showThree)
 }
 
 const pairs = (): void => {
@@ -175,6 +195,33 @@ const pairs = (): void => {
   }
   kerned("more covered than there are sets", one(joined([1, 0, 4, 0, 1, 0], [5, 1], [words(long), words([1, 2, 1, 4])])))
   kerned("past the last pair", one(joined([1, 0, 4, 0, 1, 0], [5, 1], [words([1, 5, 50, 7, 70]), covers(1)])))
+  // The values of a pair: x, y and the advance; x alone; and one for each of the two glyphs.
+  kerned("values in front of the advance", one(joined([1, 0, 7, 0, 1, 0], [5, 1], [words([1, 4, 1, 2, 40]), covers(1)])))
+  kerned("values with no advance", one(joined([1, 0, 1, 0, 1, 0], [5, 1], [words([2, 4, 9, 5, 9]), covers(1)])))
+  kerned(
+    "values for the second glyph",
+    one(joined([1, 0, 4, 1, 1, 0], [5, 1], [words([2, 4, 40, 1, 5, 50, 2]), covers(1)]))
+  )
+  kerned(
+    "classes with values for the second glyph",
+    one(
+      joined(
+        [2, 0, 4, 1, 0, 0, 2, 2, 11, 1, 12, 2, 21, 3, 22, 4],
+        [1, 4, 5],
+        [allCovered(), ranged(1), ranged(1)]
+      )
+    )
+  )
+  kerned(
+    "a set for each glyph of a range",
+    one(
+      joined(
+        [1, 0, 4, 0, 3, 0, 0, 0],
+        [5, 6, 7, 1],
+        [words([1, 1, 40]), words([1, 1, 50]), words([1, 1, 60]), words([2, 1, 4, 6, 0])]
+      )
+    )
+  )
   kerned("the first subtable that has the pair", gpos(["latn"], [[pair(1, 4, 40), pair(1, 4, 400), pair(1, 5, 50)]]))
   kerned("a script that is not read", gpos(["cyrl"], [[pair(1, 4, 40)]]))
   kerned("the script for the others", gpos(["DFLT"], [[pair(1, 4, 40)]]))
@@ -183,6 +230,9 @@ const pairs = (): void => {
   // One pair in a subtable that says it is a byte shorter than its header.
   const short = (): Bytes => words([0, 1, 0, 5, 1, 1, 0, 0, 0, 1, 4, 40])
   shown("a kern table that is too short", plain(mapped([segment(1)])).add("kern", short()).file(), showPairs)
+  // Subtables add up, and the sum is not held to the 16 bits of each.
+  const twice = words([0, 2]).add(kernTable(1, 4, 29768).out).add(kernTable(1, 4, 29768).out)
+  shown("two kern tables", plain(mapped([segment(1)])).add("kern", twice).file(), showPairs)
   const both = plain(mapped([segment(1)]))
     .add("kern", short())
     .add("GPOS", one(pair(1, 4, 40)))
@@ -207,6 +257,30 @@ const outlines = (): void => {
     .add("glyf", square)
     .add("hmtx", words([500, 0]))
   shown("no bearing", cut.file(), (font: Font): string => read(font, 1))
+  // The square, 100 to 500 and 0 to 400. Then point 0 of it on point 2 of one before it.
+  // Then the square 10 up and right, and those two after it: their points are numbered
+  // from the first of the two.
+  const two = compositeGlyph().u16(0x22).u16(1).u8(0).u8(0).u16(0).u16(1).u8(2).u8(0)
+  const three = compositeGlyph().u16(0x22).u16(1).u8(10).u8(10).u16(2).u16(2).u8(0).u8(0)
+  const inside = new Tables()
+    .add("head", madeHead(true))
+    .add("hhea", madeHhea(1))
+    .add("maxp", new Bytes().u32(65536).u16(4))
+    .add("cmap", mapped([segment(1)]))
+    .add(
+      "loca",
+      new Bytes()
+        .u32(0)
+        .u32(0)
+        .u32(square.size())
+        .u32(square.size() + two.size())
+        .u32(square.size() + two.size() + three.size())
+    )
+    .add("glyf", new Bytes().add(square.out).add(two.out).add(three.out))
+    .add("hmtx", words([500, 0, 0, 0, 0]))
+  shown("a point of a composite in a composite", inside.file(), (font: Font): string =>
+    `${read(font, 3)}: ${out.x(8)},${out.y(8)}`
+  )
 }
 
 export const main = (): i32 => {

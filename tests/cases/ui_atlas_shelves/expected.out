@@ -43,7 +43,8 @@ PASS  the shelf that is used is whole
 PASS  and the one after it
 PASS  a glyph that was taken out is drawn again
 PASS  a frame that needs more than fits is told
-PASS  after what does
+PASS  by the first letter there is no room for, an O
+PASS  and each glyph in front of it is where it was
 PASS  and the glyph is in `drawn`
 PASS  the next frame has room
 PASS  no shelf is high enough, and each is in use
@@ -51,4 +52,4 @@ PASS  one frame later it starts over
 PASS  with the glyph
 PASS  and all of it changed
 PASS  nothing else is there
-ui_atlas_shelves: 53 passed, 0 failed, 0 skipped
+ui_atlas_shelves: 54 passed, 0 failed, 0 skipped

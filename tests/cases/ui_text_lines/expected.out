@@ -20,7 +20,14 @@ PASS  one glyph is on a line that is too narrow for it
 PASS  a line feed ends a line
 PASS  one at the end adds no line
 PASS  a tab is a space
+PASS  a carriage return before a line feed is a space
 PASS  no room is as narrow as the longest word
+PASS  less than none is the same
+PASS  and so is what is no number
+PASS  a space in front of a word that does not fit has its own line
+PASS  a delete shows, and ends no line
+PASS  so does a control character past it
+PASS  a line stops growing at a thousand million units
 PASS  a text that fits is not cut
 PASS  the last line ends in an ellipsis
 PASS  which can be within a word
@@ -69,4 +76,4 @@ PASS  a line gap is in the height
 PASS  a line is as high as its font reaches
 PASS  a font that ends over its baseline reaches nothing under it
 PASS  one that starts under its baseline reaches nothing over it
-ui_text_lines: 71 passed, 0 failed, 0 skipped
+ui_text_lines: 78 passed, 0 failed, 0 skipped

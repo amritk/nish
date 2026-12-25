@@ -1,5 +1,11 @@
 254 edges: true 2048x2048
 256 edges: false 0x0
+two bars a pixel apart: 3x1 at 0,-1
+ff00ff
+an arm on a stem: 5x3 at 0,-3
+ffff000000
+ffff808080
+ffff000000
 4 pixels: true true: 4x4 at 2,-4
 ffffffff
 ffffffff
@@ -40,10 +46,10 @@ adffffffffffff47
 4fffffffffffe008
 0062d4f9f0b32700
 two parts: true true: 8x5 at 1,-4
-ffffffffffffffff
-ffffffffffffffff
-ffffffffffffffff
-ffffffffffffffff
+ffffffff00000000
+ffffffff00000000
+ffffffff0066cc66
+ffffffff0080ff80
 00000000001a331a
 nothing: true true: 0x0 at 0,0
 no scale: true false: 0x0 at 0,0

@@ -198,7 +198,9 @@ if (place >= 0) {
 `frame` is a number for the frame you paint, such as a count: it has to differ from that
 of the frame before. A glyph that this frame has
 used stays where it is until the frame ends, and the others make room when the bitmap
-is full. `find` answers -1 when there is no room left: `drawn` then has the glyph.
+is full. `find` answers -1 when there is no room for a glyph: `drawn` then has it. The
+bitmap is divided into rows, so that can happen with rows free that are too low for the
+glyph.
 `face.atlas` answers `null` when this frame has used 8 other sizes.
 
 `dirtyLeft`, `dirtyTop`, `dirtyRight` and `dirtyBottom` hold what was drawn since the

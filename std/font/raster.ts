@@ -34,14 +34,19 @@
  * }
  * ```
  *
- * The coverage is exact for the straight lines the curves are cut into, which stay
- * within a fortieth of a pixel of the curve. Nothing is hinted, so a stem is as
- * soft as the pixels it falls between. Where two contours overlap, the coverage is
- * that of the two together, up to a whole pixel.
+ * The coverage is exact for the straight lines the curves are cut into. They stay
+ * within a fortieth of a pixel of the curve, unless it bends so far that the 128
+ * lines a curve may have are too few, as one across most of the largest bitmap can.
+ * Nothing is hinted, so a stem is as soft as the pixels it falls between. Where two
+ * contours overlap, the coverage is that of the two together, up to a whole pixel.
  *
  * An outline comes from an untrusted font, so a bitmap has at most
  * `COVERAGE_MAX_SIDE` pixels a side, and an outline that crosses more pixels than
  * `COVERAGE_MAX_STEPS` is refused. Nothing here can panic.
+ *
+ * The method, signed areas in each row that are then added up from left to right, is
+ * that of font-rs (https://github.com/raphlinus/font-rs, `src/raster.rs`) and of the
+ * smooth rasterizer of FreeType. The code is written here and not taken from either.
  */
 import { FONT_MAX_POINTS, Outline } from "nish/font/ttf"
 
@@ -50,7 +55,7 @@ export const COVERAGE_MAX_SIDE: i32 = 2048
 /** The most pixels that all the lines of an outline may cross. */
 export const COVERAGE_MAX_STEPS: i32 = 1048576
 
-// The most lines one curve is cut into, and the most cells and points there are.
+// The most lines one curve is cut into, and the most cells there are.
 const MAX_LINES: i32 = 128
 const MAX_CELLS: i32 = 4198400
 // Four times the distance a line may be from its curve, in pixels.
@@ -194,9 +199,12 @@ export class Coverage {
     }
     const start = row * (width + 1)
     const across = x1 - x0
-    const last = floored(Math.ceil(x1) - 1, 0, width - 1)
+    // An edge that stands on the line between two pixels ends before it starts, and
+    // is still one the pixel on its right begins with.
+    const first = floored(x0, 0, width - 1)
+    const last = floored(Math.ceil(x1) - 1, first, width - 1)
     let done = NONE
-    for (let column: i32 = floored(x0, 0, width - 1); column <= last; column++) {
+    for (let column: i32 = first; column <= last; column++) {
       if (column < 0 || column >= COVERAGE_MAX_SIDE) {
         return
       }

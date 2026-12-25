@@ -1,9 +1,12 @@
 // The bitmaps of `nish/font/raster`: shapes whose cover is known to the pixel,
 // Roboto at small sizes and at each quarter of a pixel, and what is refused.
-import { Coverage, COVERAGE_MAX_SIDE, coverGlyph } from "nish/font/raster"
+import { Coverage, coverGlyph } from "nish/font/raster"
 import { Outline, parseFont } from "nish/font/ttf"
 import { GLYPH_EMPTY, GLYPH_PAIR, GLYPH_ROUND, GLYPH_SQUARE, madeFont } from "../font_made/make"
 
+// The most pixels a side and the most edges across them are written out, not read
+// from the module, so that a cap that is raised fails here (docs/security/font.md, FONT-1).
+const LARGEST: i32 = 2048
 const DIGITS: string = "0123456789abcdef"
 
 const two = (v: i32): string => {
@@ -56,8 +59,8 @@ const made = (): i32 => {
   draw("a scale below none", GLYPH_SQUARE, -0.01, 0)
   draw("a scale that is no number", GLYPH_SQUARE, none, 0)
   draw("a shift that is no number", GLYPH_SQUARE, 0.01, none)
-  draw("the largest side", GLYPH_SQUARE, toF64(COVERAGE_MAX_SIDE) / 400, 0)
-  draw("a side that is larger", GLYPH_SQUARE, toF64(COVERAGE_MAX_SIDE + 1) / 400, 0)
+  draw("the largest side", GLYPH_SQUARE, toF64(LARGEST) / 400, 0)
+  draw("a side that is larger", GLYPH_SQUARE, toF64(LARGEST + 1) / 400, 0)
   // Every pixel of this one is covered, so a row read past its end shows the next.
   draw("covered to each side", GLYPH_SQUARE, 0.01, 0)
   console.log(`outside: ${c.at(-1, 1)} ${c.at(1, -1)} ${c.at(c.width, 0)} ${c.at(1, c.height)}`)
@@ -65,11 +68,11 @@ const made = (): i32 => {
 }
 
 // An edge costs its width, its height and 1, so 255 edges from corner to corner of
-// the largest bitmap fit in `COVERAGE_MAX_STEPS`, and 256 do not.
+// the largest bitmap fit in the 1,048,576 steps there are, and 256 do not.
 const steps = (): void => {
   const out = new Outline()
   const c = new Coverage()
-  const side = toF64(COVERAGE_MAX_SIDE)
+  const side = toF64(LARGEST)
   for (let edges: i32 = 254; edges <= 256; edges += 2) {
     out.clear()
     for (let i: i32 = 0; i < edges; i++) {
@@ -81,6 +84,35 @@ const steps = (): void => {
     const isDrawn = coverGlyph(out, 1, 0, c)
     console.log(`${edges} edges: ${isDrawn} ${c.width}x${c.height}`)
   }
+}
+
+/** Adds a box to an outline, by its corners. */
+const box = (out: Outline, left: f64, bottom: f64, right: f64, top: f64): void => {
+  const at = out.points
+  for (let i: i32 = 0; i < 4; i++) {
+    out.point(1)
+  }
+  out.place(at, left, bottom)
+  out.place(at + 1, left, top)
+  out.place(at + 2, right, top)
+  out.place(at + 3, right, bottom)
+  out.close(at + 4)
+}
+
+// Edges that stand on the line between two pixels, in the middle of the bitmap.
+const columns = (): void => {
+  const out = new Outline()
+  const c = new Coverage()
+  box(out, 0, 0, 1, 1)
+  box(out, 2, 0, 3, 1)
+  coverGlyph(out, 1, 0, c)
+  show("two bars a pixel apart", c)
+  out.clear()
+  // A stem of 2 pixels, and an arm that starts on its right side and is half a pixel high.
+  box(out, 0, 0, 2, 3)
+  box(out, 2, 1, 5, 1.5)
+  coverGlyph(out, 1, 0, c)
+  show("an arm on a stem", c)
 }
 
 const roboto = (): i32 => {
@@ -116,5 +148,6 @@ const roboto = (): i32 => {
 
 export const main = (): i32 => {
   steps()
+  columns()
   return made() + roboto()
 }

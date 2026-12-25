@@ -43,7 +43,7 @@ not load it.
 
 | Id | Severity | Where | Finding | Disposition |
 | --- | --- | --- | --- | --- |
-| FONT-1 | Medium | `coverGlyph`, a font with a small `unitsPerEm` | Found by the fuzz target before the modules shipped: with 16 units to the em, a glyph drawn at 24 pixels could be 4,096 pixels on a side, so a font of about a thousand bytes took more than a second to draw a few glyphs of. | Fixed: `COVERAGE_MAX_SIDE` went from 4,096 to 2,048 and `COVERAGE_MAX_STEPS` from 16,777,216 to 1,048,576. `tests/fuzz/regressions/ttf/large-glyphs-timeout` is a font built to do the same, not the fuzzer's own input, and "fuzz: ttf builds and replays its corpus and regressions without a crash" draws it |
+| FONT-1 | Medium | `coverGlyph`, a font with a small `unitsPerEm` | Found by the fuzz target before the modules shipped: with 16 units to the em, a glyph drawn at 24 pixels could be 4,096 pixels on a side, so a font of about a thousand bytes took more than a second to draw a few glyphs of. | Fixed: `COVERAGE_MAX_SIDE` went from 4,096 to 2,048 and `COVERAGE_MAX_STEPS` from 16,777,216 to 1,048,576. `tests/cases/font_coverage` fails with either cap put back: "a side that is larger" asks for 2,049 pixels, and "256 edges" for more steps than there are. `tests/fuzz/regressions/ttf/large-glyphs-timeout` is a font built to do the same, not the fuzzer's own input. Its replay does not hold the fix: the target stops drawing after a number of pixels, and passes with the old caps |
 
 ## Limits
 
@@ -85,8 +85,9 @@ first ones: the result can be wrong, and is never a read outside the array.
 ## Untested
 
 Each guard of both files was dropped, a clause at a time, and the `font_` cases run
-again. These could be dropped without a test that fails. None is a check a font can
-get past, because another one refuses the same bytes:
+again. These could be dropped without a test that fails. For each, the bullet says why
+no font gets anything by it. A clause that was dropped is all this tried: a wrong
+number or a wrong table in a line that has no guard is not covered by it.
 
 - The clauses that say an index or a count is not negative, or is at most 65,535,
   after `readU16` or `readOffset` has read it. They hold by what those functions
@@ -98,7 +99,9 @@ get past, because another one refuses the same bytes:
 - The end of a glyph in the loop over its flags. The check after the loop refuses
   the same glyph, so this one saves time only.
 - In `raster.ts`, the ways out of a contour once the step budget is spent, which
-  save time only, and the second guard of `Coverage.at`.
+  save time only; the second guard of `Coverage.at`; and in `Coverage.span` the guards
+  on `row`, `column` and `width`, which its caller and the bounds of its loop hold
+  already, and are there for the compiler like those of the first bullet.
 
 ## Tests
 

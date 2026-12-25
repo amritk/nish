@@ -209,10 +209,11 @@ export class GlyphAtlas {
    * @param glyph - the number of the glyph.
    * @param quarter - how far right of a whole pixel its origin is, in quarters: 0 to 3.
    * @returns its place, which is good until the next frame, or -1 when it has none: it
-   *   is not in the font, it is larger than the atlas, or this frame uses all the
-   *   room. `drawn` then has its bitmap, which is empty for a glyph the font lacks or
-   *   that is larger than a `Coverage` can be. A glyph without ink has a place
-   *   without a width.
+   *   is not in the font, it is larger than the atlas, or there is no room for it. That
+   *   is so when this frame uses each shelf that is high enough, and there is no space
+   *   for another, even if lower shelves are free. `drawn` then has its bitmap, which is
+   *   empty for a glyph the font lacks or that is larger than a `Coverage` can be. A
+   *   glyph without ink has a place without a width.
    */
   find(glyph: i32, quarter: i32): i32 {
     const { slots, drawn, outline, places, font } = this

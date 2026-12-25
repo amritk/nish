@@ -20,7 +20,7 @@ const broken = (face: Face, text: string, room: f64, most: i32): string => {
 const wide = (face: Face, text: string): f64 => {
   const lines = new TextLines()
   lines.read(face, text)
-  lines.fit(EM, 1000000, 0)
+  lines.fit(EM, 2000000000, 0)
   return lines.width
 }
 
@@ -40,7 +40,24 @@ const breaks = (t: Suite, face: Face): void => {
   t.eqStr('a line feed ends a line', broken(face, 'a\n\nb', 100000, 0), 'a||b')
   t.eqStr('one at the end adds no line', broken(face, 'a\n', 100000, 0), 'a')
   t.eqStr('a tab is a space', broken(face, 'ab\tcd', wide(face, 'ab'), 0), 'ab|cd')
+  t.eqStr('a carriage return before a line feed is a space', broken(face, 'a\r\nb', 100000, 0), 'a|b')
   t.eqStr('no room is as narrow as the longest word', broken(face, 'aaa hello well-known', 0, 0), 'aaa|hello|well-|known')
+  t.eqStr('less than none is the same', broken(face, 'aaa hello well-known', -5, 0), 'aaa|hello|well-|known')
+  const nought: f64 = 0
+  t.eqStr('and so is what is no number', broken(face, 'aaa hello well-known', nought / nought, 0), 'aaa|hello|well-|known')
+  t.eqStr('a space in front of a word that does not fit has its own line', broken(face, ' hello', 0, 0), '|hello')
+  t.eqStr('a delete shows, and ends no line', broken(face, 'a\u007fb', 0, 0), 'a#b')
+  t.eqStr('so does a control character past it', broken(face, 'a\u0085b', 0, 0), 'a#b')
+}
+
+// A line of a mebibyte of W is 1.9 thousand million units, close to the most an `i32` has.
+const longest = (t: Suite, face: Face): void => {
+  let text = 'W'
+  for (let i: i32 = 0; i < 20; i++) {
+    text = text + text
+  }
+  const width = wide(face, text)
+  t.eqBool('a line stops growing at a thousand million units', width >= 1000000000 && width <= 1000065536, true)
 }
 
 const cuts = (t: Suite, face: Face): void => {
@@ -227,6 +244,7 @@ export const main = (): i32 => {
   starts(t, other)
   spaced(t)
   breaks(t, face)
+  longest(t, face)
   cuts(t, face)
   sizes(t, face)
   utf8(t, face, other)

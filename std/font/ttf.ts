@@ -27,10 +27,17 @@
  *
  * **What is read.** The outlines (`glyf`, `loca`), composite glyphs and their
  * transforms included; the metrics (`head`, `hhea`, `maxp`, `hmtx`); the character
- * map (`cmap` formats 4 and 12); and pair kerning, from `GPOS` (lookup type 2,
- * formats 1 and 2, of the Latin script) or, in a font whose `GPOS` has none, from
- * `kern` (format 0). Hinting instructions are skipped. A font with PostScript
- * outlines (`CFF`, most `.otf` files) and a collection (`.ttc`) are refused.
+ * map (`cmap` formats 4 and 12); and pair kerning, from `GPOS` or, in a font whose
+ * `GPOS` has none, from `kern`. Hinting instructions are skipped. A font with
+ * PostScript outlines (`CFF`, most `.otf` files) and a collection (`.ttc`) are
+ * refused.
+ *
+ * **What kerning leaves out.** From `GPOS`, the pair lookups (type 2, or type 9 that
+ * holds one, formats 1 and 2) of the `kern` feature are read, for the default language
+ * of the Latin script, or of `DFLT` in a font without one. Another language, the
+ * required feature, and what a pair does beyond the advance of its first glyph are
+ * not. From `kern`, the horizontal subtables of format 0 are, and each adds to the
+ * ones before it: the bit that says to replace them is not honoured.
  *
  * **It fails closed.** A font is untrusted bytes. Every read is checked against
  * the length of the file, a file above `FONT_MAX_BYTES` is not read, and work that
@@ -453,7 +460,9 @@ export class Font {
   }
 
   /**
-   * How a pair is kerned: what to add to the advance of its first glyph.
+   * How a pair is kerned: what to add to the advance of its first glyph. It is the sum
+   * of what each lookup or `kern` subtable says, of which 256 are read, so it can be
+   * outside the 16 bits each of them has.
    *
    * @param left - the first glyph.
    * @param right - the glyph after it.
