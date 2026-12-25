@@ -78,6 +78,9 @@ export const MAP_PREFIX: string = "Map<string, "
 /** The line above the `--presence` field of the field `name`. */
 export const presenceNote = (name: string): string => `  /** Whether the input gave \`${name}\`. */`
 
+/** The field that note stands on, which `--presence` adds. */
+export const presenceField = (flag: string): string => `  ${flag}: boolean = false;`
+
 /** What starts the comment on a field whose initial value breaks its schema. */
 export const PLACEHOLDER_NOTE: string =
   "not valid against the schema; a successful decode always replaces it: "
@@ -4069,7 +4072,7 @@ const importsJsonNumber = (classes: SchemaClass[]): boolean => {
 /** The `--presence` field of `f`, below its note. */
 const addPresence = (out: StringBuilder, f: SchemaField): void => {
   out.add(`${presenceNote(f.name)}\n`)
-  out.add(`  ${f.presence}: boolean = false;\n`)
+  out.add(`${presenceField(f.presence)}\n`)
 }
 
 /**

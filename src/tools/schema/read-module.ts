@@ -15,6 +15,7 @@ import {
   NUMBER_IMPORT,
   OPENAPI_HEADER,
   plainText,
+  presenceField,
   presenceNote,
   SchemaOptions,
   SOURCE_HEADER,
@@ -194,6 +195,27 @@ const textBetween = (line: string, prefix: string, suffix: string): string =>
     ? line.substring(prefix.length, line.length - suffix.length)
     : ""
 
+/** The text a comment starts with at one indent, built once: each declaration and field is read against it. */
+class NoteForm {
+  slashes: string
+  comment: string
+  open: string
+  only: string
+  star: string
+  text: string
+  end: string
+
+  constructor(indent: string) {
+    this.slashes = `${indent}//`
+    this.comment = `${indent}// `
+    this.open = `${indent}/**`
+    this.only = `${indent}/** `
+    this.star = `${indent} *`
+    this.text = `${indent} * `
+    this.end = `${indent} */`
+  }
+}
+
 /** Reads one module. `failure` is the first refusal, `line N: <why>`, or "". */
 export class ModuleReader {
   lines: string[]
@@ -208,6 +230,8 @@ export class ModuleReader {
    */
   options: SchemaOptions = new SchemaOptions()
   classes: ReadClass[] = []
+  classNotes: NoteForm = new NoteForm("")
+  fieldNotes: NoteForm = new NoteForm("  ")
 
   constructor(text: string) {
     this.lines = splitByte(text, 10)
@@ -319,21 +343,19 @@ export class ModuleReader {
     return words.length > 0 && flag.length === 0
   }
 
-  /** The `//` comment and the JSDoc at `indent`, either of which may be absent. */
-  notes(indent: string, comments: string[], doc: string[]): boolean {
+  /** The `//` comment and the JSDoc in the form `form`, either of which may be absent. */
+  notes(form: NoteForm, comments: string[], doc: string[]): boolean {
     const lines = this.lines.length
-    const slashes = `${indent}//`
-    const comment = `${slashes} `
-    for (let k = this.at; k < lines && this.line().startsWith(slashes); k++) {
+    for (let k = this.at; k < lines && this.line().startsWith(form.slashes); k++) {
       const line = this.line()
-      if (line !== slashes && !line.startsWith(comment)) {
+      if (line !== form.slashes && !line.startsWith(form.comment)) {
         return this.refuse("nish schema writes a space after `//`")
       }
-      comments.push(line.substring(indent.length + 3))
+      comments.push(line.substring(form.comment.length))
       this.at += 1
     }
-    if (this.line() !== `${indent}/**`) {
-      const only = textBetween(this.line(), `${indent}/** `, " */")
+    if (this.line() !== form.open) {
+      const only = textBetween(this.line(), form.only, " */")
       if (only.length > 0) {
         doc.push(only)
         this.at += 1
@@ -341,15 +363,12 @@ export class ModuleReader {
       return true
     }
     this.at += 1
-    const star = `${indent} *`
-    const text = `${star} `
-    const end = `${star}/`
     let ours = true
-    for (let k = this.at; k < lines && ours && this.line() !== end; k++) {
+    for (let k = this.at; k < lines && ours && this.line() !== form.end; k++) {
       const line = this.line()
-      ours = !this.atEnd() && (line === star || line.startsWith(text))
+      ours = !this.atEnd() && (line === form.star || line.startsWith(form.text))
       if (ours) {
-        doc.push(line.substring(text.length))
+        doc.push(line.substring(form.text.length))
         this.at += 1
       }
     }
@@ -363,7 +382,7 @@ export class ModuleReader {
   /** One class or union, with the comments above it. */
   declaration(): boolean {
     const cls = new ReadClass()
-    if (!this.notes("", cls.comments, cls.doc)) {
+    if (!this.notes(this.classNotes, cls.comments, cls.doc)) {
       return false
     }
     this.classes.push(cls)
@@ -398,7 +417,11 @@ export class ModuleReader {
     if (!this.expect(`export enum ${cls.name}Tag {`)) {
       return false
     }
-    for (let k = this.at; k < this.lines.length && textBetween(this.line(), "  ", ",").length > 0; k++) {
+    for (
+      let k = this.at;
+      k < this.lines.length && this.line().startsWith("  ") && this.line().endsWith(",");
+      k++
+    ) {
       this.at += 1
     }
     if (!this.expect("}")) {
@@ -419,13 +442,15 @@ export class ModuleReader {
     return scan.done()
   }
 
-  /** Steps over the `optional: [value, …],` line, into `into`. */
+  /** Steps over the `optional: ["name", …],` line, the names into `into`. */
   optionals(into: string[]): boolean {
     const scan = new LineScan(this.line())
     scan.expect("    optional: [")
     let more = true
     while (more && scan.ok) {
-      into.push(scan.json())
+      scan.expect('"')
+      into.push(scan.name())
+      scan.expect('"')
       more = scan.takes(", ")
     }
     scan.expect("],")
@@ -480,7 +505,7 @@ export class ModuleReader {
       }
       const renamed = renames.valueOf(f.name)
       f.key = renamed.length > 0 ? renamed : `"${f.name}"`
-      f.optional = optional.indexOf(`"${f.name}"`) >= 0
+      f.optional = optional.indexOf(f.name) >= 0
       const at = limitNames.indexOf(f.name)
       if (at >= 0 && at < limits.length) {
         f.limits = limits[at]
@@ -488,8 +513,7 @@ export class ModuleReader {
       cls.fields.push(f)
       const has = presence.valueOf(f.name)
       if (has.length > 2) {
-        const flag = has.substring(1, has.length - 1)
-        if (!this.expect(presenceNote(f.name)) || !this.expect(`  ${flag}: boolean = false;`)) {
+        if (!this.expect(presenceNote(f.name)) || !this.presenceFlag(has)) {
           return false
         }
       }
@@ -507,6 +531,20 @@ export class ModuleReader {
       }
     }
     return this.expect("}")
+  }
+
+  /** Steps over the field that says whether the input gave another, named between the quotes of `quoted`. */
+  presenceFlag(quoted: string): boolean {
+    let same = false
+    {
+      using _a = arena()
+      same = this.line() === presenceField(quoted.substring(1, quoted.length - 1))
+    }
+    if (!same) {
+      return this.expect(presenceField(quoted.substring(1, quoted.length - 1)))
+    }
+    this.at += 1
+    return true
   }
 
   /** The lines of a `constraints` literal, each a field's name and its limits. */
@@ -531,7 +569,7 @@ export class ModuleReader {
   /** One field with the comments above it. */
   field(): ReadField | null {
     const f = new ReadField()
-    if (!this.notes("  ", f.comments, f.doc)) {
+    if (!this.notes(this.fieldNotes, f.comments, f.doc)) {
       return null
     }
     const scan = new LineScan(this.line())
