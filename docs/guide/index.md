@@ -164,6 +164,7 @@ To try a program of your own without installing anything, open
 - **Using Nish** — [the command-line interface](using-nish/cli.md),
   [the compatibility dialect](using-nish/compat.md),
   [the standard library](using-nish/standard-library.md),
+  [typed JSON](using-nish/typed-json.md),
   [calling Nish from other languages](using-nish/interop.md),
   [the Nish store, for sharing state with a page](using-nish/store.md),
   [threads](using-nish/threads.md),
