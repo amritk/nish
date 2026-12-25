@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ea8d23f36ff5f6a82aa5980b233fb99fa781dd04f7682ea7fcbbe52cbdc8f148
+// vector-contract-sha256: 6ddf1ab719e36d5d1d44413b73b94e2a94f122963f6d2f8ba098d4986b1ec8b4
 
 import { Suite } from "nish/testing";
 import { isJsonPointer, jsonPointerEscape } from "nish/json-pointer";
