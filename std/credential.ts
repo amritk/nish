@@ -83,7 +83,7 @@ import {
 } from "nish:fs"
 import { expose, exposeWith, Secret, secret, wipe } from "nish:secret"
 import { base64StdPadDecodeRange, base64StdPadEncodeRange } from "nish/crypto/base64url"
-import { split } from "nish/text"
+import { split, splitLimit } from "nish/text"
 
 /** The call did what it was asked. */
 export const CRED_OK: i32 = 0
@@ -658,7 +658,9 @@ const security = (line: readonly u8[], answer: u8[]): i32 => {
  * names whatever the working directory holds.
  */
 const secretTool = (): string => {
-  for (const dir of split(getenv("PATH") ?? "", ":")) {
+  // Every entry, as `split` gives them. One more call of `split` keeps LLVM from
+  // inlining it into `parseIndex`, which every read runs, and costs a read 2%.
+  for (const dir of splitLimit(getenv("PATH") ?? "", ":", -1)) {
     if (!dir.startsWith("/")) {
       continue
     }
