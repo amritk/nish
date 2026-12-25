@@ -19,6 +19,29 @@
 #     --designs "ring ring-copy ring-base h1-ring h1-ring-copy h1-ring-base"
 #   bash bench/handler-ring/run.sh --conns "18000 96000" --designs "ring ring-copy" \
 #     --min-events "1 64 256" --max-wait-ms 1
+#   bash bench/handler-ring/run.sh --conns 90000 --think 1.6 --warmup 8 --seconds 15 \
+#     --designs "ring fifo fifo-copy lifo lifo-shed"
+#
+# fifo, lifo and lifo-shed are the overload policies of `HandlerLimits`, one
+# ring process each from the one build, told apart by server.ts's options.
+# All three answer at most --take N requests a turn (default 64; the server
+# reads up to 128 events a turn, so past saturation the backlog is in the
+# handler's queue, which the policies act on). fifo is oldest first; lifo adds
+# --lifo-after MS (`lifoAfterMs`, default 20) and lifo-shed that and
+# --shed-after MS (`shedAfterMs`, default 200). fifo-copy is fifo's
+# byte-identical copy, the A-vs-A band. ring, which empties the queue every
+# turn, run beside them shows what the bounded take costs. Each round's line
+# gains, over the measured window and from the server's `counts` lines (one
+# about every 4,096 requests, so each edge is up to that many early), taken,
+# newest (those taken newest first: a round with none did not measure the
+# policy) and srv_shed. A policy table per round and per design follows the
+# rounds.
+#
+# loadgen.c counts answers by length, 129 bytes, so it would read a shed 503 as
+# two answers. A run with lifo-shed builds a copy of it, made here, for every
+# design of that run: a 503 is no answer in rps and no sample in the
+# percentiles, its connection thinks and asks again, and the line gains shed=,
+# the window's requests answered 503. They are not in lat_lost either.
 #
 # --min-events "M ..." runs ring and ring-copy once per M (whole numbers, no
 # leading zero, none twice), as the design ring@M with BENCH_MIN_EVENTS=M and
@@ -135,6 +158,9 @@ think=0
 designs_arg="ring epoll epoll-copy"
 min_events=""
 max_wait_ms=0
+take=64
+lifo_after=20
+shed_after=200
 server_cpus=0
 
 while [ $# -gt 0 ]; do
@@ -157,9 +183,12 @@ while [ $# -gt 0 ]; do
   --server-cpus) server_cpus="$2"; shift ;;
   --min-events) min_events="$2"; shift ;;
   --max-wait-ms) max_wait_ms="$2"; shift ;;
+  --take) take="$2"; shift ;;
+  --lifo-after) lifo_after="$2"; shift ;;
+  --shed-after) shed_after="$2"; shift ;;
   --nodb) export BENCH_NODB=1 ;;
   *)
-    echo "usage: run.sh [--quick] [--nodb] [--conns \"C ...\"] [--rounds N] [--rate R] [--think S] [--seconds S] [--warmup S] [--designs \"D ...\"] [--server-cpus LIST] [--min-events \"M ...\"] [--max-wait-ms W] [--compiler nish] [--base-compiler nish]" >&2
+    echo "usage: run.sh [--quick] [--nodb] [--conns \"C ...\"] [--rounds N] [--rate R] [--think S] [--seconds S] [--warmup S] [--designs \"D ...\"] [--server-cpus LIST] [--min-events \"M ...\"] [--max-wait-ms W] [--take N] [--lifo-after MS] [--shed-after MS] [--compiler nish] [--base-compiler nish]" >&2
     exit 2
     ;;
   esac
@@ -194,6 +223,13 @@ if ! [[ $max_wait_ms =~ ^[0-9]+$ ]] || [ "$max_wait_ms" -gt 1000 ]; then
   exit 2
 fi
 
+for o in "--take $take" "--lifo-after $lifo_after" "--shed-after $shed_after"; do
+  if ! [[ ${o#* } =~ ^(0|[1-9][0-9]{0,8})$ ]]; then
+    echo "run.sh: ${o%% *} takes a whole number with no leading zero, not ${o#* }" >&2
+    exit 2
+  fi
+done
+
 hard=$(ulimit -Hn)
 limit=65535
 if [ "$hard" != unlimited ] && [ "$hard" -lt "$limit" ]; then limit=$hard; fi
@@ -220,7 +256,55 @@ if [ -n "$server_cpus" ]; then
 fi
 
 mkdir -p "$out"
-gcc -O2 -Wall -Wextra -o "$out/loadgen" "$root/bench/fd-limit/loadgen.c"
+loadgen_src="$root/bench/fd-limit/loadgen.c"
+case " $designs_arg " in
+*" lifo-shed "*)
+  # The copy of loadgen.c that tells a shed 503 from an answer (the header
+  # says how). Each edit hangs off one line of the original, and a line that is
+  # missing or not alone stops the run: the copy would count 503s as answers.
+  loadgen_src="$out/loadgen-shed.c"
+  awk '
+    $0 == "  volatile long win_sent[MAX_CHILD], win_answered[MAX_CHILD];" {
+      a++; print; print "  volatile long win_shed[MAX_CHILD];"; next
+    }
+    $0 == "      long got = c->got + r;" {
+      b++
+      print "      if (c->got == 0 && r >= 12 && memcmp(buf, \"HTTP/1.1 503\", 12) == 0) {"
+      print "        /* The problem body ends in a brace; a 503 cut short is a lost connection. */"
+      print "        if (buf[r - 1] != 125) {"
+      print "          close(c->fd);"
+      print "          c->state = C_NONE;"
+      print "          sh->closed[k]++;"
+      print "          continue;"
+      print "        }"
+      print "        if (c->state == C_BUSY && in_window(c->sent_at)) {"
+      print "          sh->win_shed[k]++;"
+      print "          sh->win_answered[k]++;"
+      print "        }"
+      print "        if (c->state == C_BUSY && think > 0) {"
+      print "          long tail = (qh + qn) % n;"
+      print "          q[tail].idx = idx;"
+      print "          q[tail].at = t + think;"
+      print "          qn++;"
+      print "        }"
+      print "        c->state = C_IDLE;"
+      print "        continue;"
+      print "      }"
+      print; next
+    }
+    $0 == "  long lat_n = 0, lat_lost = 0;" { c++; print "  long lat_n = 0, lat_lost = 0, shed = 0;"; next }
+    $0 == "    lat_lost += sh->win_sent[k] - sh->win_answered[k];" { d++; print; print "    shed += sh->win_shed[k];"; next }
+    sub(/win_lo=%.3f win_hi=%.3f\\n"/, "win_lo=%.3f win_hi=%.3f shed=%ld\\n\"") { e++ }
+    sub(/closed, sh->win_lo, sh->win_hi\);/, "closed, sh->win_lo, sh->win_hi, shed);") { f++ }
+    { print }
+    END { if (a != 1 || b != 1 || c != 1 || d != 1 || e != 1 || f != 1) exit 1 }
+  ' "$root/bench/fd-limit/loadgen.c" >"$loadgen_src" || {
+    echo "run.sh: bench/fd-limit/loadgen.c moved; the edits that count a shed 503 no longer apply" >&2
+    exit 1
+  }
+  ;;
+esac
+gcc -O2 -Wall -Wextra -I "$root/bench/fd-limit" -o "$out/loadgen" "$loadgen_src"
 gcc -O2 -Wall -Wextra -o "$out/segs" "$root/bench/handler-ring/segs.c"
 # The server is a bench program, not an example: it builds the way the suite
 # builds its cases (`scripts/nish-compiler.sh` -> `nish_allow_panics`).
@@ -286,6 +370,9 @@ else
 fi
 echo "server cpus ${server_cpus:-unpinned}, load cpus ${load_cpus:-unpinned}; designs $designs_arg"
 if [ "${BENCH_NODB:-}" = 1 ]; then echo "no query a request (BENCH_NODB=1)"; else echo "a SQLite lookup a request"; fi
+case " $designs_arg " in
+*" fifo"* | *" lifo"*) echo "fifo and lifo designs: at most $take requests a turn; lifoAfterMs $lifo_after, shedAfterMs $shed_after" ;;
+esac
 if [ -n "$min_events" ]; then echo "ring batches: minEvents $min_events, maxWaitMs $max_wait_ms (a batch is capped at 64 events)"; fi
 
 results="$out/results.txt"
@@ -333,16 +420,26 @@ run() {
     mw=$max_wait_ms
   fi
   : >"$out/server.out"
+  # The overload policy's options, and the `policy` line they must print.
+  local policy=() policy_line=""
   case "$kind" in
-  ring | ring-copy | ring-base | ring-base-copy | ring-nap)
+  fifo | fifo-copy) policy=(--take "$take") policy_line="policy $take 0 0" ;;
+  lifo) policy=(--take "$take" --lifo-after "$lifo_after") policy_line="policy $take $lifo_after 0" ;;
+  lifo-shed)
+    policy=(--take "$take" --lifo-after "$lifo_after" --shed-after "$shed_after")
+    policy_line="policy $take $lifo_after $shed_after"
+    ;;
+  esac
+  case "$kind" in
+  ring | ring-copy | ring-base | ring-base-copy | ring-nap | fifo | fifo-copy | lifo | lifo-shed)
     n=1
     slots=$((c + 1024))
     local nap=0
-    if [ "$kind" = ring-copy ]; then bin=$out/server-copy; fi
+    if [ "$kind" = ring-copy ] || [ "$kind" = fifo-copy ]; then bin=$out/server-copy; fi
     if [ "$kind" = ring-base ]; then bin=$out/server-base; fi
     if [ "$kind" = ring-base-copy ]; then bin=$out/server-base-copy; fi
     if [ "$kind" = ring-nap ]; then nap=1; fi
-    env -u BENCH_CORES BENCH_RING=1 BENCH_NAP="$nap" BENCH_MIN_EVENTS="$me" BENCH_MAX_WAIT_MS="$mw" ${srv_pin[@]+"${srv_pin[@]}"} prlimit --nofile="$limit:$limit" "$bin" "$port" "$slots" "$out/feed.db" >"$out/server.out" 2>"$out/server.err" &
+    env -u BENCH_CORES BENCH_RING=1 BENCH_NAP="$nap" BENCH_MIN_EVENTS="$me" BENCH_MAX_WAIT_MS="$mw" ${srv_pin[@]+"${srv_pin[@]}"} prlimit --nofile="$limit:$limit" "$bin" "$port" "$slots" "$out/feed.db" ${policy[@]+"${policy[@]}"} >"$out/server.out" 2>"$out/server.err" &
     server=$!
     # `rings` follows `listening`: wait for the line the check reads.
     wait_for '^rings '
@@ -354,6 +451,10 @@ run() {
     # the plain wait whatever its label says.
     if [ "$kind" != ring-base ] && [ "$kind" != ring-base-copy ] && ! grep -q "^batch $me $mw\$" "$out/server.out"; then
       echo "$design did not take minEvents $me and maxWaitMs $mw: $(cat "$out/server.out")" >&2
+      exit 1
+    fi
+    if [ -n "$policy_line" ] && ! grep -qx "$policy_line" "$out/server.out"; then
+      echo "$design did not take ${policy[*]}: $(cat "$out/server.out")" >&2
       exit 1
     fi
     if [ "$kind" = ring-nap ] && ! grep -q '^nap 64 1$' "$out/server.out"; then
@@ -457,6 +558,19 @@ run() {
     }
   ' "$out/segs.txt")
   line="$line $segs$sends"
+  if [ -n "$policy_line" ]; then
+    # The last `counts` line at or before each edge of the window.
+    line="$line $(awk -v line="$line" '
+      BEGIN {
+        nf = split(line, f, " ")
+        for (i = 1; i <= nf; i++) { split(f[i], kv, "="); v[kv[1]] = kv[2] }
+        lo = v["win_lo"] * 1000; hi = v["win_hi"] * 1000
+      }
+      $1 == "counts" && $2 <= lo { t0 = $3; n0 = $4; s0 = $5 }
+      $1 == "counts" && $2 <= hi { t1 = $3; n1 = $4; s1 = $5 }
+      END { printf "taken=%d newest=%d srv_shed=%d\n", t1 - t0, n1 - n0, s1 - s0 }
+    ' "$out/server.out")"
+  fi
   echo "round=$r procs=$n $line" | tee -a "$results"
   if ! [[ $line == *" send_failed=0 closed=0 "* ]]; then
     echo "warning: $design at C=$c round $r lost connections during the load; it offered less than C / think" >&2
@@ -510,12 +624,12 @@ awk '
     us[k, v["label"]] = v["srv_us"]
     if (!(k in seen)) { seen[k] = 1; order[++n] = k }
     if (!(v["label"] in lseen)) { lseen[v["label"]] = 1; labels[++nl] = v["label"] }
-    if (index(v["label"], "@")) batched = 1
+    if (v["label"] ~ /@|^fifo|^lifo/) batched = 1
   }
   function fmt(x) { return x == "" ? "-" : sprintf("%.2f", x) }
   END {
-    # With --min-events every design is a label per batch size, so the table
-    # gives each label a column in the order the rounds first ran them.
+    # With --min-events every design is a label per batch size, and the
+    # overload policies have no epoll to save against, so the table gives each label a column in the order the rounds first ran them.
     if (batched) {
       printf "%-8s %5s", "C", "round"
       for (j = 1; j <= nl; j++) printf " %14s", labels[j]
@@ -572,7 +686,7 @@ awk -v limit="$limit" '
     printf "%-8s %-12s %5s %8s %6s %18s %7s %7s %8s %8s %9s %8s %8s %8s %8s %7s %20s %8s %6s\n", "C", "design", "procs", "held", "fds", "srv µs/req", "user", "sys", "out/rsp", "in/rsp", "sends/rsp", "box µs", "rps", "PSS MB", "box MB", "p50 ms", "p99 ms", "p99.9 ms", "lost"
     for (ci = 1; ci <= nc; ci++) {
       c = order[ci]
-      nbase = split("ring ring-copy ring-base ring-base-copy ring-nap epoll epoll-copy epoll1 h1 h1-copy h1-ring h1-ring-copy h1-ring-base", base, " ")
+      nbase = split("ring ring-copy ring-base ring-base-copy ring-nap fifo fifo-copy lifo lifo-shed epoll epoll-copy epoll1 h1 h1-copy h1-ring h1-ring-copy h1-ring-base", base, " ")
       # Each design, then its --min-events runs (ring@M) in the order they ran.
       nds = 0
       for (bi = 1; bi <= nbase; bi++) {
@@ -660,3 +774,55 @@ awk -v limit="$limit" '
     }
   }
 ' "$results"
+
+# The overload policies: every round, then each design's median and spread.
+# lost and shed are shares of the window's requests, beside the percentiles
+# and never in them: with either above 1%, more than 1% of the requests had no
+# answer the p99 counts.
+if grep -Eq ' label=(fifo|lifo)' "$results"; then
+  awk '
+    function med(a, n,   i, j, t) {
+      for (i = 2; i <= n; i++) for (j = i; j > 1 && a[j - 1] > a[j]; j--) { t = a[j]; a[j] = a[j - 1]; a[j - 1] = t }
+      return n % 2 ? a[(n + 1) / 2] : (a[n / 2] + a[n / 2 + 1]) / 2
+    }
+    # Metric m of design k as "median (min-max)".
+    function spread(k, m, f,   i, a, md) {
+      for (i = 1; i <= n[k]; i++) a[i] = x[k, m, i] + 0
+      md = med(a, n[k])
+      return sprintf(f " (" f "-" f ")", md, a[1], a[n[k]])
+    }
+    {
+      delete v
+      for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+      if (NR == 1) {
+        print "== policy, per round: newest is the takes given out newest first, of taken; lost and shed are % of the window requests"
+        printf "%-8s %5s %-10s %8s %9s %9s %9s %8s %8s %9s %9s\n", "C", "round", "design", "rps", "p50 ms", "p99 ms", "p99.9 ms", "lost %", "shed %", "newest", "taken"
+      }
+      k = v["conns"] SUBSEP v["label"]
+      if (!(k in n)) order[++nk] = k
+      i = ++n[k]
+      sent = v["lat_n"] + v["lat_lost"] + v["shed"]
+      x[k, "rps", i] = v["rps"]; x[k, "p50", i] = v["p50_ms"]; x[k, "p99", i] = v["p99_ms"]; x[k, "p999", i] = v["p999_ms"]
+      x[k, "lost", i] = sent > 0 ? v["lat_lost"] / sent * 100 : 0; x[k, "shed", i] = sent > 0 ? v["shed"] / sent * 100 : 0
+      printf "%-8s %5s %-10s %8d %9s %9s %9s %8.3f %8.3f %9s %9s\n", v["conns"], v["round"], v["label"], v["rps"], v["p50_ms"], v["p99_ms"], v["p999_ms"], x[k, "lost", i], x[k, "shed", i], ("newest" in v) ? v["newest"] : "-", ("taken" in v) ? v["taken"] : "-"
+    }
+    END {
+      print "== policy, median (min-max)"
+      for (j = 1; j <= nk; j++) {
+        k = order[j]; split(k, cl, SUBSEP)
+        printf "%-8s %-10s rps %s; p50 %s; p99 %s; p99.9 %s; lost%% %s; shed%% %s\n", cl[1], cl[2], spread(k, "rps", "%.0f"), spread(k, "p50", "%.2f"), spread(k, "p99", "%.2f"), spread(k, "p999", "%.2f"), spread(k, "lost", "%.3f"), spread(k, "shed", "%.3f")
+      }
+      # Each design against fifo, round by round: which side is lower.
+      for (j = 1; j <= nk; j++) {
+        k = order[j]; split(k, cl, SUBSEP); f = cl[1] SUBSEP "fifo"
+        if (cl[2] == "fifo" || !(f in n) || n[f] != n[k]) continue
+        a = b = c = d = 0
+        for (i = 1; i <= n[k]; i++) {
+          a += x[k, "p50", i] + 0 < x[f, "p50", i] + 0; b += x[k, "p99", i] + 0 < x[f, "p99", i] + 0
+          c += x[k, "p999", i] + 0 < x[f, "p999", i] + 0; d += x[k, "rps", i] + 0 > x[f, "rps", i] + 0
+        }
+        printf "%-8s %-10s against fifo, rounds of %d: p50 lower in %d, p99 in %d, p99.9 in %d, req/s higher in %d\n", cl[1], cl[2], n[k], a, b, c, d
+      }
+    }
+  ' "$results"
+fi
