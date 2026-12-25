@@ -3,7 +3,7 @@
  *
  * Byte 0 picks the key and the verifier's settings; the rest is the token.
  * Bits 0-1 choose the key: an HS256 key (RFC 7515 A.1's), the ES256 key of
- * A.3, the EdDSA key of RFC 8037 A.2, or the HS256 key again. Bit 2 names an
+ * A.3, the EdDSA key of RFC 8037 A.2, or an ML-DSA-65 key. Bit 2 names an
  * issuer, an audience and a subject; bit 3 clears `requireExp`; bit 4 sets a
  * `typ` of `JWT`; bit 5 a leeway of 60 seconds.
  *
@@ -34,6 +34,7 @@ import {
   jwtEcKey,
   jwtEd25519Key,
   jwtHmacKey,
+  jwtMlDsa65Key,
   jwtSign,
 } from "nish/crypto/jwt"
 import { Secret, secret, wipe } from "nish:secret"
@@ -69,6 +70,9 @@ const keyFor = (which: i32): JwtKey => {
     key = jwtEcKey(JWT_ALG_ES256, point)
   } else if (which === 2) {
     key = jwtEd25519Key(decoded(ED_X))
+  } else if (which === 3) {
+    // Any 1,952 bytes are a key; no token verifies under these, so its paths here are the refusals.
+    key = jwtMlDsa65Key(new Array<u8>(1952))
   } else {
     const raw: Secret<u8[]> = secret(decoded(HS_KEY))
     key = jwtHmacKey(JWT_ALG_HS256, raw)

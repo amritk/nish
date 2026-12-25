@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: e8def14b185df448d796afdf1b68a405e3fe79a9a4e51335246a486ecef85a95
+// vector-contract-sha256: eef1f1137f73572cd21616285305122b619d091386beb7721fd9890e49dff1d3
 
 import { Suite } from "nish/testing";
 import { JwtKey, jwtMlDsa65Key } from "nish/crypto/jwt";
