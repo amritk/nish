@@ -84,7 +84,6 @@ entry:
   %io.addr = alloca %struct.Failure$en$IoCode*, align 8
   %db.addr = alloca %struct.DbError*, align 8
   %top.addr = alloca %struct.Failure$en$AppCode*, align 8
-  %DbError.obj = alloca %struct.DbError, align 8
   %raw.addr = alloca %struct.Failure$str*, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.Failure$en$IoCode* @nish.failureNew$en$IoCode(i32 0, i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*), i1 false, i8* bitcast ({ i64, [44 x i8] }* @.str.1 to i8*))
@@ -121,25 +120,27 @@ entry:
   %26 = call i1 @nish.failureHasCode(%struct.Error* %25, i8* bitcast ({ i64, [7 x i8] }* @.str.9 to i8*))
   %27 = select i1 %26, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*)
   %28 = call i8* @nish_str_concat(i8* %27, i8* bitcast ({ i64, [2 x i8] }* @.str.8 to i8*))
-  call void @DbError.constructor(%struct.DbError* %DbError.obj, i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*), %struct.Error* null)
-  %29 = bitcast %struct.DbError* %DbError.obj to %struct.Error*
-  %30 = call i1 @nish.failureHasCode(%struct.Error* %29, i8* bitcast ({ i64, [7 x i8] }* @.str.9 to i8*))
-  %31 = select i1 %30, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*)
-  %32 = call i8* @nish_str_concat(i8* %28, i8* %31)
-  call void @nish_print(i8* %32)
-  %33 = call i1 @nish.failureHasCodeText$str(i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*))
-  %34 = select i1 %33, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*)
-  %35 = call i8* @nish_str_concat(i8* %34, i8* bitcast ({ i64, [2 x i8] }* @.str.8 to i8*))
-  %36 = call i1 @nish.failureHasCodeText$en$AppCode(i32 0, i8* bitcast ({ i64, [10 x i8] }* @.str.10 to i8*))
-  %37 = select i1 %36, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*)
-  %38 = call i8* @nish_str_concat(i8* %35, i8* %37)
-  call void @nish_print(i8* %38)
-  %39 = call %struct.Failure$str* @nish.failureNew$str(i8* bitcast ({ i64, [4 x i8] }* @.str.13 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.14 to i8*), i1 true, i8* bitcast ({ i64, [44 x i8] }* @.str.15 to i8*))
-  store %struct.Failure$str* %39, %struct.Failure$str** %raw.addr, align 8
-  %40 = load %struct.Failure$str*, %struct.Failure$str** %raw.addr, align 8
-  %41 = bitcast %struct.Failure$str* %40 to %struct.Error*
-  %42 = call i1 @nish.failureHasCode(%struct.Error* %41, i8* bitcast ({ i64, [4 x i8] }* @.str.13 to i8*))
-  br i1 %42, label %cond.true, label %cond.false
+  %29 = call i8* @nish_alloc_struct(i64 24)
+  %30 = bitcast i8* %29 to %struct.DbError*
+  call void @DbError.constructor(%struct.DbError* %30, i8* bitcast ({ i64, [6 x i8] }* @.str.11 to i8*), %struct.Error* null)
+  %31 = bitcast %struct.DbError* %30 to %struct.Error*
+  %32 = call i1 @nish.failureHasCode(%struct.Error* %31, i8* bitcast ({ i64, [7 x i8] }* @.str.9 to i8*))
+  %33 = select i1 %32, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*)
+  %34 = call i8* @nish_str_concat(i8* %28, i8* %33)
+  call void @nish_print(i8* %34)
+  %35 = call i1 @nish.failureHasCodeText$str(i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*))
+  %36 = select i1 %35, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*)
+  %37 = call i8* @nish_str_concat(i8* %36, i8* bitcast ({ i64, [2 x i8] }* @.str.8 to i8*))
+  %38 = call i1 @nish.failureHasCodeText$en$AppCode(i32 0, i8* bitcast ({ i64, [10 x i8] }* @.str.10 to i8*))
+  %39 = select i1 %38, i8* bitcast ({ i64, [5 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*)
+  %40 = call i8* @nish_str_concat(i8* %37, i8* %39)
+  call void @nish_print(i8* %40)
+  %41 = call %struct.Failure$str* @nish.failureNew$str(i8* bitcast ({ i64, [4 x i8] }* @.str.13 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.14 to i8*), i1 true, i8* bitcast ({ i64, [44 x i8] }* @.str.15 to i8*))
+  store %struct.Failure$str* %41, %struct.Failure$str** %raw.addr, align 8
+  %42 = load %struct.Failure$str*, %struct.Failure$str** %raw.addr, align 8
+  %43 = bitcast %struct.Failure$str* %42 to %struct.Error*
+  %44 = call i1 @nish.failureHasCode(%struct.Error* %43, i8* bitcast ({ i64, [4 x i8] }* @.str.13 to i8*))
+  br i1 %44, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -148,9 +149,9 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %43 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
+  %45 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %43
+  ret i32 %45
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #1 {

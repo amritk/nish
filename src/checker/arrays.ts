@@ -565,6 +565,10 @@ const checkAsTemplateCall = (
   // parent's span, and a receiver outside that span could not be placed.
   args.start = access.children[0].start
   call.children[0] = name
+  // The receiver and the arguments have a new parent, so the links are taken
+  // again after checking: escape analysis reads from them where the receiver
+  // goes, and most of these templates can hand it, or its elements, back.
+  ctx.program.gathered = true
   return checkGenericCall(ctx, call, template, scope)
 }
 

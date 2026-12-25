@@ -12467,12 +12467,12 @@ if (dealtHere("selfHosting")) {
         `${nishCmp.stdout}${nishCmp.stderr}`
       )
 
-      // The window starts where the last fuzz.js declaration (loop-carried
-      // bounds in while loops) needed it, at 20261091, whose window holds
-      // 20261091 and 20261093, two programs whose step checks it drops; a
-      // new entry no program in the run uses fails as stale, so it moves with
-      // the next one. Any 16 programs are as random.
-      const stage1FuzzSeed = 20261091
+      // The window starts where the last fuzz.js declaration (the arena scope
+      // a returned argument gives its caller) needed it, at 20261008, whose
+      // window holds 20261008, 20261010 and 20261011, three programs whose
+      // `main` gains one; a new entry no program in the run uses fails as
+      // stale, so it moves with the next one. Any 16 programs are as random.
+      const stage1FuzzSeed = 20261008
       const stage1Fuzz = spawnSync(
         "node",
         [
@@ -38438,6 +38438,19 @@ if (dealtHere("releaseChecks")) {
         // function (`why.wrap(code, ...)` on a `string`), so each instance's
         // code is checked; tsc knows `wrap` and `wrapPublic` only on `Failure`.
         "`wrap`/`wrapPublic` on a `string` in a generic is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
+        "error_wrap_returned.ts",
+        // The same divergence as failure_core_wrap: the case returns what
+        // `wrap` and `wrapPublic` answer on a class error and on a string,
+        // the receivers the call itself makes the cause of its answer.
+        "`wrap`/`wrapPublic` on a class error or a `string` is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
+        "error_wrap_loop_kept.ts",
+        // The same divergence as failure_core_wrap: the case keeps what `wrap`
+        // answers on a class error past the pass of the loop that made it.
+        "`wrap` on a class error is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
       ],
       [
         "failure_core_generic_from.ts",
@@ -75105,6 +75118,168 @@ if (selects("gfx-page-scope")) {
   for (const file of files) {
     check(`gfx-page-scope: security-scope refuses ${file} when no record's scope names it`, res.status === 1 && res.stderr.includes(`${file}: in no record's scope`), shown(res))
   }
+}
+
+// --- a rewrite in the checker that moves a node's children has the parent links taken again ---
+if (selects("gathered-guard")) {
+  const ts = require("typescript")
+  // The functions that write a node's children and need no relink, each with
+  // the reason. `via` names the function of the same file that a rewrite hands
+  // its call to, which must set the flag itself. A name here covers the whole
+  // function, so read a new write in one of them against its reason.
+  const parsed = "runs on the parsed file, before the parent links are first taken"
+  const fresh = "fills a node made in the same function, which nothing links to yet"
+  const exempt = {
+    "checker/checker.ts defaultFailureCode": "adds a new type argument to a `TypeRef` that had none, and moves no node",
+    "checker/loop-flow.ts flowStatementOf": "wraps a `for` initializer for flow analysis alone; the tree keeps the initializer where it was",
+    "checker/program.ts CheckedProgram.newNode": fresh,
+    "checker/script.ts liftScript": parsed,
+    "features/compat/date.ts dateNowCall": parsed,
+    "features/compat/date.ts liftUnder": parsed,
+    "features/compat/defaults.ts buildWrapper": parsed,
+    "features/compat/defaults.ts cloneTree": parsed,
+    "features/compat/defaults.ts liftDefaults": parsed,
+    "features/compat/defaults.ts markOptional": parsed,
+    "features/compat/overloads.ts recordOverloads": "drops signatures that have no body, and every statement kept stays under the same parent",
+    "features/failure/failure.ts checkNewError": { via: "callTemplate" },
+    "features/failure/failure.ts query": { via: "callTemplate" },
+    "features/failure/failure.ts rewrite": { via: "callTemplate" },
+    "features/fnrefs/places.ts Builder.node": fresh,
+    "features/fnrefs/places.ts resolveReferences": "takes the links of every module again itself, after its last rewrite",
+    "features/fnrefs/places.ts shapeReferenceCalls": "runs after the analyses that read the links: `emitTypeScript` calls it to write the program, then again to put each call back",
+    "features/module-storage/host.ts asWindow": parsed,
+    "features/module-storage/host.ts dropRefused": parsed,
+    "features/module-storage/host.ts markHostFunctions": parsed,
+  }
+  const mutators = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"])
+  // The node under any parentheses, `!`, `as`, `satisfies` or `<T>`.
+  const bare = (node) => ts.skipOuterExpressions(node)
+  const isChildren = (node) => ts.isPropertyAccessExpression(bare(node)) && bare(node).name.text === "children"
+  /** The name of the function `node` is, as `name` or `Class.method`; "" for any other node and for an unnamed function. */
+  const functionName = (node) => {
+    if (ts.isFunctionDeclaration(node)) return node.name.text
+    if (ts.isMethodDeclaration(node)) return `${node.parent.name.text}.${node.name.getText()}`
+    if (ts.isConstructorDeclaration(node)) return `${node.parent.name.text}.constructor`
+    if (ts.isArrowFunction(node) && ts.isVariableDeclaration(node.parent)) return node.parent.name.getText()
+    return ""
+  }
+  /**
+   * Each function of `text` by name: the lines that write a node's children,
+   * whether it sets the flag, and what it calls. It reads spellings, not
+   * types, so it does not see a write through a destructured `children`, a
+   * local given the array after its declaration, or a helper handed the array,
+   * nor one spelled `["children"]`, `delete`, or `++` or `--` on the length;
+   * nor does it ask that the flag is set on every path to the write.
+   */
+  const analyse = (file, text) => {
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+    const found = new Map()
+    const walk = (node, outer) => {
+      const name = functionName(node) || outer
+      if (!found.has(name)) found.set(name, { writes: [], sets: false, calls: new Set(), locals: new Set() })
+      const fn = found.get(name)
+      // `const kids = node.children` names the same array, so a write to `kids` is one to the node.
+      const holds = (target) => isChildren(target) || (ts.isIdentifier(bare(target)) && fn.locals.has(bare(target).text))
+      if (ts.isVariableDeclaration(node) && node.initializer && isChildren(node.initializer)) fn.locals.add(node.name.getText())
+      /** Whether an assignment to `target` writes the array, itself or as a part of a destructuring pattern. */
+      const stores = (target) => {
+        const left = bare(target)
+        if (ts.isArrayLiteralExpression(left)) return left.elements.some(stores)
+        if (ts.isObjectLiteralExpression(left)) return left.properties.some((p) => stores(p.initializer ?? p.expression ?? p.name))
+        if (ts.isSpreadElement(left)) return stores(left.expression)
+        if (ts.isAssignmentExpression(left)) return stores(left.left)
+        const part = ts.isElementAccessExpression(left) || (ts.isPropertyAccessExpression(left) && left.name.text === "length")
+        return isChildren(left) || (part && holds(left.expression))
+      }
+      let writes = false
+      if (ts.isForOfStatement(node)) {
+        writes = !ts.isVariableDeclarationList(node.initializer) && stores(node.initializer)
+      } else if (ts.isAssignmentExpression(node)) {
+        const left = bare(node.left)
+        writes = stores(node.left)
+        if (ts.isPropertyAccessExpression(left) && left.name.text === "gathered" && node.right.kind === ts.SyntaxKind.TrueKeyword) fn.sets = true
+      } else if (ts.isCallExpression(node)) {
+        const callee = bare(node.expression)
+        if (ts.isIdentifier(callee)) fn.calls.add(callee.text)
+        writes = ts.isPropertyAccessExpression(callee) && mutators.has(callee.name.text) && holds(callee.expression)
+      }
+      if (writes) fn.writes.push(source.getLineAndCharacterOfPosition(node.getStart()).line + 1)
+      ts.forEachChild(node, (child) => walk(child, name))
+    }
+    walk(source, "(module)")
+    return found
+  }
+  // Each check below changes one file at most, so a text is read once.
+  const analysed = new Map()
+  const functionsOf = (file, text) => {
+    if (!analysed.has(text)) analysed.set(text, analyse(file, text))
+    return analysed.get(text)
+  }
+  /** The writes in `texts` (path to text) that neither set the flag nor are on `list`, and the entries of `list` nothing needs. */
+  const problems = (texts, list) => {
+    const out = []
+    const used = new Set()
+    for (const [file, text] of texts) {
+      const functions = functionsOf(file, text)
+      for (const [name, fn] of functions) {
+        if (fn.writes.length === 0 || fn.sets) continue
+        const key = `${file} ${name}`
+        const reason = list[key]
+        if (reason === undefined) {
+          out.push(`src/${file}:${fn.writes.join(",")}: \`${name}\` writes a node's children and does not set \`program.gathered\``)
+          continue
+        }
+        used.add(key)
+        if (reason.via !== undefined && !(fn.calls.has(reason.via) && functions.get(reason.via)?.sets)) {
+          out.push(`src/${file}:${fn.writes.join(",")}: \`${name}\` is listed as leaving the flag to \`${reason.via}\`, which it does not call or which does not set it`)
+        }
+      }
+    }
+    for (const key of Object.keys(list)) if (!used.has(key)) out.push(`the entry \`${key}\` matches no function that needs it`)
+    return out
+  }
+  const modules = srcModules()
+    .filter((f) => /^(checker|features)\//.test(f))
+    .map((f) => [f, fs.readFileSync(path.join(root, "src", f), "utf8")])
+  const now = problems(modules, exempt)
+  check("gathered-guard: a function of src/checker or src/features that writes a node's children sets program.gathered or is listed with its reason", now.length === 0, now.join("\n"))
+
+  // The guard itself: the real sources with each setter gone, and each spelling of a write.
+  for (const [file, name] of [
+    ["checker/arrays.ts", "checkAsTemplateCall"],
+    ["features/failure/failure.ts", "callTemplate"],
+    ["features/failure/failure.ts", "checkFindCause"],
+  ]) {
+    const text = modules.find(([f]) => f === file)[1]
+    const from = text.indexOf(`const ${name} = `)
+    const at = text.indexOf("ctx.program.gathered = true", from)
+    const without = text.slice(0, at) + text.slice(at).replace("ctx.program.gathered = true", "")
+    const said = problems(modules.map(([f, t]) => [f, f === file ? without : t]), exempt)
+    check(`gathered-guard: ${file} fails with the flag gone from ${name}`, from >= 0 && at > from && said.some((p) => p.includes(`\`${name}\``)), said.join("\n"))
+  }
+  for (const write of [
+    "n.children = kept",
+    "n.children[0] = m",
+    "n.children.push(m)",
+    "(n.children as Node[]).push(m)",
+    "n.children.length = 0",
+    "n.children[1].children.splice(0, 1)",
+    "const kids = n.children\n  kids[0] = m",
+    "const kids = n.children\n  kids.push(m)",
+    "[n.children[0], n.children[1]] = [m, m]",
+    "({ a: n.children[0] } = m)",
+    "for (n.children[0] of kept) {}",
+  ]) {
+    const said = (body) => problems([["checker/x.ts", `const f = (n: Node): void => {\n  ${body}\n}\n`]], {})
+    check(
+      `gathered-guard: \`${write.replace("\n ", ";")}\` is a write, and setting the flag beside it answers it`,
+      said(write).length === 1 && said(`${write}\n  ctx.program.gathered = true`).length === 0,
+      said(write).join("\n")
+    )
+  }
+  const reads = [["checker/x.ts", "const f = (n: Node): i32 => {\n  return n.children.length\n}\n"]]
+  const stale = problems(reads, { "checker/x.ts f": parsed })
+  check("gathered-guard: a listed function that writes no children is refused", stale.length === 1, stale.join("\n"))
 }
 
 // What a golden cannot show of `nish/json-recover`: its errors and its partial

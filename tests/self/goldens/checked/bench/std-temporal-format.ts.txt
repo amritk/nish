@@ -769,8 +769,8 @@ function TemporalSpan.constructor(this: TemporalSpan, seconds: i64, nanos: i64):
 function TemporalSpan.plus(this: TemporalSpan, other: TemporalSpan): Result<TemporalSpan, string> -> @nish.TemporalSpan.plus [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.TemporalSpan.sum nish.temporalSpanChecked
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.TemporalSpan.sum#0
-  pointer other: size=16 writesThrough=false captured=false passedTo=nish.TemporalSpan.sum#1
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.TemporalSpan.sum#0 nish.temporalSpanChecked#0
+  pointer other: size=16 writesThrough=false captured=false passedTo=nish.TemporalSpan.sum#1 nish.temporalSpanChecked#0
   stackSites=0 stackLocals=0
   callee +0:12 temporalSpanChecked -> @nish.temporalSpanChecked
   callee +0:32 TemporalSpan.sum -> @nish.TemporalSpan.sum
@@ -785,7 +785,7 @@ function TemporalSpan.sum(this: TemporalSpan, other: TemporalSpan): TemporalSpan
 function TemporalSpan.negated(this: TemporalSpan): Result<TemporalSpan, string> -> @nish.TemporalSpan.negated [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.TemporalSpan.opposite nish.temporalSpanChecked
-  pointer this: size=16 writesThrough=false captured=false passedTo=nish.TemporalSpan.opposite#0
+  pointer this: size=16 writesThrough=false captured=false passedTo=nish.TemporalSpan.opposite#0 nish.temporalSpanChecked#0
   stackSites=0 stackLocals=0
   callee +0:12 temporalSpanChecked -> @nish.temporalSpanChecked
   callee +0:32 TemporalSpan.opposite -> @nish.TemporalSpan.opposite
@@ -1996,7 +1996,7 @@ function PlainDate.subtract(this: PlainDate, duration: Duration): Result<PlainDa
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.Duration.negated nish.PlainDate.add
   pointer this: size=72 writesThrough=false captured=false passedTo=nish.PlainDate.add#0
-  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0 nish.PlainDate.add#1
   stackSites=0 stackLocals=0
   callee +0:12 PlainDate.add -> @nish.PlainDate.add
   callee +0:21 Duration.negated -> @nish.Duration.negated
@@ -2176,7 +2176,7 @@ function PlainYearMonth.subtract(this: PlainYearMonth, duration: Duration, optio
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.Duration.negated nish.PlainYearMonth.add
   pointer this: size=40 writesThrough=false captured=false passedTo=nish.PlainYearMonth.add#0
-  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0 nish.PlainYearMonth.add#1
   pointer options: size=8 writesThrough=false captured=false passedTo=nish.PlainYearMonth.add#2
   stackSites=0 stackLocals=0
   callee +0:12 PlainYearMonth.add -> @nish.PlainYearMonth.add
@@ -2384,7 +2384,7 @@ function PlainTime.subtract(this: PlainTime, duration: Duration): Result<PlainTi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.Duration.negated nish.PlainTime.add
   pointer this: size=32 writesThrough=false captured=false passedTo=nish.PlainTime.add#0
-  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0 nish.PlainTime.add#1
   stackSites=0 stackLocals=0
   callee +0:12 PlainTime.add -> @nish.PlainTime.add
   callee +0:21 Duration.negated -> @nish.Duration.negated
@@ -2653,7 +2653,7 @@ function PlainDateTime.subtract(this: PlainDateTime, duration: Duration): Result
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.Duration.negated nish.PlainDateTime.add
   pointer this: size=104 writesThrough=false captured=false passedTo=nish.PlainDateTime.add#0
-  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0 nish.PlainDateTime.add#1
   stackSites=0 stackLocals=0
   callee +0:12 PlainDateTime.add -> @nish.PlainDateTime.add
   callee +0:21 Duration.negated -> @nish.Duration.negated
@@ -2918,7 +2918,7 @@ function Duration.subtract(this: Duration, other: Duration): Result<Duration, st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.Duration.add nish.Duration.negated
   pointer this: size=88 writesThrough=false captured=false passedTo=nish.Duration.add#0
-  pointer other: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer other: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0 nish.Duration.add#1
   stackSites=0 stackLocals=0
   callee +0:12 Duration.add -> @nish.Duration.add
   callee +0:21 Duration.negated -> @nish.Duration.negated
@@ -3183,7 +3183,7 @@ function Instant.subtract(this: Instant, duration: Duration): Result<Instant, st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.Duration.negated nish.Instant.add
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.Instant.add#0
-  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0 nish.Instant.add#1
   stackSites=0 stackLocals=0
   callee +0:12 Instant.add -> @nish.Instant.add
   callee +0:21 Duration.negated -> @nish.Duration.negated
@@ -3618,7 +3618,7 @@ function ZonedDateTime.subtract(this: ZonedDateTime, duration: Duration): Result
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   calls: nish.Duration.negated nish.ZonedDateTime.add nish_alloc_struct
   pointer this: size=168 writesThrough=false captured=false passedTo=nish.ZonedDateTime.add#0
-  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0
+  pointer duration: size=88 writesThrough=false captured=false passedTo=nish.Duration.negated#0 nish.ZonedDateTime.add#1
   stackSites=0 stackLocals=0
   callee +0:15 ZonedDateTime.add -> @nish.ZonedDateTime.add
   callee +0:24 Duration.negated -> @nish.Duration.negated
