@@ -16407,8 +16407,6 @@ const FETCH_H2_ALPN_DECLARED = [
   })),
   ...[
     ["tests/link/net_http2_client/main.ts", "peer.ll"],
-    ["tests/link/net_http2_client_errors/main.ts", "net_http2_client_peer.ll"],
-    ["tests/link/net_http2_client_errors_f64/main.ts", "net_http2_client_peer.ll"],
     ["tests/link/net_http2_client_f64/main.ts", "net_http2_client_peer.ll"],
   ].flatMap(([program, peer]) => [
     ...["checks.ll", peer, "main.h"].map((file) => ({
@@ -16442,6 +16440,21 @@ const FETCH_H2_ALPN_DECLARED = [
     changelog: FETCH_H2_ALPN,
     why: "the checks call hpackEncodeStaticField, which the reference's nish/net/hpack does not have",
   })),
+  ...[
+    ["tests/link/net_fetch_async_https_flat/main.ts", ["h2-site.ll", "http2-tls.ll"]],
+    ["tests/link/net_hpack_negative_decoder_limit/main.ts", ["main.ll", "main.h"]],
+    ["tests/link/net_hpack_repeat/main.ts", ["checks.ll", "peer.ll", "main.h"]],
+    ["tests/link/net_hpack_repeat_f64/main.ts", ["checks.ll", "peer.ll", "main.h"]],
+    ["tests/link/net_http2_client/main.ts", ["net_http2_peer.ll"]],
+    ["tests/link/net_http2_client_f64/main.ts", ["net_http2_peer.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: FETCH_H2_ALPN,
+      why: "HpackDecoder gains copyFloor, so its struct grows by eight bytes where a module holds one and in the header that declares it",
+    }))
+  ),
 ]
 
 const DECLARED = [
