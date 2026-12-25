@@ -1,0 +1,1 @@
+schema: refused/all-of-ref-if-else.json: #/properties/pet/allOf/0/if: `if` beside `$ref` would change the schema it names; only annotations are read there

@@ -281,15 +281,14 @@ const heldLayout = (
   if (kind !== K_STRUCT) {
     return null
   }
-  const name = table.nameOf(t)
-  const info = program.struct(name)
-  if (info === null || seen.has(name)) {
+  const info = program.structByType(t)
+  if (info === null || seen.has(info.symbol)) {
     return null
   }
   if (info.layout) {
     return info
   }
-  seen.add(name)
+  seen.add(info.symbol)
   for (const field of info.fields) {
     const held = heldLayout(program, table, field.type, seen)
     if (held !== null) {
@@ -637,15 +636,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   // A `nish:simd` vector (WP38 S3), spelled by the name its import bound. A
   // vector type is a name in that module and nowhere else, so an `as` rename
   // spells it too, and an unimported `u8x16` is refused below.
-  const vectorImport = ctx.program.importNamed(name)
-  if (vectorImport !== null && vectorImport.specifier === SIMD_SPECIFIER) {
-    const lane = simdLaneType(vectorImport.importedName)
+  const imported = ctx.program.importNamed(name)
+  if (imported !== null && imported.specifier === SIMD_SPECIFIER) {
+    const lane = simdLaneType(imported.importedName)
     if (lane !== T_ERROR) {
       return ctx.table.vectorOf(lane)
     }
     // A mask, which a compare answers: its lanes are as wide as an unsigned
     // integer of the width its name spells, which is all `laneCount` reads.
-    const width = simdMaskWidth(vectorImport.importedName)
+    const width = simdMaskWidth(imported.importedName)
     if (width > 0) {
       return ctx.table.maskOf(simdMaskLane(width))
     }
@@ -654,13 +653,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   // A class or interface: one this module declares or imports. A name that is
   // imported but not yet bound resolves provisionally, exactly as stage0 does,
   // and pass 1b rejects it if it turns out to name a function or a constant.
+  // The provisional type is the exported name's: that is the symbol an exported
+  // class carries, whatever `as` calls it here.
   if (ctx.program.typeNames.has(name)) {
     const struct = ctx.program.struct(name)
     if (struct !== null) {
       return struct.type
     }
     ctx.program.importsUsedAsTypes.add(name)
-    return ctx.table.structOf(name)
+    return ctx.table.structOf(imported !== null ? imported.importedName : name)
   }
 
   if (simdLaneType(name) !== T_ERROR || simdMaskWidth(name) > 0) {
@@ -943,7 +944,7 @@ const resolveUnion = (node: Node, ctx: CheckContext): i32 => {
   let i = 0
   while (i < variants.length && i < spelledAt.length) {
     const variant = variants[i]
-    const info = ctx.program.struct(ctx.table.nameOf(variant))
+    const info = ctx.program.structByType(variant)
     if (info === null) {
       return ctx.errorType(spelledAt[i], UNION_REFUSED + LANGUAGE + " (values have one fixed layout)")
     }

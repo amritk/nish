@@ -21,12 +21,29 @@
  * constant in `failedKeyword` (`JsonDecoder.constraintFailed`); the decoder
  * keeps only its first failure.
  *
- * **What a check allocates.** A `pattern` is compiled on each check, and a
- * `uniqueItems` check sorts a copy of the array; a `multipleOf` check copies
- * the number's text. The others allocate nothing.
+ * **What a decoder keeps.** A `pattern` is compiled the first time a decoder
+ * checks it and kept on that decoder (`JsonPatternCache`), over `reset`, so
+ * how many strings a body holds does not decide how often one is compiled.
+ * The divisions `multipleOf` does on `f64` and `JsonNumber` fields share
+ * `JsonLimits.maxMultipleOfSteps` over one input, since `1e1000000` is nine
+ * bytes and a million steps; past it a value fails its `multipleOf`. Both
+ * hang off one `JsonCheckState`, which a decoder has only once a check asks
+ * for it.
+ *
+ * **What a check allocates.** A `uniqueItems` check sorts a copy of the
+ * array, and a decoder's first check of a `pattern` compiles it. A
+ * `multipleOf` check reads the number where it stands in the input.
  */
 import { jsonFormatCheck } from "nish/json-format"
-import { jsonNumberCompare, jsonNumberMultipleOf } from "nish/json-number"
+import {
+  JsonNumberBytes,
+  JsonNumberParts,
+  JsonNumberString,
+  jsonNumberCompare,
+  jsonNumberDivide,
+  jsonNumberDivideSteps,
+} from "nish/json-number"
+import { JSON_TOK_STRING } from "nish/json-tokenizer"
 import {
   JSON_KEYWORD_EXCLUSIVE_MINIMUM,
   JSON_KEYWORD_FORMAT,
@@ -43,7 +60,7 @@ import {
   JsonDecoder,
   JsonNumber,
 } from "nish/json-typed"
-import { regexCompile } from "nish/regex"
+import { Regex, regexCompile } from "nish/regex"
 
 /**
  * Any total order on strings, for `jsonUniqueString`'s sort: shorter first,
@@ -88,19 +105,61 @@ export const jsonCheckLength = (d: JsonDecoder, s: string, min: i32, max: i32): 
 }
 
 /**
+ * One `pattern` a decoder has compiled, and the ones it compiled before. The
+ * list is as long as the patterns of the class being decoded, which the
+ * program wrote, so a walk of it is not a length the input chooses.
+ *
+ * @internal Named by src/features/json/emit.ts.
+ */
+export class JsonPatternCache {
+  /** The `pattern`'s text. */
+  readonly pattern: string
+  /** The pattern compiled, with the buffers its searches reuse. */
+  readonly regex: Regex
+  /** The pattern compiled before this one, or `null` for the first. */
+  readonly next: JsonPatternCache | null
+
+  /** `regex`, compiled from `pattern`, in front of `next`. */
+  constructor(pattern: string, regex: Regex, next: JsonPatternCache | null) {
+    this.pattern = pattern
+    this.regex = regex
+    this.next = next
+  }
+}
+
+/**
  * `pattern` on the string just read: a match anywhere in it, as JSON Schema's
- * unanchored `pattern` asks. The compiler checked the pattern compiles; it is
- * compiled on each check, and one that does not compile fails it.
+ * unanchored `pattern` asks. The compiler checked the pattern compiles; one
+ * that does not fails the check. It is compiled only when `held` lacks it.
  *
  * @param d The decoder that read the string.
  * @param s The decoded string.
  * @param pattern The `pattern`'s text.
+ * @param held The patterns `d` has compiled, or `null` for none.
+ * @returns The patterns `d` has compiled now, which the caller gives back to it.
  */
-export const jsonCheckPattern = (d: JsonDecoder, s: string, pattern: string): void => {
-  const compiled = regexCompile(pattern, "")
-  if (compiled.isErr() || !compiled.value.test(s)) {
+export const jsonCheckPattern = (
+  d: JsonDecoder,
+  s: string,
+  pattern: string,
+  held: JsonPatternCache | null
+): JsonPatternCache | null => {
+  let at: JsonPatternCache | null = held
+  while (at !== null && at.pattern !== pattern) {
+    at = at.next
+  }
+  let all: JsonPatternCache | null = held
+  if (at === null) {
+    const compiled = regexCompile(pattern, "")
+    if (compiled.isOk()) {
+      at = new JsonPatternCache(pattern, compiled.value, held)
+      all = at
+    }
+  }
+  if (at === null || !at.regex.test(s)) {
     d.constraintFailed(JSON_KEYWORD_PATTERN, d.tokenAt())
   }
+  return all
 }
 
 /**
@@ -146,13 +205,27 @@ export const jsonCheckNumber = (d: JsonDecoder, n: JsonNumber, bound: string, ke
 
 /**
  * `multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on
- * the token's text; a number `jsonNumberMultipleOf` cannot decide fails.
+ * the token's text; a number `jsonNumberMultipleOf` cannot decide fails, as does
+ * one past what the input has left of `JsonLimits.maxMultipleOfSteps`.
  *
  * @param d The decoder that read the number.
  * @param divisor The `multipleOf`'s JSON number text.
  */
 export const jsonCheckMultipleOf = (d: JsonDecoder, divisor: string): void => {
-  if (jsonNumberMultipleOf(d.tokenText(), divisor) !== 1) {
+  const { src, kind, tokStart, tokEnd } = d.tok
+  // `coerce` reads a number out of a string: its text is between the quotes.
+  let from: i32 = tokStart
+  let to: i32 = tokEnd
+  if (kind === JSON_TOK_STRING && tokEnd > 0 && tokStart < tokEnd) {
+    from = tokStart + 1
+    to = tokEnd - 1
+  }
+  const value = new JsonNumberBytes(src, from, to)
+  const valueParts = new JsonNumberParts<JsonNumberBytes>(value)
+  const by = new JsonNumberString(divisor)
+  const byParts = new JsonNumberParts<JsonNumberString>(by)
+  const steps: i32 = jsonNumberDivideSteps(valueParts, byParts)
+  if (!d.takeMultipleOfSteps(steps) || jsonNumberDivide(value, valueParts, by, byParts) !== 1) {
     d.constraintFailed(JSON_KEYWORD_MULTIPLE_OF, d.tokenAt())
   }
 }

@@ -1,0 +1,1 @@
+schema: refused/hint-name-bad.json: #/properties/a/x-nish/name: "a-b" is not an identifier

@@ -856,11 +856,11 @@ that is read neither way. Their constant time rests on review.
   loops run for a length. (`ct_asm_k1_ct` reads copies of their cores:
   `timingSafeEqual`'s loop unrolled at 32 and 48 bytes, and
   `timingSafeEqualAt`'s at a 16-byte window.)
-- **`std/crypto/base64url.ts`**: `base64urlEncode`, `base64urlDecode`: their
-  length-driven loops, the decoder's store guard and the encoder's string
-  building. (`ct_asm_k1_base64url` reads `base64urlCharOf` and
-  `base64urlSextetOf` verbatim, and one encode group and one decode group, as
-  copies.)
+- **`std/crypto/base64url.ts`**: `base64urlEncode`, `base64urlDecode`,
+  `base64StdPadEncodeRange`, `base64StdPadDecodeRange`: their length-driven
+  loops, the decoders' store guards and the encoder's string building.
+  (`ct_asm_k1_base64url` reads `base64urlCharOf` and `base64urlSextetOf`
+  verbatim, and one encode group and one decode group, as copies.)
 - **`std/crypto/hmac.ts`**: `hmacPadInto`, `hmacPadBlock`, `hmacCheckKey`,
   `hmacPadsSha256`/`384`/`512`, `hmacKeySha256`/`384`/`512`, `hmacSha256`,
   `hmacSha384`, `hmacSha512`, their `*Secret` forms, `hmacSha256Verify`,
@@ -906,6 +906,23 @@ that is read neither way. Their constant time rests on review.
   `p256VerifySha256` and the five functions only they call) handle only public
   data. Nothing in `std/crypto/chacha20poly1305.ts` or `std/crypto/aes.ts` is
   left to review.
+- **`std/crypto/rsa-sign.ts`**: the loops and drivers around the arithmetic:
+  `rsaSignPow`'s table build and nibble loop, `rsaSignHalf`,
+  `rsaSignPrivateOp`, `rsaSignFullOp`, the check of a signature before it is
+  released (`rsaSignOpens`), the conversions (`rsaSignLimbs`,
+  `rsaSignBytes`, `rsaSignStore`), `rsaSignMontInverse`, the salt
+  (`rsaSignSaltInto`, `rsaSignExponentCopy`), the load (`rsaSignR2`,
+  `rsaSignPrecompute`, `rsaSignCrtSound`, `rsaSignKeySound`,
+  `rsaSignFullOpens` and the DER readers) and the
+  exports ([crypto-rsa.md](crypto-rsa.md), RSA-S2). (`rsaSignReduce`,
+  `rsaSignMontMul`, `montMul64`, `montSqr`, `montSqr64`, `montInverse64`,
+  `columnCarry`, `rsaSignWindowStep`, `rsaSignModAdd`, `rsaSignModSub`,
+  `rsaSignLess` and `rsaSignMul` are read as copies in `ct_asm_rsa`, held to
+  the module's text by "ct_asm: ct_asm_rsa's copies match
+  std/crypto/rsa-sign.ts".) `montMul64` and `montSqr64` multiply secret 64-bit
+  digits (`mulq`, `mulxq`, `umulh`), so they rest on a multiplier whose time
+  does not follow its operands, as `p256.ts` and `x25519.ts` do; `umulh` runs
+  under the DIT pair on AArch64.
 - **`std/crypto/mlkem.ts`**: `mlkemNtt`, `mlkemInvNtt`, `mlkemMulAcc`,
   `mlkemCbd`, `mlkemCopy`, `mlkemEncrypt`, `mlkemDecrypt`, `mlkemKeyGen`,
   `mlkemEncapsulationKeyExposed`, `mlkemEncaps`,

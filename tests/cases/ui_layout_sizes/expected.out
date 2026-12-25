@@ -1,0 +1,49 @@
+max_height: 0 0 100 100, 0 0 10 50
+max_height_overrides_height: 0 0 0 100, 0 0 0 100
+max_height_overrides_height_on_root: 0 0 0 100
+max_width: 0 0 100 100, 0 0 50 10
+max_width_overrides_width: 0 0 100 0, 0 0 100 0
+max_width_overrides_width_on_root: 0 0 100 0
+min_height: 0 0 100 100, 0 0 100 60, 0 60 100 40
+min_height_larger_than_height: 0 0 100 100, 0 0 0 50
+min_height_overrides_height: 0 0 0 100, 0 0 0 100
+min_height_overrides_height_on_root: 0 0 0 100
+min_height_overrides_max_height: 0 0 0 100, 0 0 0 100
+min_height_with_nested_fixed_height: 0 0 320 57, 16 8 40 40, 0 0 40 40
+min_max_percent_different_width_height: 0 0 100 200, 0 0 10 20
+min_max_percent_no_width_height: 0 0 100 100, 0 0 10 10
+min_width: 0 0 100 100, 0 0 60 100, 60 0 40 100
+min_width_larger_than_width: 0 0 100 100, 0 0 50 0
+min_width_overrides_max_width: 0 0 100 0, 0 0 100 0
+min_width_overrides_width: 0 0 100 0, 0 0 100 0
+min_width_overrides_width_on_root: 0 0 100 0
+percent_within_flex_grow: 0 0 350 100, 0 0 100 100, 100 0 150 100, 0 0 150 0, 250 0 100 100
+percentage_container_in_wrapping_container: 0 0 200 200, 50 75 100 50, 0 0 100 50, 0 0 50 50, 50 0 50 50
+percentage_different_width_height: 0 0 200 300, 0 0 200 90, 200 0 0 90
+percentage_different_width_height_column: 0 0 200 300, 0 0 200 210, 0 210 200 90
+percentage_flex_basis: 0 0 200 200, 0 0 125 200, 125 0 75 200
+percentage_flex_basis_cross: 0 0 200 400, 0 0 200 250, 0 250 200 150
+percentage_flex_basis_cross_max_height: 0 0 200 400, 0 0 200 240, 0 240 200 80
+percentage_flex_basis_cross_max_width: 0 0 200 400, 0 0 120 100, 0 100 40 300
+percentage_flex_basis_cross_min_height: 0 0 200 400, 0 0 200 240, 0 240 200 160
+percentage_flex_basis_cross_min_width: 0 0 200 400, 0 0 200 100, 0 100 200 300
+percentage_flex_basis_main_max_height: 0 0 200 400, 0 0 52 240, 52 0 148 80
+percentage_flex_basis_main_max_width: 0 0 200 400, 0 0 120 400, 120 0 40 400
+percentage_flex_basis_main_min_width: 0 0 200 400, 0 0 120 400, 120 0 80 400
+percentage_main_max_height: 0 0 71 151, 0 0 71 151, 0 0 0 15, 0 15 0 48
+percentage_size_based_on_parent_inner_size: 0 0 200 400, 20 20 80 180
+percentage_size_of_flex_basis: 0 0 100 100, 0 0 50 100, 0 0 50 100
+percentage_sizes_should_not_prevent_flex_shrinking: 0 0 200 200, 0 0 200 200, 0 0 0 200
+percentage_width_height: 0 0 200 400, 0 0 60 120
+percentage_width_height_undefined_parent_size: 0 0 0 0, 0 0 0 0
+size_defined_by_child: 0 0 100 100, 0 0 100 100
+size_defined_by_child_with_border: 0 0 30 30, 10 10 10 10
+size_defined_by_child_with_padding: 0 0 30 30, 10 10 10 10
+size_defined_by_grand_child: 0 0 100 100, 0 0 100 100, 0 0 100 100
+undefined_height_with_min_max: 0 0 320 0, 0 0 320 0
+undefined_width_with_min_max: 0 0 0 50, 0 0 0 0
+undefined_width_with_min_max_row: 0 0 60 50, 0 0 60 50, 0 0 30 20
+width_smaller_then_content_with_flex_grow_large_size: 0 0 100 100, 0 0 50 100, 0 0 70 100, 50 0 50 100, 0 0 20 100
+width_smaller_then_content_with_flex_grow_small_size: 0 0 10 100, 0 0 5 100, 0 0 70 100, 5 0 5 100, 0 0 20 100
+width_smaller_then_content_with_flex_grow_unconstraint_size: 0 0 0 100, 0 0 0 100, 0 0 70 100, 0 0 0 100, 0 0 20 100
+width_smaller_then_content_with_flex_grow_very_large_size: 0 0 200 100, 0 0 100 100, 0 0 70 100, 100 0 100 100, 0 0 20 100

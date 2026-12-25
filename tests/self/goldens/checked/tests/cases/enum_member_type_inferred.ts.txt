@@ -12,7 +12,7 @@ function test(): i32 -> @test [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: Box$em.p1.en$Kind.constructor Box$em.p1.en$Kind.with array id$em.p1.en$Kind nish_array_grow nish_panic_index nish_panic_overflow tag$i32 wrap$em.p1.en$Kind
-  stackSites=4 stackLocals=3
+  stackSites=5 stackLocals=3
   local -9:9 a: Kind.Array (const)
   callee -9:25 array -> @array
   local -8:9 b: Kind.Array (const)

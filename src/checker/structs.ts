@@ -195,8 +195,8 @@ const isLinkType = (ctx: CheckContext, type: i32): boolean =>
   ctx.compressLinks && compactClassOf(ctx, type) !== null
 
 /**
- * The name of the compact class `type` is, alone or `| null`; null for any
- * other type. Read from the compilation's shared names, since an imported
+ * The symbol of the compact class `type` is, alone or `| null`; null for any
+ * other type. Read from the compilation's shared symbols, since an imported
  * class is not yet bound in this module when its fields are laid out.
  */
 const compactClassOf = (ctx: CheckContext, type: i32): string | null => {
@@ -204,8 +204,8 @@ const compactClassOf = (ctx: CheckContext, type: i32): string | null => {
   if (!ctx.table.isStruct(inner)) {
     return null
   }
-  const name = ctx.table.nameOf(inner)
-  return ctx.compactNames.has(name) ? name : null
+  const symbol = ctx.table.symbolOf(inner)
+  return ctx.compactNames.has(symbol) ? symbol : null
 }
 
 /**
@@ -385,6 +385,13 @@ const leastPaddingFirst = (ctx: CheckContext, fields: FieldInfo[], start: i32): 
 const spelled = (ctx: CheckContext, info: StructInfo): string => ctx.table.typeName(info.type)
 
 /**
+ * The same name for a signature to keep. `spelled` answers for the module being
+ * checked and may add the declaring file, and a kept name outlives that module:
+ * `-g`, `--emit-checked` and `--emit-panics` print it.
+ */
+const storedName = (ctx: CheckContext, info: StructInfo): string => ctx.table.plainTypeName(info.type)
+
+/**
  * How many fields an interface declares. Read off the declaration rather than
  * `fields` because a class may name an interface declared further down the
  * file, whose members pass 1 has not collected yet when the class's layout is
@@ -462,7 +469,7 @@ const reportWastefulPadding = (
   if (floor >= info.size) {
     return
   }
-  if (ctx.program.structArguments(info.name) !== null) {
+  if (info.instance !== null) {
     return
   }
   const fixed = prefix === null ? 0 : declaredFieldCount(prefix)
@@ -520,6 +527,13 @@ const reportWastefulPadding = (
 const kindWord = (info: StructInfo): string => (info.kind === STRUCT_CLASS ? "class" : "interface")
 
 /**
+ * Whether a `declare class` is opaque (WP66 S3): it has no members and no
+ * heritage clause, so it describes no layout at all.
+ */
+export const isOpaqueLayout = (info: StructInfo): boolean =>
+  info.layout && info.decl.children[3].children.length === 0 && info.decl.children[2].children.length === 0
+
+/**
  * Register a name so an annotation anywhere in the module resolves it. The
  * members wait for `collectStructMembers`, because a field may be typed with
  * a class declared further down the file.
@@ -569,10 +583,9 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
   // WP66 S3 (D5): a `declare class` with no members and no heritage clause
   // describes no struct at all. It is the C type a library hands out and
   // takes back, so it is opaque: a C pointer, never built or read here.
-  const opaque =
-    info.layout && decl.children[3].children.length === 0 && decl.children[2].children.length === 0
+  const opaque = isOpaqueLayout(info)
   if (opaque) {
-    ctx.table.markOpaque(info.type)
+    ctx.table.setOpaque(info.type, true)
   }
   // WP89 S3b: an opaque class is exported like a `declare function`, so one
   // module holds a library's binding and the others import it. A layout with
@@ -1137,8 +1150,8 @@ const constructs = (at: StructInfo, target: StructInfo, seen: StringSet): boolea
     if (made === target) {
       return true
     }
-    if (!seen.has(made.name)) {
-      seen.add(made.name)
+    if (!seen.has(made.symbol)) {
+      seen.add(made.symbol)
       if (constructs(made, target, seen)) {
         return true
       }
@@ -1154,14 +1167,14 @@ const constructs = (at: StructInfo, target: StructInfo, seen: StringSet): boolea
 const markCycle = (at: StructInfo, owner: StructInfo, reported: StringSet, seen: StringSet): void => {
   for (const field of at.fields) {
     const made = field.initNew
-    if (made === null || seen.has(made.name)) {
+    if (made === null || seen.has(made.symbol)) {
       continue
     }
-    seen.add(made.name)
+    seen.add(made.symbol)
     const back = new StringSet()
-    back.add(made.name)
+    back.add(made.symbol)
     if (made === owner || constructs(made, owner, back)) {
-      reported.add(made.name)
+      reported.add(made.symbol)
     }
     markCycle(made, owner, reported, seen)
   }
@@ -1185,7 +1198,7 @@ const reportInitializerCycle = (ctx: CheckContext, owner: StructInfo, field: Fie
  * them. The first field that starts such a chain is refused.
  */
 export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, reported: StringSet): void => {
-  if (reported.has(owner.name)) {
+  if (reported.has(owner.symbol)) {
     return
   }
   for (const field of owner.fields) {
@@ -1194,11 +1207,11 @@ export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, repo
       continue
     }
     const seen = new StringSet()
-    seen.add(made.name)
+    seen.add(made.symbol)
     if (made === owner || constructs(made, owner, seen)) {
       reportInitializerCycle(ctx, owner, field)
       // One report per cycle: every class on it would say the same thing.
-      reported.add(owner.name)
+      reported.add(owner.symbol)
       markCycle(owner, owner, reported, new StringSet())
       ctx.errored = false
       return
@@ -1305,7 +1318,8 @@ const collectMethod = (ctx: CheckContext, owner: StructInfo, decl: Node): void =
     declareMethodTemplate(ctx, owner, decl)
     return
   }
-  const sig = collectMethodSignature(ctx, owner, decl, `${owner.name}.${name}`, `${shown}.${name}`)
+  const shownName = `${storedName(ctx, owner)}.${name}`
+  const sig = collectMethodSignature(ctx, owner, decl, `${owner.symbol}.${name}`, shownName)
   owner.methodIndex.set(name, owner.methodSigs.length)
   owner.methodSigs.push(sig)
   ctx.program.functions.push(sig)
@@ -1346,8 +1360,7 @@ const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): voi
     duplicateMember(ctx, owner, decl)
     return
   }
-  const shown = spelled(ctx, owner)
-  const sig = new FunctionSig(`${owner.name}.${name}`, `${shown}.${name}`, decl)
+  const sig = new FunctionSig(`${owner.symbol}.${name}`, `${storedName(ctx, owner)}.${name}`, decl)
   sig.origin = ctx.source
   sig.owner = owner
   sig.role = ROLE_METHOD
@@ -1420,7 +1433,7 @@ export const collectMethodSignature = (
  */
 const declareMethodTemplate = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
-  const template = new TemplateInfo(`${spelled(ctx, owner)}.${name}`, decl, ctx.source, ctx)
+  const template = new TemplateInfo(`${storedName(ctx, owner)}.${name}`, decl, ctx.source, ctx)
   template.owner = owner
   template.exported = owner.exported
   template.typeParams = collectTypeParamNames(decl)
@@ -1684,8 +1697,8 @@ const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): v
   // the class, and this is that, without the throw.
   const modifiers = `Constructor of class \`${shown}\``
   rejectMemberModifiers(ctx, decl, modifiers)
-  const symbol = `${owner.name}.constructor`
-  const sig = new FunctionSig(symbol, `${shown}.constructor`, decl)
+  const symbol = `${owner.symbol}.constructor`
+  const sig = new FunctionSig(symbol, `${storedName(ctx, owner)}.constructor`, decl)
   sig.origin = ctx.source
   sig.exported = owner.exported
   sig.owner = owner
@@ -1736,7 +1749,7 @@ export const layoutClass = (program: CheckedProgram, table: TypeTable, type: i32
   if (type < 0 || !table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.layout ? info : null
 }
 
@@ -2122,7 +2135,6 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         ctx.error(iface, `\`${iface.text}\` is not a declared interface`)
         continue
       }
-      info.implementsNames.push(target.name)
       info.implementsInfos.push(target)
       if (prefix === null || declaredFieldCount(target) > declaredFieldCount(prefix)) {
         prefix = target
@@ -2208,14 +2220,9 @@ export const markTemplateImplements = (program: CheckedProgram, decl: Node): voi
  * inheritance as the way a wider struct is used as a narrower one.
  */
 export const checkImplements = (ctx: CheckContext, cls: StructInfo): void => {
-  for (const name of cls.implementsNames) {
-    // A lookup by name, and sound here where `coercesTo`'s was not (#173):
-    // `ctx` is the module that resolved these names in `collectStructMembers`
-    // — the class's own, or its template's, to which `instantiateStruct`
-    // forwards every request — so the name finds the declaration it found then.
-    const iface = ctx.program.struct(name)
+  for (const iface of cls.implementsInfos) {
     // A refused interface has been reported where it is declared.
-    if (iface === null || iface.poisoned) {
+    if (iface.poisoned) {
       continue
     }
     // WP15 section 2a: an interface with an implementer is a *view*, not a
@@ -2435,8 +2442,8 @@ export const coercesTo = (ctx: CheckContext, from: i32, want: i32): boolean => {
   if (!ctx.table.isStruct(target) || target === from) {
     return false
   }
-  const source = ctx.program.struct(ctx.table.nameOf(from))
-  const wanted = ctx.program.struct(ctx.table.nameOf(target))
+  const source = ctx.program.structByType(from)
+  const wanted = ctx.program.structByType(target)
   if (source === null || wanted === null) {
     return false
   }

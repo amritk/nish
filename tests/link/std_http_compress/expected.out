@@ -221,6 +221,19 @@ PASS  skip refused: one encoder run more
 PASS  runs: compress at 2^31 - 1 runs
 PASS  runs: wraps to -2^31
 PASS  runs: so does compressAnyway
+PASS  small: compressSmall's member (839 bytes), under the fixed encoder's (1328)
+PASS  small: gunzips back
+PASS  small: deflate is 12 bytes under gzip
+PASS  small: a zlib header, FLEVEL 0
+PASS  small: and inflates back
+PASS  small: whatever fixedLimit says
+PASS  small: exactly the saving asked
+PASS  small: one byte more is too little
+PASS  small: TOO_LITTLE_SAVED
+PASS  small: deflate has the 12 bytes gzip lacks
+PASS  small anyway: compressSmall's member
+PASS  small anyway: deflate, FLEVEL 0
+PASS  small anyway: an empty body
 PASS  deflate fixed: 5221 bytes of JSON become 1316
 PASS  deflate fixed: a zlib header, FLEVEL 0
 PASS  deflate fixed: and inflate back
@@ -313,4 +326,4 @@ PASS  accept: DEFLATE in capitals
 PASS  accept: deflate offered alone takes *
 PASS  accept: deflate offered alone, gzip asked, is identity
 PASS  accept: deflate;q=0 and identity;q=0 is none
-http-compress: 315 passed, 0 failed, 0 skipped
+http-compress: 328 passed, 0 failed, 0 skipped

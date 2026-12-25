@@ -1,0 +1,23 @@
+{
+  "title": "Marked",
+  "x-nish": {
+    "coerce": true
+  },
+  "type": "object",
+  "required": [
+    "inner"
+  ],
+  "properties": {
+    "inner": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

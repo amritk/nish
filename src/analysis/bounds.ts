@@ -1460,7 +1460,7 @@ const internPath = (walk: BoundsWalk, root: Local, fields: string[]): Local | nu
     if (!table.isStruct(type)) {
       return null
     }
-    const info = program.struct(table.nameOf(type))
+    const info = program.structByType(type)
     if (info === null) {
       return null
     }
@@ -1499,7 +1499,7 @@ const declaredPathType = (ctx: CheckContext, expr: Node, fields: string[], links
   if (below < 0 || !table.isStruct(below)) {
     return -1
   }
-  const info = program.struct(table.nameOf(below))
+  const info = program.structByType(below)
   if (info === null) {
     return -1
   }
@@ -4608,9 +4608,9 @@ const isUncheckedElementCall = (program: CheckedProgram, call: Node): boolean =>
  *
  * A proven access has no check, and adds only what the state already entails.
  *
- * `passes` is the caller's word that the check reads the array the holder
- * still names once the access is over. Only `a[i] = v` can break that, and the
- * caller says how.
+ * The check must have read the array the holder still names once the access is
+ * over. `a[i] = v` can break that, and is not judged when `v` does
+ * (`rebindsAccess`).
  */
 const recordPassedCheck = (walk: BoundsWalk, state: State, holder: Local, index: Node): void => {
   const constant = literalValue(index)
@@ -4696,7 +4696,7 @@ const judge = (
   if (holder === null) {
     return
   }
-  const proven = proves(ctx, state, holder, index) || provesByRange(walk, state, holder, index)
+  const proven = proves(ctx, state, holder, index) || provesByRange(walk, state, receiver, holder, index)
   if (passes) {
     recordPassedCheck(walk, state, holder, index)
   }
@@ -5029,13 +5029,24 @@ const writesLocal = (program: CheckedProgram, node: Node, v: Local): boolean => 
  *   - nothing in the index writes. The check is judged in the state its
  *     operands left, so in `xs[i + (i = 0) * 0]` the left `i` would have
  *     been read before a write the state already records, and its range
- *     would be the new value's. The checker refuses every such index today
- *     (an assignment, `++` or `--` is not a numeric index), so this is the
- *     proof not resting on that refusal;
+ *     would be the new value's. The validator refuses the plain ones
+ *     (`xs[i++]`) but not one inside an operand it does not look into
+ *     (`xs[-(i = 1) & 3]`);
+ *   - the array is the one the state describes. It is read before the index,
+ *     so in `h.xs[(h.swap() + h.xs[3]) & 3]` a `swap` that stores `h.xs`
+ *     leaves a length that is not the read array's (`rebindsReceiver`). A
+ *     local, a literal or an offset from one runs nothing, so `proves` has no
+ *     such case;
  *   - the top of the range is below a length the state knows, and the bottom
  *     is not negative.
  */
-const provesByRange = (walk: BoundsWalk, state: State, holder: Local, index: Node): boolean => {
+const provesByRange = (
+  walk: BoundsWalk,
+  state: State,
+  receiver: Node,
+  holder: Local,
+  index: Node
+): boolean => {
   const ctx = walk.ctx
   const written = ctx.program.nodeTypes[index.id]
   if (written < 0 || writesSomething(index)) {
@@ -5046,7 +5057,12 @@ const provesByRange = (walk: BoundsWalk, state: State, holder: Local, index: Nod
     return false
   }
   const range = valueRange(walk, state, index, type)
-  return range.lo >= toI64(0) && range.hi < I32_MAX && knownMinLength(state, holder, toI32(range.hi) + 1)
+  if (range.lo < toI64(0) || range.hi >= I32_MAX || !knownMinLength(state, holder, toI32(range.hi) + 1)) {
+    return false
+  }
+  const effects = new Effects()
+  collectEffects(walk, index, effects)
+  return !rebindsReceiver(walk, effects, receiver)
 }
 
 /**
@@ -5676,31 +5692,58 @@ export const recordReaches = (stored: i32, holder: i32): boolean =>
 
 /**
  * Whether evaluating `value`, whose `effects` the caller collected, can change
- * what the access `target` reads before it: the index local, the array local, or a path's root or any field on it.
- * `a[i] = value` reads those two before `value` and checks after it, so a
- * proof stated in the state after `value` is a proof about them only while
- * `value` leaves them alone. A call needs no case here: it cannot reach a
- * local, and it already drops every path and array length it could.
+ * what the access `target` reads before it: a local anywhere in the index, a
+ * length the index is taken from, or the array (`rebindsReceiver`).
+ * `a[i] = value` reads the index and the array before `value` and checks after
+ * it, so a proof stated in the state after `value` is a proof about them only
+ * while `value` leaves them alone, and only then does the check that passed
+ * say anything about the array `a` still names.
  */
-const rebindsAccess = (walk: BoundsWalk, effects: Effects, target: Node): boolean => {
-  const ctx = walk.ctx
-  const index = localOf(ctx.program, target.children[1])
-  if (
-    index !== null &&
-    (contains(effects.stepped, index) ||
-      contains(effects.decremented, index) ||
-      contains(effects.clobbered, index))
-  ) {
+const rebindsAccess = (walk: BoundsWalk, effects: Effects, target: Node): boolean =>
+  writesLocalIn(walk.ctx.program, effects, target.children[1]) ||
+  (effects.calls && isLengthOffset(walk.ctx, target.children[1])) ||
+  rebindsReceiver(walk, effects, target.children[0])
+
+/** Whether `effects` writes a local `node` reads. */
+const writesLocalIn = (program: CheckedProgram, effects: Effects, node: Node): boolean => {
+  const v = localOf(program, node)
+  if (v !== null && writesVariable(effects, v)) {
     return true
   }
-  const receiver = unwrapBoundsParens(target.children[0])
-  const local = localOf(ctx.program, receiver)
+  return node.children.some((child) => writesLocalIn(program, effects, child))
+}
+
+/**
+ * Whether `index` is `w.length - c`, which `proves` reads against the length
+ * the state knows now. A call may resize the array, and `xs[xs.length - 1]`
+ * was then taken from the length before it.
+ */
+const isLengthOffset = (ctx: CheckContext, index: Node): boolean => {
+  const e = unwrapBoundsParens(index)
+  if (e.kind !== NodeKind.Binary || e.text !== "-") {
+    return false
+  }
+  const of = unwrapBoundsParens(e.children[0])
+  return of.kind === NodeKind.Member && of.text === "length" && lengthHolder(ctx, of.children[0]) !== null
+}
+
+/**
+ * Whether `effects` can leave `receiver` naming another array than the one it
+ * named before them. No callee can reach a local. A path is different: a call
+ * nothing summarises can store to any field, and the state after it may know
+ * the new array's length (`h.xs[2] = h.swap() + h.xs[3]`).
+ */
+const rebindsReceiver = (walk: BoundsWalk, effects: Effects, receiver: Node): boolean => {
+  const local = localOf(walk.ctx.program, receiver)
   if (local !== null) {
     return contains(effects.clobbered, local)
   }
   const holder = pathHolder(walk, receiver)
   if (holder === null) {
     return false
+  }
+  if (effects.calls) {
+    return true
   }
   for (const path of walk.paths) {
     if (path.holder !== holder) {
@@ -5722,19 +5765,6 @@ const rebindsAccess = (walk: BoundsWalk, effects: Effects, target: Node): boolea
   }
   return false
 }
-
-/**
- * Whether the check of `a[i] = value` reads the array `a` still names once
- * the store is done, so that what the check passed on is a fact about `a`.
- * The array is read before `value` and its length after it. For a local that
- * is one array either way: `rebindsAccess` has already refused a `value` that
- * reassigns it, and a callee cannot reach a caller's local. A path is
- * different: a call in `value` can store `this.v = shorter` and leave the
- * check passing on the array the path no longer names, so a path holder
- * learns nothing from a store whose value calls anything.
- */
-const storeReadsHolder = (walk: BoundsWalk, effects: Effects, target: Node): boolean =>
-  lengthHolder(walk.ctx, target.children[0]) !== null || !effects.calls
 
 /**
  * The length of the array `value` builds, when it is a fresh array whose
@@ -5857,14 +5887,7 @@ const walkBinary = (walk: BoundsWalk, state: State, expr: Node): void => {
       const effects = new Effects()
       collectEffects(walk, right, effects)
       if (!rebindsAccess(walk, effects, target)) {
-        judge(
-          walk,
-          state,
-          target,
-          target.children[0],
-          target.children[1],
-          storeReadsHolder(walk, effects, target)
-        )
+        judge(walk, state, target, target.children[0], target.children[1], true)
       }
     }
     const stored = recordStoreType(ctx.program, ctx.table, target)

@@ -1026,15 +1026,15 @@ export const main = (): i32 => {
   a function, constant, alias, enum or second class of that name is refused
   whichever was written first: `` `Box` is already declared in this module ``,
   or `` Duplicate declaration of `Box` `` for a second class.
-- **Two modules may not both declare a generic class of one name** once both
-  instantiate it: `%struct.Box$i32` is program-wide, so
-  `` Generic class `Holder` is also declared in helper.ts ``.
+- **Two modules may each keep a private generic class of one name**: each has
+  its own `%struct.<module>$.Box$i32`. Two *exported* ones are refused once
+  both are instantiated at the same type arguments:
+  `` Generic class `Holder` is also declared in helper.ts, and both are exported ``.
 - **A generic class or interface may be imported**, and the rule is a generic
   function's: `%struct.Box$i32` and every `@Box$i32.*` symbol are defined once,
   by the module that declares `Box<T>`, and `declare`d by every module that
-  holds one. Unlike a declared class it may be renamed on import, because the
-  name that crosses the ABI is the template's. Named without its type arguments
-  it is `` `Crate` is generic: it must be written with its type arguments ``.
+  holds one. It may be renamed on import, as a declared class may. Named
+  without its type arguments it is `` `Crate` is generic: it must be written with its type arguments ``.
 - **A class or interface may constrain its parameters** — `class Holder<T
   extends Shape>` — by the rules a function's follow: its methods may read
   `this.item.area` through a field of type `T`, and `new Holder<Point>` or an
@@ -2207,13 +2207,20 @@ export const main = (): i32 => {
   `"engines": {"nish": ">=X.Y.Z"}` is above this compiler `` needs a newer
   compiler ``, and a `package.json` that is not JSON names its line and
   column — each with its own `--json` code (`NL3017`–`NL3021`).
-- Functions and enums may be renamed on import; classes and interfaces may
-  not — the type name is part of the ABI.
+- Anything exported may be renamed on import, classes and interfaces included:
+  `import { Point as P }`. Only `P` is bound; a private class of the module may
+  be called `Point`, except under `--no-strict-exports`. C headers and symbols
+  still say `Point`. An error message may say either.
 - Import cycles are allowed; a shared dependency is compiled once.
 - **An exported function name is unique across the whole program**; two
   modules may each keep a *private* function or generic of one name (its
   symbol becomes `<module>$.<name>`, e.g. `helper$.add`), except under
   `--no-strict-exports`, where every function name is unique.
+- **So is an exported class or interface name**, dependencies included; a
+  *private* one may share its name with any other module's. The two are
+  different types, whatever fields they share: a value of one is refused where
+  the other is expected. Under `--no-strict-exports` every class and interface
+  name is unique.
 - An `export`ed function is an external C-ABI symbol; every other function gets
   `internal` linkage so LLVM may inline or drop it.
 - **So an exported function is not named after a C library function**
@@ -2334,6 +2341,14 @@ export const main = (): i32 => {
   result.
 - Element access `a[i]` needs an array and a numeric index, and is
   bounds-checked (negative indices fail too). String-keyed access is forbidden.
+  The index is a name, a literal, a call, a member or element access, or
+  arithmetic or bitwise operators over those (`a[i & 3]`). A write (`a[k++]`,
+  `a[k = 1]`) or a conditional is refused as the whole index or as an operand of
+  a binary operator or `~` (`a[(k = 1) & 3]`): compute it into a `const` first.
+  The operand of a unary `-` and a call's arguments are not looked into, so
+  `a[-(k = 1)]` and `a[f(k = 1) & 3]` are not refused as non-numeric. Both are
+  still unproven indices, so they need `--allow-panics`; write those with a
+  `const` too.
   The check comes off where the compiler proves the index in range — a loop
   condition `i < xs.length`, or `i < h.xs.length` on a field path — if
   nothing between the test and the access calls a function, stores to a field

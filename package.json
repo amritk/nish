@@ -1,6 +1,6 @@
 {
   "name": "nish",
-  "version": "0.74.0",
+  "version": "0.75.0",
   "description": "Nish: an ahead-of-time compiler from a static subset of TypeScript to LLVM IR",
   "license": "MIT",
   "type": "module",
@@ -25,6 +25,18 @@
       "types": "./runtime/vite.d.ts",
       "default": "./runtime/vite.mjs"
     },
+    "./react": {
+      "types": "./runtime/store-react.d.ts",
+      "default": "./runtime/store-react.mjs"
+    },
+    "./vue": {
+      "types": "./runtime/store-vue.d.ts",
+      "default": "./runtime/store-vue.mjs"
+    },
+    "./solid": {
+      "types": "./runtime/store-solid.d.ts",
+      "default": "./runtime/store-solid.mjs"
+    },
     "./page": {
       "types": "./runtime/page.d.ts",
       "default": "./runtime/page.mjs"
@@ -44,6 +56,18 @@
     "./page/gfx": {
       "types": "./runtime/page-gfx.d.ts",
       "default": "./runtime/page-gfx.mjs"
+    },
+    "./page/gfx-advice": {
+      "types": "./runtime/page-gfx-advice.d.ts",
+      "default": "./runtime/page-gfx-advice.mjs"
+    },
+    "./page/gfx-audio": {
+      "types": "./runtime/page-gfx-audio.d.ts",
+      "default": "./runtime/page-gfx-audio.mjs"
+    },
+    "./page/parts": {
+      "types": "./runtime/page-parts.d.ts",
+      "default": "./runtime/page-parts.mjs"
     },
     "./runtime/*": "./runtime/*",
     "./scripts/*": "./scripts/*",
@@ -74,6 +98,7 @@
     "compile": "build/nish",
     "example": "build/nish examples/add.ts -o build/add.ll && cat build/add.ll",
     "test": "node tests/run.js",
+    "ci:local": "node scripts/ci-local.mjs",
     "size-report": "build/nish examples/add.ts -o build/add.ll && bash scripts/size-report.sh build/add.ll examples/main.c",
     "smoke": "bash scripts/smoke.sh",
     "check": "tsc -p tsconfig.json && tsc -p tsconfig.wasm32.json",
@@ -113,6 +138,22 @@
     "webassembly",
     "nish"
   ],
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "solid-js": "^1.4.0 || ^2.0.0",
+    "vue": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@amritk/generate-markdown": "0.12.0",
     "@biomejs/biome": "2.6.11",

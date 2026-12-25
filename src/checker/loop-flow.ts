@@ -538,7 +538,7 @@ const flowStructOf = (ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): S
   if (type < 0 || !ctx.table.isStruct(type)) {
     return null
   }
-  return ctx.program.struct(ctx.table.nameOf(type))
+  return ctx.program.structByType(type)
 }
 
 /**

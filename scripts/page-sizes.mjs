@@ -36,10 +36,18 @@ import ts from "typescript"
  * set was measured on 2026-12-23 with Node 22.24.0.
  */
 const CEILINGS = {
+  "page-datagram.mjs": 2851, // measured 2,768
+  "page-fetch.mjs": 2062, // measured 2,002
   "page-frame.mjs": 5482, // measured 5,323
-  "page-game.mjs": 5898, // measured 5,727
-  "page-gfx.mjs": 25172, // measured 24,439
+  "page-game.mjs": 5898, // measured 5,797
+  "page-gfx-advice.mjs": 872, // measured 847
+  "page-gfx-audio.mjs": 1826, // measured 1,773
+  "page-gfx-input.mjs": 2310, // measured 2,242
+  "page-gfx-mesh.mjs": 2343, // measured 2,275
+  "page-gfx-sprite.mjs": 2404, // measured 2,334
+  "page-gfx.mjs": 26261, // measured 25,497
   "page-gpu.mjs": 6072, // measured 5,896
+  "page-parts.mjs": 725, // measured 704
   "page-socket.mjs": 2345, // measured 2,277
   "page.mjs": 1575, // measured 1,530
 }

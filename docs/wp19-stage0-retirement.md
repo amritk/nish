@@ -234,8 +234,8 @@ stage0.
 
 ### G2 — Oracle succession: the replacement runs before the original is deleted
 
-1. **`nish-cmp`**, a required `ci.yml` job. A difference must be in
-   `DECLARED`, which requires its words in `CHANGELOG.md`. First green run,
+1. **`nish-cmp`**, a required `ci.yml` job. A difference must be
+   declared, now in `tests/nish-cmp/`, which requires its words in `CHANGELOG.md`. First green run,
    2026-09-21, against the 0.5.0 seed: `437/437 programs agree (3582 files,
    3253862 IR lines) … 4 equal after each compiler's own root, 0 undeclared
    difference(s)`.

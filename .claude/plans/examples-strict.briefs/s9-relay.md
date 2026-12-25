@@ -21,7 +21,7 @@ Context:
 Not yours: std/**, src/**, runtime/**, and every other examples/ program. If one of relay's own sites can be cleared only by editing std/, src/ or runtime/ in a file S8c and S7b do not own, send `s9-relay blocked: <the sites, one line>` (standing rule 5) and stop.
 Never merge your PR, and never merge anyone else's. The lead merges.
 Owns (standing rule 3): see your standing rules.
-Verification: node tests/run.js relay && node tests/run.js link && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && bash scripts/smoke.sh && node tests/nish-cmp.js (section names are a guide: use the sections that build relay, found with grep in tests/run.js)
+Verification: node tests/run.js relay && node tests/run.js link && node tests/run.js performance && node tests/run.js selfhost && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && bash scripts/smoke.sh && node tests/nish-cmp.js (section names are a guide: use the sections that build relay, found with grep in tests/run.js)
 Targeted tests: node tests/run.js <section-or-filter>
 Generated files (regenerate with the repo's tooling, never edit or hand-merge): tests/self/goldens/checked/** (node tests/self/goldens.js --update), tests/differential/goldens* (node tests/differential/goldens.js --update), docs/reference/** and its scalar.config.json routes (node scripts/gen-reference.mjs), docs/IR_COOKBOOK.md (docs/cookbook/regen.sh), and the pinned std/<file>.ts:LINE:COL in tests/link/*/expected.*, tests/wordings/*.err and docs/reference/diagnostics/** (from the compiler's output). examples/relay is pinned by tests/self/goldens/checked/** and nish-cmp; regenerate the goldens and add narrow DECLARED entries for relay's IR moves.
 
@@ -56,7 +56,7 @@ IR move of a corpus program adds a narrow DECLARED entry. A public std signature
 names only the first std site per call, so expect more sites to surface after each
 fix: rebuild both examples without --allow-panics until it builds, and list every
 site you cleared in the PR body. A src/ change runs `WASI_SYSROOT=/usr node
-tests/run.js wasi` (read its skip line) and `node tests/run.js performance` before
+tests/run.js wasi` (read its skip line) and `node tests/run.js selfhost` before
 it is pushed.
 
 Full plan, for context on how your stage fits with the others:
@@ -73,7 +73,7 @@ and is working in parallel right now.
 3. This repo configures no coverage command; its ratchets stand in for one and must
    hold: tests/std-panics.json exact counts (lowered where they fall), no
    bench/instructions.json count rises, and the NL9007 ratchet in `node tests/run.js
-   performance`. Every new Result arm has a test that reaches it. Do NOT raise a
+   selfhost`. Every new Result arm has a test that reaches it. Do NOT raise a
    ratchet, add an ignore, or skip a test.
    CI's run is the one that counts.
 4. `npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check`

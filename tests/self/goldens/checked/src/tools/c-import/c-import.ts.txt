@@ -3620,7 +3620,7 @@ function writeCompanion(args: CImportArgs, importer: Importer): string -> @write
 function anyUnsafe(paths: string[]): boolean -> @anyUnsafe
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.some$str$fn.16.anyUnsafe$arrow0
-  pointer paths: size=0 writesThrough=false captured=false
+  pointer paths: size=0 writesThrough=true captured=false passedTo=nish.some$str$fn.16.anyUnsafe$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:49 some<string, (path) => ...> -> @nish.some$str$fn.16.anyUnsafe$arrow0
   callee +0:70 unsafePath -> @unsafePath
