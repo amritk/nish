@@ -35946,6 +35946,8 @@ const DECLARED = [
     json_coerce: ["json-pointer.ll", "json-typed.ll", "json-value.ll"],
     json_coerce_differential: ["json-typed.ll", "main.ll"],
     json_coerce_stops: ["json-typed.ll"],
+    net_static_slow_reader: ["handler.ll"],
+    schema_coerce: ["main.ll"],
     schema_presence: ["main.ll"],
     std_json_writer_arena: ["main.ll"],
     std_json_writer_plain: ["main.ll"],
