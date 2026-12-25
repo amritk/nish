@@ -4365,6 +4365,20 @@ export const sectionReadsSections = () => {
         ],
         "/q/x /q/z /r/a | ",
       ],
+      [
+        "what git looks at, opens and lists",
+        [
+          '7<git> newfstatat(AT_FDCWD</r>, "a", {st_mode=S_IFREG}, AT_SYMLINK_NOFOLLOW) = 0',
+          '7<git> openat(AT_FDCWD</r>, "b", O_RDONLY) = 3</r/b>',
+          "7<git> getdents64(4</r/d>, 0x5 /* 3 entries */, 32768) = 80",
+        ],
+        "/r/b /r/d/ | ",
+      ],
+      [
+        "what another named program looks at",
+        ['7<go> stat("/r/a", {st_mode=S_IFREG}) = 0', "7<go> +++ exited with 0 +++"],
+        "/r/a | ",
+      ],
       ["what is no file call", ["7 --- SIGCHLD {si_signo=SIGCHLD} ---", ""], " | "],
     ]
     const wrongReads = traceCases

@@ -2331,7 +2331,7 @@ export const netTlsTcpSections = async () => {
     } else if (goVersion === null || Number(goVersion[1]) * 1000 + Number(goVersion[2]) < 1024) {
       skip("net_tls_client_tcp: Go crypto/tls, X25519MLKEM768: the `go` on PATH is older than 1.24")
     } else {
-      const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
+      const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly -buildvcs=false" }
       // strict: `go build` builds the Go test server, not a Nish program
       const built = spawnSync(goTool, ["build", "-o", server, "."], {
         cwd: goDir,
@@ -2440,7 +2440,7 @@ export const netTlsTcpSections = async () => {
     } else if (goVersion === null || Number(goVersion[1]) * 1000 + Number(goVersion[2]) < 1024) {
       skip("net_tls_tcp: Go crypto/tls client, X25519MLKEM768: the `go` on PATH is older than 1.24")
     } else {
-      const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly" }
+      const goEnv = { ...process.env, GOTOOLCHAIN: "local", GOWORK: "off", GOFLAGS: "-mod=readonly -buildvcs=false" }
       // strict: `go build` builds the Go test client, not a Nish program
       const built = spawnSync(goTool, ["build", "-o", client, "."], {
         cwd: goDir,

@@ -53,6 +53,37 @@ const EVERYTHING = 0.5
  * section is not run for its row. Every other key of an entry goes in the row.
  */
 export const BY_HAND = {
+  fnref: {
+    reason: "gdb cannot run a program under strace",
+    files: [
+      "bench/rss.c",
+      "docs/AI.md",
+      "package.json",
+      "runtime/**",
+      "scripts/build.sh",
+      "std/**",
+      "tests/cases/**",
+      "tests/link/fnref_sidecar_emit_header/**",
+      "tests/link/fnref_sidecar_emit_header_nullable/**",
+      "tests/link/fnref_sidecar_wasm32/**",
+    ],
+    lists: ["."],
+  },
+  sanitizers: {
+    reason: "LeakSanitizer cannot run under strace",
+    files: [
+      "docs/AI.md",
+      "package.json",
+      "runtime/**",
+      "scripts/build.sh",
+      "scripts/fuzz.sh",
+      "scripts/nish-compiler.sh",
+      "std/**",
+      "tests/fuzz/**",
+      "tests/runtime-test.c",
+      "tests/runtime/**",
+    ],
+  },
   sectionReads: {
     reason: "it fails until the table has a row for every section, its own included",
     files: [
@@ -62,6 +93,29 @@ export const BY_HAND = {
       "tests/suite/sections.js",
     ],
     lists: ["**"],
+  },
+  sqliteObjects: {
+    reason: "LeakSanitizer cannot run under strace",
+    files: [
+      ".github/workflows/release.yml",
+      "docs/AI.md",
+      "examples/hello.ts",
+      "package.json",
+      "runtime/**",
+      "scripts/**",
+      "std/**",
+      "tests/link/sqlite_link/**",
+      "tests/link/std_sqlite/**",
+      "tests/link/std_sqlite_cursor_count/**",
+      "tests/link/std_sqlite_cursor_feed/**",
+      "tests/link/std_sqlite_cursor_record/**",
+      "tests/link/std_sqlite_cursor_row/**",
+      "tests/link/std_sqlite_cursor_rowid/**",
+      "tests/link/std_sqlite_cursor_schema/**",
+      "tests/link/std_sqlite_cursor_shapes/**",
+      "tests/link/std_sqlite_cursor_stale/**",
+      "tests/runtime/**",
+    ],
   },
   tlsRecordSizeLimit: {
     reason: "its interop run needs an openssl whose s_client has -record_size_limit",
@@ -73,6 +127,8 @@ export const BY_HAND = {
 const FILE_CALLS =
   "open openat openat2 access faccessat faccessat2 stat lstat newfstatat statx readlink readlinkat execve getdents64"
 const CWD_CALLS = "chdir fchdir clone clone3 fork vfork"
+/** The calls that look at a file without opening it. */
+const LOOKS = /^(?:l?stat|newfstatat|statx)$/
 
 /** A C string literal as strace prints one, without its quotes. */
 const unquote = (text) =>
@@ -83,10 +139,15 @@ const unquote = (text) =>
   )
 
 /**
- * A reader of `strace -f -y` lines, one at a time. `reads` is what was touched
+ * A reader of `strace -f -y -Y` lines, one at a time. `reads` is what was touched
  * before `START_MARK` (`startup`) and after it (`section`): absolute paths, in
  * `files` for a path a call named or an open answered with, and in `lists` for
  * a directory whose entries were read.
+ *
+ * What git only looks at is left out. `git status` looks at every tracked file,
+ * and `go build` runs it for the version it stamps, so a section that builds
+ * one Go program would seem to read the whole tree. The answer is the same in
+ * any clean checkout; git's index and each file git opens still count.
  */
 export const traceReader = () => {
   const phase = () => ({ files: new Set(), lists: new Set() })
@@ -112,7 +173,7 @@ export const traceReader = () => {
     waiting.delete(pid)
   }
   const line = (text) => {
-    const [, pid, rest = ""] = text.match(/^(\d+) +(.*)$/s) ?? []
+    const [, pid, program, rest = ""] = text.match(/^(\d+)(?:<(.*?)>)? +(.*)$/s) ?? []
     if (rest.startsWith("+++")) {
       cwds.delete(pid)
       return
@@ -148,6 +209,9 @@ export const traceReader = () => {
     }
     const [, quoted] = args.match(/^(?:(?:AT_FDCWD|\d+)(?:<.*?>)?, )?"((?:[^"\\]|\\.)*)"/) ?? []
     if (quoted === undefined || quoted === "") {
+      return
+    }
+    if (program === "git" && LOOKS.test(call)) {
       return
     }
     const name = unquote(quoted)
@@ -286,6 +350,7 @@ const runSection = (key, trace) => {
     "--seccomp-bpf",
     "-qq",
     "-y",
+    "-Y",
     "-s",
     "4096",
     "-e",
