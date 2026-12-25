@@ -95,7 +95,7 @@ returns an array:
 ```console
 $ nish stats.ts -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm --profile wasm
-stats.wasm: 1667 bytes (wasm)
+stats.wasm: 1699 bytes (wasm)
 ```
 
 ```js
@@ -143,17 +143,24 @@ under any WASI host.
 A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
-For a page, link with the `wasm-host` profile instead. It takes the same
-inputs but exports only what the loader calls: your exported functions,
-`memory`, and the arena entry points when `runtime-wasm.c` is linked. That
-makes the module smaller than the `wasm` profile's (`examples/arrays.ts`:
-3,116 bytes down to 2,249). `--inline` also writes the bytes as an ES module, so
-the page needs no `fetch` and no `await`:
+For a page, compile with `--target wasm32` and link with the `wasm-host`
+profile instead. It exports your exported functions, `memory`, and the
+runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
+`nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
+two-memory module also has the page helpers (`nish_page_copy_in` and the
+others), and one whose loader calls the arena's entry points has those without
+naming the runtime. The
+one-memory module (`--memories 1`, below) is smaller than the `wasm` profile's
+(`examples/arrays.ts`: 3,148 bytes down to 2,249); the default two-memory
+module carries the code that copies each value across memories, about 1.5 KB
+more (3,741 bytes). `--inline` also writes the bytes as an ES module, so the
+page needs no `fetch` and no `await`:
 
 ```console
+$ nish stats.ts --target wasm32 -o stats.ll --emit-dts stats.d.ts
 $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c -o stats.wasm \
     --profile wasm-host --inline stats.bytes.mjs
-stats.wasm: 769 bytes (wasm-host, no wasm-opt)
+stats.wasm: 2230 bytes (wasm-host, no wasm-opt)
 ```
 
 ```js
@@ -173,20 +180,65 @@ Two flags work with `wasm-host` only. `--memory <MiB>` fixes the memory size,
 initial and maximum (1 to 4096); an allocation that outgrows it is a panic
 of kind `memory` ([below](#when-the-module-panics)) in a program that keeps
 storage or imports a host module, and a bare `RuntimeError` in one that does
-neither. Without the flag the
+neither. In a two-memory module (below) it fixes the
+[exchange area](#the-exchange-area) too. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
-module. Any other profile refuses either flag with exit 2. The stack is a
-fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
-`wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`:
-2,249 bytes down to 1,851), and the build line says whether it ran.
+module. Any other profile refuses either flag with exit 2.
+
+A `wasm-host` module has two memories. The arena, storage and stack live
+in memory 0, which the module does not export, so the page cannot read or
+overwrite the arena or the stack. The module exports a second memory as
+`memory`: every string, array and result crosses through an exchange area
+there, and it holds the copy of [module storage](#sharing-memory-with-the-page)
+that the page reads and writes. That is
+the default for a `--target wasm32` compile and for a `wasm-host` link
+without `--threads`: compile for wasm32, as
+[Writing a browser game](browser-games.md) does, and link with no flag.
+Chrome and Edge 120, Firefox 125, Node 22 and Deno 1.38 run it; stable
+Safari does not yet. A page that must run in Safari builds the one-memory
+module instead, its memory exported whole: pass `--memories 1` to `nish`
+and to `build.sh`. A `--threads` link has one memory too, since a threaded
+page's memory is shared. The compile and the link must agree: a link
+refuses IR compiled for two memories with exit 2 when it is asked for one
+(the `wasm` profile is always one). A `wasm-host` link with no flag follows
+the IR: IR compiled for one memory, such as the `stats.ll` a host
+`--emit-dts` compile writes above, links one, with no warning, and a link
+that asks for two with `--memories 2` or `NISH_WASM_MEMORIES=2` warns
+about it: only numbers and booleans cross between that module and the page,
+not an array, a string or its module storage.
+The stack is a fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`,
+`build.sh` runs `wasm-opt -Oz --strip-target-features` on the module (`-O2`
+under `--opt speed`, below; `examples/arrays.ts`, one memory: 2,249 bytes
+down to 1,851), and the build line says whether it ran.
 `NISH_WASM_OPT=0` skips it even when binaryen is installed, and so does
 clang's own `wasm-opt` call after the link:
 
 ```console
 $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
-stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
+stats.wasm: 2230 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
+
+#### The exchange area
+
+The strings and arrays a call passes and returns cross a two-memory module
+through its exchange area, 1 MiB unless `--exchange <MiB>` (1 to 4095) says
+otherwise. A one-memory link refuses the flag with exit 2.
+
+Without `--memory` the area grows when a call needs more. With `--memory`
+it cannot, however much room the arena has: a call whose values do not fit
+panics with `exchange area full` in a program that keeps storage or imports a
+host module, and ends in a bare `RuntimeError: unreachable` in one that does
+neither. Under `--memory 16`, an export that sums a `Float64Array` takes
+100,000 elements (800 KB) and not 200,000 (1.6 MB). Raise the area with
+`--exchange` to fit the largest call you make:
+
+```console
+$ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host --memory 16 --exchange 4
+```
+
+#### Size or speed
 
 A wasm build is linked for size by default. Two `build.sh` flags trade some
 of that for speed, on the `wasm`, `wasm-host` and `wasi` profiles; any other
@@ -259,6 +311,15 @@ the project root. An import of a file listed in `entries` may leave out the
 `.ts` (`"../stats"`) or name the directory whose `index.ts` it is; any other
 import is left to Vite. Vite's extension order still holds: with a `stats.js`
 beside `stats.ts`, `"../stats"` is the JavaScript file.
+
+The wasm build has two memories, which stable Safari does not run yet. For a
+page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
+build: the plugin's compile and link both read it, and the module has one
+memory. The plugin has no option for it.
+
+```console
+$ NISH_WASM_MEMORIES=1 npx vite build
+```
 
 The generated module calls the loader's `loadSync`, which a compiler older
 than 0.36.0 does not write. With one, the build stops with an error
@@ -491,9 +552,14 @@ freestanding wasm module.
 ### Sharing memory with the page
 
 A module keeps its state in [module storage](../language/arrays-and-strings.md#module-storage),
-and under `--profile wasm-host` that storage is memory the page can read and
-write directly, with no call into the module
+and under `--profile wasm-host` the page reads and writes that storage as
+plain memory, with no call into the module
 ([Host modules](../../reference/language/declarations.md#host-modules-the-functions-a-page-supplies)).
+With two memories, what it reads and writes is a copy the loader keeps in
+step at each crossing. The module's writes reach the page when an export
+returns or the module calls a host function; the page's writes reach the
+module when the page next calls an export, or when the host function that
+made them returns. With `--memories 1` both sides share the storage itself.
 The loaded module carries two things for it, and `--emit-dts` types both:
 
 - **`layout`** has one entry per storage, under its name:
@@ -608,17 +674,21 @@ several times its size. At worst the peak is
 where an array counts as two objects (its header and its data). That bound
 is loose but safe, so use it when you cannot measure. The peak grows with the
 live graph, so a measurement holds only for a graph as large as the one
-measured: run the module once without `--memory` through the largest session
-the program will reach (the longest game, the biggest level), read the largest
+measured: compile and link the module once with `--memories 1` and without
+`--memory`, run it through the largest session the program will reach (the
+longest game, the biggest level), read the largest
 `memory.buffer.byteLength` it reaches, and give `--memory` about 1.5 times
-that.
+that. The measuring build needs `--memories 1` because with two memories the
+page's `memory` is the second one, whose size says nothing about the graph.
 
 - What a root reaches must be numbers, booleans, enums, strings, arrays,
   classes and unions of classes. A `Map`, a `Set`, an interface or a C type
   is refused with NL2766.
 - Root storage is not exported and has no `layout` entry: its objects move,
   so the page reads them through exported functions (NL2767).
-- The page must not write into kept objects through `memory`. If it points
+- The page cannot reach kept objects: they are in the module's own memory,
+  not in `memory`. Under `--memories 1` they are in the one memory, and the
+  page must not write into them. If it points
   one outside the module's heap or gives an array a length past its end, the
   next compaction refuses it: the call throws a `NishPanic` of kind `panic`
   ("root storage: a pointer in the kept graph names memory outside the
@@ -642,8 +712,8 @@ The rules and the IR: [LANGUAGE.md → Root storage](../../reference/language/de
 ### Lending an array to the page
 
 A host function may take an array as a *buffer window*: the array, then two
-`u32` parameters, `at` and `n`. The page works on elements `[at, at + n)` of
-the program's own array, in place, with no copy:
+`u32` parameters, `at` and `n`. The page works on elements `[at, at + n)`, and
+what it writes there is in the program's array once the host function returns:
 
 ```ts
 // web/host.ts
@@ -683,9 +753,14 @@ always keeps the check, even `0, toU32(DATA.length)`, so lending one needs
 `--allow-panics`: a window is proven from facts about locals, not about
 storage, though an index into storage is proven like a local's.
 
-**The page is handed a view of all of memory and an index**, so its
-`xs[at]` is the program's `DATA[at]`. Read and write only `[at, at + n)`:
-past it is the rest of the module's memory
+**The page is handed a view of all of `memory` and an index**, which is
+not the `at` the program passed: its `xs[at]` is the program's `DATA[at]`.
+The window is a copy, made before the host function runs and copied back
+after it, so do not keep the view. Read and write only `[at, at + n)`: past
+it are the module's other storage copies and the values that are crossing.
+
+Under `--memories 1` the window is the array itself, with no copy, and past
+it is the rest of the module's memory
 ([security record](../../security/wasm-host.md)).
 
 ### Strings and the page
@@ -1036,6 +1111,10 @@ array may be a
 [constant table](../language/arrays-and-strings.md#lookup-tables) in read-only
 memory, so the host must not write through it.
 
+Only an exported class or interface has a stable C name: the header renames a
+private one's `struct` when another file of the program declares a class or
+interface of the same name. Export any class or interface your C code uses.
+
 A `Result` crosses too: the header gives it a C struct, and the addon and the
 wasm loader turn it into `{ ok: true, value }` or `{ ok: false, error }`. See
 [Interop](../../reference/language/result-and-error-handling.md#interop) for which `Result`s each host takes.
@@ -1152,7 +1231,10 @@ reads it, and `nish run` and `--link` link what it names:
 
 A dependency's `nish.link` takes effect only when your root `package.json`
 grants it, entry by entry, under `nish.link.dependencies`. Each library or
-source a dependency names that you have not granted is refused (NL3061). The
+source a dependency names that you have not granted is refused (NL3061). A
+grant is for the package your root resolves that name to, not for another copy
+nested inside a dependency. If only another dependency can resolve the package,
+as under pnpm, add it to your own `dependencies` so that your grant applies. The
 dependency still needs the `ffi` capability to call its C:
 
 ```json package.json

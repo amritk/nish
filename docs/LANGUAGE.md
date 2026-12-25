@@ -1830,10 +1830,13 @@ boundary: it is arena memory the next call may recycle.
 
 **A wasm export's `string` result is a JS string; a `string` parameter is
 not bridged** (`docs/wp50-wasm-host.md` §7). The loader decodes the result's
-UTF-8 bytes with `TextDecoder` straight out of the arena, before it releases
-the call's mark, so the page never holds module memory; an invalid sequence
-becomes U+FFFD. An export that takes a `string` is left out of the `.d.ts`
-and the loader with
+UTF-8 bytes with `TextDecoder` before it releases the call's mark, so the page
+never holds module memory; an invalid sequence becomes U+FFFD. With two
+memories, the default for a page module
+([Host modules](#host-modules-the-functions-a-page-supplies)), it decodes the
+copy the module makes in the exchange area; with `--memories 1`, the string
+itself, straight out of the arena. An export that takes a `string` is left out
+of the `.d.ts` and the loader with
 `` argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`) ``:
 the page writes the text into a `u8[]` module storage and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
@@ -2324,9 +2327,11 @@ of the typed-array names, is module storage**: a fixed array the module keeps
 between calls, laid out by the compiler and zero-filled before the first call,
 so no code runs to build it and the module still has no top-level code
 (`tests/cases/storage_module`, `docs/wp50-wasm-host.md` §5). It is the one
-place a module keeps state, and the place a page reads and writes a wasm
-module's memory in place ([Host modules](#host-modules-the-functions-a-page-supplies)).
-It is legal in every build, native included.
+place a module keeps state, and the state a page reads and writes with no call
+into the module: through a copy the loader keeps in step at each crossing, or
+in place under `--memories 1`
+([Host modules](#host-modules-the-functions-a-page-supplies)). It is legal in
+every build, native included.
 
 ```ts
 interface Body { x: f32; vx: f32; hits: u32; alive: boolean }
@@ -2618,9 +2623,8 @@ program twice, with one golden between them.
   generic class's instantiation, which the exporter instantiates even when an
   importer asks first (`alias_export_generic`), a chain of aliases across
   modules resolves by need (`alias_export_chain`: `Table` is `Line[]`, `Line`
-  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and unlike a
-  class an alias may be renamed on import — `import { Conn as Handle }` —
-  because it has no symbol for its name to be part of (`alias_export_rename`).
+  is an imported `Row`, `Row` is `Cell[]`, `Cell` is `i32`), and an alias may
+  be renamed on import — `import { Conn as Handle }` (`alias_export_rename`).
   Nothing is emitted in either module, so the importer's IR is
   byte-identical to the same program with every alias written out
   (`alias_export_ir` and `alias_export_ir_local`, whose `.ll` goldens are the
@@ -2861,9 +2865,8 @@ and their `.ll` goldens are byte-identical files.
   `kinds.ts` gave it, and a `Kind` crosses a call between the two modules as
   itself (`tests/link/enum_export_uses`). One enum reached along two import
   paths is one type (`enum_export_diamond`), two modules may import each
-  other's enums (`enum_export_cycle`), and unlike a class an enum may be
-  renamed on import — `import { Kind as Level }` — because it has no symbol
-  for its name to be part of (`enum_export_rename`). Nothing is emitted in
+  other's enums (`enum_export_cycle`), and an enum may be renamed on import —
+  `import { Kind as Level }` (`enum_export_rename`). Nothing is emitted in
   either module, so the importer's IR is byte-identical to the same program
   with the enum declared in it (`enum_export_ir` and `enum_export_ir_local`,
   whose `.ll` goldens are the same files).
@@ -3153,10 +3156,11 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   whose symbol carries the package, may have any of these names
   (`tests/link/export_c_symbol_allowed`). `main` is the entry's alone
   (`tests/link/main_in_import`), and emitted as `@nish_main`.
-- **A wasm module's function is not named `memory`.** `wasm-ld` exports the
-  module's linear memory as `memory`, and `scripts/build.sh --profile wasm`
-  links with `--export-all` (`--profile wasm-host` with an export list of the
-  module's exported functions and `memory`), so in that module an exported
+- **A wasm module's function is not named `memory`.** The module exports its
+  linear memory as `memory` (the second one, where a `wasm-host` module has
+  two), and `scripts/build.sh --profile wasm` links with `--export-all`
+  (`--profile wasm-host` with an export list of the module's exported
+  functions and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
   `wasi` command module exports only `memory` and `_start`, so the function
@@ -3491,15 +3495,30 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   folded into every use site in the importing module exactly as it is in the
   exporting one (`tests/link/const_export`,
   `tests/differential/corpus/const_modules`).
-- Functions may be renamed on import (`as`); classes and interfaces may not,
-  because the type name is part of the ABI (`%struct.Point`,
-  `@Point.constructor`): `` Classes cannot be renamed on import ``
-  (`tests/link/class_import_rename`).
+- Anything a module exports may be renamed on import (`as`), a class or an
+  interface included (`tests/link/class_import_rename`,
+  `tests/link/iface_import_rename`). The local name is a binding of the
+  importing module and nothing more: `import { Point as P }` binds the type
+  `Point`, whose symbols are still `%struct.Point` and `@Point.constructor`.
+  - Two modules that import one class under different names pass its values to
+    each other (`class_import_rename_pair`), and one module may import it under
+    two names, which are one type.
+  - The import does not bind the declared name. `Point` alone can then be an
+    unknown name or type (`class_import_rename_unbound`,
+    `class_import_rename_unbound_type`), the importing module's own private
+    `Point` (`class_import_rename_private`), or something else imported as
+    `Point` (`class_import_rename_swap`).
+  - A local name should be one that nothing else in the module has. One that is
+    also the name of a class the module declares
+    (`class_import_rename_taken`), or two classes imported under one name
+    (`class_import_rename_twice`), are refused when the classes are not
+    generic. Not every other clash is reported.
+  - A diagnostic may use either name.
+  - The rename changes neither the C header nor the `.d.ts`. `--emit-ts` writes
+    the import with its `as`.
 - Importing a name the module declares but does not export, or does not
   declare at all, is an error with distinct messages
-  (`tests/link/not_exported`, `tests/link/unknown_export`); importing the
-  same local name twice, or a name also declared locally, is an error
-  (`tests/link/duplicate_import`).
+  (`tests/link/not_exported`, `tests/link/unknown_export`).
 - An imported class or interface brings the **layouts** of the classes and
   interfaces its own members mention — field types, and the parameter and
   return types of its methods and constructor, through arrays and nullables —
@@ -4150,10 +4169,10 @@ export const main = (): i32 => {
   is the one a generic function's is: `%struct.Box$i32` and every
   `@Box$i32.*` symbol are defined once, by the module that declares `Box<T>`,
   and `declare`d by every module that holds one (`tests/link/generic_import`,
-  `tests/link/package_generic_import`). Unlike a declared class it may be
-  renamed on import, because the name that crosses the ABI is the template's
-  and not the caller's. Named without its type arguments it is refused in the
-  same words a locally declared template is
+  `tests/link/package_generic_import`). It may be renamed on import, as a
+  declared class may: the name that crosses the ABI is the template's and not
+  the caller's. Named without its type arguments it is refused in the same
+  words a locally declared template is
   (`tests/link/generic_import_no_args`).
 
 ### Generic methods
@@ -9131,6 +9150,18 @@ from a host module**: a TypeScript file of the page's, named by `--host
 (`tests/host-import`, `docs/wp50-wasm-host.md` §3). An import from any other
 file is an ordinary Nish import.
 
+**A page module has two memories by default**
+([design note](wp59-wasm-arena-memory.md)): under a `--target wasm32` compile
+and a `--profile wasm-host` link, without `--threads`. Memory 0 holds the
+arena, the stack and [module storage](#module-storage). The module does not
+export it, so no page reads or writes it. Memory 1 is exported as `memory` and
+holds a copy of module storage and the *exchange area*, through which every
+string and array crosses, and every buffer window that is not in module
+storage. `--memories 1`, given to both `nish` and `scripts/build.sh`, builds
+the module with one memory, exported whole, for an engine that cannot run two.
+A `--threads` module has one, and `--profile wasm` links only a module
+compiled for one. What the page sees in each case is stated below.
+
 ```ts
 // host.ts, the page's
 import type { f64, u32 } from "nish";
@@ -9161,9 +9192,10 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   crosses only as a buffer window, below.
 - **A `string` argument is its UTF-8 bytes, lent for the call.** It lowers to
   two wasm values, the address of the string's bytes and their count, read
-  from the string's own header, so nothing is copied on the module's side;
-  the loader's wrapper decodes them with `TextDecoder` into a JS string before
-  the page's function runs, and an invalid sequence becomes U+FFFD. The
+  from the string's own header. With two memories the module copies the bytes
+  into the exchange area and passes that address; with `--memories 1` nothing
+  is copied on the module's side. The loader's wrapper decodes them with
+  `TextDecoder` into a JS string before the page's function runs, and an invalid sequence becomes U+FFFD. The
   string may be a literal, a concatenation or a template; one the module
   built lives in the export's arena, which is released after the export
   returns (`tests/cases/host_import_string`; `tests/run.js`, section
@@ -9216,7 +9248,8 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
   is a buffer window as below, so `gfxPresentPixels` lends the caller's array
-  to the page with no copy. In a build no page instantiates, a native one or
+  to the page as any window is lent: a copy with two memories, the array itself
+  with `--memories 1`. In a build no page instantiates, a native one or
   `--target wasm32-wasi`, it is a weak definition that answers 0, and a unit
   linked beside the program may define it instead: `runtime/gfx/nish-gfx.c`
   does. A call to it is no `ffi` call: it only takes the caller's pixels for
@@ -9238,9 +9271,11 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   ```
 
 **An array crosses as a buffer window: the array, then `at: u32, n: u32`**
-(`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The host lends the page
-the elements `[at, at + n)` of the array the program passes, in place, with no
-copy:
+(`tests/host-window`, `docs/wp50-wasm-host.md` §5.3). The program lends the
+page the elements `[at, at + n)` of the array it passes, for the length of the
+call. With two memories the page gets a copy of them in `memory`, and what it
+writes there is copied back when the host function returns; with
+`--memories 1` it gets the elements in place, with no copy:
 
 ```ts
 // host.ts, the page's
@@ -9276,30 +9311,42 @@ export const tick = (): void => { doubleF32(DATA, 16, 8) }
   and emits no check. A window of module storage always keeps the check,
   even `0, toU32(DATA.length)`: the range pass proves facts about locals,
   not about storage.
-- **What the page gets is a view of all of memory and an index.** The
-  loader's adapter passes a whole-memory view of the element type, the
-  array's first element plus `at` as the index, and `n`, so the host
-  function's `xs[at]` is the program's `DATA[at]`. A page that indexes outside
-  `[at, at + n)` reaches the rest of the module: the page is trusted, and it
-  reads only its window ([security record](security/wasm-host.md)).
+- **What the page gets is a view of all of `memory` and an index.** The
+  loader's adapter passes a view of the element type over the whole exported
+  memory, the index in it of the window's first element, and `n`. That index
+  is not the `at` the program passed, but the host function's `xs[at]` is the
+  program's `DATA[at]`. With two memories the window is a copy, made before
+  the host function runs and copied back after it, so the page does not keep
+  the view. An index outside `[at, at + n)` then reaches the copies of module
+  storage and the values that are crossing, never the arena, the stack or the
+  storage itself; with `--memories 1` it reaches the rest of the module.
+  Either way the page is trusted, and reads and writes only its window
+  ([security record](security/wasm-host.md)).
 - **Module storage lends to a window** like any array of a lending element,
   and so does a local array. A record storage does not.
 
-**Module storage is the page's view of the module.** Under
+**Module storage is the page's view of the module.** With two memories the
+page reads and writes a copy of it in `memory`, which the loader keeps in step
+at each crossing. The module's writes reach the page when an export returns or
+throws, or when the module calls a host function. The page's writes reach the
+module when the page next calls an export, or when the host function that made
+them returns. With `--memories 1` both sides share the storage itself. Under
 `--profile wasm-host` the link exports each storage's data, and `--emit-dts`
 types what the loader builds from it:
 
 - **`layout`**, a `Layout` with one entry per storage, keyed by its name (by
   its symbol when two modules export the same name):
   `{ at, length, stride, fields? }`, where `at` is the byte address in
-  `memory`, `stride` the element's size, and `fields` each record field's
+  `memory` (of the copy, with two memories, which sits at the storage's own
+  offset), `stride` the element's size, and `fields` each record field's
   byte offset within the element. `length`, `stride` and each offset are
   literal types in the `.d.ts`, so a page that hard-codes one, or reads a
   field the module does not have, fails `tsc` once the layout changes. `at`
   is read from the instance at load and never moves. A record field is read
-  through the whole-memory view of its width:
+  through the view of `memory` of its width:
   `views().f32[(layout.bodies.at + i * layout.bodies.stride + layout.bodies.fields.x) >> 2]`.
-- **`views()`**, the whole memory as `buffer` and as each typed array (`u8`,
+- **`views()`**, the whole of the exported `memory` as `buffer` and as each
+  typed array (`u8`,
   `i8`, `u16`, `i16`, `u32`, `i32`, `f32`, `f64`, `i64`, `u64`), and
   `storage.<key>`, a typed view of each scalar storage (a `boolean` one as
   `Uint8Array`, an enum or range as `Int32Array`, a `HostHandle` as
@@ -9314,7 +9361,7 @@ program with [module storage](#module-storage) or a
 `NishPanic`, the dead module, `NishReentry` (below), and the `onPanic` and
 `sites` options of `load` and `loadSync` are for such a program only;
 `loadSync` itself is in every loader.
-Any other program gets the `.wasm`, loader and `.d.ts` it got before: a panic
+Any other program gets a loader and a `.d.ts` without them: a panic
 is a bare `RuntimeError` trap, the module stays usable, and its next call
 runs. The module of such a program imports one function
 from module `nish`, `panic`, and every runtime panic calls it with its kind
@@ -9330,7 +9377,9 @@ exception:
   module that died some other way) and `site`, the panic site's number
   (-1 for none). An array's `xs.slice` out of range throws with `kind`
   `panic`, not `slice`: its check is `std/array.ts`'s own `panic(...)`,
-  though the message reads as string `slice`'s does.
+  though the message reads as string `slice`'s does. With two memories a
+  `panic(…)`'s words are cut at 4 KiB, before any character that would be
+  split.
 - **Before it throws, the loader calls `onPanic`.** `load(bytes, { onPanic,
   sites })` takes the reporter; the default, `reportPanic` from `nish/page`,
   writes `nish: <message>` to `console.error`, as a native program writes it
@@ -9344,11 +9393,13 @@ exception:
   imports nothing and each panic is a bare trap, with no message and no
   site; the same loader still marks the module dead on it, so later calls
   throw as above.
-- **A panic ends the module.** Its memory survives, as it was, for a page
-  that reads it, but every later call throws `NishPanic`
-  (`the module is dead: …`) before the module runs. An exception a host
-  import throws out of a call ends the module the same way, since the call it
-  interrupted never finished.
+- **A panic ends the module.** `memory` survives for a page that reads it:
+  with two memories, the copy of module storage, brought up to date as the
+  call ends, while the arena and the stack stay out of reach; with
+  `--memories 1`, the whole of the module's memory as it was. Every later
+  call throws `NishPanic` (`the module is dead: …`) before the module runs. An
+  exception a host import throws out of a call ends the module the same way,
+  since the call it interrupted never finished.
 - **A bad argument does not end it.** The loader checks every argument's
   shape before the module runs: a number of the wrong type or range, a
   `Result` that is not an object with a boolean `ok` and a payload of its arm's
@@ -11092,7 +11143,8 @@ emit-ts differential holds that subset to the same lines. The reference for each
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
 two spellings are the same type. A module that declares a private `PlainDate` of
 its own keeps it, and `Temporal.PlainDate` is still the library's
-(`tests/link/temporal_global_own_class`). An *exported* one, or any under
+(`tests/link/temporal_global_own_class`). An *exported* class or
+interface of that name that is not generic, or any non-generic one under
 `--no-strict-exports`, does not compile beside the global: the error is that
 `PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
 declaration, not the program's, as it does for a program that imports
@@ -12386,6 +12438,13 @@ each of the six calls that take one (`tests/link/region_capture_refused`,
 the six reads none of `f`'s own locals either, as in any arrow inside an arrow
 (NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
 arrows read its locals as any function's do.
+A function parameter of the function around the arrow is refused the same way,
+and it is not a value, so unlike a local it cannot come in as `arg` either
+(`tests/link/region_capture_function_param`). A call of it can be made
+outside the arrow instead, and its answer handed in as `arg`, when the answer is
+a number, a `boolean` or an `enum`, the call's arguments exist outside the arrow
+and it makes no child region
+(`tests/link/region_capture_function_param_fixes`).
 So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
@@ -14947,7 +15006,32 @@ The sort costs one scratch array of `n` elements, allocated once at full size
 (`new Array<T>(n)` for any `T`, which `sortWith` alone may write: the copy
 after it fills every slot before one is read) from the function's arena and
 released before `sortWith` returns, so a sort leaves `Arena.used()` where it was
-and a loop that sorts keeps its per-pass scope (`arr_sort_edge`). The scratch is
+(`arr_sort_edge`). A loop that makes an array, sorts it and drops the answer or
+only reads it, directly or through a variable the loop's body declares, gives
+the array back at the end of each pass (`arr_sort_loop`), and an array small
+enough for the stack stays there (`arr_sort_loop_stack`). That holds for an
+answer assigned back to the array's own variable (`xs = xs.sort(cmp)`), for one
+name given to either of two sorts, and for a function that sorts its parameter
+and answers it, whether its body is one expression or a block
+(`arr_sort_loop_again`). A call to a function or a constructor that sorts its
+parameter is the same when what it answers is not the array: a number, a ranged
+integer, a boolean, an enum, a string literal, another parameter's field, or an
+object that stored only a number (`arr_sort_loop_answer`). A pass whose answer
+is returned, stored, captured, assigned to a variable declared outside the loop,
+or handed to a function that keeps or returns it for longer than the pass, gives
+nothing back (`arr_sort_loop_answer_kept`, `arr_sort_loop_again_kept`). An
+answer written straight into an object literal, a constructor's argument, an
+array literal or `Ok(...)` gives nothing back either, even when that value is
+dropped with the pass. Neither does a pass that keeps an object, a string or a
+nested array it read out of the answer, or one whose comparator keeps an element
+(`arr_sort_loop_kept`), nor one that hands its array to a function that gives
+its parameter a second name as it is, alone or as one of two arms
+(`const ys = xs`, `const ys = up ? xs.sort(cmp) : xs`), nor one that assigns
+such a choice back to the array's own variable (`xs = up ? xs.sort(cmp) : xs`).
+What keeps a pass's memory without a sort keeps it with one: an element the pass
+allocated (an object, a nested array, a built string), or a `push` onto a `let`.
+`e.wrap(code, message)` keeps `e` as the new error's `cause`, so a loop that
+wraps an error gives neither back, even when it drops the answer. The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts
 runs of 32 from the scratch into the array, then bottom-up passes merge pairs
 of runs back and forth between the two. A pair already in order (the last of
@@ -16531,8 +16615,10 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
 A dependency — a package loaded from `node_modules` — may reach `ffi`,
 `fs.read`, `fs.write`, `net`, `process.spawn` and `unsafe`, the **gated**
 capabilities, only when the root
-`package.json` grants them to it by name; it reaches every other capability
-without one ([wp40-dependency-capabilities.md](wp40-dependency-capabilities.md)):
+`package.json` grants them to it. A grant is written for a name and is for one
+directory: the package the root itself resolves that name to. A dependency
+reaches every other capability without a grant
+([wp40-dependency-capabilities.md](wp40-dependency-capabilities.md)):
 
 ```json
 { "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } }
@@ -16555,6 +16641,34 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   one granted program per capability, `caps_dep_net_refused`,
   `caps_dep_fs_read_refused`, `caps_dep_fs_write_refused` …
   `caps_dep_unsafe_granted`).
+- A dependency is its real directory, links followed, so the answer does not
+  depend on how a module was reached or on the directory the compiler runs
+  in. Another package of a granted name is granted nothing
+  (`caps_same_name_nested`, `caps_same_name_relative`), and neither is any
+  package by a name the root cannot resolve (`caps_same_name_unresolved`); the
+  error names both directories. A linked workspace package keeps its grant
+  (`caps_same_name_linked`), and one the root installs under another name is
+  granted by the root's name for it (`caps_same_name_alias`). A module of a
+  linked package finds its own imports from the package's real directory,
+  whether the program names the package or a path into it
+  (`caps_same_name_linked_path`).
+- A file inside a dependency's directory is that dependency's, whoever imports
+  it (`caps_same_name_inside_other`), and a file whose nearest `package.json`
+  is the root's is the root's (`caps_same_name_root_shared`). A module in
+  neither, such as one a workspace keeps beside its packages, is compiled as
+  the root's and charged to every dependency that uses it. A dependency is
+  charged for each top-level declaration of the module it names, whether it
+  calls it, constructs it or hands it on (`caps_same_name_shared_value`), and
+  for each one that declaration names in turn; what it does not name costs it
+  nothing (`caps_same_name_shared`). Each dependency is held to its own grant
+  for what it uses, the grant's argument included (`caps_same_name_shared_both`,
+  `caps_same_name_shared_two`, `caps_same_name_shared_narrow`). Only names are
+  read, so a local variable that shadows an imported name counts as a use of
+  it. None of this depends on the order of the imports, with one limit: a
+  file that is itself a symbolic link, or a linked directory of source with no
+  `package.json` of its own, looks its imports up from the path it was first
+  reached by, so when two paths reach it the order can decide which package an
+  import of it finds.
 - The standard library is never refused, and what decides is where a module
   was resolved, not its package's name: a dependency that calls itself `nish`
   is judged like any other (`caps_dep_std_not_refused`, `caps_dep_named_nish`).
@@ -16676,6 +16790,13 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   the report, two-space indentation, one trailing newline, `[]` for a package
   that reaches nothing. Neither the standard library nor the root package has
   a row.
+- A row is one package's directory. The only package of a name the program
+  loads is keyed by the name (`caps_same_name_lock_only`). When it loads two,
+  the one the root resolves the name to keeps the name, and any other is
+  keyed `name@./path`, its directory from the root `package.json`, as in
+  `"pkg_http@./node_modules/pkg_app/node_modules/pkg_http"`. No package is
+  held to another's row (`caps_same_name_lock`, `caps_same_name_lock_row`,
+  `caps_same_name_lock_own`).
 - It is read strictly: text that is not JSON, a `version` other than `1`, a key
   other than `version` and `packages`, a name that is no capability, and a key
   or capability written twice are NL3043, spanned in the lockfile

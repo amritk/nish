@@ -1805,6 +1805,17 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
 
+Unless it is linked with `--threads`, which keeps one shared memory, the
+module has two memories: its own, which `--memory <MiB>` pins, and the
+one the page reads, which holds a copy of every storage the game keeps
+(`nish/gfx`'s textures, sprite instances, sounds and the rest) plus the
+1 MiB exchange area through which a call's values cross (`--exchange <MiB>`
+sizes it). The page's footprint is `--memory` plus that second memory:
+7.7 MB more for [`sprites-game.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites-game.ts).
+For Safari, which runs only one memory, pass `--memories 1` to both
+commands; the storage then lives in the one memory and counts against
+`--memory`.
+
 On a machine with two GPUs, `startGfx` asks for the fast one. A page whose
 game would rather spare the battery says so with
 `startGfx(canvas, url, { powerPreference: "low-power" })`. Either is a

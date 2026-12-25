@@ -16,7 +16,7 @@ function p256PublicKeyPlain(priv: u8[]): u8[] | null -> @p256PublicKeyPlain [exp
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256PublicKey
   calls: keyCopyOf nish.p256PublicKey nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
-  pointer priv: size=0 writesThrough=false captured=false passedTo=keyCopyOf#0
+  pointer priv: size=0 writesThrough=false captured=false passedTo=keyCopyOf#0 nish.secret$arr.u8#0
   stackSites=0 stackLocals=0
   local +0:9 key: Secret<u8[]> (const)
   callee +0:29 secret<u8[]> -> @nish.secret$arr.u8
@@ -28,7 +28,7 @@ function p256SignPlain(priv: u8[], digest: u8[]): u8[] | null -> @p256SignPlain 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256Sign
   calls: keyCopyOf nish.p256Sign nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
-  pointer priv: size=0 writesThrough=false captured=false passedTo=keyCopyOf#0
+  pointer priv: size=0 writesThrough=false captured=false passedTo=keyCopyOf#0 nish.secret$arr.u8#0
   pointer digest: size=0 writesThrough=false captured=false passedTo=nish.p256Sign#1
   stackSites=0 stackLocals=0
   local +0:9 key: Secret<u8[]> (const)
@@ -41,7 +41,7 @@ function p256SignSha256Plain(priv: u8[], msg: u8[]): u8[] | null -> @p256SignSha
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256SignSha256
   calls: keyCopyOf nish.p256SignSha256 nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
-  pointer priv: size=0 writesThrough=false captured=false passedTo=keyCopyOf#0
+  pointer priv: size=0 writesThrough=false captured=false passedTo=keyCopyOf#0 nish.secret$arr.u8#0
   pointer msg: size=0 writesThrough=false captured=false passedTo=nish.p256SignSha256#1
   stackSites=0 stackLocals=0
   local +0:9 key: Secret<u8[]> (const)

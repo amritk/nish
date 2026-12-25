@@ -112,7 +112,7 @@
  * (`docs/wp26-stdlib.md` §4).
  */
 
-import { putDecimalI32, putDecimalI64, skipJsonPlain, tryCopyBytes } from "nish/bytes"
+import { putDecimalI32, putDecimalI64, skipJsonPlain, tryCopyBytes, trySetU32LE } from "nish/bytes"
 
 const JSON_BACKSPACE: i32 = 8
 const JSON_TAB: i32 = 9
@@ -1256,16 +1256,18 @@ export class JsonWriter {
       return
     }
     const sep: i32 = this.sep
-    if (sep !== JSON_WRITER_SEP_NONE) {
-      if (sep !== JSON_WRITER_SEP_COMMA) {
-        jsonWriterIndented(this, this.depth, name)
-        return
-      }
-      if (!jsonWriterPutByte(this, JSON_COMMA)) {
-        return
-      }
+    if (sep !== JSON_WRITER_SEP_NONE && sep !== JSON_WRITER_SEP_COMMA) {
+      jsonWriterIndented(this, this.depth, name)
+      return
     }
-    if (jsonWriterPutString(this, name) && jsonWriterPutByte(this, JSON_COLON)) {
+    if (putPlain(this, name, sep === JSON_WRITER_SEP_COMMA ? JSON_COMMA : 0, JSON_COLON)) {
+      this.afterKey = true
+      return
+    }
+    if (sep === JSON_WRITER_SEP_COMMA && !jsonWriterPutByte(this, JSON_COMMA)) {
+      return
+    }
+    if (putEscaped(this, name) && jsonWriterPutByte(this, JSON_COLON)) {
       this.afterKey = true
     }
   }
@@ -1300,19 +1302,13 @@ export class JsonWriter {
       this.key(name)
       return
     }
-    // The test above leaves `at` at most `cap - sep - n`, so the comma fits.
+    // The test above leaves `at` at most `cap - sep - n`, so all of it fits.
     let j: i32 = at
     if (sep === JSON_WRITER_SEP_COMMA && j < cap) {
       buf[j] = toU8(JSON_COMMA)
       j += 1
     }
-    let k: i32 = 0
-    while (k < n && j >= 0 && j < cap) {
-      buf[j] = toU8(quoted.charCodeAt(k))
-      j += 1
-      k += 1
-    }
-    this.end = j
+    this.end = copyText(buf, j, quoted)
     this.afterKey = true
   }
 
@@ -1401,7 +1397,7 @@ export class JsonWriter {
    * @param v - the value to write.
    */
   i32(v: i32): void {
-    if (jsonWriterValueDue(this) && jsonWriterDigitsEnd(this, putDecimalI32(this.buf, this.end, v))) {
+    if (jsonWriterValueDue(this) && jsonWriterDigitsEnd(this, putI32(this.buf, this.end, v))) {
       jsonWriterValueDone(this)
     }
   }
@@ -1419,7 +1415,7 @@ export class JsonWriter {
     // A module constant cannot be a `u32`.
     const i32Max: u32 = 2147483647
     const end: i32 =
-      v <= i32Max ? putDecimalI32(this.buf, this.end, toI32(v)) : putDecimalI64(this.buf, this.end, toI64(v))
+      v <= i32Max ? putI32(this.buf, this.end, toI32(v)) : putDecimalI64(this.buf, this.end, toI64(v))
     if (jsonWriterDigitsEnd(this, end)) {
       jsonWriterValueDone(this)
     }
@@ -1431,7 +1427,12 @@ export class JsonWriter {
    * @param v - the value to write.
    */
   i64(v: i64): void {
-    if (jsonWriterValueDue(this) && jsonWriterDigitsEnd(this, putDecimalI64(this.buf, this.end, v))) {
+    if (!jsonWriterValueDue(this)) {
+      return
+    }
+    const small: boolean = v >= toI64(0) && v < toI64(JSON_SMALL_LIMIT)
+    const end: i32 = small ? putI32(this.buf, this.end, toI32(v)) : putDecimalI64(this.buf, this.end, v)
+    if (jsonWriterDigitsEnd(this, end)) {
       jsonWriterValueDone(this)
     }
   }
@@ -1780,13 +1781,150 @@ const jsonWriterPutText = (w: JsonWriter, text: string): boolean => {
     w.failed = JSON_WRITE_FULL
     return false
   }
-  // The test above leaves room for all `n` bytes, so `j` ends at `at + n`.
+  w.end = copyText(buf, at, text)
+  return true
+}
+
+/**
+ * Copies `text` to `buf` from `at`, a word at a time while four bytes are left,
+ * and answers the index one past it. The caller has tested the room; a copy
+ * that would run past `buf` stops there.
+ */
+const copyText = (buf: u8[], at: i32, text: string): i32 => {
+  const n: i32 = toI32(text.length)
+  const cap: i32 = toI32(buf.length)
   let j: i32 = at
-  for (let k: i32 = 0; k < n && j < toI32(buf.length); k += 1) {
+  let k: i32 = 0
+  while (k < n - 3 && j < cap - 3 && trySetU32LE(buf, j, wordAt(text, k))) {
+    j += 4
+    k += 4
+  }
+  while (k < n && j < cap) {
     buf[j] = toU8(text.charCodeAt(k))
     j += 1
+    k += 1
   }
-  w.end = j
+  return j
+}
+
+/**
+ * Four bytes of `s` from `k` as one word, or 0, which `wordEscapes`
+ * finds, when they are not all inside `s`. Each goes through `toU8`, because
+ * under Node a `charCodeAt` may be wider than a byte, and the byte loops clamp
+ * one that is. LLVM reads the four with one load.
+ */
+const wordAt = (s: string, k: i32): u32 => {
+  if (k < 0 || k >= toI32(s.length) - 3) {
+    return 0
+  }
+  const b0: u32 = toU32(toU8(s.charCodeAt(k)))
+  const b1: u32 = toU32(toU8(s.charCodeAt(k + 1)))
+  const b2: u32 = toU32(toU8(s.charCodeAt(k + 2)))
+  const b3: u32 = toU32(toU8(s.charCodeAt(k + 3)))
+  return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+/** The byte of `s` at `k`, or 0, which `wordEscapes` finds, past either end. */
+const byteAt = (s: string, k: i32): u32 => (k >= 0 && k < toI32(s.length) ? toU32(toU8(s.charCodeAt(k))) : 0)
+
+/**
+ * Nonzero when one of the four bytes of `x` needs an escape, so 0 is
+ * `jsonIsPlainByte` of all four at once. Taking a byte's lower
+ * bound from it sets its top bit when it was below the bound; one that had its
+ * top bit set already is 0x80 or more, which is plain, so `~x` drops it.
+ */
+const wordEscapes = (x: u32): u32 => {
+  const quote: u32 = x ^ 0x22222222
+  const backslash: u32 = x ^ 0x5c5c5c5c
+  return ((x - 0x20202020) | (quote - 0x01010101) | (backslash - 0x01010101)) & ~x & 0x80808080
+}
+
+/**
+ * `s` quoted at the cursor in one step, for a string with nothing to escape:
+ * `lead` before the opening quote and `tail` after the closing one, each left
+ * out when it is 0, which is how a key takes its comma and its colon along.
+ * One test finds the room for all of it, and the cursor is stored once.
+ *
+ * `false` leaves the cursor and `failed` alone, for a string that needs an
+ * escape or a buffer within a few bytes of full: the caller then writes it a
+ * byte at a time, over the same bytes this wrote, and says what went wrong.
+ */
+const putPlain = (w: JsonWriter, s: string, lead: i32, tail: i32): boolean => {
+  const buf: u8[] = w.buf
+  const cap: i32 = toI32(buf.length)
+  const n: i32 = toI32(s.length)
+  let at: i32 = w.end
+  if (at < 0 || at >= cap - 3) {
+    return false
+  }
+  // The room for the text beside four bytes more: the two quotes, `lead` and
+  // `tail`.
+  const room: i32 = cap - 4 - at
+  if (n > room) {
+    return false
+  }
+  // Never outside these bounds; the test is what proves `stop` below.
+  const rest: i32 = room - n
+  if (rest < 0) {
+    return false
+  }
+  // One past the text, where the closing quote goes, counted back from the end
+  // of `buf` because the compiler can prove that and not `at + n`.
+  const stop: i32 = lead === 0 ? cap - 3 - rest : cap - 2 - rest
+  if (lead !== 0) {
+    buf[at] = toU8(lead)
+    at += 1
+  }
+  if (at < 0 || at >= cap) {
+    return false
+  }
+  buf[at] = toU8(JSON_QUOTE)
+  at += 1
+  if (n >= 4) {
+    // The first four bytes and the last four, which overlap in a string of
+    // less than eight, and the words between them in a longer one.
+    const first: u32 = wordAt(s, 0)
+    const last: u32 = wordAt(s, n - 4)
+    if ((wordEscapes(first) | wordEscapes(last)) !== 0 || !trySetU32LE(buf, at, first)) {
+      return false
+    }
+    for (let k: i32 = 4; k < n - 4 && at < cap - 4; k += 4) {
+      at += 4
+      const x: u32 = wordAt(s, k)
+      if (wordEscapes(x) !== 0 || !trySetU32LE(buf, at, x)) {
+        return false
+      }
+    }
+    if (stop < 4 || !trySetU32LE(buf, stop - 4, last)) {
+      return false
+    }
+  } else if (n > 0) {
+    // The first, the middle and the last of one to three bytes are all of
+    // them, tested as a word whose fourth byte is a space.
+    const half: i32 = n >> 1
+    const x: u32 = byteAt(s, 0) | (byteAt(s, half) << 8) | (byteAt(s, n - 1) << 16) | 0x20000000
+    if (wordEscapes(x) !== 0 || at < 0 || at >= cap - 2) {
+      return false
+    }
+    const mask: u32 = 255
+    buf[at] = toU8(x & mask)
+    if (n > 1) {
+      buf[at + 1] = toU8((x >>> 8) & mask)
+    }
+    if (n > 2) {
+      buf[at + 2] = toU8((x >>> 16) & mask)
+    }
+  }
+  if (stop < 0 || stop >= cap - 1) {
+    return false
+  }
+  buf[stop] = toU8(JSON_QUOTE)
+  if (tail === 0) {
+    w.end = stop + 1
+    return true
+  }
+  buf[stop + 1] = toU8(tail)
+  w.end = stop + 2
   return true
 }
 
@@ -1801,7 +1939,13 @@ const jsonWriterPutText = (w: JsonWriter, text: string): boolean => {
  * The cursor is a local and is stored back only when the whole string fits,
  * so a `JSON_WRITE_FULL` moves nothing.
  */
-const jsonWriterPutString = (w: JsonWriter, s: string): boolean => {
+const jsonWriterPutString = (w: JsonWriter, s: string): boolean => putPlain(w, s, 0, 0) || putEscaped(w, s)
+
+/**
+ * `jsonWriterPutString` for a string `putPlain` has turned down: a step for
+ * each byte that needs an escape, and `JSON_WRITE_FULL` when it does not fit.
+ */
+const putEscaped = (w: JsonWriter, s: string): boolean => {
   const buf: u8[] = w.buf
   const cap: i32 = toI32(buf.length)
   const n: i32 = toI32(s.length)
@@ -1812,8 +1956,24 @@ const jsonWriterPutString = (w: JsonWriter, s: string): boolean => {
   }
   buf[at] = toU8(JSON_QUOTE)
   at += 1
-  for (let i: i32 = 0; i < n; i += 1) {
+  let i: i32 = 0
+  let next: i32 = 0
+  while (i < n) {
+    // Four plain bytes at once, so the text around an escape costs a word a
+    // step. A word that holds an escape is written a byte at a time, and the
+    // next one is not looked at until all four are, so a string of escapes
+    // does not pay for a word at each of them.
+    if (i >= next && i < n - 3 && at < cap - 3) {
+      const x: u32 = wordAt(s, i)
+      if (wordEscapes(x) === 0 && trySetU32LE(buf, at, x)) {
+        at += 4
+        i += 4
+        continue
+      }
+      next = i + 4
+    }
     const code: i32 = toI32(s.charCodeAt(i))
+    i += 1
     // A plain byte is almost every byte, and costs one test of the room.
     // Each branch moves the cursor by a constant, which is what lets the
     // bounds proof keep `at >= 0` from one byte to the next.
@@ -1869,9 +2029,8 @@ const JSON_PLAIN_RUN_MIN: i32 = 16
 /**
  * `jsonWriterPutString` over `bytes[off .. off + len)`, a window the caller
  * has checked: the same quotes and escapes, from the same three helpers, so
- * the two write the same bytes for the same text. The loop is its own rather
- * than shared with the string one, so that `string` and `key` keep the code
- * they had. A window of `JSON_PLAIN_RUN_MIN` bytes or more goes to
+ * the two write the same bytes for the same text. The loop is its own because
+ * one reads a `u8[]` and the other a `string`. A window of `JSON_PLAIN_RUN_MIN` bytes or more goes to
  * `jsonWriterPutRuns` instead.
  */
 const jsonWriterPutBytes = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean => {
@@ -2010,6 +2169,40 @@ const jsonWriterPutRuns = (w: JsonWriter, bytes: u8[], off: i32, len: i32): bool
   buf[at] = toU8(JSON_QUOTE)
   w.end = at + 1
   return true
+}
+
+/** One past the largest value `putI32` writes without a call: three digits. */
+const JSON_SMALL_LIMIT: i32 = 1000
+
+/**
+ * `putDecimalI32`, with the values of one to three digits stored here. Most
+ * integers in a JSON body are that short, and for them the digit count, the
+ * room and the pair table cost more than the digits do. Near the end of the
+ * buffer it leaves the answer, and the exact room test, to `putDecimalI32`.
+ */
+const putI32 = (buf: u8[], at: i32, v: i32): i32 => {
+  if (v < 0 || v >= JSON_SMALL_LIMIT || at < 0 || at >= toI32(buf.length) - 2) {
+    return putDecimalI32(buf, at, v)
+  }
+  // `u32` throughout, so the digits divide without a sign to correct for.
+  const m: u32 = toU32(v)
+  const ten: u32 = 10
+  const hundred: u32 = 100
+  const zero: u32 = toU32(JSON_DIGIT_ZERO)
+  if (m < ten) {
+    buf[at] = toU8(zero + m)
+    return at + 1
+  }
+  const tens: u32 = m / ten
+  if (tens < ten) {
+    buf[at] = toU8(zero + tens)
+    buf[at + 1] = toU8(zero + (m % ten))
+    return at + 2
+  }
+  buf[at] = toU8(zero + m / hundred)
+  buf[at + 1] = toU8(zero + (tens % ten))
+  buf[at + 2] = toU8(zero + (m % ten))
+  return at + 3
 }
 
 /**

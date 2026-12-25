@@ -670,6 +670,16 @@
                   ]
                 }
               },
+              "/schema-classes": {
+                "type": "page",
+                "title": "Classes from a JSON Schema",
+                "filepath": "docs/guide/using-nish/schema-classes.md",
+                "head": {
+                  "title": "Classes from a JSON Schema · Nish",
+                  "meta": [{ "property": "og:title", "content": "Classes from a JSON Schema" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/schema-classes" }]
+                }
+              },
               "/websocket": {
                 "type": "page",
                 "title": "WebSocket",
@@ -1637,6 +1647,18 @@
                           "meta": [{ "property": "og:title", "content": "collate" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/collate" }
+                          ]
+                        }
+                      },
+                      "/glob": {
+                        "type": "page",
+                        "title": "glob",
+                        "filepath": "docs/reference/glob.md",
+                        "head": {
+                          "title": "glob · Nish",
+                          "meta": [{ "property": "og:title", "content": "glob" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/glob" }
                           ]
                         }
                       },
@@ -3859,6 +3881,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/jwt"
+                            }
+                          ]
+                        }
+                      },
+                      "/mldsa": {
+                        "type": "page",
+                        "title": "mldsa",
+                        "filepath": "docs/reference/crypto/mldsa.md",
+                        "head": {
+                          "title": "mldsa · Nish",
+                          "meta": [{ "property": "og:title", "content": "mldsa" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/mldsa"
                             }
                           ]
                         }

@@ -1630,7 +1630,7 @@ class JsonNumber
 | `isI64(): boolean` | Whether the number is an `i64`. |
 | `isU64(): boolean` | Whether the number is a `u64`. |
 | `setText(text: string): boolean` | Sets the text to `text` when it is one JSON number and nothing else; any other text leaves the number as it was. |
-| `text(): string` | The number's text. |
+| `text(): string` | The number's text, exactly as it was decoded or set. |
 | `u64(): u64` | The number as a `u64`. |
 
 ### JsonRaw

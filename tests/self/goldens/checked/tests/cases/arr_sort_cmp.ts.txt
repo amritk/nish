@@ -278,6 +278,6 @@ function sorted<string, (a, b) => ...>(xs: string[], cmp: void): string[] -> @so
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$str$fn.16.nish_main$arrow1
   calls: nish.sortWith$str$fn.16.nish_main$arrow1
-  pointer xs: size=0 writesThrough=true captured=false
+  pointer xs: size=0 writesThrough=true captured=true passedTo=nish.sortWith$str$fn.16.nish_main$arrow1#0
   stackSites=0 stackLocals=0
   callee +0:66 sortWith<string, (a, b) => ...> -> @nish.sortWith$str$fn.16.nish_main$arrow1

@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 18 modules.
+Strings, regular expressions, JSON and YAML: 19 modules.
 
 </scalar-card>
 
@@ -68,7 +68,7 @@ DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 64 modules.
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 28 modules.
+Hashes, ciphers, signatures, certificates and passwords: 29 modules.
 
 </scalar-card>
 
@@ -145,6 +145,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/collate`](collate.md) | The order people expect of words, for the strings `<` refuses. |
+| [`nish/glob`](glob.md) | Glob patterns, compiled once and matched in time linear in the path, in the dialect of fast-glob 3.2 (`globCompile`) or of minimatch 3 (`minimatchCompile`), and the expansion of a list of patterns over a directory tree (`globExpand`). |
 | [`nish/json-constraints`](json-constraints.md) | The checks behind a class's `static json` `constraints`, which the decoder `jsonDecode` writes calls after each value it reads. |
 | [`nish/json-equal`](json-equal.md) | Whether two JSON values are equal by JSON Schema's rule, a canonical text and a hash that agree with it, and the first repeated element of an array, which is what `const`, `enum` and `uniqueItems` ask. |
 | [`nish/json-format`](json-format.md) | The string formats of JSON Schema draft 2020-12 (§7.3 of the validation vocabulary), each a predicate, and one dispatcher that answers valid, invalid or unknown for a format named in a schema. |
@@ -324,6 +325,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/hkdf`](crypto/hkdf.md) | HKDF as RFC 5869 defines it, over HMAC-SHA-256 and HMAC-SHA-384. |
 | [`nish/crypto/hmac`](crypto/hmac.md) | HMAC as RFC 2104 defines it, over SHA-256, SHA-384 and SHA-512. |
 | [`nish/crypto/jwt`](crypto/jwt.md) | JSON Web Tokens in the JWS compact serialization: verify one and check its claims, or sign one. |
+| [`nish/crypto/mldsa`](crypto/mldsa.md) | ML-DSA-65 signature verification, the module-lattice signature of FIPS 204, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |

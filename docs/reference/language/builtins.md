@@ -363,7 +363,8 @@ emit-ts differential holds that subset to the same lines. The reference for each
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
 two spellings are the same type. A module that declares a private `PlainDate` of
 its own keeps it, and `Temporal.PlainDate` is still the library's
-(`tests/link/temporal_global_own_class`). An *exported* one, or any under
+(`tests/link/temporal_global_own_class`). An *exported* class or
+interface of that name that is not generic, or any non-generic one under
 `--no-strict-exports`, does not compile beside the global: the error is that
 `PlainDate` is declared in two packages, and it points at `std/temporal.ts`'s
 declaration, not the program's, as it does for a program that imports
@@ -1712,6 +1713,13 @@ each of the six calls that take one (`tests/link/region_capture_refused`,
 the six reads none of `f`'s own locals either, as in any arrow inside an arrow
 (NL2501, `reject_fnarg_capture_nested`); a named `f` is a function body, whose
 arrows read its locals as any function's do.
+A function parameter of the function around the arrow is refused the same way,
+and it is not a value, so unlike a local it cannot come in as `arg` either
+(`tests/link/region_capture_function_param`). A call of it can be made
+outside the arrow instead, and its answer handed in as `arg`, when the answer is
+a number, a `boolean` or an `enum`, the call's arguments exist outside the arrow
+and it makes no child region
+(`tests/link/region_capture_function_param_fixes`).
 So the ways into a region are its root, `arg` and module state. The checker
 follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
@@ -4301,7 +4309,32 @@ The sort costs one scratch array of `n` elements, allocated once at full size
 (`new Array<T>(n)` for any `T`, which `sortWith` alone may write: the copy
 after it fills every slot before one is read) from the function's arena and
 released before `sortWith` returns, so a sort leaves `Arena.used()` where it was
-and a loop that sorts keeps its per-pass scope (`arr_sort_edge`). The scratch is
+(`arr_sort_edge`). A loop that makes an array, sorts it and drops the answer or
+only reads it, directly or through a variable the loop's body declares, gives
+the array back at the end of each pass (`arr_sort_loop`), and an array small
+enough for the stack stays there (`arr_sort_loop_stack`). That holds for an
+answer assigned back to the array's own variable (`xs = xs.sort(cmp)`), for one
+name given to either of two sorts, and for a function that sorts its parameter
+and answers it, whether its body is one expression or a block
+(`arr_sort_loop_again`). A call to a function or a constructor that sorts its
+parameter is the same when what it answers is not the array: a number, a ranged
+integer, a boolean, an enum, a string literal, another parameter's field, or an
+object that stored only a number (`arr_sort_loop_answer`). A pass whose answer
+is returned, stored, captured, assigned to a variable declared outside the loop,
+or handed to a function that keeps or returns it for longer than the pass, gives
+nothing back (`arr_sort_loop_answer_kept`, `arr_sort_loop_again_kept`). An
+answer written straight into an object literal, a constructor's argument, an
+array literal or `Ok(...)` gives nothing back either, even when that value is
+dropped with the pass. Neither does a pass that keeps an object, a string or a
+nested array it read out of the answer, or one whose comparator keeps an element
+(`arr_sort_loop_kept`), nor one that hands its array to a function that gives
+its parameter a second name as it is, alone or as one of two arms
+(`const ys = xs`, `const ys = up ? xs.sort(cmp) : xs`), nor one that assigns
+such a choice back to the array's own variable (`xs = up ? xs.sort(cmp) : xs`).
+What keeps a pass's memory without a sort keeps it with one: an element the pass
+allocated (an object, a nested array, a built string), or a `push` onto a `let`.
+`e.wrap(code, message)` keeps `e` as the new error's `cause`, so a loop that
+wraps an error gives neither back, even when it drops the answer. The scratch is
 not on the stack: its length is the array's, known only at run time. Insertion sorts
 runs of 32 from the scratch into the array, then bottom-up passes merge pairs
 of runs back and forth between the two. A pair already in order (the last of
@@ -5949,8 +5982,10 @@ main.ts:6:36: error: `main` reaches `net`, which the capability policy does not 
 A dependency — a package loaded from `node_modules` — may reach `ffi`,
 `fs.read`, `fs.write`, `net`, `process.spawn` and `unsafe`, the **gated**
 capabilities, only when the root
-`package.json` grants them to it by name; it reaches every other capability
-without one ([wp40-dependency-capabilities.md](https://github.com/amritk/nish/blob/main/docs/wp40-dependency-capabilities.md)):
+`package.json` grants them to it. A grant is written for a name and is for one
+directory: the package the root itself resolves that name to. A dependency
+reaches every other capability without a grant
+([wp40-dependency-capabilities.md](https://github.com/amritk/nish/blob/main/docs/wp40-dependency-capabilities.md)):
 
 ```json
 { "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } }
@@ -5963,37 +5998,71 @@ dependency, naming the package, the capability and the function:
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
-- A dependency's capabilities are the union over **every** function its
-  modules define, exported or not, called or not
-  (`tests/link/caps_dep_unexported`), and what it reaches through another
-  dependency is its own: granting the package that dials refuses the one that
-  calls it (`caps_dep_transitive`). One error per package and capability,
-  spanned at the first call of the witness chain from the package's first
-  function, in source order, that reaches it (`caps_dep_order`; one refused and
-  one granted program per capability, `caps_dep_net_refused`,
-  `caps_dep_fs_read_refused`, `caps_dep_fs_write_refused` …
-  `caps_dep_unsafe_granted`).
-- The standard library is never refused, and what decides is where a module
-  was resolved, not its package's name: a dependency that calls itself `nish`
-  is judged like any other (`caps_dep_std_not_refused`, `caps_dep_named_nish`).
-  The ungated capabilities need no grant (`caps_dep_ungated`).
-- A function argument counts where it is instantiated: the root's function
-  passed to a dependency's template makes the instantiation, which is the
-  dependency's, reach what that function reaches, so the dependency is
-  refused for it (`caps_dep_fnarg_callback`).
-- Only the root manifest grants: no flag does (`--allow net` leaves the
-  dependency refused, `caps_dep_cli_cannot_grant`), nor the dependency's own
-  manifest (`caps_dep_self_grant`), and a grant never widens the root's own
-  policy — a capability the root denies is refused by NL2459 whoever is
-  granted it (`caps_dep_root_deny_wins`).
-- `dependencies` is read as strictly as the rest of the field: a value that is
-  not an object, a package named twice, a grant that is not an array and an
-  entry that is not a string are NL3041 (`caps_dep_manifest_not_object`,
-  `_repeated`, `_not_array`, `_non_string`), a name that is no capability is
-  NL3033 (`caps_dep_manifest_unknown`) and one that is not gated NL3042
-  (`caps_dep_manifest_ungated`). `unsafe` may be granted, keys are decoded as
-  JSON, and a grant to a package the program does not load is no error
-  (`caps_dep_manifest_unsafe`, `_escaped_name`, `_unloaded`).
+A dependency's capabilities are the union over **every** function its
+modules define, exported or not, called or not
+(`tests/link/caps_dep_unexported`), and what it reaches through another
+dependency is its own: granting the package that dials refuses the one that
+calls it (`caps_dep_transitive`). One error per package and capability,
+spanned at the first call of the witness chain from the package's first
+function, in source order, that reaches it (`caps_dep_order`; one refused and
+one granted program per capability, `caps_dep_net_refused`,
+`caps_dep_fs_read_refused`, `caps_dep_fs_write_refused` …
+`caps_dep_unsafe_granted`).
+
+A dependency is its real directory, links followed, so the answer does not
+depend on how a module was reached or on the directory the compiler runs
+in. Another package of a granted name is granted nothing
+(`caps_same_name_nested`, `caps_same_name_relative`), and neither is any
+package by a name the root cannot resolve (`caps_same_name_unresolved`); the
+error names both directories. A linked workspace package keeps its grant
+(`caps_same_name_linked`), and one the root installs under another name is
+granted by the root's name for it (`caps_same_name_alias`). A module of a
+linked package finds its own imports from the package's real directory,
+whether the program names the package or a path into it
+(`caps_same_name_linked_path`).
+
+A file inside a dependency's directory is that dependency's, whoever imports
+it (`caps_same_name_inside_other`), and a file whose nearest `package.json`
+is the root's is the root's (`caps_same_name_root_shared`). A module in
+neither, such as one a workspace keeps beside its packages, is compiled as
+the root's and charged to every dependency that uses it. A dependency is
+charged for each top-level declaration of the module it names, whether it
+calls it, constructs it or hands it on (`caps_same_name_shared_value`), and
+for each one that declaration names in turn; what it does not name costs it
+nothing (`caps_same_name_shared`). Each dependency is held to its own grant
+for what it uses, the grant's argument included (`caps_same_name_shared_both`,
+`caps_same_name_shared_two`, `caps_same_name_shared_narrow`). Only names are
+read, so a local variable that shadows an imported name counts as a use of
+it. None of this depends on the order of the imports, with one limit: a
+file that is itself a symbolic link, or a linked directory of source with no
+`package.json` of its own, looks its imports up from the path it was first
+reached by, so when two paths reach it the order can decide which package an
+import of it finds.
+
+The standard library is never refused, and what decides is where a module
+was resolved, not its package's name: a dependency that calls itself `nish`
+is judged like any other (`caps_dep_std_not_refused`, `caps_dep_named_nish`).
+The ungated capabilities need no grant (`caps_dep_ungated`).
+
+A function argument counts where it is instantiated: the root's function
+passed to a dependency's template makes the instantiation, which is the
+dependency's, reach what that function reaches, so the dependency is
+refused for it (`caps_dep_fnarg_callback`).
+
+Only the root manifest grants: no flag does (`--allow net` leaves the
+dependency refused, `caps_dep_cli_cannot_grant`), nor the dependency's own
+manifest (`caps_dep_self_grant`), and a grant never widens the root's own
+policy — a capability the root denies is refused by NL2459 whoever is
+granted it (`caps_dep_root_deny_wins`).
+
+`dependencies` is read as strictly as the rest of the field: a value that is
+not an object, a package named twice, a grant that is not an array and an
+entry that is not a string are NL3041 (`caps_dep_manifest_not_object`,
+`_repeated`, `_not_array`, `_non_string`), a name that is no capability is
+NL3033 (`caps_dep_manifest_unknown`) and one that is not gated NL3042
+(`caps_dep_manifest_ungated`). `unsafe` may be granted, keys are decoded as
+JSON, and a grant to a package the program does not load is no error
+(`caps_dep_manifest_unsafe`, `_escaped_name`, `_unloaded`).
 
 A grant entry may carry an **argument**, `capability=argument`, which narrows
 it: a directory for `fs.read` and `fs.write`, a program for `process.spawn`,
@@ -6099,6 +6168,13 @@ node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reache
   the report, two-space indentation, one trailing newline, `[]` for a package
   that reaches nothing. Neither the standard library nor the root package has
   a row.
+- A row is one package's directory. The only package of a name the program
+  loads is keyed by the name (`caps_same_name_lock_only`). When it loads two,
+  the one the root resolves the name to keeps the name, and any other is
+  keyed `name@./path`, its directory from the root `package.json`, as in
+  `"pkg_http@./node_modules/pkg_app/node_modules/pkg_http"`. No package is
+  held to another's row (`caps_same_name_lock`, `caps_same_name_lock_row`,
+  `caps_same_name_lock_own`).
 - It is read strictly: text that is not JSON, a `version` other than `1`, a key
   other than `version` and `packages`, a name that is no capability, and a key
   or capability written twice are NL3043, spanned in the lockfile
