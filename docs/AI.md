@@ -183,11 +183,12 @@ everywhere, a template literal instead of `String(n)`.
 - A module is one `.ts` file. At the top level it may hold **only**
   declarations: `const` arrows (functions), `class`, `interface`, module
   `const`s, `type` aliases, `enum`s (numeric or string), and `import`s. There is no
-  top-level code, so there is no initialisation order to think about. The
-  one exception is an entry module with no `main`: its top-level statements
-  run as `main` ([Top-level code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)). Declare every
-  function above the first statement, and pass a function what it needs
-  rather than naming a variable of the code.
+  top-level code; the one order to keep is that a `const` stands below the
+  constants its initialiser reads. The exception is an entry module with no
+  `main`: its top-level statements run as `main` ([Top-level
+  code](https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#top-level-code)).
+  Declare every function above the first statement, and pass a function what it
+  needs rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
   returns `void` or an `i32`-lowered `number` — the process exit code. Under
   `--number-mode f64`, declare it `main(): i32`.
@@ -1593,7 +1594,7 @@ emitted and no initialiser runs** — every use lowers to the value itself.
 - The type must be a number type (`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32`, `f64`, `number`), `boolean`, or `string`. A class or interface
   constant would need an allocation, and there is no code to run it.
-- The initialiser is literals, other constants (declared anywhere, or
+- The initialiser is literals, other constants (declared above it, or
   imported), arithmetic over them — on integers the shifts and bitwise
   operators too — and the conversions `toI32` … `toF64`. Any other call, a
   local — anything else — is rejected. The one `new` allowed is module

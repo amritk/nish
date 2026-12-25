@@ -158,6 +158,9 @@ messages are exact for the cases cited; other entries quote the checker
 - **constant initialiser that is not constant**:
   `A module constant's initialiser must be a literal, another constant, or arithmetic over them`
   (`reject_const_not_constant`)
+- **a constant that reads one declared below it**:
+  `` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line ``
+  (`reject_const_declared_below`, `_table`, `_storage`, `_skipped`)
 - **constant cycle**: `` Module constant `A` is defined in terms of itself ``
   (`reject_const_cycle`)
 - **assignment to a module constant**:

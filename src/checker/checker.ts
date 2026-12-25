@@ -29,6 +29,7 @@ import { checkDefiniteAssignment } from "./assignment"
 import {
   enumMemberValue,
   foldConstant,
+  reportLateConstants,
   isConstantType,
   isTableElement,
   parseIntegerLiteral,
@@ -107,7 +108,7 @@ import {
   recheckStorage,
   storageNewNode,
 } from "../features/module-storage/storage"
-import { declarationName, lateUses, scriptMain } from "./script"
+import { lateUses, scriptMain } from "./script"
 import {
   ARRAY_SPECIFIER,
   arrayMethodLocal,
@@ -1556,6 +1557,7 @@ export class Checker {
    */
   checkBodies(): void {
     this.checkScript()
+    reportLateConstants(this.ctx)
     for (const sig of this.program.functions) {
       // WP18 G5: a method of an instantiated class is already in this list —
       // `collectStructMembers` put it where a declared class's method goes —
@@ -1587,8 +1589,17 @@ export class Checker {
       return
     }
     for (const late of lateUses(this.program.file, main)) {
-      const name = declarationName(late.decl)
+      const name = late.name
+      const constant = this.program.constant(name.text)
+      if (constant !== null) {
+        const reader = constant.lateReader
+        if (reader !== null && reader.decl.start < late.stmt.start) {
+          continue // `reportLateConstants` names the higher line, and reports it
+        }
+        constant.lateReader = null
+      }
       const line = this.program.source.lineOf(late.stmt.start)
+      this.ctx.errored = false // each declaration has to move, so each is reported
       this.ctx.error(
         name,
         `\`${name.text}\` is declared below the top-level code on line ${line} that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line`

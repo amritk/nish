@@ -5038,7 +5038,7 @@ function newArrayLengthChecked(length: Node, type: i32, constant: ConstInfo | nu
   escaping: type
   calls: TypeTable.isRanged TypeTable.rangeLo intBits isFloat isInteger isNarrowSigned numericLiteralValue unwrapParens
   pointer length: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
-  pointer constant: size=112 writesThrough=false captured=false
+  pointer constant: size=128 writesThrough=false captured=false
   pointer table: size=224 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.rangeLo#0
   stackSites=0 stackLocals=0
   local +0:9 literal: Node (const)
@@ -6543,7 +6543,7 @@ function storageGlobals(emitter: Emitter, info: ConstInfo, traces: RootTraces): 
   sharedWrite: via elementLLVMType
   calls: Emitter.declareGlobal Emitter.declareType crossesPage elementLLVMType elementSize nish_panic_overflow nish_str_concat nish_str_from_i64 rootTable
   pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0 rootTable#0 elementSize#0 Emitter.declareGlobal#0 Emitter.declareGlobal#0
-  pointer info: size=112 writesThrough=false captured=false passedTo=rootTable#2
+  pointer info: size=128 writesThrough=false captured=false passedTo=rootTable#2
   pointer traces: size=24 writesThrough=false captured=false passedTo=rootTable#1
   stackSites=0 stackLocals=0
   local +0:9 slot: string (const)
@@ -6563,7 +6563,7 @@ function tableGlobals(emitter: Emitter, info: ConstInfo): void -> @tableGlobals 
   sharedWrite: via elementLLVMType
   calls: Emitter.declareGlobal Emitter.declareType elementLLVMType nish_str_concat nish_str_from_i64 tableInitializer
   pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0 Emitter.declareGlobal#0
-  pointer info: size=112 writesThrough=false captured=false passedTo=tableInitializer#0
+  pointer info: size=128 writesThrough=false captured=false passedTo=tableInitializer#0
   stackSites=0 stackLocals=0
   local +0:9 slot: string (const)
   callee +0:16 elementLLVMType -> @elementLLVMType
@@ -6576,7 +6576,7 @@ function tableInitializer(info: ConstInfo, slot: string): string -> @tableInitia
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
   calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText floatText irEscapeByte nish_panic_index nish_str_from_i64
-  pointer info: size=112 writesThrough=false captured=false
+  pointer info: size=128 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
@@ -6600,7 +6600,7 @@ function tableDeclaration(emitter: Emitter, info: ConstInfo): void -> @tableDecl
   sharedWrite: via Emitter.declareType
   calls: Emitter.declareGlobal Emitter.declareType nish_str_concat
   pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0
-  pointer info: size=112 writesThrough=false captured=false
+  pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 Emitter.declareType -> @Emitter.declareType
   callee +1:3 Emitter.declareGlobal -> @Emitter.declareGlobal
@@ -6609,7 +6609,7 @@ function storageDeclaration(emitter: Emitter, info: ConstInfo): void -> @storage
   sharedWrite: via Emitter.declareType
   calls: Emitter.declareGlobal Emitter.declareType nish_str_concat
   pointer emitter: size=480 writesThrough=false captured=false passedTo=Emitter.declareType#0 Emitter.declareGlobal#0
-  pointer info: size=112 writesThrough=false captured=false
+  pointer info: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 Emitter.declareType -> @Emitter.declareType
   callee +1:3 Emitter.declareGlobal -> @Emitter.declareGlobal
