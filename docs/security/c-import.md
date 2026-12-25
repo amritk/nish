@@ -38,13 +38,19 @@ Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); two are open (CI-4, accepted,
 and CI-10, both Low). Four more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4) and are not counted in
-the index row, and three of a C callback (CI-A5 to CI-A7) under
-[A Nish function C calls back](#a-nish-function-c-calls-back).
+the index row; three of a C callback (CI-A5 to CI-A7) are under
+[A Nish function C calls back](#a-nish-function-c-calls-back), and one of a C
+host (CI-A8) is under
+[A C host links a Nish library](#a-c-host-links-a-nish-library).
 
 A bound library may call back into the program (WP66 S6): in a native build
 a callback runs only on a thread that is inside a call registering that
 function (CI-A5 says why "that function", not "that call"), and a panic in
 it exits rather than unwinding through C, each pinned by a `tests/link` case.
+
+The other direction, a C host that links a Nish library (WP99 S14), is under
+[A C host links a Nish library](#a-c-host-links-a-nish-library), with one
+accepted limit (CI-A8) and one property no test reaches.
 
 ## Scope
 
@@ -57,6 +63,8 @@ it exits rather than unwinding through C, each pinned by a `tests/link` case.
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
 | `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882) |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
+| `runtime/runtime.c` | `nish_set_panic_hook`, `nish_panic_tell`, `nish_say`, `nish_say_escaped`, `nish_die_with`, `nish_fatal_exit`, `nish_panic`, `nish_panic_chain`, `nish_panic_claim` and `nish_init` only; [`runtime.md`](runtime.md) owns the rest of the file |
+| `scripts/build.sh` | the `--lib` branch and its export list only |
 
 Read but not owned: the spawn the CLI shares with `nish build` (recorded in
 [`cli.md`](cli.md)).
@@ -407,6 +415,36 @@ Accepted limits:
   `readCString`, `readStruct` or `readCBytes`, or writing through it with
   `writeCBytes`, is `nish:unsafe`, and a wrong pointer reads or overwrites
   the wrong bytes.
+
+## A C host links a Nish library
+
+`--link <file> --lib static|shared` writes a library, and the host is C code
+this record trusts: it runs in the same process and could write any byte of
+the library's memory. What is defended is the host against a mistake. The
+`tests/run.js` checks named here are each run against four libraries (static
+and shared, with and without `--threads`), so `<library>` is one of four.
+
+| Property | Where | The check that fails without it |
+| --- | --- | --- |
+| The hook is given the panic's message and its length, and of an `expect` chain at most the first 1024 bytes. | `nish_panic_tell`, `nish_say` | `` interop-lib <library>: `expect` gives the hook the first 1024 bytes and stderr all of them `` |
+| A hook that panics is not entered a second time. | the exchange in `nish_panic_tell` | `interop-lib <library>: a hook that panics is not entered a second time` |
+| When the hook returns the process exits with 1 and the panicking call never returns to the host. | `nish_die_with`, `nish_panic`, `nish_panic_chain` | `` interop-lib <library>: `panic` gives the hook its message, then exits 1 through the host's atexit handler ``, and `interop-lib <library>: a failed slice gives the hook its message, then exits 1` |
+| A failed index does not run the host's `atexit` handlers. Every panic that ends in `nish_panic` does, `panic` and `expect` among them, so a handler that calls the library runs Nish code over the arena the panic left; `nish.h` and the guide forbid it, and nothing checks it. | `nish_fatal_exit` | `interop-lib <library>: a failed index gives the hook its message, then exits 1 past the host's atexit handler` |
+| `nish_init` ends a host whose `NISH_LIB_ABI` is another. | `nish_init` | `interop-lib <library>: nish_init refuses a host with another NISH_LIB_ABI, through the hook` |
+| `nish_init` ends a host whose `NISH_THREADS` setting is another, which would read the arena at the wrong address. | `nish_init` | `interop-lib <library>: nish_init refuses a host whose NISH_THREADS differs, before any export runs` |
+| The library exports the functions its header declares and `nish_` names `nish.h` declares, and no others, so a dependency's function is not callable and does not clash with the host's. | the export list in `scripts/build.sh` | `` interop-lib <library>: exports the header's functions, nish_ names, and nothing else `` and `interop-lib <library>: every nish_ name it exports is one nish.h declares` |
+| `nish --link --lib` writes no library without the header, whose checks refuse an export C cannot call: a `Builder` in a signature, a class with a union field, or two exports with one C name. | `libraryProblem` in `src/compile.ts` | `interop-lib: nish --link libno.a --lib static is refused (--lib needs --emit-header <file.h>)` |
+
+Not tested: when two threads panic at once only the first to claim the panic
+reaches the hook. That is read from `nish_panic_claim`, whose order no test
+controls.
+
+Accepted limit:
+
+- **CI-A8 (Low). A host that never calls `nish_init` is not checked.** An
+  export does not test for it, since that would cost every call. Such a host
+  built with another `NISH_THREADS` setting corrupts memory as it did before
+  the check existed. The guide's page says to call it before any export.
 
 ## Accepted limits
 
