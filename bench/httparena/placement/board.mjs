@@ -64,6 +64,17 @@ export const SIDES = [
   { label: "proa", framework: "proa", mode: "tuned", skips: [] },
 ]
 
+/**
+ * The package setup.sh moves off the version a side's commit pins. run.mjs
+ * records it in the samples of an image built with it.
+ */
+export const BUMP = {
+  file: "frameworks/genhttp-ioxide/Dockerfile",
+  package: "YamlDotNet",
+  pinned: "18.1.0",
+  built: "18.1.2",
+}
+
 export const sidesOf = (profile) => SIDES.filter((side) => !side.skips.includes(profile))
 
 /** The connections and order the host file gives, read from its text. */

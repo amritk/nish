@@ -32,6 +32,7 @@ import path from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 
 import {
+  BUMP,
   buildProblem,
   entryDir,
   GROUPS,
@@ -227,11 +228,13 @@ const patchedFiles = (framework) =>
     : read("git", ["-C", arena, "diff", "--name-only", "--", `frameworks/${framework}`])
         .split("\n")
         .filter((file) => file !== "")
+const buildOf = (framework) => {
+  const patched = patchedFiles(framework)
+  const image = imageIds([`httparena-${framework}`])
+  return patched.includes(BUMP.file) ? { image, patched, bump: BUMP } : { image, patched }
+}
 const builds = Object.fromEntries(
-  [...new Set(SIDES.map((side) => side.framework))].map((framework) => [
-    framework,
-    { image: imageIds([`httparena-${framework}`]), patched: patchedFiles(framework) },
-  ])
+  [...new Set(SIDES.map((side) => side.framework))].map((framework) => [framework, buildOf(framework)])
 )
 const identityOf = (side) => ({ ...shared, ...builds[side.framework] })
 

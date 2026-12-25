@@ -167,14 +167,19 @@ const machineText = (identity) =>
 /** One line for each framework whose files setup.sh changed, so its numbers are not its board entry's. */
 const patchedLines = (samples) => {
   const patched = new Map()
+  const bumps = new Map()
   for (const { framework, identity } of samples) {
+    if (identity.bump !== undefined) {
+      const { package: name, pinned, built } = identity.bump
+      bumps.set(framework, ` It is no longer exactly its pinned commit: ${name} ${pinned} is ${built} here.`)
+    }
     for (const file of identity.patched ?? []) {
       patched.set(framework, (patched.get(framework) ?? new Set()).add(`\`${file}\``))
     }
   }
   return [...patched].map(
     ([framework, files]) =>
-      `- ${framework}: not as the board runs it, because setup.sh changed ${[...files].join(", ")}.`
+      `- ${framework}: not as the board runs it, because setup.sh changed ${[...files].join(", ")}.${bumps.get(framework) ?? ""}`
   )
 }
 

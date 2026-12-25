@@ -452,6 +452,10 @@ to start on the container's kernel. It changes no load shape or metric:
   hands that work to the kernel on the board, so its TLS rows here are not its
   board configuration. `run.mjs` records which files of a side's entry
   `setup.sh` changed, and the report names them under the table's machine line.
+- `genhttp-ioxide` is built with YamlDotNet 18.1.2 where the GenHTTP source its
+  commit names pins 18.1.0. `dotnet restore` refuses 18.1.0 since the advisory
+  GHSA-r5w3-c3gf-w53h was published, so the side no longer builds as it is
+  pinned. This happens on every machine, and the report gives both versions.
 - The official base images come from `mirror.gcr.io`, because Docker Hub limits
   anonymous pulls. Behind a proxy that re-signs TLS they also get its CA and
   `https://` apt sources.

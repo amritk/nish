@@ -6,6 +6,7 @@ import os from "node:os"
 import path from "node:path"
 
 import {
+  BUMP,
   buildProblem,
   entryDir,
   GROUPS,
@@ -66,6 +67,7 @@ const FIXTURES = [
   "again-only",
   "best-side",
   "broken",
+  "bumped",
   "edges",
   "gaps-only",
   "missing-side",
@@ -211,7 +213,13 @@ const sideChecks = () => {
   const matched = spawnSync("grep", ["-c", "--", line ?? "", path.join(entryDir, "nish.dockerfile")], {
     encoding: "utf8",
   })
+  const version = (name) => new RegExp(`^${name}=(\\S+)$`, "m").exec(setup)?.[1]
   return [
+    ...expect(
+      "the YamlDotNet versions setup.sh names",
+      [version("YAMLDOTNET_PINNED"), version("YAMLDOTNET_BUILT")],
+      [BUMP.pinned, BUMP.built]
+    ),
     ...expect("the install lines setup.sh --local replaces", matched.stdout?.trim(), "1"),
     ...expect("the frameworks setup.sh builds", built, [...new Set(SIDES.map((side) => side.framework))]),
     ...["unary-grpc", "unary-grpc-tls"].flatMap((profile) =>
