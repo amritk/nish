@@ -1,0 +1,60 @@
+PASS  a text with room is one line
+PASS  a unit less breaks it at the space
+PASS  spaces after a word do not need room
+PASS  a line breaks as late as it can
+PASS  a hyphen in a word ends a line
+PASS  a hyphen has to fit
+PASS  a hyphen before a word does not
+PASS  nor does one of two
+PASS  nor the last of a word
+PASS  a word that is too long breaks where the line ends
+PASS  one glyph is on a line that is too narrow for it
+PASS  a line feed ends a line
+PASS  one at the end adds no line
+PASS  a tab is a space
+PASS  no room is as narrow as the longest word
+PASS  a text that fits is not cut
+PASS  the last line ends in an ellipsis
+PASS  which can be within a word
+PASS  a line feed after the last line cuts it too
+PASS  one at the end of it does not
+PASS  an ellipsis with no room is alone
+PASS  no room is as wide as the ellipsis
+PASS  and as wide as that
+PASS  a cut text says so
+PASS  and not when it fits after all
+PASS  nothing was read
+PASS  nor broken
+PASS  the font has kerning for AV
+PASS  the second glyph is nearer by it
+PASS  and the line is narrower
+PASS  a line is as high as the font says
+PASS  its baseline is the ascent
+PASS  two lines
+PASS  at 16 pixels each is 18.75 high
+PASS  a line starts at its left
+PASS  a line past the last starts after every glyph
+PASS  and so does one before the first
+PASS  a glyph past the last is 0
+PASS  at 0
+PASS  nothing shows at a size of 0
+PASS  nor takes room
+PASS  an empty text has no lines
+PASS  and no height
+PASS  one, two and three bytes
+PASS  a glyph the font lacks is glyph 0
+PASS  four bytes
+PASS  a byte of no code point
+PASS  a code point cut short
+PASS  one cut short by the end
+PASS  one cut short by another
+PASS  two bytes for a character of one
+PASS  three bytes for it
+PASS  four bytes for it
+PASS  half of a pair
+PASS  past the last code point
+PASS  a byte that starts none
+PASS  a font without an ellipsis gets three dots
+PASS  each as wide as a dot
+PASS  a line gap is in the height
+ui_text_lines: 59 passed, 0 failed, 0 skipped

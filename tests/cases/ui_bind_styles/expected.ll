@@ -1,18 +1,25 @@
 %struct.Stage = type { %struct.Ui*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode*, %struct.UiNode* }
 %struct.Rt = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
-%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.nish_array*, %struct.Ui* }
-%struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1 }
+%struct.Ui = type { %struct.Rt*, %struct.Dirty*, %struct.Layout*, %struct.Store$$Binding$i32*, %struct.Store$$Binding$f64*, %struct.Store$$Binding$bool*, %struct.Store$$Binding$$TextBuf*, %struct.nish_array*, i32, i32, double, %struct.Face*, %struct.TextLines*, %struct.nish_array*, %struct.Ui* }
+%struct.UiNode = type { %struct.Ui*, %struct.UiNode*, %struct.nish_array*, %struct.Handler*, i8*, %struct.TextBuf*, %struct.TextBuf*, %struct.nish_array*, double, i32, i32, %struct.Face*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1 }
 %struct.Named = type { %struct.Ui*, %struct.nish_array* }
 %struct.Name = type { i8*, %struct.UiNode* }
 %struct.Handler = type { %struct.Rt*, i32, i32 }
 %struct.TextBuf = type { %struct.nish_array*, i32, i1 }
 %struct.Bound = type { i32, %struct.Effect* }
+%struct.Face = type { %struct.Font*, %struct.nish_array*, %struct.nish_array* }
 %struct.Ref$i32 = type { %struct.Rt*, i32, i32, i32 }
 %struct.Ref$f64 = type { %struct.Rt*, i32, i32, double }
 %struct.Ref$bool = type { %struct.Rt*, i32, i32, i1 }
 %struct.Ref$$TextBuf = type { %struct.Rt*, i32, i32, %struct.TextBuf* }
 %struct.Effect = type { %struct.Rt*, i32, i32 }
+%struct.TextLines = type { double, double, double, double, double, %struct.Face*, i1, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32 }
+%struct.Font = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
+%struct.Outline = type { i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
+%struct.Table = type { i32, i32 }
+%struct.GlyphAtlas = type { %struct.Font*, %struct.nish_array*, %struct.Coverage*, %struct.Outline*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i32, i32, i32, i32, i32 }
+%struct.Coverage = type { %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, double }
 %struct.Dirty = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Layout*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, double, i32, i1, i1 }
 %struct.Layout = type { i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Measured*, double, double, double, double, double, double, double, double, %struct.nish_array*, i32, i32, i32, i1, i1 }
 %struct.Store$$Binding$i32 = type { %struct.Rt*, i32, %struct.Cells$$Binding$i32$i32*, %struct.Cells$$Binding$i32$f64*, %struct.Cells$$Binding$i32$bool*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, %struct.nish_array*, %struct.nish_array* }
@@ -46,6 +53,7 @@
 %struct.nish_result.f64.en$Stale = type { i1, double, i32 }
 %struct.nish_result.bool.en$Stale = type { i1, i1, i32 }
 %struct.nish_result.$TextBuf.en$Stale = type { i1, %struct.TextBuf*, i32 }
+%struct.nish_result.bool.str = type { i1, i1, i8* }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -286,197 +294,201 @@ declare noundef zeroext i1 @nish.Suite.contains(%struct.Suite* noundef nonnull a
 declare noundef zeroext i1 @nish.Suite.containsAll(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8 nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef zeroext i1 @nish.Suite.eqLines(%struct.Suite* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef i32 @nish.Suite.done(%struct.Suite* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(96) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
-declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(96)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i32 noundef, i32 noundef) #0
-declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #0
-declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(128) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96), i1 noundef zeroext) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexCol(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexRowReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexColReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexWrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexNowrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.flexWrapReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.justifyStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.justifyEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.justifyCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.justifyBetween(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.justifyAround(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.justifyEvenly(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.itemsStretch(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.itemsEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.itemsCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.itemsBaseline(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.contentStretch(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.contentStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.contentEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.contentCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.contentBetween(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.contentAround(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.contentEvenly(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.selfAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.selfStretch(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.selfStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.selfEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.selfCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.selfBaseline(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.grow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.shrink(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.basis(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.basisPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.basisAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.width(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.widthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.widthAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.height(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.heightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.heightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.minWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.minWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.minWidthAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.minHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.minHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.minHeightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.maxWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.maxWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.maxWidthNone(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.maxHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.maxHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.maxHeightNone(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.gap(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.gapX(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.gapY(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.padding(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.paddingLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.paddingTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.paddingRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.paddingBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.border(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.borderLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.borderTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.borderRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.borderBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.margin(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginLeftAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginTopAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginRightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.marginBottomAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.absolute(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.relative(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.left(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.leftAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.top(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.topAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.right(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.rightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bottomAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.fontSize(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.color(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.background(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.checked(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.pressed(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.text(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.child(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.topmost(%struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #4
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.onClick(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Handler* noundef nonnull align 8 dereferenceable(16)) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindFlow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindWrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindJustify(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindItems(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindContent(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindSelf(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindGrow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindShrink(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBasis(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBasisPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMinWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMinWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMinHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMinHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMaxWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMaxWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMaxHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMaxHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindAspectRatio(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindGap(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindGapX(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindGapY(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindPadding(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindPaddingLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindPaddingTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindPaddingRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindPaddingBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBorder(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBorderLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBorderTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBorderRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBorderBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMargin(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMarginLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMarginTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMarginRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindMarginBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindAbsolute(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindFontSize(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindColor(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBackground(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindOpacity(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindChecked(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindPressed(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindText(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Ref$$TextBuf* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindI32(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindF64(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.bindBool(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.take(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.isAbsolute(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #0
-declare noundef zeroext i1 @nish.UiNode.put(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef, double noundef) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.own(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.either(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, double noundef, double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.outer(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, i32 noundef, double noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.inner(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @nish.UiNode.refuse(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #2
-declare noundef zeroext i1 @nish.UiNode.follows(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i1 noundef zeroext) #2
-declare void @nish.UiNode.hold(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Effect* noundef nonnull align 8 dereferenceable(16), i1 noundef zeroext) #0
-declare void @nish.UiNode.showBytes(%struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare noundef zeroext i1 @nish.UiNode.isFixed(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
-declare noundef double @nish.UiNode.x(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
-declare noundef double @nish.UiNode.y(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
-declare noundef double @nish.UiNode.w(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
-declare noundef double @nish.UiNode.h(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
-declare noundef i32 @nish.UiNode.glyphs(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
-declare noundef i8 @nish.UiNode.glyph(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #3
-declare noundef nonnull align 8 i8* @nish.UiNode.shown(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #0
-declare void @Named.constructor(%struct.Named* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(96)) #2
-declare noundef nonnull align 8 dereferenceable(128) %struct.UiNode* @Named.as(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
+declare noundef nonnull align 8 dereferenceable(112) %struct.Ui* @nish.makeUi(%struct.Rt* noundef nonnull align 8 dereferenceable(288)) #0
+declare void @nish.Ui.constructor(%struct.Ui* noundef nonnull noalias align 8 dereferenceable(112) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), %struct.Ui* noundef align 8) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.Ui.row(%struct.Ui* noundef nonnull align 8 dereferenceable(112)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.Ui.column(%struct.Ui* noundef nonnull align 8 dereferenceable(112)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.Ui.text(%struct.Ui* noundef nonnull align 8 dereferenceable(112), i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.Ui.font(%struct.Ui* noundef nonnull align 8 dereferenceable(112) nocapture, %struct.Face* noundef nonnull align 8 dereferenceable(24)) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.Ui.image(%struct.Ui* noundef nonnull align 8 dereferenceable(112), i32 noundef, i32 noundef) #0
+declare void @nish.Ui.viewport(%struct.Ui* noundef nonnull align 8 dereferenceable(112) nocapture, i32 noundef, i32 noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.Ui.make(%struct.Ui* noundef nonnull align 8 dereferenceable(112), i1 noundef zeroext) #0
+declare void @nish.UiNode.constructor(%struct.UiNode* noundef nonnull noalias align 8 dereferenceable(136) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(112), i1 noundef zeroext) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.flexRow(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.flexCol(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.flexRowReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.flexColReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.flexWrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.flexNowrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.flexWrapReverse(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.justifyStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.justifyEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.justifyCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.justifyBetween(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.justifyAround(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.justifyEvenly(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.itemsStretch(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.itemsEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.itemsCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.itemsBaseline(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.contentStretch(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.contentStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.contentEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.contentCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.contentBetween(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.contentAround(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.contentEvenly(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.selfAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.selfStretch(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.selfStart(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.selfEnd(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.selfCenter(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.selfBaseline(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.grow(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.shrink(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.basis(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.basisPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.basisAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.width(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.widthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.widthAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.height(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.heightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.heightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.minWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.minWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.minWidthAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.minHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.minHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.minHeightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.maxWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.maxWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.maxWidthNone(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.maxHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.maxHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.maxHeightNone(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.gap(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.gapX(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.gapY(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.padding(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.paddingLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.paddingTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.paddingRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.paddingBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.border(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.borderLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.borderTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.borderRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.borderBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.margin(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginLeftAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginTopAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginRightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.marginBottomAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.absolute(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.relative(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.left(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.leftAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.top(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.topAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.right(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.rightAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bottomAuto(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.fontSize(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.font(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Face* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.maxLines(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.color(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.background(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.opacity(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.checked(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.pressed(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.text(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.child(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.topmost(%struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #4
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.onClick(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Handler* noundef nonnull align 8 dereferenceable(16)) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindFlow(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindWrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindJustify(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindItems(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindContent(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindSelf(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindGrow(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindShrink(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBasis(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBasisPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMinWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMinWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMinHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMinHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMaxWidth(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMaxWidthPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMaxHeight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMaxHeightPct(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindAspectRatio(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindGap(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindGapX(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindGapY(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindPadding(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindPaddingLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindPaddingTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindPaddingRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindPaddingBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBorder(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBorderLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBorderTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBorderRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBorderBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMargin(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMarginLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMarginTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMarginRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindMarginBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindAbsolute(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindLeft(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindTop(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindRight(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBottom(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindFontSize(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindColor(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBackground(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindOpacity(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindChecked(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindPressed(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindText(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Ref$$TextBuf* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindI32(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindF64(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.bindBool(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.take(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.isAbsolute(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #0
+declare noundef zeroext i1 @nish.UiNode.put(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, i32 noundef, double noundef) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.own(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.either(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, double noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.outer(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, i32 noundef, double noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.inner(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @nish.UiNode.refuse(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #2
+declare noundef zeroext i1 @nish.UiNode.follows(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.Rt* noundef nonnull readonly align 8 dereferenceable(288) nocapture, i1 noundef zeroext) #2
+declare void @nish.UiNode.hold(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Effect* noundef nonnull align 8 dereferenceable(16), i1 noundef zeroext) #0
+declare void @nish.UiNode.showBytes(%struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare noundef zeroext i1 @nish.UiNode.isFixed(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #3
+declare noundef double @nish.UiNode.x(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #3
+declare noundef double @nish.UiNode.y(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #3
+declare noundef double @nish.UiNode.w(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #3
+declare noundef double @nish.UiNode.h(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #3
+declare noundef i32 @nish.UiNode.glyphs(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #3
+declare noundef i8 @nish.UiNode.glyph(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, i32 noundef) #3
+declare noundef align 8 %struct.TextLines* @nish.UiNode.lines(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, double noundef) #0
+declare noundef nonnull align 8 i8* @nish.UiNode.shown(%struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #0
+declare void @Named.constructor(%struct.Named* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Ui* noundef nonnull align 8 dereferenceable(112)) #2
+declare noundef nonnull align 8 dereferenceable(136) %struct.UiNode* @Named.as(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #2
 declare noundef nonnull align 8 i8* @Named.marked(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 i8* @Named.frame(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 i8* @Named.list(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare noundef nonnull align 8 dereferenceable(8) %struct.Signal$bool* @nish.signal$bool(%struct.Rt* noundef nonnull align 8 dereferenceable(288), i1 noundef zeroext) #2
 declare noundef nonnull align 8 dereferenceable(8) %struct.Signal$i32* @nish.signal$i32(%struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #2
 declare noundef nonnull align 8 dereferenceable(8) %struct.Signal$f64* @nish.signal$f64(%struct.Rt* noundef nonnull align 8 dereferenceable(288), double noundef) #2
-declare void @Name.constructor(%struct.Name* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
+declare void @Name.constructor(%struct.Name* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #2
 declare void @nish.Handler.constructor(%struct.Handler* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #2
 declare noundef zeroext i1 @nish.Handler.fire(%struct.Handler* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.Handler.dispose(%struct.Handler* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
@@ -500,6 +512,8 @@ declare noundef zeroext i1 @nish.TextBuf.splice(%struct.TextBuf* noundef nonnull
 declare noundef nonnull align 8 i8* @nish.TextBuf.toStr(%struct.TextBuf* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(16) %struct.TextBuf* @nish.TextBuf.moveOut(%struct.TextBuf* noundef nonnull align 8 dereferenceable(16) nocapture) #2
 declare void @nish.Bound.constructor(%struct.Bound* noundef nonnull noalias align 8 dereferenceable(16) nocapture, i32 noundef, %struct.Effect* noundef nonnull align 8 dereferenceable(16)) #2
+declare void @nish.Face.constructor(%struct.Face* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.Font* noundef nonnull align 8 dereferenceable(72)) #2
+declare noundef align 8 %struct.GlyphAtlas* @nish.Face.atlas(%struct.Face* noundef nonnull readonly align 8 dereferenceable(24) nocapture, double noundef, i32 noundef) #0
 declare void @nish.Ref$i32.constructor(%struct.Ref$i32* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef) #2
 declare noundef zeroext i1 @nish.Ref$i32.live(%struct.Ref$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #3
 declare noundef i32 @nish.Ref$i32.get(%struct.Ref$i32* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
@@ -526,10 +540,82 @@ declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$TextBuf
 declare noundef zeroext i1 @nish.Ref$$TextBuf.dispose(%struct.Ref$$TextBuf* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
 declare void @nish.Effect.constructor(%struct.Effect* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #2
 declare noundef zeroext i1 @nish.Effect.dispose(%struct.Effect* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare void @nish.TextLines.read(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, %struct.Face* noundef nonnull align 8 dereferenceable(24), i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare void @nish.TextLines.open(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, %struct.Face* noundef nonnull align 8 dereferenceable(24)) #0
+declare void @nish.TextLines.byte(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, i32 noundef) #0
+declare void @nish.TextLines.close(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture) #0
+declare void @nish.TextLines.fit(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, double noundef, double noundef, i32 noundef) #0
+declare noundef i32 @nish.TextLines.count(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture) #3
+declare noundef i32 @nish.TextLines.start(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture, i32 noundef) #3
+declare noundef i32 @nish.TextLines.glyph(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture, i32 noundef) #3
+declare noundef double @nish.TextLines.x(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture, i32 noundef) #3
+declare void @nish.TextLines.expect(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
+declare void @nish.TextLines.add(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture, i32 noundef) #0
+declare void @nish.TextLines.drop(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture) #0
+declare noundef zeroext i1 @nish.TextLines.breaks(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture, i32 noundef) #3
+declare noundef i32 @nish.TextLines.line(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, i32 noundef, double noundef) #2
+declare noundef i32 @nish.TextLines.narrowest(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture, %struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
+declare noundef i32 @nish.TextLines.tail(%struct.TextLines* noundef nonnull readonly align 8 dereferenceable(144) nocapture, %struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #4
+declare void @nish.TextLines.show(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, i32 noundef) #0
+declare void @nish.TextLines.cut(%struct.TextLines* noundef nonnull align 8 dereferenceable(144) nocapture, %struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, double noundef) #0
+declare void @nish.Font.constructor(%struct.Font* noundef nonnull noalias align 8 dereferenceable(72) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #2
+declare noundef i32 @nish.Font.glyphOf(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
+declare noundef i32 @nish.Font.narrowGlyph(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
+declare noundef i32 @nish.Font.wideGlyph(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #4
+declare noundef i32 @nish.Font.advance(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef i32 @nish.Font.kern(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef) #4
+declare noundef nonnull align 8 dereferenceable(16) %struct.nish_result.bool.str* @nish.Font.outline(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, %struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare noundef i32 @nish.Font.bearing(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef i32 @nish.Font.record(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef i32 @nish.Font.located(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef zeroext i1 @nish.Font.part(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, %struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare noundef zeroext i1 @nish.Font.simple(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef, %struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare noundef double @nish.Font.step(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef) #3
+declare noundef zeroext i1 @nish.Font.composite(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef, %struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.Font.open(%struct.Font* noundef nonnull align 8 dereferenceable(72) nocapture) #2
+declare noundef align 8 %struct.Table* @nish.Font.table(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #2
+declare noundef zeroext i1 @nish.Font.openMap(%struct.Font* noundef nonnull align 8 dereferenceable(72) nocapture) #2
+declare noundef zeroext i1 @nish.Font.openGpos(%struct.Font* noundef nonnull align 8 dereferenceable(72) nocapture) #2
+declare noundef i32 @nish.Font.language(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i32 noundef) #3
+declare noundef zeroext i1 @nish.Font.openLookup(%struct.Font* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef) #2
+declare noundef zeroext i1 @nish.Font.openKern(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
+declare noundef zeroext i1 @nish.Font.has(%struct.Font* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #3
+declare void @nish.Outline.clear(%struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture) #2
+declare noundef double @nish.Outline.x(%struct.Outline* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #3
+declare noundef double @nish.Outline.y(%struct.Outline* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #3
+declare noundef zeroext i1 @nish.Outline.isOn(%struct.Outline* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #3
+declare noundef i32 @nish.Outline.end(%struct.Outline* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #3
+declare void @nish.Outline.point(%struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef) #2
+declare noundef i32 @nish.Outline.flag(%struct.Outline* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #3
+declare void @nish.Outline.place(%struct.Outline* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef, double noundef, double noundef) #2
+declare void @nish.Outline.close(%struct.Outline* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef) #2
+declare void @nish.Table.constructor(%struct.Table* noundef nonnull noalias align 8 dereferenceable(8) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.GlyphAtlas.constructor(%struct.GlyphAtlas* noundef nonnull noalias align 8 dereferenceable(88) nocapture, %struct.Font* noundef nonnull align 8 dereferenceable(72), double noundef) #2
+declare noundef double @nish.GlyphAtlas.size(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #3
+declare noundef i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.GlyphAtlas.x(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #3
+declare noundef i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #3
+declare noundef i32 @nish.GlyphAtlas.width(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #3
+declare noundef i32 @nish.GlyphAtlas.height(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #3
+declare noundef i32 @nish.GlyphAtlas.left(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #3
+declare noundef i32 @nish.GlyphAtlas.top(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture, i32 noundef) #3
+declare void @nish.GlyphAtlas.clean(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture) #2
+declare void @nish.GlyphAtlas.reset(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, double noundef) #0
+declare void @nish.GlyphAtlas.blank(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #2
+declare noundef i32 @nish.GlyphAtlas.room(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.GlyphAtlas.shelf(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.GlyphAtlas.strip(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef) #0
+declare void @nish.GlyphAtlas.copy(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.GlyphAtlas.put(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(88) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.Coverage.at(%struct.Coverage* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, i32 noundef) #3
+declare noundef zeroext i1 @nish.Coverage.open(%struct.Coverage* noundef nonnull align 8 dereferenceable(40) nocapture, double noundef, double noundef, double noundef, double noundef) #0
+declare noundef zeroext i1 @nish.Coverage.line(%struct.Coverage* noundef nonnull align 8 dereferenceable(40) nocapture, double noundef, double noundef, double noundef, double noundef) #0
+declare void @nish.Coverage.span(%struct.Coverage* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i32 noundef, double noundef, double noundef, double noundef, i32 noundef) #0
+declare void @nish.Coverage.close(%struct.Coverage* noundef nonnull readonly align 8 dereferenceable(40) nocapture) #2
 declare void @nish.Dirty.constructor(%struct.Dirty* noundef nonnull noalias align 8 dereferenceable(80) nocapture, %struct.Layout* noundef nonnull align 8 dereferenceable(160)) #2
-declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
+declare noundef zeroext i1 @nish.Dirty.content(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef zeroext i1 @nish.Dirty.size(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare noundef zeroext i1 @nish.Dirty.paint(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #2
 declare void @nish.Dirty.ask(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #2
 declare void @nish.Dirty.frame(%struct.Dirty* noundef nonnull align 8 dereferenceable(80) nocapture) #0
 declare void @nish.Dirty.layout(%struct.Dirty* noundef nonnull readonly align 8 dereferenceable(80) nocapture) #0
@@ -544,11 +630,12 @@ declare noundef zeroext i1 @nish.Layout.isSeen(%struct.Layout* noundef nonnull r
 declare noundef zeroext i1 @nish.Layout.isFixed(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef) #3
 declare void @nish.Layout.resize(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #0
 declare noundef double @nish.Layout.box(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
-declare void @nish.Layout.forget(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #2
+declare void @nish.Layout.forget(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #2
 declare noundef zeroext i1 @nish.Layout.isLaidOut(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef) #3
 declare noundef zeroext i1 @nish.Layout.isDone(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef) #3
 declare void @nish.Layout.begin(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture) #2
-declare void @nish.Layout.run(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #0
+declare void @nish.Layout.run(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #0
+declare noundef double @nish.Layout.inside(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef) #3
 declare noundef double @nish.Layout.got(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef) #3
 declare void @nish.Layout.keep(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef) #2
 declare noundef double @nish.Layout.pixels(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef) #3
@@ -563,32 +650,32 @@ declare noundef zeroext i1 @nish.Layout.isRow(%struct.Layout* noundef nonnull re
 declare noundef zeroext i1 @nish.Layout.isBack(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef) #3
 declare noundef zeroext i1 @nish.Layout.isOneLine(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef) #3
 declare noundef zeroext i1 @nish.Layout.inFlow(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef) #3
-declare noundef i32 @nish.Layout.alignOf(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture) #3
-declare noundef zeroext i1 @nish.Layout.stretches(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef) #3
-declare noundef nonnull align 8 dereferenceable(96) %struct.Frame* @nish.Layout.enter(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef) #2
+declare noundef i32 @nish.Layout.alignOf(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture) #3
+declare noundef zeroext i1 @nish.Layout.stretches(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, i32 noundef) #3
+declare noundef nonnull align 8 dereferenceable(96) %struct.Frame* @nish.Layout.enter(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef) #2
 declare void @nish.Layout.leave(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture) #2
-declare noundef double @nish.Layout.widthIn(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef, double noundef) #2
-declare noundef double @nish.Layout.fit(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef, double noundef) #2
+declare noundef double @nish.Layout.widthIn(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef, double noundef) #2
+declare noundef double @nish.Layout.fit(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef, double noundef) #2
 declare noundef double @nish.Layout.byRatio(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef) #3
-declare noundef double @nish.Layout.contentHeight(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef) #2
-declare noundef double @nish.Layout.heightAt(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef, double noundef, double noundef, i1 noundef zeroext) #2
+declare noundef double @nish.Layout.contentHeight(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef) #2
+declare noundef double @nish.Layout.heightAt(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef, double noundef, double noundef, i1 noundef zeroext) #2
 declare void @nish.Layout.answerWidth(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, double noundef) #2
 declare void @nish.Layout.answerHeight(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, double noundef, double noundef) #0
 declare void @nish.Layout.drain(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture) #0
 declare void @nish.Layout.advance(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
-declare void @nish.Layout.ask(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, double noundef) #2
+declare void @nish.Layout.ask(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, double noundef) #0
 declare noundef double @nish.Layout.imageHeight(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, double noundef) #3
 declare noundef double @nish.Layout.imageWidth(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture) #3
 declare void @nish.Layout.sumWidths(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
 declare void @nish.Layout.sumColumns(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
-declare noundef double @nish.Layout.share(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #2
-declare noundef double @nish.Layout.givenHeight(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i1 noundef zeroext) #3
+declare noundef double @nish.Layout.share(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #2
+declare noundef double @nish.Layout.givenHeight(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, i1 noundef zeroext) #3
 declare void @nish.Layout.flow(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
 declare noundef zeroext i1 @nish.Layout.sizeItems(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #0
-declare noundef double @nish.Layout.itemWidth(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
-declare noundef zeroext i1 @nish.Layout.sizeItem(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #2
+declare noundef double @nish.Layout.itemWidth(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #2
+declare noundef zeroext i1 @nish.Layout.sizeItem(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #2
 declare noundef double @nish.Layout.within(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef) #3
-declare noundef double @nish.Layout.leastOf(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #2
+declare noundef double @nish.Layout.leastOf(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #2
 declare noundef double @nish.Layout.lineLimit(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #3
 declare void @nish.Layout.breakLines(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #0
 declare void @nish.Layout.endLine(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #2
@@ -597,9 +684,9 @@ declare noundef zeroext i1 @nish.Layout.flexLines(%struct.Layout* noundef nonnul
 declare noundef zeroext i1 @nish.Layout.flexLine(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
 declare noundef double @nish.Layout.weight(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #3
 declare noundef zeroext i1 @nish.Layout.sizeAcross(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture) #0
-declare noundef double @nish.Layout.itemHeight(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
-declare noundef zeroext i1 @nish.Layout.isOnBaseline(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i1 noundef zeroext) #3
-declare noundef zeroext i1 @nish.Layout.isFirm(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i1 noundef zeroext) #3
+declare noundef double @nish.Layout.itemHeight(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #2
+declare noundef zeroext i1 @nish.Layout.isOnBaseline(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, i1 noundef zeroext) #3
+declare noundef zeroext i1 @nish.Layout.isFirm(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, i1 noundef zeroext) #3
 declare void @nish.Layout.findShared(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
 declare noundef double @nish.Layout.sizeLines(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #0
 declare void @nish.Layout.spread(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, i32 noundef, double noundef, i32 noundef, i1 noundef zeroext) #2
@@ -609,13 +696,13 @@ declare void @nish.Layout.alignCross(%struct.Layout* noundef nonnull align 8 der
 declare noundef double @nish.Layout.offset(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, double noundef, i1 noundef zeroext) #1
 declare void @nish.Layout.findBaseline(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #0
 declare void @nish.Layout.settleAll(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull align 8 dereferenceable(96) nocapture, i1 noundef zeroext) #0
-declare void @nish.Layout.settle(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef, double noundef, i1 noundef zeroext) #2
-declare noundef zeroext i1 @nish.Layout.settleAbsolute(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i1 noundef zeroext) #2
+declare void @nish.Layout.settle(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef, double noundef, i1 noundef zeroext) #2
+declare noundef zeroext i1 @nish.Layout.settleAbsolute(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i1 noundef zeroext) #2
 declare noundef double @nish.Layout.between(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, i32 noundef, i32 noundef, double noundef) #3
-declare noundef double @nish.Layout.absoluteAt(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(128) nocapture, i32 noundef, i1 noundef zeroext, double noundef, double noundef) #2
-declare void @nish.Layout.sizeTop(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #0
-declare void @nish.Layout.snapAll(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #0
-declare void @nish.Layout.snap(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), double noundef, double noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #2
+declare noundef double @nish.Layout.absoluteAt(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.Frame* noundef nonnull readonly align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull readonly align 8 dereferenceable(136) nocapture, i32 noundef, i1 noundef zeroext, double noundef, double noundef) #2
+declare void @nish.Layout.sizeTop(%struct.Layout* noundef nonnull align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #0
+declare void @nish.Layout.snapAll(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #0
+declare void @nish.Layout.snap(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), double noundef, double noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #2
 declare noundef double @nish.Layout.snapped(%struct.Layout* noundef nonnull readonly align 8 dereferenceable(160) nocapture, double noundef) #3
 declare void @nish.Store$$Binding$i32.constructor(%struct.Store$$Binding$i32* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef) #2
 declare noundef i32 @nish.Store$$Binding$i32.node(%struct.Store$$Binding$i32* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #2
@@ -695,7 +782,7 @@ declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells
 declare noundef zeroext i1 @nish.Cells$$Binding$$TextBuf$f64.update(%struct.Cells$$Binding$$TextBuf$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cells$$Binding$$TextBuf$bool.make(%struct.Cells$$Binding$$TextBuf$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$$TextBuf* noundef nonnull align 8 dereferenceable(32), i32 noundef, i1 noundef zeroext) #2
 declare noundef zeroext i1 @nish.Cells$$Binding$$TextBuf$bool.update(%struct.Cells$$Binding$$TextBuf$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
-declare void @nish.Binding$$TextBuf.constructor(%struct.Binding$$TextBuf* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$$TextBuf* noundef nonnull align 8 dereferenceable(24)) #2
+declare void @nish.Binding$$TextBuf.constructor(%struct.Binding$$TextBuf* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Ref$$TextBuf* noundef nonnull align 8 dereferenceable(24)) #2
 declare void @nish.Scope.constructor(%struct.Scope* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288)) #2
 declare noundef zeroext i1 @nish.Scope.enter(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #2
 declare noundef zeroext i1 @nish.Scope.leave(%struct.Scope* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
@@ -706,7 +793,7 @@ declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells
 declare noundef zeroext i1 @nish.Cells$$Binding$bool$f64.update(%struct.Cells$$Binding$bool$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cells$$Binding$bool$bool.make(%struct.Cells$$Binding$bool$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$bool* noundef nonnull align 8 dereferenceable(32), i32 noundef, i1 noundef zeroext) #2
 declare noundef zeroext i1 @nish.Cells$$Binding$bool$bool.update(%struct.Cells$$Binding$bool$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
-declare void @nish.Binding$bool.constructor(%struct.Binding$bool* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #2
+declare void @nish.Binding$bool.constructor(%struct.Binding$bool* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #2
 declare void @nish.Text.constructor(%struct.Text* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.Text.splice(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.Text.set(%struct.Text* noundef nonnull readonly align 8 dereferenceable(8) nocapture, i8* noundef nonnull noalias readonly align 8) #0
@@ -718,15 +805,15 @@ declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells
 declare noundef zeroext i1 @nish.Cells$$Binding$f64$f64.update(%struct.Cells$$Binding$f64$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cells$$Binding$f64$bool.make(%struct.Cells$$Binding$f64$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$f64* noundef nonnull align 8 dereferenceable(32), i32 noundef, i1 noundef zeroext) #2
 declare noundef zeroext i1 @nish.Cells$$Binding$f64$bool.update(%struct.Cells$$Binding$f64$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
-declare void @nish.Binding$f64.constructor(%struct.Binding$f64* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #2
+declare void @nish.Binding$f64.constructor(%struct.Binding$f64* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24)) #2
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$i32* @nish.Cells$$Binding$i32$i32.make(%struct.Cells$$Binding$i32$i32* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$i32* noundef nonnull align 8 dereferenceable(32), i32 noundef, i32 noundef) #2
 declare noundef zeroext i1 @nish.Cells$$Binding$i32$i32.update(%struct.Cells$$Binding$i32$i32* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$f64* @nish.Cells$$Binding$i32$f64.make(%struct.Cells$$Binding$i32$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$i32* noundef nonnull align 8 dereferenceable(32), i32 noundef, double noundef) #2
 declare noundef zeroext i1 @nish.Cells$$Binding$i32$f64.update(%struct.Cells$$Binding$i32$f64* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare noundef nonnull align 8 dereferenceable(24) %struct.Ref$bool* @nish.Cells$$Binding$i32$bool.make(%struct.Cells$$Binding$i32$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Rt* noundef nonnull align 8 dereferenceable(288), i32 noundef, i32 noundef, %struct.Binding$i32* noundef nonnull align 8 dereferenceable(32), i32 noundef, i1 noundef zeroext) #2
 declare noundef zeroext i1 @nish.Cells$$Binding$i32$bool.update(%struct.Cells$$Binding$i32$bool* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
-declare void @nish.Binding$i32.constructor(%struct.Binding$i32* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128), i32 noundef, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #2
-declare void @nish.Frame.constructor(%struct.Frame* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(128)) #2
+declare void @nish.Binding$i32.constructor(%struct.Binding$i32* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136), i32 noundef, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24)) #2
+declare void @nish.Frame.constructor(%struct.Frame* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.UiNode* noundef nonnull align 8 dereferenceable(136)) #2
 declare void @nish.Signal$bool.constructor(%struct.Signal$bool* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Ref$bool* noundef nonnull align 8 dereferenceable(24)) #2
 declare noundef zeroext i1 @nish.Signal$bool.get(%struct.Signal$bool* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
 declare noundef zeroext i1 @nish.Signal$bool.peek(%struct.Signal$bool* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #3
@@ -1117,7 +1204,7 @@ entry:
   ret void
 }
 
-define internal void @Stage.constructor(%struct.Stage* noundef nonnull noalias align 8 dereferenceable(48) nocapture %this, %struct.Ui* noundef nonnull align 8 dereferenceable(96) %ui) #0 {
+define internal void @Stage.constructor(%struct.Stage* noundef nonnull noalias align 8 dereferenceable(48) nocapture %this, %struct.Ui* noundef nonnull align 8 dereferenceable(112) %ui) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Stage, %struct.Stage* %this, i32 0, i32 0
   store %struct.Ui* %ui, %struct.Ui** %0, align 8, !tbaa !20
@@ -1518,7 +1605,7 @@ entry:
   ret void
 }
 
-define internal void @flow(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @flow(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = icmp eq i32 %v, 0
   br i1 %0, label %if.then, label %if.else
@@ -1564,7 +1651,7 @@ if.end:
   ret void
 }
 
-define internal void @wrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @wrap(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = icmp eq i32 %v, 0
   br i1 %0, label %if.then, label %if.else
@@ -1599,7 +1686,7 @@ if.end:
   ret void
 }
 
-define internal void @justify(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @justify(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = icmp eq i32 %v, 0
   br i1 %0, label %if.then, label %if.else
@@ -1667,7 +1754,7 @@ if.end:
   ret void
 }
 
-define internal void @items(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @items(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = icmp eq i32 %v, 0
   br i1 %0, label %if.then, label %if.else
@@ -1724,7 +1811,7 @@ if.end:
   ret void
 }
 
-define internal void @content(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @content(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = icmp eq i32 %v, 0
   br i1 %0, label %if.then, label %if.else
@@ -1803,7 +1890,7 @@ if.end:
   ret void
 }
 
-define internal void @self(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @self(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = icmp eq i32 %v, 0
   br i1 %0, label %if.then, label %if.else
@@ -2121,1015 +2208,1015 @@ entry:
   ret i32 %16
 }
 
-define internal void @marks$arrow0(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow0(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.flexCol(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow1(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow1(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.flexRowReverse(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow2(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow2(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.flexColReverse(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow3(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow3(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.flexRow(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow4(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow4(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.flexWrap(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow5(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow5(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.flexWrapReverse(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow6(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow6(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.flexNowrap(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow7(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow7(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.justifyEnd(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow8(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow8(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.justifyCenter(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow9(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow9(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.justifyBetween(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow10(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow10(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.justifyAround(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow11(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow11(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.justifyEvenly(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow12(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow12(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.justifyStart(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow13(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow13(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.itemsStart(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow14(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow14(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.itemsEnd(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow15(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow15(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.itemsCenter(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow16(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow16(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.itemsBaseline(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow17(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow17(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.itemsStretch(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow18(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow18(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.contentStart(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow19(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow19(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.contentEnd(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow20(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow20(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.contentCenter(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow21(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow21(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.contentBetween(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow22(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow22(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.contentAround(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow23(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow23(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.contentEvenly(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow24(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow24(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.contentStretch(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow25(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow25(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.gapX(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow26(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow26(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.gapY(%struct.UiNode* %n, i32 4)
   ret void
 }
 
-define internal void @marks$arrow27(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow27(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingLeft(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow28(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow28(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingTop(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow29(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow29(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingRight(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow30(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow30(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingBottom(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow31(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow31(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.border(%struct.UiNode* %n, i32 2)
   ret void
 }
 
-define internal void @marks$arrow32(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow32(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderLeft(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow33(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow33(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderTop(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow34(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow34(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderRight(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow35(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow35(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderBottom(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow36(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow36(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.selfStart(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow37(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow37(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.selfEnd(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow38(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow38(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.selfCenter(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow39(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow39(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.selfBaseline(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow40(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow40(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.selfStretch(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow41(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow41(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.selfAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow42(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow42(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.margin(%struct.UiNode* %n, i32 2)
   ret void
 }
 
-define internal void @marks$arrow43(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow43(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginLeft(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow44(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow44(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginTop(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow45(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow45(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginRight(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow46(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow46(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginBottom(%struct.UiNode* %n, i32 3)
   ret void
 }
 
-define internal void @marks$arrow47(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow47(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginLeftAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow48(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow48(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginTopAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow49(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow49(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginRightAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow50(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow50(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginBottomAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow51(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow51(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.margin(%struct.UiNode* %n, i32 1)
   ret void
 }
 
-define internal void @marks$arrow52(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow52(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow53(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow53(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minWidth(%struct.UiNode* %n, i32 5)
   ret void
 }
 
-define internal void @marks$arrow54(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow54(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minWidthPct(%struct.UiNode* %n, double 0x4014000000000000)
   ret void
 }
 
-define internal void @marks$arrow55(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow55(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minWidthAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow56(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow56(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minHeight(%struct.UiNode* %n, i32 5)
   ret void
 }
 
-define internal void @marks$arrow57(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow57(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minHeightPct(%struct.UiNode* %n, double 0x4014000000000000)
   ret void
 }
 
-define internal void @marks$arrow58(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow58(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minHeightAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow59(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow59(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxWidth(%struct.UiNode* %n, i32 500)
   ret void
 }
 
-define internal void @marks$arrow60(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow60(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxWidthPct(%struct.UiNode* %n, double 0x4056800000000000)
   ret void
 }
 
-define internal void @marks$arrow61(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow61(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxWidthNone(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow62(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow62(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxHeight(%struct.UiNode* %n, i32 500)
   ret void
 }
 
-define internal void @marks$arrow63(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow63(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxHeightPct(%struct.UiNode* %n, double 0x4056800000000000)
   ret void
 }
 
-define internal void @marks$arrow64(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow64(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxHeightNone(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow65(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow65(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %n, double 0x4000000000000000)
   ret void
 }
 
-define internal void @marks$arrow66(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow66(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.absolute(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow67(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow67(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.left(%struct.UiNode* %n, i32 1)
   ret void
 }
 
-define internal void @marks$arrow68(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow68(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.top(%struct.UiNode* %n, i32 1)
   ret void
 }
 
-define internal void @marks$arrow69(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow69(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.right(%struct.UiNode* %n, i32 1)
   ret void
 }
 
-define internal void @marks$arrow70(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow70(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bottom(%struct.UiNode* %n, i32 1)
   ret void
 }
 
-define internal void @marks$arrow71(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow71(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.leftAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow72(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow72(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.topAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow73(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow73(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.rightAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow74(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow74(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bottomAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow75(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow75(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.relative(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow76(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow76(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.shrink(%struct.UiNode* %n, double 0x0000000000000000)
   ret void
 }
 
-define internal void @marks$arrow77(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow77(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.widthPct(%struct.UiNode* %n, double 0x4049000000000000)
   ret void
 }
 
-define internal void @marks$arrow78(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow78(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.widthAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow79(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow79(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.heightPct(%struct.UiNode* %n, double 0x4049000000000000)
   ret void
 }
 
-define internal void @marks$arrow80(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow80(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.heightAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @marks$arrow81(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow81(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.basis(%struct.UiNode* %n, i32 9)
   ret void
 }
 
-define internal void @marks$arrow82(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow82(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.basisPct(%struct.UiNode* %n, double 0x4022000000000000)
   ret void
 }
 
-define internal void @marks$arrow83(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n) #0 {
+define internal void @marks$arrow83(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.basisAuto(%struct.UiNode* %n)
   ret void
 }
 
-define internal void @lengths$arrow0(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow0(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.basis(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow1(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow1(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBasis(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow2(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow2(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.width(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow3(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow3(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindWidth(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow4(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow4(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.height(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow5(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow5(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindHeight(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow6(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow6(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minWidth(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow7(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow7(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMinWidth(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow8(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow8(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minHeight(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow9(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow9(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMinHeight(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow10(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow10(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxWidth(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow11(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow11(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMaxWidth(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow12(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow12(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxHeight(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow13(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow13(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMaxHeight(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow14(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow14(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.gap(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow15(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow15(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindGap(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow16(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow16(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.gapX(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow17(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow17(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindGapX(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow18(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow18(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.gapY(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow19(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow19(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindGapY(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow20(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow20(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.padding(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow21(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow21(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindPadding(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow22(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow22(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingLeft(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow23(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow23(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindPaddingLeft(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow24(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow24(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingTop(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow25(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow25(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindPaddingTop(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow26(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow26(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingRight(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow27(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow27(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindPaddingRight(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow28(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow28(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.paddingBottom(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow29(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow29(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindPaddingBottom(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow30(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow30(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.border(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow31(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow31(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBorder(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow32(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow32(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderLeft(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow33(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow33(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBorderLeft(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow34(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow34(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderTop(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow35(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow35(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBorderTop(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow36(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow36(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderRight(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow37(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow37(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBorderRight(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow38(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow38(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.borderBottom(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow39(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow39(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBorderBottom(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow40(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow40(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.margin(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow41(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow41(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMargin(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow42(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow42(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginLeft(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow43(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow43(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMarginLeft(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow44(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow44(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginTop(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow45(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow45(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMarginTop(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow46(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow46(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginRight(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow47(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow47(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMarginRight(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow48(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow48(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.marginBottom(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow49(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow49(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMarginBottom(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow50(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow50(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.left(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow51(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow51(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindLeft(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow52(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow52(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.top(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow53(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow53(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindTop(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow54(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow54(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.right(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow55(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow55(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindRight(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow56(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i32 noundef %v) #0 {
+define internal void @lengths$arrow56(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i32 noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bottom(%struct.UiNode* %n, i32 %v)
   ret void
 }
 
-define internal void @lengths$arrow57(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow57(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBottom(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @lengths$arrow58(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow58(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.grow(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow59(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow59(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindGrow(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow60(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow60(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.shrink(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow61(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow61(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindShrink(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow62(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow62(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.basisPct(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow63(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow63(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindBasisPct(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow64(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow64(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.widthPct(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow65(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow65(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindWidthPct(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow66(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow66(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.heightPct(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow67(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow67(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindHeightPct(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow68(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow68(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minWidthPct(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow69(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow69(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMinWidthPct(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow70(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow70(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.minHeightPct(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow71(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow71(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMinHeightPct(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow72(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow72(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxWidthPct(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow73(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow73(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMaxWidthPct(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow74(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow74(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.maxHeightPct(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow75(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow75(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindMaxHeightPct(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @lengths$arrow76(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, double noundef %v) #0 {
+define internal void @lengths$arrow76(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, double noundef %v) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.aspectRatio(%struct.UiNode* %n, double %v)
   ret void
 }
 
-define internal void @lengths$arrow77(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @lengths$arrow77(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$f64* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindAspectRatio(%struct.UiNode* %n, %struct.Ref$f64* %r)
   ret void
 }
 
-define internal void @choices$arrow0(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @choices$arrow0(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindFlow(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @choices$arrow1(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @choices$arrow1(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindWrap(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @choices$arrow2(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @choices$arrow2(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindJustify(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @choices$arrow3(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @choices$arrow3(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindItems(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @choices$arrow4(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @choices$arrow4(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindContent(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @choices$arrow5(%struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
+define internal void @choices$arrow5(%struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, %struct.Ref$i32* noundef nonnull align 8 dereferenceable(24) %r) #0 {
 entry:
   %0 = call %struct.UiNode* @nish.UiNode.bindSelf(%struct.UiNode* %n, %struct.Ref$i32* %r)
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow0(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow0(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow0(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3147,7 +3234,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow1(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow1(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow1(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3165,7 +3252,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow2(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow2(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow2(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3183,7 +3270,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow3(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow3(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow3(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3201,7 +3288,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow4(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow4(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow4(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3219,7 +3306,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow5(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow5(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow5(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3237,7 +3324,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow6(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow6(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow6(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3255,7 +3342,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow7(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow7(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow7(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3273,7 +3360,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow8(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow8(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow8(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3291,7 +3378,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.12.marks$arrow9(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.12.marks$arrow9(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow9(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3309,7 +3396,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow10(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow10(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow10(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3327,7 +3414,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow11(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow11(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow11(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3345,7 +3432,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow12(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow12(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow12(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3363,7 +3450,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow13(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow13(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow13(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3381,7 +3468,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow14(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow14(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow14(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3399,7 +3486,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow15(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow15(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow15(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3417,7 +3504,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow16(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow16(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow16(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3435,7 +3522,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow17(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow17(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow17(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3453,7 +3540,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow18(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow18(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow18(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3471,7 +3558,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow19(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow19(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow19(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3489,7 +3576,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow20(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow20(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow20(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3507,7 +3594,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow21(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow21(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow21(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3525,7 +3612,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow22(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow22(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow22(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3543,7 +3630,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow23(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow23(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow23(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3561,7 +3648,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow24(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow24(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow24(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3579,7 +3666,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow25(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow25(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow25(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3597,7 +3684,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow26(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow26(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow26(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3615,7 +3702,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow27(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow27(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow27(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3633,7 +3720,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow28(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow28(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow28(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3651,7 +3738,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow29(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow29(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow29(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3669,7 +3756,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow30(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow30(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow30(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3687,7 +3774,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow31(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow31(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow31(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3705,7 +3792,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow32(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow32(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow32(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3723,7 +3810,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow33(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow33(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow33(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3741,7 +3828,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow34(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow34(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow34(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3759,7 +3846,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow35(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow35(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow35(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3777,7 +3864,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow36(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow36(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow36(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3795,7 +3882,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow37(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow37(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow37(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3813,7 +3900,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow38(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow38(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow38(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3831,7 +3918,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow39(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow39(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow39(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3849,7 +3936,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow40(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow40(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow40(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3867,7 +3954,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow41(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow41(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow41(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3885,7 +3972,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow42(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow42(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow42(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3903,7 +3990,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow43(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow43(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow43(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3921,7 +4008,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow44(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow44(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow44(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3939,7 +4026,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow45(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow45(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow45(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3957,7 +4044,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow46(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow46(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow46(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3975,7 +4062,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow47(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow47(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow47(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -3993,7 +4080,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow48(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow48(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow48(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4011,7 +4098,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow49(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow49(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow49(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4029,7 +4116,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow50(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow50(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow50(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4047,7 +4134,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow51(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow51(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow51(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4065,7 +4152,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow52(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow52(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow52(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4083,7 +4170,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow53(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow53(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow53(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4101,7 +4188,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow54(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow54(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow54(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4119,7 +4206,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow55(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow55(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow55(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4137,7 +4224,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow56(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow56(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow56(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4155,7 +4242,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow57(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow57(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow57(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4173,7 +4260,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow58(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow58(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow58(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4191,7 +4278,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow59(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow59(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow59(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4209,7 +4296,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow60(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow60(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow60(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4227,7 +4314,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow61(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow61(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow61(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4245,7 +4332,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow62(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow62(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow62(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4263,7 +4350,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow63(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow63(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow63(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4281,7 +4368,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow64(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow64(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow64(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4299,7 +4386,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow65(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow65(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow65(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4317,7 +4404,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow66(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow66(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow66(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4335,7 +4422,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow67(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow67(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow67(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4353,7 +4440,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow68(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow68(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow68(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4371,7 +4458,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow69(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow69(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow69(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4389,7 +4476,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow70(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow70(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow70(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4407,7 +4494,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow71(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow71(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow71(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4425,7 +4512,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow72(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow72(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow72(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4443,7 +4530,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow73(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow73(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow73(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4461,7 +4548,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow74(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow74(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow74(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4479,7 +4566,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow75(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow75(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow75(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4497,7 +4584,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow76(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow76(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow76(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4515,7 +4602,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow77(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow77(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow77(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4533,7 +4620,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow78(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow78(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow78(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4551,7 +4638,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow79(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow79(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow79(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4569,7 +4656,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow80(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow80(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow80(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4587,7 +4674,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow81(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow81(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow81(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4605,7 +4692,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow82(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow82(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow82(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -4623,7 +4710,7 @@ entry:
   ret void
 }
 
-define internal void @twice$fn.13.marks$arrow83(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(128) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
+define internal void @twice$fn.13.marks$arrow83(%struct.Named* noundef nonnull readonly align 8 dereferenceable(16) nocapture %tree, i8* noundef nonnull noalias readonly align 8 nocapture %name, %struct.UiNode* noundef nonnull align 8 dereferenceable(136) %n, i8* noundef nonnull noalias readonly align 8 %first) #0 {
 entry:
   call void @marks$arrow83(%struct.UiNode* %n)
   %0 = call i8* @nish_str_concat(i8* %name, i8* bitcast ({ i64, [7 x i8] }* @.str.154 to i8*))
@@ -8564,7 +8651,7 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !24 = !{!19, !13, i64 40}
 !25 = !{!19, !13, i64 8}
 !26 = !{!"double", !6, i64 0}
-!27 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !14, i64 64, !14, i64 68, !26, i64 72, !13, i64 80, !13, i64 88}
+!27 = !{!"Ui", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !14, i64 64, !14, i64 68, !26, i64 72, !13, i64 80, !13, i64 88, !13, i64 96, !13, i64 104}
 !28 = !{!27, !13, i64 8}
 !29 = !{!9, !7, i64 8}
 !30 = !{!"Signal$bool", !13, i64 0}
@@ -8575,7 +8662,7 @@ attributes #7 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !35 = !{!34, !13, i64 0}
 !36 = !{!"Dirty", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !26, i64 64, !14, i64 72, !15, i64 76, !15, i64 77}
 !37 = !{!36, !15, i64 76}
-!38 = !{!"UiNode", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !26, i64 64, !14, i64 72, !14, i64 76, !14, i64 80, !14, i64 84, !14, i64 88, !14, i64 92, !14, i64 96, !14, i64 100, !14, i64 104, !14, i64 108, !14, i64 112, !14, i64 116, !15, i64 120, !15, i64 121, !15, i64 122, !15, i64 123}
+!38 = !{!"UiNode", !13, i64 0, !13, i64 8, !13, i64 16, !13, i64 24, !13, i64 32, !13, i64 40, !13, i64 48, !13, i64 56, !26, i64 64, !14, i64 72, !14, i64 76, !13, i64 80, !14, i64 88, !14, i64 92, !14, i64 96, !14, i64 100, !14, i64 104, !14, i64 108, !14, i64 112, !14, i64 116, !14, i64 120, !14, i64 124, !14, i64 128, !15, i64 132, !15, i64 133, !15, i64 134, !15, i64 135}
 !39 = !{!38, !14, i64 76}
 !40 = !{i32 8, !"cf-protection-branch", i32 1}
 !41 = !{i32 8, !"cf-protection-return", i32 1}

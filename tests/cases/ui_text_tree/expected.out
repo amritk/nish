@@ -1,0 +1,28 @@
+PASS  a text with room is as wide as its line
+PASS  one without is broken
+PASS  and is as high as the lines it may have
+PASS  an empty text takes no room
+PASS  fewer lines than none are as many as fit
+PASS  a text made before the font was set keeps its own
+PASS  and one made after has it
+PASS  the bitmap font lays out as it did
+PASS  a font set later lays the text out again
+PASS  so does a limit on the lines
+PASS  which leaves one
+PASS  a line names its font
+PASS  a line names its font
+PASS  a line names its font
+PASS  an op for each line, with its place, size and bytes of glyphs
+PASS  nothing changed
+PASS  a colour is damage in the text and half its size around it
+PASS  what was set already is no damage
+PASS  another font is, where the text is as large
+PASS  a picture drawn in parts is the one drawn whole
+PASS  and has the text in it
+PASS  eight sizes are kept
+PASS  a ninth takes the oldest one
+PASS  which is of that size then
+PASS  and there is none while a frame uses all eight
+PASS  but the ones in use are there
+PASS  and the next frame has room again
+ui_text_tree: 27 passed, 0 failed, 0 skipped

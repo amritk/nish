@@ -1,0 +1,50 @@
+PASS  nothing changed yet
+PASS  the first glyph is in the corner
+PASS  and it and the gap changed
+PASS  it is drawn there
+PASS  it is found again
+PASS  which changes nothing
+PASS  another quarter is another glyph
+PASS  drawn half a pixel to the right
+PASS  beside it on the shelf
+PASS  so only that part changed
+PASS  a low glyph fits on that shelf
+PASS  one that would waste it gets its own
+PASS  the changes add up
+PASS  the first is still whole
+PASS  a glyph without ink has a place without a width
+PASS  the same every time
+PASS  and changes nothing
+PASS  no place is no size
+PASS  a glyph the font lacks has no place
+PASS  nor has a bitmap
+PASS  one below 0
+PASS  a quarter past the last
+PASS  one below 0
+PASS  nor that
+PASS  a glyph larger than the atlas has no place
+PASS  but it is drawn
+PASS  elsewhere
+PASS  nor has one that cannot be drawn
+PASS  which is empty
+PASS  all of it changed at another size
+PASS  which it has
+PASS  the first shelf
+PASS  the second
+PASS  the third
+PASS  a glyph that is there stays
+PASS  a full bitmap empties the shelf that waited longest
+PASS  and draws the glyph there
+PASS  the shelf that is used is whole
+PASS  and the one after it
+PASS  a glyph that was taken out is drawn again
+PASS  a frame that needs more than fits is told
+PASS  after what does
+PASS  and the glyph is in `drawn`
+PASS  the next frame has room
+PASS  no shelf is high enough, and each is in use
+PASS  one frame later it starts over
+PASS  with the glyph
+PASS  and all of it changed
+PASS  nothing else is there
+ui_atlas_shelves: 49 passed, 0 failed, 0 skipped
