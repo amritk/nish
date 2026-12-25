@@ -1,0 +1,25 @@
+{
+  "name": "link-same-name-alias",
+  "private": true,
+  "nish": {
+    "capabilities": {
+      "dependencies": {
+        "mul": [
+          "ffi"
+        ],
+        "pkg_app": [
+          "ffi"
+        ]
+      }
+    },
+    "link": {
+      "dependencies": {
+        "mul": {
+          "sources": [
+            "c/mul.c"
+          ]
+        }
+      }
+    }
+  }
+}
