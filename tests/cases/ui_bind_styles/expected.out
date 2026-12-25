@@ -1,0 +1,384 @@
+PASS  flexCol() marks
+PASS  flexCol() again marks nothing
+PASS  flexRowReverse() marks
+PASS  flexRowReverse() again marks nothing
+PASS  flexColReverse() marks
+PASS  flexColReverse() again marks nothing
+PASS  flexRow() marks
+PASS  flexRow() again marks nothing
+PASS  flexWrap() marks
+PASS  flexWrap() again marks nothing
+PASS  flexWrapReverse() marks
+PASS  flexWrapReverse() again marks nothing
+PASS  flexNowrap() marks
+PASS  flexNowrap() again marks nothing
+PASS  justifyEnd() marks
+PASS  justifyEnd() again marks nothing
+PASS  justifyCenter() marks
+PASS  justifyCenter() again marks nothing
+PASS  justifyBetween() marks
+PASS  justifyBetween() again marks nothing
+PASS  justifyAround() marks
+PASS  justifyAround() again marks nothing
+PASS  justifyEvenly() marks
+PASS  justifyEvenly() again marks nothing
+PASS  justifyStart() marks
+PASS  justifyStart() again marks nothing
+PASS  itemsStart() marks
+PASS  itemsStart() again marks nothing
+PASS  itemsEnd() marks
+PASS  itemsEnd() again marks nothing
+PASS  itemsCenter() marks
+PASS  itemsCenter() again marks nothing
+PASS  itemsBaseline() marks
+PASS  itemsBaseline() again marks nothing
+PASS  itemsStretch() marks
+PASS  itemsStretch() again marks nothing
+PASS  contentStart() marks
+PASS  contentStart() again marks nothing
+PASS  contentEnd() marks
+PASS  contentEnd() again marks nothing
+PASS  contentCenter() marks
+PASS  contentCenter() again marks nothing
+PASS  contentBetween() marks
+PASS  contentBetween() again marks nothing
+PASS  contentAround() marks
+PASS  contentAround() again marks nothing
+PASS  contentEvenly() marks
+PASS  contentEvenly() again marks nothing
+PASS  contentStretch() marks
+PASS  contentStretch() again marks nothing
+PASS  gapX(3) marks
+PASS  gapX(3) again marks nothing
+PASS  gapY(4) marks
+PASS  gapY(4) again marks nothing
+PASS  paddingLeft(3) marks
+PASS  paddingLeft(3) again marks nothing
+PASS  paddingTop(3) marks
+PASS  paddingTop(3) again marks nothing
+PASS  paddingRight(3) marks
+PASS  paddingRight(3) again marks nothing
+PASS  paddingBottom(3) marks
+PASS  paddingBottom(3) again marks nothing
+PASS  border(2) marks
+PASS  border(2) again marks nothing
+PASS  borderLeft(3) marks
+PASS  borderLeft(3) again marks nothing
+PASS  borderTop(3) marks
+PASS  borderTop(3) again marks nothing
+PASS  borderRight(3) marks
+PASS  borderRight(3) again marks nothing
+PASS  borderBottom(3) marks
+PASS  borderBottom(3) again marks nothing
+PASS  selfStart() marks
+PASS  selfStart() again marks nothing
+PASS  selfEnd() marks
+PASS  selfEnd() again marks nothing
+PASS  selfCenter() marks
+PASS  selfCenter() again marks nothing
+PASS  selfBaseline() marks
+PASS  selfBaseline() again marks nothing
+PASS  selfStretch() marks
+PASS  selfStretch() again marks nothing
+PASS  selfAuto() marks
+PASS  selfAuto() again marks nothing
+PASS  margin(2) marks
+PASS  margin(2) again marks nothing
+PASS  marginLeft(3) marks
+PASS  marginLeft(3) again marks nothing
+PASS  marginTop(3) marks
+PASS  marginTop(3) again marks nothing
+PASS  marginRight(3) marks
+PASS  marginRight(3) again marks nothing
+PASS  marginBottom(3) marks
+PASS  marginBottom(3) again marks nothing
+PASS  marginLeftAuto() marks
+PASS  marginLeftAuto() again marks nothing
+PASS  marginTopAuto() marks
+PASS  marginTopAuto() again marks nothing
+PASS  marginRightAuto() marks
+PASS  marginRightAuto() again marks nothing
+PASS  marginBottomAuto() marks
+PASS  marginBottomAuto() again marks nothing
+PASS  margin(1) marks
+PASS  margin(1) again marks nothing
+PASS  marginAuto() marks
+PASS  marginAuto() again marks nothing
+PASS  minWidth(5) marks
+PASS  minWidth(5) again marks nothing
+PASS  minWidthPct(5) marks
+PASS  minWidthPct(5) again marks nothing
+PASS  minWidthAuto() marks
+PASS  minWidthAuto() again marks nothing
+PASS  minHeight(5) marks
+PASS  minHeight(5) again marks nothing
+PASS  minHeightPct(5) marks
+PASS  minHeightPct(5) again marks nothing
+PASS  minHeightAuto() marks
+PASS  minHeightAuto() again marks nothing
+PASS  maxWidth(500) marks
+PASS  maxWidth(500) again marks nothing
+PASS  maxWidthPct(90) marks
+PASS  maxWidthPct(90) again marks nothing
+PASS  maxWidthNone() marks
+PASS  maxWidthNone() again marks nothing
+PASS  maxHeight(500) marks
+PASS  maxHeight(500) again marks nothing
+PASS  maxHeightPct(90) marks
+PASS  maxHeightPct(90) again marks nothing
+PASS  maxHeightNone() marks
+PASS  maxHeightNone() again marks nothing
+PASS  aspectRatio(2) marks
+PASS  aspectRatio(2) again marks nothing
+PASS  absolute() marks
+PASS  absolute() again marks nothing
+PASS  left(1) marks
+PASS  left(1) again marks nothing
+PASS  top(1) marks
+PASS  top(1) again marks nothing
+PASS  right(1) marks
+PASS  right(1) again marks nothing
+PASS  bottom(1) marks
+PASS  bottom(1) again marks nothing
+PASS  leftAuto() marks
+PASS  leftAuto() again marks nothing
+PASS  topAuto() marks
+PASS  topAuto() again marks nothing
+PASS  rightAuto() marks
+PASS  rightAuto() again marks nothing
+PASS  bottomAuto() marks
+PASS  bottomAuto() again marks nothing
+PASS  relative() marks
+PASS  relative() again marks nothing
+PASS  shrink(0) marks
+PASS  shrink(0) again marks nothing
+PASS  widthPct(50) marks
+PASS  widthPct(50) again marks nothing
+PASS  widthAuto() marks
+PASS  widthAuto() again marks nothing
+PASS  heightPct(50) marks
+PASS  heightPct(50) again marks nothing
+PASS  heightAuto() marks
+PASS  heightAuto() again marks nothing
+PASS  basis(9) marks
+PASS  basis(9) again marks nothing
+PASS  basisPct(9) marks
+PASS  basisPct(9) again marks nothing
+PASS  basisAuto() marks
+PASS  basisAuto() again marks nothing
+PASS  none of them made a graph node
+PASS  basis: a binding starts at 20
+PASS  basis: and follows to 60
+PASS  basis: which is somewhere else
+PASS  width: a binding starts at 50
+PASS  width: and follows to 70
+PASS  width: which is somewhere else
+PASS  height: a binding starts at 50
+PASS  height: and follows to 70
+PASS  height: which is somewhere else
+PASS  minWidth: a binding starts at 10
+PASS  minWidth: and follows to 200
+PASS  minWidth: which is somewhere else
+PASS  minHeight: a binding starts at 10
+PASS  minHeight: and follows to 150
+PASS  minHeight: which is somewhere else
+PASS  maxWidth: a binding starts at 200
+PASS  maxWidth: and follows to 50
+PASS  maxWidth: which is somewhere else
+PASS  maxHeight: a binding starts at 150
+PASS  maxHeight: and follows to 50
+PASS  maxHeight: which is somewhere else
+PASS  gap: a binding starts at 2
+PASS  gap: and follows to 8
+PASS  gap: which is somewhere else
+PASS  gapX: a binding starts at 2
+PASS  gapX: and follows to 8
+PASS  gapX: which is somewhere else
+PASS  gapY: a binding starts at 2
+PASS  gapY: and follows to 8
+PASS  gapY: which is somewhere else
+PASS  padding: a binding starts at 1
+PASS  padding: and follows to 9
+PASS  padding: which is somewhere else
+PASS  paddingLeft: a binding starts at 1
+PASS  paddingLeft: and follows to 9
+PASS  paddingLeft: which is somewhere else
+PASS  paddingTop: a binding starts at 1
+PASS  paddingTop: and follows to 9
+PASS  paddingTop: which is somewhere else
+PASS  paddingRight: a binding starts at 1
+PASS  paddingRight: and follows to 9
+PASS  paddingRight: which is somewhere else
+PASS  paddingBottom: a binding starts at 1
+PASS  paddingBottom: and follows to 9
+PASS  paddingBottom: which is somewhere else
+PASS  border: a binding starts at 1
+PASS  border: and follows to 9
+PASS  border: which is somewhere else
+PASS  borderLeft: a binding starts at 1
+PASS  borderLeft: and follows to 9
+PASS  borderLeft: which is somewhere else
+PASS  borderTop: a binding starts at 1
+PASS  borderTop: and follows to 9
+PASS  borderTop: which is somewhere else
+PASS  borderRight: a binding starts at 1
+PASS  borderRight: and follows to 9
+PASS  borderRight: which is somewhere else
+PASS  borderBottom: a binding starts at 1
+PASS  borderBottom: and follows to 9
+PASS  borderBottom: which is somewhere else
+PASS  margin: a binding starts at 1
+PASS  margin: and follows to 9
+PASS  margin: which is somewhere else
+PASS  marginLeft: a binding starts at 1
+PASS  marginLeft: and follows to 9
+PASS  marginLeft: which is somewhere else
+PASS  marginTop: a binding starts at 1
+PASS  marginTop: and follows to 9
+PASS  marginTop: which is somewhere else
+PASS  marginRight: a binding starts at 1
+PASS  marginRight: and follows to 9
+PASS  marginRight: which is somewhere else
+PASS  marginBottom: a binding starts at 1
+PASS  marginBottom: and follows to 9
+PASS  marginBottom: which is somewhere else
+PASS  left: a binding starts at 5
+PASS  left: and follows to 30
+PASS  left: which is somewhere else
+PASS  top: a binding starts at 5
+PASS  top: and follows to 30
+PASS  top: which is somewhere else
+PASS  right: a binding starts at 5
+PASS  right: and follows to 30
+PASS  right: which is somewhere else
+PASS  bottom: a binding starts at 5
+PASS  bottom: and follows to 30
+PASS  bottom: which is somewhere else
+PASS  grow: a binding starts at 0
+PASS  grow: and follows to 1
+PASS  grow: which is somewhere else
+PASS  shrink: a binding starts at 1
+PASS  shrink: and follows to 0
+PASS  shrink: which is somewhere else
+PASS  basisPct: a binding starts at 10
+PASS  basisPct: and follows to 50
+PASS  basisPct: which is somewhere else
+PASS  widthPct: a binding starts at 10
+PASS  widthPct: and follows to 50
+PASS  widthPct: which is somewhere else
+PASS  heightPct: a binding starts at 10
+PASS  heightPct: and follows to 50
+PASS  heightPct: which is somewhere else
+PASS  minWidthPct: a binding starts at 10
+PASS  minWidthPct: and follows to 90
+PASS  minWidthPct: which is somewhere else
+PASS  minHeightPct: a binding starts at 10
+PASS  minHeightPct: and follows to 90
+PASS  minHeightPct: which is somewhere else
+PASS  maxWidthPct: a binding starts at 90
+PASS  maxWidthPct: and follows to 10
+PASS  maxWidthPct: which is somewhere else
+PASS  maxHeightPct: a binding starts at 90
+PASS  maxHeightPct: and follows to 10
+PASS  maxHeightPct: which is somewhere else
+PASS  aspectRatio: a binding starts at 1
+PASS  aspectRatio: and follows to 2
+PASS  aspectRatio: which is somewhere else
+PASS  flow: 0 is its keyword
+PASS  flow: 0 is not the one before
+PASS  flow: 1 is its keyword
+PASS  flow: 1 is not the one before
+PASS  flow: 2 is its keyword
+PASS  flow: 2 is not the one before
+PASS  flow: 3 is its keyword
+PASS  flow: 3 is not the one before
+PASS  flow: none was refused
+PASS  flow: 4 is refused
+PASS  flow: so is -1
+PASS  flow: and both leave it as it was
+PASS  wrap: 0 is its keyword
+PASS  wrap: 0 is not the one before
+PASS  wrap: 1 is its keyword
+PASS  wrap: 1 is not the one before
+PASS  wrap: 2 is its keyword
+PASS  wrap: 2 is not the one before
+PASS  wrap: none was refused
+PASS  wrap: 3 is refused
+PASS  wrap: so is -1
+PASS  wrap: and both leave it as it was
+PASS  justify: 0 is its keyword
+PASS  justify: 0 is not the one before
+PASS  justify: 1 is its keyword
+PASS  justify: 1 is not the one before
+PASS  justify: 2 is its keyword
+PASS  justify: 2 is not the one before
+PASS  justify: 3 is its keyword
+PASS  justify: 3 is not the one before
+PASS  justify: 4 is its keyword
+PASS  justify: 4 is not the one before
+PASS  justify: 5 is its keyword
+PASS  justify: 5 is not the one before
+PASS  justify: none was refused
+PASS  justify: 6 is refused
+PASS  justify: so is -1
+PASS  justify: and both leave it as it was
+PASS  items: 0 is its keyword
+PASS  items: 0 is not the one before
+PASS  items: 1 is its keyword
+PASS  items: 1 is not the one before
+PASS  items: 2 is its keyword
+PASS  items: 2 is not the one before
+PASS  items: 3 is its keyword
+PASS  items: 3 is not the one before
+PASS  items: 4 is its keyword
+PASS  items: 4 is not the one before
+PASS  items: none was refused
+PASS  items: 5 is refused
+PASS  items: so is -1
+PASS  items: and both leave it as it was
+PASS  content: 0 is its keyword
+PASS  content: 0 is not the one before
+PASS  content: 1 is its keyword
+PASS  content: 1 is not the one before
+PASS  content: 2 is its keyword
+PASS  content: 2 is not the one before
+PASS  content: 3 is its keyword
+PASS  content: 3 is not the one before
+PASS  content: 4 is its keyword
+PASS  content: 4 is not the one before
+PASS  content: 5 is its keyword
+PASS  content: 5 is not the one before
+PASS  content: 6 is its keyword
+PASS  content: 6 is not the one before
+PASS  content: none was refused
+PASS  content: 7 is refused
+PASS  content: so is -1
+PASS  content: and both leave it as it was
+PASS  self: 0 is its keyword
+PASS  self: 0 is not the one before
+PASS  self: 1 is its keyword
+PASS  self: 1 is not the one before
+PASS  self: 2 is its keyword
+PASS  self: 2 is not the one before
+PASS  self: 3 is its keyword
+PASS  self: 3 is not the one before
+PASS  self: 4 is its keyword
+PASS  self: 4 is not the one before
+PASS  self: 5 is its keyword
+PASS  self: 5 is not the one before
+PASS  self: none was refused
+PASS  self: 6 is refused
+PASS  self: so is -1
+PASS  self: and both leave it as it was
+PASS  absolute: the next node is below it
+PASS  absolute: then it takes no room
+PASS  absolute: and takes it again
+PASS  the percentage replaces the pixels
+PASS  and ended their binding
+PASS  its own goes on
+PASS  pixels by hand replace the percentage
+PASS  a length below 0 is none
+PASS  and moves nothing
+PASS  nor does what is not a number
+PASS  a grow without end still shares
+ui_bind_styles: 383 passed, 0 failed, 0 skipped

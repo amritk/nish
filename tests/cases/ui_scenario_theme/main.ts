@@ -75,7 +75,7 @@ export const main = (): i32 => {
   const tree = new Named(a.ui)
   const page = tree.as('page', a.ui.column())
   page.child(tree.as('one', line(a, 'one'))).child(tree.as('two', line(a, 'two')))
-  page.child(tree.as('ok', a.ui.text('ok').bindColor(a.accent)))
+  page.child(tree.as('ok', a.ui.text('ok').selfStart().bindColor(a.accent)))
   same('the first frame lays out everything', tree.frame(), 'layout page one two ok, paint')
 
   a.theme.set(light)
@@ -87,7 +87,7 @@ export const main = (): i32 => {
   same('and lays nothing out', tree.frame(), 'layout, paint one two')
   a.theme.set(new Theme(2, 7, 32))
   same('a new font marks the lines and what holds them', tree.marked(), 'page:layout one:layout two:layout')
-  same('and the button is not laid out', tree.frame(), 'layout page one two, paint')
+  same('and the button moves down and is not laid out', tree.frame(), 'layout page one two, paint ok')
   a.theme.set(new Theme(3, 8, 24))
   same('a swap of all three', tree.marked(), 'page:layout one:layout two:layout ok:paint')
   same('lays out and paints in one frame', tree.frame(), 'layout page one two, paint ok')

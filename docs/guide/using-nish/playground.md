@@ -31,7 +31,7 @@ export function main(): number {
 panic, as `nish run --allow-panics` lets it; a panic ends the run with exit
 status 1, and a stack overflow with 134. Untick it to build strict, where the
 compiler refuses such code and says which guard it wants. See [Panic
-sites](../../reference/language/semantics-decisions.md#panic-sites).
+sites](../../reference/language/semantics-decisions/panic-sites.md).
 
 ## What it refuses
 

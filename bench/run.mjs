@@ -1248,6 +1248,10 @@ const STD_COUNTED = [
     what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
   },
   {
+    name: "std-ui-layout",
+    what: "a wrapping page of 24 cards over nish/ui/layout: a title of another width and a frame a round, and the window's width one round in 16",
+  },
+  {
     name: "std-ui-app",
     what: "a column of 16 bound rows drawn by nish/ui/app: one dirty frame and three clean ones a round, and a key press one round in 16",
   },
