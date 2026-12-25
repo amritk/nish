@@ -39,11 +39,12 @@
  *  something to the program:
  *  - `H2_CLIENT_RESPONSE` (a response head: `status` and `fields`, which stay
  *    until the next header block is read, for any stream; a 1xx `status` is an
- *    interim one and the final head follows),
+ *    interim one and the final head follows, with `bodyLength`),
  *  - `H2_CLIENT_DATA` (some of a response body, a window onto the input buffer
  *    that stays valid until the next `feed`),
  *  - `H2_CLIENT_TRAILERS`, which ends the response,
- *  - `H2_CLIENT_RESET` (the stream is gone: `errorCode` says why, and
+ *  - `H2_CLIENT_RESET` (the stream is gone: `errorCode` says why, `headersTooLarge`
+ *    whether it was a header section over the limits, and
  *    `notProcessed` whether the server promised it never acted on the request,
  *    which it cannot once a response head, interim or final, has arrived),
  *  - `H2_CLIENT_WINDOW` (what held `writeData` or `request` back has opened:
@@ -221,7 +222,7 @@ export class Http2ClientConfig {
   headerTableSize: i32 = 4096
   /** The largest header block, compressed, across HEADERS and CONTINUATION. */
   maxHeaderBlock: i32 = 16384
-  /** The output buffer, in bytes. A request head has to fit in it whole. */
+  /** The output buffer, in bytes. A request head has to fit in it whole; `reserveHead` grows it for one. */
   outputSize: i32 = 65536
   /**
    * How many streams may be reset, by the server or for an error the server made, net of the responses
@@ -504,8 +505,9 @@ export class Http2ClientConnection {
   /** The status of the last `H2_CLIENT_RESPONSE`, 100 to 999. */
   status: i32 = 0
   /**
-   * How many body bytes the last final response says it has: 0 for one with no
-   * body, whatever its `content-length`, and -1 when it does not say.
+   * How many body bytes the last final response says it has: 0 for a HEAD, a 204 or
+   * a 304, whatever its `content-length`, and -1 when it does not say, which one that
+   * ends with its head need not: `endStream` tells those apart.
    */
   bodyLength: i64 = -1
   /** Where the body bytes of the last `H2_CLIENT_DATA` start in `data`. */
@@ -541,6 +543,13 @@ export class Http2ClientConnection {
    * not by `errorCode`, which is REFUSED_STREAM for an answered request too.
    */
   notProcessed: boolean = false
+  /**
+   * Whether the last `H2_CLIENT_RESET` or `H2_CLIENT_ERROR` was for a header section past
+   * `maxHeaderListSize` or `maxHeaderBlock`. Its `errorCode` is ENHANCE_YOUR_CALM, as other excesses' is.
+   */
+  headersTooLarge: boolean = false
+  /** Whether a header block did not fit in `block`. */
+  private blockTooLarge: boolean = false
   private started: boolean = false
   /** Whether the next header block begins with a table size update, and whether one has been sent. */
   private owesTableSize: boolean = false
@@ -945,6 +954,7 @@ export class Http2ClientConnection {
   private fail(code: i32): i32 {
     this.state = H2_CLIENT_STATE_FAILED
     this.errorCode = toI64(code)
+    this.headersTooLarge = false
     this.stream = 0
     this.sendGoaway(code)
     this.inputStart = 0
@@ -970,6 +980,7 @@ export class Http2ClientConnection {
     this.stream = id
     this.errorCode = code
     this.resetByPeer = byPeer
+    this.headersTooLarge = false
     this.notProcessed = !s.answered && code === toI64(H2_REFUSED_STREAM)
     return H2_CLIENT_RESET
   }
@@ -1193,6 +1204,7 @@ export class Http2ClientConnection {
     const n: i32 = f.contentLength
     // The block buffer is `maxHeaderBlock` bytes, so a fragment that does not fit in what is left is past it.
     if (!tryCopyBytes(this.block, start, this.input, f.contentStart, n)) {
+      this.blockTooLarge = true
       return false
     }
     // The copy fitted, so `start + n` is at most the buffer's length and stays an i32.
@@ -1216,7 +1228,9 @@ export class Http2ClientConnection {
       return this.fail(H2_PROTOCOL_ERROR)
     }
     if (!this.gather(f)) {
-      return this.fail(H2_ENHANCE_YOUR_CALM)
+      this.fail(H2_ENHANCE_YOUR_CALM)
+      this.headersTooLarge = this.blockTooLarge
+      return H2_CLIENT_ERROR
     }
     return f.has(H2_FLAG_END_HEADERS) ? this.endBlock() : H2_CLIENT_NEED_MORE
   }
@@ -1252,7 +1266,9 @@ export class Http2ClientConnection {
       return this.streamError(s, H2_STREAM_CLOSED)
     }
     if (decoded === HPACK_LIST_TOO_LARGE) {
-      return this.streamError(s, H2_ENHANCE_YOUR_CALM)
+      const event: i32 = this.streamError(s, H2_ENHANCE_YOUR_CALM)
+      this.headersTooLarge = true
+      return event
     }
     this.stream = id
     this.endStream = this.blockEndStream
@@ -1503,6 +1519,41 @@ export class Http2ClientConnection {
     return s !== null && !s.localEnded ? s : null
   }
 
+  /** The most output a head of `names`/`values` takes: its header block's bound and the frames it is cut into. */
+  private headNeed(names: u8[][], values: u8[][]): u64 {
+    // A literal costs its strings and at most eleven bytes of prefixes; two
+    // table size updates are inside the forty-eight on top.
+    // The bound is unsigned: it counts bytes the program holds, far below 2^64, so it cannot wrap.
+    let bound: u64 = toU64(48)
+    for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
+      bound = bound + toU64(toI64(names[k].length)) + toU64(toI64(values[k].length)) + toU64(11)
+    }
+    // The smallest SETTINGS_MAX_FRAME_SIZE there is cuts a block into the most frames.
+    const frames: u64 = bound / toU64(H2_DEFAULT_MAX_FRAME) + toU64(1)
+    return bound + frames * toU64(H2_FRAME_HEADER_SIZE)
+  }
+
+  /**
+   * Grows the output so that a head of `names`/`values` fits in it once it has drained, whatever
+   * `outputSize` says, for a program that has no limit of its own on a request head. What is waiting to
+   * be sent stays, at the front of a new array: read `output` again after this.
+   *
+   * @param names the field names `request` or `writeTrailers` is about to be given
+   * @param values the value for each name, at the same index
+   */
+  reserveHead(names: u8[][], values: u8[][]): void {
+    const need: u64 = this.headNeed(names, values) + toU64(H2_CLIENT_CONTROL_RESERVE)
+    // `request` refuses a head no array can hold.
+    if (need <= toU64(toI64(this.output.length)) || need > toU64(H2_MAX_WINDOW)) {
+      return
+    }
+    this.room()
+    const grown: u8[] = makeBuffer(toI32(need))
+    if (tryCopyBytes(grown, H2_CLIENT_ZERO, this.output, H2_CLIENT_ZERO, this.outputEnd)) {
+      this.output = grown
+    }
+  }
+
   /**
    * Encodes `names`/`values`, which the caller has checked, and sends the block as HEADERS on stream
    * `id` and as many CONTINUATION frames as the server's SETTINGS_MAX_FRAME_SIZE needs, with
@@ -1512,22 +1563,10 @@ export class Http2ClientConnection {
    * moves for a block that was not.
    */
   private sendHead(id: i32, names: u8[][], values: u8[][], endStream: boolean): i32 {
-    // A literal costs its strings and at most eleven bytes of prefixes; two
-    // table size updates are inside the forty-eight on top.
-    // The bound is unsigned: it counts bytes the program holds, far below 2^64, so it cannot wrap.
-    let bound: u64 = toU64(48)
-    for (let k: i32 = 0; k < toI32(names.length) && k < toI32(values.length); k++) {
-      bound = bound + toU64(toI64(names[k].length)) + toU64(toI64(values[k].length)) + toU64(11)
-    }
     // SETTINGS_MAX_FRAME_SIZE is at least 16,384 from the default and every value the server may send.
     const most: i32 = this.peerMaxFrameSize
-    const divisor: u64 = toU64(toI64(most))
-    if (most <= 0 || divisor === toU64(0)) {
-      return H2_CLIENT_INVALID
-    }
-    const frames: u64 = bound / divisor + toU64(1)
-    const need: u64 = bound + frames * toU64(H2_FRAME_HEADER_SIZE)
-    if (need > toU64(toI64(this.bodyRoom()))) {
+    const need: u64 = this.headNeed(names, values)
+    if (most <= 0 || need > toU64(toI64(this.bodyRoom()))) {
       return toU64(toI64(this.output.length)) < need + toU64(H2_CLIENT_CONTROL_RESERVE)
         ? H2_CLIENT_INVALID
         : H2_CLIENT_AGAIN

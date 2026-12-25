@@ -42,8 +42,9 @@
  * parser from its own loop instead. Every wait is bounded: `connectTimeoutMs`
  * for the lookup and the connect (one budget across every address the name
  * has), `readTimeoutMs` for each wait on the peer, and `totalTimeoutMs`, when
- * set, for the whole fetch, redirects and body included, so a server that
- * drips one byte a second cannot hold a fetch forever.
+ * set, for the whole fetch, redirects and body included. Only the last of them
+ * ends a fetch whose server drips one byte a second, or answers with HTTP/2
+ * PING frames alone: each byte starts `readTimeoutMs` again.
  *
  * **HTTP/2** is offered on every https connection, by ALPN beside `http/1.1`,
  * and spoken when the server picks it (`nish/net/http2-client`): one stream
@@ -248,6 +249,8 @@ const HTTP_CLIENT_DRAIN_CHUNK: i32 = 4096
 const HTTP_CLIENT_READ_BYTES: i32 = 16384
 /** The most header fields a response may carry. */
 const HTTP_CLIENT_MAX_HEADERS: i32 = 256
+/** What HTTP/2's size of a header section has over HTTP/1.1's: 32 bytes for each field, `:status` and one to spare. */
+const HTTP_CLIENT_H2_OVERHEAD: i64 = toI64(8256)
 /** The most reads a kept HTTP/2 connection is given to say what it said while idle. */
 const HTTP_CLIENT_IDLE_READS: i32 = 16
 /** The most body bytes a redirect may carry and still leave its connection kept. */
@@ -395,13 +398,13 @@ export class HttpOptions {
   dns: DnsConfig | null = null
   /** The budget for the lookup and the connect together; 0 or less for none but the total. */
   connectTimeoutMs: i32 = 10000
-  /** The longest wait for the server to send or take a byte; 0 or less for none. */
+  /** The longest wait for the server to send or take a byte, started again by each one; 0 or less for none. */
   readTimeoutMs: i32 = 30000
   /** The budget for a whole fetch, its body included; 0 or less for none. */
   totalTimeoutMs: i32 = 0
   /** The most redirect hops one fetch follows; past them the fetch fails. */
   maxRedirects: i32 = 5
-  /** The status line and the header section, each at most this. */
+  /** The status line and the header section, each at most this, counted as HTTP/1.1 writes them. */
   maxHeaderBytes: i32 = 65536
   /** Follow a redirect rather than answer it; only to the same origin unless `crossOriginRedirects` is set. */
   followRedirects: boolean = false
@@ -3259,14 +3262,25 @@ const httpClientParserFault = (
   return code === HTTP1_E_TRUNCATED
 }
 
-/** The HTTP/2 settings of a connection for `options`, whose header limit stands for both of HTTP/2's. */
+/** `maxHeaderBytes` as a limit that lets something through. */
+const httpClientHeaderCap = (options: HttpOptions): i32 =>
+  options.maxHeaderBytes > 0 ? options.maxHeaderBytes : 1
+
+/**
+ * The HTTP/2 settings of a connection for `options`. HTTP/2 counts 32 bytes
+ * more for every field than are in it (RFC 9113 §6.5.2), so its limits have
+ * that room on top of `maxHeaderBytes`, and `HttpClientH2` counts the section
+ * itself as HTTP/1.1 does.
+ */
 const httpClientH2Config = (options: HttpOptions): Http2ClientConfig => {
   const config: Http2ClientConfig = new Http2ClientConfig()
   // One fetch at a time has the connection, so its stream may have all of
   // the connection's window.
   config.maxConcurrentStreams = 1
   config.initialWindow = config.connectionWindowSize
-  const header: i32 = options.maxHeaderBytes > 0 ? options.maxHeaderBytes : 1
+  const header: i32 = toI32(
+    Math.min(toI64(httpClientHeaderCap(options)) + HTTP_CLIENT_H2_OVERHEAD, toI64(2147483647))
+  )
   config.maxHeaderListSize = header
   config.maxHeaderBlock = header
   return config
@@ -3300,6 +3314,8 @@ class HttpClientH2 {
   private inOff: i32 = 0
   private inLen: i32 = 0
   private outAt: i32 = 0
+  /** `maxHeaderBytes`, the most a header section or a trailer section may be. */
+  private headerCap: i32
   /** The request's stream; 0 before the first. */
   private stream: i32 = 0
   private interims: i32 = 0
@@ -3323,6 +3339,7 @@ class HttpClientH2 {
 
   constructor(options: HttpOptions) {
     this.conn = new Http2ClientConnection(httpClientH2Config(options))
+    this.headerCap = httpClientHeaderCap(options)
     this.conn.start()
   }
 
@@ -3425,6 +3442,8 @@ class HttpClientH2 {
   begin(request: HttpClientH2Request): i32 {
     const body: u8[] | null = request.body
     const length: i32 = body !== null ? toI32(body.length) : HTTP_CLIENT_ZERO
+    // HTTP/1.1 has no limit on a request head, so neither has this.
+    this.conn.reserveHead(request.names, request.values)
     const id: i32 = this.conn.request(request.names, request.values, length === 0)
     if (id <= 0) {
       return id
@@ -3455,6 +3474,27 @@ class HttpClientH2 {
     return this.fail("the body is too large")
   }
 
+  /** Fails for a header or trailer section over `maxHeaderBytes` or `HTTP_CLIENT_MAX_HEADERS`. */
+  private overHeaders(): i32 {
+    return this.fail(
+      `a header section over maxHeaderBytes (${this.headerCap}) or ${HTTP_CLIENT_MAX_HEADERS} fields`
+    )
+  }
+
+  /** Whether the section just read is within the limits, each field counted as the line HTTP/1.1 has for it. */
+  private headersFit(): boolean {
+    const fields: HttpFields = this.conn.fields
+    if (toI32(fields.names.length) > HTTP_CLIENT_MAX_HEADERS) {
+      return false
+    }
+    // Unsigned: it counts bytes the connection holds, far below 2^64. The empty line ends the section.
+    let size: u64 = toU64(2)
+    for (let i: i32 = 0; i < toI32(fields.names.length) && i < toI32(fields.values.length); i += 1) {
+      size = size + toU64(toI64(fields.names[i].length)) + toU64(toI64(fields.values[i].length)) + toU64(4)
+    }
+    return size <= toU64(toI64(this.headerCap))
+  }
+
   /** The response is whole: a body it did not wait for is given up. */
   private complete(): void {
     this.ended = true
@@ -3467,6 +3507,9 @@ class HttpClientH2 {
   /** A response's header section: `HTTP1_HEAD` for the final one, `HTTP1_NEED_MORE` for an interim one. */
   private head(): i32 {
     const conn: Http2ClientConnection = this.conn
+    if (!this.headersFit()) {
+      return this.overHeaders()
+    }
     if (conn.status < 200) {
       this.interims = toI32(toI64(this.interims) + toI64(1))
       return this.interims > HTTP1_MAX_INFORMATIONAL
@@ -3474,9 +3517,6 @@ class HttpClientH2 {
         : HTTP1_NEED_MORE
     }
     const fields: HttpFields = conn.fields
-    if (toI32(fields.names.length) > HTTP_CLIENT_MAX_HEADERS) {
-      return this.fail("too many header fields")
-    }
     const names: string[] = []
     const values: string[] = []
     for (let i: i32 = 0; i < toI32(fields.names.length) && i < toI32(fields.values.length); i += 1) {
@@ -3519,11 +3559,17 @@ class HttpClientH2 {
       return this.ended ? HTTP1_END : HTTP1_NEED_MORE
     }
     if (kind === H2_CLIENT_TRAILERS) {
+      if (!this.headersFit()) {
+        return this.overHeaders()
+      }
       this.complete()
       return HTTP1_END
     }
     if (kind === H2_CLIENT_RESET) {
       this.notProcessed = conn.notProcessed
+      if (conn.headersTooLarge) {
+        return this.overHeaders()
+      }
       return this.fail(
         conn.resetByPeer
           ? `the server reset the stream (http2 error ${conn.errorCode})`
@@ -3559,7 +3605,9 @@ class HttpClientH2 {
       this.push()
       const kind: i32 = conn.next()
       if (kind === H2_CLIENT_ERROR) {
-        return this.fail(`the connection failed (http2 error ${conn.errorCode})`)
+        return conn.headersTooLarge
+          ? this.overHeaders()
+          : this.fail(`the connection failed (http2 error ${conn.errorCode})`)
       }
       if (kind === H2_CLIENT_NEED_MORE) {
         if (this.take()) {
