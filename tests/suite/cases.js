@@ -2327,7 +2327,11 @@ export const unsafeGetSetSections = () => {
     }
     const inI8 = build("narrow", `  const x = a\n  const y = b\n${guard}  return x + y\n`)
     const inI32 = build("wide", `  const x = toI32(a)\n  const y = toI32(b)\n${guard}  return toI8(x + y)\n`)
-    const wrapped = build("wrapped", "  return toI8(wrappingAdd(toI32(a), toI32(b)))\n", 'import { wrappingAdd } from "nish:unsafe"\n')
+    const wrapped = build(
+      "wrapped",
+      "  return toI8(wrappingAdd(toI32(a), toI32(b)))\n",
+      'import { wrappingAdd } from "nish:unsafe"\n'
+    )
     check(
       "small_signed_prelude: a guarded i8 sum is refused with the hint to compute in i32, and both sums the hint describes compile",
       inI8.status === 1 &&
