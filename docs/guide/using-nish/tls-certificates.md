@@ -169,9 +169,13 @@ refused by both. ML-DSA-44, ML-DSA-87 and the pre-hashed forms are not
 accepted anywhere.
 
 Accepting these chains does not make the others harder to forge. A chain only
-has to lead to one root of the store, so a single RSA or ECDSA root, or one
-such CA below an ML-DSA-65 root, is enough for an attacker who can break its
-key.
+has to lead to one root of the store, so a single RSA, ECDSA or Ed25519 root,
+or one such CA below an ML-DSA-65 root, is enough for an attacker who can
+break its key.
+
+There is no setting that turns these signatures off, so any server you connect
+to can make your program check them, before you know who the server is. They
+count towards the same `PKI_MAX_SIGNATURES` limit as every other signature.
 
 ## What is not checked
 

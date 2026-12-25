@@ -1297,9 +1297,9 @@ under an ML-DSA-65 issuer"), and is refused once that signature is altered
   leaf: the server reads it").
 - **Any server can make a client check ML-DSA-65 signatures**, before the
   client knows who it is. `PKI_MAX_SIGNATURES` caps them at 64 and
-  `TLS_MAX_HANDSHAKE_MESSAGE` caps the chain at 64 KiB: about 11 ms of work,
-  less than the same server can cost with any other algorithm
-  ([crypto-pki.md](crypto-pki.md#bounds) has the table).
+  `TLS_MAX_HANDSHAKE_MESSAGE` caps the chain at 64 KiB: a median of 11 ms of
+  work for the chain measured, about what RSA-2048 costs and far less than
+  RSA-8192 does ([crypto-pki.md](crypto-pki.md#bounds) has the table).
 
 **The async `fetch` is a second carrier** (`std/net/fetch.ts`,
 `httpClientSecureAsync`; its record is `docs/security/fetch.md`, HF-12). It

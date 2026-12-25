@@ -567,7 +567,9 @@ chain is at its limit, because every check over the leaf hashes all of it.
 - "1 MiB" is the largest chain a caller can pass, `PKI_MAX_CHAIN_BYTES`, with
   65 issuers.
 - "TLS" is the largest a TLS client passes: one Certificate message of 64 KiB,
-  `TLS_MAX_HANDSHAKE_MESSAGE`. With ML-DSA-65 that holds 18 issuers.
+  `TLS_MAX_HANDSHAKE_MESSAGE`. The ML-DSA-65 chain has 18 issuers. A message
+  could hold 25, but that leaves a leaf of under 6 KiB to hash in place of
+  17 KiB.
 
 | Issuers sign with | 1 MiB: time | 1 MiB: peak memory | TLS: time | TLS: peak memory |
 | --- | --- | --- | --- | --- |
@@ -580,16 +582,42 @@ chain is at its limit, because every check over the leaf hashes all of it.
 | RSA-8192, exponent 65537 | 342 ms | 6.8 MiB | 278 ms | 2.5 MiB |
 | RSA-8192, 32-bit exponent, SHA-512 | 797 ms | 6.8 MiB | 631 ms | 2.6 MiB |
 
-Medians of 10 runs at `--profile speed` on a 2.10 GHz Xeon. Runs spread
-widely: ML-DSA-65 took 186 to 318 ms at 1 MiB and 10.5 to 20.3 ms at the TLS
-size. The memory is the whole process's peak, of which an idle one is
+Times are medians of 10 calls at `--profile speed` on a 2.10 GHz Xeon, with
+the code of `4e79c62b`. Every row comes from one session of five rounds, and
+each round timed every chain twice in a new process. Calls spread widely, from
+the fastest to the slowest:
+
+| Issuers sign with | 1 MiB | TLS |
+| --- | --- | --- |
+| ML-DSA-65 | 186 to 318 ms | 10.5 to 20.3 ms |
+| Ed25519 | 202 to 318 ms | 26.7 to 47.0 ms |
+| ECDSA P-256, SHA-256 | 79 to 124 ms | 25.4 to 46.4 ms |
+| ECDSA P-384, SHA-384 | 390 to 543 ms | 213 to 426 ms |
+| RSA-2048 | 71 to 110 ms | 16.5 to 19.7 ms |
+| RSA-4096 | 118 to 137 ms | 63.8 to 91.2 ms |
+| RSA-8192, exponent 65537 | 327 to 443 ms | 275 to 365 ms |
+| RSA-8192, 32-bit exponent, SHA-512 | 772 to 850 ms | 597 to 761 ms |
+
+To rebuild a chain, give every issuer the subject and issuer name `CA`,
+`CA:TRUE`, keyCertSign and one shared subjectKeyIdentifier. A few of them
+(three for ML-DSA-65 in a TLS message, none at 1 MiB) sign one another in a
+line whose last member signs the leaf; a key that is not sent signs the first,
+or the leaf when there is no line. The other issuers share one key and carry an
+eight-byte signature of zeros. The one trusted root has another name. Choose
+the count of issuers and the length of the line that reach 64 checks with the
+most bytes hashed, then pad the leaf with a non-critical extension up to the
+limit.
+
+The memory is the whole process's peak, of which an idle one is
 1.4 MiB. The TLS columns time `pkiVerifyServer` on the chain such a message
 holds, not a live connection.
 
-So ML-DSA-65 raises neither the time a hostile server can cost a client,
-which RSA-8192 with a large exponent still sets, nor, beyond 0.2 MiB at the
-1 MiB limit, its memory. In a TLS message it is the cheapest row, because the
-size of its keys and signatures leaves room for few issuers and a short leaf.
+So ML-DSA-65 does not raise the time a hostile server can cost a client, which
+RSA-8192 with a large exponent still sets. In a TLS message its median is the
+lowest, though its range overlaps RSA-2048's: its large keys and signatures
+leave room for few issuers and a short leaf. It does raise the peak memory at
+the 1 MiB limit, by 0.2 MiB over Ed25519; in a TLS message Ed25519's is still
+the highest.
 
 **Code size.** A TLS client takes in the ML-DSA-65 verifier whether or not a
 server ever sends such a chain. `examples/http-get-json.ts`, stripped, grew
@@ -690,8 +718,8 @@ module's answer.
   module has accepted it ([tls.md](tls.md)).
 - **Accepting ML-DSA-65 is not protection from a quantum attacker.** The
   chain only has to verify under some root of the store. While the store holds
-  one RSA or ECDSA root, or a root vouches for one such CA, whoever can break
-  that key can sign a chain of its own. The gain comes only to a caller whose
+  one RSA, ECDSA or Ed25519 root, or a root vouches for one such CA, whoever
+  can break that key can sign a chain of its own. The gain comes only to a caller whose
   every root and every CA under them is ML-DSA-65. It does not come to a TLS
   connection at all: its leaf key is P-256, P-384 or RSA.
 - **The common name is never read.** A host only in the subject's CN is
