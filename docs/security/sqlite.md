@@ -577,8 +577,7 @@ Tests:
   has read yet. Taking out any one of the six `sqlite3BtreeCursorHasMoved`
   checks it reaches fails it: the INTEGER PRIMARY KEY's in `column_value` and
   in `readRow`, the record header's in `row_of`, and those of `record`,
-  `withRecord`'s lend and a table's `rowid`. The same test reads a row whose
-  text fits `text` in part and not at all.
+  `withRecord`'s lend and a table's `rowid`.
 
 A column of a row whose record header was read before the write is answered
 from that header, with no moved check (`row_of` returns at `unpacked`), so

@@ -473,13 +473,10 @@ int main(void) {
         )
       }
 
-      // A row a write has moved under an open cursor: SQLITE_ABORT from
-      // columnInto on the INTEGER PRIMARY KEY, where a row still in place
-      // answers SQLITE_MISMATCH, and from columnType, readRow, record and
-      // withRecord's lend; its rowid is 0; and
-      // where readRow's copy into `text` stops. Only a write the adapter makes
-      // itself leaves a cursor open, so no Nish program gets here:
-      // tests/runtime/sqlite-moved-row-test.c is one unit with the adapter.
+      // A row a write has moved under an open cursor, and where readRow's copy
+      // into `text` stops. Only a write the adapter makes itself leaves a cursor
+      // open, so no Nish program gets here: tests/runtime/sqlite-moved-row-test.c
+      // is one unit with the adapter.
       {
         const exe = path.join(sqDir, "moved-row")
         const built = spawnSync(

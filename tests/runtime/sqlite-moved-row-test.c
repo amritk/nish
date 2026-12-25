@@ -84,7 +84,6 @@ int main(int argc, char **argv) {
   if (row(cur, 0, 0, sizeof text) != -SQLITE_ABORT || row(cur, 1, 1, sizeof text) != -SQLITE_ABORT) return 20;
   if (nishsqlite_cursor_record(cur, text, sizeof text) != -SQLITE_ABORT) return 21;
   if (nishsqlite_cursor_rowid(cur) != 0) return 22;
-
   if (nishsqlite_cursor_lend(cur) != NULL || nishsqlite_lend_code() != SQLITE_ABORT) return 23;
 
   nishsqlite_close(db);
