@@ -148,72 +148,81 @@ is listed in [`SECURITY.md`](https://github.com/amritk/nish/blob/main/SECURITY.m
 
 Three rules hold across the modules:
 
-- **A digest ends the computation.** After `digest()` on a hasher or an HMAC, a
-  further `update` or `digest` panics rather than answering a hash over the
-  padding, and so does a window outside its buffer. `Sha256.copy()` on a
-  digested hasher panics too; `Sha512.copy()` and `Sha384.copy()` answer a copy
-  that is itself spent, so any `update` or `digest` on it panics. Either way,
-  copy *before* `digest` when the computation has to go on.
-- **An all-zero X25519 result is returned, not refused.** It is what a
-  low-order `u` gives, and RFC 7748 §6.1 leaves the check to the protocol.
-  `nish/net/tls` makes that check (below); every other caller doing a key
-  exchange must refuse an all-zero answer itself, with `timingSafeEqual`
-  against 32 zero bytes, since the answer is a secret.
-- **Constant time by construction, and verified where the check reaches.** No
-  module branches on, or indexes by, a secret: comparisons OR the differences
-  into one word and test it once, the ladder swaps with a mask and always runs
-  255 steps, AES reads no table, P-256's comb and window read every entry of
-  a table and keep one by mask, and base64url maps characters by arithmetic on range masks
-  rather than a table. Every branch is on a length, a loop counter or a bit
-  position.
+**A digest ends the computation.** After `digest()` on a hasher or an HMAC, a
+further `update` or `digest` panics rather than answering a hash over the
+padding, and so does a window outside its buffer. `Sha256.copy()` on a
+digested hasher panics too; `Sha512.copy()` and `Sha384.copy()` answer a copy
+that is itself spent, so any `update` or `digest` on it panics. Either way,
+copy *before* `digest` when the computation has to go on.
 
-  A test checks that the machine code kept that shape:
-  `tests/ct-asm.js` disassembles golden fixtures on x86-64 and aarch64 and
-  refuses a branch, a call, a secret-addressed load, or a divide or square
-  root of a secret (whose latency follows its operands) in them. It reads what
-  `clang -O2` emits for each target's baseline CPU, and only the functions a
-  fixture names: the fixtures are copies of each module's straight-line cores,
-  so the module functions themselves, and every loop, rest on review.
-  [`docs/security/ct-verification.md`](../docs/security/ct-verification.md)
-  lists every secret-handling function no fixture reads. What it holds, per
-  module, is what that module's header says:
-  - `tests/cases/ct_asm_mac` pins the two loop shapes the others are built
-    from, a full tag compare and a masked table read; `crypto/hmac.ts`'s
-    verifiers compare in the first shape.
-  - `tests/cases/ct_asm_k1_ct`: copies of `timingSafeEqual`'s loop at 32 and
-    48 bytes and `timingSafeEqualAt`'s at a 16-byte window.
-  - `tests/cases/ct_asm_k1_base64url`: the two character maps verbatim, and
-    one encode group and one decode group. The length-driven loops, the
-    decoder's store guard and the encoder's string building remain discipline.
-  - `tests/cases/ct_asm_x25519`: X25519's field multiply, square, add,
-    subtract and multiply by a24, its conditional swap, and one step of the
-    Montgomery ladder, the check following each call into the field functions.
-    The 255-step loop that drives the ladder, the inversion and the encodings
-    remain discipline.
-  - `tests/cases/ct_asm_chacha20poly1305`: Poly1305's key clamp, one block,
-    the final reduction with `s`, and the tag compare. The ChaCha20 rounds and
-    the loops that drive both halves remain discipline.
-  - `tests/cases/ct_asm_aes`: one full bitsliced round, one GHASH multiply and
-    the tag compare. Packing, the key schedule and the loops over blocks
-    remain discipline.
-  - `tests/cases/ct_asm_p256`: fiat's field multiply, square, add and subtract,
-    its scalar multiply and its conditional move; the sixteen-entry table read
-    by a secret digit; the complete doubling and addition; and one window step
-    of the scalar multiplication (four doublings, the table read and an
-    addition); and the fixed-base comb that multiplies G for a public key or a
-    signature: its digit, the fifteen-entry read of the precomputed table, the
-    mixed addition, the masked keep, and one whole comb step; and the nonce's
-    safegcd inversion: thirty divsteps, held to the module's loop body, and
-    both matrix updates. The check follows each call into the field functions.
+**An all-zero X25519 result is returned, not refused.** It is what a
+low-order `u` gives, and RFC 7748 §6.1 leaves the check to the protocol.
+`nish/net/tls` makes that check (below); every other caller doing a key
+exchange must refuse an all-zero answer itself, with `timingSafeEqual`
+against 32 zero bytes, since the answer is a secret.
 
-    The 64-window and 4-row loops, the window's table build, the field
-    inversion, safegcd's limb conversions, the encodings and RFC 6979's nonce
-    derivation remain discipline.
+**Constant time by construction, and verified where the check reaches.** No
+module branches on, or indexes by, a secret: comparisons OR the differences
+into one word and test it once, the ladder swaps with a mask and always runs
+255 steps, AES reads no table, P-256's comb and window read every entry of
+a table and keep one by mask, and base64url maps characters by arithmetic on range masks
+rather than a table. Every branch is on a length, a loop counter or a bit
+position.
 
-  The SHA-2 hashes and HKDF are additions, rotations and xors that branch
-  only on lengths, and are not in a fixture either; nor is `crypto/x509.ts`,
-  whose one secret, a private key, is base64-decoded by range masks and
-  otherwise only copied and handed to `crypto/p256.ts`.
+A test checks that the machine code kept that shape:
+`tests/ct-asm.js` disassembles golden fixtures on x86-64 and aarch64 and
+refuses a branch, a call, a secret-addressed load, or a divide or square
+root of a secret (whose latency follows its operands) in them. It reads what
+`clang -O2` emits for each target's baseline CPU, and only the functions a
+fixture names: the fixtures are copies of each module's straight-line cores,
+so the module functions themselves, and every loop, rest on review.
+[`docs/security/ct-verification.md`](../docs/security/ct-verification.md)
+lists every secret-handling function no fixture reads. What it holds, per
+module, is what that module's header says:
+
+`tests/cases/ct_asm_mac` pins the two loop shapes the others are built
+from, a full tag compare and a masked table read; `crypto/hmac.ts`'s
+verifiers compare in the first shape.
+
+`tests/cases/ct_asm_k1_ct`: copies of `timingSafeEqual`'s loop at 32 and
+48 bytes and `timingSafeEqualAt`'s at a 16-byte window.
+
+`tests/cases/ct_asm_k1_base64url`: the two character maps verbatim, and
+one encode group and one decode group. The length-driven loops, the
+decoder's store guard and the encoder's string building remain discipline.
+
+`tests/cases/ct_asm_x25519`: X25519's field multiply, square, add,
+subtract and multiply by a24, its conditional swap, and one step of the
+Montgomery ladder, the check following each call into the field functions.
+The 255-step loop that drives the ladder, the inversion and the encodings
+remain discipline.
+
+`tests/cases/ct_asm_chacha20poly1305`: Poly1305's key clamp, one block,
+the final reduction with `s`, and the tag compare. The ChaCha20 rounds and
+the loops that drive both halves remain discipline.
+
+`tests/cases/ct_asm_aes`: one full bitsliced round, one GHASH multiply and
+the tag compare. Packing, the key schedule and the loops over blocks
+remain discipline.
+
+`tests/cases/ct_asm_p256`: fiat's field multiply, square, add and subtract,
+its scalar multiply and its conditional move; the sixteen-entry table read
+by a secret digit; the complete doubling and addition; and one window step
+of the scalar multiplication (four doublings, the table read and an
+addition); and the fixed-base comb that multiplies G for a public key or a
+signature: its digit, the fifteen-entry read of the precomputed table, the
+mixed addition, the masked keep, and one whole comb step; and the nonce's
+safegcd inversion: thirty divsteps, held to the module's loop body, and
+both matrix updates. The check follows each call into the field functions.
+
+The 64-window and 4-row loops, the window's table build, the field
+inversion, safegcd's limb conversions, the encodings and RFC 6979's nonce
+derivation remain discipline.
+
+The SHA-2 hashes and HKDF are additions, rotations and xors that branch
+only on lengths, and are not in a fixture either; nor is `crypto/x509.ts`,
+whose one secret, a private key, is base64-decoded by range masks and
+otherwise only copied and handed to `crypto/p256.ts`.
 
 ## `nish/compress` — gzip, zlib and DEFLATE
 
@@ -469,58 +478,63 @@ What a contribution to `std/` has to meet, beyond the repository-wide
 checklist in
 [`CONTRIBUTING.md`](https://github.com/amritk/nish/blob/main/CONTRIBUTING.md):
 
-- **Spell the widths — and then convert what the builtins hand you.** `i32`,
-  `i64`, `f64`, never `number`, so the module means the same thing under
-  `--number-mode f64` as it does by default (`examples/arrays.ts` says that
-  half for the same reason). It is necessary and **not sufficient**:
-  `s.length`, `a.length` and `s.charCodeAt(i)` answer `number`, which *is*
-  `f64` in that mode, so a module that declares every width of its own and
-  still writes `let end: i32 = text.length` or `while (i < text.length)` does
-  not compile there at all. Read each of those through `toI32` — `const length:
-  i32 = toI32(text.length)`, once per function rather than once per iteration —
-  and the module means one program in both modes. The default mode pays nothing
-  for it, because `toI32` on an `i32` is identity. `tests/link/std_text_f64` is
-  what keeps this from being prose.
-- **Name the private helpers as though they were exported.** A `std/` module
-  belongs to package `nish`, so its symbols no longer collide with the
-  importing program's (`tests/link/std_package_scope`), but every `std/` module
-  shares that one package's flat namespace: a function name is unique across
-  the package whether or not it is exported, because the whole-program
-  attribute analysis is keyed by symbol name. A helper called `isBlank` in one
-  module would stop another `std/` module that declares its own `isBlank` from
-  compiling, which is why `text.ts` calls it `isTextBlankByte`. Keep the
-  helpers few and their names distinctive. Module constants are
-  exempt — `NEWLINE` and `SPACE` fold at their uses.
-- **It is an Nish program**, so the constraints are the language's: a function is
-  an arrow bound to a module-level `const`, an arrow reads no `let` of the
-  function around it (it copies each `const` and parameter it names), there is
-  no `try` / `catch`, and there are no optional parameters (`x?: T`; a default
-  is a constant, an earlier parameter or `null` only). A top-level
-  function is a value, apart from the kinds "What a reference can hold" lists
-  in [Function references](../docs/reference/language/declarations.md#function-references),
-  a generic one among them.
-  Those constraints shape an API here more than any style preference — see the
-  header of `testing.ts` for what they did to that one, which has one
-  assertion per type. A new module can use
-  [generic functions and classes](../docs/reference/language/declarations.md#generic-functions);
-  `pair.ts` exports a generic type.
-- **Ship it with a `tests/link/` case.** `tests/link/<name>/` is the only place a
-  multi-module program is exercised end to end, and it is also what puts the
-  module into the corpus the compiler's regression checks compile: a `std/`
-  module with no importer in `tests/link/` is compiled on no run.
+**Spell the widths — and then convert what the builtins hand you.** `i32`,
+`i64`, `f64`, never `number`, so the module means the same thing under
+`--number-mode f64` as it does by default (`examples/arrays.ts` says that
+half for the same reason). It is necessary and **not sufficient**:
+`s.length`, `a.length` and `s.charCodeAt(i)` answer `number`, which *is*
+`f64` in that mode, so a module that declares every width of its own and
+still writes `let end: i32 = text.length` or `while (i < text.length)` does
+not compile there at all. Read each of those through `toI32` — `const length:
+i32 = toI32(text.length)`, once per function rather than once per iteration —
+and the module means one program in both modes. The default mode pays nothing
+for it, because `toI32` on an `i32` is identity. `tests/link/std_text_f64` is
+what keeps this from being prose.
 
-  `testing.ts` has two, one per outcome — `tests/link/std_testing` (exit 0) and
-  `tests/link/std_testing_fail` (exit 1, and the wording of every failure
-  message) — and `text.ts` and `json.ts` have `tests/link/std_text` and
-  `tests/link/std_json`, each of which uses `Suite` to check the module, the way a
-  user would. `pair.ts` has five, `tests/link/std_pair_*`, one per shape of
-  instantiation, each returning a `Pair` from a sibling module and pinned by its
-  stdout. `tests/link/std_text_f64` is the same corpus under
-  `--number-mode f64`, which is where a module that spelled its widths and forgot
-  a `toI32` is caught.
-- **`std/` is not on the compiler's dependency list.** Nothing in `src/`
-  imports it, and nothing should: the compiler is the thing that has to
-  build before the library means anything.
+**Name the private helpers as though they were exported.** A `std/` module
+belongs to package `nish`, so its symbols no longer collide with the
+importing program's (`tests/link/std_package_scope`), but every `std/` module
+shares that one package's flat namespace: a function name is unique across
+the package whether or not it is exported, because the whole-program
+attribute analysis is keyed by symbol name. A helper called `isBlank` in one
+module would stop another `std/` module that declares its own `isBlank` from
+compiling, which is why `text.ts` calls it `isTextBlankByte`. Keep the
+helpers few and their names distinctive. Module constants are
+exempt — `NEWLINE` and `SPACE` fold at their uses.
+
+**It is an Nish program**, so the constraints are the language's: a function is
+an arrow bound to a module-level `const`, an arrow reads no `let` of the
+function around it (it copies each `const` and parameter it names), there is no
+`try` / `catch`, and there are no optional parameters (`x?: T`; a
+default is a constant, an earlier parameter or `null` only). A top-level
+function is a value, apart from the kinds "What a reference can hold" lists in
+[Function references](../docs/reference/language/declarations.md#function-references),
+a generic one among them.
+
+Those constraints shape an API here more than any style preference — see the
+header of `testing.ts` for what they did to that one, which has one
+assertion per type. A new module can use
+[generic functions and classes](../docs/reference/language/declarations.md#generic-functions);
+`pair.ts` exports a generic type.
+
+**Ship it with a `tests/link/` case.** `tests/link/<name>/` is the only place a
+multi-module program is exercised end to end, and it is also what puts the
+module into the corpus the compiler's regression checks compile: a `std/`
+module with no importer in `tests/link/` is compiled on no run.
+
+`testing.ts` has two, one per outcome — `tests/link/std_testing` (exit 0) and
+`tests/link/std_testing_fail` (exit 1, and the wording of every failure
+message) — and `text.ts` and `json.ts` have `tests/link/std_text` and
+`tests/link/std_json`, each of which uses `Suite` to check the module, the way a
+user would. `pair.ts` has five, `tests/link/std_pair_*`, one per shape of
+instantiation, each returning a `Pair` from a sibling module and pinned by its
+stdout. `tests/link/std_text_f64` is the same corpus under
+`--number-mode f64`, which is where a module that spelled its widths and forgot
+a `toI32` is caught.
+
+**`std/` is not on the compiler's dependency list.** Nothing in `src/`
+imports it, and nothing should: the compiler is the thing that has to
+build before the library means anything.
 
 ## Who reads the library, and what each reader proved
 
